@@ -503,7 +503,7 @@ function db_get_active_replicas() {
  * @return bool The result of the close command.
  */
 function db_close(&$db_conn = false) {
-	global $database_sessions, $error_logged, $database_default, $database_hostname, $database_port, $database_details;
+	global $config, $database_sessions, $error_logged, $database_default, $database_hostname, $database_port, $database_details;
 
 	/* check for a connection being passed, if not use legacy behavior */
 	if (!is_object($db_conn)) {
@@ -736,7 +736,13 @@ function db_execute_prepared($sql, $params = array(), $log = true, $db_conn = fa
 			if ($log) {
 				if ($en == 1213 || $en == 1205 || $en == 1020) {
 					$errors++;
-					if ($errors > 30) {
+					if ($in_transaction && $en != 1205) {
+						/*
+						 * The server has rolled back the whole transaction.  A retry would run the
+						 * statement on its own, so the caller has to roll back and start again.
+						 */
+						cacti_log('ERROR: A DB ' . $execute_name . ' Failed in a transaction!, Error: ' . $en . ', SQL: \'' . clean_up_lines($sql) . '\'', false, 'DBCALL', POLLER_VERBOSITY_DEBUG);
+					} elseif ($errors > 30) {
 						cacti_log("ERROR: Too many Lock/Deadlock errors occurred! SQL:'" . clean_up_lines($sql) . "'", true, 'DBCALL', POLLER_VERBOSITY_DEBUG);
 						$database_last_error = 'Too many Lock/Deadlock errors occurred!';
 					} else {
@@ -1381,6 +1387,10 @@ function db_remove_column($table, $column, $log = true, $db_conn = false) {
 	$result  = db_fetch_assoc('SHOW columns FROM `' . $table . '`', $log, $db_conn);
 	$columns = [];
 
+	if ($result === false) {
+		return false;
+	}
+
 	foreach ($result as $arr) {
 		$columns[] = $arr['Field'];
 	}
@@ -1564,21 +1574,18 @@ function db_index_matches($table, $index, $columns, $log = true, $db_conn = fals
 function db_table_exists($table, $log = true, $db_conn = false) {
 	static $results;
 
-	if ($db_conn === false) {
-		$index = '-1';
-	} else {
-		$index = md5(json_encode($db_conn));
-	}
+	/* json_encode() makes '{}' of every PDO connection, so tell them apart by their object */
+	$index = is_object($db_conn) ? spl_object_id($db_conn) : '-1';
 
 	if (isset($results[$index][$table]) && !defined('IN_CACTI_INSTALL') && !defined('IN_PLUGIN_INSTALL')) {
 		return $results[$index][$table];
 	}
 
 	// Separate the database from the table and remove backticks
-	preg_match("/([`]{0,1}(?<database>[\w_]+)[`]{0,1}\.){0,1}[`]{0,1}(?<table>[\w_]+)[`]{0,1}/", $table, $matches);
+	preg_match("/^([`]{0,1}(?<database>[\w_]+)[`]{0,1}\.){0,1}[`]{0,1}(?<table>[\w_]+)[`]{0,1}$/D", $table, $matches);
 
 	if ($matches !== false && array_key_exists('table', $matches)) {
-		$sql = 'SHOW TABLES LIKE \'' . $matches['table'] . '\'';
+		$sql = 'SHOW TABLES' . ($matches['database'] != '' ? ' FROM `' . $matches['database'] . '`' : '') . ' LIKE \'' . $matches['table'] . '\'';
 
 		$results[$index][$table] = (db_fetch_cell($sql, '', $log, $db_conn) ? true : false);
 
@@ -1646,11 +1653,8 @@ function db_column_exists($table, $column, $log = true, $db_conn = false) {
 		return false;
 	}
 
-	if ($db_conn === false) {
-		$index = '-1';
-	} else {
-		$index = md5(json_encode($db_conn));
-	}
+	/* json_encode() makes '{}' of every PDO connection, so tell them apart by their object */
+	$index = is_object($db_conn) ? spl_object_id($db_conn) : '-1';
 
 	if (isset($results[$index][$table][$column]) && !defined('IN_CACTI_INSTALL') && !defined('IN_PLUGIN_INSTALL')) {
 		return $results[$index][$table][$column];
@@ -2250,7 +2254,7 @@ function db_get_global_variable($variable, $db_conn = false) {
 		}
 	}
 
-	$data = db_fetch_row("SHOW GLOBAL VARIABLES LIKE '$variable'", true, $db_conn);
+	$data = db_fetch_row_prepared('SHOW GLOBAL VARIABLES LIKE ?', array($variable), true, $db_conn);
 
 	if (cacti_sizeof($data)) {
 		return $data['Value'];
@@ -2279,7 +2283,7 @@ function db_get_session_variable($variable, $db_conn = false) {
 		}
 	}
 
-	$data = db_fetch_row("SHOW SESSION VARIABLES LIKE '$variable'", true, $db_conn);
+	$data = db_fetch_row_prepared('SHOW SESSION VARIABLES LIKE ?', array($variable), true, $db_conn);
 
 	if (cacti_sizeof($data)) {
 		return $data['Value'];
@@ -2685,9 +2689,7 @@ function db_replace($table_name, $array_items, $keyCols, $db_conn = false) {
 
 	cacti_log("DEVEL: SQL Replace on table '$table_name': '" . serialize($log_items) . "'", false, 'DBCALL', POLLER_VERBOSITY_DEVDBG);
 
-	_db_replace($db_conn, $table_name, $array_items, $keyCols);
-
-	return db_fetch_insert_id($db_conn);
+	return _db_replace($db_conn, $table_name, $array_items, $keyCols);
 }
 
 /**
@@ -2734,11 +2736,19 @@ function _db_replace($db_conn, $table, $fieldArray, $keyCols) {
 		}
 	}
 
+	$table_identifier = db_format_qualified_identifier($table);
+
+	if ($table_identifier === false) {
+		cacti_log('ERROR: SQL Save refused a table name that is not an identifier', false, 'DBCALL');
+
+		return false;
+	}
+
 	if (!is_array($keyCols)) {
 		$keyCols = array($keyCols);
 	}
 
-	$sql  = "INSERT INTO $table (";
+	$sql  = "INSERT INTO $table_identifier (";
 	$sql2 = '';
 	$sql3 = '';
 
@@ -2776,6 +2786,8 @@ function _db_replace($db_conn, $table, $fieldArray, $keyCols) {
 	if (!$return_code) {
 		$col_names = implode(', ', array_keys($fieldArray));
 		cacti_log("ERROR: SQL Save Failed for Table '$table'.  Columns: '$col_names'", false, 'DBCALL');
+
+		return false;
 	}
 
 	return db_fetch_insert_id($db_conn);
@@ -2869,6 +2881,10 @@ function sql_save($array_items, $table_name, $key_cols = 'id', $autoinc = true, 
 	}
 
 	$replace_result = _db_replace($db_conn, $table_name, $array_items, $key_cols);
+
+	if ($replace_result === false) {
+		return false;
+	}
 
 	/* get the last AUTO_ID and return it */
 	if (!$replace_result || db_fetch_insert_id($db_conn) == '0') {
@@ -3101,6 +3117,8 @@ function db_get_default_database($db_conn = false) {
 	if (empty($database)) {
 		$database = $database_default;
 	}
+
+	return $database;
 }
 
 /**
@@ -3196,13 +3214,11 @@ function db_dump_data($database = '', $tables = '', $credentials = array(), $out
 	);
 
 	/* Safely parse and append table names */
-	if (trim($tables) != '') {
-		$table_arr = is_array($tables) ? $tables : explode(' ', trim($tables));
+	$table_arr = is_array($tables) ? $tables : explode(' ', trim($tables));
 
-		foreach ($table_arr as $table) {
-			if (trim($table) != '') {
-				$command[] = trim($table);
-			}
+	foreach ($table_arr as $table) {
+		if (trim($table) != '') {
+			$command[] = trim($table);
 		}
 	}
 
@@ -3274,6 +3290,7 @@ function cacti_fetch_by_id($table, $id, $columns = '*', $id_column = 'id', $db_c
 	$row = db_fetch_row_prepared(
 		"SELECT $safe_cols FROM `$safe_table` WHERE `$safe_id_col` = ?",
 		array($id),
+		true,
 		$db_conn
 	);
 
