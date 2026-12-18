@@ -163,11 +163,11 @@ function aggregate_template_save(&$id) {
 
 		/* update children of the template */
 		if (!db_execute_prepared("UPDATE aggregate_graphs
-			SET gprint_prefix = ?, gprint_format = ?, graph_type = ?, total = ?, total_prefix = ?, order_type = ?
+			SET gprint_prefix = ?, gprint_format = ?, graph_type = ?, total = ?, total_type = ?, total_prefix = ?, order_type = ?
 			WHERE aggregate_template_id = ?
 			AND template_propogation='on'",
 			array($save1['gprint_prefix'], $save1['gprint_format'], $save1['graph_type'],
-				$save1['total'], $save1['total_prefix'],  $save1['order_type'], $id))) {
+				$save1['total'], $save1['total_type'], $save1['total_prefix'], $save1['order_type'], $id))) {
 			return false;
 		}
 
@@ -443,7 +443,8 @@ function aggregate_template_edit() {
 
 		if ($data_query > 0) {
 			$data_query_info = get_data_query_array($data_query);
-			foreach($data_query_info['fields'] as $field_name => $field_array) {
+			/* a Data Query whose XML file can not be read has no fields */
+			foreach($data_query_info['fields'] ?? array() as $field_name => $field_array) {
 				if ($field_array['direction'] == 'input' || $field_array['direction'] == 'input-output') {
 					$helper_string .= ($helper_string != '' ? ', ':'') . '|query_' . $field_name . '|';
 				}

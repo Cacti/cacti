@@ -357,8 +357,8 @@ if ($mode === 'failure') {
 		'consolidation' => '/^SELECT local_graph_id, sequence, consolidation_function_id/',
 		'cdef-catalogue' => '/^SELECT id, name FROM cdef/',
 		'cdef-items' => '/^SELECT id, cdef_id, type, value FROM cdef_items/',
-		'make-zero' => '/^INSERT INTO cdef /',
-		'make-zero-item' => '/^INSERT INTO cdef_items /',
+		'make-zero' => '/^INSERT INTO `?cdef`? /',
+		'make-zero-item' => '/^INSERT INTO `?cdef_items`? /',
 		'total-insert' => '/^INSERT INTO graph_templates_item .*VALUES \([0-9]+, 1, 0,/',
 		'blank-line' => '/^INSERT INTO graph_templates_item .*VALUES \(\?, 1,/',
 		'reorder' => '/^UPDATE graph_templates_item SET sequence/',
@@ -433,7 +433,7 @@ if ($mode === 'failure') {
 	load_actual_functions("$root/aggregate_graphs.php", ['form_save', 'aggregate_graph_form_save']);
 	$_REQUEST = $_POST = ['save_component_graph' => 1, 'id' => $id, 'local_graph_id' => $id, 'graph_template_id' => 1, 'aggregate_template_id' => 0, 'title_format' => 'Changed title', 'gprint_prefix' => '', 'gprint_format' => 'on', 'total_prefix' => '', 'total' => 1, 'total_type' => 2, 'graph_type' => 0, 'order_type' => 1, 'agg_color_1' => 0];
 	$case = $argv[2];
-	$reject = ['metadata' => '/^INSERT INTO graph_templates_graph /', 'title' => '/^UPDATE aggregate_graphs SET title_format/', 'settings' => '/^INSERT INTO aggregate_graphs /', 'items' => '/^INSERT INTO aggregate_graphs_graph_item\b/'];
+	$reject = ['metadata' => '/^INSERT INTO `?graph_templates_graph`? /', 'title' => '/^UPDATE aggregate_graphs SET title_format/', 'settings' => '/^INSERT INTO `?aggregate_graphs`? /', 'items' => '/^INSERT INTO aggregate_graphs_graph_item\b/'];
 	$pdo->reject_query = $reject[$case] ?? null;
 	if ($case === 'empty-title') {
 		$_POST['title_format'] = $_REQUEST['title_format'] = '';
@@ -469,7 +469,7 @@ if ($mode === 'failure') {
 		load_actual_functions("$root/aggregate_templates.php", ['aggregate_form_save', 'aggregate_template_save']);
 		$_REQUEST = $_POST = ['save_component_template' => 1, 'id' => 1, 'name' => 'Changed template', 'graph_template_id_prev' => 1, 'gprint_prefix' => '', 'gprint_format' => 'on', 'graph_type' => '0', 'total' => 2, 'total_type' => 1, 'total_prefix' => 'Combined', 'order_type' => 1, 'agg_color_1' => 0, 'agg_total_1' => 'on'];
 	}
-	$reject = ['template-row' => '/^INSERT INTO aggregate_graph_templates /', 'child-settings' => '/^UPDATE aggregate_graphs SET gprint_prefix/', 'template-params' => '/^INSERT INTO aggregate_graph_templates_graph /', 'template-items' => '/^INSERT INTO aggregate_graph_templates_item\b/', 'create-local' => '/^INSERT INTO graph_local /', 'create-metadata' => '/^INSERT INTO aggregate_graphs /', 'create-members' => '/^INSERT INTO aggregate_graphs_items /', 'convert-write' => '/^INSERT INTO aggregate_graphs /', 'convert-members' => '/^REPLACE INTO aggregate_graphs_items /', 'convert-rebuild' => '/^INSERT INTO graph_templates_item /'];
+	$reject = ['template-row' => '/^INSERT INTO `?aggregate_graph_templates`? /', 'child-settings' => '/^UPDATE aggregate_graphs SET gprint_prefix/', 'template-params' => '/^INSERT INTO `?aggregate_graph_templates_graph`? /', 'template-items' => '/^INSERT INTO aggregate_graph_templates_item\b/', 'create-local' => '/^INSERT INTO `?graph_local`? /', 'create-metadata' => '/^INSERT INTO `?aggregate_graphs`? /', 'create-members' => '/^INSERT INTO `?aggregate_graphs_items`? /', 'convert-write' => '/^INSERT INTO `?aggregate_graphs`? /', 'convert-members' => '/^REPLACE INTO aggregate_graphs_items /', 'convert-rebuild' => '/^INSERT INTO `?graph_templates_item`? /'];
 	$pdo->reject_query = $reject[$case] ?? null;
 	if ($case === 'template-items') {
 		$_POST['agg_skip_1'] = 'on';

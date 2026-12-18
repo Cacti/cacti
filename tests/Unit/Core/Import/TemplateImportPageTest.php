@@ -230,3 +230,18 @@ test('the validation error shows the uploaded file name as text', function () {
 		->and($message[1])->toBe('The Template XML file "&lt;img src=x onerror=alert(1)&gt;.xml" validation failed')
 		->and($message[1])->not->toContain('<img');
 });
+
+test('the page checks that the temporary directory can be written', function (bool $writable) {
+	$verdict = cacti_import_export_probe(array(
+		'slice'     => array(array('templates_import.php', 'is_tmp_writable')),
+		'returns'   => array('is_resource_writable' => $writable),
+		'strict'    => true,
+		'call'      => 'is_tmp_writable',
+		'arguments' => array(sys_get_temp_dir()),
+	));
+
+	/* sys_get_temp_dir() never ends in a slash, so exactly one is added */
+	expect($verdict['error'])->toBeNull()
+		->and($verdict['result'])->toBe($writable)
+		->and($verdict['calls'])->toBe(array(array('is_resource_writable', array(rtrim(sys_get_temp_dir(), '/') . '/'))));
+})->with(array('writable' => array(true), 'not writable' => array(false)));

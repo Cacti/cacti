@@ -153,6 +153,16 @@ jobs:
             Unit/Security/Session/SessionHandlerGcTest.php \
             integration/BoostOnDemandDeleteDstMariaDbTest.php \
             integration/BoostProcessTableMariaDbTest.php
+          # the template import, export and aggregate tests share state with the suite above, so they run on their own
+          php -d auto_prepend_file="$GITHUB_WORKSPACE/tests/Helpers/RequestCoverage.php" vendor/bin/pest --configuration=../phpunit-changed.xml \
+            Unit/Core/Aggregate/AggregateTemplateSaveTest.php \
+            Unit/Core/Export/TemplateExportTest.php \
+            Unit/Core/Import/ImportOptionalElementTest.php \
+            Unit/Core/Import/ImportRobustnessTest.php \
+            Unit/Core/Import/ImportSaveFailureTest.php \
+            Unit/Core/Import/TemplateImportPageTest.php \
+            Unit/Ui/Colors/ColorTemplateItemOwnerTest.php \
+            Unit/Ui/Utility/DataQueryHelperStringTest.php
       - name: Exercise a lost database connection
         env:
           XDEBUG_MODE: coverage
