@@ -680,7 +680,7 @@ function __rrd_proxy_connect($rrdp_id, $logopt) {
 		return false;
 	}
 
-	if (@socket_connect($rrdp_socket, $server, $port) === false) {
+	if (@socket_connect($rrdp_socket, $server, (int) $port) === false) {
 		cacti_log('CACTI2RRDP ERROR: Unable to connect to RRDtool Proxy Server #' . $rrdp_id, false, $logopt, POLLER_VERBOSITY_LOW);
 		@socket_close($rrdp_socket);
 		return false;
@@ -1343,6 +1343,9 @@ function __rrd_proxy_execute($command_line, $log_to_stdout, $output_flag, $rrdp=
  * @return string The resulting string.
  */
 function rrdtool_function_interface_speed($data_local) {
+	/* a Data Source without a row has no interface, so the lookups find nothing and the default speed applies */
+	$data_local = (is_array($data_local) ? $data_local : array()) + array('host_id' => 0, 'snmp_query_id' => 0, 'snmp_index' => '');
+
 	$ifHighSpeed = db_fetch_cell_prepared('SELECT field_value
 		FROM host_snmp_cache
 		WHERE host_id = ?
@@ -2075,7 +2078,10 @@ function rrdtool_function_tune($rrd_tune_array) {
 			if (is_file(read_config_option('path_rrdtool')) && is_executable(read_config_option('path_rrdtool'))) {
 				$rrdtool_cmd = cacti_escapeshellcmd(read_config_option('path_rrdtool')) . ' tune ' . cacti_escapeshellarg($data_source_path) . $rrd_tune;
 				$fp = popen($rrdtool_cmd, 'r');
-				pclose($fp);
+
+				if (is_resource($fp)) {
+					pclose($fp);
+				}
 
 				cacti_log('CACTI2RRD: ' . $rrdtool_cmd, false, 'WEBLOG', POLLER_VERBOSITY_DEBUG);
 			} else {
@@ -2399,6 +2405,8 @@ function rrd_function_process_graph_options($graph_start, $graph_end, &$graph, &
 
 	if (isset($graph_data_array['image_format']) && $graph_data_array['image_format'] == 'png') {
 		$graph['image_format_id'] = 1;
+	} elseif (isset($graph_data_array['image_format']) && $graph_data_array['image_format'] == 'svg+xml') {
+		$graph['image_format_id'] = 3;
 	}
 
 	/* basic graph options */
@@ -3784,7 +3792,7 @@ function rrdtool_function_graph($local_graph_id, $rra_id, $graph_data_array, $rr
 
 					break;
 				case GRAPH_ITEM_TYPE_GPRINT:
-					$text_format = rrdtool_escape_string(html_escape($graph_variables['text_format'][$graph_item_id]), false);
+					$text_format = rrdtool_escape_gprint_text(html_escape($graph_variables['text_format'][$graph_item_id]), $graph_item['gprint_text']);
 
 					if ($graph_item['vdef_id'] == '0') {
 						$txt_graph_items .= $graph_item_types[$graph_item['graph_type_id']] . ':' . $data_source_name . ':' . $consolidation_functions[$graph_item['consolidation_function_id']] . ':' . cacti_escapeshellarg($text_format . $graph_item['gprint_text'] . $hardreturn[$graph_item_id]) . ' ';
@@ -3913,9 +3921,10 @@ function rrdtool_function_graph($local_graph_id, $rra_id, $graph_data_array, $rr
 
 					break;
 				case GRAPH_ITEM_TYPE_VRULE:
-					if (substr_count($graph_item['value'], ':')) {
-						$value_array = explode(':', $graph_item['value']);
+					/* a time needs numeric hours and minutes; any further fields are ignored, and anything else would break the arithmetic below */
+					$value_array = explode(':', (string) $graph_item['value']);
 
+					if (cacti_sizeof($value_array) > 1 && is_numeric(trim($value_array[0])) && is_numeric(trim($value_array[1]))) {
 						if ($value_array[0] < 0) {
 							$value = date('U') - (-3600 * $value_array[0]) - 60 * $value_array[1];
 						} else {
@@ -5878,7 +5887,7 @@ function rrdtool_parse_error($string) {
 				$rra_name = str_replace($config['base_path'],'', $rra_path);
 				$rra_path = '';
 			} else {
-				if (stripos($filename, $config['base_path']) >= 0) {
+				if (stripos($filename, $config['base_path']) === 0) {
 					$rra_file = str_replace($config['base_path'] . '/rra/', '', $filename);
 					$rra_name = basename($rra_file);
 					$rra_path = dirname($rra_file);
@@ -6273,8 +6282,11 @@ function add_business_hours($data) {
             $bh_graph_end   =  $data['end'];
         }
 
-        preg_match('/(\d+)\:(\d+)/',read_config_option('business_hours_start'), $bh_start_matches);
-        preg_match('/(\d+)\:(\d+)/',read_config_option('business_hours_end'), $bh_end_matches);
+        /* a time that is not HH:MM leaves no usable window, so draw nothing */
+        if (!preg_match('/(\d+)\:(\d+)/', (string) read_config_option('business_hours_start'), $bh_start_matches) ||
+            !preg_match('/(\d+)\:(\d+)/', (string) read_config_option('business_hours_end'), $bh_end_matches)) {
+            return $data;
+        }
 
         $start_bh_time = mktime($bh_start_matches[1], $bh_start_matches[2], 0, date('m', $bh_graph_start), date('d', $bh_graph_start), date('Y', $bh_graph_start));
         $end_bh_time   = mktime($bh_end_matches[1], $bh_end_matches[2], 0, date('m', $bh_graph_end), date('d', $bh_graph_end), date('Y', $bh_graph_end));
