@@ -173,6 +173,16 @@ function db_fetch_assoc_prepared($sql, $params = array()) {
 	return $GLOBALS['probe']['scenario']['assoc'] ?? array();
 }
 
+function get_simple_device_perms($user_id) {
+	probe_record('calls', array('get_simple_device_perms', $user_id));
+
+	return $GLOBALS['probe']['scenario']['simple_perms'] ?? true;
+}
+
+function get_allowed_locations($sql_where = '', $user_id = 0) {
+	return $GLOBALS['probe']['scenario']['allowed_locations'] ?? array();
+}
+
 function api_plugin_hook_function($name, $data = null) {
 	return $data;
 }
