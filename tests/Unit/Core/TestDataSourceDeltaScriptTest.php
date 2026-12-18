@@ -175,3 +175,42 @@ test('the Data Source trace masks credentials in string values only, keeping key
 		'DSTRACE num_output_fields = 1',
 	));
 });
+
+/* Device - Uptime reads the uptime the poller stored, so a device not polled yet is asked directly */
+function test_data_source_uptime(array $scenario) : array {
+	$host = array('hostname' => 'r7host', 'snmp_community' => 'public', 'snmp_version' => 2, 'snmp_username' => '', 'snmp_password' => '',
+		'snmp_auth_protocol' => '', 'snmp_priv_passphrase' => '', 'snmp_priv_protocol' => '', 'snmp_context' => '', 'snmp_engine_id' => '',
+		'snmp_port' => 161, 'snmp_timeout' => 500, 'ping_retries' => 1, 'max_oids' => 10);
+
+	[$run] = test_data_source_delta_probe($scenario + array('type' => 'DATA_INPUT_TYPE_PHP_SCRIPT_SERVER', 'host' => $host,
+		'input' => '<path_cacti>/scripts/ss_hstats.php ss_hstats <host_id> uptime', 'runs' => array(array('U'))));
+
+	return $run;
+}
+
+test('the Device - Uptime data source is accepted when the device answers its sysUpTimeInstance', function () {
+	expect(test_data_source_uptime(array('uptime' => '4211')))->toBe(array(
+		'result'   => true,
+		'commands' => array(),
+		'snmp'     => array('session r7host v2', 'get .1.3.6.1.2.1.1.3.0'),
+	));
+});
+
+test('the Device - Uptime data source is refused when the device does not answer', function (array $scenario, array $snmp) {
+	$run = test_data_source_uptime($scenario);
+
+	expect($run['result'])->toBeFalse()
+		->and($run['commands'])->toBe(array())
+		->and($run['snmp'])->toBe($snmp);
+})->with(array(
+	'no answer'          => array(array('uptime' => 'U'), array('session r7host v2', 'get .1.3.6.1.2.1.1.3.0')),
+	'no session'         => array(array(), array('session r7host v2')),
+	'a device with no SNMP' => array(array('uptime' => '4211', 'host' => array('snmp_version' => 0)), array()),
+));
+
+test('another ss_hstats statistic still runs its script', function () {
+	$run = test_data_source_uptime(array('uptime' => '4211', 'input' => '<path_cacti>/scripts/ss_hstats.php ss_hstats <host_id> polling_time',
+		'runs' => array(array('0.42'))));
+
+	expect($run)->toBe(array('result' => true, 'commands' => array('/usr/bin/php -q /cacti/scripts/ss_delta.php 1'), 'snmp' => array()));
+});

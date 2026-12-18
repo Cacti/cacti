@@ -2889,6 +2889,16 @@ function test_data_source($data_template_id, $host_id, $snmp_query_id = 0, $snmp
 			($data_input['type_id'] == DATA_INPUT_TYPE_PHP_SCRIPT_SERVER)) {
 			if ($data_input['type_id'] == DATA_INPUT_TYPE_PHP_SCRIPT_SERVER) {
 				$action = POLLER_ACTION_SCRIPT_PHP;
+
+				/* the Device - Uptime script reports the uptime the poller stored, which a device
+				 * has only after its first poll, so ask the device for its sysUpTimeInstance */
+				if (data_input_is_device_uptime($data_input['id'])) {
+					$answered = test_data_source_device_uptime($host);
+
+					dsv_log('sysUpTimeInstance', array('answered' => $answered));
+
+					return $answered;
+				}
 			} else {
 				$action = POLLER_ACTION_SCRIPT;
 			}
@@ -3727,6 +3737,50 @@ function log_unsupported_data_input($data_source, $affected) {
 	}
 
 	cacti_log(sprintf("WARNING: Data Input Method[%d] '%s' cannot run, first seen for %s.  %s", $id, str_replace(array("\r", "\n"), ' ', $data_source['data_input_name']), $affected, $reason), false);
+}
+
+/**
+ * Tells whether a Data Input Method is the uptime statistic of the ss_hstats Script Server
+ * function, as the Device - Uptime Data Template uses it. The method is matched on its input
+ * string, the function and statistic it runs, so a copy or a re-import under another name or
+ * hash matches as well. Used as part of Cacti's lib functionality.
+ *
+ * @param int $data_input_id The ID of the Data Input Method.
+ *
+ * @return bool True when the method reports the device uptime through ss_hstats.
+ */
+function data_input_is_device_uptime($data_input_id) {
+	$input_string = db_fetch_cell_prepared('SELECT input_string
+		FROM data_input
+		WHERE id = ?',
+		array($data_input_id));
+
+	return is_string($input_string) && preg_match('#/scripts/ss_hstats\.php\s+ss_hstats\s+<host_id>\s+uptime$#', trim($input_string)) === 1;
+}
+
+/**
+ * Tells whether a device answers an SNMP get of its sysUpTimeInstance, the value the poller stores
+ * for the ss_hstats uptime statistic. Used as part of Cacti's lib functionality.
+ *
+ * @param array $host The device row.
+ *
+ * @return bool True when the device returned a numeric uptime.
+ */
+function test_data_source_device_uptime($host) {
+	if (!cacti_sizeof($host) || empty($host['snmp_version'])) {
+		return false;
+	}
+
+	$session = cacti_snmp_session($host['hostname'], $host['snmp_community'], $host['snmp_version'],
+		$host['snmp_username'], $host['snmp_password'], $host['snmp_auth_protocol'], $host['snmp_priv_passphrase'],
+		$host['snmp_priv_protocol'], $host['snmp_context'], $host['snmp_engine_id'], $host['snmp_port'],
+		$host['snmp_timeout'], $host['ping_retries'], $host['max_oids']);
+
+	if ($session === false) {
+		return false;
+	}
+
+	return is_numeric(cacti_snmp_session_get($session, '.1.3.6.1.2.1.1.3.0'));
 }
 
 /**

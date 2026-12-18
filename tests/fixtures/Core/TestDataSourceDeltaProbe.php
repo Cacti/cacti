@@ -16,7 +16,9 @@
  * Runs the unchanged test_data_source() for a data source of the input type named in
  * the JSON argument, once for each list of script outputs, and prints each result with
  * the commands it ran. With "missing" the script file does not exist, "path" sets the command
- * line and "trace" adds the Data Source trace lines.
+ * line and "trace" adds the Data Source trace lines. "input" sets the input string of the Data
+ * Input Method, "host" the device row and "uptime" what the device answers for its
+ * sysUpTimeInstance; the SNMP requests made are then printed too.
  *
  *   php TestDataSourceDeltaProbe.php '{"type":"DATA_INPUT_TYPE_SCRIPT","runs":[["U","reads:0"]]}'
  */
@@ -37,14 +39,26 @@ foreach (array('SQL_NO_CACHE' => '', 'DATA_INPUT_TYPE_SCRIPT' => 1, 'DATA_INPUT_
 	define($name, $value);
 }
 
-\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/functions.php', 'test_data_source', __NAMESPACE__);
+foreach (array('test_data_source', 'data_input_is_device_uptime', 'test_data_source_device_uptime') as $function) {
+	\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/functions.php', $function, __NAMESPACE__);
+}
 
 function db_fetch_row_prepared($sql, $params = array()) {
-	return str_contains($sql, 'FROM host') ? array('id' => 1) : array('id' => 7, 'type_id' => $GLOBALS['tds_type'],
+	return str_contains($sql, 'FROM host') ? $GLOBALS['tds_host'] : array('id' => 7, 'type_id' => $GLOBALS['tds_type'],
 		'data_template_data_id' => 3, 'data_template_id' => 2, 'active' => 'on', 'rrd_step' => 300, 'name' => 'fixture');
 }
 function db_fetch_assoc_prepared($sql, $params = array()) { return array(array('id' => 1), array('id' => 2)); }
-function db_fetch_cell_prepared($sql, $params = array()) { return 0; }
+function db_fetch_cell_prepared($sql, $params = array()) { return str_contains($sql, 'input_string') ? $GLOBALS['tds_input'] : 0; }
+function cacti_snmp_session($hostname, $community, $version, ...$args) {
+	$GLOBALS['tds_snmp'][] = 'session ' . $hostname . ' v' . $version;
+
+	return array_key_exists('uptime', $GLOBALS['scenario']) ? 'session' : false;
+}
+function cacti_snmp_session_get($session, $oid) {
+	$GLOBALS['tds_snmp'][] = 'get ' . $oid;
+
+	return $GLOBALS['scenario']['uptime'];
+}
 function get_full_test_script_path($data_template_id, $host_id) { return $GLOBALS['tds_path']; }
 function read_config_option($name) { return '/usr/bin/php'; }
 function cacti_escapeshellcmd($value) { return $value; }
@@ -64,16 +78,23 @@ $results  = array();
 $GLOBALS['tds_type']    = constant($scenario['type']);
 $GLOBALS['tds_missing'] = !empty($scenario['missing']);
 $GLOBALS['tds_path']    = $scenario['path'] ?? '/cacti/scripts/ss_delta.php ss_delta 1';
+$GLOBALS['tds_input']   = $scenario['input'] ?? '<path_cacti>/scripts/ss_delta.php ss_delta <host_id>';
+$GLOBALS['tds_host']    = ($scenario['host'] ?? array()) + array('id' => 1);
 
 foreach ($scenario['runs'] as $outputs) {
 	$GLOBALS['tds_commands'] = array();
 	$GLOBALS['tds_outputs']  = $outputs;
 	$GLOBALS['tds_trace']    = array();
+	$GLOBALS['tds_snmp']     = array();
 
 	$results[] = array('result' => test_data_source(2, 1), 'commands' => $GLOBALS['tds_commands']);
 
 	if (!empty($scenario['trace'])) {
 		$results[count($results) - 1]['trace'] = $GLOBALS['tds_trace'];
+	}
+
+	if (isset($scenario['input'])) {
+		$results[count($results) - 1]['snmp'] = $GLOBALS['tds_snmp'];
 	}
 }
 

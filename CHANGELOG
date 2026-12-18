@@ -36,6 +36,7 @@ Cacti CHANGELOG
 -issue: Answer the time zone autocomplete without an SQL error for 4-byte characters
 -issue: Close the Graph Properties page with the footer and repair its table tag
 -issue: Count each network and item once on the SNMP Options list
+-issue: Create the Device - Uptime graph before the first poll of a device that answers its SNMP sysUpTimeInstance
 -issue: Draw New Graphs fields that a Data Source item leaves open inside the form so Create works
 -issue: Draw no SNMP item editor for an SNMP option that does not exist
 -issue: Escape device and graph names when the tree editor rebuilds its panes
