@@ -13,6 +13,7 @@ namespace TreeRuleMatchItemSaveFixture;
  */
 
 require dirname(__DIR__, 2) . '/include/global_constants.php';
+require dirname(__DIR__) . '/Helpers/RequestCoverage.php';
 require dirname(__DIR__) . '/Helpers/SourceSlice.php';
 
 // argv[4] picks the form: match (the default), graph_rule_item or tree_rule_item
@@ -73,7 +74,8 @@ function cacti_automation_is_sensitive_host_field(string $field): bool {
 }
 
 function db_column_exists(string $table, string $column): bool {
-	return $table === 'host' && in_array($column, ['description', 'hostname', 'snmp_community'], true);
+	return ($table === 'host' && in_array($column, ['description', 'hostname', 'snmp_community'], true)) ||
+		($table === 'graph_templates_graph' && in_array($column, ['title', 'title_cache'], true));
 }
 
 function raise_message(mixed $id, mixed ...$args): void {

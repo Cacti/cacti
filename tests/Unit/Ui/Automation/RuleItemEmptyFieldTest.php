@@ -49,6 +49,20 @@ test('a Graph Rule item with a data query field is saved', function () use ($sav
 		->and($result['messages'])->toBe([1]);
 });
 
+test('a Tree Rule match item on a GTG title column it offers is saved', function (string $field) use ($save): void {
+	$result = cacti_test_isolated_probe($save, ['1', $field, 'tree', 'match']);
+	expect($result['saved'])->toHaveCount(1)
+		->and($result['saved'][0]['field'])->toBe($field)
+		->and($result['messages'])->toBe([1])
+		->and($result['security'])->toBe([]);
+})->with(['gtg.title', 'gtg.title_cache']);
+
+test('a Tree Rule match item on an unknown GTG column is still refused', function () use ($save): void {
+	$result = cacti_test_isolated_probe($save, ['1', 'gtg.no_such_column', 'tree', 'match']);
+	expect($result['saved'])->toBe([])
+		->and($result['messages'])->toBe(['sql_injection']);
+});
+
 /*
  * Tree Rule action items have no operation: each is one header level, built
  * as its own SELECT. An empty field becomes NULL AS source there, so it can

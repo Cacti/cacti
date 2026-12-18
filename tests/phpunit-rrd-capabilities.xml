@@ -11,6 +11,7 @@
             <file>integration/AggregateCreationIntegrationTest.php</file>
             <file>integration/CliToolsHardeningTest.php</file>
             <file>Unit/Ui/Aggregate/AggregatePtileTypeTest.php</file>
+            <file>Unit/Ui/Aggregate/AggregateCreateSkipAllTest.php</file>
             <file>Unit/Core/ScriptQueryPathTest.php</file>
             <file>Unit/Core/Php85CompatibilityTest.php</file>
             <file>Unit/Core/ManagementSaveTest.php</file>
