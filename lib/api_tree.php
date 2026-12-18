@@ -205,15 +205,20 @@ function api_tree_copy_node($tree_id, $node_id, $new_parent, $new_position) {
  * @param int $local_graph_id The graph to place, or 0.
  * @param int $site_id The site to place, or 0.
  *
- * @return bool True when the object exists, or when no object is given.
+ * @return bool True when every object given exists, or when no object is given.
  */
 function api_tree_object_exists($host_id, $local_graph_id, $site_id) {
-	if ($host_id > 0) {
-		return db_fetch_cell_prepared('SELECT COUNT(*) FROM host WHERE id = ?', array($host_id)) > 0;
-	} elseif ($local_graph_id > 0) {
-		return db_fetch_cell_prepared('SELECT COUNT(*) FROM graph_local WHERE id = ?', array($local_graph_id)) > 0;
-	} elseif ($site_id > 0) {
-		return db_fetch_cell_prepared('SELECT COUNT(*) FROM sites WHERE id = ?', array($site_id)) > 0;
+	/* a combined node id can name several objects; every one must exist */
+	if ($host_id > 0 && !db_fetch_cell_prepared('SELECT COUNT(*) FROM host WHERE id = ?', array($host_id))) {
+		return false;
+	}
+
+	if ($local_graph_id > 0 && !db_fetch_cell_prepared('SELECT COUNT(*) FROM graph_local WHERE id = ?', array($local_graph_id))) {
+		return false;
+	}
+
+	if ($site_id > 0 && !db_fetch_cell_prepared('SELECT COUNT(*) FROM sites WHERE id = ?', array($site_id))) {
+		return false;
 	}
 
 	return true;

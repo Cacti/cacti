@@ -135,6 +135,10 @@ test('a copied node must be a device, graph or site that exists, whether or not 
 	'a missing graph'                          => ['tgraph:99', [], 404],
 	'an existing site the user may not view'   => ['tsite:2', [1], 0],
 	'a missing site'                           => ['tsite:99', [], 404],
+	'a device with a missing graph'            => ['thost:5_tgraph:99', [], 404],
+	'a device with a missing site'             => ['thost:5_tsite:99', [], 404],
+	'a graph with a missing site'              => ['tgraph:7_tsite:99', [], 404],
+	'an existing device and graph'             => ['thost:5_tgraph:7', [1], 0],
 ]);
 test('Place on a Tree only adds an item to an existing tree, at its root or below one of its items', function (int $tree, int $parent, array $added) {
 	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/TreeParentProbe.php', [json_encode(['item_save', $parent, false, $tree])]);
