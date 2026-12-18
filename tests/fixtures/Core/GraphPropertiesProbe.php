@@ -4,9 +4,10 @@
 /*
  * Runs the checked-in 'properties' action of graph.php and prints the HTML it
  * writes and whether it closed the page with bottom_footer(). RRDtool, the
- * request and the footer are stubs.
+ * request and the footer are stubs. argv[1], when given, is the header request
+ * variable.
  *
- *   php GraphPropertiesProbe.php
+ *   php GraphPropertiesProbe.php [false]
  */
 
 namespace CactiGraphPropertiesFixture;
@@ -41,6 +42,14 @@ function is_realm_allowed($realm) {
 
 function isempty_request_var($name) {
 	return true;
+}
+
+function isset_request_var($name) {
+	return $name == 'header' && isset($GLOBALS['argv'][1]);
+}
+
+function get_nfilter_request_var($name) {
+	return $name == 'header' ? ($GLOBALS['argv'][1] ?? '') : '';
 }
 
 function get_request_var($name) {

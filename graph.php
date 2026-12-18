@@ -687,8 +687,12 @@ case 'properties':
 	print "</pre></td></tr>\n";
 	print "</table></td></tr></table>\n";
 
-	/* the footer closes the page and defines the session variables the theme scripts read */
-	bottom_footer();
+	/* opened on its own, the footer closes the page and defines the session variables the theme
+	 * scripts read; loaded into the graph page, it would reset that page's settings */
+	if (!isset_request_var('header') || get_nfilter_request_var('header') == 'true') {
+		bottom_footer();
+	}
+
 	exit;
 	break;
 }
