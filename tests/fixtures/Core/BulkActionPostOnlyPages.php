@@ -27,7 +27,7 @@ return [
 	'data_source_profiles'   => ['file' => 'data_source_profiles.php', 'handler' => 'form_actions', 'request' => ['drp_action' => '1', 'selected_items' => $item], 'change' => 'db_execute'],
 	'data_sources'           => ['file' => 'data_sources.php', 'handler' => 'form_actions', 'request' => ['drp_action' => '3', 'selected_items' => $item], 'change' => 'api_data_source_enable'],
 	'data_templates'         => ['file' => 'data_templates.php', 'handler' => 'form_actions', 'request' => ['drp_action' => '1', 'selected_items' => $item], 'change' => 'db_execute'],
-	'gprint_presets'         => ['file' => 'gprint_presets.php', 'handler' => 'form_actions', 'request' => ['drp_action' => '1', 'selected_items' => $item], 'change' => 'db_execute'],
+	'gprint_presets'         => ['file' => 'gprint_presets.php', 'handler' => 'form_actions', 'request' => ['drp_action' => '1', 'selected_items' => $item], 'change' => 'GprintPresetService::delete'],
 	'graph_templates'        => ['file' => 'graph_templates.php', 'handler' => 'form_actions', 'request' => ['drp_action' => '1', 'selected_items' => $item], 'change' => 'db_execute'],
 	'graphs'                 => ['file' => 'graphs.php', 'handler' => 'form_actions', 'request' => ['drp_action' => '1', 'delete_type' => '1', 'selected_items' => $item], 'change' => 'api_delete_graphs'],
 	'host'                   => ['file' => 'host.php', 'handler' => 'form_actions', 'request' => ['drp_action' => '3', 'selected_items' => $item], 'change' => 'api_device_disable_devices'],

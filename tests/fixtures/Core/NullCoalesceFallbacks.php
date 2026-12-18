@@ -395,13 +395,24 @@ if ($mode === 'pages') {
 	check(drawn('value') === '', 'new VDEF item has an empty value');
 
 	// Edit pages fill the form from the stored row, or from nothing for a new row.
-	foreach ([['color.php', 'color_edit', ['id' => 1, 'hex' => 'FF0000']], ['gprint_presets.php', 'gprint_presets_edit', ['id' => 1, 'name' => 'Normal']], ['managers.php', 'manager_edit', ['id' => 1, 'description' => 'NMS']], ['user_admin.php', 'user_edit', ['id' => 1, 'username' => 'admin']]] as [$file, $function, $row]) {
+	foreach ([['color.php', 'color_edit', ['id' => 1, 'hex' => 'FF0000']], ['managers.php', 'manager_edit', ['id' => 1, 'description' => 'NMS']], ['user_admin.php', 'user_edit', ['id' => 1, 'username' => 'admin']]] as [$file, $function, $row]) {
 		load($file, $function);
 		run($function, ['id' => '1', 'tab' => 'general'], ['db_fetch_row_prepared' => $row]);
 		check(injected() === [$row], $function . ' fills the form from the stored row');
 		run($function, ['tab' => 'general']);
 		check(injected() === [[]], $function . ' fills a new form from nothing');
 	}
+
+	load('gprint_presets.php', 'gprint_presets_edit');
+	$presets = new class {
+		public function find(string $id) : array {
+			return ['id' => $id, 'name' => 'Normal'];
+		}
+	};
+	run('gprint_presets_edit', ['id' => '1'], ['gprint_preset_service' => $presets]);
+	check(injected() === [['id' => '1', 'name' => 'Normal']], 'GPRINT edit fills the form from the stored preset');
+	run('gprint_presets_edit');
+	check(injected() === [[]], 'new GPRINT form starts empty');
 
 	// External link pages show the stored link, or empty fields for a new link.
 	load('links.php', 'edit_page');
