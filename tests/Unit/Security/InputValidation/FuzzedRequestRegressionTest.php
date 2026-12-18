@@ -331,6 +331,19 @@ test('lookups tolerate a missing session device, an array search and a missing f
 		->and($diff['warnings'])->toBe(array());
 });
 
+test('the device location lookup offers a restricted user only the locations of devices they may view', function () {
+	$rows       = array(array('location' => 'Rack A'), array('location' => 'Rack B'));
+	$restricted = fuzzed_request('site_locations', array('term' => 'Rack'), array('assoc' => $rows, 'session' => array('sess_user_id' => 5), 'config' => array('auth_method' => '1'), 'simple_perms' => false, 'allowed_locations' => array('Rack B')));
+	$full       = fuzzed_request('site_locations', array('term' => 'Rack'), array('assoc' => $rows, 'session' => array('sess_user_id' => 1), 'config' => array('auth_method' => '1'), 'simple_perms' => true, 'allowed_locations' => array('Rack B')));
+	$hidden     = fuzzed_request('site_locations', array('term' => 'Rack A'), array('assoc' => array($rows[0]), 'session' => array('sess_user_id' => 5), 'config' => array('auth_method' => '1'), 'simple_perms' => false, 'allowed_locations' => array('Rack B')));
+
+	expect(array_column(json_decode($restricted['output'], true), 'value'))->toBe(array('Rack B'))
+		->and($restricted['calls'])->toBe(array(array('get_simple_device_perms', 5)))
+		->and(array_column(json_decode($full['output'], true), 'value'))->toBe(array('Rack A', 'Rack B'))
+		->and(array_column(json_decode($hidden['output'], true), 'value'))->toBe(array('Rack A', ''))
+		->and($restricted['warnings'] + $full['warnings'] + $hidden['warnings'])->toBe(array());
+});
+
 test('a return URL sent as an array falls back to the default page', function () {
 	$result = fuzzed_request('redirect', array('returnto' => array('https://example.com/')));
 

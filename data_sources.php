@@ -567,6 +567,11 @@ function form_actions() {
 			input_validate_input_number($matches[1]);
 			/* ==================================================== */
 
+			/* the action skips a data source the user may not change, so do not offer it */
+			if (!data_source_authorized((int) $matches[1])) {
+				continue;
+			}
+
 			$ds_list .= '<li>' . html_escape(get_data_source_title($matches[1])) . '</li>';
 			$ds_array[$i] = $matches[1];
 
@@ -928,6 +933,23 @@ function data_source_require_authorized($local_data_id, $host_id = 0) {
 		header('Location: data_sources.php?header=false');
 		exit;
 	}
+}
+
+/**
+ * Returns to the Data Sources list after an access denial. A page opened directly gets the
+ * full page, and a page loaded into the console only its content. Used as part of Cacti's
+ * data sources functionality.
+ *
+ * @return void The function does not return.
+ */
+function data_source_denied_redirect() {
+	if (isset_request_var('header') && get_nfilter_request_var('header') == 'false') {
+		header('Location: data_sources.php?header=false');
+	} else {
+		header('Location: data_sources.php');
+	}
+
+	exit;
 }
 
 /**
