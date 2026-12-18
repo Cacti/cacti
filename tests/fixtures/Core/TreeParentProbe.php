@@ -42,7 +42,8 @@ require $root . '/include/global_constants.php';
 TreeSqliteFixture::install(__NAMESPACE__);
 
 foreach (array('api_tree_create_node', 'api_tree_copy_node', 'api_tree_parent_allowed', 'api_tree_branch_exists', 'api_tree_parse_node_data',
-	'api_tree_sort_branch', 'api_tree_sort_rows', 'api_tree_sort_inheriting_children', 'api_tree_get_branch_ordering', 'api_tree_item_save') as $function) {
+	'api_tree_sort_branch', 'api_tree_sort_rows', 'api_tree_sort_inheriting_children', 'api_tree_get_branch_ordering', 'api_tree_item_save',
+	'api_tree_object_exists') as $function) {
 	\cacti_fixture_source_function($root . '/lib/api_tree.php', $function, __NAMESPACE__);
 }
 
@@ -89,6 +90,18 @@ function cacti_sizeof($value) {
 	return is_array($value) || $value instanceof \Countable ? count($value) : 0;
 }
 
+function is_device_allowed($device_id, $user_id = 0) {
+	return false;
+}
+
+function is_graph_allowed($local_graph_id, $user_id = 0) {
+	return false;
+}
+
+function get_allowed_sites(...$args) {
+	return array();
+}
+
 function cacti_count($value) {
 	return cacti_sizeof($value);
 }
@@ -103,13 +116,17 @@ function sql_save($save, $table) {
 	return (int) TreeSqliteFixture::$pdo->lastInsertId();
 }
 
-[$action, $parent, $fails, $tree] = json_decode($argv[1], true, 512, JSON_THROW_ON_ERROR) + array(2 => false, 3 => 1);
+[$action, $parent, $fails, $tree, $node] = json_decode($argv[1], true, 512, JSON_THROW_ON_ERROR) + array(2 => false, 3 => 1, 4 => 'thost:5');
 
 $GLOBALS['tree_parent_save_fails'] = $fails;
 
 TreeSqliteFixture::reset(5000);
 TreeSqliteFixture::$pdo->exec("INSERT INTO graph_tree (id, name, sort_type) VALUES (1, 'one', 1), (2, 'two', 1)");
 TreeSqliteFixture::$pdo->exec("INSERT INTO host (id, description) VALUES (5, 'a device')");
+/* graph 7 and site 2 exist as well, none of them viewable by the user: a Trees user may still place them */
+TreeSqliteFixture::$pdo->exec("CREATE TABLE graph_local (id INTEGER PRIMARY KEY)");
+TreeSqliteFixture::$pdo->exec("INSERT INTO graph_local (id) VALUES (7)");
+TreeSqliteFixture::$pdo->exec("INSERT INTO sites (id, name) VALUES (2, 'a site')");
 TreeSqliteFixture::items(array(
 	array('id' => 1, 'parent' => 0, 'position' => 1, 'graph_tree_id' => 1, 'title' => 'A'),
 	array('id' => 2, 'parent' => 1, 'position' => 1, 'graph_tree_id' => 1, 'title' => 'B'),
@@ -134,7 +151,7 @@ if ($action === 'create') {
 	/* the Place on a Tree action of the device list */
 	api_tree_item_save(0, $tree, TREE_ITEM_TYPE_HOST, $parent, '', 0, 5, 0, 1, 1, false);
 } else {
-	api_tree_copy_node(1, 'thost:5', $parent, 0);
+	api_tree_copy_node(1, $node, $parent, 0);
 }
 
 $output = ob_get_clean();
