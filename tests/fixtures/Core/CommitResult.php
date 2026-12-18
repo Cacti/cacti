@@ -140,6 +140,10 @@ function raise_message(mixed $id) : void {
 	$GLOBALS['raised'][] = $id;
 }
 
+/* the graph and data source saves check permissions since #10065; the probe user may change every one */
+function graph_management_require_allowed($local_graph_id, $host_id = 0) {
+}
+
 function is_error_message() : bool {
 	return false;
 }

@@ -117,6 +117,10 @@ function raise_message($id, $message = '', $level = 0) {
 	$GLOBALS['probe']['messages'][] = $id;
 }
 
+/* the graph and data source saves check permissions since #10065; the probe user may change every one */
+function graph_management_require_allowed($local_graph_id, $host_id = 0) {
+}
+
 function probe_header($location) {
 	$GLOBALS['probe']['headers'][] = $location;
 }

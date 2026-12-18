@@ -43,6 +43,8 @@ switch (get_request_var('action')) {
 		header('Location: graphs.php?header=false&action=graph_edit&id=' . get_request_var('local_graph_id'));
 		break;
 	case 'item_edit':
+		graph_management_require_allowed(get_filter_request_var('local_graph_id'));
+
 		top_header();
 
 		item_edit();
@@ -109,6 +111,8 @@ function form_save() {
 		get_filter_request_var('graph_template_id');
 		get_filter_request_var('local_graph_template_item_id');
 		/* ==================================================== */
+
+		graph_management_require_allowed(get_request_var('local_graph_id'));
 
 		/* a stale or altered form must not overwrite an item of a template or another graph */
 		if (!isempty_request_var('graph_template_item_id') && !template_row_belongs_to('graph_templates_item', get_request_var('graph_template_item_id'), get_request_var('local_graph_id'), true)) {
@@ -305,6 +309,8 @@ function item_movedown() {
 	get_filter_request_var('local_graph_id');
 	/* ==================================================== */
 
+	graph_management_require_allowed(get_request_var('local_graph_id'));
+
 	if (!template_row_belongs_to('graph_templates_item', get_request_var('id'), get_request_var('local_graph_id'), true)) {
 		raise_message('graph_item_mismatch', __('The Graph Item no longer exists or does not belong to this Graph.'), MESSAGE_LEVEL_ERROR);
 
@@ -334,6 +340,8 @@ function item_moveup() {
 	get_filter_request_var('local_graph_id');
 	/* ==================================================== */
 
+	graph_management_require_allowed(get_request_var('local_graph_id'));
+
 	if (!template_row_belongs_to('graph_templates_item', get_request_var('id'), get_request_var('local_graph_id'), true)) {
 		raise_message('graph_item_mismatch', __('The Graph Item no longer exists or does not belong to this Graph.'), MESSAGE_LEVEL_ERROR);
 
@@ -360,6 +368,8 @@ function item_remove() {
 	get_filter_request_var('id');
 	get_filter_request_var('local_graph_id');
 	/* ==================================================== */
+
+	graph_management_require_allowed(get_request_var('local_graph_id'));
 
 	if (!template_row_belongs_to('graph_templates_item', get_request_var('id'), get_request_var('local_graph_id'), true)) {
 		raise_message('graph_item_mismatch', __('The Graph Item no longer exists or does not belong to this Graph.'), MESSAGE_LEVEL_ERROR);

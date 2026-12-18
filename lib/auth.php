@@ -1083,6 +1083,36 @@ function is_graph_allowed($local_graph_id, $user_id = 0, $hide_disabled = true) 
 }
 
 /**
+ * Ends a Graph management request for a Graph the current user may not use, or one that would
+ * move a Graph to a Device they may not use, and returns them to the Graph list. Used by
+ * graphs.php and graphs_items.php.
+ *
+ * @param int $local_graph_id The Graph to change, or 0 for a new Graph.
+ * @param int $host_id        The Device the Graph is to use, or 0 when it does not change.
+ *
+ * @return void Returns only when the user may make the change.
+ */
+function graph_management_require_allowed($local_graph_id, $host_id = 0) {
+	$allowed      = true;
+	$current_host = 0;
+
+	if ($local_graph_id > 0) {
+		$allowed      = is_graph_allowed($local_graph_id, 0, false);
+		$current_host = db_fetch_cell_prepared('SELECT host_id FROM graph_local WHERE id = ?', array($local_graph_id));
+	}
+
+	if ($allowed && $host_id > 0 && $host_id != $current_host) {
+		$allowed = is_device_allowed($host_id, 0, false);
+	}
+
+	if (!$allowed) {
+		raise_message('permission_denied');
+		header('Location: graphs.php?header=false');
+		exit;
+	}
+}
+
+/**
  * A helper function to checking Tree permissions. Used as part of Cacti's lib functionality.
  *
  * @param array $objects A set of tree objects.

@@ -70,3 +70,66 @@ test('install/functions.php disables network access when parsing template XML', 
 
 	expect($source)->toContain("simplexml_load_string(\$xml, 'SimpleXMLElement', LIBXML_NONET)");
 });
+
+require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
+
+function graph_management_auth_probe(string $scenario, array $request = []) : array {
+	$args = [$scenario];
+
+	foreach ($request as $name => $value) {
+		$args[] = $name . '=' . $value;
+	}
+
+	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/GraphManagementAuthProbe.php', $args);
+}
+
+test('the graph management guard allows a permitted graph and device and denies the others', function () : void {
+	$denied  = ['returned' => false, 'messages' => ['permission_denied'], 'writes' => []];
+	$allowed = ['returned' => true, 'messages' => [], 'writes' => []];
+
+	expect(graph_management_auth_probe('graph_guard', ['local_graph_id' => 1]))->toBe($allowed)
+		->and(graph_management_auth_probe('graph_guard', ['local_graph_id' => 1, 'host_id' => 10]))->toBe($allowed)
+		->and(graph_management_auth_probe('graph_guard', ['local_graph_id' => 0, 'host_id' => 10]))->toBe($allowed)
+		->and(graph_management_auth_probe('graph_guard', ['local_graph_id' => 2]))->toBe($denied)
+		->and(graph_management_auth_probe('graph_guard', ['local_graph_id' => 1, 'host_id' => 20]))->toBe($denied)
+		->and(graph_management_auth_probe('graph_guard', ['local_graph_id' => 0, 'host_id' => 20]))->toBe($denied);
+});
+
+test('the data source guard allows a permitted or deviceless data source and denies the others', function () : void {
+	$denied  = ['returned' => false, 'messages' => ['permission_denied'], 'writes' => []];
+	$allowed = ['returned' => true, 'messages' => [], 'writes' => []];
+
+	expect(graph_management_auth_probe('ds_guard', ['local_data_id' => 5]))->toBe($allowed)
+		->and(graph_management_auth_probe('ds_guard', ['local_data_id' => 7]))->toBe($allowed)
+		->and(graph_management_auth_probe('ds_guard', ['local_data_id' => 0, 'host_id' => 10]))->toBe($allowed)
+		->and(graph_management_auth_probe('ds_guard', ['local_data_id' => 6]))->toBe($denied)
+		->and(graph_management_auth_probe('ds_guard', ['local_data_id' => 5, 'host_id' => 20]))->toBe($denied);
+});
+
+test('graph and data source edit, save, item and change device requests stop at the guard', function () : void {
+	$denied = ['returned' => false, 'messages' => ['permission_denied'], 'writes' => []];
+
+	foreach ([
+		['graphs_form_save', ['local_graph_id' => 2, 'host_id' => 20]],
+		['graphs_form_save', ['local_graph_id' => 1, 'host_id' => 20]],
+		['ds_form_save', ['local_data_id' => 6, 'save_component_data_source' => 1]],
+		['ds_form_save', ['local_data_id' => 5, 'host_id' => 20, 'save_component_data_source' => 1]],
+		['item_remove', ['id' => 9, 'local_graph_id' => 2]],
+		['item_movedown', ['id' => 9, 'local_graph_id' => 2]],
+		['item_moveup', ['id' => 9, 'local_graph_id' => 2]],
+		['items_form_save', ['save_component_item' => 1, 'local_graph_id' => 2]],
+		['graphs_case_item', ['id' => 2]],
+		['graphs_case_lock', ['id' => 2]],
+		['graphs_case_edit', ['id' => 2]],
+		['graphs_change_device', ['host_id' => 20]],
+		['items_case_item_edit', ['local_graph_id' => 2]],
+		['ds_case_data_edit', ['id' => 6]],
+		['ds_change_device', ['host_id' => 20]],
+	] as [$scenario, $request]) {
+		expect(graph_management_auth_probe($scenario, $request))->toBe($denied, $scenario);
+	}
+
+	expect(graph_management_auth_probe('graphs_form_save', ['local_graph_id' => 1, 'host_id' => 10]))->toBe(['returned' => true, 'messages' => [], 'writes' => []])
+		->and(graph_management_auth_probe('items_form_save', ['save_component_item' => 1, 'local_graph_id' => 1]))->toBe(['returned' => true, 'messages' => [], 'writes' => []])
+		->and(graph_management_auth_probe('item_remove', ['id' => 9, 'local_graph_id' => 1]))->toBe(['returned' => true, 'messages' => [], 'writes' => ['DELETE FROM graph_templates_item WHERE id = ?']]);
+});
