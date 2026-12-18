@@ -146,8 +146,10 @@ jobs:
             Unit/Core/Boost/BoostPollerCoordinationBehaviorTest.php \
             Unit/Core/Boost/BoostPollerDrainBehaviorTest.php \
             Unit/Core/Boost/BoostPollerOutputBehaviorTest.php \
+            Unit/Core/FormSaveFailureTest.php \
             Unit/Core/LoginRealmBindingTest.php \
             Unit/Core/Rrd/RrdAcknowledgementResponseFileTest.php \
+            Unit/Ui/Graph/GraphDuplicateMissingRowTest.php \
             Unit/Security/Session/SessionHandlerGcTest.php \
             integration/BoostOnDemandDeleteDstMariaDbTest.php \
             integration/BoostProcessTableMariaDbTest.php
