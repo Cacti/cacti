@@ -29,6 +29,10 @@ test('a caller without the Trees realm still changes only the trees they own', f
 	expect(run('execute:owner', '2', 7, 8)['changed'])->toBe(array(7));
 });
 
+test('a tree manager does not act on a tree that no longer exists', function () {
+	expect(run('execute', '2', 7, 99)['changed'])->toBe(array(7));
+});
+
 test('an empty selection asks the user to select a tree before the page is drawn', function () {
 	$result = run('confirm', '2');
 
