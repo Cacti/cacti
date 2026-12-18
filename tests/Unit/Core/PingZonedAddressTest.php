@@ -123,3 +123,42 @@ test('this host answers on its own zoned link-local address', function () {
 		socket_close($listener);
 	}
 });
+
+require_once dirname(__DIR__, 2) . '/Helpers/IsolatedProbe.php';
+
+/*
+ * A Device hostname may name its SNMP transport in any letter case, and with
+ * the SNMP port in the target, as the SNMP functions accept it. The ping took
+ * only lower case prefixes off and kept the port, so cmd.php found no address
+ * and reported such a Device down whenever its availability included a ping.
+ */
+function ping_transport_probe() : array {
+	static $result = null;
+
+	if ($result === null) {
+		$result = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Core/PingTransportHostnameProbe.php');
+	}
+
+	return $result;
+}
+
+test('the ping takes the transport and the SNMP port off a Device hostname', function () {
+	expect(ping_transport_probe()['strip'])->toBe([
+		'tcp:192.0.2.1:1161'   => '192.0.2.1',
+		'TCP:localhost'        => 'localhost',
+		'Udp:127.0.0.1'        => '127.0.0.1',
+		'udp6:[::1]:1161'      => '::1',
+		'tcp6:[2001:db8::1]'   => '2001:db8::1',
+		'udp6:::1'             => '::1',
+		'[2001:db8::5]'        => '2001:db8::5',
+		'host.example.com'     => 'host.example.com',
+		'2001:db8::7'          => '2001:db8::7',
+		'tcp:host.example.com' => 'host.example.com',
+	]);
+});
+
+test('a Device whose hostname names its transport answers a UDP and a TCP ping', function () {
+	foreach (ping_transport_probe()['ping'] as $case => $ping) {
+		expect($ping)->toBe(['up' => true, 'log' => []], $case);
+	}
+});
