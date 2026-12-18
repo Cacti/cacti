@@ -1230,7 +1230,6 @@ function boost_output_rrd_data($child) {
 
 	$rrd_updates       = 0;
 	$processed_rows    = 0;
-	$rrdtool_pipe      = rrd_init(true, true);
 	$runtime_exceeded  = false;
 
 	if (!boost_is_valid_archive_table($archive_table) || !boost_dynamic_table_exists_uncached($archive_table)) {
@@ -1240,12 +1239,10 @@ function boost_output_rrd_data($child) {
 	}
 
 	if ($range_start <= 0 || $range_end < $range_start) {
-		if (is_resource($rrdtool_pipe) || is_array($rrdtool_pipe)) {
-			rrd_close($rrdtool_pipe);
-		}
-
 		return 0;
 	}
+
+	$rrdtool_pipe = rrd_init(true, true);
 
 	if (!is_resource($rrdtool_pipe) && !is_array($rrdtool_pipe)) {
 		cacti_log('ERROR: Boost could not initialize an acknowledged RRDtool worker.', true, 'BOOST');
@@ -1683,7 +1680,7 @@ function boost_process_local_data_ids($child, $rrdtool_pipe) {
 								cacti_log("Parsed MULTI output field '" . $matches[0] . ':' . $field . "' [map " . $matches[0] . '->' . $field . ']', true, 'BOOST', ($debug ? POLLER_VERBOSITY_NONE:POLLER_VERBOSITY_HIGH));
 
 								if (trim(read_config_option('path_boost_log')) != '') {
-									print "DEBUG: Parsed MULTI output field in path 1 '" . $matches[0] . "' [map " . $field . '->' . $field . ']' . PHP_EOL;
+									print "DEBUG: Parsed MULTI output field in path 1 '" . $matches[0] . "' [map " . $matches[0] . '->' . $field . ']' . PHP_EOL;
 								}
 
 								$rrd_tmpl .= ($rrd_tmpl != '' ? ':':'') . $field;
@@ -1725,7 +1722,7 @@ function boost_process_local_data_ids($child, $rrdtool_pipe) {
 										cacti_log("Parsed MULTI output field in path 2 '" . $matches[0] . ':' . $matches[1] . "' [map " . $matches[0] . '->' . $field . ']', true, 'BOOST', ($debug ? POLLER_VERBOSITY_NONE:POLLER_VERBOSITY_HIGH));
 
 										if (trim(read_config_option('path_boost_log')) != '') {
-											print "DEBUG: Parsed MULTI output field '" . $matches[0] . "' [map " . $matches[1] . '->' . $field . ']' . PHP_EOL;
+											print "DEBUG: Parsed MULTI output field '" . $matches[0] . "' [map " . $matches[0] . '->' . $field . ']' . PHP_EOL;
 										}
 
 										$rrd_tmpl .= ($rrd_tmpl != '' ? ':':'') . $field;
@@ -1743,12 +1740,8 @@ function boost_process_local_data_ids($child, $rrdtool_pipe) {
 										$buflen += 2;
 									}
 
-									if (trim(read_config_option('path_boost_log')) != '') {
-										print "DEBUG: Parsed MULTI output field '" . $matches[0] . "' [map " . $matches[1] . '->' . $nt_rrd_field_names[$matches[1]] . ']' . PHP_EOL;
-									}
+									$vals_in_buffer++;
 								}
-
-								$vals_in_buffer++;
 							}
 						}
 					}

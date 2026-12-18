@@ -438,6 +438,10 @@ function api_duplicate_graph($_local_graph_id, $_graph_template_id, $graph_title
 			WHERE local_graph_id = ?',
 			array($_local_graph_id));
 
+		if (!cacti_sizeof($graph_template_graph)) {
+			return false;
+		}
+
 		$graph_template_items = db_fetch_assoc_prepared('SELECT *
 			FROM graph_templates_item
 			WHERE local_graph_id = ?',
@@ -481,6 +485,10 @@ function api_duplicate_graph($_local_graph_id, $_graph_template_id, $graph_title
 			WHERE graph_template_id = ?
 			AND local_graph_id=0',
 			array($_graph_template_id));
+
+		if (!cacti_sizeof($graph_template_graph)) {
+			return false;
+		}
 
 		$graph_template_items  = db_fetch_assoc_prepared('SELECT *
 			FROM graph_templates_item
