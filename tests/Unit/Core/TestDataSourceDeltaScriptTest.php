@@ -66,3 +66,49 @@ test('a script server script that does not exist is not run again', function () 
 
 	expect($run)->toBe(array('result' => false, 'commands' => array()));
 });
+
+function test_data_source_trace(array $calls) : array {
+	return cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Core/DsvLogRedactionProbe.php', array(json_encode($calls)));
+}
+
+test('the Data Source trace masks the SNMP credentials of a device and its fields', function () {
+	$lines = test_data_source_trace(array(
+		array('host', array('id' => 81, 'hostname' => 'router', 'snmp_community' => 'r7Community', 'snmp_username' => 'r7user',
+			'snmp_password' => 'r7AuthPass', 'snmp_priv_passphrase' => 'r7PrivPass')),
+		array('SNMP data_template_data', array(array('id' => 4, 'type_code' => 'snmp_password', 'value' => 'r7FieldPass'),
+			array('id' => 1, 'type_code' => 'hostname', 'value' => 'router'))),
+		array('SNMP value snmp_priv_passphrase', 'r7Pr'),
+		array('SNMP value replace template snmp_community', 'abc'),
+		array('script', '/usr/share/cacti/scripts/ss_query.php router r7Community 161'),
+		array('output', 'value:12'),
+	));
+
+	$trace = implode("\n", $lines);
+
+	expect($trace)->not->toContain('r7Community')
+		->and($trace)->not->toContain('r7AuthPass')
+		->and($trace)->not->toContain('r7PrivPass')
+		->and($trace)->not->toContain('r7FieldPass')
+		->and($trace)->not->toContain('r7Pr"')
+		->and($lines[3])->toBe('DSTRACE SNMP value replace template snmp_community = ********')
+		->and($lines[4])->toBe('DSTRACE script = /usr/share/cacti/scripts/ss_query.php router ******** 161')
+		->and($lines[5])->toBe('DSTRACE output = value:12')
+		->and($trace)->toContain('"snmp_username":"r7user"')
+		->and($trace)->toContain('"type_code":"hostname","value":"router"');
+});
+
+test('the Data Source trace keeps empty credentials and other values as they are', function () {
+	$lines = test_data_source_trace(array(
+		array('host', array('snmp_community' => '', 'snmp_password' => '', 'description' => 'edge')),
+		array('SNMP value snmp_community', ''),
+		array('num_output_fields', 1),
+		array('script_path', null),
+	));
+
+	expect($lines)->toBe(array(
+		'DSTRACE host = {"snmp_community":"","snmp_password":"","description":"edge"}',
+		'DSTRACE SNMP value snmp_community = ',
+		'DSTRACE num_output_fields = 1',
+		'DSTRACE script_path = NULL',
+	));
+});

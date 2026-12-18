@@ -2636,8 +2636,104 @@ function is_valid_pathname($path) {
  */
 function dsv_log($message, $data = null, $level = POLLER_VERBOSITY_LOW) {
 	if (read_config_option('data_source_trace') == 'on') {
-		cacti_log(($message . ' = ') . (is_array($data) ? json_encode($data) : ($data === null ? 'NULL' : $data)), false, 'DSTRACE', $level);
+		if (is_array($data)) {
+			$data = json_encode(dsv_log_redact($data));
+		} elseif ($data === null) {
+			$data = 'NULL';
+		} elseif (preg_match('/(^|[\s_])(' . implode('|', dsv_log_secret_fields()) . ')$/', (string) $message) && (string) $data !== '') {
+			dsv_log_secrets(array((string) $data));
+
+			$data = '********';
+		}
+
+		cacti_log(dsv_log_mask((string) $message . ' = ' . $data), false, 'DSTRACE', $level);
 	}
+}
+
+/**
+ * Returns the device and data input field names whose values are credentials, so the Data
+ * Source trace never writes them to the Cacti log. Used as part of Cacti's lib functionality.
+ *
+ * @return array The field names.
+ */
+function dsv_log_secret_fields() {
+	return array('snmp_community', 'snmp_password', 'snmp_priv_passphrase', 'snmp_auth_passphrase', 'password');
+}
+
+/**
+ * Remembers the credentials the Data Source trace has seen, so a later trace line that carries
+ * one inside a command line is masked too. Used as part of Cacti's lib functionality.
+ *
+ * @param array $add Credential values to remember.
+ *
+ * @return array The credential values remembered so far.
+ */
+function dsv_log_secrets($add = array()) {
+	static $secrets = array();
+
+	foreach ($add as $secret) {
+		if (is_scalar($secret) && (string) $secret !== '') {
+			$secrets[(string) $secret] = true;
+		}
+	}
+
+	return array_keys($secrets);
+}
+
+/**
+ * Replaces the credential values of a device row or data input field list with a mask before it
+ * is traced. Used as part of Cacti's lib functionality.
+ *
+ * @param array $data The data to be traced.
+ *
+ * @return array The data with its credentials masked.
+ */
+function dsv_log_redact($data) {
+	$fields = dsv_log_secret_fields();
+
+	/* a data input field row names its credential in type_code and carries it in value */
+	$typed_secret = isset($data['type_code']) && is_string($data['type_code']) && in_array($data['type_code'], $fields, true);
+
+	foreach ($data as $key => $value) {
+		if (is_array($value)) {
+			$data[$key] = dsv_log_redact($value);
+		} elseif (($typed_secret && $key === 'value') || (is_string($key) && in_array($key, $fields, true))) {
+			if (is_scalar($value) && (string) $value !== '') {
+				dsv_log_secrets(array($value));
+
+				$data[$key] = '********';
+			}
+		}
+	}
+
+	return $data;
+}
+
+/**
+ * Masks every remembered credential that appears in a Data Source trace line, such as the
+ * arguments of a script command. Values shorter than four characters are only masked where
+ * they are named, as masking them everywhere would make the trace unreadable. Used as part of
+ * Cacti's lib functionality.
+ *
+ * @param string $text The trace line.
+ *
+ * @return string The trace line with the credentials masked.
+ */
+function dsv_log_mask($text) {
+	$secrets = array_filter(dsv_log_secrets(), function($secret) {
+		return strlen($secret) >= 4;
+	});
+
+	/* the longest first, so a credential that contains another is masked whole */
+	usort($secrets, function($a, $b) {
+		return strlen($b) - strlen($a);
+	});
+
+	foreach ($secrets as $secret) {
+		$text = str_replace(array($secret, trim((string) json_encode($secret), '"')), '********', $text);
+	}
+
+	return $text;
 }
 
 /**
@@ -2893,7 +2989,7 @@ function test_data_source($data_template_id, $host_id, $snmp_query_id = 0, $snmp
 					$value = $field['value'];
 
 					dsv_log('SNMP field', $field);
-					dsv_log('SNMP value', $value);
+					dsv_log("SNMP value $key", $value);
 
 					if (!empty($suggested_vals['custom_data'][$data_template_id][$field['id']])) {
 						$value = $suggested_vals['custom_data'][$data_template_id][$field['id']];
