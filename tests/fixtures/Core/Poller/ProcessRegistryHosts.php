@@ -13,7 +13,7 @@
  *   legacy      a table that still lacks the hostname column
  *   registry    the registry on a converted table, shared with another host
  *   running     this host's timed-out task whose process still runs
- *   force       a registration cleared by hand, as install and upgrade --force do */
+ *   force       a registration cleared by hand, as install and upgrade --clear-registration do */
 
 if (PHP_SAPI !== 'cli') {
 	http_response_code(404);
@@ -297,7 +297,7 @@ switch ($mode) {
 		$stale = ['id' => 2, 'pid' => GONE_PID, 'tasktype' => 'install', 'taskname' => 'master', 'taskid' => 0, 'timeout' => 86400,
 			'started' => '2026-12-17 10:00:00', 'hostname' => 'previous-name.invalid', 'timeout_exceeded' => 0, 'current_timestamp' => 1700000400];
 
-		/* without --force the task stays refused and nothing is deleted */
+		/* without --clear-registration the task stays refused and nothing is deleted */
 		step(['row' => $stale]);
 		$results['refused']    = done(register_process_start('install', 'master', 0, 86400));
 		step(['row' => $stale]);

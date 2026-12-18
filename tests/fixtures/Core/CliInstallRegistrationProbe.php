@@ -17,7 +17,7 @@
  * cli/upgrade_database.php against recorded registry calls, and prints what
  * it printed and called as JSON. The script ends with its own exit status.
  *
- *   php CliInstallRegistrationProbe.php '{"script":"install","force":true,"held":false}'
+ *   php CliInstallRegistrationProbe.php '{"script":"install","force":false,"clear":true,"held":false}'
  */
 
 namespace CliInstallRegistrationProbe;
@@ -65,7 +65,7 @@ ob_start();
 
 $script = $root . '/cli/' . ($scenario['script'] == 'install' ? 'install_cacti.php' : 'upgrade_database.php');
 
-\cacti_fixture_source_block($script, __NAMESPACE__, '/^(if \(\$force(?:_install)?\) \{\n.*?^register_shutdown_function\(\'unregister_process\'[^\n]*\n)/ms', array(
-	'force'         => $scenario['force'],
-	'force_install' => $scenario['force'],
+\cacti_fixture_source_block($script, __NAMESPACE__, '/^(if \(\$clear_registration\) \{\n.*?^register_shutdown_function\(\'unregister_process\'[^\n]*\n)/ms', array(
+	'force_install'      => $scenario['force'],
+	'clear_registration' => $scenario['clear'],
 ));

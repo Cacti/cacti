@@ -35,8 +35,9 @@ global $debug;
 $debug = false;
 $options = array('Runtime' => 'Cli');
 
-$should_install = false;
-$force_install  = false;
+$should_install     = false;
+$force_install      = false;
+$clear_registration = false;
 
 display_version();
 
@@ -112,6 +113,9 @@ if (cacti_sizeof($parms)) {
 			case '-f':
 				$force_install = true;
 				break;
+			case '--clear-registration':
+				$clear_registration = true;
+				break;
 			case '--ini':
 			case '-i':
 				get_install_option($options, $value, false);
@@ -178,19 +182,21 @@ include_once($config['base_path'] . '/lib/utility.php');
 /* One installer at a time, as install/background.php does. A registration this
  * host left behind is reclaimed by register_process_start() once its process has
  * exited. One under another host name, such as this host's name before it was
- * changed, is kept until its timeout unless --force clears it. The shutdown
+ * changed, is kept until its timeout unless --clear-registration clears it.
+ * --force does not, as container entrypoints and web nodes sharing one database
+ * pass it on every start while another host may be installing. The shutdown
  * function also runs on the exit() calls below. */
-if ($force_install) {
+if ($clear_registration) {
 	cacti_process_registry_clear_stale('install', 'master', '0');
 }
 
 if (!register_process_start('install', 'master', '0', 86400)) {
 	print 'An Installation was already in progress' . PHP_EOL;
 
-	if ($force_install) {
+	if ($clear_registration) {
 		print 'Its process is still running on this host, or another process registered first' . PHP_EOL;
 	} else {
-		print 'If no installation or upgrade is running on any host, rerun with --force to clear its registration' . PHP_EOL;
+		print 'If no installation or upgrade is running on any host, rerun with --clear-registration to clear its registration' . PHP_EOL;
 	}
 
 	exit(1);
@@ -446,9 +452,11 @@ function display_help () {
 	print '  -d  | --debug           - Display verbose output during execution' . PHP_EOL;
 	print '  -h  | --help            - Display this help' . PHP_EOL;
 	print '  -v  | --version         - Display version' . PHP_EOL;
-	print '  -f  | --force           - Override certain safety checks, and clear the' . PHP_EOL;
-	print '                            registration of an installation that is not running' . PHP_EOL;
-	print '                            on this host. Use it only when no other host runs one' . PHP_EOL;
+	print '  -f  | --force           - Override certain safety checks' . PHP_EOL;
+	print '        --clear-registration' . PHP_EOL;
+	print '                          - Clear the registration of an installation that is' . PHP_EOL;
+	print '                            not running on this host. Use it only when no other' . PHP_EOL;
+	print '                            host runs one' . PHP_EOL;
 	print PHP_EOL . 'Required:' . PHP_EOL;
 	print '  --accept-eula           - Accept the End User License Agreement' . PHP_EOL;
 	print '  --install               - Perform the installation' . PHP_EOL;
