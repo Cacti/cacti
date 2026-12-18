@@ -130,6 +130,7 @@
     "prefer-stable": true,
     "autoload": {
         "psr-4": {
+            "Cacti\\Cdef\\": "lib/Cdef/",
             "Cacti\\Logging\\": "lib/Logging/",
             "Cacti\\Console\\": "lib/Console/",
             "Cacti\\Auth\\": "lib/Auth/",
