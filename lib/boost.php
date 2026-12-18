@@ -1487,7 +1487,9 @@ function boost_poller_id_check() {
  * @param mixed $rrdtool_pipe An existing RRDTool pipe resource. If not provided, a new pipe will
  *   be initialized and closed within the function.
  *
- * @return bool Returns false if Boost is not enabled or not properly configured.
+ * @return false|null False when Boost is enabled but cannot run on this Data Collector, otherwise
+ *   null. The rows are flushed, or retained for a later run, before RRDtool reads the file; the
+ *   caller in rrdtool_function_fetch() does not use the result.
  */
 function boost_fetch_cache_check($local_data_id, $rrdtool_pipe = false) {
 	global $config;
@@ -1513,8 +1515,8 @@ function boost_fetch_cache_check($local_data_id, $rrdtool_pipe = false) {
 		/* install the boost error handler */
 		set_error_handler('boost_error_handler');
 
-		/* process input parameters */
-		if (!is_resource($rrdtool_pipe)) {
+		/* reuse the caller's pipe or RRDtool Proxy connection (an array) */
+		if (!is_resource($rrdtool_pipe) && !is_array($rrdtool_pipe)) {
 			$rrdtool_pipe = rrd_init(true, true);
 			$close_pipe = true;
 		} else {
@@ -1818,7 +1820,10 @@ function boost_graph_cache_check($local_graph_id, $rra_id, $rrdtool_pipe, &$grap
 		if (cacti_sizeof($local_data_ids)) {
 			$updates = 0;
 			foreach($local_data_ids as $local_data_id) {
-				$updates += boost_process_poller_output($local_data_id['local_data_id'], $rrdtool_pipe);
+				/* count failures (-1) as updates too, so a sum cannot cancel a written data source */
+				if (boost_process_poller_output($local_data_id['local_data_id'], $rrdtool_pipe) != 0) {
+					$updates++;
+				}
 			}
 
 			if ($updates) {
@@ -2446,12 +2451,6 @@ function boost_process_poller_output($local_data_id, $rrdtool_pipe = '') {
 		$multi_vals_set = false;
 		$multi_fields   = array();
 
-		$last_item = array(
-			'local_data_id' => -1,
-			'timestamp'     => -1,
-			'rrd_name'      => ''
-		);
-
 		/* we are going to blow away all record if ok */
 		$vals_in_buffer = 0;
 
@@ -2492,16 +2491,6 @@ function boost_process_poller_output($local_data_id, $rrdtool_pipe = '') {
 		/* go through each poller_output_boost entries and process */
 		foreach ($results as $item) {
 			if (cacti_sizeof($unused_data_source_names) && isset($unused_data_source_names[$item['rrd_name']])) {
-				continue;
-			}
-
-			/**
-			 * detect duplicate records, this should not happen,
-			 * but adding just in case.
-			 */
-			if ($last_item['timestamp'] == $item['timestamp'] && $last_item['rrd_name'] == $item['rrd_name']) {
-				cacti_log(sprintf('WARNING: Skipping %s:%s due to duplicate record...', $item['local_data_id'], $item['rrd_name']), false, 'BOOST');
-
 				continue;
 			}
 
@@ -2665,11 +2654,43 @@ function boost_process_poller_output($local_data_id, $rrdtool_pipe = '') {
 	 */
 	boost_timer('delete', BOOST_TIMER_START);
 
+	/**
+	 * Delete exactly the keys that were read. Collectors and poller_recovery.php keep inserting
+	 * while the RRD is written, and a recovered sample can be older than $timestamp, so an
+	 * open-ended time range would remove rows that were never written.
+	 *
+	 * Keys match on the Unix time, as FROM_UNIXTIME() goes through the session time zone and
+	 * the instants of repeated local hours share one local time. The surrounding time range
+	 * keeps the delete on the primary key. Its bounds go through the same conversion, which can
+	 * move a bound back by as much as a zone ever turned its clocks back: the tz database's
+	 * largest backward jump is 23 hours (Pacific/Kwajalein), and Antarctica/Casey went back
+	 * three hours as recently as 2023. One day of slack covers every one, so the conversion
+	 * cannot exclude a row that was read.
+	 */
 	if ($updates_ok && cacti_sizeof($results)) {
-		$updates_ok = db_execute_prepared('DELETE FROM poller_output_boost
-			WHERE local_data_id = ?
-			AND time < FROM_UNIXTIME(?)',
-			array($local_data_id, $timestamp), false) !== false;
+		foreach (array_chunk($results, 500) as $chunk) {
+			$clauses = array();
+			$keys    = array();
+			$times   = array_map('intval', array_column($chunk, 'timestamp'));
+
+			foreach ($chunk as $item) {
+				$clauses[] = '(rrd_name = ? AND UNIX_TIMESTAMP(time) = ?)';
+				$keys[]    = $item['rrd_name'];
+				$keys[]    = (int) $item['timestamp'];
+			}
+
+			$params = array_merge(array($local_data_id, max(1, min($times) - 86400), max($times) + 86400), $keys);
+
+			if (db_execute_prepared('DELETE FROM poller_output_boost
+				WHERE local_data_id = ?
+				AND time BETWEEN FROM_UNIXTIME(?) AND FROM_UNIXTIME(?)
+				AND (' . implode(' OR ', $clauses) . ')',
+				$params, false) === false) {
+				$updates_ok = false;
+
+				break;
+			}
+		}
 	}
 
 	boost_timer('delete', BOOST_TIMER_END);

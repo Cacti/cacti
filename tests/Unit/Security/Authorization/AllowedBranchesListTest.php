@@ -241,3 +241,22 @@ test('the unrestricted list reads the device columns only where the device is jo
 		->toContain("AND h.deleted = ''")
 		->toContain("WHERE gt.enabled = 'on' AND (gt.id = 1)");
 });
+
+test('a branch is judged with the permissions of the given user', function () : void {
+	// branch 20 holds graph 1, which user 6 may view and the signed-in user 5 may not
+	$visited = [];
+	expect(is_tree_branch_empty(1, 20, $visited, 6))->toBeFalse();
+
+	$visited = [];
+	expect(is_tree_branch_empty(1, 20))->toBeTrue();
+
+	// branch 23 holds device 2 one level down
+	$visited = [];
+	expect(is_tree_branch_empty(1, 23, $visited, 6))->toBeFalse();
+
+	$_SESSION = ['sess_user_id' => 6];
+
+	$visited = [];
+	expect(is_tree_branch_empty(1, 20, $visited, 5))->toBeTrue()
+		->and(is_tree_branch_empty(1, 20))->toBeFalse();
+});

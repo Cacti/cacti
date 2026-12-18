@@ -120,7 +120,8 @@ function api_device_remove($device_id) {
 /**
  * Removes a device from a remote data collectors. Used as part of Cacti's lib functionality.
  *
- * @param array|int $device_ids Device id or an array of device_ids of a host or hosts.
+ * @param array|int $device_ids Device id or an array of device_ids of a host or hosts. Ids
+ *   that are not positive integers are ignored; if none remain, nothing is removed.
  * @param int $poller_id The previous poller if it changed.
  *
  * @return void No value is returned.
@@ -130,6 +131,15 @@ function api_device_purge_from_remote($device_ids, $poller_id = 0) {
 
 	if (!is_array($device_ids)) {
 		$device_ids = array($device_ids);
+	}
+
+	/* an id that is not a positive integer matches the objects of no device */
+	$device_ids = array_values(array_filter(array_map(function ($id) {
+		return filter_var($id, FILTER_VALIDATE_INT, array('options' => array('min_range' => 1)));
+	}, $device_ids)));
+
+	if (!cacti_sizeof($device_ids)) {
+		return;
 	}
 
 	if ($poller_id > 1) {

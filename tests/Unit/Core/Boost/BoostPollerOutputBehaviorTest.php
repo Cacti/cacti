@@ -75,6 +75,8 @@ function boost_queue_rrd_failure($local_data_id, $rrd_path, $rrd_template, $upda
 }
 
 function rrd_init($output_to_term = true, $read_response = false) {
+	$GLOBALS['boost_poller_output']['opened']++;
+
 	return $GLOBALS['boost_poller_output']['pipe'];
 }
 
@@ -122,6 +124,7 @@ function boostPollerOutputReset() {
 		'queued'         => array(),
 		'disposition'    => array('handled' => true, 'queued_samples' => 1, 'discarded_samples' => 0),
 		'pipe'           => array('pipe'),
+		'opened'         => 0,
 		'closed'         => 0,
 		'archive_valid'  => true,
 		'archive_exists' => true,
@@ -275,12 +278,28 @@ test('RRD worker startup validates archive range and acknowledged pipe state', f
 	boostPollerOutputReset();
 	$GLOBALS['range_start'] = 0;
 	expect(boost_output_rrd_data(1))->toBe(0)
-		->and($GLOBALS['boost_poller_output']['closed'])->toBe(1);
+		->and($GLOBALS['boost_poller_output']['opened'])->toBe(0);
 
 	boostPollerOutputReset();
 	$GLOBALS['range_start'] = 1;
 	$GLOBALS['boost_poller_output']['pipe'] = false;
 	expect(boost_output_rrd_data(1))->toBe(-1);
+});
+
+test('RRD worker startup opens no RRDtool worker for an archive or range it rejects', function () {
+	$GLOBALS['boost_poller_output']['archive_valid'] = false;
+	expect(boost_output_rrd_data(1))->toBe(-1)
+		->and($GLOBALS['boost_poller_output']['opened'])->toBe($GLOBALS['boost_poller_output']['closed']);
+
+	boostPollerOutputReset();
+	$GLOBALS['boost_poller_output']['archive_exists'] = false;
+	expect(boost_output_rrd_data(1))->toBe(-1)
+		->and($GLOBALS['boost_poller_output']['opened'])->toBe($GLOBALS['boost_poller_output']['closed']);
+
+	boostPollerOutputReset();
+	$GLOBALS['range_start'] = 0;
+	expect(boost_output_rrd_data(1))->toBe(0)
+		->and($GLOBALS['boost_poller_output']['opened'])->toBe($GLOBALS['boost_poller_output']['closed']);
 });
 
 test('RRD worker returns fatal processing errors and counts completed range rows', function () {

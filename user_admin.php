@@ -1927,7 +1927,7 @@ function settings_edit($header_label) {
 	?>
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 
-	var themeFonts=<?php print read_config_option('font_method');?>;
+	var themeFonts=<?php print json_encode((string) read_config_option('font_method'));?>;
 
 	function graphSettings() {
 		if (themeFonts == 1) {
@@ -2118,7 +2118,7 @@ function user_edit() {
 		?>
 		<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 
-		var minChars=<?php print read_config_option('secpass_minlen');?>;
+		var minChars=<?php print json_encode((int) read_config_option('secpass_minlen'));?>;
 		var templateAccount=<?php print is_template_account(get_filter_request_var('id')) ? 'true':'false';?>;
 		var consoleAllowed=<?php print (isset($user['id']) ? (is_realm_allowed(8, (isset($user) ? $user['id'] : 0)) ? 'true':'false'):'false');?>;
 

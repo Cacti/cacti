@@ -94,3 +94,23 @@ test('closing with no default connection changes nothing', function () {
 	expect(db_close())->toBeFalse()
 		->and($GLOBALS['database_details'])->toHaveCount(1);
 });
+
+test('closing a connection notes it when connection debugging is on', function () {
+	$saved  = $GLOBALS['config'] ?? null;
+	$log    = tempnam(sys_get_temp_dir(), 'cacti-db-close-');
+	$before = ini_set('error_log', $log);
+
+	$GLOBALS['config']['DEBUG_SQL_CONNECT'] = true;
+
+	try {
+		register_connection();
+		db_close();
+	} finally {
+		ini_set('error_log', $before);
+		$GLOBALS['config'] = $saved;
+		$logged            = file_get_contents($log);
+		unlink($log);
+	}
+
+	expect($logged)->toContain('NOTE: Disconnecting from database:3306/cacti.');
+});

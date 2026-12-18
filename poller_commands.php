@@ -351,7 +351,7 @@ function commands_master_handler($forcerun, &$hosts, $threads) {
  * @return void No value is returned.
  */
 function commands_launch_child($host_id) {
-	global $config, $seebug;
+	global $config, $debug;
 
 	$php_binary = read_config_option('path_php_binary');
 
@@ -360,7 +360,7 @@ function commands_launch_child($host_id) {
 	cacti_log(sprintf('NOTE: Launching Commands Process Number %s for Type %s', $host_id, 'child'), false, 'CLEANUP', POLLER_VERBOSITY_MEDIUM);
 
 	/* the host id is parsed out of poller_command text, so pin it to an integer before the shell */
-	exec_background($php_binary, cacti_escapeshellarg($config['base_path'] . '/poller_commands.php') . ' --child=' . (int) $host_id . ($seebug ? ' --debug':''));
+	exec_background($php_binary, cacti_escapeshellarg($config['base_path'] . '/poller_commands.php') . ' --child=' . (int) $host_id . ($debug ? ' --debug':''));
 }
 
 /**
@@ -393,9 +393,9 @@ function commands_processes_running() {
  * @return void No value is returned.
  */
 function commands_debug($message) {
-	global $seebug;
+	global $debug;
 
-	if ($seebug) {
+	if ($debug) {
 		print 'COMMANDS: ' . $message . PHP_EOL;
 	}
 }
