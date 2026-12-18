@@ -15584,6 +15584,12 @@ msgid "No templates were selected for import"
 msgstr "Ниједан шаблон није изабран за увоз"
 
 #: lib/installer.php
+#, fuzzy, php-format
+#| msgid "ERROR: Unable to query the installed database schema"
+msgid "ERROR: Unable to import the template packages: %s"
+msgstr "ГРЕШКА: Није могуће извршити упит над инсталираном шемом базе података"
+
+#: lib/installer.php
 msgid "Updating remote configuration file"
 msgstr "Ажурирање удаљене конфигурационе датотеке"
 
