@@ -147,7 +147,7 @@ test('the master poller sanitizes a stored pid before its status log', function 
 
 	expect($src)->toContain("\$logged_pid = cacti_process_pid_for_log(\$pid);")
 		->and($src)->toContain("process with pid '\$logged_pid'")
-		->and($src)->toContain("cacti_process_kill(\$pid, SIGTERM")
+		->and($src)->toContain("cacti_process_kill(\$pid, defined('SIGTERM') ? SIGTERM : 15")
 		->and($src)->not->toContain('cacti_process_still_running(');
 });
 

@@ -416,7 +416,7 @@ if ((isset($poller_lastrun) && isset($poller_interval) && $poller_lastrun > 0) &
  * turns away leaves an earlier run alone. --force skips the timing check, it
  * never skips this lock.
  */
-$poller_run_lock = poller_run_lock($poller_id);
+$poller_run_lock = poller_run_lock($poller_id, $force);
 
 if ($poller_run_lock === null) {
 	cacti_log("ERROR: Poller[$poller_id] could not check its run lock, exiting without collecting", true, 'POLLER');
@@ -424,7 +424,7 @@ if ($poller_run_lock === null) {
 	exit(1);
 }
 
-// a cron start that finds a run on another host still going is routine, a manual run that cannot collect fails
+// a cron start that finds an earlier run it may not end is routine, a manual run that cannot collect fails
 if ($poller_run_lock === false) {
 	poller_run_lock_refused($poller_id, $force);
 
@@ -864,11 +864,14 @@ while ($poller_runs_completed < $poller_runs) {
 					}
 
 					// end the process if the runtime exceeds MAX_POLLER_RUNTIME
-					if (($poller_start + MAX_POLLER_RUNTIME) < time()) {
+					if (microtime(true) > $poller_start + MAX_POLLER_RUNTIME) {
 						cacti_log('Maximum runtime of ' . MAX_POLLER_RUNTIME . ' seconds exceeded. Exiting.', true, 'POLLER');
 
 						/* the next start is due within two seconds, so the data collectors are ended first */
 						poller_end_collectors($poller_id);
+
+						/* count this run as the last, so no further run is started after the runtime */
+						$poller_runs_completed = $poller_runs - 1;
 
 						if (debounce_run_notification('poller_max_runtime:' . $poller_id, 0)) {
 							admin_email(__('Cacti System Warning'), __('Maximum runtime of %d seconds exceeded for poller id %d. Exiting.', MAX_POLLER_RUNTIME, $poller_id));
@@ -884,7 +887,8 @@ while ($poller_runs_completed < $poller_runs) {
 
 						break;
 					} elseif (microtime(true) - $mtb < 1) {
-						sleep(1);
+						/* wake for the end of the runtime rather than up to a second after it */
+						usleep((int) (max(0, min(1, $poller_start + MAX_POLLER_RUNTIME - microtime(true) + 0.01)) * 1000000));
 					}
 				}
 			}
@@ -1176,19 +1180,23 @@ function poller_replicate_check() {
 /**
  * Takes the run lock of a data collector in the process registry. An earlier run of the same
  * collector that is still going on this host is ended, with its unfinished data collectors, so
- * that a late run costs at most one polling cycle; see poller_run_takeover(). The entry of an
- * earlier run is stale once its process is gone, or its pid names a process started after the
- * entry was written. A pid that cannot be checked here expires once its heartbeat is older than
- * its timeout. A pid registered on another host cannot be signalled from here, so its entry is
- * only retired once its heartbeat is older than its timeout. Without a processes table the run
- * goes on without the lock. Used as part of Cacti's poller functionality.
+ * that a late run costs at most one polling cycle; see poller_run_takeover(). A cron start does
+ * not end an earlier run that started too recently to be overdue, by the same measure as the
+ * timing check, as a second cron entry would; a --force start does. The entry of an earlier run
+ * is stale once its process is gone, or its pid names a process started after the entry was
+ * written or another program. A pid that cannot be checked here expires once its heartbeat is
+ * older than its timeout. A pid registered on another host, or one this account cannot signal,
+ * cannot be ended from here, so its entry is only retired once its heartbeat is older than its
+ * timeout. Without a processes table the run goes on without the lock. Used as part of Cacti's
+ * poller functionality.
  *
  * @param int $poller_id The poller ID.
+ * @param bool $force Whether the start was a manual --force run.
  *
- * @return bool|null True when the lock was taken, false when a run on another host holds it, or
- *   null when the lock cannot be checked.
+ * @return bool|null True when the lock was taken, false when an earlier run keeps it, or null
+ *   when the lock cannot be checked.
  */
-function poller_run_lock($poller_id) {
+function poller_run_lock($poller_id, $force = false) {
 	/* a run updates its heartbeat every polling loop, so one silent for two cron intervals is gone */
 	$timeout = (read_config_option('cron_interval') == 60 ? 60 : 300) * 2;
 
@@ -1233,15 +1241,31 @@ function poller_run_lock($poller_id) {
 	} elseif ($r['pid'] == getmypid() || !cacti_process_signalable($r['pid'])) {
 		cacti_log(sprintf('WARNING: Poller[%d] earlier run, process %s, ended without releasing its run lock', $poller_id, $logged_pid), false, 'POLLER');
 	} else {
-		/* without /proc, or for a process of another account, the pid cannot be tied to the entry */
+		/* without /proc, or for a process of another account, the pid cannot be tied to the entry;
+		 * where the start time is unknown the command line can still show another program */
 		$registrant = cacti_process_is_registrant($r['pid'], $r['registered_age']);
+
+		if ($registrant === null) {
+			$registrant = poller_process_runs($r['pid'], array('poller.php'));
+		}
 
 		if ($registrant === false) {
 			cacti_log(sprintf('WARNING: Poller[%d] earlier run, process %s, ended without releasing its run lock', $poller_id, $logged_pid), false, 'POLLER');
 		} elseif ($registrant === null && $r['heartbeat_age'] > $r['timeout']) {
 			cacti_log(sprintf('WARNING: Poller[%d] earlier run, process %s, cannot be checked on this host and has had no heartbeat for %d seconds, its run lock is retired', $poller_id, $logged_pid, $r['heartbeat_age']), false, 'POLLER');
-		} else {
-			poller_run_takeover($poller_id, $r);
+		} elseif (!$force && $r['registered_age'] * 1.3 < MAX_POLLER_RUNTIME) {
+			/* the timing check's measure: a start this soon after another is a second cron entry */
+			cacti_log(sprintf('NOTE: Poller[%d] earlier run, process %s, started %d seconds ago and is not overdue', $poller_id, $logged_pid, $r['registered_age']), false, 'POLLER', POLLER_VERBOSITY_MEDIUM);
+
+			return false;
+		} elseif (!poller_run_takeover($poller_id, $r)) {
+			if ($r['heartbeat_age'] <= $r['timeout']) {
+				cacti_log(sprintf('WARNING: Poller[%d] earlier run, process %s, cannot be signalled from this account and keeps the run lock', $poller_id, $logged_pid), false, 'POLLER');
+
+				return false;
+			}
+
+			cacti_log(sprintf('WARNING: Poller[%d] earlier run, process %s, cannot be signalled from this account, has had no heartbeat for %d seconds and is retired', $poller_id, $logged_pid, $r['heartbeat_age']), false, 'POLLER');
 		}
 	}
 
@@ -1255,20 +1279,18 @@ function poller_run_lock($poller_id) {
  * data collectors, so that the new start can collect in the same cycle. The earlier run gets
  * SIGTERM, which its signal handler acts on by ending its data collectors, and about two seconds
  * to end. Then it, and every data collector it listed as unfinished in poller_time that is still
- * alive, gets SIGKILL. The administrator is told, at most once an hour. Used as part of Cacti's
- * poller functionality.
+ * alive, gets SIGKILL. The administrator is told, at most once an hour. Nothing is done when the
+ * earlier run cannot be signalled from this account. Used as part of Cacti's poller functionality.
  *
  * @param int $poller_id The poller ID.
  * @param array $r The registry entry of the earlier run.
  *
- * @return void No value is returned.
+ * @return bool True when the earlier run was ended, false when it cannot be signalled.
  */
 function poller_run_takeover($poller_id, $r) {
 	global $poller_db_cnn_id;
 
 	$logged_pid = cacti_process_pid_for_log($r['pid']);
-
-	cacti_log(sprintf('WARNING: Poller[%d] earlier run, process %s, is still running and is ended so this start can collect', $poller_id, $logged_pid), false, 'POLLER', POLLER_VERBOSITY_LOW);
 
 	/* read first: the signal handler of the earlier run clears the rows of the processes it ends */
 	$collectors = array_column((array) db_fetch_assoc_prepared('SELECT ' . SQL_NO_CACHE . ' pid,
@@ -1278,7 +1300,13 @@ function poller_run_takeover($poller_id, $r) {
 		AND end_time=\'0000-00-00 00:00:00\'',
 		array($poller_id), true, $poller_db_cnn_id), 'age', 'pid');
 
-	if (cacti_sizeof(poller_end_processes(array($r['pid']), 2))) {
+	if (!cacti_process_kill($r['pid'], defined('SIGTERM') ? SIGTERM : 15, 'POLLER')) {
+		return false;
+	}
+
+	cacti_log(sprintf('WARNING: Poller[%d] earlier run, process %s, is still running and is ended so this start can collect', $poller_id, $logged_pid), false, 'POLLER', POLLER_VERBOSITY_LOW);
+
+	if (cacti_sizeof(poller_await_processes(array($r['pid']), 2))) {
 		cacti_log(sprintf('WARNING: Poller[%d] earlier run, process %s, did not end and was killed', $poller_id, $logged_pid), false, 'POLLER', POLLER_VERBOSITY_LOW);
 	}
 
@@ -1290,6 +1318,8 @@ function poller_run_takeover($poller_id, $r) {
 	if (debounce_run_notification('poller_run_takeover:' . $poller_id, 3600)) {
 		admin_email(__('Cacti System Warning'), __('The earlier run of poller id %d was still running at the next start and was ended, please investigate.', $poller_id));
 	}
+
+	return true;
 }
 
 /**
@@ -1359,8 +1389,8 @@ function poller_end_collectors($poller_id, $grace = 1, $pids = array()) {
 
 /**
  * Whether a pid still names the data collector a poller_time row was written for: cmd.php or spine,
- * started no later than the row, which the data collector writes once it runs. Used as part of
- * Cacti's poller functionality.
+ * started no later than the row, which the data collector writes once it runs. Where the start
+ * time is unknown, the command line alone decides. Used as part of Cacti's poller functionality.
  *
  * @param int $pid The pid of the row.
  * @param int $age The seconds since the row was written.
@@ -1369,19 +1399,35 @@ function poller_end_collectors($poller_id, $grace = 1, $pids = array()) {
  * @return bool|null Whether the pid names the data collector, or null when /proc cannot tell.
  */
 function poller_collector_identity($pid, $age, $proc_root = '/proc') {
-	$process_age = cacti_process_age($pid, $proc_root);
-	$cmdline     = is_readable($proc_root . '/' . (int) $pid . '/cmdline') ? @file_get_contents($proc_root . '/' . (int) $pid . '/cmdline') : false;
+	$runs = poller_process_runs($pid, array('cmd.php', 'spine', basename((string) read_config_option('path_spine'))), $proc_root);
 
-	if ($process_age === null || $cmdline === false || $cmdline === '') {
-		return null;
+	if ($runs !== true) {
+		return $runs;
 	}
+
+	$process_age = cacti_process_age($pid, $proc_root);
 
 	/* NOW() drops the fraction of a second, and the two ages are read a moment apart */
-	if ($process_age + 2 < (float) $age) {
-		return false;
-	}
+	return $process_age === null || $process_age + 2 >= (float) $age;
+}
 
-	$programs = array('cmd.php', 'spine', basename((string) read_config_option('path_spine')));
+/**
+ * Whether a process runs one of the named programs, by the base names of its command line.
+ * Used as part of Cacti's poller functionality.
+ *
+ * @param int $pid The pid of the process.
+ * @param array $programs The base names of the programs.
+ * @param string $proc_root The root of the process file system.
+ *
+ * @return bool|null Whether it runs one of them, or null when /proc cannot tell.
+ */
+function poller_process_runs($pid, $programs, $proc_root = '/proc') {
+	$path    = $proc_root . '/' . (int) $pid . '/cmdline';
+	$cmdline = is_readable($path) ? @file_get_contents($path) : false;
+
+	if ($cmdline === false || $cmdline === '') {
+		return null;
+	}
 
 	foreach (explode("\0", $cmdline) as $argument) {
 		if ($argument !== '' && in_array(basename($argument), $programs, true)) {
@@ -1404,12 +1450,26 @@ function poller_collector_identity($pid, $age, $proc_root = '/proc') {
 function poller_end_processes($pids, $grace) {
 	$running = array();
 
+	/* the signal numbers are only defined with pcntl, which a host with posix may not load */
 	foreach ($pids as $pid) {
-		if (cacti_process_kill($pid, SIGTERM, 'POLLER')) {
+		if (cacti_process_kill($pid, defined('SIGTERM') ? SIGTERM : 15, 'POLLER')) {
 			$running[] = (int) $pid;
 		}
 	}
 
+	return poller_await_processes($running, $grace);
+}
+
+/**
+ * Waits up to $grace seconds for signalled processes to end, and sends SIGKILL to the ones still
+ * running. Used as part of Cacti's poller functionality.
+ *
+ * @param array $running The pids of the processes.
+ * @param int|float $grace The most seconds to wait.
+ *
+ * @return array The pids that were still running and were sent SIGKILL.
+ */
+function poller_await_processes($running, $grace) {
 	$deadline = microtime(true) + $grace;
 	$running  = poller_processes_running($running);
 
@@ -1420,7 +1480,7 @@ function poller_end_processes($pids, $grace) {
 	}
 
 	foreach ($running as $pid) {
-		cacti_process_kill($pid, SIGKILL, 'POLLER');
+		cacti_process_kill($pid, defined('SIGKILL') ? SIGKILL : 9, 'POLLER');
 	}
 
 	return $running;
@@ -1442,7 +1502,7 @@ function poller_processes_running($pids) {
 			continue;
 		}
 
-		$stat = @file_get_contents('/proc/' . $pid . '/stat');
+		$stat = is_readable('/proc/' . $pid . '/stat') ? @file_get_contents('/proc/' . $pid . '/stat') : false;
 
 		/* the state follows the command name, which can hold spaces and parentheses */
 		if ($stat === false || strrpos($stat, ')') === false || substr(ltrim(substr($stat, strrpos($stat, ')') + 1)), 0, 1) !== 'Z') {
@@ -1454,9 +1514,8 @@ function poller_processes_running($pids) {
 }
 
 /**
- * Reports a start that an earlier run of the same data collector on another host still holds the
- * run lock for.
- * Used as part of Cacti's poller functionality.
+ * Reports a start that an earlier run of the same data collector keeps the run lock from. Used as
+ * part of Cacti's poller functionality.
  *
  * @param int $poller_id The poller ID.
  * @param bool $forced Whether the start was a manual --force run.
@@ -1464,7 +1523,7 @@ function poller_processes_running($pids) {
  * @return void No value is returned.
  */
 function poller_run_lock_refused($poller_id, $forced) {
-	$refusal = sprintf('Poller[%d] is still running from an earlier start on another host, exiting without collecting', $poller_id);
+	$refusal = sprintf('Poller[%d] is still running from an earlier start, exiting without collecting', $poller_id);
 
 	/* cron mails any output, so only a manual run that cannot collect reports on STDERR */
 	if ($forced) {

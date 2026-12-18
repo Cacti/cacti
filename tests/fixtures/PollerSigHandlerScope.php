@@ -111,7 +111,7 @@ function read_config_option($name, $force = false) {
 	return $name == 'cron_interval' ? '300' : '';
 }
 
-foreach (array('sig_handler', 'poller_end_collectors', 'poller_collector_identity', 'poller_end_processes', 'poller_processes_running') as $function) {
+foreach (array('sig_handler', 'poller_end_collectors', 'poller_collector_identity', 'poller_process_runs', 'poller_end_processes', 'poller_await_processes', 'poller_processes_running') as $function) {
 	\cacti_fixture_source_function(dirname(__DIR__, 2) . '/poller.php', $function, __NAMESPACE__);
 }
 

@@ -27,11 +27,15 @@ $block    = str_starts_with($argv[1] ?? '', 'block-');
 $scenario = $block ? substr($argv[1], 6) : ($argv[1] ?? '');
 $force    = ($argv[2] ?? '') === 'force';
 
+/* the stand-ins start now, so their entries are as young as a second cron entry's; outside the
+ * alive scenario no runtime is left in which an earlier run is not yet overdue */
+define('MAX_POLLER_RUNTIME', $scenario === 'alive' ? 298 : 0);
+
 define('SQL_NO_CACHE', 'SQL_NO_CACHE');
 
 /* a PHP process that reports once it is ready, so a SIGTERM it ignores cannot arrive first,
  * and that ends when its standard input is closed */
-function sleeper(string $code, bool $collector = false) : array {
+function sleeper(string $code, bool $collector = false, bool $ignore_term = false) : array {
 	$null    = array('file', '/dev/null', 'w');
 	$code   .= ' fwrite(STDOUT, "ready\n"); fgets(STDIN); sleep(30);';
 	$command = array(PHP_BINARY, '-r', $code);
@@ -41,14 +45,25 @@ function sleeper(string $code, bool $collector = false) : array {
 		$dir = sys_get_temp_dir() . '/cacti-collector-' . bin2hex(random_bytes(4));
 
 		mkdir($dir, 0700);
-		file_put_contents($dir . '/cmd.php', '<?php ' . $code);
 
 		register_shutdown_function(function () use ($dir) {
 			unlink($dir . '/cmd.php');
 			rmdir($dir);
 		});
 
-		$command = array(PHP_BINARY, $dir . '/cmd.php');
+		/* PHP resets an ignored SIGTERM as it starts, so a collector that ignores it is a shell
+		 * script, still named cmd.php */
+		if ($ignore_term) {
+			file_put_contents($dir . '/cmd.php', 'trap "" TERM; echo ready; while :; do sleep 1; done');
+
+			$command = array('/bin/sh', $dir . '/cmd.php');
+		} else {
+			file_put_contents($dir . '/cmd.php', '<?php ' . $code);
+
+			$command = array(PHP_BINARY, $dir . '/cmd.php');
+		}
+	} elseif ($ignore_term) {
+		$command = array(PHP_BINARY, '-r', 'pcntl_signal(SIGTERM, SIG_IGN); ' . $code);
 	}
 
 	$process = proc_open($command, array(0 => array('pipe', 'r'), 1 => array('pipe', 'w'), 2 => $null), $pipes);
@@ -78,12 +93,10 @@ function running(int $pid) : bool {
 	return true;
 }
 
-$ignore_term = 'pcntl_signal(SIGTERM, SIG_IGN);';
-
 $GLOBALS['sleepers'] = array(
-	'master'   => sleeper($scenario === 'hung' ? $ignore_term : ''),
+	'master'   => sleeper('', false, $scenario === 'hung'),
 	'polite'   => sleeper('', true),
-	'stubborn' => sleeper($ignore_term, true),
+	'stubborn' => sleeper('', true, true),
 	'exited'   => sleeper('exit;'),
 );
 
@@ -113,6 +126,9 @@ $rows = array(
 	'foreign'    => array('pid' => $live, 'registered_age' => 900, 'heartbeat_age' => 10, 'timeout' => 600, 'hostname' => OTHER_HOST),
 	'expired'    => array('pid' => $live, 'registered_age' => 900, 'heartbeat_age' => 700, 'timeout' => 600, 'hostname' => "other-host\n.invalid"),
 	'own'        => array('pid' => getmypid(), 'registered_age' => 0, 'timeout' => 600),
+	/* pid 1 runs here and is never signalled, as a run of another account cannot be */
+	'unsignalled' => array('pid' => 1, 'registered_age' => 0, 'heartbeat_age' => 10, 'timeout' => 600),
+	'abandoned'   => array('pid' => 1, 'registered_age' => 0, 'heartbeat_age' => 700, 'timeout' => 600),
 );
 
 $GLOBALS['table']    = $scenario !== 'missing';
@@ -194,7 +210,7 @@ register_shutdown_function(function () {
 				$alive[] = $name;
 			}
 
-			posix_kill($pid, SIGKILL);
+			posix_kill($pid, 9);
 			proc_close($process);
 		}
 
@@ -228,5 +244,5 @@ if ($block) {
 
 	$GLOBALS['result'] = 'continued';
 } else {
-	$GLOBALS['result'] = \PollerRunLockFixture\poller_run_lock(2);
+	$GLOBALS['result'] = \PollerRunLockFixture\poller_run_lock(2, $force);
 }

@@ -25,7 +25,7 @@ define('MAX_POLLER_RUNTIME', 298);
 
 /* a PHP process that reports once it is ready, so a SIGTERM it ignores cannot arrive first; a
  * data collector stand-in runs a script named cmd.php, as cmd.php does */
-function sleeper(string $code, bool $collector = true) : array {
+function sleeper(string $code, bool $collector = true, bool $ignore_term = false) : array {
 	$null    = array('file', '/dev/null', 'w');
 	$code   .= ' fwrite(STDOUT, "ready\n"); sleep(30);';
 	$command = array(PHP_BINARY, '-r', $code);
@@ -34,14 +34,25 @@ function sleeper(string $code, bool $collector = true) : array {
 		$dir = sys_get_temp_dir() . '/cacti-collector-' . bin2hex(random_bytes(4));
 
 		mkdir($dir, 0700);
-		file_put_contents($dir . '/cmd.php', '<?php ' . $code);
 
 		register_shutdown_function(function () use ($dir) {
 			unlink($dir . '/cmd.php');
 			rmdir($dir);
 		});
 
-		$command = array(PHP_BINARY, $dir . '/cmd.php');
+		/* PHP resets an ignored SIGTERM as it starts, so a collector that ignores it is a shell
+		 * script, still named cmd.php */
+		if ($ignore_term) {
+			file_put_contents($dir . '/cmd.php', 'trap "" TERM; echo ready; while :; do sleep 1; done');
+
+			$command = array('/bin/sh', $dir . '/cmd.php');
+		} else {
+			file_put_contents($dir . '/cmd.php', '<?php ' . $code);
+
+			$command = array(PHP_BINARY, $dir . '/cmd.php');
+		}
+	} elseif ($ignore_term) {
+		$command = array(PHP_BINARY, '-r', 'pcntl_signal(SIGTERM, SIG_IGN); ' . $code);
 	}
 
 	$process = proc_open($command, array(0 => array('file', '/dev/null', 'r'), 1 => array('pipe', 'w'), 2 => $null), $pipes);
@@ -72,7 +83,7 @@ function running(int $pid) : bool {
 
 $GLOBALS['sleepers'] = array(
 	'polite'   => sleeper(''),
-	'stubborn' => sleeper('pcntl_signal(SIGTERM, SIG_IGN);'),
+	'stubborn' => sleeper('', true, true),
 	'stranger' => sleeper('', false),
 	'reused'   => sleeper(''),
 	'ended'    => sleeper('fwrite(STDOUT, "ready\n"); exit;'),
@@ -128,7 +139,15 @@ function api_plugin_hook_function($name, $data = '') {
 	$GLOBALS['log'][] = 'hook ' . $name;
 }
 
-function log_cacti_stats(...$args) {
+/* the unchanged log_cacti_stats() of poller.php records the run through these */
+function db_fetch_row_prepared($sql, $params = array(), $log = true, $db = false) {
+	return array();
+}
+
+function set_config_option($name, $value) {
+}
+
+function snmpagent_cacti_stats_update($data) {
 }
 
 require dirname(__DIR__, 4) . '/lib/poller.php';
@@ -146,7 +165,7 @@ register_shutdown_function(function () {
 			$alive[] = $name;
 		}
 
-		posix_kill($pid, SIGKILL);
+		posix_kill($pid, 9);
 		proc_close($process);
 	}
 
@@ -156,20 +175,21 @@ register_shutdown_function(function () {
 		'elapsed' => $elapsed,
 		'log'     => $GLOBALS['log'],
 		'writes'  => $GLOBALS['writes'],
+		'runs'    => $GLOBALS['locals']['poller_runs_completed'] ?? null,
 	)) . PHP_EOL;
 });
 
 $poller_id = 2;
 
 if (($argv[1] ?? '') === 'signal') {
-	\PollerEndCollectorsFixture\sig_handler(SIGTERM);
+	\PollerEndCollectorsFixture\sig_handler(15);
 }
 
 /* the body of the branch, without the break that leaves the loop around it */
-\cacti_fixture_source_block(
+$GLOBALS['locals'] = \cacti_fixture_source_block(
 	dirname(__DIR__, 4) . '/poller.php',
 	'PollerEndCollectorsFixture',
-	'/if \(\(\$poller_start \+ MAX_POLLER_RUNTIME\) < time\(\)\) \{\n(.*?)\n\t*break;/s',
+	'/if \(microtime\(true\) > \$poller_start \+ MAX_POLLER_RUNTIME\) \{\n(.*?)\n\t*break;/s',
 	array(
 		'poller_id'            => 2,
 		'loop_start'           => microtime(true),
@@ -180,5 +200,7 @@ if (($argv[1] ?? '') === 'signal') {
 		'hosts_per_process'    => 1,
 		'num_polling_items'    => 1,
 		'rrds_processed'       => 0,
+		'poller_runs'          => 5,
+		'poller_runs_completed' => 1,
 	)
 );

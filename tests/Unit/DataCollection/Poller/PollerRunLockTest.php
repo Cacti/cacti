@@ -5,7 +5,9 @@
  * work. A start that finds an earlier run of the same collector still going on this host ends it,
  * with its unfinished data collectors, and collects in the same cycle, so a late run costs at most
  * one cycle. The earlier run gets SIGTERM and about two seconds to end, then it and the data
- * collectors still alive get SIGKILL. An entry whose process is gone, or whose pid now names a
+ * collectors still alive get SIGKILL. A cron start is turned away by an earlier run that started
+ * too recently to be overdue, as a second cron entry is; --force ends it. A run this account
+ * cannot signal is treated as one on another host. An entry whose process is gone, or whose pid now names a
  * younger process, is stale and retired without a signal; one whose pid cannot be checked here
  * expires with its heartbeat. A pid registered on another host cannot be signalled, so such an
  * entry is only retired once its heartbeat is older than its timeout, and until then the start is
@@ -16,7 +18,7 @@ namespace PollerRunLockTest;
 
 const REGISTER = 'INSERT poller,master,2';
 
-const REFUSAL = 'Poller[2] is still running from an earlier start on another host, exiting without collecting';
+const REFUSAL = 'Poller[2] is still running from an earlier start, exiting without collecting';
 
 const TAKEOVER = array(REGISTER, 'DELETE 2', 'DELETE 7,poller,master', REGISTER);
 
@@ -55,7 +57,7 @@ test('a free lock is taken', function () {
 });
 
 test('an earlier run that is still alive is ended with its unfinished data collectors and the lock taken', function ($scenario) {
-	$out = run($scenario);
+	$out = run($scenario, true);
 
 	expect($out['result'])->toBeTrue()
 		->and($out['alive'])->toBe(array())
@@ -75,7 +77,11 @@ test('an earlier run that is still alive is ended with its unfinished data colle
 ));
 
 test('an earlier run that ignores SIGTERM is killed after about two seconds', function () {
-	$out = run('hung');
+	if (!function_exists('pcntl_signal')) {
+		$this->markTestSkipped('the stand-in for a hung run ignores SIGTERM through pcntl');
+	}
+
+	$out = run('hung', true);
 
 	expect($out['result'])->toBeTrue()
 		->and($out['alive'])->toBe(array())
@@ -91,6 +97,34 @@ test('an earlier run whose pid cannot be checked here is ended while its heartbe
 	expect($out['result'])->toBeTrue()
 		->and(logged($out, 'is still running and is ended so this start can collect'))->toHaveCount(1)
 		->and($out['writes'])->toBe(TAKEOVER);
+});
+
+test('a cron start is turned away by an earlier run that is not yet overdue and leaves it running', function () {
+	$out = run('alive');
+
+	expect($out['result'])->toBeFalse()
+		->and($out['alive'])->toBe(array('master', 'polite', 'stubborn'))
+		->and(logged($out, 'started 0 seconds ago and is not overdue'))->toHaveCount(1)
+		->and($out['mail'])->toBe(array())
+		->and($out['writes'])->toBe(array(REGISTER));
+});
+
+test('an earlier run this account cannot signal keeps the lock while its heartbeat is recent', function () {
+	$out = run('unsignalled', true);
+
+	expect($out['result'])->toBeFalse()
+		->and(logged($out, 'cannot be signalled from this account'))->toHaveCount(1)
+		->and(logged($out, 'is ended so this start can collect'))->toBe(array())
+		->and($out['mail'])->toBe(array())
+		->and($out['writes'])->toBe(array(REGISTER));
+});
+
+test('an earlier run this account cannot signal is retired once its heartbeat is older than its timeout', function () {
+	$out = run('abandoned', true);
+
+	expect($out['result'])->toBeTrue()
+		->and(logged($out, 'has had no heartbeat for 700 seconds and is retired'))->toHaveCount(1)
+		->and($out['writes'])->toBe(array(REGISTER, 'DELETE 7,poller,master', REGISTER));
 });
 
 test('an entry whose pid cannot be checked here and whose heartbeat is older than its timeout expires without a signal', function () {
@@ -157,23 +191,35 @@ test('a lock that cannot be checked is not taken', function ($scenario) {
 	'registry unreadable' => 'unreadable',
 ));
 
-test('a start that finds a live earlier run on this host ends it and collects in the same cycle', function ($force) {
-	$out = run('block-alive', $force);
+test('a forced start that finds a live earlier run on this host ends it and collects in the same cycle', function () {
+	$out = run('block-alive', true);
 
 	expect($out['status'])->toBe(0)
 		->and($out['result'])->toBe('continued')
 		->and($out['stderr'])->toBe('')
 		->and($out['alive'])->toBe(array())
 		->and($out['writes'])->toBe(array_merge(TAKEOVER, array('DELETE poller,master,2')));
-})->with(array('cron' => false, 'forced' => true));
+});
 
-test('a cron start refused by a live earlier run on another host exits quietly, without output for cron to mail', function () {
-	$out = run('block-foreign');
+test('a cron start that finds an overdue earlier run ends it and collects in the same cycle', function () {
+	$out = run('block-unproven');
+
+	expect($out['status'])->toBe(0)
+		->and($out['result'])->toBe('continued')
+		->and($out['stderr'])->toBe('')
+		->and($out['writes'])->toBe(array_merge(TAKEOVER, array('DELETE poller,master,2')));
+});
+
+test('a cron start refused by an earlier run exits quietly, without output for cron to mail', function ($scenario) {
+	$out = run($scenario);
 
 	expect($out['status'])->toBe(0)
 		->and($out['stderr'])->toBe('')
 		->and(logged($out, '3 NOTE: ' . REFUSAL))->toHaveCount(1);
-});
+})->with(array(
+	'run on another host'    => 'block-foreign',
+	'run not yet overdue'    => 'block-alive',
+));
 
 test('a forced start refused by a live earlier run on another host fails', function () {
 	$out = run('block-foreign', true);

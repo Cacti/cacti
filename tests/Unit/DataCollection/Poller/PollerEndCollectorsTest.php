@@ -52,6 +52,10 @@ test('the data collectors are ended before the plugins are told the poller is ex
 });
 
 test('the signal handler ends the unfinished data collectors the same way and clears the rows of its poller', function () {
+	if (!function_exists('pcntl_signal')) {
+		$this->markTestSkipped('the poller installs its signal handler through pcntl');
+	}
+
 	$out = run('signal');
 
 	expect($out['alive'])->toBe(array('stranger', 'reused'))
@@ -74,4 +78,9 @@ test('a data collector that has already ended is neither signalled nor reported'
 	$out = run('max-runtime');
 
 	expect(array_values(array_filter($out['log'], fn ($line) => str_contains($line, "pid '" . $out['pids']['ended'] . "'"))))->toBe(array());
+});
+
+test('a poller that reaches its maximum runtime starts no further polling run', function () {
+	/* the loop counts this run as its last, so it finishes as after the last run */
+	expect(run('max-runtime')['runs'])->toBe(4);
 });

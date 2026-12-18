@@ -16,6 +16,7 @@ function read_config_option($name, $force = false) {
 
 if (!function_exists(__NAMESPACE__ . '\\poller_collector_identity')) {
 	\cacti_fixture_source_function(dirname(__DIR__, 4) . '/poller.php', 'poller_collector_identity', __NAMESPACE__);
+	\cacti_fixture_source_function(dirname(__DIR__, 4) . '/poller.php', 'poller_process_runs', __NAMESPACE__);
 	\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/poller.php', 'cacti_process_age', __NAMESPACE__);
 }
 
@@ -26,7 +27,11 @@ function proc_tree(?string $cmdline, int $age = 10) : string {
 
 	mkdir($root . '/42', 0700, true);
 	file_put_contents($root . '/uptime', "10000.00 20000.00\n");
-	file_put_contents($root . '/42/stat', '42 (a (b) c) S ' . implode(' ', array_fill(0, 18, '0')) . ' ' . ((10000 - $age) * $tick) . " 0 0\n");
+
+	/* a negative age leaves the start time unknown, as under LXCFS */
+	if ($age >= 0) {
+		file_put_contents($root . '/42/stat', '42 (a (b) c) S ' . implode(' ', array_fill(0, 18, '0')) . ' ' . ((10000 - $age) * $tick) . " 0 0\n");
+	}
 
 	if ($cmdline !== null) {
 		file_put_contents($root . '/42/cmdline', $cmdline);
@@ -57,4 +62,11 @@ test('a pid that /proc cannot describe cannot be checked', function ($cmdline) {
 })->with(array(
 	'no command line'    => null,
 	'empty command line' => '',
+));
+
+test('without a start time the command line alone decides', function ($cmdline, $expected) {
+	expect(poller_collector_identity(42, 5, proc_tree($cmdline, -1)))->toBe($expected);
+})->with(array(
+	'cmd.php'         => array("/usr/bin/php\0/var/www/cacti/cmd.php\0", true),
+	'another program' => array("/usr/sbin/httpd\0", false),
 ));
