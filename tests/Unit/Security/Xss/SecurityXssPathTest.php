@@ -106,7 +106,7 @@ test('GHSA-vp35: str_contains scripts/ prefix check is bypassable with directory
 	// resolved path escapes the base directory.
 	$name = 'scripts/../../../etc/passwd';
 
-	expect(str_contains($name, 'scripts/'))->toBeTrue();
+	expect($name)->toContain('scripts/');
 });
 
 test('GHSA-vp35: traversal payload resolves outside CACTI_PATH_BASE', function () {
@@ -135,7 +135,7 @@ test('GHSA-vp35: traversal payload resolves outside CACTI_PATH_BASE', function (
 		[]
 	));
 
-	expect(str_starts_with('/' . $normalized, $base . '/'))->toBeFalse();
+	expect('/' . $normalized)->not->toStartWith($base . '/');
 });
 
 test('GHSA-vp35: contract — import file paths are validated with validate_relative_path_within', function () use ($importPath) {
@@ -193,5 +193,5 @@ test('GHSA-mjvw: a traversal format_file resolves outside CACTI_PATH_FORMATS', f
 		[]
 	));
 
-	expect(str_starts_with('/' . $normalized, $formatsDir . '/'))->toBeFalse();
+	expect('/' . $normalized)->not->toStartWith($formatsDir . '/');
 });

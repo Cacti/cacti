@@ -73,28 +73,30 @@ $script_argument_refused = array(
 	),
 );
 
-foreach ($script_argument_refused as $name => $arguments) {
-	foreach ($arguments as $label => $argument) {
-		test("$name answers U for a refused argument ($label)", function () use ($name, $argument) {
-			$perl = script_argument_perl();
+test('script answers U for a refused argument', function (string $name, ?string $argument) {
+	$perl = script_argument_perl();
 
-			if ($perl === null) {
-				$this->markTestSkipped('perl is not installed');
-			}
-
-			$command = array($perl, script_argument_path($name));
-
-			if ($argument !== null) {
-				$command[] = $argument;
-			}
-
-			[$status, $output] = script_argument_run($command);
-
-			expect($status)->toBe(1);
-			expect($output)->toBe('U');
-		});
+	if ($perl === null) {
+		$this->markTestSkipped('perl is not installed');
 	}
-}
+
+	$command = [$perl, script_argument_path($name)];
+
+	if ($argument !== null) {
+		$command[] = $argument;
+	}
+
+	[$status, $output] = script_argument_run($command);
+
+	expect($status)->toBe(1)
+		->and($output)->toBe('U');
+})->with(function () use ($script_argument_refused) {
+	foreach ($script_argument_refused as $name => $arguments) {
+		foreach ($arguments as $label => $argument) {
+			yield "$name ($label)" => [$name, $argument];
+		}
+	}
+});
 
 test('unix_users.pl still counts all users or one user', function () {
 	$perl = script_argument_perl();

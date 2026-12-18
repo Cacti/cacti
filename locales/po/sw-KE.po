@@ -15545,6 +15545,12 @@ msgid "No templates were selected for import"
 msgstr "Hakuna vigezo vilivyochaguliwa vya kuingiza"
 
 #: lib/installer.php
+#, fuzzy, php-format
+#| msgid "ERROR: Unable to query the installed database schema"
+msgid "ERROR: Unable to import the template packages: %s"
+msgstr "HITILAFU: Imeshindwa kuhoji muundo wa hifadhidata iliyosakinishwa"
+
+#: lib/installer.php
 msgid "Updating remote configuration file"
 msgstr "Inasasisha faili ya usanidi wa mbali"
 

@@ -330,6 +330,6 @@ test('structure_rra_paths binds the name of the boost lock', function () : void 
 	Recorder::$results = [1];
 	run_statements('cli/structure_rra_paths.php', [["db_fetch_cell_prepared('SELECT GET_LOCK(?, 1)'"]], ['local_data_id' => 77]);
 
-	expect(count(Recorder::$queries))->toBe(1)
+	expect(Recorder::$queries)->toHaveCount(1)
 		->and(Recorder::$queries[0][2])->toBe(['boost.single_ds.77']);
 });

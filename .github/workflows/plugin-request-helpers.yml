@@ -9,7 +9,7 @@ on:
       - 'lib/poller.php'
       - 'tests/fixtures/Core/PluginRequestHelpers.php'
       - 'tests/fixtures/plugins/reqprobe/**'
-      - 'tests/integration/PluginRequestHelpersE2eTest.php'
+      - 'tests/Integration/PluginRequestHelpersE2eTest.php'
       - '.github/workflows/plugin-request-helpers.yml'
   push:
     branches: [1.2.x]
@@ -19,7 +19,7 @@ on:
       - 'lib/poller.php'
       - 'tests/fixtures/Core/PluginRequestHelpers.php'
       - 'tests/fixtures/plugins/reqprobe/**'
-      - 'tests/integration/PluginRequestHelpersE2eTest.php'
+      - 'tests/Integration/PluginRequestHelpersE2eTest.php'
       - '.github/workflows/plugin-request-helpers.yml'
   workflow_dispatch:
 
@@ -96,4 +96,4 @@ jobs:
         working-directory: tests
         env:
           CACTI_PLUGIN_REQUEST_E2E: '1'
-        run: php vendor/bin/pest --configuration=phpunit.xml integration/PluginRequestHelpersE2eTest.php --colors=never
+        run: php vendor/bin/pest --configuration=phpunit.xml Integration/PluginRequestHelpersE2eTest.php --colors=never

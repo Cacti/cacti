@@ -34,7 +34,10 @@ Cacti CHANGELOG
 -issue#10044: Stop the installer when a template package or the CSRF secret fails instead of recording the release
 -issue#10045: Show the configured Cacti log on the installer progress and completion pages
 -issue#10049: Skip plugin directories the poller cannot list, return no remote collectors for an empty id list, drop a settings replication clause that can never match, and fix poller debug, thread count and PHP binary escaping defects
+-issue#10052: List only the locations and sites of devices the user may view in the Location filter and report items, and name no hidden device in the Graph, Data Source and Data Debug headers
 -issue#10055: Skip a Graph Template that cannot be cloned when cloning a Device Template instead of saving it as Graph Template 0
+-issue#10057: Duplicate a data query all or nothing, return U or a logged failure for SNMP calls the extension rejects, and poll a device whose hostname names its transport through the Net-SNMP binaries
+-issue#10063: Standardize the 1.2.x Pest 3 test suite, directory layout, parallel runner, and PHP 8.6 test compatibility
 -feature#8169: Add a CLI command to show Max average and Max peak on existing interface traffic graphs and their templates
 -issue: Accept a Script Server data source that reports 0 when creating graphs
 -issue: Accept the GTG title fields that a Graph Tree Rule match item offers

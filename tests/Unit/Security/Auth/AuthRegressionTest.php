@@ -52,7 +52,7 @@ test('GHSA-4494: lockout failure returns false', function () use ($authSource) {
 
 	// The lockout failure branch must short-circuit to false, not fall
 	// through to the success return.
-	expect(preg_match('/if\s*\(auth_process_lockout_check\([^)]*\)[^{}]*\)\s*\{[^{}]*return false;\s*\}/', $body))->toBe(1);
+	expect($body)->toMatch('/if\s*\(auth_process_lockout_check\([^)]*\)[^{}]*\)\s*\{[^{}]*return false;\s*\}/');
 });
 
 // GHSA-mx5c: 1.2.x branch must not expose an unauthenticated REST API v1 entrypoint.

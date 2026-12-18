@@ -3,7 +3,7 @@
  * Runs the private advisory hardening integration test from the e2e container.
  */
 
-$test = '/var/www/html/tests/integration/PrivateAdvisoryHardeningIntegrationTest.php';
+$test = '/var/www/html/tests/Integration/PrivateAdvisoryHardeningIntegrationTest.php';
 
 if (!is_file($test)) {
 	fwrite(STDERR, "FAIL: integration test not found: $test\n");

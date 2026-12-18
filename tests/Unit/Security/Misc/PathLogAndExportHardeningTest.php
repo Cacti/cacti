@@ -90,7 +90,7 @@ test('the data source form rejects whitespace and quotes in a custom path', func
 
 	$pattern = '/^[^\s\'"`]*$/';
 
-	expect(preg_match($pattern, '<path_rra>/host_traffic_in_12.rrd'))->toBe(1)
+	expect('<path_rra>/host_traffic_in_12.rrd')->toMatch($pattern)
 		->and(preg_match($pattern, '<path_rra>/a b.rrd'))->toBe(0)
 		->and(preg_match($pattern, "<path_rra>/a'b.rrd"))->toBe(0)
 		->and(preg_match($pattern, "<path_rra>/a\nb.rrd"))->toBe(0);

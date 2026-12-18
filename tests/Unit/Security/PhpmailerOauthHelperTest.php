@@ -14,7 +14,7 @@
 test('the mailer OAuth token helper is not shipped in the web tree', function () {
 	$root = dirname(__DIR__, 3) . '/include/vendor/phpmailer';
 
-	expect(is_dir($root))->toBeTrue()
+	expect($root)->toBeDirectory()
 		->and(file_exists($root . '/get_oauth_token.php'))->toBeFalse()
 		->and(is_file($root . '/src/PHPMailer.php'))->toBeTrue();
 });

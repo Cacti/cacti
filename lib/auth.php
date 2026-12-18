@@ -1298,6 +1298,29 @@ function is_device_allowed($device_id, $user_id = 0) {
 }
 
 /**
+ * Returns what a page shows for a device: the column of the device, or
+ * 'Restricted' when the current user may not view the device. A user who may
+ * view every device sees the column as stored, also for a device that their
+ * settings hide as disabled, and nothing for a device that does not exist.
+ * Used as part of Cacti's lib functionality.
+ *
+ * @param int $device_id The ID of the device.
+ * @param string $column A column expression of the host table. Never pass
+ *   request data.
+ *
+ * @return mixed The column value, false for a missing device, or 'Restricted'.
+ */
+function get_allowed_device_description($device_id, $column = 'description') {
+	if ($device_id > 0 && read_config_option('auth_method') != 0
+		&& (!isset($_SESSION['sess_user_id']) || !get_simple_device_perms($_SESSION['sess_user_id']))
+		&& !is_device_allowed($device_id)) {
+		return __('Restricted');
+	}
+
+	return db_fetch_cell_prepared("SELECT $column FROM host WHERE id = ?", array($device_id));
+}
+
+/**
  * Determines whether the current user is allowed to view a certain graph template. Used as part
  * of Cacti's lib functionality.
  *
@@ -3748,6 +3771,62 @@ function get_allowed_sites($sql_where = '', $sql_order = 'name', $sql_limit = ''
 	$total_rows = get_total_row_data($user_id, $sql, array(), 'site_device');
 
 	return $sites;
+}
+
+/**
+ * Returns the distinct locations of the devices that the user is allowed to access, for the
+ * Location filters. Used as part of Cacti's lib functionality.
+ *
+ * @param string $sql_where A condition on the host table, without the WHERE keyword.
+ * @param int $user_id If checking a user, specify the user_id otherwise for the current user
+ *   leave blank.
+ *
+ * @return array The locations, sorted, without the empty location.
+ */
+function get_allowed_locations($sql_where = '', $user_id = 0) {
+	if (!auth_valid_user($user_id)) {
+		return array();
+	}
+
+	if ($sql_where != '') {
+		$sql_where = "WHERE ($sql_where)";
+	}
+
+	if ($user_id === -1) {
+		$auth_method = 0;
+	} else {
+		$auth_method = read_config_option('auth_method');
+	}
+
+	if ($auth_method > 0 && $user_id === 0) {
+		if (!isset($_SESSION['sess_user_id'])) {
+			return array();
+		}
+
+		$user_id = $_SESSION['sess_user_id'];
+	}
+
+	/* without simple device permissions, only list locations of a permitted device */
+	if ($auth_method != 0 && !get_simple_device_perms($user_id)) {
+		$host_rows = -1;
+		$hosts     = get_allowed_devices('', '', '', $host_rows, $user_id);
+
+		if (!cacti_sizeof($hosts)) {
+			return array();
+		}
+
+		$host_ids   = array_map('intval', array_column($hosts, 'id'));
+		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'id IN (' . implode(', ', $host_ids) . ')';
+	}
+
+	$locations = db_fetch_assoc("SELECT DISTINCT location
+		FROM host
+		$sql_where
+		ORDER BY location ASC");
+
+	return array_values(array_filter(array_column(is_array($locations) ? $locations : array(), 'location'), function ($location) {
+		return $location !== null && $location !== '';
+	}));
 }
 
 /**

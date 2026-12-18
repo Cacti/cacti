@@ -419,7 +419,9 @@ function form_actions() {
 				}
 			} elseif (get_nfilter_request_var('drp_action') == '2') { /* duplicate */
 				for ($i=0;($i<cacti_count($selected_items));$i++) {
-					 data_query_duplicate($selected_items[$i], get_nfilter_request_var('name_format'));
+					if (data_query_duplicate($selected_items[$i], get_nfilter_request_var('name_format')) === false) {
+						raise_message('data_query_duplicate_failed', __('Unable to duplicate one or more Data Queries.'), MESSAGE_LEVEL_ERROR);
+					}
 				}
 			}
 		} else {

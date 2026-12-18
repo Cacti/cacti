@@ -8,8 +8,8 @@
     <testsuites>
         <testsuite name="RrdCapabilities">
             <file>Unit/DataCollection/DataQuery/WindowsQueryPathTest.php</file>
-            <file>integration/AggregateCreationIntegrationTest.php</file>
-            <file>integration/CliToolsHardeningTest.php</file>
+            <file>Integration/AggregateCreationIntegrationTest.php</file>
+            <file>Integration/CliToolsHardeningTest.php</file>
             <file>Unit/Ui/Aggregate/AggregatePtileTypeTest.php</file>
             <file>Unit/Ui/Aggregate/AggregateCreateSkipAllTest.php</file>
             <file>Unit/Core/ScriptQueryPathTest.php</file>
@@ -123,7 +123,7 @@
             <file>Unit/Security/PathTraversal/BulkCliHardeningTest.php</file>
             <file>Unit/Security/Misc/ThemeNameHardeningTest.php</file>
             <file>Unit/Core/TreeDeviceTemplateAggregateAlgoTest.php</file>
-            <file>Unit/TreeStructureIntegrityTest.php</file>
+            <file>Unit/Ui/Tree/TreeStructureIntegrityTest.php</file>
             <file>Unit/Database/BindSqlValuesStatementTest.php</file>
             <file>Unit/Core/Ipv6HelpersTest.php</file>
             <file>Unit/Core/Import/PackageImportPageTest.php</file>
@@ -149,7 +149,7 @@
             <file>Unit/Ui/Graph/RealtimeImageFormatTest.php</file>
             <file>Unit/Core/GraphLifecycleTest.php</file>
             <file>Unit/Core/DataSourceLifecycleTest.php</file>
-            <file>integration/GroupPermsDataDebugIntegrationTest.php</file>
+            <file>Integration/GroupPermsDataDebugIntegrationTest.php</file>
             <file>Unit/DataCollection/Poller/RrdcheckForceRunTest.php</file>
             <file>Unit/Core/DeviceLifecycleTest.php</file>
             <file>Unit/Core/Boost/BoostDisableDrainTest.php</file>

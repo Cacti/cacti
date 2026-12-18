@@ -70,8 +70,7 @@ $authLoginSource = file_get_contents(dirname(__DIR__, 4) . '/auth_login.php');
 
 test('auth_process_lockout uses atomic SQL increment for failed_attempts', function () use ($authSource) {
 	// The fix replaces SELECT-then-UPDATE with a single atomic UPDATE
-	expect(str_contains($authSource, 'failed_attempts = failed_attempts + 1'))
-		->toBeTrue();
+	expect($authSource)->toContain('failed_attempts = failed_attempts + 1');
 });
 
 test('auth_process_lockout atomic increment is inside auth_process_lockout function', function () use ($authSource) {
@@ -80,8 +79,7 @@ test('auth_process_lockout atomic increment is inside auth_process_lockout funct
 	expect($start)->not->toBeFalse();
 
 	$body = substr($authSource, $start, 2000);
-	expect(str_contains($body, 'failed_attempts = failed_attempts + 1'))
-		->toBeTrue();
+	expect($body)->toContain('failed_attempts = failed_attempts + 1');
 });
 
 test('set_auth_cookie does not use mt_rand', function () use ($authSource) {
@@ -90,8 +88,7 @@ test('set_auth_cookie does not use mt_rand', function () use ($authSource) {
 	expect($start)->not->toBeFalse();
 
 	$body = substr($authSource, $start, 1000);
-	expect(str_contains($body, 'mt_rand'))
-		->toBeFalse();
+	expect($body)->not->toContain('mt_rand');
 });
 
 test('set_auth_cookie does not use md5 with REQUEST_TIME', function () use ($authSource) {
@@ -99,8 +96,7 @@ test('set_auth_cookie does not use md5 with REQUEST_TIME', function () use ($aut
 	expect($start)->not->toBeFalse();
 
 	$body = substr($authSource, $start, 1000);
-	expect(str_contains($body, "md5(\$_SERVER['REQUEST_TIME']"))
-		->toBeFalse();
+	expect($body)->not->toContain("md5(\$_SERVER['REQUEST_TIME']");
 });
 
 test('set_auth_cookie uses random_bytes for CSPRNG', function () use ($authSource) {
@@ -108,8 +104,7 @@ test('set_auth_cookie uses random_bytes for CSPRNG', function () use ($authSourc
 	expect($start)->not->toBeFalse();
 
 	$body = substr($authSource, $start, 1000);
-	expect(str_contains($body, 'random_bytes('))
-		->toBeTrue();
+	expect($body)->toContain('random_bytes(');
 });
 
 test('set_auth_cookie fails closed on CSPRNG failure', function () use ($authSource) {
@@ -118,10 +113,8 @@ test('set_auth_cookie fails closed on CSPRNG failure', function () use ($authSou
 
 	$body = substr($authSource, $start, 1000);
 	// Must catch Exception from random_bytes and return false
-	expect(str_contains($body, 'catch (Exception'))
-		->toBeTrue();
-	expect(str_contains($body, 'return false'))
-		->toBeTrue();
+	expect($body)->toContain('catch (Exception')
+		->toContain('return false');
 });
 
 test('auth_display_custom_error_message escapes message', function ($method) {
@@ -158,6 +151,5 @@ test('auth_login_redirect validates referer starts with slash', function () use 
 });
 
 test('auth_login performs auth transition hardening on successful login', function () use ($authLoginSource) {
-	expect(str_contains($authLoginSource, "cacti_auth_transition((int)\$user['id'], 'login')"))
-		->toBeTrue();
+	expect($authLoginSource)->toContain("cacti_auth_transition((int)\$user['id'], 'login')");
 });
