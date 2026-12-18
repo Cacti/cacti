@@ -85,6 +85,7 @@ switch (get_request_var('action')) {
 
 		break;
 	case 'gt_remove':
+		csrf_require_post();
 		get_filter_request_var('host_id');
 
 		host_remove_gt();
@@ -102,6 +103,7 @@ switch (get_request_var('action')) {
 
 		break;
 	case 'query_remove':
+		csrf_require_post();
 		get_filter_request_var('host_id');
 
 		host_remove_query();

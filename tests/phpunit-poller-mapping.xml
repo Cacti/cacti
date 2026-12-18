@@ -40,6 +40,7 @@
             <file>Unit/Ui/Utility/UiRegressionGuardsTest.php</file>
             <file>Unit/Core/Cli/ChangeDeviceSecurityLevelTest.php</file>
             <file>Unit/DataCollection/Poller/RrdcheckBoostPurgeTest.php</file>
+            <file>Unit/DataCollection/Poller/ReplicateOutSettingsSelectionTest.php</file>
         </testsuite>
         <testsuite name="ScriptServer">
             <file>Unit/Scripts/ScriptServerHardeningProbeTest.php</file>

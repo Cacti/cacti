@@ -102,7 +102,7 @@ function exec_poll_php($command, $using_proc_function, $pipes, $proc_fd) {
 	/* execute the old fashion way */
 	} else {
 		/* formulate command */
-		$command = read_config_option('path_php_binary') . ' ' . $command;
+		$command = cacti_escapeshellcmd(read_config_option('path_php_binary')) . ' ' . $command;
 
 		if (function_exists('popen')) {
 			if ($config['cacti_server_os'] == 'unix')  {
@@ -1422,8 +1422,16 @@ function update_resource_cache($poller_id = 1) {
 			}
 		}
 
-		/* handle plugin paths */
-		$files_and_dirs = array_diff(scandir($mpath . '/plugins'), array('..', '.'));
+		/* handle plugin paths, a directory this account cannot list is skipped */
+		$files_and_dirs = is_readable($mpath . '/plugins') ? scandir($mpath . '/plugins') : false;
+
+		if ($files_and_dirs === false) {
+			cacti_log("ERROR: Unable to read the plugin path '" . $mpath . "/plugins'", false, 'REPLICATE');
+
+			$files_and_dirs = array();
+		}
+
+		$files_and_dirs = array_diff($files_and_dirs, array('..', '.'));
 
 		if (cacti_sizeof($files_and_dirs)) {
 			foreach($files_and_dirs as $path) {
@@ -1446,7 +1454,15 @@ function update_resource_cache($poller_id = 1) {
 							}
 						}
 
-						$fod = array_diff(scandir($mpath . '/plugins/' . $path), $dir_exclusions);
+						$fod = is_readable($mpath . '/plugins/' . $path) ? scandir($mpath . '/plugins/' . $path) : false;
+
+						if ($fod === false) {
+							cacti_log("ERROR: Unable to read the plugin path '" . $mpath . '/plugins/' . $path . "'", false, 'REPLICATE');
+
+							continue;
+						}
+
+						$fod = array_diff($fod, $dir_exclusions);
 						if (cacti_sizeof($fod)) {
 							foreach($fod as $file_or_dir) {
 								$fpath = $mpath . '/plugins/' . $path . '/' . $file_or_dir;
@@ -2216,12 +2232,7 @@ function replicate_out($remote_poller_id = 1, $class = 'all') {
 			AND name NOT LIKE "poller_replicate%"
 			AND name NOT LIKE "install%"
 			AND name != "poller_enabled"
-			AND name NOT LIKE "md5dirsum%"
-			UNION
-			SELECT *
-			FROM settings
-			WHERE name LIKE "path_spine%"
-			AND name="poller_type"');
+			AND name NOT LIKE "md5dirsum%"');
 		replicate_table_to_poller($rcnn_id, $data, 'settings');
 
 		replicate_out_admin_notifications($rcnn_id, $remote_poller_id);
@@ -3397,7 +3408,7 @@ function should_ignore_from_replication($path) {
  * @return array An array of results.
  */
 function get_remote_poller_ids_from_graphs(&$graphs) {
-	if (cacti_sizeof($graphs)) {
+	if (is_array($graphs)) {
 		$graphs = implode(', ', $graphs);
 	}
 
@@ -3427,7 +3438,7 @@ function get_remote_poller_ids_from_graphs(&$graphs) {
  * @return array An array of results.
  */
 function get_remote_poller_ids_from_data_sources(&$data_sources) {
-	if (cacti_sizeof($data_sources)) {
+	if (is_array($data_sources)) {
 		$data_sources = implode(', ', $data_sources);
 	}
 
@@ -3457,7 +3468,7 @@ function get_remote_poller_ids_from_data_sources(&$data_sources) {
  * @return array An array of results.
  */
 function get_remote_poller_ids_from_devices(&$devices) {
-	if (cacti_sizeof($devices)) {
+	if (is_array($devices)) {
 		$devices = implode(', ', $devices);
 	}
 
