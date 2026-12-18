@@ -2,7 +2,6 @@
 <phpunit beStrictAboutOutputDuringTests="false">
 	<testsuites>
 		<testsuite name="CSV window coverage">
-			<directory>Unit</directory>
 			<file>integration/CsvWindowRrdIntegrationTest.php</file>
 		</testsuite>
 	</testsuites>

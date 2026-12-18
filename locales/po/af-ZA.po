@@ -151,9 +151,10 @@ msgstr "Kanselleer"
 #: color_templates.php color_templates_items.php data_input.php
 #: data_queries.php data_source_profiles.php data_sources.php
 #: data_templates.php gprint_presets.php graph_templates.php graphs.php
-#: host.php host_templates.php lib/clog_webapi.php lib/html.php
-#: lib/html_reports.php links.php managers.php pollers.php sites.php tree.php
-#: user_admin.php user_domains.php user_group_admin.php vdef.php
+#: host.php host_templates.php install/install.php lib/clog_webapi.php
+#: lib/html.php lib/html_reports.php links.php managers.php pollers.php
+#: sites.php tree.php user_admin.php user_domains.php user_group_admin.php
+#: vdef.php
 msgid "Continue"
 msgstr "Gaan voort"
 
@@ -15542,6 +15543,12 @@ msgstr "Karteer outomatiseringsjabloon vir toestelsjabloon '%s'"
 #: lib/installer.php
 msgid "No templates were selected for import"
 msgstr "Geen sjablone is vir invoer gekies nie"
+
+#: lib/installer.php
+#, fuzzy, php-format
+#| msgid "ERROR: Unable to query the installed database schema"
+msgid "ERROR: Unable to import the template packages: %s"
+msgstr "FOUT: Kan nie navraag doen op die geïnstalleerde databasisskema nie"
 
 #: lib/installer.php
 msgid "Updating remote configuration file"

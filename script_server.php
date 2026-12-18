@@ -188,6 +188,7 @@ while (1) {
 	$result = '';
 
 	$input_string    = script_server_read_request(STDIN);
+	$include_file    = '';
 	$function        = '';
 	$parameters      = '';
 	$parameter_array = array();
@@ -202,7 +203,9 @@ while (1) {
 	}
 
 	$isParentRunning = true;
-	if (empty($input_string)) {
+
+	/* compare rather than test with empty(), which reads a request of "0" as no input */
+	if ($input_string === false || $input_string === '') {
 		if (!empty($parent_pid)) {
 			if (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN') {
 				$out = [];
@@ -226,7 +229,7 @@ while (1) {
 		}
 	}
 
-	if (!empty($input_string)) {
+	if ($input_string !== false && $input_string !== '') {
 		$input_string = trim($input_string);
 
 		if (substr($input_string,0,4) == 'quit') {
@@ -273,6 +276,14 @@ while (1) {
 				}
 
 				$i++;
+			}
+
+			/* a request without a space names no script file or function */
+			if ($include_file == '' || $function == '') {
+				cacti_log('WARNING: Script Server request does not name a script file and function', false, 'PHPSVR');
+				fputs(STDOUT, "U\n");
+				fflush(STDOUT);
+				continue;
 			}
 
 			if (!parseArgs($parameters, $parameter_array)) {

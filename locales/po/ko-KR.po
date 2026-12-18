@@ -155,9 +155,10 @@ msgstr "취소"
 #: color_templates.php color_templates_items.php data_input.php
 #: data_queries.php data_source_profiles.php data_sources.php
 #: data_templates.php gprint_presets.php graph_templates.php graphs.php
-#: host.php host_templates.php lib/clog_webapi.php lib/html.php
-#: lib/html_reports.php links.php managers.php pollers.php sites.php tree.php
-#: user_admin.php user_domains.php user_group_admin.php vdef.php
+#: host.php host_templates.php install/install.php lib/clog_webapi.php
+#: lib/html.php lib/html_reports.php links.php managers.php pollers.php
+#: sites.php tree.php user_admin.php user_domains.php user_group_admin.php
+#: vdef.php
 msgid "Continue"
 msgstr "계속"
 
@@ -15553,6 +15554,11 @@ msgstr "장치 템플릿 '%s' 에 대한 매핑 자동화 템플릿"
 #: lib/installer.php
 msgid "No templates were selected for import"
 msgstr "가져올 템플릿을 선택하지 않았습니다"
+
+#: lib/installer.php
+#, php-format
+msgid "ERROR: Unable to import the template packages: %s"
+msgstr ""
 
 #: lib/installer.php
 msgid "Updating remote configuration file"

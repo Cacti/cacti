@@ -41,9 +41,13 @@
             <file>Unit/Core/Cli/ChangeDeviceSecurityLevelTest.php</file>
             <file>Unit/DataCollection/Poller/RrdcheckBoostPurgeTest.php</file>
             <file>Unit/DataCollection/Poller/ReplicateOutSettingsSelectionTest.php</file>
+            <file>Unit/DataCollection/Poller/PollerRunLockTest.php</file>
+            <file>Unit/DataCollection/Poller/PollerSigHandlerScopeTest.php</file>
+            <file>Unit/DataCollection/Poller/PollerEndCollectorsTest.php</file>
         </testsuite>
         <testsuite name="ScriptServer">
             <file>Unit/Scripts/ScriptServerHardeningProbeTest.php</file>
+            <file>Unit/Scripts/ScriptServerSingleTokenRequestTest.php</file>
             <file>Unit/Scripts/ScriptServerRequestHandlingTest.php</file>
             <file>Unit/Scripts/ScriptArgumentBoundsTest.php</file>
             <file>Unit/Scripts/NetSnmpDiskStateFileTest.php</file>

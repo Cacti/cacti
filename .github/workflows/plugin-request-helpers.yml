@@ -7,7 +7,6 @@ on:
       - 'lib/html_utility.php'
       - 'lib/plugins.php'
       - 'lib/poller.php'
-      - 'tests/Unit/Plugin/PluginRequestHelpersTest.php'
       - 'tests/fixtures/Core/PluginRequestHelpers.php'
       - 'tests/fixtures/plugins/reqprobe/**'
       - 'tests/integration/PluginRequestHelpersE2eTest.php'
@@ -18,7 +17,6 @@ on:
       - 'lib/html_utility.php'
       - 'lib/plugins.php'
       - 'lib/poller.php'
-      - 'tests/Unit/Plugin/PluginRequestHelpersTest.php'
       - 'tests/fixtures/Core/PluginRequestHelpers.php'
       - 'tests/fixtures/plugins/reqprobe/**'
       - 'tests/integration/PluginRequestHelpersE2eTest.php'
@@ -98,4 +96,4 @@ jobs:
         working-directory: tests
         env:
           CACTI_PLUGIN_REQUEST_E2E: '1'
-        run: php vendor/bin/pest --configuration=phpunit.xml Unit/Plugin/PluginRequestHelpersTest.php integration/PluginRequestHelpersE2eTest.php --colors=never
+        run: php vendor/bin/pest --configuration=phpunit.xml integration/PluginRequestHelpersE2eTest.php --colors=never

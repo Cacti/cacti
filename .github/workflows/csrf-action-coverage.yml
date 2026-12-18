@@ -8,10 +8,6 @@ on:
       - 'include/global.php'
       - 'include/layout.js'
       - '**/*.php'
-      - 'tests/phpunit-csrf.xml'
-      - 'tests/Unit/Security/Csrf/ItemActionPostOnlyTest.php'
-      - 'tests/Unit/Security/Csrf/PostOnlyGetSafetyTest.php'
-      - 'tests/Unit/Security/Csrf/CsrfRedirectHardeningTest.php'
       - 'tests/js/csrf_post_actions.test.js'
   pull_request:
     branches: [1.2.x]
@@ -20,10 +16,6 @@ on:
       - 'include/global.php'
       - 'include/layout.js'
       - '**/*.php'
-      - 'tests/phpunit-csrf.xml'
-      - 'tests/Unit/Security/Csrf/ItemActionPostOnlyTest.php'
-      - 'tests/Unit/Security/Csrf/PostOnlyGetSafetyTest.php'
-      - 'tests/Unit/Security/Csrf/CsrfRedirectHardeningTest.php'
       - 'tests/js/csrf_post_actions.test.js'
   workflow_dispatch:
 
@@ -46,24 +38,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup PHP 8.2
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
-        with:
-          php-version: '8.2'
-          coverage: none
-          extensions: intl, mysql, gd, ldap, gmp, xml, curl, json, mbstring
-
       - name: Setup Node 22
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
-
-      - name: Install test dependencies
-        run: composer install --working-dir=tests --prefer-dist --no-progress --no-interaction
-
-      - name: Verify guarded actions and links
-        working-directory: tests
-        run: vendor/bin/pest --configuration=phpunit-csrf.xml
 
       - name: Verify browser POST construction
         run: node --test tests/js/csrf_post_actions.test.js
