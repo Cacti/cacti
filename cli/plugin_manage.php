@@ -25,6 +25,8 @@
 
 require(__DIR__ . '/../include/cli_check.php');
 
+global $plugins_integrated;
+
 $parms     = $_SERVER['argv'];
 $install   = false;
 $enable    = false;
@@ -149,6 +151,15 @@ $success = true;
 if (cacti_sizeof($plugins)) {
 	foreach ($plugins as $plugin) {
 		print "NOTE: Plugin '$plugin' processing started" . PHP_EOL;
+
+		// An integrated plugin is part of Cacti; loading a leftover copy of it
+		// would redeclare core functions or drop the tables core adopted
+		if (in_array($plugin, $plugins_integrated, true)) {
+			$success = false;
+			print "ERROR: Plugin '$plugin' is integrated into Cacti and can not be managed as a plugin." . PHP_EOL;
+
+			continue;
+		}
 
 		if ($install) {
 			$installed = false;

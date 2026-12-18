@@ -19694,6 +19694,10 @@ msgstr ""
 msgid "No Remote Data Collectors found for full synchronization"
 msgstr ""
 
+#: lib/installer.php
+msgid "Unable to upgrade the Audit Log tables of this Remote Data Collector.  They were left for the next upgrade attempt."
+msgstr ""
+
 #: lib/ldap.php
 msgid "Authentication Success"
 msgstr ""
@@ -26538,6 +26542,580 @@ msgstr ""
 
 #: vdef.php
 msgid "No VDEFs"
+msgstr ""
+
+#: audit.php
+msgid "Audit Event Details"
+msgstr ""
+
+#: audit.php
+msgid "Event Details:"
+msgstr ""
+
+#: audit.php
+msgid "Syslog test record was written to the local socket. Receiver storage is unconfirmed."
+msgstr ""
+
+#: audit.php
+#, php-format
+msgid "Syslog test failed: %s"
+msgstr ""
+
+#: audit.php
+#, php-format
+msgid "Reset %d dead-letter Syslog deliveries for retry."
+msgstr ""
+
+#: audit.php
+msgid "Audit event not found."
+msgstr ""
+
+#: audit.php
+msgid "Page:"
+msgstr ""
+
+#: audit.php
+msgid "IP Address:"
+msgstr ""
+
+#: audit.php
+msgid "Date:"
+msgstr ""
+
+#: audit.php
+msgid "Action:"
+msgstr ""
+
+#: audit.php
+msgid "Event Type:"
+msgstr ""
+
+#: audit.php
+msgid "Event ID:"
+msgstr ""
+
+#: audit.php
+msgid "Request Status:"
+msgstr ""
+
+#: audit.php
+msgid "Operation Outcome:"
+msgstr ""
+
+#: audit.php
+msgid "Outcome Reason:"
+msgstr ""
+
+#: audit.php
+msgid "External File Delivery:"
+msgstr ""
+
+#: audit.php
+msgid "External File Error:"
+msgstr ""
+
+#: audit.php
+msgid "Remote Syslog Delivery:"
+msgstr ""
+
+#: audit.php
+msgid "Syslog Attempts:"
+msgstr ""
+
+#: audit.php
+msgid "Syslog Socket Write:"
+msgstr ""
+
+#: audit.php
+msgid "Syslog Error:"
+msgstr ""
+
+#: audit.php
+msgid "Stored Data"
+msgstr ""
+
+#: audit.php
+#, php-format
+msgid "The stored request data is not valid JSON: %s"
+msgstr ""
+
+#: audit.php
+msgid "Attrib"
+msgstr ""
+
+#: audit.php
+msgid "Record Data:"
+msgstr ""
+
+#: audit.php
+#, php-format
+msgid "Audit Log purge by %s removed %d events and protected %d events with unfinished Syslog delivery."
+msgstr ""
+
+#: audit.php include/global_arrays.php
+msgid "Audit Log"
+msgstr ""
+
+#: audit.php
+msgid "cli"
+msgstr ""
+
+#: audit.php
+msgid "Export Log Events"
+msgstr ""
+
+#: audit.php
+msgid "Permanently purge all audit log events?"
+msgstr ""
+
+#: audit.php
+msgid "Purge Log Events"
+msgstr ""
+
+#: audit.php
+msgid "Audit Events"
+msgstr ""
+
+#: audit.php
+msgid "Page Name"
+msgstr ""
+
+#: audit.php
+msgid "The page where the event was generated."
+msgstr ""
+
+#: audit.php
+msgid "The user who generated the event."
+msgstr ""
+
+#: audit.php
+msgid "Requested Action"
+msgstr ""
+
+#: audit.php
+msgid "The requested Cacti action. Hover over the action to see request data."
+msgstr ""
+
+#: audit.php
+msgid "Request Status"
+msgstr ""
+
+#: audit.php
+msgid "Request processing state; completion does not guarantee that every operation succeeded."
+msgstr ""
+
+#: audit.php
+msgid "External File Delivery"
+msgstr ""
+
+#: audit.php
+msgid "Delivery state for the optional external audit log file. Remote Syslog health is shown separately."
+msgstr ""
+
+#: audit.php
+msgid "User Agent"
+msgstr ""
+
+#: audit.php
+msgid "The browser type of the requester."
+msgstr ""
+
+#: audit.php
+msgid "The IP Address of the requester."
+msgstr ""
+
+#: audit.php
+msgid "Event Time"
+msgstr ""
+
+#: audit.php
+msgid "The time the Event took place, in UTC."
+msgstr ""
+
+#: audit.php
+msgid "No Audit Log Events Found"
+msgstr ""
+
+#: audit.php
+msgid "Remote Syslog Delivery"
+msgstr ""
+
+#: audit.php
+msgid "Healthy"
+msgstr ""
+
+#: audit.php
+msgid "Unhealthy"
+msgstr ""
+
+#: audit.php
+msgid "Pending"
+msgstr ""
+
+#: audit.php
+msgid "Retry"
+msgstr ""
+
+#: audit.php
+msgid "Dead-letter"
+msgstr ""
+
+#: audit.php
+msgid "Sent (Unconfirmed)"
+msgstr ""
+
+#: audit.php
+msgid "Oldest Pending"
+msgstr ""
+
+#: audit.php
+msgid "Last Attempt"
+msgstr ""
+
+#: audit.php
+msgid "Last Socket Write"
+msgstr ""
+
+#: audit.php
+msgid "Test Syslog"
+msgstr ""
+
+#: audit.php
+msgid "Retry Dead-letter"
+msgstr ""
+
+#: audit.php
+msgid "Retry all dead-letter Syslog events?"
+msgstr ""
+
+#: audit.php
+msgid "Configuration Error:"
+msgstr ""
+
+#: audit.php
+msgid "Last Error:"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "Indefinitely"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "Audit Log User"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "Audit Log Admin"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "Audit Event Log"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Audit"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Audit Log Settings"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Enable Audit Log"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Check this box, if you want the Audit Log to track GUI activities."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Audit Log Retention"
+msgstr ""
+
+#: include/global_settings.php
+msgid "How long do you wish Audit Log entries to be retained?"
+msgstr ""
+
+#: include/global_settings.php
+msgid "External Audit Log"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Check this box, if you want the Audit Log to be written to an external file."
+msgstr ""
+
+#: include/global_settings.php
+msgid "External Audit Log Format"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Select the output format for external audit log records."
+msgstr ""
+
+#: include/global_settings.php
+msgid "JSON"
+msgstr ""
+
+#: include/global_settings.php
+msgid "External Audit Log File Path"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Enter the absolute path to the external audit log file. It must end in .log, and when it is inside the Cacti directory it must be in the Cacti log directory."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Authentication Auditing"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Enable Authentication Auditing"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Opt in to capture new login, logout, token, password-change, and authorization-denied events from this point forward."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Enable Failed-login Volume Detection"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Emit a global anomaly event when installation-wide failed-login volume exceeds the configured threshold."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Failed-login Window (minutes)"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Rolling window in minutes, from 1 through 1440, used to count failed logins."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Failed-login Volume Threshold"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Installation-wide failed-login count, from 1 through 1000, that triggers a global anomaly event."
+msgstr ""
+
+#: include/global_settings.php
+msgid "User Log Ingestion Batch Size"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Maximum user_log rows ingested and expired markers reclaimed per poller cycle, from 1 through 5000. Marker state is retained for seven days, so larger batches increase both peak poller work and the bounded seven-day state-table size."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Remote Syslog"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Enable Remote Syslog"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Queue finalized audit events for remote Syslog delivery. The existing external file output remains independent."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Syslog Receiver"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Enter a receiver hostname or IP address without a URI scheme, path, or credentials."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Syslog Port"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Enter 1-65535, or leave blank to use 514 for UDP/TCP and 6514 for TLS."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Syslog Transport"
+msgstr ""
+
+#: include/global_settings.php
+msgid "UDP sends one datagram without acknowledgement. TCP and TLS use RFC 6587 octet-count framing."
+msgstr ""
+
+#: include/global_settings.php
+msgid "UDP"
+msgstr ""
+
+#: include/global_settings.php
+msgid "TCP"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Syslog Payload Format"
+msgstr ""
+
+#: include/global_settings.php
+msgid "All formats use an RFC 5424 header. Select RFC 5424 structured data, CEF, or compact JSON for the message."
+msgstr ""
+
+#: include/global_settings.php
+msgid "RFC 5424"
+msgstr ""
+
+#: include/global_settings.php
+msgid "CEF"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Syslog Facility"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Select the facility used to calculate the RFC 5424 priority."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Syslog Application Name"
+msgstr ""
+
+#: include/global_settings.php
+msgid "RFC 5424 APP-NAME. Printable non-space ASCII, up to 48 characters."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Audit Node Identity"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Stable RFC 5424 hostname identity for this Cacti node. Do not use a value that changes on restart."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Connection and Write Timeout"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Timeout in seconds, from 1 through 30."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Maximum UDP Record Size"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Records larger than this byte limit are dead-lettered and are never truncated or split. TCP or TLS is recommended for large events."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Syslog TLS"
+msgstr ""
+
+#: include/global_settings.php
+msgid "TLS CA File"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Optional PEM CA bundle. Peer and hostname verification are always enabled."
+msgstr ""
+
+#: include/global_settings.php
+msgid "TLS Client Certificate"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Optional PEM client certificate. A client key must also be configured."
+msgstr ""
+
+#: include/global_settings.php
+msgid "TLS Client Private Key"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Optional readable PEM private-key path. The key contents are never stored in audit events."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Syslog Delivery Queue"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Retry Base Delay"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Initial retry delay in seconds, from 1 through 3600."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Maximum Retry Delay"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Maximum retry delay in seconds, from the base delay through 86400."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Maximum Delivery Attempts"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Move a record to dead-letter after this many attempts, from 1 through 100."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Poller Batch Size"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Maximum due records processed per poller cycle, from 1 through 1000."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Pending Age Warning"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Show an unhealthy warning when the oldest queued record reaches this age in seconds."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Dead-letter Warning Count"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Show an unhealthy warning when this many records are dead-lettered."
+msgstr ""
+
+#: lib/audit.php
+msgid "Cacti records this outcome before verifying account enabled, realm authorization, or 2FA completion; a session may not have been established."
+msgstr ""
+
+#: lib/audit.php
+msgid "No current Cacti path writes this signature; recorded defensively as a possible password change with an unconfirmed outcome."
+msgstr ""
+
+#: lib/audit.php
+msgid "Cacti user_log result=3 with user_id=0 may be a password change or a failed 2FA challenge; the table cannot disambiguate."
+msgstr ""
+
+#: lib/audit.php
+msgid "Audit administration permission is required to save these settings."
+msgstr ""
+
+#: lib/audit.php
+msgid "Authentication auditing was not enabled because the user_log table is missing the indexes it requires.  Run the Cacti database upgrade to restore them."
+msgstr ""
+
+#: lib/audit.php
+#, php-format
+msgid "The External Audit Log File Path was not saved: %s"
+msgstr ""
+
+#: lib/audit.php
+#, php-format
+msgid "Remote Syslog settings were not saved: %s"
 msgstr ""
 
 #: admin_notifications.php

@@ -72,6 +72,10 @@ function db_fetch_assoc_prepared(string $sql, array $args) : array {
 		return [['id' => 2, 'type_code' => 'hostname', 'value' => '', 't_value' => '']];
 	}
 
+	if (str_contains($sql, 'FROM data_local AS dl')) {
+		return db_fetch_assoc($sql);
+	}
+
 	return [];
 }
 

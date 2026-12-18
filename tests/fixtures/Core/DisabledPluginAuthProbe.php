@@ -252,6 +252,7 @@ require_once $root . '/include/global_languages.php';
 require_once $root . '/lib/auth.php';
 require_once $root . '/lib/plugins.php';
 require_once $root . '/include/plugins.php';
+require_once $root . '/lib/audit.php';
 require_once $root . '/include/global_arrays.php';
 require_once $root . '/include/global_settings.php';
 

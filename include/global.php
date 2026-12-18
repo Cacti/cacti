@@ -760,6 +760,7 @@ define('CACTI_VERSION_TEXT_CLI', get_cacti_cli_version(true, CACTI_VERSION_FULL)
 require_once(CACTI_PATH_LIBRARY . '/auth.php');
 require_once(CACTI_PATH_LIBRARY . '/plugins.php');
 require_once(CACTI_PATH_INCLUDE . '/plugins.php');
+require_once(CACTI_PATH_LIBRARY . '/audit.php');
 require_once(CACTI_PATH_INCLUDE . '/global_arrays.php');
 require_once(CACTI_PATH_INCLUDE . '/global_settings.php');
 require_once(CACTI_PATH_INCLUDE . '/global_form.php');
@@ -887,6 +888,8 @@ if ($config['is_web']) {
 
 	cacti_time_zone_set();
 }
+
+audit_capture_request();
 
 api_plugin_hook('config_insert');
 

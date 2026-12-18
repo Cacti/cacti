@@ -277,6 +277,105 @@ CREATE TABLE `aggregate_graphs_items` (
 ) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Aggregate Graph Items';
 
 --
+-- Table structure for table `audit_log`
+--
+
+CREATE TABLE `audit_log` (
+  `id` bigint(20) unsigned NOT NULL auto_increment,
+  `page` varchar(40) default NULL,
+  `user_id` int(10) unsigned default NULL,
+  `action` varchar(64) default NULL,
+  `request_status` varchar(20) NOT NULL default 'unknown',
+  `ip_address` varchar(40) default NULL,
+  `user_agent` varchar(256) default NULL,
+  `event_time` datetime(6) default NULL,
+  `post` longblob,
+  `object_data` longblob,
+  `external_status` varchar(20) NOT NULL default 'unknown',
+  `external_error` varchar(1024) default NULL,
+  `event_uuid` char(36) default NULL,
+  `correlation_id` char(36) default NULL,
+  `event_type` varchar(100) NOT NULL default 'cacti.request',
+  `event_category` varchar(40) NOT NULL default 'configuration',
+  `severity` varchar(12) NOT NULL default 'info',
+  `actor_type` varchar(20) NOT NULL default 'user',
+  `target_type` varchar(64) default NULL,
+  `target_id` varchar(128) default NULL,
+  `operation_outcome` varchar(20) NOT NULL default 'unknown',
+  `outcome_reason` varchar(255) default NULL,
+  `http_method` varchar(10) default NULL,
+  `http_status` smallint(5) unsigned default NULL,
+  `completed_time` datetime(6) default NULL,
+  `duration_ms` bigint(20) unsigned default NULL,
+  `details` longblob,
+  `previous_hash` char(64) default NULL,
+  `integrity_hash` char(64) default NULL,
+  `external_attempts` int(10) unsigned NOT NULL default '0',
+  `external_last_attempt` datetime(6) default NULL,
+  `external_delivered_time` datetime(6) default NULL,
+  `syslog_status` varchar(20) NOT NULL default 'disabled',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `event_uuid` (`event_uuid`),
+  KEY `user_id` (`user_id`),
+  KEY `page` (`page`),
+  KEY `ip_address` (`ip_address`),
+  KEY `event_time` (`event_time`),
+  KEY `action` (`action`),
+  KEY `correlation_id` (`correlation_id`),
+  KEY `event_type` (`event_type`),
+  KEY `operation_outcome` (`operation_outcome`),
+  KEY `external_status` (`external_status`),
+  KEY `syslog_status` (`syslog_status`)
+) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Audit Log for all GUI activities';
+
+--
+-- Table structure for table `audit_syslog_delivery`
+--
+
+CREATE TABLE `audit_syslog_delivery` (
+  `id` bigint(20) unsigned NOT NULL auto_increment,
+  `audit_id` bigint(20) unsigned NOT NULL,
+  `event_uuid` char(36) NOT NULL,
+  `destination_fingerprint` char(64) NOT NULL,
+  `node_id` varchar(255) NOT NULL default 'cacti',
+  `poller_id` varchar(64) default NULL,
+  `state` varchar(20) NOT NULL default 'pending',
+  `attempts` int(10) unsigned NOT NULL default '0',
+  `next_attempt` datetime(6) NOT NULL,
+  `last_attempt` datetime(6) default NULL,
+  `sent_time` datetime(6) default NULL,
+  `last_error` varchar(1024) default NULL,
+  `created_time` datetime(6) NOT NULL,
+  `updated_time` datetime(6) NOT NULL,
+  `claim_token` char(32) default NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `audit_destination` (`audit_id`,`destination_fingerprint`),
+  KEY `event_uuid` (`event_uuid`),
+  KEY `state_next_attempt` (`state`,`next_attempt`),
+  KEY `destination_state` (`destination_fingerprint`,`state`),
+  CONSTRAINT `fk_audit_syslog_event` FOREIGN KEY (`audit_id`) REFERENCES `audit_log` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Remote Syslog delivery queue for audit events';
+
+--
+-- Table structure for table `audit_user_log_state`
+--
+
+CREATE TABLE `audit_user_log_state` (
+  `source_username` varchar(50) NOT NULL default '0',
+  `source_user_id` mediumint(8) NOT NULL default '0',
+  `source_epoch` bigint(20) unsigned NOT NULL,
+  `source_time` timestamp NOT NULL default CURRENT_TIMESTAMP,
+  `audit_id` bigint(20) unsigned NOT NULL,
+  `retry_count` int(10) unsigned NOT NULL default '0',
+  `processed_time` datetime(6) NOT NULL,
+  `source_id` bigint(20) unsigned NOT NULL default '0',
+  PRIMARY KEY (`source_id`,`source_username`,`source_user_id`,`source_epoch`),
+  KEY `source_identity` (`source_username`,`source_user_id`,`source_epoch`),
+  KEY `pending_retry` (`audit_id`,`retry_count`,`processed_time`),
+  KEY `source_time` (`source_time`)
+) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Durable deduplication state for user_log ingestion';
+
+--
 -- Table structure for table `automation_devices`
 --
 
@@ -3301,6 +3400,8 @@ INSERT INTO user_auth_realm VALUES (26,1);
 INSERT INTO user_auth_realm VALUES (27,1);
 INSERT INTO user_auth_realm VALUES (28,1);
 INSERT INTO user_auth_realm VALUES (29,1);
+INSERT INTO user_auth_realm VALUES (31,1);
+INSERT INTO user_auth_realm VALUES (32,1);
 INSERT INTO user_auth_realm VALUES (101,1);
 INSERT INTO user_auth_realm VALUES (1043,1);
 
@@ -3354,7 +3455,9 @@ CREATE TABLE `user_log` (
   PRIMARY KEY (`id`),
   KEY user_id (`user_id`),
   KEY `username_user_id_time` (`username`,`user_id`,`time`),
-  KEY `time` (`time`)
+  KEY `time` (`time`),
+  KEY `audit_time` (`time`,`username`,`user_id`),
+  KEY `audit_result_time` (`result`,`time`)
 ) ENGINE=InnoDB ROW_FORMAT=Dynamic;
 
 --

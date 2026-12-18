@@ -71,6 +71,11 @@ function db_fetch_cell_prepared($sql, $params = []) {
 		return $GLOBALS['device_delete_ds_remaining'];
 	}
 
+	// no graph survives the graph delete
+	if (str_contains($sql, 'FROM graph_local')) {
+		return 0;
+	}
+
 	return 1;
 }
 
