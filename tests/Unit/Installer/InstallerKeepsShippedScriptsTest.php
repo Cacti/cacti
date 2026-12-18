@@ -38,7 +38,7 @@ test('existing files are kept before the write branch when the flag is set', fun
 });
 
 test('the installer imports packages without replacing shipped files', function () use ($installer) {
-	expect($installer)->toContain("import_package(\$path . \$package, \$this->profile, false, false, false, false, true, array(), array(), \$info['class'], true);");
+	expect($installer)->toContain("import_package(\$path . \$package, \$this->profile, false, false, false, false, true, array(), array(), \$info['class'] ?? '', true);");
 });
 
 test('console and CLI imports still replace files', function () use ($root) {

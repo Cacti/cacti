@@ -58,3 +58,17 @@ test('a damaged or missing template package is listed by name without PHP warnin
 		->and($result['intact'])->toBe(['name' => 'NetSNMP_Device.xml.gz', 'filename' => 'NetSNMP_Device.xml.gz'])
 		->and($result['has_author'])->toBeTrue();
 });
+
+
+test('the import of a damaged template package fails without an undefined class warning', function () {
+	/*
+	 * import_package_get_details() names no class for a package it can not
+	 * read, so installTemplate() read an undefined key before the import
+	 * failed. The failure still stops the installation.
+	 */
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Installer/TemplateImportProbe.php');
+
+	expect($result['diagnostics'])->toBe([])
+		->and($result['imports'])->toBe([['Damaged.xml.gz', ''], ['Intact.xml.gz', 'device']])
+		->and($result['failure'])->toBe('ERROR: Unable to import the template packages: Damaged.xml.gz');
+});
