@@ -812,8 +812,10 @@ function aggregate_graphs_cleanup($base, $aggregate, $reorder) {
 /**
  * Reorder graph items. Used as part of Cacti's lib functionality.
  *
+ * $base, $graph_template_id and $aggregate are cast to integers before they are used in SQL.
+ *
  * @param int $base Base graph id.
- * @param string $graph_template_id The ID of the graph template.
+ * @param int $graph_template_id The ID of the graph template.
  * @param int $aggregate Graph id of aggregate.
  * @param int $reorder Type of reordering.
  * @param int $graph_type Type of graph.
@@ -829,6 +831,10 @@ function aggregate_reorder_ds_graph($base, $graph_template_id, $aggregate, $reor
 	$new_seq      = 1;
 	$base_handler = false;
 	$updates      = array();
+
+	$base              = (int) $base;
+	$aggregate         = (int) $aggregate;
+	$graph_template_id = (int) $graph_template_id;
 
 	// Get the order of items to re-arrange on the graph
 	if ($reorder == AGGREGATE_ORDER_NONE) {
@@ -911,7 +917,7 @@ function aggregate_reorder_ds_graph($base, $graph_template_id, $aggregate, $reor
 			AND dtr.local_data_id IN (" . implode(', ', $list) . ")
 			ORDER BY $sql_order";
 
-		if ($reorder != AGGREGATE_ORDER_NONE && $reorder != AGGREGATE_ORDER_DS_GRAPH) {
+		if ($reorder != AGGREGATE_ORDER_NONE && $reorder != AGGREGATE_ORDER_DS_GRAPH && cacti_sizeof($list)) {
 			$color_ids = db_fetch_assoc("SELECT color_id
 				FROM graph_templates_item AS gti
 				LEFT JOIN data_template_rrd AS dtr
@@ -925,7 +931,8 @@ function aggregate_reorder_ds_graph($base, $graph_template_id, $aggregate, $reor
 
 		cacti_log(__FUNCTION__ .  ' sql: ' . $sql, false, 'AGGREGATE', POLLER_VERBOSITY_DEBUG);
 
-		$items = db_fetch_assoc($sql);
+		/* without a data source there is nothing to reorder, and IN () is not valid SQL */
+		$items = cacti_sizeof($list) ? db_fetch_assoc($sql) : array();
 		$i = 0;
 
 		foreach($items as $item) {
@@ -1857,10 +1864,12 @@ function aggregate_get_data_sources(&$graph_array, &$data_sources, &$graph_templ
 /**
  * Draw graph item list. Used as part of Cacti's lib functionality.
  *
+ * Lists the items of graph $_graph_id when it is set, otherwise the items of graph template
+ * $_graph_template_id. Nothing is drawn when both are 0.
+ *
  * @param int $_graph_id The ID of the graph. Default is 0.
- * @param int $_graph_template_id Id of the graph for which the items shall be listed # @param int
- *   $_object - either the aggregate or aggregate_template.
- * @param array $_object An array of objects related to the graph. Default is an empty array.
+ * @param int $_graph_template_id The ID of the graph template. Default is 0.
+ * @param array $_object The aggregate graph or aggregate template row. Default is an empty array.
  *
  * @return void No value is returned.
  */
@@ -1879,25 +1888,24 @@ function draw_aggregate_graph_items_list($_graph_id = 0, $_graph_template_id = 0
 		return null;
 	}
 
-	$item_list_where = '';
-
-	/* fetch graph items */
+	/* fetch graph items, a graph takes precedence over its template */
 	if ($_graph_id == 0) {
-		$item_list_where = "gti.local_graph_id=0 AND graph_template_id=$_graph_template_id ";
+		$item_list_where  = 'gti.local_graph_id = 0 AND gti.graph_template_id = ?';
+		$item_list_params = array($_graph_template_id);
+	} else {
+		$item_list_where  = 'gti.local_graph_id = ?';
+		$item_list_params = array($_graph_id);
 	}
 
-	if ($_graph_template_id == 0) {
-		$item_list_where = "gti.local_graph_id=$_graph_id ";
-	}
-
-	$item_list = db_fetch_assoc("SELECT
+	$item_list = db_fetch_assoc_prepared("SELECT
 		gti.id, gti.text_format, gti.value, gti.hard_return, gti.graph_type_id,
 		gti.consolidation_function_id, cdef.name as cdef_name, colors.hex
 		FROM graph_templates_item AS gti
 		LEFT JOIN cdef ON (gti.cdef_id=cdef.id)
 		LEFT JOIN colors ON (gti.color_id=colors.id)
 		WHERE $item_list_where
-		ORDER BY gti.sequence");
+		ORDER BY gti.sequence",
+		$item_list_params);
 
 	/* fetch color templates */
 	$color_templates = db_fetch_assoc('SELECT color_template_id, name FROM color_templates ORDER BY name');

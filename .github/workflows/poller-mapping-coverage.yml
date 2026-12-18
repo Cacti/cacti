@@ -88,6 +88,13 @@ jobs:
           php -d auto_prepend_file="$GITHUB_WORKSPACE/tests/Helpers/RequestCoverage.php" vendor/bin/pest --configuration=../phpunit-changed.xml --coverage-clover=../coverage-changed.xml
           php -d auto_prepend_file="$GITHUB_WORKSPACE/tests/Helpers/RequestCoverage.php" vendor/bin/pest --configuration=../phpunit-changed.xml Unit/DataCollection/Poller/CollectorResourceContentsTest.php
           php -d auto_prepend_file="$GITHUB_WORKSPACE/tests/Helpers/RequestCoverage.php" vendor/bin/pest --configuration=../phpunit-changed.xml Unit/Core/LoginRealmBindingTest.php
+          php -d auto_prepend_file="$GITHUB_WORKSPACE/tests/Helpers/RequestCoverage.php" vendor/bin/pest --configuration=../phpunit-changed.xml \
+            Unit/Core/RemoteAgent/RemoteAgentPollForDataTest.php \
+            Unit/DataCollection/Poller/PollerCommandsDebugTest.php \
+            Unit/Security/Shell/PollerChildArgumentsTest.php \
+            Unit/Core/PollerMaintenanceTasksTest.php \
+            Unit/Ui/Pollers/CollectorPageActionsTest.php \
+            Unit/Security/Auth/PollerDatabaseSettingsRealmTest.php
       - name: Exercise data query discovery and reindex contracts
         working-directory: tests
         env:
