@@ -18,6 +18,23 @@ on:
       - 'tests/Unit/DataCollection/Poller/ExecPollPhpBinaryTest.php'
       - 'tests/Unit/DataCollection/Poller/ResourceCacheUnreadablePluginTest.php'
       - 'tests/Unit/DataCollection/Poller/ReplicateOutSettingsSelectionTest.php'
+      - 'tests/Unit/DataCollection/Poller/PollerRunLockTest.php'
+      - 'tests/fixtures/Core/Poller/PollerRunLock.php'
+      - 'tests/Unit/DataCollection/Cmd/CmdScriptServerStartTest.php'
+      - 'tests/Unit/DataCollection/Cmd/CmdReindexUnknownOutputTest.php'
+      - 'tests/Unit/DataCollection/Cmd/RealtimeScriptServerStartTest.php'
+      - 'tests/Unit/DataCollection/Cmd/ScriptServerStartedTest.php'
+      - 'tests/Unit/DataCollection/Poller/PollerOverlapGateTest.php'
+      - 'tests/Unit/DataCollection/Poller/PollerSigHandlerScopeTest.php'
+      - 'tests/fixtures/PollerSigHandlerScope.php'
+      - 'tests/Unit/DataCollection/Poller/PollerEndCollectorsTest.php'
+      - 'tests/fixtures/Core/Poller/PollerEndCollectors.php'
+      - 'tests/fixtures/Core/Poller/StandInProcesses.php'
+      - 'tests/Unit/DataCollection/Poller/PollerCollectorIdentityTest.php'
+      - 'tests/Unit/DataCollection/Poller/PollerProcessesRunningTest.php'
+      - 'tests/fixtures/Core/Poller/PollerRunLockSignals.php'
+      - 'tests/Unit/Scripts/ScriptServerSingleTokenRequestTest.php'
+      - 'tests/fixtures/Scripts/ScriptServerSingleToken.php'
       - 'tests/fixtures/Core/Poller/ProcessRegistryMariaDb.php'
       - 'tests/fixtures/Core/EscapingSinks.php'
       - 'tests/fixtures/Core/RrdInfoHtmlEscape.php'
@@ -106,7 +123,14 @@ jobs:
             Unit/DataCollection/Cmd/CmdPreviousHostFlushDebugTest.php \
             Unit/DataCollection/Poller/PollerMaxThreadsTest.php \
             Unit/DataCollection/Poller/ExecPollPhpBinaryTest.php \
-            Unit/DataCollection/Poller/ResourceCacheUnreadablePluginTest.php
+            Unit/DataCollection/Poller/ResourceCacheUnreadablePluginTest.php \
+            Unit/DataCollection/Cmd/CmdScriptServerStartTest.php \
+            Unit/DataCollection/Cmd/CmdReindexUnknownOutputTest.php \
+            Unit/DataCollection/Cmd/RealtimeScriptServerStartTest.php \
+            Unit/DataCollection/Cmd/ScriptServerStartedTest.php \
+            Unit/DataCollection/Poller/PollerOverlapGateTest.php \
+            Unit/DataCollection/Poller/PollerCollectorIdentityTest.php \
+            Unit/DataCollection/Poller/PollerProcessesRunningTest.php
       - name: Exercise data query discovery and reindex contracts
         working-directory: tests
         env:

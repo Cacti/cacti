@@ -113,12 +113,30 @@ if (cacti_sizeof($idbyhost)) {
 			2 => array('pipe', 'w')  // stderr is a pipe to write to
 		);
 
+		/* without a script server its items are answered with U */
+		$using_proc_function = false;
+
 		if (function_exists('proc_open')) {
 			$cactiphp = proc_open(cacti_escapeshellcmd(read_config_option('path_php_binary')) . ' -q ' . cacti_escapeshellarg($config['base_path'] . '/script_server.php') . ' realtime ' . cacti_escapeshellarg($poller_id), $cactides, $pipes);
-			$output = fgets($pipes[1], 1024);
-			$using_proc_function = true;
-		} else {
-			$using_proc_function = false;
+
+			if (is_resource($cactiphp)) {
+				if (poller_script_server_started($pipes[1])) {
+					$using_proc_function = true;
+				} else {
+					/* the script server is started through a shell, so a missing or failing PHP binary
+					 * still yields a process; end it rather than write to its pipes */
+					cacti_log('ERROR: The PHP Script Server did not report its start', false, 'POLLER');
+
+					foreach ($pipes as $pipe) {
+						fclose($pipe);
+					}
+
+					proc_terminate($cactiphp);
+					proc_close($cactiphp);
+				}
+			} else {
+				cacti_log('ERROR: Unable to start the PHP Script Server', false, 'POLLER');
+			}
 		}
 	} else {
 		$using_proc_function = false;

@@ -314,12 +314,31 @@ if (cacti_sizeof($poller_items) && read_config_option('poller_enabled') == 'on')
 			' --mode='    . cacti_escapeshellarg($config['connection']);
 
 		$cactiphp = proc_open($command, $cactides, $pipes);
-		$output = fgets($pipes[1], 1024);
 
-		if (substr_count($output, 'Started') != 0) {
-			cacti_log('PHP Script Server Started Properly', $print_data_to_stdout, 'POLLER', POLLER_VERBOSITY_HIGH);
+		if (is_resource($cactiphp)) {
+			if (poller_script_server_started($pipes[1])) {
+				cacti_log('PHP Script Server Started Properly', $print_data_to_stdout, 'POLLER', POLLER_VERBOSITY_HIGH);
+			} else {
+				/* the script server is started through a shell, so a missing or failing PHP binary
+				 * still yields a process; end it rather than write to its pipes */
+				cacti_log('ERROR: The PHP Script Server did not report its start', $print_data_to_stdout, 'POLLER');
+
+				foreach ($pipes as $pipe) {
+					fclose($pipe);
+				}
+
+				proc_terminate($cactiphp);
+				proc_close($cactiphp);
+
+				$cactiphp = false;
+			}
+		} else {
+			cacti_log('ERROR: Unable to start the PHP Script Server', $print_data_to_stdout, 'POLLER');
 		}
 
+		/* without a script server process exec_poll_php() answers script server
+		 * items with nothing: data items store U, re-index checks see an empty
+		 * value. Running such a script on its own takes other arguments. */
 		$using_proc_function = true;
 	} else {
 		$using_proc_function = false;
@@ -467,7 +486,7 @@ if (cacti_sizeof($poller_items) && read_config_option('poller_enabled') == 'on')
 		cacti_log('WARNING: Long Responses Errors[' . cacti_sizeof($width_dses) . '] DS[' . implode(', ', $width_dses) . ']', false, 'POLLER');
 	}
 
-	if ($using_proc_function && $script_server_calls > 0) {
+	if ($using_proc_function && $script_server_calls > 0 && is_resource($cactiphp)) {
 		// close php server process
 		@fwrite($pipes[0], "quit\r\n");
 		fclose($pipes[0]);
@@ -1230,7 +1249,13 @@ function ping_and_reindex_check(&$item, $mibs) {
 
 						break;
 					case POLLER_ACTION_SCRIPT_PHP:
-						$output = trim(str_replace("\n", '', exec_poll_php($index_item['arg1'], $using_proc_function, $pipes, $cactiphp)));
+						/* without a script server, as when no data item of this run needs one, the
+						 * check has no value: run on its own the script takes other arguments */
+						if ($using_proc_function) {
+							$output = trim(str_replace("\n", '', exec_poll_php($index_item['arg1'], $using_proc_function, $pipes, $cactiphp)));
+						} else {
+							$output = 'U';
+						}
 
 						if (!is_numeric($output)) {
 							if (prepare_validate_result($output) == false) {
@@ -1276,6 +1301,15 @@ function ping_and_reindex_check(&$item, $mibs) {
 						break;
 					default:
 						cacti_log("Device[$host_id] DQ[" . $index_item['data_query_id'] . '] RECACHE ERROR: Invalid reindex option: ' . $index_item['action'], $print_data_to_stdout, 'POLLER');
+				}
+
+				/* a read that failed has no value to compare: queue no re-index and
+				 * keep the expected value. Spine skips U the same way; an empty answer
+				 * only means a failure from the script server. */
+				if (trim($output) === 'U' || (trim($output) === '' && $index_item['action'] == POLLER_ACTION_SCRIPT_PHP)) {
+					cacti_log("Device[$host_id] DQ[" . $index_item['data_query_id'] . '] RECACHE SKIPPED: No value to assert for ' . $log_arg1, $print_data_to_stdout, 'POLLER', debug_level($host_id, POLLER_VERBOSITY_DEBUG));
+
+					continue;
 				}
 
 				/* assert the result with the expected value in the
