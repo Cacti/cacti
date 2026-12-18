@@ -21,7 +21,10 @@ on:
       - 'tests/Unit/Core/Cli/CactiEntrypointSecurityTest.php'
       - 'tests/bootstrap-unit.php'
       - 'tests/Helpers/CactiStubs.php'
+      - 'tests/Helpers/ConsoleRun.php'
+      - 'tests/Helpers/RunCompletionGuard.php'
       - 'tests/Helpers/UnitStubs.php'
+      - 'tests/Unit/Console/**'
   pull_request:
     branches: [develop]
     paths:
@@ -42,7 +45,10 @@ on:
       - 'tests/Unit/Core/Cli/CactiEntrypointSecurityTest.php'
       - 'tests/bootstrap-unit.php'
       - 'tests/Helpers/CactiStubs.php'
+      - 'tests/Helpers/ConsoleRun.php'
+      - 'tests/Helpers/RunCompletionGuard.php'
       - 'tests/Helpers/UnitStubs.php'
+      - 'tests/Unit/Console/**'
   workflow_dispatch:
 
 permissions:
