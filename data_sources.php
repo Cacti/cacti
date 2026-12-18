@@ -1170,17 +1170,9 @@ function ds_edit() {
 	}
 
 	if (get_request_var('host_id') > 0) {
-		$hostDescription = db_fetch_cell_prepared('SELECT description
-			FROM host
-			WHERE id = ?',
-			array(get_request_var('host_id'))
-		);
+		$hostDescription = get_allowed_device_description(get_request_var('host_id'));
 	} elseif (isset($data_local['host_id'])) {
-		$hostDescription = db_fetch_cell_prepared('SELECT description
-			FROM host
-			WHERE id = ?',
-			array($data_local['host_id'])
-		);
+		$hostDescription = get_allowed_device_description($data_local['host_id']);
 	} else {
 		$hostDescription = '';
 	}
@@ -1653,7 +1645,7 @@ function ds() {
 	} elseif (get_request_var('host_id') == 0) {
 		$header = __('Data Sources [ Non Device Based ]');
 	} else {
-		$description = db_fetch_cell_prepared('SELECT description FROM host WHERE id = ?', array(get_request_var('host_id')));
+		$description = get_allowed_device_description(get_request_var('host_id'));
 		$header = __esc('Data Sources [ %s ]', $description);
 	}
 

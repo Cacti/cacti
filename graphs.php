@@ -1951,7 +1951,7 @@ function graph_edit() {
 			'action' => 'ajax_hosts_noany',
 			'none_value' => __('None'),
 			'id' => $host_id,
-			'value' => db_fetch_cell_prepared('SELECT description FROM host WHERE id = ?', array($host_id)),
+			'value' => get_allowed_device_description($host_id),
 			),
 		'graph_template_graph_id' => array(
 			'method' => 'hidden',
@@ -2352,7 +2352,7 @@ function graph_management() {
 	} elseif (get_request_var('host_id') == 0) {
 		$header = __('Graph Management [ Non Device Based ]');
 	} else {
-		$description = db_fetch_cell_prepared('SELECT description FROM host WHERE id = ?', array(get_request_var('host_id')));
+		$description = get_allowed_device_description(get_request_var('host_id'));
 		$header = __esc('Graph Management [ %s ]', $description);
 	}
 

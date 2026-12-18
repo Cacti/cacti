@@ -656,6 +656,11 @@ try {
 			$pdo->exec('CREATE TABLE reports (id INTEGER, name TEXT, alignment INTEGER, font_size INTEGER)');
 			$pdo->exec("INSERT INTO reports VALUES (5, 'probe', 0, 10)");
 
+			/* the Site choices are covered by PermissionDisclosureTest */
+			function reports_item_sites($site_id = 0) {
+				return array(-1 => 'Any', 0 => 'None');
+			}
+
 			probe_load('lib/html_reports.php', 'reports_item_edit');
 			cacti_fixture_source_function($root . '/lib/html_form.php', 'form_dropdown', '');
 			cacti_fixture_source_function($root . '/lib/html.php', 'html_create_list', '');

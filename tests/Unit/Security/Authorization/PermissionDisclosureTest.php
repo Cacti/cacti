@@ -198,3 +198,107 @@ test('graph_view.php tells a user without any graph view so instead of showing a
 		'events' => array('top_graph_header', 'bottom_footer'),
 	));
 });
+
+test('the Location filter lists only locations of devices the user may view', function () {
+	$output = permission_disclosure_probe(array('mode' => 'location_filter'))['output'];
+
+	expect($output)->not->toContain('Secret room')
+		->and($output)->toContain("<option value='Allowed room'>Allowed room</option>");
+});
+
+test('the Location filter of a site lists nothing from a site whose devices the user may not view', function () {
+	expect(permission_disclosure_probe(array('mode' => 'location_filter', 'where' => "WHERE site_id = '2'"))['output'])->not->toContain('Secret room')
+		->and(permission_disclosure_probe(array('mode' => 'location_filter', 'where' => "WHERE site_id = '1'"))['output'])->toContain('Allowed room');
+});
+
+test('a user who may view every device, or a site without authentication, sees every location', function (array $scenario) {
+	$result = permission_disclosure_probe($scenario + array('mode' => 'location_filter'));
+
+	expect($result['output'])->toContain('Secret room')
+		->and($result['output'])->toContain('Allowed room')
+		->and($result['device_wheres'])->toBe(array());
+})->with(array(
+	'simple permissions' => array(array('simple' => true)),
+	'no authentication'  => array(array('auth_method' => '0')),
+));
+
+test('a report item offers only the sites holding a device the user may view', function () {
+	expect(permission_disclosure_probe(array('mode' => 'report_sites'))['output'])->toBe(array(-1 => 'Any', 0 => 'None', 1 => 'Site'));
+});
+
+test('a report item keeps its saved site without naming it when the user may not view it', function () {
+	expect(permission_disclosure_probe(array('mode' => 'report_sites', 'site_id' => 2))['output'])->toBe(array(-1 => 'Any', 0 => 'None', 1 => 'Site', 2 => 'Restricted'))
+		->and(permission_disclosure_probe(array('mode' => 'report_sites', 'site_id' => 9))['output'])->toBe(array(-1 => 'Any', 0 => 'None', 1 => 'Site', 9 => 'Deleted'));
+});
+
+test('a report item offers every site to a user who may view every device', function (array $scenario) {
+	expect(permission_disclosure_probe($scenario + array('mode' => 'report_sites'))['output'])->toBe(array(-1 => 'Any', 0 => 'None', 1 => 'Site', 2 => 'Other site'));
+})->with(array(
+	'simple permissions' => array(array('simple' => true)),
+	'no authentication'  => array(array('auth_method' => '0')),
+));
+
+/* the page, and how it shows a device name, also when the name is empty */
+dataset('device header pages', array(
+	'Graph Management header' => array('graphs', function ($name) {
+		return "Graph Management [ $name ]";
+	}),
+	'graph form Device field' => array('graph_edit', function ($name) {
+		return $name;
+	}),
+	'Data Sources header'     => array('data_sources', function ($name) {
+		return "Data Sources [ $name ]";
+	}),
+	'data source form Device field' => array('ds_edit', function ($name) {
+		return $name;
+	}),
+	'Troubleshooter filter'   => array('data_debug', function ($name) {
+		return array('valma01' => 'valma01 ( host2 )', 'ascender' => 'ascender ( host65 )')[$name] ?? $name;
+	}),
+));
+
+test('a console page names a device only when the user may view it', function (string $page, Closure $shows) {
+	$name = function ($host_id) use ($page) {
+		return permission_disclosure_probe(array('mode' => 'device_header', 'page' => $page, 'request' => array('host_id' => $host_id)))['output'];
+	};
+
+	expect($name(2))->toBe($shows('valma01'))
+		->and($name(65))->toBe($shows('Restricted'))
+		->and($name(99))->toBe($shows('Restricted'));
+})->with('device header pages');
+
+test('a console page names any device for a user who may view every device, also one hidden as disabled', function (string $page, Closure $shows, array $scenario) {
+	$name = function ($host_id) use ($page, $scenario) {
+		return permission_disclosure_probe($scenario + array('mode' => 'device_header', 'page' => $page, 'request' => array('host_id' => $host_id)))['output'];
+	};
+
+	/* device 65 is not in the allowed list, as when the user hides disabled devices */
+	expect($name(65))->toBe($shows('ascender'))
+		->and($name(2))->toBe($shows('valma01'))
+		->and((string) $name(99))->toBe($shows(''));
+})->with('device header pages')->with(array(
+	'simple permissions' => array(array('simple' => true)),
+	'no authentication'  => array(array('auth_method' => '0')),
+));
+
+test('a console page names no device without a session', function (string $page, Closure $shows) {
+	expect(permission_disclosure_probe(array('mode' => 'device_header', 'page' => $page, 'no_session' => true, 'request' => array('host_id' => 65)))['output'])->toBe($shows('Restricted'));
+})->with('device header pages');
+
+test('the data source form names the device of a saved data source only when the user may view it', function () {
+	$name = function ($host_id, array $scenario = array()) {
+		return permission_disclosure_probe($scenario + array('mode' => 'device_header', 'page' => 'ds_edit', 'data_local_host' => $host_id))['output'];
+	};
+
+	expect($name(2))->toBe('valma01')
+		->and($name(65))->toBe('Restricted')
+		->and($name(65, array('simple' => true)))->toBe('ascender')
+		->and($name(0))->toBeFalse();
+});
+
+test('the graph form names no device for a graph without one', function (array $scenario) {
+	expect(permission_disclosure_probe($scenario + array('mode' => 'device_header', 'page' => 'graph_edit', 'request' => array('host_id' => 0)))['output'])->toBeFalse();
+})->with(array(
+	'restricted user'    => array(array()),
+	'simple permissions' => array(array('simple' => true)),
+));
