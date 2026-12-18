@@ -669,7 +669,7 @@ case 'properties':
 	$graph_data_array['output_flag'] = RRDTOOL_OUTPUT_RETURN_STDERR;
 	$graph_data_array['print_source'] = 1;
 
-	print "<table class='center' width='100%' class='cactiTable'<tr><td>\n";
+	print "<table class='center' width='100%'><tr><td>\n";
 	print "<table class='cactiTable' width='100%'>\n";
 	print "<tr class='tableHeader'><td colspan='3' class='linkOverDark' style='font-weight:bold;'>" . __('RRDtool Graph Syntax') . "</td></tr>\n";
 	print "<tr><td><pre>\n";
@@ -686,6 +686,9 @@ case 'properties':
 	}
 	print "</pre></td></tr>\n";
 	print "</table></td></tr></table>\n";
+
+	/* the footer closes the page and defines the session variables the theme scripts read */
+	bottom_footer();
 	exit;
 	break;
 }
