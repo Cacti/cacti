@@ -19,6 +19,7 @@
             <file>Unit/Core/Import/ImportXmlDataTest.php</file>
             <file>Unit/Database/DbCommitTransactionConnectionTest.php</file>
             <file>Unit/Core/PollerCommandPurgeTest.php</file>
+            <file>Unit/Core/PollerHostRangeTest.php</file>
             <file>Unit/Installer/InstallerRemotePollerStepTest.php</file>
             <file>Unit/Core/RemoteCollectorTimezoneTest.php</file>
             <file>Unit/DataCollection/Poller/RemoteCollectorStatsTest.php</file>
