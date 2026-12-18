@@ -435,6 +435,16 @@ function form_actions() {
 		$selected_items = sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items'));
 
 		if ($selected_items != false) {
+			$allowed_items = array();
+			foreach ($selected_items as $local_data_id) {
+				if (data_source_authorized((int) $local_data_id)) {
+					$allowed_items[] = (int) $local_data_id;
+				}
+			}
+			$selected_items = $allowed_items;
+		}
+
+		if (cacti_sizeof($selected_items)) {
 			if (get_nfilter_request_var('drp_action') == '1') { // delete
 				if (!isset_request_var('delete_type')) {
 					set_request_var('delete_type', 1);
@@ -811,7 +821,7 @@ function ds_rrd_remove() {
 	get_filter_request_var('local_data_id');
 	/* ==================================================== */
 
-	if (!template_row_belongs_to('data_template_rrd', get_request_var('id'), get_request_var('local_data_id'), true)) {
+	if (!data_source_authorized((int) get_request_var('local_data_id')) || !template_row_belongs_to('data_template_rrd', get_request_var('id'), get_request_var('local_data_id'), true)) {
 		raise_message('data_source_mismatch', __('The Data Source Item no longer exists or does not belong to this Data Source.'), MESSAGE_LEVEL_ERROR);
 
 		header('Location: data_sources.php?header=false&action=ds_edit&id=' . get_request_var('local_data_id'));
@@ -841,7 +851,7 @@ function ds_rrd_add() {
 	get_filter_request_var('id');
 	/* ==================================================== */
 
-	if (!db_fetch_cell_prepared('SELECT COUNT(*) FROM data_local WHERE id = ?', array(get_request_var('id')))) {
+	if (!data_source_authorized((int) get_request_var('id')) || !db_fetch_cell_prepared('SELECT COUNT(*) FROM data_local WHERE id = ?', array(get_request_var('id')))) {
 		raise_message('data_source_missing', __('The Data Source no longer exists.'), MESSAGE_LEVEL_ERROR);
 
 		header('Location: data_sources.php?header=false');
@@ -1023,6 +1033,12 @@ function ds_edit() {
 	$data_template     = array();
 
 	if (!isempty_request_var('id')) {
+		if (!data_source_authorized((int) get_request_var('id'))) {
+			raise_message('data_source_denied', __('Access Denied to Data Source.'), MESSAGE_LEVEL_ERROR);
+			header('Location: data_sources.php?header=false');
+			exit;
+		}
+
 		$data_local = db_fetch_row_prepared('SELECT id, host_id, data_template_id
 			FROM data_local
 			WHERE id = ?',

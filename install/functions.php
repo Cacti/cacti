@@ -671,7 +671,7 @@ function install_setup_get_templates() {
 			$filename = "compress.zlib://$path/$xmlfile";
 
 			$xml    = file_get_contents($filename);;
-			$xmlget = simplexml_load_string($xml);
+			$xmlget = simplexml_load_string($xml, 'SimpleXMLElement', LIBXML_NONET);
 			$data   = to_array($xmlget);
 
 			if (is_array($data['info']['author'])) {
