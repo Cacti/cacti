@@ -15701,6 +15701,12 @@ msgid "No templates were selected for import"
 msgstr "لم يتم تحديد أي قوالب للاستيراد"
 
 #: lib/installer.php
+#, fuzzy, php-format
+#| msgid "ERROR: Unable to query the installed database schema"
+msgid "ERROR: Unable to import the template packages: %s"
+msgstr "خطأ: تعذّر الاستعلام عن مخطط قاعدة البيانات المثبّتة"
+
+#: lib/installer.php
 msgid "Updating remote configuration file"
 msgstr "في انتظار التكوين"
 
