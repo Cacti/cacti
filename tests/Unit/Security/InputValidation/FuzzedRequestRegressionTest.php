@@ -221,8 +221,8 @@ test('the save and lookup handlers keep array values away from trim(), LIKE and 
 	expect($queries)->toContain("form_input_validate(is_string(\$xml_path) ? trim(\$xml_path) : \$xml_path, 'xml_path', '', false, 3);")
 		->and($host)->toContain("trim(is_string(get_nfilter_request_var('hostname')) ? get_nfilter_request_var('hostname') : '')")
 		->and($host)->toContain("\$term    = get_filter_request_var('term', FILTER_DEFAULT);")
-		->and(file_get_contents($root . '/sites.php'))->toContain("array('%' . get_filter_request_var('term', FILTER_DEFAULT) . '%')")
-		->and(file_get_contents($root . '/pollers.php'))->toContain("array('%' . get_filter_request_var('term', FILTER_DEFAULT) . '%')")
+		->and(file_get_contents($root . '/sites.php'))->toContain("array('%' . str_replace(array('\\\\', '%', '_'), array('\\\\\\\\', '\\\\%', '\\\\_'), (string) get_filter_request_var('term', FILTER_DEFAULT)) . '%')")
+		->and(file_get_contents($root . '/pollers.php'))->toContain("array('%' . str_replace(array('\\\\', '%', '_'), array('\\\\\\\\', '\\\\%', '\\\\_'), (string) get_filter_request_var('term', FILTER_DEFAULT)) . '%')")
 		->and($groups)->toContain("WHERE name = ? AND id != ?', array(\$save['name'], get_nfilter_request_var('id'))")
 		->and(strpos($colors, "get_filter_request_var('color_template_id');"))->not->toBeFalse()
 		->and(strpos($colors, "get_filter_request_var('color_template_id');"))->toBeLessThan(strpos($colors, "\$save1['color_template_id'] = get_nfilter_request_var('color_template_id');"));

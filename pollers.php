@@ -974,7 +974,20 @@ function test_database_connection($poller = array()) {
 		}
 	}
 
-	if (!is_string($poller['dbhost']) || (!filter_var($poller['dbhost'], FILTER_VALIDATE_IP) && !preg_match('/^[A-Za-z0-9._-]+$/', $poller['dbhost']))) {
+	/* Accept what db_connect_real() can connect to: a host name, an IPv4 or
+	 * unbracketed IPv6 address, or a path to an existing unix socket. Reject
+	 * anything that could alter the PDO DSN, such as ';' or '='. */
+	$dbhost_valid = false;
+
+	if (is_string($poller['dbhost']) && $poller['dbhost'] !== '') {
+		if (strpos($poller['dbhost'], '/') !== false) {
+			$dbhost_valid = preg_match('#^[A-Za-z0-9._/@+~-]+$#D', $poller['dbhost']) && file_exists($poller['dbhost']) && filetype($poller['dbhost']) === 'socket';
+		} else {
+			$dbhost_valid = filter_var($poller['dbhost'], FILTER_VALIDATE_IP) !== false || preg_match('/^[A-Za-z0-9._-]+$/D', $poller['dbhost']);
+		}
+	}
+
+	if (!$dbhost_valid) {
 		print __('Invalid database host specified');
 		return false;
 	}

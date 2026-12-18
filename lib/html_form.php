@@ -212,7 +212,7 @@ function draw_edit_control($field_name, &$field_array) {
 			((isset($field_array['type']) && $field_array['type'] == 'masked') ? 'masked' : 'text'),
 			((isset($field_array['form_id'])) ? $field_array['form_id'] : ''),
 			((isset($field_array['placeholder'])) ? $field_array['placeholder'] : ''),
-			((isset($field_array['type']) && $field_array['type'] == 'masked' && isset($field_array['friendly_name'])) ? html_escape($field_array['friendly_name']) : '')
+			((isset($field_array['type']) && $field_array['type'] == 'masked' && isset($field_array['friendly_name'])) ? $field_array['friendly_name'] : '')
 		);
 
 		break;
@@ -786,6 +786,7 @@ function form_dirpath_box($form_name, $form_previous_value, $form_default_value,
  *   that a current value does exist.
  * @param string $placeholder Place a placeholder over an empty field.
  * @param string $title Use a title attribute when hovering over the textbox.
+ *   Pass plain text; it is HTML-escaped here, so do not escape it first.
  *
  * @return void No value is returned.
  */

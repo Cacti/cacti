@@ -986,7 +986,7 @@ function template_edit() {
 				}
 
 				if (preg_match('/^' . VALID_HOST_FIELDS . '$/i', $field['type_code']) && $old_tvalue  == '') {
-					$title = __esc('Value will be derived from the Device if this field is left empty.');
+					$title = __('Value will be derived from the Device if this field is left empty.');
 				} else {
 					$title = '';
 				}

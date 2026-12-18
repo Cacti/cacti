@@ -83,26 +83,45 @@ test('plugins.php, pollers.php, and sites.php escape LIKE wildcards and validate
 	expect(substr_count($sites, "str_replace(array('\\\\', '%', '_'), array('\\\\\\\\', '\\\\%', '\\\\_')"))->toBeGreaterThanOrEqual(2);
 });
 
-test('test_database_connection() rejects invalid host, port, retries, and TLS paths at runtime', function () use ($root) {
-	$pollers = file_get_contents($root . '/pollers.php');
-	$start = strpos($pollers, 'function test_database_connection(');
-	$end = strpos($pollers, "\n}\n", $start);
-	$fnCode = substr($pollers, $start, $end - $start + 2);
-
+function release12x_test_database_connection_fn(string $root) : string {
 	$ns = 'CactiTestDbConn_' . substr(md5(__FILE__), 0, 8);
-	$wrapped = "namespace {$ns};\n"
-		. "function __(\$s) { return \$s; }\n"
-		. "function db_connect_real(...\$args) { return (object) ['ok' => true]; }\n"
-		. "function db_close(\$c) {}\n"
-		. $fnCode;
-	eval($wrapped);
-
 	$fn = "\\{$ns}\\test_database_connection";
-	$base = array(
+
+	if (!function_exists($fn)) {
+		$pollers = file_get_contents($root . '/pollers.php');
+		$start = strpos($pollers, 'function test_database_connection(');
+		$end = strpos($pollers, "\n}\n", $start);
+		$fnCode = substr($pollers, $start, $end - $start + 2);
+
+		$wrapped = "namespace {$ns};\n"
+			. "function __(\$s) { return \$s; }\n"
+			. "function db_connect_real(...\$args) { return (object) ['ok' => true]; }\n"
+			. "function db_close(\$c) {}\n"
+			. $fnCode;
+		eval($wrapped);
+	}
+
+	return $fn;
+}
+
+function release12x_db_base() : array {
+	return array(
 		'dbtype' => 'mysql', 'dbhost' => '127.0.0.1', 'dbuser' => 'cacti', 'dbpass' => 'pw',
 		'dbdefault' => 'cacti', 'dbport' => '3306', 'dbretries' => '2',
 		'dbssl' => '', 'dbsslkey' => '', 'dbsslcert' => '', 'dbsslca' => '',
 	);
+}
+
+function release12x_db_test_output(string $fn, array $overrides) : string {
+	ob_start();
+	$fn(array_merge(release12x_db_base(), $overrides));
+
+	return ob_get_clean();
+}
+
+test('test_database_connection() rejects invalid host, port, retries, and TLS paths at runtime', function () use ($root) {
+	$fn   = release12x_test_database_connection_fn($root);
+	$base = release12x_db_base();
 
 	ob_start();
 	expect($fn(array_merge($base, array('dbhost' => array('127.0.0.1')))))->toBeFalse();
@@ -118,6 +137,58 @@ test('test_database_connection() rejects invalid host, port, retries, and TLS pa
 	$okOut = ob_get_clean();
 	expect($okOut)->toContain('Connection Successful');
 });
+
+test('test_database_connection() accepts host names, IP addresses, and existing unix socket paths', function ($dbhost) use ($root) {
+	$fn = release12x_test_database_connection_fn($root);
+
+	expect(release12x_db_test_output($fn, array('dbhost' => $dbhost)))->toBe('Connection Successful');
+})->with(array(
+	'host name'     => array('db-1.example.com'),
+	'localhost'     => array('localhost'),
+	'ipv4'          => array('192.0.2.10'),
+	'ipv6'          => array('2001:db8::10'),
+	'ipv6 loopback' => array('::1'),
+));
+
+test('test_database_connection() accepts a path to an existing unix socket, as db_connect_real() does', function () use ($root) {
+	if (!in_array('unix', stream_get_transports(), true)) {
+		$this->markTestSkipped('unix sockets are not available');
+	}
+
+	$fn     = release12x_test_database_connection_fn($root);
+	$socket = __DIR__ . '/dbhost-' . getmypid() . '.sock';
+	$server = stream_socket_server('unix://' . $socket, $errno, $errstr);
+
+	try {
+		expect($server)->not->toBeFalse()
+			->and(filetype($socket))->toBe('socket')
+			->and(release12x_db_test_output($fn, array('dbhost' => $socket)))->toBe('Connection Successful');
+	} finally {
+		if (is_resource($server)) {
+			fclose($server);
+		}
+
+		if (file_exists($socket)) {
+			unlink($socket);
+		}
+	}
+});
+
+test('test_database_connection() rejects socket-like hosts that db_connect_real() cannot use or that alter the DSN', function ($dbhost) use ($root) {
+	$fn = release12x_test_database_connection_fn($root);
+
+	expect(release12x_db_test_output($fn, array('dbhost' => $dbhost)))->toBe('Invalid database host specified');
+})->with(array(
+	'missing socket'        => array('/nonexistent/mysql/mysql.sock'),
+	'regular file'          => array(__FILE__),
+	'socket with dsn tail'  => array('/var/lib/mysql/mysql.sock;dbname=mysql'),
+	'host with dsn tail'    => array('db;port=1'),
+	'host:socket form'      => array('localhost:/var/lib/mysql/mysql.sock'),
+	'bracketed ipv6'        => array('[::1]'),
+	'empty'                 => array(''),
+	'newline in path'       => array("/var/lib/mysql/mysql.sock\n"),
+	'newline after host'    => array("db\n"),
+));
 
 test('user_admin.php escapes realm display labels with form_selectable_ecell()', function () use ($root) {
 	$source = file_get_contents($root . '/user_admin.php');
