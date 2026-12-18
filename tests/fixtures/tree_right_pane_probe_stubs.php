@@ -23,8 +23,9 @@
 */
 
 /*
- * Collaborators of grow_right_pane_tree() for the grow_right_pane_tree scenario
- * of tree_device_template_aggregate_probe.php. The production function is
+ * Collaborators of grow_right_pane_tree() for the grow_right_pane_tree and
+ * site_graphs scenarios of tree_device_template_aggregate_probe.php. A scenario
+ * sets the item type and the request in $GLOBALS['right_pane']. The production function is
  * loaded into this namespace by cacti_fixture_source_function(), so these
  * resolve before any global function of the same name.
  */
@@ -35,7 +36,7 @@ function draw_tree_filter(bool $render = false) : void {
 }
 
 function api_tree_get_item_type(mixed $item_id) : string {
-	return 'branch';
+	return $GLOBALS['right_pane']['type'] ?? 'branch';
 }
 
 function db_fetch_row_prepared(string $sql, array $params = []) : array {
@@ -43,6 +44,18 @@ function db_fetch_row_prepared(string $sql, array $params = []) : array {
 }
 
 function db_fetch_cell_prepared(string $sql, array $params = []) : mixed {
+	if (str_contains($sql, 'FROM sites')) {
+		return 'Main Site';
+	}
+
+	if (str_contains($sql, 'FROM graph_templates')) {
+		return 'Template ' . $params[0];
+	}
+
+	if (str_contains($sql, 'FROM snmp_query')) {
+		return 'Query ' . $params[0];
+	}
+
 	return str_contains($sql, 'FROM graph_tree') ? 'Main Tree' : '';
 }
 
@@ -51,7 +64,7 @@ function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
 }
 
 function db_in_clause(string $sql_column, mixed $values, bool $numeric = true) : string {
-	return '(' . $sql_column . ' IN (0))';
+	return '(' . $sql_column . ' IN (' . $values . '))';
 }
 
 function db_qstr(mixed $s) : string {
@@ -59,11 +72,11 @@ function db_qstr(mixed $s) : string {
 }
 
 function isrv(string $name) : bool {
-	return false;
+	return isset($GLOBALS['right_pane']['request'][$name]);
 }
 
 function grv(string $name, mixed $default = '') : mixed {
-	return match ($name) {
+	return $GLOBALS['right_pane']['request'][$name] ?? match ($name) {
 		'graphs'  => '10',
 		'columns' => '2',
 		'page'    => '1',
@@ -110,6 +123,10 @@ function api_plugin_hook_function(string $name, mixed $parm = null) : mixed {
 	return $parm;
 }
 
+function get_formatted_data_query_index(int $host_id, int $data_query_id, string $data_query_index) : string {
+	return "Index $data_query_index of query $data_query_id";
+}
+
 function html_transform_graph_template_ids(mixed $ids) : string {
 	return (string) $ids;
 }
@@ -123,11 +140,19 @@ function get_allowed_tree_header_graphs(int $tree_id, int $leaf_id, string $sql_
 }
 
 function get_allowed_graphs(string $sql_where = '', mixed $sql_order = '', string $sql_limit = '', int &$total_rows = 0) : array {
+	$GLOBALS['right_pane']['graphs_where'] = $sql_where;
+
 	return [];
 }
 
 function get_allowed_aggregate_graphs(string $sql_where = '', mixed $sql_order = '', string $sql_limit = '', int &$total_rows = 0) : array {
+	$GLOBALS['right_pane']['aggregates_where'] = $sql_where;
+
 	return [];
+}
+
+function naturally_sort_graphs(array $a, array $b) : int {
+	return 0;
 }
 
 function html_start_box(string $title, string $width, bool $div, int $cell_padding, string $align, mixed $add_text, bool $collapsing = false, string $table_id = '') : void {

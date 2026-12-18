@@ -245,7 +245,7 @@ if (cacti_sizeof($parms)) {
 
 		if (cacti_sizeof($output['errors'])) {
 			foreach ($output['errors'] as $error) {
-				printf($error . PHP_EOL);
+				print $error . PHP_EOL;
 			}
 
 			exit(1);
@@ -253,7 +253,7 @@ if (cacti_sizeof($parms)) {
 
 		if (cacti_sizeof($output['warnings'])) {
 			foreach ($output['warnings'] as $warning) {
-				printf($warning . PHP_EOL);
+				print $warning . PHP_EOL;
 			}
 		}
 	} else {

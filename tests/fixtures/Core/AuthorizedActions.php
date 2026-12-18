@@ -293,7 +293,7 @@ run_controller('tree.php', "/(if \\(gfrv\\('id'\\) > 0\\) \\{\\s*tree_require_ed
 
 foreach ([[10, 12], [12]] as $ids) {
 	$_REQUEST = ['selected_items' => $ids];
-	$state    = run_controller('tree.php', "/isrv\\('selected_items'\\)\\) \\{\\s*(csrf_require_post\\(\\);.*?)(?=\\s*if \\(\\\x24selected_items != false\\))/s");
+	$state    = run_controller('tree.php', "/isrv\\('selected_items'\\)\\) \\{\\s*(csrf_require_post\\(\\);.*?)(?=\\s*\\[\\x24tree_in, \\x24tree_params\\] = db_in_params)/s");
 	check($state['selected_items'] === ($ids === [12] ? false : [10]), 'Unexpected bulk selection');
 }
 check(!cacti_authorize_resource(0, 10, 'graph_tree') && cacti_authorize_resource(9, 12, 'graph_tree'), 'Tree owner and administrator permissions did not match');

@@ -54,12 +54,21 @@ $tables = db_fetch_assoc('SHOW TABLES FROM `' . $database_default . '`');
 
 if (cacti_sizeof($tables)) {
 	foreach ($tables as $table) {
+		$name = $table['Tables_in_' . $database_default];
+
+		// a table name cannot be bound, so only plain names are analyzed
+		if (!db_is_safe_identifier($name)) {
+			print 'WARNING: Skipping a table whose name is not a plain identifier' . PHP_EOL;
+
+			continue;
+		}
+
 		if (db_binlog_enabled()) {
-			print "NOTE: Analyzing Table -> '" . $table['Tables_in_' . $database_default] . "' without writing to the binlog";
-			$status = db_execute('ANALYZE TABLE NO_WRITE_TO_BINLOG ' . $table['Tables_in_' . $database_default] . $form);
+			print "NOTE: Analyzing Table -> '" . $name . "' without writing to the binlog";
+			$status = db_execute('ANALYZE TABLE NO_WRITE_TO_BINLOG `' . $name . '`' . $form);
 		} else {
-			print "NOTE: Analyzing Table -> '" . $table['Tables_in_' . $database_default] . "'";
-			$status = db_execute('ANALYZE TABLE ' . $table['Tables_in_' . $database_default] . $form);
+			print "NOTE: Analyzing Table -> '" . $name . "'";
+			$status = db_execute('ANALYZE TABLE `' . $name . '`' . $form);
 		}
 
 		print ($status == 0 ? ' Failed' : ' Successful') . PHP_EOL;

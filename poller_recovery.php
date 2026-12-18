@@ -62,8 +62,8 @@ function sig_handler(int $signo) : void {
 			cacti_log('RECOVERY WARNING: Recovery Poller terminated by user', false, 'POLLER');
 
 			// tell the main poller that we are done
-			db_execute(("REPLACE INTO settings (name, value) VALUES ('boost_poller_status', " .
-				"'terminated - end time:") . date('Y-m-d G:i:s') . "')");
+			db_execute_prepared("REPLACE INTO settings (name, value) VALUES ('boost_poller_status', ?)",
+				['terminated - end time:' . date('Y-m-d G:i:s')]);
 
 			exit;
 		default:
@@ -282,13 +282,13 @@ if ($run) {
 	while (true) {
 		cacti_log('RECOVERY: Getting max_time for ' . $record_limit . ' records.', false, 'POLLER');
 
-		$max_time = db_fetch_cell("SELECT MAX(time)
+		$max_time = db_fetch_cell_prepared(sprintf('SELECT MAX(time)
 			FROM (
 				SELECT time
 				FROM poller_output_boost
 				ORDER BY time ASC
-				LIMIT $record_limit
-			) AS rs", '', true, $local_db_cnn_id);
+				LIMIT %d
+			) AS rs', (int) $record_limit), [], '', true, $local_db_cnn_id);
 
 		if ($max_time === false) {
 			// an unreadable table is not an empty one, so the rows stay for the next run

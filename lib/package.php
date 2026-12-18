@@ -257,20 +257,16 @@ function get_package_contents(string $export_type, int $export_item_id, bool $in
 				WHERE id = ?',
 				[$export_item_id]);
 
-			if (cacti_sizeof($graph_templates)) {
-				$in = '';
+			[$in, $params] = db_in_params(cacti_sizeof($graph_templates) ? array_column($graph_templates, 'id') : []);
 
-				foreach ($graph_templates as $gt) {
-					$in .= ($in != '' ? ',' : '') . $gt['id'];
-				}
-
-				$queries = db_fetch_assoc("SELECT sq.*
+			if ($in !== '') {
+				$queries = db_fetch_assoc_prepared("SELECT sq.*
 					FROM graph_templates AS gt
 					INNER JOIN snmp_query_graph AS sqg
 					ON gt.id = sqg.graph_template_id
 					INNER JOIN snmp_query AS sq
 					ON sq.id = sqg.snmp_query_id
-					WHERE gt.id IN ($in)");
+					WHERE gt.id IN ($in)", $params);
 			}
 
 			break;

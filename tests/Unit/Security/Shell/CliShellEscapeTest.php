@@ -54,7 +54,7 @@ test('batchgapfix spawns its children with an argument array', function () use (
 
 test('float_rrdfiles escapes the RRDfile path on dump', function () use ($floatRrdfilesSource) {
 	expect($floatRrdfilesSource)->toContain("(string) read_config_option('path_rrdtool')");
-	expect($floatRrdfilesSource)->toContain('cacti_escapeshellcmd($rrdtool_bin) . \' dump \' . cacti_escapeshellarg($rrd_path)');
+	expect($floatRrdfilesSource)->toContain('cacti_escapeshellarg($rrdtool_bin) . \' dump \' . cacti_escapeshellarg($rrd_path)');
 	expect($floatRrdfilesSource)->not->toContain('"$rrdtool_bin dump $rrd_path"');
 });
 
@@ -81,5 +81,5 @@ test('update_heartbeat escapes each data source name', function () use ($updateH
 
 test('update_heartbeat takes RRDtool from the configured path', function () use ($updateHeartbeatSource) {
 	expect($updateHeartbeatSource)->toContain('$rrdtool_bin = read_config_option(\'path_rrdtool\')');
-	expect($updateHeartbeatSource)->toContain('cacti_escapeshellcmd($rrdtool_bin)');
+	expect($updateHeartbeatSource)->toContain('cacti_escapeshellarg($rrdtool_bin)');
 });
