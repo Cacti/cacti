@@ -83,6 +83,42 @@ test('plugins.php, pollers.php, and sites.php escape LIKE wildcards and validate
 	expect(substr_count($sites, "str_replace(array('\\\\', '%', '_'), array('\\\\\\\\', '\\\\%', '\\\\_')"))->toBeGreaterThanOrEqual(2);
 });
 
+test('test_database_connection() rejects invalid host, port, retries, and TLS paths at runtime', function () use ($root) {
+	$pollers = file_get_contents($root . '/pollers.php');
+	$start = strpos($pollers, 'function test_database_connection(');
+	$end = strpos($pollers, "\n}\n", $start);
+	$fnCode = substr($pollers, $start, $end - $start + 2);
+
+	$ns = 'CactiTestDbConn_' . substr(md5(__FILE__), 0, 8);
+	$wrapped = "namespace {$ns};\n"
+		. "function __(\$s) { return \$s; }\n"
+		. "function db_connect_real(...\$args) { return (object) ['ok' => true]; }\n"
+		. "function db_close(\$c) {}\n"
+		. $fnCode;
+	eval($wrapped);
+
+	$fn = "\\{$ns}\\test_database_connection";
+	$base = array(
+		'dbtype' => 'mysql', 'dbhost' => '127.0.0.1', 'dbuser' => 'cacti', 'dbpass' => 'pw',
+		'dbdefault' => 'cacti', 'dbport' => '3306', 'dbretries' => '2',
+		'dbssl' => '', 'dbsslkey' => '', 'dbsslcert' => '', 'dbsslca' => '',
+	);
+
+	ob_start();
+	expect($fn(array_merge($base, array('dbhost' => array('127.0.0.1')))))->toBeFalse();
+	expect($fn(array_merge($base, array('dbhost' => 'bad host'))))->toBeFalse();
+	expect($fn(array_merge($base, array('dbport' => '70000'))))->toBeFalse();
+	expect($fn(array_merge($base, array('dbretries' => '-1'))))->toBeFalse();
+	expect($fn(array_merge($base, array('dbsslca' => "bad\npath"))))->toBeFalse();
+	expect($fn(array_merge($base, array('dbssl' => 'on', 'dbsslca' => '/nonexistent/ca.pem'))))->toBeFalse();
+	ob_end_clean();
+
+	ob_start();
+	$fn($base);
+	$okOut = ob_get_clean();
+	expect($okOut)->toContain('Connection Successful');
+});
+
 test('user_admin.php escapes realm display labels with form_selectable_ecell()', function () use ($root) {
 	$source = file_get_contents($root . '/user_admin.php');
 
