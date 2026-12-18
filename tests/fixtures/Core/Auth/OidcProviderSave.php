@@ -36,6 +36,12 @@ require $root . '/tests/Helpers/FakeMySQLPDO.php';
 require $root . '/tests/Helpers/SourceSlice.php';
 
 /**
+ * Accept the request as a POST with a valid token.
+ */
+function csrf_require_post() : void {
+}
+
+/**
  * Tell whether the submitted form carries a field.
  *
  * @param string $name The field name.
@@ -254,7 +260,7 @@ $GLOBALS['oidc_save_messages'] = [];
 oidc_save_provider(['oidc_link_legacy'], 0);
 $newMessages = $GLOBALS['oidc_save_messages'];
 $checks['a new provider is saved with legacy linking off'] = (json_decode((string) $database->query('SELECT parameters FROM login_providers WHERE id = 0')->fetchColumn(), true)['link_legacy'] ?? null) === ''
-	&& (int) $database->query('SELECT COUNT(*) FROM user_auth_identity_legacy WHERE provider_id = 0')->fetchColumn() === 0;
+	&& (int) $database->query('SELECT COUNT(*) FROM user_auth_identity_legacy WHERE provider_id = 0')->fetchColumn()                                                                                        === 0;
 
 $GLOBALS['oidc_save_fails']    = true;
 $GLOBALS['oidc_save_messages'] = [];
@@ -284,8 +290,8 @@ oidc_save_provider(['oidc_link_legacy']);
 $checks['turning it on for an existing provider shows the plain message'] = $GLOBALS['oidc_save_messages'] === [[1], [1]];
 
 $checks['a failure to record the accounts is shown as an error'] = cacti_sizeof($failureMessages) === 1
-	&& $failureMessages[0][0] === 'oidc_link_legacy'
-	&& ($failureMessages[0][2] ?? null) === MESSAGE_LEVEL_ERROR;
+	&& $failureMessages[0][0]                                                                        === 'oidc_link_legacy'
+	&& ($failureMessages[0][2] ?? null)                                                              === MESSAGE_LEVEL_ERROR;
 
 foreach ($checks as $expectation => $held) {
 	if (!$held) {

@@ -43,6 +43,10 @@ if (isrv('cancel')) {
 	srv('action', '');
 }
 
+if (in_array(grv('action'), ['item_movedown', 'item_moveup', 'item_remove', 'ajax_dnd'], true)) {
+	csrf_require_post();
+}
+
 switch (grv('action')) {
 	case 'save':
 		if (isrv('save_component_import')) {
@@ -270,6 +274,8 @@ function automation_import_process() : void {
 }
 
 function form_save() : void {
+	csrf_require_post();
+
 	if (isrv('save_component_automation_snmp')) {
 		// ================= input validation =================
 		gfrv('id');
