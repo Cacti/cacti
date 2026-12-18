@@ -10,7 +10,11 @@
  * Data Source 1 is collected by the poller and has no RRDfile yet, 2 is no longer
  * collected and its RRDfile is gone, 3 is no longer collected and keeps its RRDfile.
  *
- *   php MaintenanceCleanupProbe.php
+ * With main <force> <debug> it runs the main poller block of poller_maintenance.php
+ * instead, and with purge the unchanged rrdfile_purge() --force on one queued file,
+ * and prints the calls made.
+ *
+ *   php MaintenanceCleanupProbe.php [main 1 1 | purge]
  */
 
 namespace CactiMaintenanceCleanupProbe;
@@ -50,6 +54,8 @@ $pdo->exec('CREATE TABLE data_local (id INTEGER)');
 $pdo->exec('CREATE TABLE data_template_rrd (id INTEGER, local_data_id INTEGER)');
 $pdo->exec('CREATE TABLE graph_local (id INTEGER)');
 $pdo->exec('CREATE TABLE graph_templates_item (local_graph_id INTEGER, task_item_id INTEGER)');
+$pdo->exec('CREATE TABLE data_source_purge_action (id INTEGER, name TEXT, local_data_id INTEGER, action INTEGER)');
+$pdo->exec("INSERT INTO data_source_purge_action VALUES (1, 'queued_9.rrd', 9, 1)");
 $pdo->exec("INSERT INTO data_template_data VALUES (0, '', '', ''), (1, '', 'New Traffic', '<path_rra>/new_1.rrd'),
 	(2, '', 'Gone Traffic', '<path_rra>/gone_2.rrd'), (3, '', 'Kept Traffic', '<path_rra>/kept_3.rrd')");
 $pdo->exec("INSERT INTO poller_item VALUES (1, 'traffic_in'), (1, 'traffic_out')");
@@ -63,6 +69,10 @@ function probe_query($sql, $params = array()) {
 	$statement->execute(array_values($params));
 
 	return $statement;
+}
+
+function db_fetch_cell($sql) {
+	return probe_query($sql)->fetchColumn();
 }
 
 function db_fetch_assoc($sql) {
@@ -111,7 +121,54 @@ function api_data_source_remove_multi($ids) {
 	$GLOBALS['calls'][] = array('api_data_source_remove_multi', array_map('intval', $ids));
 }
 
-\cacti_fixture_source_function($root . '/poller_maintenance.php', 'cleanup_ds_and_graphs', __NAMESPACE__);
-\cacti_fixture_source_function($root . '/lib/functions.php', 'get_data_source_path', __NAMESPACE__);
+$mode = $argv[1] ?? 'cleanup';
 
-$missing = cleanup_ds_and_graphs();
+if ($mode == 'cleanup') {
+	\cacti_fixture_source_function($root . '/poller_maintenance.php', 'cleanup_ds_and_graphs', __NAMESPACE__);
+	\cacti_fixture_source_function($root . '/lib/functions.php', 'get_data_source_path', __NAMESPACE__);
+
+	$missing = cleanup_ds_and_graphs();
+
+	exit;
+}
+
+/* the other modes stand in for what the code under test calls */
+if (true) {
+	function cleanup_ds_and_graphs() {
+		$GLOBALS['calls'][] = 'cleanup_ds_and_graphs';
+
+		return array();
+	}
+
+	function remove_files($file_array) {
+		$GLOBALS['calls'][] = 'remove_files:' . implode(',', array_column($file_array, 'name'));
+
+		probe_query('DELETE FROM data_source_purge_action');
+
+		return true;
+	}
+
+	function rrdclean_remove_old_copies(...$args) {}
+	function rrdclean_archive_path(...$args) { return ''; }
+	function set_config_option(...$args) {}
+	function authcache_purge() {}
+	function secpass_check_expired() {}
+	function reindex_devices() {}
+}
+
+if ($mode == 'purge') {
+	$archived = $purged = 0;
+	$poller_start = microtime(true);
+
+	\cacti_fixture_source_function($root . '/poller_maintenance.php', 'rrdfile_purge', __NAMESPACE__);
+
+	rrdfile_purge(true);
+} else {
+	function rrdfile_purge($force) {
+		$GLOBALS['calls'][] = 'rrdfile_purge:' . var_export($force, true);
+	}
+
+	\cacti_fixture_source_block($root . '/poller_maintenance.php', __NAMESPACE__,
+		'/^(if \\(\\$config\\[\'poller_id\'\\] == 1\\) \\{\\n.*?\\n\\})\\n/ms',
+		array('config' => array('poller_id' => 1), 'force' => (bool) $argv[2], 'debug' => (bool) $argv[3]));
+}

@@ -104,6 +104,11 @@ cacti_process_registry_prune();
 if ($config['poller_id'] == 1) {
 	rrdfile_purge($force);
 
+	/* list the Data Sources without an RRDfile once, only when asked for */
+	if ($force && $debug) {
+		cleanup_ds_and_graphs();
+	}
+
 	authcache_purge();
 
 	secpass_check_expired();
@@ -357,10 +362,6 @@ function rrdfile_purge($force) {
 				/* there's something to do for us now */
 				if (!remove_files($file_array)) {
 					break;
-				}
-
-				if ($force) {
-					cleanup_ds_and_graphs();
 				}
 			} else {
 				maint_debug('No RRDfiles found for archiving or removal');
@@ -806,7 +807,7 @@ function remove_files($file_array) {
 }
 
 /**
- * Lists, with --debug, the Data Sources whose RRDfile is not on the local disk. A missing RRDfile
+ * Lists, with --force --debug, the Data Sources whose RRDfile is not on the local disk. A missing RRDfile
  * is no reason to remove a Data Source or its graphs: a new Data Source has none until the poller,
  * or Boost at its next flush, writes the first sample, and a disabled one has none until it is
  * collected again. Only the files queued in data_source_purge_action remove anything, see

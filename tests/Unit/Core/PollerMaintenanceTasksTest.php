@@ -363,4 +363,20 @@ describe('the forced clean up of Data Sources without an RRDfile', function () {
 
 		expect($result)->toBe(array('missing' => array(1, 2), 'calls' => array()));
 	});
+
+	it('lists the Data Sources without an RRDfile once, and only with --force --debug', function (string $force, string $debug, array $calls) {
+		$result = \cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Core/MaintenanceCleanupProbe.php', array('main', $force, $debug));
+
+		expect($result['calls'])->toBe($calls);
+	})->with(array(
+		'--force --debug' => array('1', '1', array('rrdfile_purge:true', 'cleanup_ds_and_graphs')),
+		'--force'         => array('1', '0', array('rrdfile_purge:true')),
+		'--debug'         => array('0', '1', array('rrdfile_purge:false')),
+	));
+
+	it('does not look for Data Sources without an RRDfile after each purged batch', function () {
+		$result = \cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Core/MaintenanceCleanupProbe.php', array('purge'));
+
+		expect($result['calls'])->toBe(array('remove_files:queued_9.rrd'));
+	});
 });
