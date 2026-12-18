@@ -807,27 +807,38 @@ function aggregate_graph_item_is_copied($graph_item) {
 }
 
 /**
- * Tells whether an aggregate graph built from these graph items draws anything. A skipped
- * item is drawn neither as a member nor as a total, even when it is marked for totalling, as
- * aggregate_graphs_insert_graph_items() leaves out every skipped item, and an item it does not
- * copy, such as an HRULE, is not drawn either. With Totals Only, the member items are hidden,
- * so only an item that is not skipped and is marked for totalling is drawn. Used as part of
- * Cacti's lib functionality.
+ * Tells whether an aggregate graph has a graph item that draws something, from the items the
+ * builder saved for it, so skipped items, items the builder drops and the totals that
+ * aggregate_handle_ptile_type() adds are all taken as they were saved. A line, area, stack or
+ * tick draws unless it carries the '_MAKE 0' CDEF that hides a member series under Totals Only,
+ * an HRULE or VRULE always draws, a GPRINT or legend item always prints, a COMMENT prints only
+ * with text, as the empty one is the spacer before the totals, and a TEXTALIGN never draws.
+ * Used as part of Cacti's lib functionality.
  *
- * @param array $graph_items Graph items keyed on graph item id, with their graph_type_id and
- *   text_format, as filled by aggregate_validate_graph_items().
- * @param int $total The totalling mode, one of the AGGREGATE_TOTAL_* constants.
+ * @param int $local_graph_id The ID of the aggregate graph.
  *
- * @return bool True when at least one item is drawn.
+ * @return bool True when at least one item draws, false when none does or the query failed.
  */
-function aggregate_graph_items_draw_any($graph_items, $total = AGGREGATE_TOTAL_NONE) {
-	foreach ((array) $graph_items as $item) {
-		if (!isset($item['item_skip']) && ($total != AGGREGATE_TOTAL_ONLY || isset($item['item_total'])) && aggregate_graph_item_is_copied($item)) {
-			return true;
-		}
-	}
+function aggregate_graph_has_visible_items($local_graph_id) {
+	$visible = db_fetch_cell_prepared('SELECT COUNT(*)
+		FROM graph_templates_item AS gti
+		LEFT JOIN cdef
+		ON cdef.id = gti.cdef_id
+		WHERE gti.local_graph_id = ?
+		AND ((gti.graph_type_id IN (?, ?, ?, ?, ?, ?, ?) AND COALESCE(cdef.name, \'\') != ?)
+			OR gti.graph_type_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?)
+			OR (gti.graph_type_id = ? AND gti.text_format != \'\'))',
+		array(
+			$local_graph_id,
+			GRAPH_ITEM_TYPE_LINE1, GRAPH_ITEM_TYPE_LINE2, GRAPH_ITEM_TYPE_LINE3, GRAPH_ITEM_TYPE_AREA,
+			GRAPH_ITEM_TYPE_STACK, GRAPH_ITEM_TYPE_LINESTACK, GRAPH_ITEM_TYPE_TIC, '_MAKE 0',
+			GRAPH_ITEM_TYPE_HRULE, GRAPH_ITEM_TYPE_VRULE, GRAPH_ITEM_TYPE_GPRINT, GRAPH_ITEM_TYPE_GPRINT_LAST,
+			GRAPH_ITEM_TYPE_GPRINT_MAX, GRAPH_ITEM_TYPE_GPRINT_MIN, GRAPH_ITEM_TYPE_GPRINT_AVERAGE,
+			GRAPH_ITEM_TYPE_LEGEND, GRAPH_ITEM_TYPE_LEGEND_CAMM,
+			GRAPH_ITEM_TYPE_COMMENT
+		));
 
-	return false;
+	return !empty($visible);
 }
 
 /**

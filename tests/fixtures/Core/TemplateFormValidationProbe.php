@@ -96,18 +96,7 @@ function __esc($text, ...$args) {
 }
 
 function array_rekey($array, $key, $key_value) {
-	/* only the aggregate case reads rows it rekeys, the graph template items */
-	if (empty($GLOBALS['probe_rekey'])) {
-		return array();
-	}
-
-	$out = array();
-
-	foreach ((array) $array as $row) {
-		$out[$row[$key]] = is_array($key_value) ? array_intersect_key($row, array_flip($key_value)) : $row[$key_value];
-	}
-
-	return $out;
+	return array();
 }
 
 /* ---------- request and messages ---------- */
@@ -424,8 +413,8 @@ $GLOBALS['fields_profile_rra_edit']             = array('steps' => array());
 $GLOBALS['aggregation_levels']                  = array();
 
 if ($case === 'aggregate' || $case === 'aggregate_graph_type') {
-	/* the aggregate graph types that the forms offer, as global_arrays.php lists them, and the totalling modes */
-	preg_match_all("/^define\('((?:AGGREGATE_GRAPH_TYPE|AGGREGATE_TOTAL|GRAPH_ITEM_TYPE)_\w+)',\s*(\d+)\);/m", file_get_contents($root . '/include/global_constants.php'), $constants, PREG_SET_ORDER);
+	/* the aggregate graph types that the forms offer, as global_arrays.php lists them */
+	preg_match_all("/^define\('((?:AGGREGATE_GRAPH_TYPE|GRAPH_ITEM_TYPE)_\w+)',\s*(\d+)\);/m", file_get_contents($root . '/include/global_constants.php'), $constants, PREG_SET_ORDER);
 
 	foreach ($constants as $constant) {
 		if (!defined($constant[1])) {
@@ -438,16 +427,6 @@ if ($case === 'aggregate' || $case === 'aggregate_graph_type') {
 	$GLOBALS['agg_graph_types'] = $locals['agg_graph_types'];
 
 	cacti_fixture_source_function($root . '/lib/api_aggregate.php', 'aggregate_validate_graph_type', '');
-	cacti_fixture_source_function($root . '/lib/api_aggregate.php', 'aggregate_validate_graph_items', '');
-	cacti_fixture_source_function($root . '/lib/api_aggregate.php', 'aggregate_graph_item_is_copied', '');
-	cacti_fixture_source_function($root . '/lib/api_aggregate.php', 'aggregate_graph_items_draw_any', '');
-
-	/* the graph template has a line item, which nothing posted skips */
-	$GLOBALS['probe_db'] += array('FROM graph_templates_item' => array(array('id' => 1, 'sequence' => 1, 'graph_type_id' => GRAPH_ITEM_TYPE_LINE1, 'text_format' => '')));
-	$GLOBALS['probe_rekey'] = true;
-
-	/* the Skip and Total boxes are read from the posted form */
-	$_POST = $GLOBALS['probe_req'];
 }
 
 if ($case === 'aggregate_graph_type') {
