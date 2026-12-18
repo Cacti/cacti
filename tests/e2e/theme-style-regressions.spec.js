@@ -791,7 +791,7 @@ for (const theme of ['classic', 'dark', 'deepness', 'emerald', 'modern', 'paper-
     test(`${theme} wraps a long submenu label inside the console menu`, async ({ page }) => {
         await stylesheet(page, `${theme}/main.css`);
         await page.locator('body').evaluate(body => body.insertAdjacentHTML('beforeend',
-            '<div id="navigation" style="width:150px;overflow:hidden"><ul style="margin:0;padding:0"><li class="menuitem">' +
+            '<div id="navigation" style="width:100px;overflow:hidden"><ul style="margin:0;padding:0"><li class="menuitem">' +
             '<a class="menu_parent" href="#"><i class="menu_glyph fa fa-database"></i><span>Data Collection</span></a>' +
             '<ul style="margin:0;padding:0"><li><a id="longItem" class="pic" href="#">Programme zur Datenabfrage</a></li></ul></li></ul></div>'));
         const label = await page.locator('#longItem').evaluate(a => {
