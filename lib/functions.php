@@ -2828,7 +2828,8 @@ function test_data_source($data_template_id, $host_id, $snmp_query_id = 0, $snmp
 
 						$output = shell_exec($php . ' -q ' . $script);
 
-						if ($output == '' || $output == false) {
+						/* a script that prints 0 reported a valid value */
+						if (!is_string($output) || trim($output) === '') {
 							$output = 'U';
 						}
 					} else {
