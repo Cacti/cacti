@@ -169,13 +169,21 @@ function automation_tree_rules_form_save() {
 		}
 
 		/* Test for SQL injections and sensitive credential columns */
-		/* a Graph Rule also offers the GTG title columns, see global_item_edit() */
-		$field_valid = ($save['field'] === '') || preg_match('/^(?:(?:ht|h|gt|gtg)\.)?[A-Za-z0-9_]+$/', $save['field']) === 1;
-		$field_name  = $field_valid ? preg_replace('/^(?:ht|h|gt|gtg)\./', '', $save['field']) : '';
+		if (strpos($save['field'], 'gtg.') === 0) {
+			/* only a Graph Rule offers and joins the GTG title columns, see global_item_edit() */
+			$field_valid = in_array($save['field'], array('gtg.title', 'gtg.title_cache'), true) &&
+				(int) db_fetch_cell_prepared('SELECT leaf_type
+					FROM automation_tree_rules
+					WHERE id = ?',
+					array($save['rule_id'])) === TREE_ITEM_TYPE_GRAPH;
+			$field_name  = '';
+		} else {
+			$field_valid = ($save['field'] === '') || preg_match('/^(?:(?:ht|h|gt)\.)?[A-Za-z0-9_]+$/', $save['field']) === 1;
+			$field_name  = $field_valid ? preg_replace('/^(?:ht|h|gt)\./', '', $save['field']) : '';
+		}
 
 		if (!$field_valid || cacti_automation_is_sensitive_host_field($save['field']) || ($field_name !== '' &&
-			!db_column_exists('host', $field_name) && !db_column_exists('host_template', $field_name) && !db_column_exists('graph_templates', $field_name) &&
-			!db_column_exists('graph_templates_graph', $field_name))) {
+			!db_column_exists('host', $field_name) && !db_column_exists('host_template', $field_name) && !db_column_exists('graph_templates', $field_name))) {
 			raise_message('sql_injection', __('An attempt was made to perform a SQL injection in Tree automation'), MESSAGE_LEVEL_ERROR);
 
 			cacti_log(sprintf('ERROR: An attempt was made to perform a SQL Injection in Tree automation from client address \'%s\'', get_client_addr()), false, 'SECURITY');

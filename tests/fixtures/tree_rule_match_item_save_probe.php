@@ -66,6 +66,10 @@ function db_fetch_cell_prepared(string $sql, array $params): int|string|false {
 		// a data query field the cache knows
 		return $params[0] === 'ifName' ? 'ifName' : false;
 	}
+	if (str_contains($sql, 'FROM automation_tree_rules')) {
+		// argv[5] is the leaf type of the rule, a Graph Rule by default
+		return $GLOBALS['argv'][5] ?? (string) TREE_ITEM_TYPE_GRAPH;
+	}
 	return 5;
 }
 
