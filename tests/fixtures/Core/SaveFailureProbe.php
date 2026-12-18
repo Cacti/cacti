@@ -19,6 +19,7 @@ if (\PHP_SAPI !== 'cli') {
 
 $root = \dirname(__DIR__, 3);
 
+require $root . '/tests/Helpers/RequestCoverage.php';
 require $root . '/tests/Helpers/SourceSlice.php';
 
 $GLOBALS['scenario'] = \json_decode($argv[2], true);
