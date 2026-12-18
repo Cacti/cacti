@@ -170,7 +170,7 @@ function get_associated_rras($local_graph_id, $sql_where = '') {
 function db_fetch_assoc_prepared($sql, $params = array()) {
 	probe_record('queries', array(preg_replace('/\s+/', ' ', trim($sql)), $params));
 
-	return array();
+	return $GLOBALS['probe']['scenario']['assoc'] ?? array();
 }
 
 function api_plugin_hook_function($name, $data = null) {
@@ -383,6 +383,13 @@ switch ($scenario['case']) {
 		break;
 	case 'redirect':
 		$result = validate_redirect_url($_REQUEST['returnto'], 'index.php');
+
+		break;
+	case 'time_zone_ajax':
+		/* the time zone autocomplete of the Site or Data Collector form */
+		cacti_fixture_source_function($root . '/lib/functions.php', 'cacti_time_zone_matches', 'FuzzedRequestProbe');
+
+		probe_block($scenario['file'], '/^\tcase \'ajax_tz\':\n(.*?)\t\tbreak;\n/ms');
 
 		break;
 	default:

@@ -221,8 +221,8 @@ test('the save and lookup handlers keep array values away from trim(), LIKE and 
 	expect($queries)->toContain("form_input_validate(is_string(\$xml_path) ? trim(\$xml_path) : \$xml_path, 'xml_path', '', false, 3);")
 		->and($host)->toContain("trim(is_string(get_nfilter_request_var('hostname')) ? get_nfilter_request_var('hostname') : '')")
 		->and($host)->toContain("\$term    = get_filter_request_var('term', FILTER_DEFAULT);")
-		->and(file_get_contents($root . '/sites.php'))->toContain("array('%' . get_filter_request_var('term', FILTER_DEFAULT) . '%')")
-		->and(file_get_contents($root . '/pollers.php'))->toContain("array('%' . get_filter_request_var('term', FILTER_DEFAULT) . '%')")
+		->and(file_get_contents($root . '/sites.php'))->toContain("cacti_time_zone_matches(get_filter_request_var('term', FILTER_DEFAULT))")
+		->and(file_get_contents($root . '/pollers.php'))->toContain("cacti_time_zone_matches(get_filter_request_var('term', FILTER_DEFAULT))")
 		->and($groups)->toContain("WHERE name = ? AND id != ?', array(\$save['name'], get_nfilter_request_var('id'))")
 		->and(strpos($colors, "get_filter_request_var('color_template_id');"))->not->toBeFalse()
 		->and(strpos($colors, "get_filter_request_var('color_template_id');"))->toBeLessThan(strpos($colors, "\$save1['color_template_id'] = get_nfilter_request_var('color_template_id');"));
@@ -344,3 +344,18 @@ test('a device saved with the hostname sent as an array is saved without one', f
 	expect($result['calls'])->toBe(array(array('api_device_save', 'hostname' => '')))
 		->and($result['warnings'])->toBe(array());
 });
+
+test('the time zone autocomplete answers an empty list for a 4-byte character instead of failing in SQL', function (string $file) {
+	$config = array('file' => $file, 'config' => array('autocomplete_rows' => '30'));
+	$emoji  = fuzzed_request('time_zone_ajax', array('term' => "Eu\u{1D11E}"), $config);
+
+	expect($emoji['output'])->toBe('[]')
+		->and($emoji['queries'])->toBe(array())
+		->and($emoji['warnings'])->toBe(array());
+
+	$zone = fuzzed_request('time_zone_ajax', array('term' => 'Europe/Zürich'), $config + array('assoc' => array(array('label' => 'Europe/Zurich', 'value' => 'Europe/Zurich'))));
+
+	expect($zone['queries'])->toBe(array(array('SELECT Name AS label, Name AS `value` FROM mysql.time_zone_name WHERE Name LIKE ? ORDER BY Name LIMIT 30', array('%Europe/Zürich%'))))
+		->and(json_decode($zone['output'], true))->toBe(array(array('label' => 'Europe/Zurich', 'value' => 'Europe/Zurich')))
+		->and($zone['warnings'])->toBe(array());
+})->with(array('sites.php', 'pollers.php'));

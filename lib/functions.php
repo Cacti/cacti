@@ -10885,6 +10885,30 @@ function cacti_browser_zone_enabled() {
 		return true;
 	}
 }
+
+/**
+ * Returns the MySQL time zone names that contain a search term, for the time zone autocomplete
+ * of the Site and Data Collector forms. mysql.time_zone_name is stored as utf8mb3, which can not
+ * be compared with a 4-byte character, and no zone name has one, so such a term or one that is
+ * not valid UTF-8 matches nothing. Used as part of Cacti's lib functionality.
+ *
+ * @param string $term The text the user typed.
+ *
+ * @return array The matching zones as label and value pairs.
+ */
+function cacti_time_zone_matches($term) {
+	if (!is_string($term) || preg_match('/[\x{10000}-\x{10FFFF}]/u', $term) !== 0) {
+		return array();
+	}
+
+	return db_fetch_assoc_prepared('SELECT Name AS label, Name AS `value`
+		FROM mysql.time_zone_name
+		WHERE Name LIKE ?
+		ORDER BY Name
+		LIMIT ' . read_config_option('autocomplete_rows'),
+		array('%' . $term . '%'));
+}
+
 /**
  * Given an offset in minutes, attempt to set a PHP date.timezone. There are some oddballs that we
  * have to accommodate. Used as part of Cacti's lib functionality.
