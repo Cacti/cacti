@@ -19,6 +19,9 @@
  * "Hide Disabled Devices" setting is on, and asks whether graph 921 and
  * device 79, which is disabled, are allowed. The database is a stub that
  * finds the device only when the query does not hide disabled devices.
+ *
+ * With the argument denied it instead runs ds_edit() of data_sources.php for
+ * a data source the user may not manage and prints the message and redirect.
  */
 
 namespace CactiHideDisabledManagementProbe;
@@ -34,6 +37,50 @@ require dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 $root = dirname(__DIR__, 3);
 
 $_SESSION = array('sess_user_id' => 1);
+
+if (($argv[1] ?? '') == 'denied') {
+	$GLOBALS['probe'] = array('messages' => array(), 'location' => '');
+
+	define('MESSAGE_LEVEL_ERROR', 3);
+	register_shutdown_function(function () {
+		print json_encode($GLOBALS['probe'], JSON_THROW_ON_ERROR);
+	});
+
+	function get_filter_request_var($name) {
+		return $name == 'id' ? 1449 : 0;
+	}
+
+	function get_request_var($name) {
+		return get_filter_request_var($name);
+	}
+
+	function isempty_request_var($name) {
+		return empty(get_filter_request_var($name));
+	}
+
+	function api_plugin_hook($name) {
+	}
+
+	function __($text) {
+		return $text;
+	}
+
+	function data_source_authorized($local_data_id) {
+		return false;
+	}
+
+	function raise_message($id, $message = '', $level = 0) {
+		$GLOBALS['probe']['messages'][] = $id;
+	}
+
+	function header($location) {
+		$GLOBALS['probe']['location'] = $location;
+	}
+
+	\cacti_fixture_source_function($root . '/data_sources.php', 'ds_edit', __NAMESPACE__);
+
+	ds_edit();
+}
 
 function auth_valid_user($user_id) {
 	return true;

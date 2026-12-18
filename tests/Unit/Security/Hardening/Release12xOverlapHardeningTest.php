@@ -31,6 +31,13 @@ test('managing graphs and data sources ignores the Hide Disabled Devices setting
 	expect($body)->toContain('is_graph_allowed((int) $local_graph_id, 0, false)');
 });
 
+test('a denied data source edit redirects to the full Data Sources page', function () {
+	$res = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/HideDisabledManagementProbe.php', array('denied'));
+
+	expect($res['messages'])->toBe(array('data_source_denied'))
+		->and($res['location'])->toBe('Location: data_sources.php');
+});
+
 test('graphs.php filters bulk selected_items with is_graph_allowed()', function () use ($root) {
 	$source = file_get_contents($root . '/graphs.php');
 	$pos = strpos($source, 'function form_actions()');
