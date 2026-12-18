@@ -817,7 +817,7 @@ function template_edit() {
 	}
 
 	/* show the requested item when it belongs to this template, otherwise its first item */
-	$template_rrd_ids = (isset($template_data_rrds) ? array_column($template_data_rrds, 'id') : array());
+	$template_rrd_ids = (isset($template_data_rrds) && is_array($template_data_rrds) ? array_column($template_data_rrds, 'id') : array());
 
 	if (isempty_request_var('view_rrd') || !in_array(get_request_var('view_rrd'), $template_rrd_ids)) {
 		set_request_var('view_rrd', (isset($template_rrd_ids[0]) ? $template_rrd_ids[0] : '0'));

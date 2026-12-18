@@ -360,7 +360,7 @@ test('the time zone autocomplete answers an empty list for a 4-byte character in
 		->and($zone['warnings'])->toBe(array());
 })->with(array('sites.php', 'pollers.php'));
 
-test('the Data Template editor shows its first item for an item it does not have', function (array $rrds, string $view_rrd, string $shown) {
+test('the Data Template editor shows its first item for an item it does not have', function (array|false $rrds, string $view_rrd, string $shown) {
 	$rows   = array(11 => array('id' => 11, 'data_source_name' => 'in'), 12 => array('id' => 12, 'data_source_name' => 'out'));
 	$result = fuzzed_request('data_template_view_rrd', array('id' => '5', 'view_rrd' => $view_rrd), array('assoc' => $rrds, 'rows' => $rows));
 
@@ -372,6 +372,7 @@ test('the Data Template editor shows its first item for an item it does not have
 	'negative item'           => array(array(array('id' => 11), array('id' => 12)), '-1', '11'),
 	'item of another template' => array(array(array('id' => 11), array('id' => 12)), '99', '11'),
 	'template without items'  => array(array(), '-1', '0'),
+	'failed item query'       => array(false, '12', '0'),
 ));
 
 test('the Graph Template item editor opens an item it does not have as a new item', function () {
