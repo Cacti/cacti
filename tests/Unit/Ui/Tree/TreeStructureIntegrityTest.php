@@ -124,7 +124,7 @@ test('a new item is only added under the root or a branch of the same tree', fun
 ]);
 
 test('Place on a Tree only adds an item to an existing tree, at its root or below one of its items', function (int $tree, int $parent, array $added) {
-	$result = cacti_test_isolated_probe(dirname(__DIR__) . '/fixtures/Core/TreeParentProbe.php', [json_encode(['item_save', $parent, false, $tree])]);
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/TreeParentProbe.php', [json_encode(['item_save', $parent, false, $tree])]);
 
 	expect($result['added'])->toBe($added);
 })->with([

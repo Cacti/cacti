@@ -75,6 +75,11 @@ function read_config_option($name) {
 function set_config_option($name, $value) {
 }
 
+/* the save paths check graph permissions since #10065; the probe user may see every graph */
+function is_graph_allowed($local_graph_id, $user_id = 0) {
+	return true;
+}
+
 function cacti_sizeof($value) {
 	return is_array($value) ? count($value) : 0;
 }
