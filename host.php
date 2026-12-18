@@ -361,6 +361,16 @@ function form_actions() {
 		$selected_items = sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items'));
 
 		if ($selected_items != false) {
+			$allowed_items = array();
+			foreach ($selected_items as $device_id) {
+				if (is_device_allowed((int) $device_id)) {
+					$allowed_items[] = (int) $device_id;
+				}
+			}
+			$selected_items = $allowed_items;
+		}
+
+		if (cacti_sizeof($selected_items)) {
 			if (get_request_var('drp_action') == '2') { // Enable Selected Devices
 				api_device_enable_devices($selected_items);
 			} elseif (get_request_var('drp_action') == '3') { // Disable Selected Devices

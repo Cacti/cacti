@@ -2636,6 +2636,9 @@ function is_valid_pathname($path) {
  */
 function dsv_log($message, $data = null, $level = POLLER_VERBOSITY_LOW) {
 	if (read_config_option('data_source_trace') == 'on') {
+		if (function_exists('cacti_redact_sensitive') && $data !== null) {
+			$data = cacti_redact_sensitive($data);
+		}
 		cacti_log(($message . ' = ') . (is_array($data) ? json_encode($data) : ($data === null ? 'NULL' : $data)), false, 'DSTRACE', $level);
 	}
 }
@@ -7401,7 +7404,7 @@ function email_test() {
 	} elseif ($how == 1) {
 		$mail     = __('Sendmail') . '<br><b>' . __('Sendmail Path'). '</b>: ';
 		$sendmail = read_config_option('settings_sendmail_path');
-		$mail    .= $sendmail;
+		$mail    .= html_escape($sendmail);
 	} elseif ($how == 2) {
 		print __('Method: SMTP') . '<br>';
 
@@ -7414,14 +7417,14 @@ function email_test() {
 		$smtp_secure   = read_config_option('settings_smtp_secure');
 		$smtp_timeout  = read_config_option('settings_smtp_timeout');
 
-		$mail .= '<b>' . __('Device') . "</b>: $smtp_host<br>";
-		$mail .= '<b>' . __('Port') . "</b>: $smtp_port<br>";
+		$mail .= '<b>' . __('Device') . '</b>: ' . html_escape($smtp_host) . '<br>';
+		$mail .= '<b>' . __('Port') . '</b>: ' . html_escape($smtp_port) . '<br>';
 
 		if ($smtp_username != '' && $smtp_password != '') {
 			$mail .= '<b>' . __('Authentication') . '</b>: true<br>';
-			$mail .= '<b>' . __('Username') . "</b>: $smtp_username<br>";
+			$mail .= '<b>' . __('Username') . '</b>: ' . html_escape($smtp_username) . '<br>';
 			$mail .= '<b>' . __('Password') . '</b>: (' . __('Not Shown for Security Reasons') . ')<br>';
-			$mail .= '<b>' . __('Security') . "</b>: $smtp_secure<br>";
+			$mail .= '<b>' . __('Security') . '</b>: ' . html_escape($smtp_secure) . '<br>';
 		} else {
 			$mail .= '<b>' . __('Authentication') . '</b>: false<br>';
 		}
@@ -7429,10 +7432,10 @@ function email_test() {
 		if (read_config_option('settings_ping_mail') == 0) {
 			$ping_results = ping_mail_server($smtp_host, $smtp_port, $smtp_username, $smtp_password, $smtp_timeout, $smtp_secure);
 
-			print __('Ping Results:') . ' ' . ($ping_results == 1 ? __('Success'):$ping_results) . '<br>';
+			print __('Ping Results:') . ' ' . ($ping_results == 1 ? __('Success'):html_escape($ping_results)) . '<br>';
 
 			if ($ping_results != 1) {
-				$mail .= '<b>' . __('Ping Results') . '</b>: ' . $ping_results . '<br>';
+				$mail .= '<b>' . __('Ping Results') . '</b>: ' . html_escape($ping_results) . '<br>';
 			} else {
 				$mail .= '<b>' . __('Ping Results') . '</b>: ' . __('Success') . '<br>';
 			}
@@ -7463,7 +7466,7 @@ function email_test() {
 	}
 
 	print '<center><table><tr><td>';
-	print "<table><tr><td>$errors</td><tr></table></table></center>";
+	print '<table><tr><td>' . html_escape($errors) . '</td><tr></table></table></center>';
 }
 
 /**
@@ -7660,9 +7663,7 @@ function poller_maintenance () {
  * @return bool True on success, false otherwise.
  */
 function clog_admin() {
-	if (!isset($_SESSION['sess_clog_level'])) {
-		clog_authorized();
-	}
+	clog_authorized();
 
 	if ($_SESSION['sess_clog_level'] == CLOG_PERM_ADMIN) {
 		return true;
@@ -7677,20 +7678,18 @@ function clog_admin() {
  * @return bool True on success, false otherwise.
  */
 function clog_authorized() {
-	if (!isset($_SESSION['sess_clog_level'])) {
-		if (isset($_SESSION['sess_user_id'])) {
-			if (is_realm_allowed(18)) {
-				$_SESSION['sess_clog_level'] = CLOG_PERM_ADMIN;
-			} else {
-				if (is_realm_allowed(19)) {
-					$_SESSION['sess_clog_level'] = CLOG_PERM_USER;
-				} else {
-					$_SESSION['sess_clog_level'] = CLOG_PERM_NONE;
-				}
-			}
+	if (isset($_SESSION['sess_user_id'])) {
+		if (is_realm_allowed(18)) {
+			$_SESSION['sess_clog_level'] = CLOG_PERM_ADMIN;
 		} else {
-			$_SESSION['sess_clog_level'] = CLOG_PERM_NONE;
+			if (is_realm_allowed(19)) {
+				$_SESSION['sess_clog_level'] = CLOG_PERM_USER;
+			} else {
+				$_SESSION['sess_clog_level'] = CLOG_PERM_NONE;
+			}
 		}
+	} else {
+		$_SESSION['sess_clog_level'] = CLOG_PERM_NONE;
 	}
 
 	if ($_SESSION['sess_clog_level'] == CLOG_PERM_USER) {

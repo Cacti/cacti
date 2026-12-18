@@ -303,33 +303,15 @@ if (isset_request_var('ref')) {
 	} elseif (!isset($ref_parts['host'])) {
 		$valid = true;
 	} elseif (isset($ref_parts['host'])) {
-		$server_addr = $_SERVER['SERVER_ADDR'];
-		if (!filter_var($_SERVER['SERVER_NAME'], FILTER_VALIDATE_IP)) {
-			$server_info = dns_get_record($_SERVER['SERVER_NAME'], DNS_ANY);
-			$server_ref  = gethostbyname($ref_parts['host']);
+		$expected_host = '';
+		if (!empty($_SERVER['HTTP_HOST'])) {
+			$expected_host = (string) parse_url('http://' . $_SERVER['HTTP_HOST'], PHP_URL_HOST);
+		} elseif (!empty($_SERVER['SERVER_NAME'])) {
+			$expected_host = (string) $_SERVER['SERVER_NAME'];
+		}
 
-			if ($server_ref != $server_addr) {
-				$valid = false;
-			}
-
-			if (!$valid && cacti_sizeof($server_info)) {
-				foreach($server_info as $record) {
-					if (isset($record['host']) && $record['host'] == $server_ref) {
-						$valid = true;
-						break;
-					} elseif (isset($record['target']) && $record['target'] == $server_ref) {
-						$valid = true;
-						break;
-					} elseif (isset($record['ip']) && $record['ip'] == $server_addr) {
-						$valid = true;
-						break;
-					}
-				}
-			}
-		} else {
-			$server_ip   = gethostbyname($_SERVER['SERVER_NAME']);
-			$server_ref  = gethostbyname($ref_parts['host']);
-			$valid       = ($server_ip == $server_ref);
+		if ($expected_host === '' || strcasecmp($ref_parts['host'], $expected_host) !== 0) {
+			$valid = false;
 		}
 	} else {
 		$valid = false;
