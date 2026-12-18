@@ -1084,6 +1084,26 @@ function api_tree_item_save($id, $tree_id, $type, $parent_tree_item_id, $title, 
 	input_validate_input_number($tree_id);
 	input_validate_input_number($parent_tree_item_id);
 
+	/* an item goes into an existing tree, below the tree itself or one of its own items */
+	if ($parent_tree_item_id < 0) {
+		return false;
+	} elseif ($parent_tree_item_id > 0) {
+		$in_tree = db_fetch_cell_prepared('SELECT COUNT(*)
+			FROM graph_tree_items
+			WHERE id = ?
+			AND graph_tree_id = ?',
+			array($parent_tree_item_id, $tree_id));
+	} else {
+		$in_tree = db_fetch_cell_prepared('SELECT COUNT(*)
+			FROM graph_tree
+			WHERE id = ?',
+			array($tree_id));
+	}
+
+	if (empty($in_tree)) {
+		return false;
+	}
+
 	//api_tree_get_lock('tree-lock', 10);
 
 	if ($local_graph_id > 0) {

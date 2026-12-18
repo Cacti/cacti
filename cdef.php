@@ -543,6 +543,11 @@ function item_edit() {
 		$current_type = '1';
 	}
 
+	/* an unknown item type falls back to the type of the item, or to a Function */
+	if (!isset($cdef_item_types[$current_type])) {
+		$current_type = (isset($cdef['type']) && isset($cdef_item_types[$cdef['type']]) ? $cdef['type'] : '1');
+	}
+
 	$form_cdef = array(
 		'type_select' => array(
 			'method'        => 'drop_array',

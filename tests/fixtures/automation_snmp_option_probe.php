@@ -12,6 +12,7 @@ namespace AutomationSnmpOptionFixture;
  */
 
 require dirname(__DIR__, 2) . '/include/global_constants.php';
+require dirname(__DIR__) . '/Helpers/RequestCoverage.php';
 require dirname(__DIR__) . '/Helpers/SourceSlice.php';
 
 $mode = $argv[1] ?? 'duplicate-existing';
@@ -67,6 +68,10 @@ function sql_save(array $save, string $table): int {
 
 function raise_message(mixed $id, mixed ...$args): void {
 	$GLOBALS['messages'][] = $id;
+}
+
+function cacti_sizeof(mixed $value): int {
+	return is_array($value) ? count($value) : 0;
 }
 
 function __(string $text, mixed ...$args): string {
@@ -170,6 +175,10 @@ if (str_starts_with($mode, 'duplicate')) {
 		$request['item_id'] = '0';
 	} elseif ($mode === 'edit-existing') {
 		$request['item_id'] = '11';
+	} elseif ($mode === 'edit-missing') {
+		$request['id'] = '99';
+	} elseif ($mode === 'edit-noid') {
+		$request = [];
 	}
 	ob_start();
 	automation_snmp_item_edit();
