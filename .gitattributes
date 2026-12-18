@@ -66,3 +66,4 @@ CHANGELOG merge=union
 /psalm.xml          export-ignore
 /rector.php         export-ignore
 /tests/             export-ignore
+/include/tests/     export-ignore

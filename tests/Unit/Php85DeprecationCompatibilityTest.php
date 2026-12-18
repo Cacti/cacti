@@ -17,16 +17,13 @@ declare(strict_types = 1);
  * committed tree for anyone running the sources directly.
  */
 
-test('composer retains PHP 8.1 test support while allowing modern Pest releases', function () {
-	$composer = json_decode(
-		file_get_contents(CACTI_PATH_BASE . '/composer.json'),
-		true,
-		512,
-		JSON_THROW_ON_ERROR
-	);
+test('the locked Pest release runs on the oldest PHP version that Composer allows', function () {
+	$composer = json_decode(file_get_contents(CACTI_PATH_BASE . '/composer.json'), true, 512, JSON_THROW_ON_ERROR);
+	$lock     = json_decode(file_get_contents(CACTI_PATH_BASE . '/composer.lock'), true, 512, JSON_THROW_ON_ERROR);
+	$pest     = array_column($lock['packages-dev'], null, 'name')['pestphp/pest'];
 
-	expect($composer['require-dev']['pestphp/pest'])->toContain('^2')
-		->toContain('^3')
-		->and($composer['require-dev']['pestphp/pest-plugin-drift'])->toContain('^2')
-		->toContain('^3');
+	// Pest 5 needs a newer PHP than 8.3, so it has to wait for the platform to move.
+	expect($composer['config']['platform']['php'])->toBe('8.3.0')
+		->and($composer['require-dev']['pestphp/pest'])->toBe('^4.7')
+		->and(Composer\Semver\Semver::satisfies($composer['config']['platform']['php'], $pest['require']['php']))->toBeTrue();
 });
