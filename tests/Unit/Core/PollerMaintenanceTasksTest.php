@@ -15,13 +15,15 @@
 /*
  * poller_maintenance.php runs every polling cycle.  The scheduled reindex
  * starts once on its day, each purged RRDfile removes only its own graphs, the
- * forced clean up does not judge RRDproxy files by the local disk, and the
+ * forced clean up does not judge RRDproxy files by the local disk or remove a
+ * Data Source the poller still collects before its first RRDfile, and the
  * realtime cache purge removes only old regular files.
  */
 
 namespace PollerMaintenanceTasksTest;
 
 require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
+require_once dirname(__DIR__, 2) . '/Helpers/IsolatedProbe.php';
 
 /* the sliced functions run in this namespace */
 class DirectoryIterator extends \DirectoryIterator {
@@ -352,5 +354,16 @@ describe('the realtime cache purge', function () {
 			->and(is_dir($this->cache . '/dir.png'))->toBeTrue()
 			->and(is_link($this->cache . '/link.png'))->toBeFalse()
 			->and(is_file($this->other . '/target.png'))->toBeTrue();
+	});
+});
+
+describe('the forced clean up of Data Sources without an RRDfile', function () {
+	it('keeps a Data Source the poller still collects and removes one whose RRDfile is gone', function () {
+		$calls = \cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Core/MaintenanceCleanupProbe.php');
+
+		expect($calls)->toBe(array(
+			array('api_graph_remove_multi', array(200)),
+			array('api_data_source_remove_multi', array(2)),
+		));
 	});
 });

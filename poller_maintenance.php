@@ -824,10 +824,18 @@ function cleanup_ds_and_graphs() {
 		return 0;
 	}
 
-	//fetch all local_data_id's which have appropriate data-sources
-	$rrds = db_fetch_assoc("SELECT local_data_id, name_cache, data_source_path
-		FROM data_template_data
-		WHERE name_cache > ''");
+	/* the poller writes the first sample of a Data Source it still collects, and with Boost only at
+	   the next flush, so a new Data Source has no RRDfile yet; only one the poller no longer collects
+	   has lost its RRDfile for good */
+	$rrds = db_fetch_assoc("SELECT dtd.local_data_id, dtd.name_cache, dtd.data_source_path
+		FROM data_template_data AS dtd
+		LEFT JOIN (
+			SELECT DISTINCT local_data_id
+			FROM poller_item
+		) AS pi
+		ON pi.local_data_id = dtd.local_data_id
+		WHERE dtd.name_cache > ''
+		AND pi.local_data_id IS NULL");
 
 	//filter those whose rrd files doesn't exist
 	foreach ($rrds as $item) {

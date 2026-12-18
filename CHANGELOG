@@ -40,6 +40,7 @@ Cacti CHANGELOG
 -issue: Draw no SNMP item editor for an SNMP option that does not exist
 -issue: Escape device and graph names when the tree editor rebuilds its panes
 -issue: Give a tree made by add_tree.php the next sequence and a modified time, and report a failed save
+-issue: Keep Data Sources the poller still collects when poller_maintenance.php --force removes those without an RRDfile
 -issue: Keep splice_rrd.php from failing when the new RRDfile has an extra Data Source
 -issue: Keep the title of an aggregate graph rebuilt from its template
 -issue: Let every user with the Trees permission open and manage every tree again, whoever created it
