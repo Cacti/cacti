@@ -73,6 +73,8 @@ $db->exec(file_get_contents($root . '/cacti.sql'));
 $database_sessions      = array("$database_hostname:$database_port:$database_default" => $db);
 $database_total_queries = 0;
 $config                 = array('is_web' => false, 'poller_id' => 1, 'base_path' => $root, 'url_path' => '/');
+/* read_default_user_setting() walks this; the fixture does not load include/global_settings.php */
+$settings_user          = array();
 $passed                 = 0;
 
 function check($condition, $message) {
