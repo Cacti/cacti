@@ -142,6 +142,16 @@ function is_tree_branch_empty(mixed $tree_id, mixed $parent) : bool {
 	return false;
 }
 
+function get_tree_visible_branches(int|array $tree_id, int $user_id = 0) : array {
+	if (is_array($tree_id)) {
+		$GLOBALS['fixture_filled_users'][] = $user_id;
+
+		return [20 => true];
+	}
+
+	return [0 => true];
+}
+
 function is_tree_allowed(mixed $tree_id) : bool {
 	return true;
 }
@@ -279,7 +289,7 @@ $GLOBALS['fixture_sql']        = [];
 $GLOBALS['fixture_params']     = [];
 $GLOBALS['fixture_tree_hosts'] = [['id' => 3, 'description' => 'three']];
 get_allowed_branches('gti.title != ""', 'name', '', $total, 6);
-check(str_contains($GLOBALS['fixture_sql'][0], 'WHERE gti.host_id > 0 AND gti.title != ""'), 'The tree device query lost its filter');
+check(str_contains($GLOBALS['fixture_sql'][0], 'WHERE gti.host_id > 0 AND (gti.title != "")'), 'The tree device query lost its filter');
 check(str_contains($GLOBALS['fixture_sql'][1], 'AND 1 = 0'), 'Branch devices were listed when no permitted device is on a tree');
 
 // 4. Sites are only listed for a signed in user, and only those holding a permitted device.
@@ -299,7 +309,7 @@ check($GLOBALS['fixture_sql'] === [], 'Sites were queried without a permitted de
 $GLOBALS['fixture_devices'] = [['id' => 3], ['id' => '7']];
 $GLOBALS['fixture_rows']    = [['id' => 2, 'name' => 'Head Office']];
 check(get_allowed_sites('s.name != ""', 'name', '', $total, 0, 2) === $GLOBALS['fixture_rows'] && $total === 5, 'The permitted sites were not listed');
-check(str_contains($GLOBALS['fixture_sql'][0], 'WHERE s.name != "" AND  s.id = ? AND h.id IN (?, ?)') && $GLOBALS['fixture_params'][0] === [2, 3, 7], 'Sites were not limited to the site and permitted devices');
+check(str_contains($GLOBALS['fixture_sql'][0], 'WHERE (s.name != "") AND  s.id = ? AND h.id IN (?, ?)') && $GLOBALS['fixture_params'][0] === [2, 3, 7], 'Sites were not limited to the site and permitted devices');
 
 $GLOBALS['fixture_sql']          = [];
 $GLOBALS['fixture_params']       = [];
