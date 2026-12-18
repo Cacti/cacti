@@ -806,36 +806,31 @@ function remove_files($file_array) {
 }
 
 /**
- * Courtesy John Rembo. Used as part of Cacti's poller maintenance functionality.
+ * Lists, with --debug, the Data Sources whose RRDfile is not on the local disk. A missing RRDfile
+ * is no reason to remove a Data Source or its graphs: a new Data Source has none until the poller,
+ * or Boost at its next flush, writes the first sample, and a disabled one has none until it is
+ * collected again. Only the files queued in data_source_purge_action remove anything, see
+ * remove_files(). Courtesy John Rembo. Used as part of Cacti's poller maintenance functionality.
  *
- * @return mixed The result of the operation, or false on failure.
+ * @return array The ids of the Data Sources without an RRDfile.
  */
 function cleanup_ds_and_graphs() {
 	global $config;
 
-	$remove_ldis = array ();
-	$remove_lgis = array ();
+	$missing = array();
 
-	maint_debug('RRDClean now cleans up all data sources and graphs');
+	maint_debug('RRDClean now looks for data sources without an RRDfile');
 
 	/* RRDproxy keeps the RRDfiles, so the local disk does not show which are missing */
 	if (read_config_option('storage_location')) {
 		maint_debug('RRDfiles are stored on the RRDproxy, skipping the check for missing RRDfiles');
-		return 0;
+		return $missing;
 	}
 
-	/* the poller writes the first sample of a Data Source it still collects, and with Boost only at
-	   the next flush, so a new Data Source has no RRDfile yet; only one the poller no longer collects
-	   has lost its RRDfile for good */
-	$rrds = db_fetch_assoc("SELECT dtd.local_data_id, dtd.name_cache, dtd.data_source_path
-		FROM data_template_data AS dtd
-		LEFT JOIN (
-			SELECT DISTINCT local_data_id
-			FROM poller_item
-		) AS pi
-		ON pi.local_data_id = dtd.local_data_id
-		WHERE dtd.name_cache > ''
-		AND pi.local_data_id IS NULL");
+	//fetch all local_data_id's which have appropriate data-sources
+	$rrds = db_fetch_assoc("SELECT local_data_id, name_cache, data_source_path
+		FROM data_template_data
+		WHERE name_cache > ''");
 
 	//filter those whose rrd files doesn't exist
 	foreach ($rrds as $item) {
@@ -850,44 +845,18 @@ function cleanup_ds_and_graphs() {
 		$stored_pth = str_replace('<path_rra>', $config['rra_path'], (string) $item['data_source_path']);
 
 		if ($real_pth != '' && !file_exists($real_pth) && !file_exists($stored_pth)) {
-			if (!in_array($ldi, $remove_ldis)) {
-				$remove_ldis[] = $ldi;
-				maint_debug("RRD file is missing for data source name: $name (local_data_id=$ldi)");
+			if (!in_array($ldi, $missing)) {
+				$missing[] = $ldi;
+				maint_debug("RRD file is missing for data source name: $name (local_data_id=$ldi), the data source is kept");
 			}
 		}
 	}
 
-	if (empty($remove_ldis)) {
+	if (empty($missing)) {
 		maint_debug('No missing rrd files found');
-		return 0;
 	}
 
-	maint_debug('Processing Graphs');
-	//fetch all local_graph_id's according to filtered rrds
-	$lgis = db_fetch_assoc_prepared('SELECT DISTINCT gl.id
-		FROM graph_local AS gl
-		INNER JOIN graph_templates_item AS gti
-		ON gl.id=gti.local_graph_id
-		INNER JOIN data_template_rrd AS dtr
-		ON dtr.id=gti.task_item_id
-		INNER JOIN data_local AS dl
-		ON dtr.local_data_id=dl.id
-		WHERE (local_data_id IN (' . implode(',', array_fill(0, cacti_sizeof($remove_ldis), '?')) . '))', $remove_ldis);
-
-	foreach ($lgis as $item) {
-		$remove_lgis[] = $item['id'];
-		maint_debug('RRD file missing for local_graph_id=' . $item['id']);
-	}
-
-	if (!empty ($remove_lgis)) {
-		maint_debug('removing graphs');
-		api_graph_remove_multi($remove_lgis);
-	}
-
-	maint_debug('removing data sources');
-	api_data_source_remove_multi($remove_ldis);
-
-	maint_debug('removed graphs:' . cacti_count($remove_lgis) . ' removed data-sources:' . cacti_count($remove_ldis));
+	return $missing;
 }
 
 /**

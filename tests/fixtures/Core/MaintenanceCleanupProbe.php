@@ -5,7 +5,7 @@
  * Runs the unchanged cleanup_ds_and_graphs() of poller_maintenance.php, the
  * cleanup of poller_maintenance.php --force, against an SQLite copy of the Data
  * Source tables and an RRA directory below the tests directory, and prints the
- * graphs and Data Sources it removed.
+ * Data Sources it found without an RRDfile and the graphs and Data Sources it removed.
  *
  * Data Source 1 is collected by the poller and has no RRDfile yet, 2 is no longer
  * collected and its RRDfile is gone, 3 is no longer collected and keeps its RRDfile.
@@ -32,13 +32,14 @@ mkdir($rra, 0700);
 file_put_contents($rra . '/kept_3.rrd', 'x');
 
 $config = array('base_path' => $root, 'rra_path' => $rra);
-$calls  = array();
+$calls   = array();
+$missing = null;
 
 register_shutdown_function(static function () use ($rra) : void {
 	array_map('unlink', glob($rra . '/*'));
 	rmdir($rra);
 
-	print json_encode($GLOBALS['calls']);
+	print json_encode(array('missing' => $GLOBALS['missing'], 'calls' => $GLOBALS['calls']));
 });
 
 $pdo = new \PDO('sqlite::memory:');
@@ -113,4 +114,4 @@ function api_data_source_remove_multi($ids) {
 \cacti_fixture_source_function($root . '/poller_maintenance.php', 'cleanup_ds_and_graphs', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/lib/functions.php', 'get_data_source_path', __NAMESPACE__);
 
-cleanup_ds_and_graphs();
+$missing = cleanup_ds_and_graphs();

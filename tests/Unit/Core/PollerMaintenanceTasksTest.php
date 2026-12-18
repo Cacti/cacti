@@ -15,8 +15,8 @@
 /*
  * poller_maintenance.php runs every polling cycle.  The scheduled reindex
  * starts once on its day, each purged RRDfile removes only its own graphs, the
- * forced clean up does not judge RRDproxy files by the local disk or remove a
- * Data Source the poller still collects before its first RRDfile, and the
+ * forced clean up does not judge RRDproxy files by the local disk and removes no
+ * Data Source because its RRDfile is missing, and the
  * realtime cache purge removes only old regular files.
  */
 
@@ -235,12 +235,11 @@ describe('the RRDfile purge', function () {
 			array('local_data_id' => 10, 'name_cache' => 'Traffic', 'data_source_path' => '<path_rra>/traffic_10.rrd'),
 		);
 
-		cleanup_ds_and_graphs();
-
-		expect($GLOBALS['maint_tasks_calls'])->toBe(array());
+		expect(cleanup_ds_and_graphs())->toBe(array())
+			->and($GLOBALS['maint_tasks_calls'])->toBe(array());
 	});
 
-	it('removes a local Data Source only when its RRDfile is missing', function ($id, $stored, $file, $exists) {
+	it('finds a local Data Source without an RRDfile and keeps it', function ($id, $stored, $file, $exists) {
 		$root = sys_get_temp_dir() . '/cacti-ds-path-' . bin2hex(random_bytes(4));
 		$rra  = $root . '/rra';
 		$out  = $root . '/elsewhere';
@@ -265,7 +264,7 @@ describe('the RRDfile purge', function () {
 		}
 
 		try {
-			cleanup_ds_and_graphs();
+			$missing = cleanup_ds_and_graphs();
 		} finally {
 			array_map('unlink', array_merge(glob($rra . '/*'), glob($out . '/*')));
 			rmdir($rra);
@@ -273,7 +272,8 @@ describe('the RRDfile purge', function () {
 			rmdir($root);
 		}
 
-		expect($GLOBALS['maint_tasks_calls'])->toBe($exists ? array() : array(array('api_data_source_remove_multi', array($id))));
+		expect($missing)->toBe($exists ? array() : array($id))
+			->and($GLOBALS['maint_tasks_calls'])->toBe(array());
 	})->with(array(
 		'a placeholder path'                          => array(21, '<path_rra>/traffic_%d.rrd', '{rra}/traffic_%d.rrd'),
 		'an empty path, generated'                    => array(22, '', '{rra}/%d_gen.rrd'),
@@ -358,12 +358,9 @@ describe('the realtime cache purge', function () {
 });
 
 describe('the forced clean up of Data Sources without an RRDfile', function () {
-	it('keeps a Data Source the poller still collects and removes one whose RRDfile is gone', function () {
-		$calls = \cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Core/MaintenanceCleanupProbe.php');
+	it('removes no Data Source or graph for a missing RRDfile, whether or not the poller collects it', function () {
+		$result = \cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Core/MaintenanceCleanupProbe.php');
 
-		expect($calls)->toBe(array(
-			array('api_graph_remove_multi', array(200)),
-			array('api_data_source_remove_multi', array(2)),
-		));
+		expect($result)->toBe(array('missing' => array(1, 2), 'calls' => array()));
 	});
 });

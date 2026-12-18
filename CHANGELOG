@@ -46,7 +46,6 @@ Cacti CHANGELOG
 -issue: Draw no SNMP item editor for an SNMP option that does not exist
 -issue: Escape device and graph names when the tree editor rebuilds its panes
 -issue: Give a tree made by add_tree.php the next sequence and a modified time, and report a failed save
--issue: Keep Data Sources the poller still collects when poller_maintenance.php --force removes those without an RRDfile
 -issue: Keep splice_rrd.php from failing when the new RRDfile has an extra Data Source
 -issue: Keep the title of an aggregate graph rebuilt from its template
 -issue: Let every user with the Trees permission open and manage every tree again, whoever created it
@@ -58,6 +57,7 @@ Cacti CHANGELOG
 -issue: Say that another Boost run holds the lock instead of reporting retained work
 -issue: Show a valid item for missing ids in the Data Template, Graph Template item and CDEF item editors
 -issue: Start the configured number of collector processes on the main poller
+-issue: Stop poller_maintenance.php --force from removing Data Sources and graphs because their RRDfile is missing, which new and disabled Data Sources do not have yet
 -issue: Wrap long console submenu labels in every theme
 
 1.2.32
