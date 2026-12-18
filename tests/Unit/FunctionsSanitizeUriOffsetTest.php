@@ -63,6 +63,15 @@ test('an action still gets appended when the uri genuinely lacks one', function 
 		->toBe('graph_view.php?local_graph_id=3&action=preview');
 });
 
+test('a list sent as the action is treated as no action', function () {
+	global $_CACTI_REQUEST;
+
+	$_REQUEST['action'] = $_CACTI_REQUEST['action'] = ['preview'];
+
+	expect(sanitize_uri('graph_view.php?local_graph_id=3'))
+		->toBe('graph_view.php?local_graph_id=3&action=');
+});
+
 test('a uri that is not graph_view is left alone', function () {
 	expect(sanitize_uri('index.php?a=1'))->toBe('index.php?a=1');
 });

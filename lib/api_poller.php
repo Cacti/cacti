@@ -115,12 +115,8 @@ function api_poller_get_rrd_next_step(int $host_id, int $rrd_step, int $local_da
 	static $last_data_id;
 	static $warning_issued = false;
 
-	$poller_interval = read_config_option('poller_interval');
+	$poller_interval = read_poller_interval();
 	$rrd_next_step   = 0;
-
-	if (empty($poller_interval)) {
-		$poller_interval = 300;
-	}
 
 	if ($rrd_step < $poller_interval && !$warning_issued) {
 		$message = sprintf('WARNING: The Poller Interval is %s and you have a Data Source with a sampling interval of %s.  Change your Poller Interval to %s seconds, and repopulate your poller cache.', $poller_interval, $rrd_step, $rrd_step);

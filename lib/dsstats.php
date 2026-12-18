@@ -998,7 +998,7 @@ function dsstats_poller_output(mixed &$rrd_update_array) : void {
 							$lastval = '';
 
 							$ds_metadata      = $ds_types[(int) $result['local_data_id']][$result['rrd_name']] ?? [];
-							$polling_interval = $ds_metadata['rrd_step'] ?? read_config_option('poller_interval');
+							$polling_interval = $ds_metadata['rrd_step'] ?? read_poller_interval();
 							$ds_type          = $ds_metadata['data_source_type_id'] ?? 0;
 
 							switch ($ds_type) {
