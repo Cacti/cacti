@@ -727,6 +727,7 @@ header_redirect	./data_debug.php:55				header('Location: data_debug.php?action=v
 header_redirect	./data_debug.php:80				header('Location: data_debug.php?action=view&id=' . get_filter_request_var('id'));
 header_redirect	./data_debug.php:93				header('Location: data_debug.php?header=false');
 header_redirect	./data_input.php:129					header('Location: data_input.php?action=edit&id=' . (empty($save['id']) ? '' : $save['id']));
+header_redirect	./data_input.php:129					header('Location: data_input.php?header=false');
 header_redirect	./data_input.php:161			header('Location: data_input.php?header=false&action=edit&id=' . (empty($data_input_id) ? get_nfilter_request_var('id') : $data_input_id));
 header_redirect	./data_input.php:204				header('Location: data_input.php?header=false&action=field_edit&data_input_id=' . get_request_var('data_input_id') . '&id=' . (empty($data_input_field_id) ? get_request_var('id') : $data_input_field_id) . (!isempty_request_var('input_output') ? '&type=' . get_request_var('input_output') : ''));
 header_redirect	./data_input.php:206				header('Location: data_input.php?header=false&action=edit&id=' . get_request_var('data_input_id'));
@@ -1096,5 +1097,5 @@ header_redirect	./vdef.php:59			header('Location: vdef.php?header=false&action=e
 header_redirect	./vdef.php:645		header('Location: vdef.php?action=edit&header=false&id=' . get_request_var('id'));
 header_redirect	./vdef.php:67			header('Location: vdef.php?header=false&action=edit&id=' . get_request_var('vdef_id'));
 xml_parse	./install/functions.php:674				$xmlget = simplexml_load_string($xml, 'SimpleXMLElement', LIBXML_NONET);
-xml_parse	./lib/import.php:537		$xmlget = simplexml_load_string($data);
-xml_parse	./lib/import.php:705		$xmlget = simplexml_load_string($xml);
+xml_parse	./lib/import.php:537		$xmlget = simplexml_load_string($data, 'SimpleXMLElement', LIBXML_NONET);
+xml_parse	./lib/import.php:705		$xmlget = simplexml_load_string($xml, 'SimpleXMLElement', LIBXML_NONET);

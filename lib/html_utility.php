@@ -283,7 +283,7 @@ function form_selectable_cell($contents, $id, $width = '', $style_or_class = '',
 	}
 
 	if ($title != '') {
-		$wrapper = "<span class='cactiTooltipHint' style='padding:0px;margin:0px;' title='" . str_replace(array('"', "'"), '', $title) . "'>" . $contents . "</span>";
+		$wrapper = "<span class='cactiTooltipHint' style='padding:0px;margin:0px;' title='" . html_escape($title) . "'>" . $contents . "</span>";
 	} else {
 		$wrapper = $contents;
 	}

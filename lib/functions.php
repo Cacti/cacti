@@ -10999,7 +10999,7 @@ function cacti_time_zone_matches($term) {
 		WHERE Name LIKE ?
 		ORDER BY Name
 		LIMIT ' . read_config_option('autocomplete_rows'),
-		array('%' . $term . '%'));
+		array('%' . str_replace(array('\\', '%', '_'), array('\\\\', '\\%', '\\_'), $term) . '%'));
 }
 
 /**
