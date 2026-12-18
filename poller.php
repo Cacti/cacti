@@ -201,27 +201,6 @@ set_config_option('boost_redirect', 'on');
 // check to see if the poller is disabled
 poller_enabled_check($poller_id);
 
-/* a run that outlasts its interval is ended by the next start, so it never
- * collects alongside the new run and costs at most one cycle. Only the timing
- * check below is skipped by --force, this lock never is.
- */
-$poller_run_lock = poller_run_lock($poller_id);
-
-if ($poller_run_lock === null) {
-	cacti_log("ERROR: Poller[$poller_id] could not check its run lock, exiting without collecting", true, 'POLLER');
-
-	exit(1);
-}
-
-// a cron start that finds a run on another host still going is routine, a manual run that cannot collect fails
-if ($poller_run_lock === false) {
-	poller_run_lock_refused($poller_id, $force);
-
-	exit($force ? 1 : 0);
-}
-
-register_shutdown_function('unregister_process', 'poller', 'master', $poller_id, getmypid());
-
 // install signal handlers for UNIX only
 if (function_exists('pcntl_signal')) {
 	pcntl_signal(SIGTERM, 'sig_handler');
@@ -430,6 +409,29 @@ if ((isset($poller_lastrun) && isset($poller_interval) && $poller_lastrun > 0) &
 		exit;
 	}
 }
+
+/* a run that outlasts its interval is ended by the next start, so it never
+ * collects alongside the new run and costs at most one cycle. The lock is only
+ * taken once the timing check above has let this start through, so a start it
+ * turns away leaves an earlier run alone. --force skips the timing check, it
+ * never skips this lock.
+ */
+$poller_run_lock = poller_run_lock($poller_id);
+
+if ($poller_run_lock === null) {
+	cacti_log("ERROR: Poller[$poller_id] could not check its run lock, exiting without collecting", true, 'POLLER');
+
+	exit(1);
+}
+
+// a cron start that finds a run on another host still going is routine, a manual run that cannot collect fails
+if ($poller_run_lock === false) {
+	poller_run_lock_refused($poller_id, $force);
+
+	exit($force ? 1 : 0);
+}
+
+register_shutdown_function('unregister_process', 'poller', 'master', $poller_id, getmypid());
 
 /* check to see whether we have the poller interval set lower than
  * the poller is actually ran, if so, issue a warning

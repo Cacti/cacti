@@ -16,9 +16,10 @@
  * The "runs too often" gate of poller.php lets a run through once
  * (now - last run) * 1.3 reaches MAX_POLLER_RUNTIME, and --force skips it. A
  * previous run may still be polling at that point, since it may take up to
- * MAX_POLLER_RUNTIME, so the run lock taken before the gate is what keeps a
- * second run of the same collector out. --force does not skip the lock. The
- * lock itself is tested in PollerRunLockTest.
+ * MAX_POLLER_RUNTIME. The run lock is taken once a start has passed the gate,
+ * so only a start that will collect ends a previous run still going; one the
+ * gate turns away leaves it alone. --force skips the gate but not the lock.
+ * The lock itself is tested in PollerRunLockTest.
  */
 
 namespace PollerOverlapGateFixture;
@@ -45,12 +46,11 @@ test('a run that starts while the previous run may still be polling passes the g
 	'forced'                   => array(1, true),
 ));
 
-test('poller.php takes its run lock before the gate, whether forced or not', function () {
+test('poller.php takes its run lock once a start has passed the gate, whether forced or not', function () {
 	$source = file_get_contents(dirname(__DIR__, 4) . '/poller.php');
 	$lock   = strpos($source, "\n\$poller_run_lock = poller_run_lock(");
 
-	expect($lock)->toBeGreaterThan(strpos($source, "\npoller_enabled_check(\$poller_id);"))
-		->and($lock)->toBeLessThan(strpos($source, "\npoller_table_maintenance();"))
-		->and($lock)->toBeLessThan(strpos($source, "\nif ((isset(\$poller_lastrun)"))
-		->and(substr($source, $lock - 80, 80))->not->toContain('$force');
+	expect($lock)->toBeGreaterThan(strpos($source, "\nif ((isset(\$poller_lastrun)"))
+		->and($lock)->toBeLessThan(strpos($source, "\nset_config_option('poller_lastrun_' . \$poller_id"))
+		->and(substr($source, $lock - 120, 120))->not->toContain('$force');
 });
