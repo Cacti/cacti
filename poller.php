@@ -561,6 +561,8 @@ while ($poller_runs_completed < $poller_runs) {
 		$max_threads = '1';
 	} elseif (isset($poller['threads'])) {
 		$max_threads = $poller['threads'];
+	} else {
+		$max_threads = 1;
 	}
 
 	if (intval($max_threads) < 1) {

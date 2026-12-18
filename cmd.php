@@ -346,7 +346,7 @@ if (cacti_sizeof($poller_items) && read_config_option('poller_enabled') == 'on')
 				$host_end = microtime(true);
 
 				if ($output_count > 0) {
-					cacti_log("Device[$last_host] Writing $output_count items to Poller Output Table", $print_data_to_stdout, 'POLLER', debug_level($host_id, POLLER_VERBOSITY_MEDIUM));
+					cacti_log("Device[$last_host] Writing $output_count items to Poller Output Table", $print_data_to_stdout, 'POLLER', debug_level($last_host, POLLER_VERBOSITY_MEDIUM));
 
 					db_execute('INSERT IGNORE INTO poller_output
 						(local_data_id, rrd_name, time, output)

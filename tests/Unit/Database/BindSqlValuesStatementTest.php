@@ -194,6 +194,12 @@ test('the remote poller lookups bind the graph, data source and device ids', fun
 		$none = '';
 		expect($function($none))->toBe([])
 			->and(Recorder::$queries)->toBe([]);
+
+		/* core callers never pass an empty list, a plugin may */
+		Recorder::reset();
+		$none = [];
+		expect($function($none))->toBe([])
+			->and(Recorder::$queries)->toBe([]);
 	}
 });
 
