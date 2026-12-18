@@ -107,11 +107,20 @@ function cacti_process_age($pid, $proc_root = '/proc') {
 	return null;
 }
 
+/* the runner's own /proc can hold a real, unrelated process under a stand-in pid, so none is read here */
+function poller_collector_identity($pid, $age, $proc_root = '/proc') {
+	return null;
+}
+
+function poller_process_stat($pid) {
+	return null;
+}
+
 function read_config_option($name, $force = false) {
 	return $name == 'cron_interval' ? '300' : '';
 }
 
-foreach (array('sig_handler', 'poller_end_collectors', 'poller_collector_identity', 'poller_process_runs', 'poller_end_processes', 'poller_await_processes', 'poller_processes_running', 'poller_process_start', 'poller_process_stat') as $function) {
+foreach (array('sig_handler', 'poller_end_collectors', 'poller_end_processes', 'poller_await_processes', 'poller_processes_running', 'poller_process_start') as $function) {
 	\cacti_fixture_source_function(dirname(__DIR__, 2) . '/poller.php', $function, __NAMESPACE__);
 }
 
