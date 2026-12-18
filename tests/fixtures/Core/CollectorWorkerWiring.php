@@ -100,7 +100,7 @@ function source_range(string $file, string $start, string $end, array $variables
 	}
 }
 
-foreach (['prepare_validate_result', 'is_hexadecimal', 'strip_alpha'] as $function) {
+foreach (['prepare_validate_result', 'is_hexadecimal', 'strip_alpha', 'cacti_sizeof'] as $function) {
 	\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/functions.php', $function, __NAMESPACE__);
 }
 
@@ -111,7 +111,7 @@ try {
 		foreach ([[0, true], [1, false], [3, true]] as [$calls, $available]) {
 			$events    = [];
 			$id        = $environment === 'cmd' ? '7' : str_repeat('a', 64);
-			$variables = ['script_server_calls' => $calls, 'poller_id' => $id, 'script_timeout' => 2.5,
+			$variables = ['http_items'          => [], 'script_server_calls' => $calls, 'poller_id' => $id, 'script_timeout' => 2.5,
 				'print_data_to_stdout'             => false, 'cactiphp' => false, 'pipes' => false, 'using_proc_function' => false];
 			$ready = $calls > 0 && $available;
 

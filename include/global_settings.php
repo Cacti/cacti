@@ -1786,6 +1786,14 @@ $settings['poller'] = [
 		'max_length'    => '10',
 		'size'          => '5'
 	],
+	'http_poller_concurrency' => [
+		'friendly_name' => __('HTTP Request Concurrency'),
+		'description'   => __('The maximum number of HTTP requests cmd.php keeps in flight for one Device.  Data Sources that read the same endpoint on a Device share one request.  Settings between 1 and 64 are accepted.'),
+		'method'        => 'textbox',
+		'default'       => '8',
+		'max_length'    => '3',
+		'size'          => '5'
+	],
 	'reindex_header' => [
 		'friendly_name' => __('Periodic All Device Re-Index'),
 		'collapsible'   => 'true',
