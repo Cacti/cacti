@@ -19,7 +19,10 @@ Cacti CHANGELOG
 -issue#10002: Stop a template import when a row of an object is not saved, report a Data Source Profile that is not saved, and show a color template item only under its own template
 -issue#10003: Keep OR rule items grouped in graph matching, stop rule duplication and tree rules on a failed save, and bind the data query id in the automation tools
 -issue#10004: Finish discovery when a collector thread dies or the remote poller is offline, add devices with an empty sysName, and purge only the posted network
+-issue#10017: Apply the order and limit given for tree content to the items the user may see, and refuse a password change for an account disabled while signed in
 -issue#10021: Stop malformed VRULE, Business Hours and proxy port values and a failed tune from raising errors, escape GPRINT percent signs once, and honour an SVG image request
+-issue#10030: Fix Data Collector page, maintenance reindex, purge and RRDproxy cleanup, poller_commands.php debug, and remote realtime polling defects
+-issue#10031: Do not retry a deadlock inside a transaction, report a failed replace as a failure, and fix database helper defects
 -issue#10041: Refuse web requests to ss_apache_stats.php before loading Cacti, and let install_cacti.php and upgrade_database.php clear a stale registration with the new --clear-registration option
 -feature#8169: Add a CLI command to show Max average and Max peak on existing interface traffic graphs and their templates
 

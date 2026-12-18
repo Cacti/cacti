@@ -1724,7 +1724,7 @@ function get_allowed_tree_level($tree_id, $parent_id, $editing = false, $user_id
  * @param int $parent The branch id, 0 is the root of the tree.
  * @param string $sql_where The Tree SQL where when searching for specific content.
  * @param string $sql_order The SQL Order clause to use for the sorting of items.
- * @param int $sql_limit The limit on items to return. If empty or -1, return all items.
+ * @param string|int $sql_limit The number of items to return, or "offset,count". If empty or -1, return all items.
  * @param mixed &$total_rows The number of rows found, to be returned to the caller.
  * @param int $user_id If checking a user, specify the user_id otherwise for the current user
  *   leave blank.
@@ -1736,10 +1736,11 @@ function get_allowed_tree_content($tree_id, $parent = 0, $sql_where = '', $sql_o
 		return array();
 	}
 
+	/* the limit counts the items the user may see, so it is applied after the permission checks */
 	if ($sql_limit != '' && $sql_limit != -1) {
-		$sql_limit = "LIMIT $sql_limit";
+		$sql_limit = array_map('intval', explode(',', $sql_limit));
 	} else {
-		$sql_limit = '';
+		$sql_limit = array();
 	}
 
 	if (!is_numeric($tree_id)) {
@@ -1750,8 +1751,28 @@ function get_allowed_tree_content($tree_id, $parent = 0, $sql_where = '', $sql_o
 		return array();
 	}
 
+	/* the order applies to the items of a branch; the trees keep their sequence.
+	 * Only branch columns with an optional direction are accepted, anything
+	 * else keeps the branch position order. */
 	if ($sql_order != '') {
-		$sql_order = "ORDER BY $sql_order";
+		$order_columns = array(
+			'gti.position', 'gti.title', 'gti.id', 'gti.host_id', 'gti.site_id',
+			'gti.local_graph_id', 'gti.host_grouping_type', 'title', 'hostname', 'sitename'
+		);
+
+		$order_terms = array();
+
+		foreach (explode(',', $sql_order) as $term) {
+			if (preg_match('/^\s*([a-z_.]+)(?:\s+(asc|desc))?\s*$/i', $term, $parts) !== 1 || !in_array($parts[1], $order_columns, true)) {
+				$order_terms = array();
+
+				break;
+			}
+
+			$order_terms[] = $parts[1] . (isset($parts[2]) ? ' ' . strtoupper($parts[2]) : '');
+		}
+
+		$sql_order = cacti_sizeof($order_terms) ? 'ORDER BY ' . implode(', ', $order_terms) : '';
 	}
 
 	if ($sql_where != '') {
@@ -1765,8 +1786,11 @@ function get_allowed_tree_content($tree_id, $parent = 0, $sql_where = '', $sql_o
 			AND gti.graph_tree_id=$tree_id";
 	}
 
+	$tree_rows  = 0;
+	$total_rows = 0;
+
 	$trees = array_rekey(
-		get_allowed_trees(false, false, '', '', '', $total_rows, $user_id),
+		get_allowed_trees(false, false, '', '', '', $tree_rows, $user_id),
 		'id', 'name'
 	);
 
@@ -1792,7 +1816,7 @@ function get_allowed_tree_content($tree_id, $parent = 0, $sql_where = '', $sql_o
 			LEFT JOIN sites AS s
 			ON gti.site_id=s.id
 			$sql_where
-			ORDER BY gti.position");
+			" . ($sql_order != '' ? $sql_order : 'ORDER BY gti.position'));
 	} else {
 		$hierarchy = db_fetch_assoc_prepared("SELECT gt.id AS tree_id, '0' AS id, gt.name AS title, '0' AS host_id, '0' AS site_id,
 			'0' AS local_graph_id, '1' AS host_grouping_type, '' AS hostname, '' AS sitename
@@ -1831,10 +1855,18 @@ function get_allowed_tree_content($tree_id, $parent = 0, $sql_where = '', $sql_o
 			}
 		}
 
-		return $new_hierarchy;
-	} else {
-		return $hierarchy;
+		$hierarchy = $new_hierarchy;
 	}
+
+	$total_rows = cacti_sizeof($hierarchy);
+
+	if (cacti_sizeof($sql_limit) > 1) {
+		$hierarchy = array_slice($hierarchy, $sql_limit[0], $sql_limit[1]);
+	} elseif (cacti_sizeof($sql_limit)) {
+		$hierarchy = array_slice($hierarchy, 0, $sql_limit[0]);
+	}
+
+	return $hierarchy;
 }
 
 /**
