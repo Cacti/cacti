@@ -102,6 +102,13 @@ switch (get_request_var('action')) {
 		header('Location: tree.php?header=false');
 		break;
 	case 'edit':
+		/* an existing tree opens in the editor only for a user who may manage it */
+		if (get_filter_request_var('id') > 0 && !cacti_authorize_resource($_SESSION['sess_user_id'], (int) get_request_var('id'), 'graph_tree')) {
+			raise_message('tree_idor', __('You do not have permission to modify this tree.'), MESSAGE_LEVEL_ERROR);
+			header('Location: tree.php');
+			exit;
+		}
+
 		top_header();
 		tree_edit();
 		bottom_footer();
