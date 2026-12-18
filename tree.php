@@ -766,12 +766,18 @@ function form_actions() {
 		 * every action branch below runs only on rows owned by the caller or
 		 * accessible to a system admin (realm 1). */
 		if (is_array($selected_items)) {
+			$requested = cacti_sizeof($selected_items);
+
 			$selected_items = array_values(array_filter(
 				$selected_items,
 				function ($tid) {
 					return cacti_authorize_resource($_SESSION['sess_user_id'], (int) $tid, 'graph_tree');
 				}
 			));
+
+			if (cacti_sizeof($selected_items) < $requested) {
+				raise_message('tree_idor', __('You do not have permission to modify this tree.'), MESSAGE_LEVEL_ERROR);
+			}
 
 			if (cacti_sizeof($selected_items) === 0) {
 				$selected_items = false;
@@ -838,7 +844,7 @@ function form_actions() {
 	}
 
 	/* setup some variables */
-	$tree_list = ''; $i = 0;
+	$tree_list = ''; $i = 0; $denied = false;
 
 	/* loop through each of the selected items */
 	foreach ($_POST as $var => $val) {
@@ -847,11 +853,22 @@ function form_actions() {
 			input_validate_input_number($matches[1]);
 			/* ==================================================== */
 
+			/* list only the trees the action will change */
+			if (!cacti_authorize_resource($_SESSION['sess_user_id'], (int) $matches[1], 'graph_tree')) {
+				$denied = true;
+
+				continue;
+			}
+
 			$tree_list .= '<li>' . html_escape(db_fetch_cell_prepared('SELECT name FROM graph_tree WHERE id = ?', array($matches[1]))) . '</li>';
 			$tree_array[$i] = $matches[1];
 
 			$i++;
 		}
+	}
+
+	if ($denied) {
+		raise_message('tree_idor', __('You do not have permission to modify this tree.'), MESSAGE_LEVEL_ERROR);
 	}
 
 	top_header();
@@ -899,7 +916,10 @@ function form_actions() {
 			$save_html = "<input type='button' class='ui-button ui-corner-all ui-widget cactiReturnTo' value='" . __esc('Cancel') . "'>&nbsp;<input type='submit' class='ui-button ui-corner-all ui-widget' value='" . __esc('Continue') . "' title='" . __n('Un-lock Tree', 'Un-lock Trees', cacti_sizeof($tree_array)) . "'>";
 		}
 	} else {
-		raise_message(40);
+		if (!$denied) {
+			raise_message(40);
+		}
+
 		header('Location: tree.php?header=false');
 		exit;
 	}
