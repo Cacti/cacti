@@ -37,3 +37,10 @@ test('the SNMP item form loads an existing item', function () use ($probe): void
 		->and($result['header'])->toBe('SNMP Options [edit: Lab]')
 		->and($result['injected']['bulk_walk_size'])->toBe(40);
 });
+
+test('the SNMP item form draws nothing for an SNMP option that does not exist', function (string $mode) use ($probe): void {
+	$result = cacti_test_isolated_probe($probe, [$mode]);
+	expect($result['hidden'])->toBe([])
+		->and($result['header'])->toBe('')
+		->and($result['injected'])->toBeNull();
+})->with(['edit-missing', 'edit-noid']);

@@ -545,6 +545,11 @@ function automation_snmp_item_edit() {
 		FROM automation_snmp
 		WHERE id = ?', array(get_request_var('id')));
 
+	/* an item belongs to an existing SNMP option set */
+	if (!cacti_sizeof($snmp_option)) {
+		return;
+	}
+
 	# if an existing item was requested, fetch data for it, a new item has no id or id 0
 	if (!isempty_request_var('item_id')) {
 		$automation_snmp_item = db_fetch_row_prepared('SELECT *
