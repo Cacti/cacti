@@ -12,10 +12,9 @@ Cacti CHANGELOG
 -issue#8800: Draw NetScaler server TCP Opening connections from the current gauge, and print the raw client connection total in the Min and Avg legend
 -issue#8801: Accept MikroTik queue traffic above 8 Gbit/s by removing the 1 Gbyte/s maximum from the queue traffic data sources
 -issue#8803: Draw the Advanced Ping 16 - 50 % loss band only for samples in that range
--issue#9959: Save a report item with an empty tree branch that the form offers
 -issue#9974: Keep command line values that contain an equals sign whole in the poller scripts
 -issue#9991: Close discarded RRDtool commands, make RRA delete and clone work, and stop queueing RRDfile repairs RRDtool cannot apply to COMPUTE Data Sources
--issue#9992: Run RRDcheck under ONLY_FULL_GROUP_BY, skip RRDcheck profiles with no steps, queue only Delete and Archive in RRDcleaner and require a POST to rescan, and show the error image for an unexpected graph JSON answer
+-issue#9992: Run RRDcheck under ONLY_FULL_GROUP_BY, skip a file whose RRDcheck profile has no steps, queue only Delete and Archive in RRDcleaner and require a POST to rescan, and show the error image for an unexpected graph JSON answer
 -issue#9993: Check tree permissions for the requested user, log sign-in results correctly, return empty lists from authentication helpers, and offer the Local realm when no domain is enabled
 -issue#10001: Stop graph creation when a row cannot be saved, reuse a data source only when it has every suggested value, and list the right templates and data sources in the template filters
 -issue#10002: Stop a template import when a row of an object is not saved, report a Data Source Profile that is not saved, and show a color template item only under its own template
