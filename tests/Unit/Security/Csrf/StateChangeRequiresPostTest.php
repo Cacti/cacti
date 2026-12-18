@@ -286,7 +286,7 @@ test('the new graphs, color template, automation, troubleshooter and settings pa
 	expect($graphs_new)->toContain("loadPageUsingPostUrl('graphs_new.php?action=query_reload&header=false&id='+\$(this).attr('data-id')+'&host_id='+\$('#host_id').val());")
 		->toContain("'&graph_type=' + \$('#graph_type').val();\n\n\t\t\$.post(strURL, {__csrf_magic: csrfMagicToken})")
 		->toContain("\$.post('graphs_new.php?action=ajax_save&query=")
-		->toContain("+\$(\\\".dqselect\\\").val(), {__csrf_magic: csrfMagicToken})");
+		->toContain("+ '&item=' + \$('#sgg_' + query).val(), {__csrf_magic: csrfMagicToken})");
 
 	expect(file_get_contents($root . '/color_templates.php'))->toContain("loadPageUsingPostUrl('color_templates_items.php?action=ajax_dnd&id=");
 	expect(file_get_contents($root . '/automation_snmp.php'))->toContain("loadPageUsingPostUrl('automation_snmp.php?action=ajax_dnd&id=");
