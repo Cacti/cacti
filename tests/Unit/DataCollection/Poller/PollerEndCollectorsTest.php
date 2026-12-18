@@ -69,3 +69,9 @@ test('a pid that no longer names the data collector its row was written for is n
 		->and($skipped('polite'))->toBe(array())
 		->and(array_values(array_filter($out['log'], fn ($line) => str_contains($line, "Termination poller process with pid '" . $out['pids']['stranger'] . "'"))))->toBe(array());
 });
+
+test('a data collector that has already ended is neither signalled nor reported', function () {
+	$out = run('max-runtime');
+
+	expect(array_values(array_filter($out['log'], fn ($line) => str_contains($line, "pid '" . $out['pids']['ended'] . "'"))))->toBe(array());
+});

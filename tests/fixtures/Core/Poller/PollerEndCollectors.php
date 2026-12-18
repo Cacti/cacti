@@ -4,7 +4,8 @@
 /* Runs the unchanged maximum runtime branch of the poller.php main loop, or its signal handler,
  * against live stand-ins for the processes listed as unfinished in poller_time: two data
  * collectors started as cmd.php, one of them ignoring SIGTERM, a process that is not a data
- * collector, and a data collector started after its row was written, as a reused pid is. Prints
+ * collector, a data collector started after its row was written, as a reused pid is, and one
+ * that has already ended but is not yet reaped. Prints
  * which stand-ins are still alive, and how long the run took, as JSON when the process ends.
  *
  * Usage: php PollerEndCollectors.php max-runtime|signal */
@@ -74,10 +75,14 @@ $GLOBALS['sleepers'] = array(
 	'stubborn' => sleeper('pcntl_signal(SIGTERM, SIG_IGN);'),
 	'stranger' => sleeper('', false),
 	'reused'   => sleeper(''),
+	'ended'    => sleeper('fwrite(STDOUT, "ready\n"); exit;'),
 );
 
+/* the ended stand-in is left unreaped, as a data collector its killed poller started is */
+running($GLOBALS['sleepers']['ended'][1]);
+
 /* seconds since each row was written; the reused pid's row is older than its process */
-$GLOBALS['row_ages'] = array('polite' => 1, 'stubborn' => 1, 'stranger' => 1, 'reused' => 120);
+$GLOBALS['row_ages'] = array('polite' => 1, 'stubborn' => 1, 'stranger' => 1, 'reused' => 120, 'ended' => 1);
 
 $GLOBALS['log']    = array();
 $GLOBALS['writes'] = array();

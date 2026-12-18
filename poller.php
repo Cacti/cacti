@@ -1326,7 +1326,8 @@ function poller_end_collectors($poller_id, $grace = 1, $pids = array()) {
 		$pid        = (int) $row['pid'];
 		$logged_pid = cacti_process_pid_for_log($row['pid']);
 
-		if (isset($pids[$pid]) || !cacti_process_signalable($pid, false)) {
+		/* one that has ended, or that this account may not signal, is left alone */
+		if (isset($pids[$pid]) || !cacti_process_signalable($pid, false) || !cacti_sizeof(poller_processes_running(array($pid)))) {
 			continue;
 		}
 
