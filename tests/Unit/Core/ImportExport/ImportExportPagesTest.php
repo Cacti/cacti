@@ -23,6 +23,7 @@ test('import and export page scenario passes', function (string $mode): void {
 	'data source profile import result lines' => ['profile-messages'],
 	'package key details before verification' => ['public-key-details'],
 	'template import result message'          => ['template-import-result'],
+	'template preview'                        => ['template-import-preview'],
 	'template preview dependencies'           => ['template-dependencies'],
 	'import column headings'                  => ['import-column-headers'],
 	'unreadable uploaded package preview'     => ['package-preview-failure'],
@@ -83,6 +84,7 @@ test('command line import arguments are handled', function (string $mode): void 
 	'package information'        => ['package-info'],
 	'template import result'     => ['template-import-result'],
 	'template import failure'    => ['template-import-failure'],
+	'template import library'    => ['template-import-library'],
 ]);
 
 test('the import and export libraries keep their results and encode what they report', function (): void {
