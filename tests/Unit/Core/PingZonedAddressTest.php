@@ -162,3 +162,10 @@ test('a Device whose hostname names its transport answers a UDP and a TCP ping',
 		expect($ping)->toBe(['up' => true, 'log' => []], $case);
 	}
 });
+
+test('the SNMP check after a ping keeps the transport and port of the Device hostname', function () {
+	expect(ping_transport_probe()['snmp'])->toBe([
+		'snmp or tcp ping'  => ['hostnames' => ['TCP:127.0.0.1:1161'], 'kept' => 'TCP:127.0.0.1:1161'],
+		'snmp and udp ping' => ['hostnames' => ['TCP:127.0.0.1:1161'], 'kept' => 'TCP:127.0.0.1:1161'],
+	]);
+});

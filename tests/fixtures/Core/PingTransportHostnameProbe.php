@@ -26,6 +26,8 @@ require dirname(__DIR__, 2) . '/Helpers/RequestCoverage.php';
 require dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 
 foreach (array('PING_ICMP' => 1, 'PING_UDP' => 2, 'PING_TCP' => 3, 'PING_TCP_CLOSED' => 5,
+	'AVAIL_SNMP_AND_PING' => 1, 'AVAIL_SNMP' => 2, 'AVAIL_PING' => 3, 'AVAIL_SNMP_OR_PING' => 4, 'AVAIL_NONE' => 0,
+	'AVAIL_SNMP_GET_SYSDESC' => 5, 'AVAIL_SNMP_GET_NEXT' => 6,
 	'ECONNRESET' => 104, 'ECONNREFUSED' => 111, 'EHOSTUNREACH' => 113) as $ping_constant => $ping_value) {
 	define($ping_constant, $ping_value);
 }
@@ -88,5 +90,34 @@ foreach (array(
 }
 
 socket_close($listener);
+
+/* a failed ping, or an AND check, goes on to SNMP with the hostname as configured */
+class PingSnmpRecorder extends Net_Ping {
+	public $snmp_hostnames = array();
+
+	public function ping_snmp() {
+		$this->snmp_hostnames[] = $this->host['hostname'];
+
+		return false;
+	}
+}
+
+$closed = socket_create(AF_INET, SOCK_STREAM, SOL_TCP);
+socket_bind($closed, '127.0.0.1', 0);
+socket_getsockname($closed, $bound, $closed_port);
+socket_close($closed);
+
+foreach (array(
+	'snmp or tcp ping' => array(AVAIL_SNMP_OR_PING, PING_TCP, $closed_port),
+	'snmp and udp ping' => array(AVAIL_SNMP_AND_PING, PING_UDP, $udp_port),
+) as $case => [$avail, $type, $port]) {
+	$check       = new PingSnmpRecorder();
+	$check->host = array('hostname' => 'TCP:127.0.0.1:1161', 'snmp_community' => 'public', 'snmp_version' => 2);
+	$check->port = $port;
+
+	$check->ping($avail, $type, 500, 1);
+
+	$result['snmp'][$case] = array('hostnames' => $check->snmp_hostnames, 'kept' => $check->host['hostname']);
+}
 
 print json_encode($result, JSON_THROW_ON_ERROR);

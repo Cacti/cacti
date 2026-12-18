@@ -798,6 +798,9 @@ class Net_Ping
 		if (($avail_method == AVAIL_SNMP_AND_PING) ||
 			($avail_method == AVAIL_SNMP_OR_PING) ||
 			($avail_method == AVAIL_PING)) {
+			/* the network pings take the transport and port off the hostname, which SNMP needs */
+			$hostname = $this->host['hostname'] ?? '';
+
 			if ($ping_type == PING_ICMP) {
 				$ping_result = $this->ping_icmp();
 			} elseif ($ping_type == PING_UDP) {
@@ -805,6 +808,8 @@ class Net_Ping
 			} elseif ($ping_type == PING_TCP || $ping_type == PING_TCP_CLOSED) {
 				$ping_result = $this->ping_tcp();
 			}
+
+			$this->host['hostname'] = $hostname;
 		}
 
 		/* snmp test */
