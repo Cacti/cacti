@@ -8,10 +8,10 @@
 			<file>HandOff/BoostDataHandOffTest.php</file>
 		</testsuite>
 		<testsuite name="Collection regressions">
-			<file>integration/UserSettingsTypedValidationIntegrationTest.php</file>
+			<file>Integration/UserSettingsTypedValidationIntegrationTest.php</file>
 		</testsuite>
 		<testsuite name="Import and export hardening E2E">
-			<file>integration/ImportExportHardeningE2eTest.php</file>
+			<file>Integration/ImportExportHardeningE2eTest.php</file>
 		</testsuite>
 	</testsuites>
 </phpunit>

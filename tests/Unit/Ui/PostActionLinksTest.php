@@ -59,7 +59,7 @@ test('plugin enable, disable and install links keep a full page navigation', fun
 
 	preg_match_all('/<a [^>]*cactiPostAction[^>]*>/', $html, $matches);
 
-	expect(count($matches[0]))->toBe(4);
+	expect($matches[0])->toHaveCount(4);
 
 	foreach ($matches[0] as $anchor) {
 		expect($anchor)->toContain("data-full-page='true'");

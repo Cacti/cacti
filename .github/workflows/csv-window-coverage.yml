@@ -9,7 +9,7 @@ on:
       - 'lib/rrd.php'
       - 'lib/graph_variables.php'
       - 'tests/phpunit-csv.xml'
-      - 'tests/integration/CsvWindowRrdIntegrationTest.php'
+      - 'tests/Integration/CsvWindowRrdIntegrationTest.php'
       - 'tests/composer.json'
       - 'tests/composer.lock'
   pull_request:
@@ -20,7 +20,7 @@ on:
       - 'lib/rrd.php'
       - 'lib/graph_variables.php'
       - 'tests/phpunit-csv.xml'
-      - 'tests/integration/CsvWindowRrdIntegrationTest.php'
+      - 'tests/Integration/CsvWindowRrdIntegrationTest.php'
       - 'tests/composer.json'
       - 'tests/composer.lock'
   workflow_dispatch:
@@ -71,4 +71,4 @@ jobs:
           RRDTOOL_TEST_BINARY: /usr/bin/rrdtool
         run: |
           set -euo pipefail
-          vendor/bin/pest --configuration=phpunit-csv.xml integration/CsvWindowRrdIntegrationTest.php
+          vendor/bin/pest --configuration=phpunit-csv.xml Integration/CsvWindowRrdIntegrationTest.php

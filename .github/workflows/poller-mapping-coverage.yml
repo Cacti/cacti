@@ -50,15 +50,15 @@ on:
       - 'tests/fixtures/Core/LmSensorsFailedReading.php'
       - 'tests/Unit/Database/DbConnectCharsetTest.php'
       - 'tests/Helpers/IsolatedProbe.php'
-      - 'tests/Unit/PollerMappingCacheTest.php'
+      - 'tests/Unit/DataCollection/Poller/PollerMappingCacheTest.php'
       - 'tests/fixtures/PollerMappingCache.php'
       - 'tests/Unit/Core/LoginRealmBindingTest.php'
       - 'tests/Helpers/SourceSlice.php'
       - 'tests/Helpers/RequestCoverage.php'
       - 'tests/Helpers/DataQueryHarness.php'
       - 'tests/Unit/DataCollection/DataQuery/**'
-      - 'tests/integration/DataQueryReindexTest.php'
-      - 'tests/integration/DataQueryScriptInputTest.php'
+      - 'tests/Integration/DataQueryReindexTest.php'
+      - 'tests/Integration/DataQueryScriptInputTest.php'
       - 'tests/tools/check_changed_php_coverage.py'
       - 'tests/tools/test_check_changed_php_coverage.py'
       - 'tests/phpunit-poller-mapping.xml'
@@ -157,8 +157,8 @@ jobs:
           set -euo pipefail
           mkdir -p "$CACTI_PR_RAW_COVERAGE"
           php -d auto_prepend_file="$GITHUB_WORKSPACE/tests/Helpers/RequestCoverage.php" vendor/bin/pest \
-            integration/DataQueryReindexTest.php \
-            integration/DataQueryScriptInputTest.php \
+            Integration/DataQueryReindexTest.php \
+            Integration/DataQueryScriptInputTest.php \
             Unit/DataCollection/DataQuery/DataQueryIndexLookupTest.php \
             Unit/DataCollection/DataQuery/DataQueryIndexTypeListTest.php \
             Unit/DataCollection/DataQuery/DataQueryDuplicateTest.php
@@ -224,7 +224,7 @@ jobs:
           changed_files=$(git diff --name-only "$BASE_COMMIT"...HEAD)
           if grep -Eq '^(lib/installer\.php|install/|cli/(install_cacti|upgrade_database)\.php|tests/fixtures/Installer/)' <<< "$changed_files"; then
             (cd tests && php -d auto_prepend_file="$GITHUB_WORKSPACE/tests/Helpers/RequestCoverage.php" vendor/bin/pest --configuration=phpunit.xml Unit/Installer)
-            (cd tests && php -d auto_prepend_file="$GITHUB_WORKSPACE/tests/Helpers/RequestCoverage.php" vendor/bin/pest --configuration=phpunit.xml integration/InstallerRuntimeTablesMariaDbTest.php)
+            (cd tests && php -d auto_prepend_file="$GITHUB_WORKSPACE/tests/Helpers/RequestCoverage.php" vendor/bin/pest --configuration=phpunit.xml Integration/InstallerRuntimeTablesMariaDbTest.php)
             bash tests/e2e/installer-coverage.sh
           fi
       - name: Exercise Admin Notifications when its code changes

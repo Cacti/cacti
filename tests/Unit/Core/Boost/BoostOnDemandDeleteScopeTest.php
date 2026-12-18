@@ -18,7 +18,7 @@
  * older samples between the read and the delete. Only the rows that were read
  * may be deleted. The real SQL runs against SQLite with the two MySQL time
  * functions it uses registered as the identity on Unix timestamps, so time
- * zones are covered by integration/BoostOnDemandDeleteDstMariaDbTest.php.
+ * zones are covered by Integration/BoostOnDemandDeleteDstMariaDbTest.php.
  */
 
 namespace BoostOnDemandDeleteScopeFixture;

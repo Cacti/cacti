@@ -11,7 +11,7 @@
  * db_insert_batch() (issue#9106) against an in-memory SQLite connection that
  * records each statement it prepares.  The ON DUPLICATE KEY UPDATE and
  * affected-row semantics of MySQL are checked against a real MariaDB in
- * tests/integration/DbPluginHelpersMariaDbTest.php.
+ * tests/Integration/DbPluginHelpersMariaDbTest.php.
  */
 
 require_once dirname(__DIR__, 3) . '/lib/database.php';
@@ -26,7 +26,7 @@ class DbInsertBatchRecordingPDO extends PDO {
 
 	// SQLite has no ON DUPLICATE KEY UPDATE; the statement is recorded as
 	// written and run as a plain INSERT.  MariaDB semantics are covered by
-	// tests/integration/DbPluginHelpersMariaDbTest.php.
+	// tests/Integration/DbPluginHelpersMariaDbTest.php.
 	public function prepare(string $query, array $options = []): PDOStatement|false {
 		if (preg_match('/^(INSERT|REPLACE)\b/i', $query)) {
 			$this->statements[] = $query;

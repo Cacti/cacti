@@ -73,7 +73,7 @@ test('the response file acknowledges each command and is removed on close', func
 	$options = stream_context_get_options($pipe);
 	$file    = $options['cacti']['rrd_output_file'];
 
-	expect(is_file($file))->toBeTrue();
+	expect($file)->toBeFile();
 
 	foreach(array('first', 'second') as $command) {
 		fwrite($pipe, $command . "\n");

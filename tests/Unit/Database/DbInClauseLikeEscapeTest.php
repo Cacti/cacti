@@ -10,7 +10,7 @@
 /*
  * db_in_clause() and db_like_escape() came from develop (issue#9106) so
  * plugins can call them on both branches.  The cases match the develop tests;
- * tests/integration/DbPluginHelpersMariaDbTest.php checks the LIKE escaping
+ * tests/Integration/DbPluginHelpersMariaDbTest.php checks the LIKE escaping
  * against MariaDB.
  */
 

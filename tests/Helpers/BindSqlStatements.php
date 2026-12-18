@@ -14,7 +14,7 @@ namespace CactiBindSqlValuesUnit;
  * stubs, without a database. Each statement is cut out of its real source file
  * and run unchanged at its own path and line numbers, so coverage is credited
  * to the production file and the page or CLI script does not have to run.
- * tests/integration/BindSqlValuesMariaDbTest.php runs the library statements
+ * tests/Integration/BindSqlValuesMariaDbTest.php runs the library statements
  * against MariaDB.
  */
 

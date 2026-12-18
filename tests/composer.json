@@ -14,6 +14,15 @@
     },
     "minimum-stability": "stable",
     "require": {
-        "pestphp/pest": "^3"
+        "pestphp/pest": "^3.8.7"
+    },
+    "scripts": {
+        "test": "php tools/run_pest_parallel.php --suite=Unit",
+        "test:unit": "php tools/run_pest_parallel.php --suite=Unit",
+        "test:unit:shared": "pest --configuration=phpunit.xml --testsuite=Unit --parallel",
+        "test:handoff": "pest --configuration=phpunit.xml --testsuite=HandOff --parallel",
+        "test:mutation": "pest --configuration=phpunit.xml --testsuite=Mutation --parallel",
+        "test:coverage": "pest --configuration=phpunit.xml --testsuite=Coverage",
+        "test:sequential": "pest --configuration=phpunit.xml --testsuite=Unit"
     }
 }
