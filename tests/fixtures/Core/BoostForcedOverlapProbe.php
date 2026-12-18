@@ -15,11 +15,12 @@
 /*
  * Runs the unchanged boost_time_to_run() of poller_boost.php with an archive
  * table present, while another Boost run holds the archive lock or not, or the
- * unchanged process registration of the Boost master while another run holds
- * it, and prints what the run logged and decided.
+ * unchanged process registration of the Boost master when it fails, and prints
+ * what the run logged and decided. A schedule case may set forcerun, the live
+ * rows, due_failures, and the IS_USED_LOCK() holder (null: free, false: failed).
  *
  *   php BoostForcedOverlapProbe.php '{"case":"schedule","lock_held":true}'
- *   php BoostForcedOverlapProbe.php '{"case":"register"}'
+ *   php BoostForcedOverlapProbe.php '{"case":"register","forcerun":true}'
  */
 
 namespace CactiBoostForcedOverlapProbe;
@@ -32,6 +33,7 @@ if (PHP_SAPI !== 'cli') {
 require dirname(__DIR__, 2) . '/Helpers/RequestCoverage.php';
 require dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 
+const POLLER_VERBOSITY_NONE   = 1;
 const POLLER_VERBOSITY_LOW    = 2;
 const POLLER_VERBOSITY_MEDIUM = 3;
 
@@ -53,14 +55,15 @@ function cacti_sizeof($value) {
 }
 
 function read_config_option($name) {
-	return array('boost_rrd_update_interval' => 60, 'boost_rrd_update_max_records' => 1000, 'boost_rrd_update_max_runtime' => 1200)[$name] ?? '';
+	return array('boost_rrd_update_enable' => 'on', 'boost_rrd_update_system_enable' => 'on', 'boost_rrd_update_interval' => 60,
+		'boost_rrd_update_max_records' => 1000, 'boost_rrd_update_max_runtime' => 1200)[$name] ?? '';
 }
 
 function set_config_option($name, $value) {
 }
 
 function boost_get_total_rows($stop_after = 0) {
-	return 0;
+	return $GLOBALS['scenario']['rows'] ?? 0;
 }
 
 function boost_get_arch_table_names() {
@@ -68,7 +71,16 @@ function boost_get_arch_table_names() {
 }
 
 function boost_failure_table_exists_uncached() {
-	return false;
+	return $GLOBALS['scenario']['due_failures'] ?? false;
+}
+
+function db_fetch_cell($sql) {
+	return 1;
+}
+
+/* IS_USED_LOCK(): the connection holding the lock, NULL when it is free or false when the query fails */
+function db_fetch_cell_prepared($sql, $params = array()) {
+	return array_key_exists('holder', $GLOBALS['scenario']) ? $GLOBALS['scenario']['holder'] : 12;
 }
 
 function boost_acquire_archive_lifecycle_lock($timeout = 0) {
@@ -94,7 +106,7 @@ register_shutdown_function(function () {
 if ($scenario['case'] == 'schedule') {
 	\cacti_fixture_source_function($root . '/poller_boost.php', 'boost_time_to_run', __NAMESPACE__);
 
-	$GLOBALS['probe']['run_now'] = boost_time_to_run(true, 200000, 199000, 202600);
+	$GLOBALS['probe']['run_now'] = boost_time_to_run($scenario['forcerun'] ?? true, 200000, 199000, 202600);
 } else {
 	\cacti_fixture_source_block($root . '/poller_boost.php', __NAMESPACE__, '/^(\t\tif \(!register_process_start\(\'boost\', \'master\'.*?\n\t\t\})/ms', array('config' => array('poller_id' => 1), 'forcerun' => $scenario['forcerun']));
 }

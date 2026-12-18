@@ -34,11 +34,36 @@ test('an archive no run holds is still recovered', function () {
 		->and($verdict['released'])->toBe(array('boost.archive.lifecycle'));
 });
 
-test('a Boost run refused by the process lock says so', function (bool $forcerun, int $level) {
+test('a scheduled run still honours due retries and the live-row threshold while another run holds the archive', function (array $scenario) {
+	$verdict = boost_forced_overlap($scenario + array('case' => 'schedule', 'lock_held' => true, 'forcerun' => false));
+
+	expect($verdict['debug'])->toContain('Another Boost run holds the archive lock and is processing its archive.')
+		->and($verdict['run_now'])->toBeTrue();
+})->with(array(
+	'due retries'          => array(array('due_failures' => true)),
+	'live rows over limit' => array(array('rows' => 5000)),
+));
+
+test('a scheduled run with nothing else to do waits while another run holds the archive', function () {
+	$verdict = boost_forced_overlap(array('case' => 'schedule', 'lock_held' => true, 'forcerun' => false));
+
+	expect($verdict['debug'])->not->toContain('Retained Boost work found; scheduling bounded automatic recovery.')
+		->and($verdict['run_now'])->toBeFalse();
+});
+
+test('an archive whose lock could not be checked is still recovered', function ($holder) {
+	$verdict = boost_forced_overlap(array('case' => 'schedule', 'lock_held' => true, 'forcerun' => false, 'holder' => $holder));
+
+	expect($verdict['debug'])->toContain('Retained Boost work found; scheduling bounded automatic recovery.')
+		->and($verdict['debug'])->not->toContain('Another Boost run holds the archive lock and is processing its archive.')
+		->and($verdict['run_now'])->toBeTrue();
+})->with(array('failed lock query' => array(false), 'lock released meanwhile' => array(null)));
+
+test('a Boost run that could not register its process says so without naming a cause', function (bool $forcerun, int $level) {
 	$verdict = boost_forced_overlap(array('case' => 'register', 'forcerun' => $forcerun));
 
-	expect($verdict['log'])->toBe(array(array('NOTE: Another Boost run holds the process lock, so this run ends without processing.', $forcerun, $level)));
+	expect($verdict['log'])->toBe(array(array('NOTE: Boost could not register its master process, so this run ends without processing.', $forcerun, $level)));
 })->with(array(
-	'forced'    => array(true, 2),
+	'forced'    => array(true, 1),
 	'scheduled' => array(false, 3),
 ));
