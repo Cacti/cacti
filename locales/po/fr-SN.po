@@ -15545,6 +15545,12 @@ msgid "No templates were selected for import"
 msgstr "Aucun modèle n'a été sélectionné pour l'importation"
 
 #: lib/installer.php
+#, fuzzy, php-format
+#| msgid "ERROR: Unable to query the installed database schema"
+msgid "ERROR: Unable to import the template packages: %s"
+msgstr "ERREUR : Impossible d'interroger le schéma de la base de données installée"
+
+#: lib/installer.php
 msgid "Updating remote configuration file"
 msgstr "Mise à jour du fichier de configuration à distance"
 

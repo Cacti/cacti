@@ -15506,6 +15506,12 @@ msgid "No templates were selected for import"
 msgstr "Enweghị ndebiri ahọpụtara maka mbubata"
 
 #: lib/installer.php
+#, fuzzy, php-format
+#| msgid "ERROR: Unable to query the installed database schema"
+msgid "ERROR: Unable to import the template packages: %s"
+msgstr "NJỌ: Enweghị ike ịjụ ajụjụ gbasara nhazi nchekwa data a wụnyere"
+
+#: lib/installer.php
 msgid "Updating remote configuration file"
 msgstr "Na-emelite faịlụ nhazi dị n'ebe dị anya"
 

@@ -15582,6 +15582,11 @@ msgid "No templates were selected for import"
 msgstr "İçe aktarma için şablon seçilmedi"
 
 #: lib/installer.php
+#, php-format
+msgid "ERROR: Unable to import the template packages: %s"
+msgstr ""
+
+#: lib/installer.php
 msgid "Updating remote configuration file"
 msgstr "Uzak yapılandırma dosyası güncelleniyor"
 
