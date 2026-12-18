@@ -24,5 +24,5 @@ test('the Location filter, the report item Site choices and the console device h
 	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__) . '/fixtures/Core/GraphFilterPermissionsMariaDb.php') . ' 2>&1', $output, $status);
 
 	expect($status)->toBe(0, implode("\n", $output))
-		->and(json_decode(implode("\n", $output), true))->toBe(array('passed' => 19));
+		->and(json_decode(implode("\n", $output), true))->toBe(array('passed' => 19), implode("\n", $output));
 })->skip(!getenv('FILTER_DB_HOST'), 'Set FILTER_DB_HOST to a disposable MariaDB server');
