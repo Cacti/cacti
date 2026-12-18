@@ -1051,10 +1051,19 @@ function __rrd_execute($command_line, $log_to_stdout, $output_flag, $rrdtool_pip
 				/* open a new rrdtool process */
 				$rrdtool_pipe = rrd_init();
 
+				if (!is_resource($rrdtool_pipe)) {
+					cacti_log("FATAL: RRDtool could not be restarted. Giving up on '$command_line'.");
+
+					return false;
+				}
+
 				if ($i > 4) {
 					cacti_log("FATAL: RRDtool Restart Attempts Exceeded. Giving up on '$command_line'.");
 
-					break;
+					/* the process just started is not used, so close it */
+					rrd_close($rrdtool_pipe);
+
+					return false;
 				} else {
 					$i++;
 				}
@@ -1154,6 +1163,18 @@ function __rrd_execute($command_line, $log_to_stdout, $output_flag, $rrdtool_pip
 			break;
 		case RRDTOOL_OUTPUT_NULL:
 		default:
+			/* the output is not wanted, but RRDtool may finish writing it before the process is reaped */
+			if (isset($process)) {
+				while (!feof($fp)) {
+					if (fread($fp, 65536) === false) {
+						break;
+					}
+				}
+
+				fclose($fp);
+				proc_close($process);
+			}
+
 			return;
 			break;
 	}
@@ -4586,7 +4607,8 @@ function rrdtool_function_info($local_data_id) {
 	// Execute rrdtool info command
 	$output = rrdtool_execute_path_command('info', $data_source_path, '', false, RRDTOOL_OUTPUT_STDOUT);
 
-	if ($output == '') {
+	/* an RRDfile that RRDtool cannot read has no information, not an empty set of Data Sources */
+	if ($output == '' || strpos(ltrim($output), 'ERROR:') === 0) {
 		return false;
 	}
 
@@ -4899,7 +4921,7 @@ function rrdtool_cacti_compare($data_source_id, &$info) {
 	/* create an empty diff array to hold the differences */
 	$diff = array();
 
-	if (isset($cacti_info['step']) && $cacti_info['step'] != $info['step']) {
+	if (isset($cacti_info['step']) && isset($info['step']) && $cacti_info['step'] != $info['step']) {
 		$diff['step'] = __("The required RRDfile step size is '%s' but observed step is '%s'", $cacti_info['step'], $info['step']);
 	}
 
@@ -4955,10 +4977,21 @@ function rrdtool_cacti_compare($data_source_id, &$info) {
 					$info['ds'][$data_source_name]['seen'] = true;
 				}
 
+				/* RRDtool keeps no heartbeat, minimum or maximum for a COMPUTE Data Source, and tuning
+				   them or converting to or from COMPUTE leaves an RRDfile it can no longer read */
+				$compute = ($data_source['type'] == 'COMPUTE' || $info['ds'][$data_source_name]['type'] == 'COMPUTE');
+
 				/* check the data source type */
 				if ($data_source['type'] != $info['ds'][$data_source_name]['type']) {
 					$diff['ds'][$data_source_name]['type'] = __("Type for Data Source '%s' should be '%s'", $data_source_name, $data_source['type']);
-					$diff['tune'][] = $info['filename'] . ' ' . '--data-source-type ' . $data_source_name . ':' . $data_source['type'];
+
+					if (!$compute) {
+						$diff['tune'][] = $info['filename'] . ' ' . '--data-source-type ' . $data_source_name . ':' . $data_source['type'];
+					}
+				}
+
+				if ($compute) {
+					continue;
 				}
 
 				/* check the minimal heartbeat */
@@ -5539,8 +5572,6 @@ function rrd_datasource_add($file_array, $ds_array, $debug) {
  * @return mixed True for success (bool) or error message (array).
  */
 function rrd_rra_delete($file_array, $rra_array, $debug) {
-	$rrdtool_pipe = rrd_init();
-
 	/* iterate all given rrd files */
 	foreach ($file_array as $file) {
 		if (!cacti_rrdtool_valid_path($file)) {
@@ -5552,7 +5583,8 @@ function rrd_rra_delete($file_array, $rra_array, $debug) {
 		// create a DOM document from an rrdtool dump
 		$dom = new domDocument;
 
-		$xml = rrdtool_execute_path_command('dump', $file, '', false, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'UTIL');
+		// a one-off command, because a write-only pipe returns no dump
+		$xml = rrdtool_execute_path_command('dump', $file, '', false, RRDTOOL_OUTPUT_STDOUT, false, 'UTIL');
 
 		if (!$xml || !$dom->loadXML($xml)) {
 			$check['err_msg'] = __('Error while parsing the XML of RRDtool dump');
@@ -5568,30 +5600,13 @@ function rrd_rra_delete($file_array, $rra_array, $debug) {
 		if ($debug) {
 			print $dom->saveXML();
 		} else {
-			/* for rrdtool restore, we need a file, so write the XML to disk */
-			$xml_file = $file . '.xml';
-			$rc = $dom->save($xml_file);
-			/* verify, if write was successful */
-			if ($rc === false) {
-				$check['err_msg'] = __('ERROR while writing XML file: %s', $xml_file);
-				return $check;
-			} else {
-				/* are we allowed to write the rrd file? */
-				if (is_writable($file)) {
-					// restore the modified XML to rrd
-					rrdtool_execute_restore_command($xml_file, $file, false, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'UTIL');
-					// scratch that XML file to avoid filling up the disk
-					unlink($xml_file);
-					cacti_log('Deleted RRA(s) from RRDfile: ' . $file, false, 'UTIL');
-				} else {
-					$check['err_msg'] = __('ERROR: RRDfile %s not writeable', $file);
-					return $check;
-				}
+			$restored = rrd_rra_restore($dom, $file, 'Deleted RRA(s) from RRDfile: ');
+
+			if ($restored !== true) {
+				return $restored;
 			}
 		}
 	}
-
-	rrd_close($rrdtool_pipe);
 
 	return true;
 }
@@ -5608,8 +5623,6 @@ function rrd_rra_delete($file_array, $rra_array, $debug) {
  * @return mixed Success (bool) or error message (array).
  */
 function rrd_rra_clone($file_array, $cf, $rra_array, $debug) {
-	$rrdtool_pipe = rrd_init();
-
 	/* iterate all given rrd files */
 	foreach ($file_array as $file) {
 		if (!cacti_rrdtool_valid_path($file)) {
@@ -5621,7 +5634,8 @@ function rrd_rra_clone($file_array, $cf, $rra_array, $debug) {
 		// create a DOM document from an rrdtool dump
 		$dom = new domDocument;
 
-		$xml = rrdtool_execute_path_command('dump', $file, '', false, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'UTIL');
+		// a one-off command, because a write-only pipe returns no dump
+		$xml = rrdtool_execute_path_command('dump', $file, '', false, RRDTOOL_OUTPUT_STDOUT, false, 'UTIL');
 
 		if (!$xml || !$dom->loadXML($xml)) {
 			$check['err_msg'] = __('Error while parsing the XML of RRDtool dump');
@@ -5637,30 +5651,53 @@ function rrd_rra_clone($file_array, $cf, $rra_array, $debug) {
 		if ($debug) {
 			print $dom->saveXML();
 		} else {
-			/* for rrdtool restore, we need a file, so write the XML to disk */
-			$xml_file = $file . '.xml';
-			$rc = $dom->save($xml_file);
-			/* verify, if write was successful */
-			if ($rc === false) {
-				$check['err_msg'] = __('ERROR while writing XML file: %s', $xml_file);
-				return $check;
-			} else {
-				/* are we allowed to write the rrd file? */
-				if (is_writable($file)) {
-					// restore the modified XML to rrd
-					rrdtool_execute_restore_command($xml_file, $file, false, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'UTIL');
-					// scratch that XML file to avoid filling up the disk
-					unlink($xml_file);
-					cacti_log('Cloned RRA(s) in RRDfile: ' . $file, false, 'UTIL');
-				} else {
-					$check['err_msg'] = __('ERROR: RRDfile %s not writeable', $file);
-					return $check;
-				}
+			$restored = rrd_rra_restore($dom, $file, 'Cloned RRA(s) in RRDfile: ');
+
+			if ($restored !== true) {
+				return $restored;
 			}
 		}
 	}
 
-	rrd_close($rrdtool_pipe);
+	return true;
+}
+
+/**
+ * Writes an edited RRD XML document to a file next to the RRDfile, restores the RRDfile from it with a
+ * one-off RRDtool command, which waits however long the restore takes, and removes the XML file. Used as
+ * part of Cacti's lib functionality.
+ *
+ * @param object $dom The DOM document, where the RRD XML is stored.
+ * @param string $file The RRDfile to replace.
+ * @param string $message The log message, followed by the RRDfile, for a successful restore.
+ *
+ * @return mixed True for success (bool) or error message (array).
+ */
+function rrd_rra_restore($dom, $file, $message) {
+	/* for rrdtool restore, we need a file, so write the XML to disk */
+	$xml_file = $file . '.xml';
+
+	if ($dom->save($xml_file) === false) {
+		return array('err_msg' => __('ERROR while writing XML file: %s', $xml_file));
+	}
+
+	/* are we allowed to write the rrd file? */
+	if (is_writable($file)) {
+		$restored = rrdtool_execute_restore_command($xml_file, $file, false, RRDTOOL_OUTPUT_BOOLEAN, false, 'UTIL');
+	} else {
+		$restored = null;
+	}
+
+	// scratch that XML file to avoid filling up the disk
+	unlink($xml_file);
+
+	if ($restored === null) {
+		return array('err_msg' => __('ERROR: RRDfile %s not writeable', $file));
+	} elseif (!$restored) {
+		return array('err_msg' => __('ERROR: Could not restore RRDfile %s', $file));
+	}
+
+	cacti_log($message . $file, false, 'UTIL');
 
 	return true;
 }
@@ -5784,10 +5821,11 @@ function rrd_append_value($dom) {
  *
  * @param object $dom The DOM document, where the RRD XML is stored.
  * @param array $rra_parm A single rra parameter set, given by the user.
+ * @param bool $debug Whether to print each change.
  *
  * @return object The modified DOM object.
  */
-function rrd_delete_rra($dom, $rra_parm) {
+function rrd_delete_rra($dom, $rra_parm, $debug = false) {
 	/* find all RRA DOMNodes */
 	$rras = $dom->getElementsByTagName('rra');
 
@@ -5805,7 +5843,10 @@ function rrd_delete_rra($dom, $rra_parm) {
 			$pdp_per_row 	== $rra_parm['pdp_per_row'] &&
 			$xff 			== $rra_parm['xff'] &&
 			$rows 			== $rra_parm['rows']) {
-			print (__('RRA (CF=%s, ROWS=%d, PDP_PER_ROW=%d, XFF=%1.2f) removed from RRD file', $cf, $rows, $pdp_per_row, $xff)) . PHP_EOL;
+			if ($debug) {
+				print (__('RRA (CF=%s, ROWS=%d, PDP_PER_ROW=%d, XFF=%1.2f) removed from RRD file', $cf, $rows, $pdp_per_row, $xff)) . PHP_EOL;
+			}
+
 			// we need the parentNode for removal operation
 			$parent = $rra->parentNode;
 			$parent->removeChild($rra);
@@ -5823,10 +5864,11 @@ function rrd_delete_rra($dom, $rra_parm) {
  * @param object $dom The DOM document, where the RRD XML is stored.
  * @param string $cf New consolidation function.
  * @param array $rra_parm A single rra parameter set, given by the user.
+ * @param bool $debug Whether to print each change.
  *
  * @return object The modified DOM object.
  */
-function rrd_copy_rra($dom, $cf, $rra_parm) {
+function rrd_copy_rra($dom, $cf, $rra_parm, $debug = false) {
 	/* find all RRA DOMNodes */
 	$rras = $dom->getElementsByTagName('rra');
 
@@ -5844,7 +5886,10 @@ function rrd_copy_rra($dom, $cf, $rra_parm) {
 			$_pdp_per_row 	== $rra_parm['pdp_per_row'] &&
 			$_xff 			== $rra_parm['xff'] &&
 			$_rows 			== $rra_parm['rows']) {
-			print (__('RRA (CF=%s, ROWS=%d, PDP_PER_ROW=%d, XFF=%1.2f) adding to RRD file', $cf, $_rows, $_pdp_per_row, $_xff)) . PHP_EOL;
+			if ($debug) {
+				print (__('RRA (CF=%s, ROWS=%d, PDP_PER_ROW=%d, XFF=%1.2f) adding to RRD file', $cf, $_rows, $_pdp_per_row, $_xff)) . PHP_EOL;
+			}
+
 			// we need the parentNode for append operation
 			$parent = $rra->parentNode;
 
