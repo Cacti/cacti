@@ -1146,6 +1146,34 @@ function reports_item_object_name($type, $id) {
 }
 
 /**
+ * Lists the sites a report item can filter by: Any, None and the sites holding a device the
+ * current user may view, as the Site filters list them, or every site for a user who may view
+ * every device. A saved site that is not listed is kept as Restricted or Deleted, so editing the
+ * item does not select another site by itself. Used as part of Cacti's lib functionality.
+ *
+ * @param int $site_id The saved site of the report item.
+ *
+ * @return array The site names keyed by site id.
+ */
+function reports_item_sites($site_id = 0) {
+	$sites = array(-1 => __('Any'), 0 => __('None'));
+
+	if (read_config_option('auth_method') != 0 && !get_simple_device_perms($_SESSION['sess_user_id'])) {
+		$sites += array_column(get_allowed_sites(), 'name', 'id');
+	} else {
+		$sites += array_column(db_fetch_assoc('SELECT id, name FROM sites ORDER BY name'), 'name', 'id');
+	}
+
+	if ($site_id > 0 && !isset($sites[$site_id])) {
+		$exists = db_fetch_cell_prepared('SELECT name FROM sites WHERE id = ?', array($site_id));
+
+		$sites[$site_id] = ($exists === false || $exists === null) ? __('Deleted') : __('Restricted');
+	}
+
+	return $sites;
+}
+
+/**
  * Edit a report item. This function handles the editing of a report item, including fetching
  * existing data, initializing form fields, and rendering the form for editing. Used as part of
  * Cacti's lib functionality.
@@ -1331,12 +1359,12 @@ function reports_item_edit() {
 		),
 		'site_id' => array(
 			'friendly_name' => __('Site'),
-			'method' => 'drop_sql',
+			'method' => 'drop_array',
 			'default' => 0,
 			'description' => __('Select a Site to filter for Devices and Graphs.'),
 			'value' => '|arg1:site_id|',
 			'on_change' => 'changeSite()',
-			'sql' => 'SELECT -1 AS id, "' . __('Any') . '" AS name UNION SELECT 0 AS id, "' . __('None') . '" AS name UNION (SELECT id, name FROM sites ORDER BY name)'
+			'array' => reports_item_sites($report_item['site_id'])
 		),
 		'host_template_id' => array(
 			'friendly_name' => __('Device Template'),

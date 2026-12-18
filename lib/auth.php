@@ -3751,6 +3751,62 @@ function get_allowed_sites($sql_where = '', $sql_order = 'name', $sql_limit = ''
 }
 
 /**
+ * Returns the distinct locations of the devices that the user is allowed to access, for the
+ * Location filters. Used as part of Cacti's lib functionality.
+ *
+ * @param string $sql_where A condition on the host table, without the WHERE keyword.
+ * @param int $user_id If checking a user, specify the user_id otherwise for the current user
+ *   leave blank.
+ *
+ * @return array The locations, sorted, without the empty location.
+ */
+function get_allowed_locations($sql_where = '', $user_id = 0) {
+	if (!auth_valid_user($user_id)) {
+		return array();
+	}
+
+	if ($sql_where != '') {
+		$sql_where = "WHERE ($sql_where)";
+	}
+
+	if ($user_id === -1) {
+		$auth_method = 0;
+	} else {
+		$auth_method = read_config_option('auth_method');
+	}
+
+	if ($auth_method > 0 && $user_id === 0) {
+		if (!isset($_SESSION['sess_user_id'])) {
+			return array();
+		}
+
+		$user_id = $_SESSION['sess_user_id'];
+	}
+
+	/* without simple device permissions, only list locations of a permitted device */
+	if ($auth_method != 0 && !get_simple_device_perms($user_id)) {
+		$host_rows = -1;
+		$hosts     = get_allowed_devices('', '', '', $host_rows, $user_id);
+
+		if (!cacti_sizeof($hosts)) {
+			return array();
+		}
+
+		$host_ids   = array_map('intval', array_column($hosts, 'id'));
+		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'id IN (' . implode(', ', $host_ids) . ')';
+	}
+
+	$locations = db_fetch_assoc("SELECT DISTINCT location
+		FROM host
+		$sql_where
+		ORDER BY location ASC");
+
+	return array_values(array_filter(array_column(is_array($locations) ? $locations : array(), 'location'), function ($location) {
+		return $location !== null && $location !== '';
+	}));
+}
+
+/**
  * Returns the list of devices in a site that the user is allowed To access. This function is
  * generally intended for both listbox and table displays as well as other tasks. Used as part of
  * Cacti's lib functionality.

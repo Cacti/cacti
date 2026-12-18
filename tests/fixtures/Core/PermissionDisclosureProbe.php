@@ -26,6 +26,8 @@
  *   host_filter - the autocomplete Device filter
  *   search      - the tree search of graph_view.php
  *   pane_heading - the branches the tree pane names above a device
+ *   location_filter - the Location filter, "where" is its SQL condition
+ *   report_sites - the Site choices of a report item, "site_id" the saved site
  *   no_view     - graph_view.php for a user without any graph view
  *
  *   php PermissionDisclosureProbe.php '{"mode":"...","request":{...}}'
@@ -54,6 +56,8 @@ $GLOBALS['fixture'] = array(
 	'branches' => array(21),
 	'hosts'    => array(1 => 'Local Linux Machine', 2 => 'valma01', 65 => 'ascender'),
 	'sites'    => array(1 => 1, 2 => 1, 65 => 2),
+	'locations' => array(1 => '', 2 => 'Allowed room', 65 => 'Secret room'),
+	'site_names' => array(1 => 'Site', 2 => 'Other site'),
 	'names'    => array(1 => 'Default Tree', 4 => 'r3p_tree', 5 => 'Draft tree'),
 	'items'    => array(
 		3  => array('graph_tree_id' => 1, 'parent' => 0,  'host_id' => 1, 'site_id' => 0, 'title' => ''),
@@ -126,6 +130,12 @@ function get_allowed_devices($sql_where = '', $sql_order = 'description', $sql_l
 	$GLOBALS['probe']['calls']++;
 	$GLOBALS['probe']['device_wheres'][] = $sql_where;
 
+	if ($sql_where == '') {
+		return array_map(function ($id) {
+			return array('id' => $id, 'site_id' => $GLOBALS['fixture']['sites'][$id]);
+		}, $GLOBALS['fixture']['devices']);
+	}
+
 	if (strpos($sql_where, 'LIKE') !== false) {
 		return scenario('site_devices', array());
 	}
@@ -144,7 +154,12 @@ function get_allowed_devices($sql_where = '', $sql_order = 'description', $sql_l
 }
 
 function get_allowed_sites($sql_where = '', $sql_order = 'name', $sql_limit = '', &$total_rows = 0, $user_id = 0, $site_id = 0) {
-	return $site_id == 1 ? array(array('id' => 1, 'name' => 'Site')) : array();
+	/* site 1 holds the allowed device 2 */
+	return $site_id == 1 || $site_id == 0 ? array(array('id' => 1, 'name' => 'Site')) : array();
+}
+
+function auth_valid_user($user_id) {
+	return true;
 }
 
 function get_graph_title($id) {
@@ -248,6 +263,41 @@ function db_fetch_cell_prepared($sql, $params = array()) {
 	}
 
 	return false;
+}
+
+/* answers the device location and site list queries from the fixture */
+function db_fetch_assoc($sql) {
+	$GLOBALS['probe']['calls']++;
+
+	if (strpos($sql, 'FROM sites') !== false) {
+		$rows = array();
+
+		foreach ($GLOBALS['fixture']['site_names'] as $id => $name) {
+			if (!preg_match('/id IN \(([0-9, ]+)\)/', $sql, $in) || in_array($id, array_map('intval', explode(',', $in[1])), true)) {
+				$rows[] = array('id' => $id, 'name' => $name);
+			}
+		}
+
+		return $rows;
+	}
+
+	$locations = array();
+
+	foreach ($GLOBALS['fixture']['locations'] as $id => $location) {
+		if (preg_match('/id IN \(([0-9, ]+)\)/', $sql, $in) && !in_array($id, array_map('intval', explode(',', $in[1])), true)) {
+			continue;
+		}
+
+		if (preg_match("/site_id = '?([0-9]+)/", $sql, $site) && $GLOBALS['fixture']['sites'][$id] != $site[1]) {
+			continue;
+		}
+
+		$locations[$location] = array('location' => $location);
+	}
+
+	ksort($locations);
+
+	return array_values($locations);
 }
 
 function db_fetch_assoc_prepared($sql, $params = array()) {
@@ -361,6 +411,24 @@ switch ($scenario['mode']) {
 		$vars = \cacti_fixture_source_block($root . '/lib/html_tree.php', __NAMESPACE__, '/^(\tif \([^\n]*get_request_var\(\'site_id\'\) > 0 && \$site_name == .*?^\t\}\n)/ms', array('leaf_id' => 21, 'site_name' => '', 'total_rows' => 0));
 
 		$GLOBALS['probe']['result'] = $vars['site_name'];
+
+		break;
+	case 'location_filter':
+		\cacti_fixture_source_function($root . '/lib/functions.php', 'array_rekey', __NAMESPACE__);
+
+		if (strpos(file_get_contents($root . '/lib/auth.php'), 'function get_allowed_locations(') !== false) {
+			\cacti_fixture_source_function($root . '/lib/auth.php', 'get_allowed_locations', __NAMESPACE__);
+		}
+
+		\cacti_fixture_source_function($root . '/lib/html.php', 'html_location_filter', __NAMESPACE__);
+
+		html_location_filter('', '', scenario('where', ''));
+
+		break;
+	case 'report_sites':
+		\cacti_fixture_source_function($root . '/lib/html_reports.php', 'reports_item_sites', __NAMESPACE__);
+
+		$GLOBALS['probe']['result'] = reports_item_sites(scenario('site_id', 0));
 
 		break;
 	case 'no_view':

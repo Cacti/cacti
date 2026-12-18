@@ -1,6 +1,7 @@
 Cacti CHANGELOG
 
 1.2.x
+-issue#XXXX: List only the locations and sites of devices the user may view in the Location filter and report items, and name no hidden device in the Graph, Data Source and Data Debug headers
 -issue#8787: Keep sub-zero readings in the Net-SNMP Device Thermal Sensor data source by setting its minimum to U
 -issue#8789: Plot ArubaOS switch memory in bytes on its base-1024 axis instead of dividing it by 1048576 under a bytes label
 -issue#8790: Draw Aruba Wireless Controller radio utilisation as the percentage the device reports instead of dividing it by 100

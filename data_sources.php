@@ -1652,6 +1652,8 @@ function ds() {
 		$header = __('Data Sources [ All Devices ]');
 	} elseif (get_request_var('host_id') == 0) {
 		$header = __('Data Sources [ Non Device Based ]');
+	} elseif (!is_device_allowed(get_request_var('host_id'))) {
+		$header = __esc('Data Sources [ %s ]', __('Restricted'));
 	} else {
 		$description = db_fetch_cell_prepared('SELECT description FROM host WHERE id = ?', array(get_request_var('host_id')));
 		$header = __esc('Data Sources [ %s ]', $description);
