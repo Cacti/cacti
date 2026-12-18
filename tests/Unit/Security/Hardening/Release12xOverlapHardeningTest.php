@@ -133,3 +133,10 @@ test('graph and data source edit, save, item and change device requests stop at 
 		->and(graph_management_auth_probe('items_form_save', ['save_component_item' => 1, 'local_graph_id' => 1]))->toBe(['returned' => true, 'messages' => [], 'writes' => []])
 		->and(graph_management_auth_probe('item_remove', ['id' => 9, 'local_graph_id' => 1]))->toBe(['returned' => true, 'messages' => [], 'writes' => ['DELETE FROM graph_templates_item WHERE id = ?']]);
 });
+
+test('a bulk graph or data source action says so when it skips an item the user may not use', function () : void {
+	expect(graph_management_auth_probe('graphs_bulk_filter', ['selected_items' => '1,2']))->toBe(['returned' => true, 'messages' => ['permission_denied'], 'writes' => [], 'selected' => [1]])
+		->and(graph_management_auth_probe('graphs_bulk_filter', ['selected_items' => '1']))->toBe(['returned' => true, 'messages' => [], 'writes' => [], 'selected' => [1]])
+		->and(graph_management_auth_probe('ds_bulk_filter', ['selected_items' => '5,6,7']))->toBe(['returned' => true, 'messages' => ['permission_denied'], 'writes' => [], 'selected' => [5, 7]])
+		->and(graph_management_auth_probe('ds_bulk_filter', ['selected_items' => '5,7']))->toBe(['returned' => true, 'messages' => [], 'writes' => [], 'selected' => [5, 7]]);
+});

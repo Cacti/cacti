@@ -78,6 +78,9 @@ function db_execute_prepared($sql, $params = array()) {
 function template_row_belongs_to($table, $id, $object_id, $live) {
 	return true;
 }
+function cacti_sizeof($value) {
+	return is_array($value) ? count($value) : 0;
+}
 
 register_shutdown_function(static function () : void {
 	print json_encode($GLOBALS['out']);
@@ -99,6 +102,8 @@ $blocks = array(
 	'items_case_item_edit'  => array('/graphs_items.php', "/\tcase 'item_edit':\n(\t\tgraph_management_require_allowed\([^\n]*\n)/"),
 	'ds_case_data_edit'     => array('/data_sources.php', "/\tcase 'data_edit':\n(\t\tdata_source_require_authorized\([^\n]*\n)/"),
 	'ds_change_device'      => array('/data_sources.php', "/\n(\t\t\t\tdata_source_require_authorized\(0, [^\n]*\n)/"),
+	'graphs_bulk_filter'    => array('/graphs.php', '/\n(\t\t\t\$allowed_items = array\(\);\n\t\t\tforeach \(\$selected_items as \$local_graph_id\).*?\t\t\t\$selected_items = \$allowed_items;\n)/s'),
+	'ds_bulk_filter'        => array('/data_sources.php', '/\n(\t\t\t\$allowed_items = array\(\);\n\t\t\tforeach \(\$selected_items as \$local_data_id\).*?\t\t\t\$selected_items = \$allowed_items;\n)/s'),
 );
 
 cacti_fixture_source_function($root . '/lib/auth.php', 'graph_management_require_allowed', '');
@@ -166,9 +171,14 @@ switch ($scenario) {
 			throw new RuntimeException('unknown scenario ' . $scenario);
 		}
 
-		$host_id = (int) get_request_var('host_id');
+		$host_id        = (int) get_request_var('host_id');
+		$selected_items = array_map('intval', array_filter(explode(',', get_request_var('selected_items')), 'strlen'));
 
-		cacti_fixture_source_block($root . $blocks[$scenario][0], 'GraphManagementAuthBlock', $blocks[$scenario][1], array('host_id' => $host_id));
+		$vars = cacti_fixture_source_block($root . $blocks[$scenario][0], 'GraphManagementAuthBlock', $blocks[$scenario][1], array('host_id' => $host_id, 'selected_items' => $selected_items));
+
+		if (isset($vars['allowed_items'])) {
+			$GLOBALS['out']['selected'] = $vars['selected_items'];
+		}
 }
 
 $GLOBALS['out']['returned'] = true;

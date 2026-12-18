@@ -854,6 +854,11 @@ function form_actions() {
 					$allowed_items[] = (int) $local_graph_id;
 				}
 			}
+
+			if (cacti_sizeof($allowed_items) < cacti_sizeof($selected_items)) {
+				raise_message('permission_denied');
+			}
+
 			$selected_items = $allowed_items;
 		}
 
