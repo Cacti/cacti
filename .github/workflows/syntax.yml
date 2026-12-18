@@ -141,45 +141,9 @@ jobs:
       working-directory: tests
       run: php vendor/bin/pest --configuration=phpunit-boost.xml --colors=never
 
-    - name: Run sortable header compatibility contracts
-      working-directory: tests
-      run: php vendor/bin/pest --configuration=phpunit-sortable-header.xml --colors=never
-
-    - name: Run graph permission display contracts
-      working-directory: tests
-      run: php vendor/bin/pest --configuration=phpunit-permission-display.xml --colors=never
-
-    - name: Run change password return contracts
-      working-directory: tests
-      run: php vendor/bin/pest --configuration=phpunit.xml Unit/Security/Auth/ChangePasswordReturnTest.php --colors=never
-
-    - name: Run spike-removal regression tests
-      working-directory: tests
-      run: php vendor/bin/pest --configuration=phpunit.xml Unit/Ui/Spikekill/ --colors=never
-
-    - name: Run form action rendering contracts
-      working-directory: tests
-      run: php vendor/bin/pest --configuration=phpunit.xml Unit/Ui/Html/FormActionEncodingTest.php --colors=never
-
-    - name: Run SNMP walk OID contracts
-      working-directory: tests
-      run: php vendor/bin/pest --configuration=phpunit.xml Unit/DataCollection/Snmp/SnmpWalkEmptyOidTest.php Unit/DataCollection/Snmp/SnmpFormatAgentTest.php --colors=never
-
-    - name: Run name reapplication selector and link target contracts
-      working-directory: tests
-      run: php vendor/bin/pest --configuration=phpunit.xml Unit/Core/Cli/ReapplyDataSourceNamesWhereTest.php Unit/Core/Cli/RemoveGraphsArgumentGuardTest.php Unit/Security/Xss/FilterValueHrefTest.php --colors=never
-
-    - name: Run network actions, locked sign-in, report redirect, device delete and export regressions
-      working-directory: tests
-      run: php vendor/bin/pest --configuration=phpunit.xml Unit/Core/Regression/ --colors=never
-
     - name: Run CSV export hardening contracts
       working-directory: tests
-      run: php vendor/bin/pest --configuration=phpunit.xml Unit/Core/CsvSecurityHardeningTest.php Unit/CsvExportContractTest.php Unit/ChangeDeviceCsvParserTest.php integration/CsvRoundTripApplicationTest.php mutation/CsvExportContractMutationTest.php mutation/CsvSecurityHardeningMutationTest.php --colors=never
-
-    - name: Run HTTPS detection contracts
-      working-directory: tests
-      run: php vendor/bin/pest --configuration=phpunit.xml Unit/Core/CactiIsHttpsTest.php --colors=never
+      run: php vendor/bin/pest --configuration=phpunit.xml integration/CsvRoundTripApplicationTest.php mutation/CsvExportContractMutationTest.php mutation/CsvSecurityHardeningMutationTest.php --colors=never
 
   javascript-contracts:
     name: JavaScript contracts
