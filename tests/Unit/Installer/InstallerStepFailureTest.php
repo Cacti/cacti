@@ -35,6 +35,7 @@ test('a failed template import ends a new install at the error step without reco
 	$result = install_failure_probe('install-template');
 
 	expect($result['error'])->toContain('Tampered.xml.gz')
+		->and($result['errors']['Install']['Failure'])->toContain('Tampered.xml.gz')
 		->and($result['step'])->toBe(99)
 		->and($result['stamped'])->toBeFalse()
 		->and($result['server'])->toBeFalse();
@@ -44,6 +45,7 @@ test('a CSRF secret that is not stored stops an upgrade before it changes the da
 	$result = install_failure_probe('install-csrf');
 
 	expect($result['error'])->toBe('Unable to persist the CSRF secret')
+		->and($result['errors'])->toBe(['Install' => ['Failure' => 'Unable to persist the CSRF secret']])
 		->and($result['step'])->toBe(99)
 		->and($result['stamped'])->toBeFalse()
 		->and($result['upgraded'])->toBeFalse()

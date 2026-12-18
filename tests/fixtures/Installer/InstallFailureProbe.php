@@ -149,6 +149,7 @@ switch ($scenario) {
 
 		print json_encode(array(
 			'error'    => $settings['install_error'] ?? null,
+			'errors'   => $installer->getErrors(),
 			'step'     => $installer->getStep(),
 			'imported' => $imported,
 			'stamped'  => in_array('TRUNCATE TABLE version', $executed, true),

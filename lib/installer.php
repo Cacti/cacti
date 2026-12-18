@@ -3784,6 +3784,8 @@ class Installer implements JsonSerializable {
 			$this->setStep(Installer::STEP_COMPLETE);
 		} else {
 			log_install_always('', $failure);
+			/* the CLI prints getErrors() at the error step, so the reason has to be in the list */
+			$this->addError(Installer::STEP_ERROR, 'Install', 'Failure', $failure);
 			$this->setProgress(Installer::PROGRESS_COMPLETE);
 			$this->setStep(Installer::STEP_ERROR);
 		}

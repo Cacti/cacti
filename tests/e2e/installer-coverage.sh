@@ -201,8 +201,9 @@ cp "$package" "$package_backup"
 gzip -dc "$package_backup" | perl -0pe 's/<name>/<name>x/' | gzip > "$package"
 sql 'UPDATE version SET cacti = "1.2.31"; DELETE FROM settings WHERE name LIKE "install%"'
 install_status=0
-install_cacti --template="$(basename "$package"):1" > /dev/null || install_status=$?
+install_cacti --template="$(basename "$package"):1" > "$work/failed-import.out" 2>&1 || install_status=$?
 cp "$package_backup" "$package"
+grep -qF "$(basename "$package")" "$work/failed-import.out" || fail 'the command line did not name the package that failed to import'
 [[ "$install_status" != 0 ]] || fail 'the upgrade passed with a package that failed to import'
 [[ "$(sql 'SELECT cacti FROM version')" == 1.2.31 ]] || fail 'a failed template import stamped the running release'
 [[ "$(sql 'SELECT value FROM settings WHERE name = "install_error"')" == *"$(basename "$package")"* ]] || fail 'the failed package was not recorded'
