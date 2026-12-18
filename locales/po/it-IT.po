@@ -15575,6 +15575,11 @@ msgid "No templates were selected for import"
 msgstr "Nessun modello selezionato per l'importazione"
 
 #: lib/installer.php
+#, php-format
+msgid "ERROR: Unable to import the template packages: %s"
+msgstr ""
+
+#: lib/installer.php
 msgid "Updating remote configuration file"
 msgstr "Aggiornamento del file di configurazione remoto"
 

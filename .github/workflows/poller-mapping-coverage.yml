@@ -7,7 +7,13 @@ on:
       - 'lib/snmp.php'
       - 'tests/Unit/DataCollection/Snmp/SnmpWalkEmptyOidTest.php'
       - 'tests/Unit/DataCollection/Snmp/SnmpFormatAgentTest.php'
+      - 'tests/Unit/DataCollection/Snmp/SnmpUnsupportedVersionTest.php'
+      - 'tests/Unit/DataCollection/Snmp/SnmpPhpWalkErrorsTest.php'
+      - 'tests/Unit/DataCollection/Snmp/SnmpSessionErrorsTest.php'
+      - 'tests/Unit/DataCollection/Snmp/SnmpTransportRoutingTest.php'
       - 'tests/fixtures/Core/SnmpWalkOidGuard.php'
+      - 'tests/fixtures/Core/DataQueryChangedLines.php'
+      - 'tests/fixtures/Core/DataQueryUnreadableXml.php'
       - 'poller_commands.php'
       - 'tests/Unit/DataCollection/Poller/KilledProcessDbConnectionTest.php'
       - 'tests/fixtures/Core/Poller/KilledProcessDbConnection.php'
@@ -44,14 +50,15 @@ on:
       - 'tests/fixtures/Core/LmSensorsFailedReading.php'
       - 'tests/Unit/Database/DbConnectCharsetTest.php'
       - 'tests/Helpers/IsolatedProbe.php'
-      - 'tests/Unit/PollerMappingCacheTest.php'
+      - 'tests/Unit/DataCollection/Poller/PollerMappingCacheTest.php'
       - 'tests/fixtures/PollerMappingCache.php'
       - 'tests/Unit/Core/LoginRealmBindingTest.php'
       - 'tests/Helpers/SourceSlice.php'
       - 'tests/Helpers/RequestCoverage.php'
       - 'tests/Helpers/DataQueryHarness.php'
       - 'tests/Unit/DataCollection/DataQuery/**'
-      - 'tests/integration/DataQueryReindexTest.php'
+      - 'tests/Integration/DataQueryReindexTest.php'
+      - 'tests/Integration/DataQueryScriptInputTest.php'
       - 'tests/tools/check_changed_php_coverage.py'
       - 'tests/tools/test_check_changed_php_coverage.py'
       - 'tests/phpunit-poller-mapping.xml'
@@ -85,7 +92,7 @@ jobs:
         with:
           php-version: '8.3'
           coverage: xdebug
-          extensions: curl, dom, gd, gmp, intl, ldap, mbstring, mysqli, pdo_mysql, xml
+          extensions: curl, dom, gd, gmp, intl, ldap, mbstring, mysqli, pdo_mysql, snmp, xml
           ini-values: memory_limit=2G
           dependency-mode: locked-maintenance-pr-coverage
           cache-dependency-path: tests/composer.lock
@@ -150,8 +157,11 @@ jobs:
           set -euo pipefail
           mkdir -p "$CACTI_PR_RAW_COVERAGE"
           php -d auto_prepend_file="$GITHUB_WORKSPACE/tests/Helpers/RequestCoverage.php" vendor/bin/pest \
-            integration/DataQueryReindexTest.php \
-            Unit/DataCollection/DataQuery/DataQueryIndexLookupTest.php
+            Integration/DataQueryReindexTest.php \
+            Integration/DataQueryScriptInputTest.php \
+            Unit/DataCollection/DataQuery/DataQueryIndexLookupTest.php \
+            Unit/DataCollection/DataQuery/DataQueryIndexTypeListTest.php \
+            Unit/DataCollection/DataQuery/DataQueryDuplicateTest.php
           php -d auto_prepend_file="$GITHUB_WORKSPACE/tests/Helpers/RequestCoverage.php" vendor/bin/pest \
             Unit/Database/DbConnectCharsetTest.php
       - name: Capture native poller mapping coverage
@@ -163,6 +173,8 @@ jobs:
           php tests/fixtures/PollerMappingCache.php
           php tests/fixtures/PollerMappingCache.php retry
           php tests/fixtures/Core/SnmpWalkOidGuard.php
+          php tests/fixtures/Core/DataQueryChangedLines.php
+          php tests/fixtures/Core/DataQueryUnreadableXml.php
           php tests/fixtures/Core/EscapingSinks.php
           php tests/fixtures/Core/RrdInfoHtmlEscape.php
           php tests/fixtures/Core/LmSensorsFailedReading.php
@@ -212,7 +224,7 @@ jobs:
           changed_files=$(git diff --name-only "$BASE_COMMIT"...HEAD)
           if grep -Eq '^(lib/installer\.php|install/|cli/(install_cacti|upgrade_database)\.php|tests/fixtures/Installer/)' <<< "$changed_files"; then
             (cd tests && php -d auto_prepend_file="$GITHUB_WORKSPACE/tests/Helpers/RequestCoverage.php" vendor/bin/pest --configuration=phpunit.xml Unit/Installer)
-            (cd tests && php -d auto_prepend_file="$GITHUB_WORKSPACE/tests/Helpers/RequestCoverage.php" vendor/bin/pest --configuration=phpunit.xml integration/InstallerRuntimeTablesMariaDbTest.php)
+            (cd tests && php -d auto_prepend_file="$GITHUB_WORKSPACE/tests/Helpers/RequestCoverage.php" vendor/bin/pest --configuration=phpunit.xml Integration/InstallerRuntimeTablesMariaDbTest.php)
             bash tests/e2e/installer-coverage.sh
           fi
       - name: Exercise Admin Notifications when its code changes

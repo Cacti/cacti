@@ -44,54 +44,55 @@ function diskfree_interpreter($name) {
 	return null;
 }
 
-$diskfree_scripts = array(
-	'diskfree.pl' => array('perl', __DIR__ . '/../../../scripts/diskfree.pl'),
-	'diskfree.sh' => array('sh',   __DIR__ . '/../../../scripts/diskfree.sh'),
-);
+test('diskfree script reports the root filesystem', function (string $runtime, string $path) {
+	$interpreter = diskfree_interpreter($runtime);
 
-foreach ($diskfree_scripts as $name => $script) {
-	test("$name reports the root filesystem", function () use ($script) {
-		$interpreter = diskfree_interpreter($script[0]);
-
-		if ($interpreter === null) {
-			$this->markTestSkipped($script[0] . ' is not installed');
-		}
-
-		/* diskfree.pl matches its argument against the df line, so it is
-		 * given the device that holds '/', which must itself be a path */
-		$argument = '/';
-
-		if ($script[0] == 'perl') {
-			[, $df] = diskfree_run(array('df', '-k', '-P', '/'));
-			$lines    = explode("\n", trim($df));
-			$argument = strtok((string) end($lines), ' ');
-
-			if (!preg_match('/^\/[\w.\/-]*$/', (string) $argument)) {
-				$this->markTestSkipped("the root filesystem has no device path ('$argument')");
-			}
-		}
-
-		[$status, $output] = diskfree_run(array($interpreter, $script[1], $argument));
-
-		expect($status)->toBe(0);
-		expect($output)->toMatch('/^megabytes:[0-9]+ percent:[0-9]+$/');
-	});
-
-	foreach (array('empty' => '', 'option' => '-a', 'long option' => '--version') as $label => $argument) {
-		test("$name refuses an $label argument", function () use ($script, $argument) {
-			$interpreter = diskfree_interpreter($script[0]);
-
-			if ($interpreter === null) {
-				$this->markTestSkipped($script[0] . ' is not installed');
-			}
-
-			[$status, $output] = diskfree_run(array($interpreter, $script[1], $argument));
-
-			expect($status)->toBe(1);
-			expect($output)->toBe('megabytes:U percent:U');
-		});
+	if ($interpreter === null) {
+		$this->markTestSkipped($runtime . ' is not installed');
 	}
-}
+
+	/* diskfree.pl matches its argument against the df line, so it is
+	 * given the device that holds '/', which must itself be a path */
+	$argument = '/';
+
+	if ($runtime == 'perl') {
+		[, $df] = diskfree_run(['df', '-k', '-P', '/']);
+		$lines    = explode("\n", trim($df));
+		$argument = strtok((string) end($lines), ' ');
+
+		if (!preg_match('/^\/[\w.\/-]*$/', (string) $argument)) {
+			$this->markTestSkipped("the root filesystem has no device path ('$argument')");
+		}
+	}
+
+	[$status, $output] = diskfree_run([$interpreter, $path, $argument]);
+
+	expect($status)->toBe(0)
+		->and($output)->toMatch('/^megabytes:[0-9]+ percent:[0-9]+$/');
+})->with([
+	'diskfree.pl' => ['perl', __DIR__ . '/../../../scripts/diskfree.pl'],
+	'diskfree.sh' => ['sh',   __DIR__ . '/../../../scripts/diskfree.sh'],
+]);
+
+test('diskfree script refuses an invalid argument', function (string $runtime, string $path, string $argument) {
+	$interpreter = diskfree_interpreter($runtime);
+
+	if ($interpreter === null) {
+		$this->markTestSkipped($runtime . ' is not installed');
+	}
+
+	[$status, $output] = diskfree_run([$interpreter, $path, $argument]);
+
+	expect($status)->toBe(1)
+		->and($output)->toBe('megabytes:U percent:U');
+})->with([
+	'diskfree.pl' => ['perl', __DIR__ . '/../../../scripts/diskfree.pl'],
+	'diskfree.sh' => ['sh',   __DIR__ . '/../../../scripts/diskfree.sh'],
+])->with([
+	'empty'       => '',
+	'option'      => '-a',
+	'long option' => '--version',
+]);
 
 test('diskfree.pl refuses a path with characters outside the device name set', function () {
 	$perl = diskfree_interpreter('perl');

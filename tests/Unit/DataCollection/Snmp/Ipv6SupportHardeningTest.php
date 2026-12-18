@@ -18,7 +18,7 @@ class CactiSnmpNativeSession {
 	}
 }
 
-foreach (array('cacti_snmp_session', 'snmp_format_target', 'snmp_format_target_arg') as $function) {
+foreach (array('cacti_snmp_session', 'snmp_hostname_has_transport', 'snmp_format_target', 'snmp_format_target_arg') as $function) {
 	\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/snmp.php', $function, __NAMESPACE__);
 }
 

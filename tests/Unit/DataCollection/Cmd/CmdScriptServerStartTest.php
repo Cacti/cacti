@@ -105,7 +105,7 @@ test('a script server that cannot be started is logged and its items are answere
 	/* the shutdown block then has no script server to stop */
 	$stopped = cmd_ss_stop($state);
 
-	expect(array_key_exists('return_value', $stopped))->toBeFalse();
+	expect($stopped)->not->toHaveKey('return_value');
 });
 
 test('a script server that reports its start is used for script server items', function ($command) {
@@ -164,5 +164,5 @@ test('a script server that exits without reporting its start is closed and its i
 	/* the shutdown block then has no script server to stop */
 	$stopped = cmd_ss_stop($state);
 
-	expect(array_key_exists('return_value', $stopped))->toBeFalse();
+	expect($stopped)->not->toHaveKey('return_value');
 });

@@ -24,12 +24,12 @@ on:
       - 'tests/Coverage/CdefCoverageTest.php'
       - 'tests/Helpers/CdefCoverageBootstrap.php'
       - 'tests/Helpers/CdefDatabaseProbe.php'
-      - 'tests/integration/CdefDatabaseIntegrationTest.php'
-      - 'tests/integration/CdefConsumerIntegrationTest.php'
-      - 'tests/integration/AggregateCreationIntegrationTest.php'
+      - 'tests/Integration/CdefDatabaseIntegrationTest.php'
+      - 'tests/Integration/CdefConsumerIntegrationTest.php'
+      - 'tests/Integration/AggregateCreationIntegrationTest.php'
       - 'tests/fixtures/aggregate_creation_*.php'
-      - 'tests/integration/CdefRepairContractTest.php'
-      - 'tests/integration/AggregateTotallingGuardContractTest.php'
+      - 'tests/Integration/CdefRepairContractTest.php'
+      - 'tests/Integration/AggregateTotallingGuardContractTest.php'
   pull_request:
     branches: [1.2.x]
     paths:
@@ -53,12 +53,12 @@ on:
       - 'tests/Coverage/CdefCoverageTest.php'
       - 'tests/Helpers/CdefCoverageBootstrap.php'
       - 'tests/Helpers/CdefDatabaseProbe.php'
-      - 'tests/integration/CdefDatabaseIntegrationTest.php'
-      - 'tests/integration/CdefConsumerIntegrationTest.php'
-      - 'tests/integration/AggregateCreationIntegrationTest.php'
+      - 'tests/Integration/CdefDatabaseIntegrationTest.php'
+      - 'tests/Integration/CdefConsumerIntegrationTest.php'
+      - 'tests/Integration/AggregateCreationIntegrationTest.php'
       - 'tests/fixtures/aggregate_creation_*.php'
-      - 'tests/integration/CdefRepairContractTest.php'
-      - 'tests/integration/AggregateTotallingGuardContractTest.php'
+      - 'tests/Integration/CdefRepairContractTest.php'
+      - 'tests/Integration/AggregateTotallingGuardContractTest.php'
   workflow_dispatch:
 
 permissions:
@@ -117,7 +117,7 @@ jobs:
       - name: Install Pest 3
         run: |
           composer global config allow-plugins.pestphp/pest-plugin true
-          composer global require pestphp/pest:^3 --no-interaction --no-progress
+          composer global require pestphp/pest:^3.8.7 --no-interaction --no-progress
           composer global config bin-dir --absolute >> "$GITHUB_PATH"
 
       - name: Install 1.2 integration test dependencies

@@ -62,7 +62,7 @@ function spike_purge(string $folder, array $files, array|false $paths) : array {
 	$purged = purge_spike_backups();
 	$left   = array_values(array_filter(scandir($folder), static fn (string $file) : bool => is_file($folder . '/' . $file) && $file !== 'new.backup.0123456789abcdef.rrd'));
 
-	expect(is_file($folder . '/new.backup.0123456789abcdef.rrd'))->toBeTrue()
+	expect($folder . '/new.backup.0123456789abcdef.rrd')->toBeFile()
 		->and($purged)->toBe(count($files) - count($left));
 
 	return $left;

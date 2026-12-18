@@ -150,7 +150,7 @@ test('timeout_kill_registered_processes skips a reserved system pid', function (
 
 	$joined = implode("\n", $out['log']);
 	expect($joined)->toContain('reserved system PID');
-	expect(count($out['writes']))->toBe(1);
+	expect($out['writes'])->toHaveCount(1);
 });
 
 test('stored pid control characters cannot inject timeout log lines', function () {

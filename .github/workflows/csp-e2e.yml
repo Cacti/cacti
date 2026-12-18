@@ -41,7 +41,7 @@ on:
       - graph_templates.php
       - vdef.php
       - host_templates.php
-      - tests/integration/**
+      - tests/Integration/**
       - tests/e2e/**
       - lib/functions.php
       - user_admin.php
@@ -165,12 +165,12 @@ jobs:
           ./vendor/bin/pest \
             --bootstrap=./bootstrap-unit.php \
             --log-junit="$RUNNER_TEMP/csp-integration.xml" \
-            integration/ContentSecurityPolicyTest.php
+            Integration/ContentSecurityPolicyTest.php
           # PHP variables must not expand in the shell.
           # shellcheck disable=SC2016
           php -r '$xml = is_file($argv[1]) ? @simplexml_load_file($argv[1]) : false; $tests = $xml === false ? false : $xml->xpath("//testcase"); if (!is_array($tests) || count($tests) < 1) { fwrite(STDERR, "Missing, invalid, or empty CSP integration test report\n"); exit(1); }' "$RUNNER_TEMP/csp-integration.xml"
           # The report limiter runs in its own pass so each file reports separately.
-          ./vendor/bin/pest --bootstrap=./bootstrap-unit.php integration/CspReportLimiterTest.php
+          ./vendor/bin/pest --bootstrap=./bootstrap-unit.php Integration/CspReportLimiterTest.php
 
   e2e:
     name: Playwright E2E (docker-compose + Playwright)

@@ -403,39 +403,31 @@ function ss_request_command($os, array $args, $cmd = false) {
 	return implode(' ', $parts);
 }
 
-$ss_redact_secrets = array(
+test('cmd.php log arguments mask credentials in escaped forms', function (string $secret, string $os, bool $cmd) {
+	$item    = ['snmp_community' => '', 'snmp_password' => $secret, 'snmp_priv_passphrase' => ''];
+	$command = ss_request_command($os, ['host1', $secret, "3:161:500:1:10::user:$secret:SHA"], $cmd);
+	$masked  = poller_redact_snmp_secrets($command, $item);
+
+	expect(substr_count($masked, '********'))->toBe(2)
+		->and($masked)->toContain('host1');
+
+	/* no word of the credential survives, whatever escaping wrapped it */
+	foreach (preg_split('/[^A-Za-z]+/', $secret, -1, PREG_SPLIT_NO_EMPTY) as $word) {
+		if (strlen($word) >= 4) {
+			expect($masked)->not->toContain($word);
+		}
+	}
+})->with([
 	'apostrophe'   => "it's'secret",
 	'double quote' => 'say"secret"',
 	'backslash'    => 'back\\slash\\secret',
 	'space'        => 'secret with spaces',
 	'cmd metachar' => 'a&b|c^d<e>(f)%g',
-);
-
-$ss_redact_forms = array(
-	'unix'      => array('unix', false),
-	'win32'     => array('win32', false),
-	'win32 cmd' => array('win32', true),
-);
-
-foreach ($ss_redact_secrets as $label => $secret) {
-	foreach ($ss_redact_forms as $form => $how) {
-		test("cmd.php log arguments mask a credential with a $label in its $form escaped form", function () use ($secret, $how) {
-			$item    = array('snmp_community' => '', 'snmp_password' => $secret, 'snmp_priv_passphrase' => '');
-			$command = ss_request_command($how[0], array('host1', $secret, "3:161:500:1:10::user:$secret:SHA"), $how[1]);
-			$masked  = poller_redact_snmp_secrets($command, $item);
-
-			expect(substr_count($masked, '********'))->toBe(2);
-			expect($masked)->toContain('host1');
-
-			/* no word of the credential survives, whatever escaping wrapped it */
-			foreach (preg_split('/[^A-Za-z]+/', $secret, -1, PREG_SPLIT_NO_EMPTY) as $word) {
-				if (strlen($word) >= 4) {
-					expect($masked)->not->toContain($word);
-				}
-			}
-		});
-	}
-}
+])->with([
+	'unix'      => ['unix', false],
+	'win32'     => ['win32', false],
+	'win32 cmd' => ['win32', true],
+]);
 
 test('cmd.php log arguments mask a credential that contains another credential whole', function () {
 	$item = array('snmp_community' => 'pub', 'snmp_password' => 'pubpubpass', 'snmp_priv_passphrase' => '');
@@ -451,7 +443,7 @@ test('cmd.php log arguments ignore empty credentials', function () {
 });
 
 test('script roots admit configured custom scripts and reject sibling prefixes', function () {
-	$base = sys_get_temp_dir() . '/cacti-script-roots-' . bin2hex(random_bytes(4));
+	$base = (realpath(sys_get_temp_dir()) ?: sys_get_temp_dir()) . '/cacti-script-roots-' . bin2hex(random_bytes(4));
 
 	foreach (['cacti', 'custom', 'custom-other'] as $name) {
 		mkdir($base . '/' . $name, 0700, true);

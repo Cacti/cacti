@@ -2,8 +2,8 @@
 <phpunit bootstrap="vendor/autoload.php" beStrictAboutOutputDuringTests="false">
 	<testsuites>
 		<testsuite name="cacti_exec regression">
-			<file>integration/CactiExecExitCodeTest.php</file>
-			<file>integration/CactiExecLogDescribeTest.php</file>
+			<file>Integration/CactiExecExitCodeTest.php</file>
+			<file>Integration/CactiExecLogDescribeTest.php</file>
 		</testsuite>
 	</testsuites>
 </phpunit>

@@ -58,7 +58,7 @@ suite requires CACTI_DQ_DB_PORT explicitly and permission to inspect InnoDB
 transactions for its concurrency assertions. Use the existing tests/vendor
 Pest dependencies and run these commands sequentially against one database:
 
-  tests/vendor/bin/pest --configuration tests/phpunit.xml tests/integration/DataQueryReindexTest.php tests/Unit/DataCollection/DataQuery/DataQueryIndexLookupTest.php
+  tests/vendor/bin/pest --configuration tests/phpunit.xml tests/Integration/DataQueryReindexTest.php tests/Unit/DataCollection/DataQuery/DataQueryIndexLookupTest.php
   php tests/fixtures/Core/DataQueryProfile.php unchanged 20000 3
   php tests/fixtures/Core/DataQueryProfile.php filtered 16000 3
   php tests/fixtures/Core/DataQueryProfile.php unchanged 50000 3
