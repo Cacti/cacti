@@ -15545,6 +15545,12 @@ msgid "No templates were selected for import"
 msgstr "ለማስገባት ምንም አብነቶች አልተመረጡም"
 
 #: lib/installer.php
+#, fuzzy, php-format
+#| msgid "ERROR: Unable to query the installed database schema"
+msgid "ERROR: Unable to import the template packages: %s"
+msgstr "ስህተት: የተጫነውን የውሂብ ጎታ ስኪማ መጠየቅ አልተቻለም"
+
+#: lib/installer.php
 msgid "Updating remote configuration file"
 msgstr "የርቀት ውቅር ፋይልን በማዘመን ላይ"
 

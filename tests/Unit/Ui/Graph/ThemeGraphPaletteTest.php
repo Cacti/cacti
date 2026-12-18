@@ -229,7 +229,7 @@ test('modified theme stylesheets have valid syntax and synchronized midwinter @i
 
 	foreach ($modified as $rel) {
 		$path = $themes_root . '/' . $rel;
-		expect(is_file($path))->toBeTrue();
+		expect($path)->toBeFile();
 
 		$raw = file_get_contents($path);
 		expect($raw)->not->toBeFalse();
@@ -257,7 +257,7 @@ test('modified theme stylesheets have valid syntax and synchronized midwinter @i
 
 	foreach ($matches as $match) {
 		$target = $themes_root . '/midwinter/' . $match[1];
-		expect(is_file($target))->toBeTrue()
+		expect($target)->toBeFile()
 			->and(md5_file($target))->toBe($match[2]);
 	}
 });

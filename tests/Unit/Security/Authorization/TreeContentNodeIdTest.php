@@ -77,14 +77,14 @@ test('the tree view validates the whole node and thumbnails values', function ()
 	$thumbnails = tree_content_node_id_regexp('thumbnails');
 
 	foreach (['tbranch-20', 'tree_anchor-7', 'tree_anchor-7_anchor', '#'] as $value) {
-		expect(preg_match($node, $value))->toBe(1);
+		expect($value)->toMatch($node);
 	}
 
 	foreach (['tbranch- 21x', 'tbranch-21<x>', "tbranch-21\n"] as $value) {
-		expect(preg_match($node, $value))->toBe(0);
+		expect($value)->not->toMatch($node);
 	}
 
-	expect(preg_match($thumbnails, 'true'))->toBe(1)
+	expect('true')->toMatch($thumbnails)
 		->and(preg_match($thumbnails, 'false'))->toBe(1)
 		->and(preg_match($thumbnails, 'untrue'))->toBe(0);
 });

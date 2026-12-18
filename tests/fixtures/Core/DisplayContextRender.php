@@ -81,9 +81,13 @@ mkdir($directory . '/log', 0700, true);
 try {
 	file_put_contents($directory . '/log/cacti.log', "2026-01-01 12:00:00 INSTALL: Ready & waiting\n");
 	$config['base_path'] = $directory;
+	/* the install page reads the configured log, which falls back to the base path */
+	$config['config_options_array']['path_cactilog'] = '';
+	$_SESSION['sess_config_array']['path_cactilog']  = '';
 	check_render(Installer::getInstallLog(), 'Ready &amp; waiting');
 } finally {
 	$config['base_path'] = $base;
+	unset($config['config_options_array']['path_cactilog'], $_SESSION['sess_config_array']['path_cactilog']);
 	unlink($directory . '/log/cacti.log');
 	rmdir($directory . '/log');
 	rmdir($directory);

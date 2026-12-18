@@ -12,7 +12,7 @@
  * that is already there.  Two PDO connections to one SQLite file stand in for
  * two processes.  read_config_option() relies on rowCount() for SELECT, which
  * SQLite does not report, so the forced read across connections is covered by
- * tests/integration/DbPluginHelpersMariaDbTest.php.
+ * tests/Integration/DbPluginHelpersMariaDbTest.php.
  */
 
 require_once dirname(__DIR__, 3) . '/lib/database.php';

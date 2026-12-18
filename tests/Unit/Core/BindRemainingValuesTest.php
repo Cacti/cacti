@@ -98,7 +98,7 @@ PHP;
 		proc_close($proc);
 
 		$decoded = json_decode($stdout, true);
-		expect(is_array($decoded))->toBeTrue("Invalid probe output: $stdout / $stderr");
+		expect($decoded)->toBeArray();
 
 		return $decoded;
 	} finally {
@@ -140,7 +140,7 @@ PHP;
 	expect($out['result']['bad'])->toBe(1);
 	expect($out['result']['bad2'])->toBe(1);
 	expect($out['result']['bad3'])->toBe(1);
-	expect(count($out['queries']))->toBe($out['result']['mark']);
+	expect($out['queries'])->toHaveCount($out['result']['mark']);
 
 	// a rejected name is logged so the caller can see why it got 1
 	$rejected = array_values(array_filter($out['logs'], static fn (string $m) : bool => str_contains($m, 'not a plain identifier')));
@@ -195,7 +195,7 @@ PHP;
 
 	// an unknown direction never builds a query
 	expect($out['result']['badDir'])->toBe(0);
-	expect(count($out['queries']))->toBe($out['result']['mark2'] + 1 + 1 + 1);
+	expect($out['queries'])->toHaveCount($out['result']['mark2'] + 1 + 1 + 1);
 });
 
 test('api_device_purge_from_remote sends only positive integer ids to the remote database', function () use ($bindRoot) : void {

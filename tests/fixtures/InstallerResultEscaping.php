@@ -28,6 +28,7 @@ function read_config_option($name, $force = false) { return $name === 'install_c
 function db_execute(...$args) { return true; }
 function api_plugin_uninstall_integrated() {}
 function log_install_medium(...$args) {}
+function cacti_log_file() { return $GLOBALS['config']['base_path'] . '/log/cacti.log'; }
 function tail_file($file, $lines, $type, $filter, &$page_nr, &$total_rows) { return ['2026-01-01 00:00:00 - CMDPHP INSTALL: <b>log</b>']; }
 
 $cacti_version_codes = ['1.2.32' => '0'];

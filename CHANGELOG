@@ -14,11 +14,13 @@ Cacti CHANGELOG
 -issue#8803: Draw the Advanced Ping 16 - 50 % loss band only for samples in that range
 -issue#9974: Keep command line values that contain an equals sign whole in the poller scripts
 -issue#9991: Close discarded RRDtool commands, make RRA delete and clone work, and stop queueing RRDfile repairs RRDtool cannot apply to COMPUTE Data Sources
+-issue#9992: Run RRDcheck under ONLY_FULL_GROUP_BY, skip a file whose RRDcheck profile has no steps, queue only Delete and Archive in RRDcleaner and require a POST to rescan, and show the error image for an unexpected graph JSON answer
 -issue#9993: Check tree permissions for the requested user, log sign-in results correctly, return empty lists from authentication helpers, and offer the Local realm when no domain is enabled
 -issue#10001: Stop graph creation when a row cannot be saved, reuse a data source only when it has every suggested value, and list the right templates and data sources in the template filters
 -issue#10002: Stop a template import when a row of an object is not saved, report a Data Source Profile that is not saved, and show a color template item only under its own template
 -issue#10003: Keep OR rule items grouped in graph matching, stop rule duplication and tree rules on a failed save, and bind the data query id in the automation tools
 -issue#10004: Finish discovery when a collector thread dies or the remote poller is offline, purge only the posted network, save Tree Rule items without a field for AND, OR and brackets, and add a device with an empty sysName under its hostname when a template matches and Add to Cacti is on, where before it was only listed
+-issue#10013: Bind the values the sequence, graph parent, remote purge and aggregate functions still wrote into SQL, and stop building invalid SQL for a missing row
 -issue#10017: Apply the order and limit given for tree content to the items the user may see, and refuse a password change for an account disabled while signed in
 -issue#10021: Stop malformed VRULE, Business Hours and proxy port values and a failed tune from raising errors, escape GPRINT percent signs once, and honour an SVG image request
 -issue#10023: End a poller run that is still going at the next start together with its data collectors, end the data collectors at the maximum runtime, limit the poller signal handler to its own collector, and read past early PHP Script Server output before answering U when it cannot be started
@@ -29,7 +31,13 @@ Cacti CHANGELOG
 -issue#10031: Do not retry a deadlock inside a transaction, report a failed replace as a failure, and fix database helper defects
 -issue#10039: Open an existing tree in the Trees editor only for a user who may manage it; trees with no owner open only for administrators
 -issue#10041: Refuse web requests to ss_apache_stats.php before loading Cacti, and let install_cacti.php and upgrade_database.php clear a stale registration with the new --clear-registration option
+-issue#10044: Stop the installer when a template package or the CSRF secret fails instead of recording the release
+-issue#10045: Show the configured Cacti log on the installer progress and completion pages
 -issue#10049: Skip plugin directories the poller cannot list, return no remote collectors for an empty id list, drop a settings replication clause that can never match, and fix poller debug, thread count and PHP binary escaping defects
+-issue#10052: List only the locations and sites of devices the user may view in the Location filter and report items, and name no hidden device in the Graph, Data Source and Data Debug headers
+-issue#10055: Skip a Graph Template that cannot be cloned when cloning a Device Template instead of saving it as Graph Template 0
+-issue#10057: Duplicate a data query all or nothing, return U or a logged failure for SNMP calls the extension rejects, and poll a device whose hostname names its transport through the Net-SNMP binaries
+-issue#10063: Standardize the 1.2.x Pest 3 test suite, directory layout, parallel runner, and PHP 8.6 test compatibility
 -feature#8169: Add a CLI command to show Max average and Max peak on existing interface traffic graphs and their templates
 
 1.2.32

@@ -82,7 +82,7 @@ jobs:
         SECRET_DB_HOST: 127.0.0.1
         SECRET_DB_USER: root
         SECRET_DB_PASSWORD: cactiroot
-      run: php vendor/bin/pest --configuration=phpunit.xml integration/SecretFieldSaveMariaDbTest.php Unit/Ui/Html/FormSecretFieldTest.php --colors=never
+      run: php vendor/bin/pest --configuration=phpunit.xml Integration/SecretFieldSaveMariaDbTest.php Unit/Ui/Html/FormSecretFieldTest.php --colors=never
 
     - name: Run plugin database helper contracts
       working-directory: tests
@@ -90,7 +90,7 @@ jobs:
         HELPER_DB_HOST: 127.0.0.1
         HELPER_DB_USER: root
         HELPER_DB_PASSWORD: cactiroot
-      run: php vendor/bin/pest --configuration=phpunit.xml integration/DbPluginHelpersMariaDbTest.php integration/LostDatabaseConnectionMariaDbTest.php integration/DbFailureHandlingMariaDbTest.php Unit/Database/DbInParamsTest.php Unit/Database/DbInsertBatchTest.php Unit/Database/DbInClauseLikeEscapeTest.php Unit/Core/ConfigOptionSharedStateTest.php --colors=never
+      run: php vendor/bin/pest --configuration=phpunit.xml Integration/DbPluginHelpersMariaDbTest.php Integration/LostDatabaseConnectionMariaDbTest.php Integration/DbFailureHandlingMariaDbTest.php Unit/Database/DbInParamsTest.php Unit/Database/DbInsertBatchTest.php Unit/Database/DbInClauseLikeEscapeTest.php Unit/Core/ConfigOptionSharedStateTest.php --colors=never
 
     - name: Run database process termination contracts
       working-directory: tests
@@ -98,7 +98,7 @@ jobs:
         PROCESS_DB_HOST: 127.0.0.1
         PROCESS_DB_USER: root
         PROCESS_DB_PASSWORD: cactiroot
-      run: php vendor/bin/pest --configuration=phpunit.xml integration/KilledProcessMariaDbTest.php integration/ProcessRegistryMariaDbTest.php integration/TimeoutKillRegisteredAgeMariaDbTest.php integration/PollerReplicateMariaDbTest.php --colors=never
+      run: php vendor/bin/pest --configuration=phpunit.xml Integration/KilledProcessMariaDbTest.php Integration/ProcessRegistryMariaDbTest.php Integration/TimeoutKillRegisteredAgeMariaDbTest.php Integration/PollerReplicateMariaDbTest.php --colors=never
 
     - name: Run data query reorder contracts
       working-directory: tests
@@ -115,7 +115,15 @@ jobs:
         BIND_DB_HOST: 127.0.0.1
         BIND_DB_USER: root
         BIND_DB_PASSWORD: cactiroot
-      run: php vendor/bin/pest --configuration=phpunit.xml integration/BindSqlValuesMariaDbTest.php --colors=never
+      run: php vendor/bin/pest --configuration=phpunit.xml Integration/BindSqlValuesMariaDbTest.php --colors=never
+
+    - name: Run graph filter permission contracts
+      working-directory: tests
+      env:
+        FILTER_DB_HOST: 127.0.0.1
+        FILTER_DB_USER: root
+        FILTER_DB_PASSWORD: cactiroot
+      run: php vendor/bin/pest --configuration=phpunit.xml Unit/Security/Authorization/PermissionDisclosureTest.php Integration/GraphFilterPermissionsMariaDbTest.php Mutation/GraphFilterPermissionsMutationTest.php --fail-on-skipped --colors=never
 
   boost-contracts:
     name: Boost contracts
@@ -143,7 +151,7 @@ jobs:
 
     - name: Run CSV export hardening contracts
       working-directory: tests
-      run: php vendor/bin/pest --configuration=phpunit.xml integration/CsvRoundTripApplicationTest.php mutation/CsvExportContractMutationTest.php mutation/CsvSecurityHardeningMutationTest.php --colors=never
+      run: php vendor/bin/pest --configuration=phpunit.xml Integration/CsvRoundTripApplicationTest.php Mutation/CsvExportContractMutationTest.php Mutation/CsvSecurityHardeningMutationTest.php --colors=never
 
   javascript-contracts:
     name: JavaScript contracts
@@ -228,8 +236,8 @@ jobs:
 
     - name: Test administrative alert hook and email fallback
       run: |
-        php -d sendmail_path=tests/fixtures/Core/admin-alert-sendmail.sh tests/Unit/Core/AdminAlert/admin_alert_test.php
-        php tests/Unit/Core/AdminAlert/cactid_startup_test.php
+        php -d sendmail_path=tests/fixtures/Core/admin-alert-sendmail.sh tests/fixtures/Core/admin_alert_probe.php
+        php tests/fixtures/Core/cactid_startup_probe.php
 
     - name: Test mail attachments given as image data or a file path
       run: php tests/fixtures/Core/MailerBinaryAttachment.php
@@ -460,7 +468,7 @@ jobs:
         set -euo pipefail
         # include/global.php exits 0 when it cannot reach the database,
         # so require the summary line as well as a zero exit.
-        sudo php tests/integration/HardeningOutputEscapingIntegrationTest.php | tee "$RUNNER_TEMP/output-escaping.log"
+        sudo php tests/Integration/HardeningOutputEscapingIntegrationTest.php | tee "$RUNNER_TEMP/output-escaping.log"
         grep -qx 'ALL PASS' "$RUNNER_TEMP/output-escaping.log"
 
     - name: Add Device for Moc Test, Check CLI scripts for Errors

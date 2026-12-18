@@ -83,7 +83,7 @@ PHP;
 		expect($exitCode)->toBe(0, "Probe failed (stderr: $stderr, stdout: $stdout)");
 
 		$decoded = json_decode($stdout, true);
-		expect(is_array($decoded))->toBeTrue("Invalid JSON from probe: $stdout (stderr: $stderr)");
+		expect($decoded)->toBeArray();
 
 		return $decoded;
 	} finally {

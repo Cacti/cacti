@@ -10,7 +10,7 @@ require_once dirname(__DIR__, 3) . '/Helpers/DomainsLoginProcessHarness.php';
 $cactiLdapFilterSource = file_get_contents(dirname(__DIR__, 4) . '/lib/ldap.php');
 
 test('cacti_ldap_filter is defined in lib/ldap.php', function () use ($cactiLdapFilterSource) {
-	expect(strpos($cactiLdapFilterSource, 'function cacti_ldap_filter('))->not->toBeFalse();
+	expect($cactiLdapFilterSource)->toContain('function cacti_ldap_filter(');
 });
 
 test('cacti_ldap_filter escapes parentheses asterisks and backslashes', function () use ($cactiLdapFilterSource) {

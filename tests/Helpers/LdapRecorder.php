@@ -70,7 +70,7 @@ final class CactiLdapRecorder {
 	 * session swaps are skipped; every directory method runs unchanged.
 	 */
 	public static function ldap(array $properties) : object {
-		self::load(self::NAMESPACE);
+		self::load(self::TEST_NAMESPACE);
 
 		$ldap = new class () extends \CactiLdapUnderTest\Ldap {
 			public function SetLdapHandler() {
@@ -87,7 +87,7 @@ final class CactiLdapRecorder {
 		return $ldap;
 	}
 
-	public const NAMESPACE = 'CactiLdapUnderTest';
+	public const TEST_NAMESPACE = 'CactiLdapUnderTest';
 
 	public static function load(string $namespace) : void {
 		if (class_exists($namespace . '\\Ldap', false)) {

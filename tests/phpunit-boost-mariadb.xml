@@ -5,8 +5,8 @@
 		colors="true">
 	<testsuites>
 		<testsuite name="Boost MariaDB">
-			<file>integration/BoostProcessTableMariaDbTest.php</file>
-			<file>integration/BoostOnDemandDeleteDstMariaDbTest.php</file>
+			<file>Integration/BoostProcessTableMariaDbTest.php</file>
+			<file>Integration/BoostOnDemandDeleteDstMariaDbTest.php</file>
 		</testsuite>
 	</testsuites>
 </phpunit>

@@ -29,7 +29,7 @@ test('SNMP execution uses argv arrays and redacts credentials from debug logs', 
 test('get_script_query_path rejects path traversal', function () use ($dqSource) {
 	$start = strpos($dqSource, 'function get_script_query_path(');
 	$body = substr($dqSource, $start, strpos($dqSource, "\n}\n", $start) - $start);
-	expect(str_contains($body, "strpos(str_replace('\"', '', \$safe_script_path), '..')"))->toBeTrue();
+	expect($body)->toContain("strpos(str_replace('\"', '', \$safe_script_path), '..')");
 });
 
 test('data_query value_index_parse constrains PCRE backtrack limit', function () use ($dqSource) {
@@ -44,7 +44,8 @@ test('data_query value_index_parse restores PCRE limits', function () use ($dqSo
 
 test('data_query_duplicate uses strip_tags on name', function () use ($dqSource) {
 	$start = strpos($dqSource, 'function data_query_duplicate(');
-	$body = substr($dqSource, $start, 500);
+	$end   = strpos($dqSource, "\nfunction ", $start + 1);
+	$body  = substr($dqSource, $start, $end === false ? null : $end - $start);
 	expect($body)->toContain('strip_tags($data_query_name)');
 });
 

@@ -840,6 +840,16 @@ function form_actions() {
 		$selected_items = sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items'));
 
 		if ($selected_items != false) {
+			$allowed_items = array();
+			foreach ($selected_items as $local_graph_id) {
+				if (is_graph_allowed((int) $local_graph_id)) {
+					$allowed_items[] = (int) $local_graph_id;
+				}
+			}
+			$selected_items = $allowed_items;
+		}
+
+		if (cacti_sizeof($selected_items)) {
 			if (get_request_var('drp_action') == '1') { // delete
 				if (!isset_request_var('delete_type')) {
 					set_request_var('delete_type', 1);
@@ -1951,7 +1961,7 @@ function graph_edit() {
 			'action' => 'ajax_hosts_noany',
 			'none_value' => __('None'),
 			'id' => $host_id,
-			'value' => db_fetch_cell_prepared('SELECT description FROM host WHERE id = ?', array($host_id)),
+			'value' => get_allowed_device_description($host_id),
 			),
 		'graph_template_graph_id' => array(
 			'method' => 'hidden',
@@ -2352,7 +2362,7 @@ function graph_management() {
 	} elseif (get_request_var('host_id') == 0) {
 		$header = __('Graph Management [ Non Device Based ]');
 	} else {
-		$description = db_fetch_cell_prepared('SELECT description FROM host WHERE id = ?', array(get_request_var('host_id')));
+		$description = get_allowed_device_description(get_request_var('host_id'));
 		$header = __esc('Graph Management [ %s ]', $description);
 	}
 

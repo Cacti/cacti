@@ -111,7 +111,7 @@ test('cmd_realtime.php answers script server items with U when the script server
 		->and($GLOBALS['rt_ss_errors'])->toBe(array());
 
 	/* the shutdown block then has no script server to stop */
-	expect(array_key_exists('return_value', realtime_stop($state)))->toBeFalse();
+	expect(realtime_stop($state))->not->toHaveKey('return_value');
 })->with(array(
 	'proc_open() fails'           => array(false, 'ERROR: Unable to start the PHP Script Server'),
 	'the start is never reported' => array(NEVER, 'ERROR: The PHP Script Server did not report its start'),
