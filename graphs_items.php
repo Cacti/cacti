@@ -577,8 +577,9 @@ function item_edit() {
 
 		/* Make sure we don't limit the list so that the selected DS isn't in the list in edit mode */
 		if ($sql_where != '') {
-			if (!isempty_request_var('id')) {
-				$struct_graph_item['task_item_id']['sql'] .= " WHERE ($sql_where) OR (dtr.id=" . $template_item['task_item_id'] . ")";
+			/* an item id that does not exist is drawn as a new item */
+			if (isset($template_item['task_item_id'])) {
+				$struct_graph_item['task_item_id']['sql'] .= " WHERE ($sql_where) OR (dtr.id=" . (int) $template_item['task_item_id'] . ")";
 			} else {
 				$struct_graph_item['task_item_id']['sql'] .= " WHERE $sql_where";
 			}

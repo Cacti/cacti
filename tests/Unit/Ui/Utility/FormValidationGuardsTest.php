@@ -380,3 +380,11 @@ test('the TCP Ping Closed method shows the ping port on the device and network f
 	expect($output)->toBe('true');
 })->with(array('host.php', 'automation_networks.php'))->skip(form_validation_node() === '', 'node is not installed');
 
+test('the graph item editor draws an item id that does not exist as a new item without a warning', function () {
+	$res = form_validation_probe('graph_item_edit');
+
+	expect($res['warnings'])->toBe([])
+		->and($res['out']['existing'])->toContain('WHERE (h.id=3) OR (dtr.id=21)')
+		->and($res['out']['missing'])->toContain('WHERE h.id=3 ORDER BY name');
+});
+
