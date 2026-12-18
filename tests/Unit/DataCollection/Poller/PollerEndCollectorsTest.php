@@ -5,8 +5,10 @@
  * must leave no data collector of its own running into the next cycle. It, and the signal handler
  * through the same code, send SIGTERM to every unfinished process listed in poller_time for the
  * poller, give them about a second, send SIGKILL to the ones still alive and clear their rows.
- * The unchanged code runs in tests/fixtures/Core/Poller/PollerEndCollectors.php against live
- * stand-in processes, one of them ignoring SIGTERM. */
+ * A pid is only signalled while it still names the data collector its row was written for: a
+ * process that is not cmd.php or spine, or that started after its row was written, as a reused
+ * pid does, is left alone. The unchanged code runs in
+ * tests/fixtures/Core/Poller/PollerEndCollectors.php against live stand-in processes. */
 
 namespace PollerEndCollectorsTest;
 
@@ -32,7 +34,7 @@ function run(string $scenario) : array {
 test('a poller that reaches its maximum runtime ends its unfinished data collectors within two seconds', function () {
 	$out = run('max-runtime');
 
-	expect($out['alive'])->toBe(array())
+	expect($out['alive'])->toBe(array('stranger', 'reused'))
 		->and($out['elapsed'])->toBeLessThan(2.0)
 		->and($out['writes'])->toBe(array(UNFINISHED))
 		->and(array_values(array_filter($out['log'], fn ($line) => str_contains($line, 'did not end and was killed'))))->toHaveCount(1);
@@ -52,7 +54,18 @@ test('the data collectors are ended before the plugins are told the poller is ex
 test('the signal handler ends the unfinished data collectors the same way and clears the rows of its poller', function () {
 	$out = run('signal');
 
-	expect($out['alive'])->toBe(array())
+	expect($out['alive'])->toBe(array('stranger', 'reused'))
 		->and($out['elapsed'])->toBeLessThan(2.0)
 		->and($out['writes'])->toBe(array(UNFINISHED, 'DELETE FROM poller_time WHERE poller_id = ? [2]'));
+});
+
+test('a pid that no longer names the data collector its row was written for is not signalled', function () {
+	$out = run('max-runtime');
+
+	$skipped = fn ($name) => array_values(array_filter($out['log'], fn ($line) => str_contains($line, "pid '" . $out['pids'][$name] . "' is not the data collector its poller_time row names")));
+
+	expect($skipped('stranger'))->toHaveCount(1)
+		->and($skipped('reused'))->toHaveCount(1)
+		->and($skipped('polite'))->toBe(array())
+		->and(array_values(array_filter($out['log'], fn ($line) => str_contains($line, "Termination poller process with pid '" . $out['pids']['stranger'] . "'"))))->toBe(array());
 });

@@ -2,9 +2,10 @@
 // Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
 
 /* Runs the unchanged maximum runtime branch of the poller.php main loop, or its signal handler,
- * against two live stand-ins for unfinished data collectors listed in poller_time, one of them
- * ignoring SIGTERM. Prints which stand-ins are still alive, and how long the run took, as JSON
- * when the process ends.
+ * against live stand-ins for the processes listed as unfinished in poller_time: two data
+ * collectors started as cmd.php, one of them ignoring SIGTERM, a process that is not a data
+ * collector, and a data collector started after its row was written, as a reused pid is. Prints
+ * which stand-ins are still alive, and how long the run took, as JSON when the process ends.
  *
  * Usage: php PollerEndCollectors.php max-runtime|signal */
 
@@ -21,10 +22,28 @@ define('POLLER_VERBOSITY_MEDIUM', 3);
 define('SQL_NO_CACHE', 'SQL_NO_CACHE');
 define('MAX_POLLER_RUNTIME', 298);
 
-/* a PHP process that reports once it is ready, so a SIGTERM it ignores cannot arrive first */
-function sleeper(string $code) : array {
+/* a PHP process that reports once it is ready, so a SIGTERM it ignores cannot arrive first; a
+ * data collector stand-in runs a script named cmd.php, as cmd.php does */
+function sleeper(string $code, bool $collector = true) : array {
 	$null    = array('file', '/dev/null', 'w');
-	$process = proc_open(array(PHP_BINARY, '-r', $code . ' fwrite(STDOUT, "ready\n"); sleep(30);'), array(0 => array('file', '/dev/null', 'r'), 1 => array('pipe', 'w'), 2 => $null), $pipes);
+	$code   .= ' fwrite(STDOUT, "ready\n"); sleep(30);';
+	$command = array(PHP_BINARY, '-r', $code);
+
+	if ($collector) {
+		$dir = sys_get_temp_dir() . '/cacti-collector-' . bin2hex(random_bytes(4));
+
+		mkdir($dir, 0700);
+		file_put_contents($dir . '/cmd.php', '<?php ' . $code);
+
+		register_shutdown_function(function () use ($dir) {
+			unlink($dir . '/cmd.php');
+			rmdir($dir);
+		});
+
+		$command = array(PHP_BINARY, $dir . '/cmd.php');
+	}
+
+	$process = proc_open($command, array(0 => array('file', '/dev/null', 'r'), 1 => array('pipe', 'w'), 2 => $null), $pipes);
 	$pid     = proc_get_status($process)['pid'];
 
 	fgets($pipes[1]);
@@ -32,7 +51,6 @@ function sleeper(string $code) : array {
 	return array($process, $pid);
 }
 
-/* SIGKILL takes effect a moment after it is sent, so a process gets half a second to go */
 function running(int $pid) : bool {
 	for ($wait = 0; $wait < 25; $wait++) {
 		if (!posix_kill($pid, 0)) {
@@ -54,7 +72,12 @@ function running(int $pid) : bool {
 $GLOBALS['sleepers'] = array(
 	'polite'   => sleeper(''),
 	'stubborn' => sleeper('pcntl_signal(SIGTERM, SIG_IGN);'),
+	'stranger' => sleeper('', false),
+	'reused'   => sleeper(''),
 );
+
+/* seconds since each row was written; the reused pid's row is older than its process */
+$GLOBALS['row_ages'] = array('polite' => 1, 'stubborn' => 1, 'stranger' => 1, 'reused' => 120);
 
 $GLOBALS['log']    = array();
 $GLOBALS['writes'] = array();
@@ -70,8 +93,8 @@ function cacti_log($message, $output = false, $environ = 'CMDPHP', $level = 0) {
 function db_fetch_assoc_prepared($sql, $params = array(), $log = true, $db = false) {
 	$rows = array();
 
-	foreach ($GLOBALS['sleepers'] as [$process, $pid]) {
-		$rows[] = array('pid' => $pid);
+	foreach ($GLOBALS['sleepers'] as $name => [$process, $pid]) {
+		$rows[] = array('pid' => $pid, 'age' => $GLOBALS['row_ages'][$name]);
 	}
 
 	return str_contains($sql, 'poller_time') ? $rows : array();
@@ -87,6 +110,10 @@ function debounce_run_notification($id, $frequency = 7200) {
 	$GLOBALS['log'][] = 'notified ' . $id;
 
 	return false;
+}
+
+function read_config_option($name, $force = false) {
+	return $name == 'cron_interval' ? '300' : '';
 }
 
 function snmpagent_poller_exiting() {
@@ -120,6 +147,7 @@ register_shutdown_function(function () {
 
 	print json_encode(array(
 		'alive'   => $alive,
+		'pids'    => array_map(fn ($sleeper) => $sleeper[1], $GLOBALS['sleepers']),
 		'elapsed' => $elapsed,
 		'log'     => $GLOBALS['log'],
 		'writes'  => $GLOBALS['writes'],

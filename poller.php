@@ -1269,11 +1269,12 @@ function poller_run_takeover($poller_id, $r) {
 	cacti_log(sprintf('WARNING: Poller[%d] earlier run, process %s, is still running and is ended so this start can collect', $poller_id, $logged_pid), false, 'POLLER', POLLER_VERBOSITY_LOW);
 
 	/* read first: the signal handler of the earlier run clears the rows of the processes it ends */
-	$collectors = array_column((array) db_fetch_assoc_prepared('SELECT ' . SQL_NO_CACHE . ' pid
+	$collectors = array_column((array) db_fetch_assoc_prepared('SELECT ' . SQL_NO_CACHE . ' pid,
+		UNIX_TIMESTAMP() - UNIX_TIMESTAMP(start_time) AS age
 		FROM poller_time
 		WHERE poller_id = ?
 		AND end_time=\'0000-00-00 00:00:00\'',
-		array($poller_id), true, $poller_db_cnn_id), 'pid');
+		array($poller_id), true, $poller_db_cnn_id), 'age', 'pid');
 
 	if (cacti_sizeof(poller_end_processes(array($r['pid']), 2))) {
 		cacti_log(sprintf('WARNING: Poller[%d] earlier run, process %s, did not end and was killed', $poller_id, $logged_pid), false, 'POLLER', POLLER_VERBOSITY_LOW);
@@ -1291,30 +1292,54 @@ function poller_run_takeover($poller_id, $r) {
 
 /**
  * Ends the data collector processes of a poller that are listed as unfinished in poller_time, and
- * clears their rows. They get SIGTERM, up to $grace seconds to end, and then SIGKILL. Used as part
- * of Cacti's poller functionality.
+ * clears their rows. They get SIGTERM, up to $grace seconds to end, and then SIGKILL. A pid is
+ * only signalled while it names the data collector its row was written for; where that cannot be
+ * checked, only while the row is younger than two cron intervals, as for the run lock. Used as
+ * part of Cacti's poller functionality.
  *
  * @param int $poller_id The poller ID.
  * @param int|float $grace The most seconds to wait for the processes to end after SIGTERM.
- * @param array $pids Further pids of data collectors of this poller, read earlier.
+ * @param array $pids Further data collectors of this poller read earlier, the age of each row keyed
+ *   by its pid.
  *
  * @return void No value is returned.
  */
 function poller_end_collectors($poller_id, $grace = 1, $pids = array()) {
 	global $poller_db_cnn_id;
 
-	$running = db_fetch_assoc_prepared('SELECT ' . SQL_NO_CACHE . ' pid
+	$rows = db_fetch_assoc_prepared('SELECT ' . SQL_NO_CACHE . ' pid,
+		UNIX_TIMESTAMP() - UNIX_TIMESTAMP(start_time) AS age
 		FROM poller_time
 		WHERE poller_id = ?
 		AND end_time=\'0000-00-00 00:00:00\'',
 		array($poller_id), true, $poller_db_cnn_id);
 
-	$pids = array_unique(array_merge($pids, array_column((array) $running, 'pid')));
+	foreach ($pids as $pid => $age) {
+		$rows[] = array('pid' => $pid, 'age' => $age);
+	}
 
-	if (function_exists('posix_kill')) {
-		foreach ($pids as $pid) {
-			$logged_pid = cacti_process_pid_for_log($pid);
+	/* a row outlives its process after a crash or restart, and the pid can then name another process */
+	$timeout = (read_config_option('cron_interval') == 60 ? 60 : 300) * 2;
+	$pids    = array();
+
+	foreach ((array) $rows as $row) {
+		$pid        = (int) $row['pid'];
+		$logged_pid = cacti_process_pid_for_log($row['pid']);
+
+		if (isset($pids[$pid]) || !cacti_process_signalable($pid, false)) {
+			continue;
+		}
+
+		$collector = poller_collector_identity($pid, $row['age']);
+
+		if ($collector === false) {
+			cacti_log("WARNING: Poller process with pid '$logged_pid' is not the data collector its poller_time row names and is not signalled", true, 'POLLER', POLLER_VERBOSITY_LOW);
+		} elseif ($collector === null && $row['age'] > $timeout) {
+			cacti_log(sprintf("WARNING: Poller process with pid '%s' cannot be checked on this host and its poller_time row is %d seconds old, it is not signalled", $logged_pid, $row['age']), true, 'POLLER', POLLER_VERBOSITY_LOW);
+		} else {
 			cacti_log("WARNING: Termination poller process with pid '$logged_pid'", true, 'POLLER', POLLER_VERBOSITY_LOW);
+
+			$pids[$pid] = $pid;
 		}
 	}
 
@@ -1327,6 +1352,41 @@ function poller_end_collectors($poller_id, $grace = 1, $pids = array()) {
 		WHERE poller_id = ?
 		AND end_time = \'0000-00-00 00:00:00\'',
 		array($poller_id), true, $poller_db_cnn_id);
+}
+
+/**
+ * Whether a pid still names the data collector a poller_time row was written for: cmd.php or spine,
+ * started no later than the row, which the data collector writes once it runs. Used as part of
+ * Cacti's poller functionality.
+ *
+ * @param int $pid The pid of the row.
+ * @param int $age The seconds since the row was written.
+ * @param string $proc_root The root of the process file system.
+ *
+ * @return bool|null Whether the pid names the data collector, or null when /proc cannot tell.
+ */
+function poller_collector_identity($pid, $age, $proc_root = '/proc') {
+	$process_age = cacti_process_age($pid, $proc_root);
+	$cmdline     = is_readable($proc_root . '/' . (int) $pid . '/cmdline') ? @file_get_contents($proc_root . '/' . (int) $pid . '/cmdline') : false;
+
+	if ($process_age === null || $cmdline === false || $cmdline === '') {
+		return null;
+	}
+
+	/* NOW() drops the fraction of a second, and the two ages are read a moment apart */
+	if ($process_age + 2 < (float) $age) {
+		return false;
+	}
+
+	$programs = array('cmd.php', 'spine', basename((string) read_config_option('path_spine')));
+
+	foreach (explode("\0", $cmdline) as $argument) {
+		if ($argument !== '' && in_array(basename($argument), $programs, true)) {
+			return true;
+		}
+	}
+
+	return false;
 }
 
 /**

@@ -31,9 +31,27 @@ define('SQL_NO_CACHE', 'SQL_NO_CACHE');
 
 /* a PHP process that reports once it is ready, so a SIGTERM it ignores cannot arrive first,
  * and that ends when its standard input is closed */
-function sleeper(string $code) : array {
+function sleeper(string $code, bool $collector = false) : array {
 	$null    = array('file', '/dev/null', 'w');
-	$process = proc_open(array(PHP_BINARY, '-r', $code . ' fwrite(STDOUT, "ready\n"); fgets(STDIN); sleep(30);'), array(0 => array('pipe', 'r'), 1 => array('pipe', 'w'), 2 => $null), $pipes);
+	$code   .= ' fwrite(STDOUT, "ready\n"); fgets(STDIN); sleep(30);';
+	$command = array(PHP_BINARY, '-r', $code);
+
+	/* a data collector stand-in runs a script named cmd.php, as cmd.php does */
+	if ($collector) {
+		$dir = sys_get_temp_dir() . '/cacti-collector-' . bin2hex(random_bytes(4));
+
+		mkdir($dir, 0700);
+		file_put_contents($dir . '/cmd.php', '<?php ' . $code);
+
+		register_shutdown_function(function () use ($dir) {
+			unlink($dir . '/cmd.php');
+			rmdir($dir);
+		});
+
+		$command = array(PHP_BINARY, $dir . '/cmd.php');
+	}
+
+	$process = proc_open($command, array(0 => array('pipe', 'r'), 1 => array('pipe', 'w'), 2 => $null), $pipes);
 	$pid     = proc_get_status($process)['pid'];
 
 	fgets($pipes[1]);
@@ -64,8 +82,8 @@ $ignore_term = 'pcntl_signal(SIGTERM, SIG_IGN);';
 
 $GLOBALS['sleepers'] = array(
 	'master'   => sleeper($scenario === 'hung' ? $ignore_term : ''),
-	'polite'   => sleeper(''),
-	'stubborn' => sleeper($ignore_term),
+	'polite'   => sleeper('', true),
+	'stubborn' => sleeper($ignore_term, true),
 	'exited'   => sleeper('exit;'),
 );
 
@@ -79,8 +97,8 @@ $live     = $GLOBALS['sleepers']['master'][2];
 $unproven = $GLOBALS['sleepers']['exited'][2];
 
 $GLOBALS['collectors'] = array(
-	array('pid' => $GLOBALS['sleepers']['polite'][2]),
-	array('pid' => $GLOBALS['sleepers']['stubborn'][2]),
+	array('pid' => $GLOBALS['sleepers']['polite'][2], 'age' => 1),
+	array('pid' => $GLOBALS['sleepers']['stubborn'][2], 'age' => 1),
 );
 
 $rows = array(

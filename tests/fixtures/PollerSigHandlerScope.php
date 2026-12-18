@@ -34,11 +34,17 @@ $GLOBALS['killed']           = array();
 
 $GLOBALS['pdo'] = new \PDO('sqlite::memory:', null, null, array(\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION));
 $GLOBALS['pdo']->exec('CREATE TABLE poller_time (poller_id INTEGER, pid INTEGER, start_time TEXT, end_time TEXT)');
+$GLOBALS['pdo']->sqliteCreateFunction('UNIX_TIMESTAMP', function ($time = null) {
+	return $time === null ? time() : strtotime($time);
+});
+
+$started = date('Y-m-d H:i:s');
+
 $GLOBALS['pdo']->exec("INSERT INTO poller_time VALUES
-	(1, 1001, '2026-01-01 00:00:00', '0000-00-00 00:00:00'),
-	(1, 1002, '2026-01-01 00:00:00', '2026-01-01 00:00:10'),
-	(2, 2001, '2026-01-01 00:00:00', '0000-00-00 00:00:00'),
-	(3, 3001, '2026-01-01 00:00:00', '0000-00-00 00:00:00')");
+	(1, 1001, '$started', '0000-00-00 00:00:00'),
+	(1, 1002, '$started', '$started'),
+	(2, 2001, '$started', '0000-00-00 00:00:00'),
+	(3, 3001, '$started', '0000-00-00 00:00:00')");
 
 function fixture_sql($sql) {
 	/* SQLite has no TRUNCATE, DELETE without a WHERE clause empties the table the same way */
@@ -92,12 +98,20 @@ register_shutdown_function(function () {
 	)) . PHP_EOL;
 });
 
-/* the stand-in pids name no process, so none is left for SIGKILL */
+/* the stand-in pids name processes that cannot be checked here, and that end on SIGTERM */
 function cacti_process_signalable($pid, $permission_denied_is_alive = true) {
-	return false;
+	return !in_array((int) $pid, $GLOBALS['killed'], true);
 }
 
-foreach (array('sig_handler', 'poller_end_collectors', 'poller_end_processes', 'poller_processes_running') as $function) {
+function cacti_process_age($pid, $proc_root = '/proc') {
+	return null;
+}
+
+function read_config_option($name, $force = false) {
+	return $name == 'cron_interval' ? '300' : '';
+}
+
+foreach (array('sig_handler', 'poller_end_collectors', 'poller_collector_identity', 'poller_end_processes', 'poller_processes_running') as $function) {
 	\cacti_fixture_source_function(dirname(__DIR__, 2) . '/poller.php', $function, __NAMESPACE__);
 }
 

@@ -4439,31 +4439,17 @@ function cacti_process_identity_matches($pid) {
 }
 
 /**
- * Whether a live pid is still the process that registered a task. That process was running when
- * the row was written, so it is at least as old as the row. A pid the kernel has given to a newer
- * process since then fails the test, whatever the newer process runs. Ages are compared rather
- * than clock times, so a database server whose clock differs from this host's does not matter.
- * register_process_start() records the pid of the PHP process that calls it, so a process whose
- * executable is not a PHP interpreter is not the registrant either. That includes a web server
- * worker running mod_php, which this sweep therefore never signals; a PHP-FPM worker passes. A
- * negative process age means the two clocks do not match, as in a container whose uptime is
- * virtualized, so the answer is left to the caller. Used as part of Cacti's lib functionality.
+ * Returns how many seconds ago a process started, from its start time in /proc. Used as part of
+ * Cacti's lib functionality.
  *
- * @param mixed $pid The pid recorded in the processes table.
- * @param float $registered_age Seconds since the row's started time, as the database counts them.
- * @param string $proc_root The procfs mount point.
+ * @param int $pid The pid of the process.
+ * @param string $proc_root The root of the process file system.
  *
- * @return bool|null True for the registrant, false for another process, or null when procfs
- *   cannot tell.
+ * @return float|null The age of the process in seconds, or null when /proc cannot tell.
  */
-function cacti_process_is_registrant($pid, $registered_age, $proc_root = '/proc') {
-	if (!cacti_process_pid_is_valid($pid)) {
-		return false;
-	}
-
-	$pid    = (int) $pid;
-	$stat   = @file_get_contents($proc_root . '/' . $pid . '/stat');
-	$uptime = @file_get_contents($proc_root . '/uptime');
+function cacti_process_age($pid, $proc_root = '/proc') {
+	$stat   = is_readable($proc_root . '/' . (int) $pid . '/stat') ? @file_get_contents($proc_root . '/' . (int) $pid . '/stat') : false;
+	$uptime = is_readable($proc_root . '/uptime') ? @file_get_contents($proc_root . '/uptime') : false;
 
 	if ($stat === false || $uptime === false || strrpos($stat, ')') === false) {
 		return null;
@@ -4487,7 +4473,36 @@ function cacti_process_is_registrant($pid, $registered_age, $proc_root = '/proc'
 	$process_age = (float) $uptime - (int) $fields[19] / $ticks;
 
 	/* LXCFS virtualizes /proc/uptime but not the start times, which count from the host's boot */
-	if ($process_age < 0) {
+	return $process_age < 0 ? null : $process_age;
+}
+
+/**
+ * Whether a live pid is still the process that registered a task. That process was running when
+ * the row was written, so it is at least as old as the row. A pid the kernel has given to a newer
+ * process since then fails the test, whatever the newer process runs. Ages are compared rather
+ * than clock times, so a database server whose clock differs from this host's does not matter.
+ * register_process_start() records the pid of the PHP process that calls it, so a process whose
+ * executable is not a PHP interpreter is not the registrant either. That includes a web server
+ * worker running mod_php, which this sweep therefore never signals; a PHP-FPM worker passes. A
+ * negative process age means the two clocks do not match, as in a container whose uptime is
+ * virtualized, so the answer is left to the caller. Used as part of Cacti's lib functionality.
+ *
+ * @param mixed $pid The pid recorded in the processes table.
+ * @param float $registered_age Seconds since the row's started time, as the database counts them.
+ * @param string $proc_root The procfs mount point.
+ *
+ * @return bool|null True for the registrant, false for another process, or null when procfs
+ *   cannot tell.
+ */
+function cacti_process_is_registrant($pid, $registered_age, $proc_root = '/proc') {
+	if (!cacti_process_pid_is_valid($pid)) {
+		return false;
+	}
+
+	$pid         = (int) $pid;
+	$process_age = cacti_process_age($pid, $proc_root);
+
+	if ($process_age === null) {
 		return null;
 	}
 
