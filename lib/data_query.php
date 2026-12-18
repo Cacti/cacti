@@ -3051,8 +3051,40 @@ function update_data_query_sort_cache(int $host_id, int $data_query_id) : string
 			AND snmp_query_id = ?',
 			[$host_id, $data_query_id]);
 
+		/* The derived index_order names a single field, which
+		 * get_ordered_index_type_list() returns without checking it, so
+		 * check the stored field the way that function checks candidates. */
 		if (in_array($raw_xml['fields'][$stored_field]['direction'] ?? '', ['input', 'input-output'], true)) {
-			$sort_field = $stored_field;
+			$duplicates = db_fetch_cell_prepared('SELECT COUNT(*)
+				FROM (
+					SELECT field_value, COUNT(*) AS totals
+					FROM host_snmp_cache
+					WHERE host_id = ?
+					AND snmp_query_id = ?
+					AND field_name = ?
+					GROUP BY field_value
+					HAVING totals > 1
+				) AS totals',
+				[$host_id, $data_query_id, $stored_field]);
+
+			$values = db_fetch_cell_prepared('SELECT COUNT(DISTINCT field_value)
+				FROM host_snmp_cache
+				WHERE host_id = ?
+				AND snmp_query_id = ?
+				AND field_name = ?',
+				[$host_id, $data_query_id, $stored_field]);
+
+			$indexes = db_fetch_cell_prepared('SELECT COUNT(DISTINCT snmp_index)
+				FROM host_snmp_cache
+				WHERE host_id = ?
+				AND snmp_query_id = ?',
+				[$host_id, $data_query_id]);
+
+			$nonunique = ($raw_xml['index_type'] ?? '') == 'nonunique';
+
+			if (($duplicates == 0 || $nonunique) && $values == $indexes) {
+				$sort_field = $stored_field;
+			}
 		}
 	}
 
