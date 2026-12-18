@@ -2813,10 +2813,10 @@ $settings['mail'] = [
 	],
 	'settings_proxy_server' => [
 		'friendly_name' => __('Internet Proxy Address'),
-		'description'   => __('For either core Cacti Services or Plugins that require internet access, enter the proxy server and port here in the following format IP:PORT.  For example 192.168.1.1:8080.'),
+		'description'   => __('For either core Cacti Services or Plugins that require internet access, enter the proxy server and port here in the following format IP:PORT.  For example 192.168.1.1:8080.  The proxy looks up the destination itself, so it must refuse private, loopback and link-local addresses.  A Login Provider that may use a private address is contacted directly.'),
 		'method'        => 'textbox',
 		'default'       => '',
-		'max_length'    => '30',
+		'max_length'    => '255',
 		'size'          => '30'
 	],
 	'settings_proxy_user' => [
@@ -2824,7 +2824,7 @@ $settings['mail'] = [
 		'description'   => __('If your Internet Proxy requires a username, enter it here.'),
 		'method'        => 'textbox',
 		'default'       => '',
-		'max_length'    => '30',
+		'max_length'    => '255',
 		'size'          => '10'
 	],
 	'settings_proxy_password' => [
@@ -2832,7 +2832,7 @@ $settings['mail'] = [
 		'description'   => __('If your Internet Proxy requires a password, enter it here.'),
 		'method'        => 'textbox_password',
 		'default'       => '',
-		'max_length'    => '30',
+		'max_length'    => '255',
 		'size'          => '10'
 	],
 ];

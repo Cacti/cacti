@@ -141,6 +141,7 @@
             "Cacti\\Console\\": "lib/Console/",
             "Cacti\\Auth\\": "lib/Auth/",
             "Cacti\\HtmlSanitizer\\": "lib/HtmlSanitizer/",
+            "Cacti\\Http\\": "lib/Http/",
             "Cacti\\RateLimiter\\": "lib/RateLimiter/",
             "Cacti\\Clock\\": "lib/Clock/"
         },
