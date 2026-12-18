@@ -1089,9 +1089,11 @@ function api_tree_item_save($id, $tree_id, $type, $parent_tree_item_id, $title, 
 		return false;
 	} elseif ($parent_tree_item_id > 0) {
 		$in_tree = db_fetch_cell_prepared('SELECT COUNT(*)
-			FROM graph_tree_items
-			WHERE id = ?
-			AND graph_tree_id = ?',
+			FROM graph_tree_items AS gti
+			INNER JOIN graph_tree AS gt
+			ON gt.id = gti.graph_tree_id
+			WHERE gti.id = ?
+			AND gti.graph_tree_id = ?',
 			array($parent_tree_item_id, $tree_id));
 	} else {
 		$in_tree = db_fetch_cell_prepared('SELECT COUNT(*)

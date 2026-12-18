@@ -116,6 +116,8 @@ TreeSqliteFixture::items(array(
 	array('id' => 3, 'parent' => 2, 'position' => 1, 'graph_tree_id' => 1, 'title' => 'C'),
 	array('id' => 4, 'parent' => 0, 'position' => 2, 'graph_tree_id' => 1, 'title' => 'D'),
 	array('id' => 10, 'parent' => 0, 'position' => 1, 'graph_tree_id' => 2, 'title' => 'E'),
+	/* left behind by tree 3, which was deleted */
+	array('id' => 20, 'parent' => 0, 'position' => 1, 'graph_tree_id' => 3, 'title' => 'F'),
 ));
 
 $before = TreeSqliteFixture::parents();

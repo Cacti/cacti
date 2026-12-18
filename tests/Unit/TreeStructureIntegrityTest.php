@@ -133,6 +133,7 @@ test('Place on a Tree only adds an item to an existing tree, at its root or belo
 	'a branch of another tree'     => [1, 10, []],
 	'a deleted branch'             => [1, 99, []],
 	'the root of a deleted tree'   => [3, 0, []],
+	'a leftover branch of a deleted tree' => [3, 20, []],
 	'a negative branch'            => [1, -1, []],
 ]);
 
