@@ -2,8 +2,10 @@
 // Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
 
 /* Runs the unchanged run lock of poller.php, and the block that acts on it, against a recorded
- * process registry and the real registry functions of lib/poller.php. A live process stands in
- * for an earlier run. Prints what the lock did as JSON when the process ends, as the block exits.
+ * process registry and the real registry functions of lib/poller.php. Live processes stand in
+ * for an earlier run and its unfinished data collectors, one of each ignoring SIGTERM where the
+ * scenario asks for it. Prints what the lock did, and which stand-ins are still alive, as JSON
+ * when the process ends, as the block exits.
  *
  * Usage: php PollerRunLock.php <scenario> [force] */
 
@@ -25,19 +27,74 @@ $block    = str_starts_with($argv[1] ?? '', 'block-');
 $scenario = $block ? substr($argv[1], 6) : ($argv[1] ?? '');
 $force    = ($argv[2] ?? '') === 'force';
 
-/* an earlier run that is still alive: a PHP process started now */
-$null    = array('file', '/dev/null', 'w');
-$sleeper = proc_open(array(PHP_BINARY, '-r', 'sleep(30);'), array(0 => array('file', '/dev/null', 'r'), 1 => $null, 2 => $null), $sleeper_pipes);
-$live    = proc_get_status($sleeper)['pid'];
+define('SQL_NO_CACHE', 'SQL_NO_CACHE');
+
+/* a PHP process that reports once it is ready, so a SIGTERM it ignores cannot arrive first,
+ * and that ends when its standard input is closed */
+function sleeper(string $code) : array {
+	$null    = array('file', '/dev/null', 'w');
+	$process = proc_open(array(PHP_BINARY, '-r', $code . ' fwrite(STDOUT, "ready\n"); fgets(STDIN); sleep(30);'), array(0 => array('pipe', 'r'), 1 => array('pipe', 'w'), 2 => $null), $pipes);
+	$pid     = proc_get_status($process)['pid'];
+
+	fgets($pipes[1]);
+
+	return array($process, $pipes, $pid);
+}
+
+/* SIGKILL takes effect a moment after it is sent, so a process gets half a second to go */
+function running(int $pid) : bool {
+	for ($wait = 0; $wait < 25; $wait++) {
+		if (!posix_kill($pid, 0)) {
+			return false;
+		}
+
+		$stat = (string) @file_get_contents('/proc/' . $pid . '/stat');
+
+		if (substr(ltrim(substr($stat, (int) strrpos($stat, ')') + 1)), 0, 1) === 'Z') {
+			return false;
+		}
+
+		usleep(20000);
+	}
+
+	return true;
+}
+
+$ignore_term = 'pcntl_signal(SIGTERM, SIG_IGN);';
+
+$GLOBALS['sleepers'] = array(
+	'master'   => sleeper($scenario === 'hung' ? $ignore_term : ''),
+	'polite'   => sleeper(''),
+	'stubborn' => sleeper($ignore_term),
+	'exited'   => sleeper('exit;'),
+);
+
+/* the process exits once its input closes; left unreaped, its pid stays in use but its program
+ * can no longer be read, as for a pid that cannot be checked on this host */
+fclose($GLOBALS['sleepers']['exited'][1][0]);
+
+running($GLOBALS['sleepers']['exited'][2]);
+
+$live     = $GLOBALS['sleepers']['master'][2];
+$unproven = $GLOBALS['sleepers']['exited'][2];
+
+$GLOBALS['collectors'] = array(
+	array('pid' => $GLOBALS['sleepers']['polite'][2]),
+	array('pid' => $GLOBALS['sleepers']['stubborn'][2]),
+);
 
 $rows = array(
-	'alive'   => array('pid' => $live, 'registered_age' => 0, 'timeout' => 600),
-	'stuck'   => array('pid' => $live, 'registered_age' => 2, 'timeout' => 1),
-	'dead'    => array('pid' => DEAD_PID, 'registered_age' => 0, 'timeout' => 600),
-	'reused'  => array('pid' => $live, 'registered_age' => 3600, 'timeout' => 600),
-	'foreign' => array('pid' => $live, 'registered_age' => 900, 'heartbeat_age' => 10, 'timeout' => 600, 'hostname' => OTHER_HOST),
-	'expired' => array('pid' => $live, 'registered_age' => 900, 'heartbeat_age' => 700, 'timeout' => 600, 'hostname' => "other-host\n.invalid"),
-	'own'     => array('pid' => getmypid(), 'registered_age' => 0, 'timeout' => 600),
+	'alive'      => array('pid' => $live, 'registered_age' => 0, 'timeout' => 600),
+	'stuck'      => array('pid' => $live, 'registered_age' => 2, 'timeout' => 1),
+	'hung'       => array('pid' => $live, 'registered_age' => 0, 'timeout' => 600),
+	'dead'       => array('pid' => DEAD_PID, 'registered_age' => 0, 'timeout' => 600),
+	'reused'     => array('pid' => $live, 'registered_age' => 3600, 'timeout' => 600),
+	'unproven'   => array('pid' => $unproven, 'registered_age' => 0, 'heartbeat_age' => 10, 'timeout' => 600),
+	/* registered no earlier than the process started, which is all that can be seen without /proc */
+	'silent'     => array('pid' => $unproven, 'registered_age' => 0, 'heartbeat_age' => 700, 'timeout' => 600),
+	'foreign'    => array('pid' => $live, 'registered_age' => 900, 'heartbeat_age' => 10, 'timeout' => 600, 'hostname' => OTHER_HOST),
+	'expired'    => array('pid' => $live, 'registered_age' => 900, 'heartbeat_age' => 700, 'timeout' => 600, 'hostname' => "other-host\n.invalid"),
+	'own'        => array('pid' => getmypid(), 'registered_age' => 0, 'timeout' => 600),
 );
 
 $GLOBALS['table']    = $scenario !== 'missing';
@@ -47,6 +104,7 @@ $affected = array('free' => array(1), 'unreadable' => array(0, 0), 'vanished' =>
 $GLOBALS['affected'] = $affected[$scenario] ?? array(0, 1, 1);
 $GLOBALS['log']      = array();
 $GLOBALS['writes']   = array();
+$GLOBALS['mail']     = array();
 
 function cacti_sizeof($value) {
 	return is_array($value) ? count($value) : 0;
@@ -76,6 +134,24 @@ function db_fetch_row_prepared($sql, $params = array()) {
 	return $GLOBALS['row'];
 }
 
+function db_fetch_assoc_prepared($sql, $params = array(), $log = true, $db = false) {
+	return str_contains($sql, 'poller_time') ? $GLOBALS['collectors'] : array();
+}
+
+function debounce_run_notification($id, $frequency = 7200) {
+	$GLOBALS['mail'][] = $id . ' ' . $frequency;
+
+	return true;
+}
+
+function admin_email($subject, $message) {
+	$GLOBALS['mail'][] = $subject . ': ' . $message;
+}
+
+function __($text, ...$args) {
+	return vsprintf($text, $args);
+}
+
 function db_execute_prepared($sql, $params = array()) {
 	$GLOBALS['writes'][] = strtok(trim($sql), " \t\n") . ' ' . implode(',', array_slice($params, 0, 3));
 
@@ -90,11 +166,19 @@ require dirname(__DIR__, 4) . '/lib/poller.php';
 
 \cacti_fixture_source_functions_in_place(dirname(__DIR__, 4) . '/poller.php', 'PollerRunLockFixture');
 
-register_shutdown_function(function () use ($sleeper) {
+register_shutdown_function(function () {
 	/* registered from a shutdown function, so it reports after the lock has been released */
-	register_shutdown_function(function () use ($sleeper) {
-		proc_terminate($sleeper);
-		proc_close($sleeper);
+	register_shutdown_function(function () {
+		$alive = array();
+
+		foreach ($GLOBALS['sleepers'] as $name => [$process, $pipes, $pid]) {
+			if (running($pid)) {
+				$alive[] = $name;
+			}
+
+			posix_kill($pid, SIGKILL);
+			proc_close($process);
+		}
 
 		$log = array();
 
@@ -103,12 +187,18 @@ register_shutdown_function(function () use ($sleeper) {
 		}
 
 		print json_encode(array(
-			'result' => array_key_exists('result', $GLOBALS) ? $GLOBALS['result'] : 'unset',
-			'log'    => $log,
-			'writes' => $GLOBALS['writes'],
+			'result'  => array_key_exists('result', $GLOBALS) ? $GLOBALS['result'] : 'unset',
+			'log'     => $log,
+			'writes'  => $GLOBALS['writes'],
+			'mail'    => $GLOBALS['mail'],
+			'alive'   => $alive,
+			'pids'    => array_map(fn ($sleeper) => $sleeper[2], $GLOBALS['sleepers']),
+			'elapsed' => microtime(true) - $GLOBALS['started'],
 		)) . PHP_EOL;
 	});
 });
+
+$GLOBALS['started'] = microtime(true);
 
 if ($block) {
 	\cacti_fixture_source_block(

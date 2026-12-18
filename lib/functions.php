@@ -10933,6 +10933,7 @@ function admin_notification_known() {
 		'poller_output_not_empty:*'   => array('Data Collector Poller Output Table Not Empty', 0),
 		'poller_spine_path_invalid:*' => array('Data Collector Spine Path Invalid', 0),
 		'poller_max_runtime:*'        => array('Data Collector Maximum Runtime Exceeded', 0),
+		'poller_run_takeover:*'       => array('Data Collector Earlier Run Ended by the Next Start', 3600),
 		'poller_cycle_exceeded:*'     => array('Data Collector Polling Cycle Exceeded the Poller Interval', 0),
 		'poller_interval_mismatch'    => array('Data Source Step Lower than the Poller Interval', 0),
 		'boost_auto_enabled'          => array('Boost Enabled Automatically for Multiple Data Collectors', 0),
