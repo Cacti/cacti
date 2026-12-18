@@ -44,7 +44,8 @@ test('data_query value_index_parse restores PCRE limits', function () use ($dqSo
 
 test('data_query_duplicate uses strip_tags on name', function () use ($dqSource) {
 	$start = strpos($dqSource, 'function data_query_duplicate(');
-	$body = substr($dqSource, $start, 500);
+	$end   = strpos($dqSource, "\nfunction ", $start + 1);
+	$body  = substr($dqSource, $start, $end === false ? null : $end - $start);
 	expect($body)->toContain('strip_tags($data_query_name)');
 });
 

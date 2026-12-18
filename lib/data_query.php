@@ -766,7 +766,15 @@ function get_data_query_array($snmp_query_id) {
 
 		query_debug_timer_offset('data_query', __esc('Found data query XML file at \'%s\'', $xml_file_path));
 
-		$data = implode('',file($xml_file_path));
+		/* a file that exists but cannot be read is no data query, as a missing one */
+		$lines = file($xml_file_path);
+
+		if ($lines === false) {
+			query_debug_timer_offset('data_query', __esc('Could not read data query XML file at \'%s\'', $xml_file_path));
+			return array();
+		}
+
+		$data = implode('', $lines);
 
 		$xml_data = xml2array($data);
 
@@ -920,14 +928,14 @@ function query_script_host($host_id, $snmp_query_id) {
 				if (cacti_sizeof($script_data_array)) {
 					foreach ($script_data_array as $element) {
 						// We have two spellings for 'delimiter' so keep both for backward compatibility
-						if (isset($script_queries['output_delimeter']) && preg_match("/(.*?)" . preg_quote($script_queries['output_delimeter']) . "(.*)/", $element, $matches)) {
+						if (isset($script_queries['output_delimeter']) && preg_match("/(.*?)" . preg_quote($script_queries['output_delimeter'], '/') . "(.*)/", $element, $matches)) {
 							$script_index = $matches[1];
 							$field_value  = $matches[2];
 
 							$output_array[] = data_query_format_record($host_id, $snmp_query_id, $field_name, $rewrite_value, $field_value, $script_index, '');
 
 							debug_log_insert('data_query', __esc('Found item [%s=\'%s\'] index: %s', $field_name, $field_value, $script_index));
-						} elseif (isset($script_queries['output_delimiter']) && preg_match("/(.*?)" . preg_quote($script_queries['output_delimiter']) . "(.*)/", $element, $matches)) {
+						} elseif (isset($script_queries['output_delimiter']) && preg_match("/(.*?)" . preg_quote($script_queries['output_delimiter'], '/') . "(.*)/", $element, $matches)) {
 							$script_index = $matches[1];
 							$field_value  = $matches[2];
 
@@ -2671,8 +2679,6 @@ function get_ordered_index_type_list($host_id, $data_query_id) {
 		return array();
 	}
 
-	$must_be_numeric = false;
-	$must_be_alpha   = false;
 	$order_found     = true;
 	$order_unknown   = false;
 	$nonunique       = false;
@@ -2689,13 +2695,11 @@ function get_ordered_index_type_list($host_id, $data_query_id) {
 
 	if (isset($raw_xml['index_order_type'])) {
 		switch ($raw_xml['index_order_type']) {
+		/* the type names the display order of the fields, it does not limit
+		 * which field may be the sort field */
 		case 'numeric':
-			$mustbenumeric = true;
-			break;
 		case 'alpha':
 		case 'alphabetic':
-			$mustbealpha = true;
-			break;
 		case 'alphanumeric':
 			break;
 		default:
@@ -2711,7 +2715,7 @@ function get_ordered_index_type_list($host_id, $data_query_id) {
 		}
 
 		if (read_config_option('data_source_trace') == 'on') {
-			cacti_log("Available Sort Fields for Re-Index for Device[$host_id], DQ[$data_query_id] are [" . $raw_xml['index_order'] . "]", false, 'DSTRACE');
+			cacti_log("Available Sort Fields for Re-Index for Device[$host_id], DQ[$data_query_id] are [" . ($raw_xml['index_order'] ?? '') . "]", false, 'DSTRACE');
 		}
 
 	} elseif (!isset($raw_xml['arg_index'])) {
@@ -2801,34 +2805,6 @@ function get_ordered_index_type_list($host_id, $data_query_id) {
 				}
 
 				continue;
-			}
-
-			if ($must_be_alpha || $must_be_numeric) {
-				/* create a list of all values for this index */
-				$field_values = db_fetch_assoc_prepared('SELECT field_value
-					FROM host_snmp_cache
-					WHERE host_id = ?
-					AND snmp_query_id = ?
-					AND field_name = ?',
-					array($host_id, $data_query_id, $field_name));
-
-				if (cacti_sizeof($field_values)) {
-					foreach ($field_values as $value) {
-						if ($must_be_numeric && !is_numeric($value)) {
-							if (read_config_option('data_source_trace') == 'on') {
-								cacti_log("Field Name '$field_name' found not suitable.  Must be numeric and non-numeric data found during Re-Index for Device[$host_id], DQ[$data_query_id]", false, 'DSTRACE');
-							}
-
-							continue;
-						} elseif ($must_be_alpha && is_numeric($value)) {
-							if (read_config_option('data_source_trace') == 'on') {
-								cacti_log("Field Name '$field_name' found not suitable.  Must be alphabetic and alphabetic data found during Re-Index for Device[$host_id], DQ[$data_query_id]", false, 'DSTRACE');
-							}
-
-							continue;
-						}
-					}
-				}
 			}
 
 			if (read_config_option('data_source_trace') == 'on') {
@@ -3242,6 +3218,8 @@ function api_data_query_errors($snmp_query_graph_id, $post) {
  * @return int|false The id of the new data query or false on failure.
  */
 function data_query_duplicate($_data_query_id, $data_query_name) {
+	global $database_sessions, $database_hostname, $database_port, $database_default;
+
 	$data_query = db_fetch_row_prepared('SELECT *
 		FROM snmp_query
 		WHERE id = ?',
@@ -3261,7 +3239,24 @@ function data_query_duplicate($_data_query_id, $data_query_name) {
 	$save['hash'] = generate_hash();
 	$save['name'] = $data_query_name;
 
+	/* the copy is all or nothing: a failed save must not leave a partial data query. A caller
+	 * that has a transaction open keeps it and decides what to do with a false return. */
+	$connection = $database_sessions["$database_hostname:$database_port:$database_default"] ?? null;
+	$own        = !is_object($connection) || !$connection->inTransaction();
+
+	if ($own && !db_begin_transaction()) {
+		return false;
+	}
+
 	$data_query_id = sql_save($save, 'snmp_query');
+
+	if (!$data_query_id) {
+		if ($own) {
+			db_rollback_transaction();
+		}
+
+		return false;
+	}
 
 	$_snmp_query_graph = db_fetch_assoc_prepared('SELECT *
 		FROM snmp_query_graph
@@ -3276,6 +3271,14 @@ function data_query_duplicate($_data_query_id, $data_query_name) {
 			$save['snmp_query_id'] = $data_query_id;
 			$sqg_id = sql_save($save, 'snmp_query_graph');
 
+			if (!$sqg_id) {
+				if ($own) {
+					db_rollback_transaction();
+				}
+
+				return false;
+			}
+
 			$_snmp_query_graph_rrd = db_fetch_assoc_prepared('SELECT *
 				FROM snmp_query_graph_rrd
 				WHERE snmp_query_graph_id = ?',
@@ -3283,11 +3286,20 @@ function data_query_duplicate($_data_query_id, $data_query_name) {
 
 			if (cacti_sizeof($_snmp_query_graph_rrd)) {
 				foreach($_snmp_query_graph_rrd as $_sqgr) {
-					$save = $_sqgr;
+					/* the table has a composite key and no auto-increment id, so sql_save()
+					 * cannot report whether the row was written */
+					$saved = db_execute_prepared('INSERT INTO snmp_query_graph_rrd
+						(snmp_query_graph_id, data_template_id, data_template_rrd_id, snmp_field_name)
+						VALUES (?, ?, ?, ?)',
+						array($sqg_id, $_sqgr['data_template_id'], $_sqgr['data_template_rrd_id'], $_sqgr['snmp_field_name']));
 
-					$save['snmp_query_graph_id'] = $sqg_id;
+					if (!$saved) {
+						if ($own) {
+							db_rollback_transaction();
+						}
 
-					sql_save($save, 'snmp_query_graph_rrd');
+						return false;
+					}
 				}
 			}
 
@@ -3304,7 +3316,13 @@ function data_query_duplicate($_data_query_id, $data_query_name) {
 
 					$save['snmp_query_graph_id'] = $sqg_id;
 
-					sql_save($save, 'snmp_query_graph_rrd_sv');
+					if (!sql_save($save, 'snmp_query_graph_rrd_sv')) {
+						if ($own) {
+							db_rollback_transaction();
+						}
+
+						return false;
+					}
 				}
 			}
 
@@ -3321,12 +3339,24 @@ function data_query_duplicate($_data_query_id, $data_query_name) {
 
 					$save['snmp_query_graph_id'] = $sqg_id;
 
-					sql_save($save, 'snmp_query_graph_sv');
+					if (!sql_save($save, 'snmp_query_graph_sv')) {
+						if ($own) {
+							db_rollback_transaction();
+						}
+
+						return false;
+					}
 				}
 			}
 		}
-
-		return $data_query_id;
 	}
+
+	if ($own && !db_commit_transaction()) {
+		db_rollback_transaction();
+
+		return false;
+	}
+
+	return $data_query_id;
 }
 

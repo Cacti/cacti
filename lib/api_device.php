@@ -222,37 +222,38 @@ function api_device_purge_deleted_devices() {
 function api_device_remove_multi($device_ids, $delete_type = 2) {
 	global $config;
 
-	$devices_to_delete = '';
-	$i = 0;
+	if (!cacti_sizeof($device_ids)) {
+		return;
+	}
+
+	$device_ids = array_values(array_filter(array_map('intval', $device_ids), function ($id) {
+		return $id > 0;
+	}));
 
 	if (cacti_sizeof($device_ids)) {
 		api_plugin_hook_function('device_remove', $device_ids);
 
-		$data_sources = array();
-		$graphs       = array();
+		$placeholders = implode(', ', array_fill(0, cacti_sizeof($device_ids), '?'));
+		$devices_to_delete = implode(', ', $device_ids);
 
 		$data_sources = array_rekey(
-			db_fetch_assoc('SELECT id
+			db_fetch_assoc_prepared("SELECT id
 				FROM data_local
-				WHERE host_id IN (' . implode(', ', $device_ids) . ')'),
+				WHERE host_id IN ($placeholders)",
+				$device_ids),
 			'id', 'id'
 		);
 
 		$graphs = array_rekey(
-			db_fetch_assoc('SELECT id
+			db_fetch_assoc_prepared("SELECT id
 				FROM graph_local
-				WHERE host_id IN (' . implode(', ', $device_ids) . ')'),
+				WHERE host_id IN ($placeholders)",
+				$device_ids),
 			'id', 'id'
 		);
 
 		/* build the list */
 		foreach($device_ids as $device_id) {
-			if ($i == 0) {
-				$devices_to_delete .= $device_id;
-			} else {
-				$devices_to_delete .= ', ' . $device_id;
-			}
-
 			/* poller commands go one at a time due to trashy logic */
 			db_execute_prepared('DELETE FROM poller_item    WHERE host_id = ?', array($device_id));
 			db_execute_prepared('DELETE FROM poller_reindex WHERE host_id = ?', array($device_id));
@@ -262,21 +263,19 @@ function api_device_remove_multi($device_ids, $delete_type = 2) {
 				FROM host
 				WHERE id = ?',
 				array($device_id));
-
-			$i++;
 		}
 
 		$poller_ids = get_remote_poller_ids_from_devices($devices_to_delete);
 
 		// handle removal or mark for removal as required
-		db_execute("DELETE FROM host WHERE id IN ($devices_to_delete) AND poller_id = 1");
-		db_execute("UPDATE host SET deleted = 'on' WHERE id IN ($devices_to_delete) AND poller_id != 1");
+		db_execute_prepared("DELETE FROM host WHERE id IN ($placeholders) AND poller_id = 1", $device_ids);
+		db_execute_prepared("UPDATE host SET deleted = 'on' WHERE id IN ($placeholders) AND poller_id != 1", $device_ids);
 
-		db_execute("DELETE FROM host_graph       WHERE host_id IN ($devices_to_delete)");
-		db_execute("DELETE FROM host_snmp_query  WHERE host_id IN ($devices_to_delete)");
-		db_execute("DELETE FROM host_snmp_cache  WHERE host_id IN ($devices_to_delete)");
-		db_execute("DELETE FROM graph_tree_items WHERE host_id IN ($devices_to_delete)");
-		db_execute("DELETE FROM reports_items    WHERE host_id IN ($devices_to_delete)");
+		db_execute_prepared("DELETE FROM host_graph       WHERE host_id IN ($placeholders)", $device_ids);
+		db_execute_prepared("DELETE FROM host_snmp_query  WHERE host_id IN ($placeholders)", $device_ids);
+		db_execute_prepared("DELETE FROM host_snmp_cache  WHERE host_id IN ($placeholders)", $device_ids);
+		db_execute_prepared("DELETE FROM graph_tree_items WHERE host_id IN ($placeholders)", $device_ids);
+		db_execute_prepared("DELETE FROM reports_items    WHERE host_id IN ($placeholders)", $device_ids);
 
 		if ($delete_type == 2) {
 			api_delete_graphs($graphs, $delete_type);
@@ -286,15 +285,16 @@ function api_device_remove_multi($device_ids, $delete_type = 2) {
 			 * one that a graph on another device still uses is kept
 			 */
 			$data_sources = array_rekey(
-				db_fetch_assoc('SELECT id
+				db_fetch_assoc_prepared("SELECT id
 					FROM data_local
-					WHERE host_id IN (' . $devices_to_delete . ')
+					WHERE host_id IN ($placeholders)
 					AND id NOT IN (
 						SELECT dtr.local_data_id
 						FROM data_template_rrd AS dtr
 						INNER JOIN graph_templates_item AS gti
 						ON gti.task_item_id = dtr.id
-					)'),
+					)",
+					$device_ids),
 				'id', 'id'
 			);
 
@@ -302,8 +302,8 @@ function api_device_remove_multi($device_ids, $delete_type = 2) {
 		} else {
 			api_data_source_disable_multi($data_sources);
 
-			db_execute("UPDATE graph_local SET host_id = 0 WHERE host_id IN($devices_to_delete)");
-			db_execute("UPDATE data_local  SET host_id = 0 WHERE host_id IN($devices_to_delete)");
+			db_execute_prepared("UPDATE graph_local SET host_id = 0 WHERE host_id IN ($placeholders)", $device_ids);
+			db_execute_prepared("UPDATE data_local  SET host_id = 0 WHERE host_id IN ($placeholders)", $device_ids);
 		}
 
 		if (cacti_sizeof($poller_ids)) {
@@ -2903,6 +2903,12 @@ function api_clone_device_template($template_id, $template_name, $include_gt, $c
 			$new_dq      = data_query_duplicate($id, $new_name);
 			$new_xml     = false;
 			$new_script  = false;
+
+			if (!$new_dq) {
+				api_clone_message(sprintf('ERROR: Unable to clone Data Query \'%s\' to \'%s\'', $objects['data_queries'][$id]['name'], $new_name), true);
+
+				continue;
+			}
 
 			api_clone_message(sprintf('NOTE: Cloning Data Query \'%s\' to \'%s\'', $objects['data_queries'][$id]['name'], $new_name), true);
 
