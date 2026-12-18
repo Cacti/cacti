@@ -140,3 +140,19 @@ test('data-query discovery creates only missing matching string indexes and pres
 	$r = cacti_test_isolated_probe(dirname(__DIR__) . '/fixtures/automation_dq_scale_probe.php', ['10', '8', 'mixed']);
 	expect($r['duplicate_checks'])->toBe(0);
 });
+
+test('Graph Rules of a Device Template decide which automatic aggregates a device gets', function () {
+	$r = cacti_test_isolated_probe(dirname(__DIR__) . '/fixtures/automation_scoped_aggregate_probe.php');
+
+	$traffic = ['1' => 'device-1 traffic: 2 of device 1'];
+	$grown   = ['1' => 'device-1 traffic: 3 of device 1'];
+	$both    = ['graphs' => ['traffic' => 3, 'errors' => 3], 'aggregates' => $grown + ['2' => 'device-1 errors: 3 of device 1']];
+
+	expect($r['errors'])->toBe([])
+		->and($r['scoped'])->toEqual(['graphs' => ['traffic' => 2], 'aggregates' => $traffic])
+		->and($r['general'])->toEqual(['graphs' => ['traffic' => 1, 'errors' => 1], 'aggregates' => ['1' => 'device-2 traffic: 1 of device 2', '2' => 'device-2 errors: 1 of device 2']])
+		->and($r['other'])->toEqual(['graphs' => ['errors' => 1], 'aggregates' => ['2' => 'device-3 errors: 1 of device 3']])
+		->and($r['reindexed'])->toEqual(['graphs' => ['traffic' => 3], 'aggregates' => $grown])
+		->and($r['extended'])->toEqual($both)
+		->and($r['repeated'])->toEqual($both);
+});

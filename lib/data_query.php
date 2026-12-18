@@ -676,13 +676,14 @@ function data_query_remove_disabled_items(array $orphaned_ids) : void {
 		$archive_tables = array_rekey(
 			db_fetch_assoc('SELECT TABLE_NAME
 				FROM information_schema.TABLES
-				WHERE TABLE_NAME LIKE "poller_output_boost_arch%"'),
+				WHERE TABLE_SCHEMA = DATABASE()
+				AND TABLE_NAME REGEXP "^poller_output_boost_arch_[0-9]+$"'),
 			'TABLE_NAME', 'TABLE_NAME'
 		);
 
 		if (cacti_sizeof($archive_tables)) {
 			foreach ($archive_tables as $table) {
-				db_execute_prepared("DELETE FROM $table
+				db_execute_prepared("DELETE FROM `$table`
 					WHERE local_data_id IN ($in)", $params, false);
 			}
 		}
@@ -936,7 +937,9 @@ function query_script_host(int $host_id, int $snmp_query_id) : ?bool {
 	global $data_query_rewrite_indexes_cache;
 
 	$data_query_rewrite_indexes_cache = [];
-	$script_queries                   = get_data_query_array($snmp_query_id);
+	rewrite_snmp_enum_value(null);
+
+	$script_queries = get_data_query_array($snmp_query_id);
 
 	// invalid xml check
 	if (cacti_sizeof($script_queries) == 0) {
@@ -1402,7 +1405,7 @@ function query_snmp_host(int $host_id, int $snmp_query_id) : ?bool {
 
 	// Filtered index by value
 	if (isset($snmp_queries['value_index_parse'])) {
-		$value_parse_regexp = '/' . str_replace('VALUE/REGEXP:', '', $snmp_queries['value_index_parse']) . '/';
+		$value_parse_regexp = data_query_regexp($snmp_queries['value_index_parse'], 'VALUE/REGEXP:');
 
 		foreach ($snmp_indexes as $oid => $value) {
 			if (!preg_match($value_parse_regexp, $value)) {
@@ -1420,7 +1423,7 @@ function query_snmp_host(int $host_id, int $snmp_query_id) : ?bool {
 
 	// parse the index if required
 	if (isset($snmp_queries['oid_index_parse'])) {
-		$index_parse_regexp = '/' . str_replace('OID/REGEXP:', '', $snmp_queries['oid_index_parse']) . '/';
+		$index_parse_regexp = data_query_regexp($snmp_queries['oid_index_parse'], 'OID/REGEXP:');
 
 		$parsed_indexes = [];
 
@@ -1485,7 +1488,7 @@ function query_snmp_host(int $host_id, int $snmp_query_id) : ?bool {
 				$oid_rewrite_replacement = null;
 
 				if (isset($field_array['oid_rewrite_pattern']) && isset($field_array['oid_rewrite_replacement'])) {
-					$oid_rewrite_pattern     = '/' . str_replace('OID/REGEXP:', '', $field_array['oid_rewrite_pattern']) . '/';
+					$oid_rewrite_pattern     = data_query_regexp($field_array['oid_rewrite_pattern'], 'OID/REGEXP:');
 					$oid_rewrite_replacement = $field_array['oid_rewrite_replacement'];
 					query_debug_timer_offset('data_query', __esc('Found OID rewrite rule: \'s/%s/%s/\'', $oid_rewrite_pattern, $oid_rewrite_replacement));
 				}
@@ -1563,9 +1566,9 @@ function query_snmp_host(int $host_id, int $snmp_query_id) : ?bool {
 					$value = null;
 
 					if (str_starts_with($field_array['source'], 'OID/REGEXP:')) {
-						$value = preg_replace('/' . str_replace('OID/REGEXP:', '', $field_array['source']) . '/', '\\1', $oid);
+						$value = preg_replace(data_query_regexp($field_array['source'], 'OID/REGEXP:'), '\\1', $oid);
 					} elseif (str_starts_with($field_array['source'], 'OID2HEX/REGEXP:')) {
-						$value = preg_replace('/' . str_replace('OID2HEX/REGEXP:', '', $field_array['source']) . '/', '\\1', $oid);
+						$value = preg_replace(data_query_regexp($field_array['source'], 'OID2HEX/REGEXP:'), '\\1', $oid);
 
 						$parts    = explode('.', (string) $value);
 						$ip_value = '';
@@ -1648,7 +1651,7 @@ function query_snmp_host(int $host_id, int $snmp_query_id) : ?bool {
 
 						foreach ($values as $key => $value) {
 							if (str_starts_with($field_array['source'], 'VALUE/REGEXP:') && !$value['failed']) {
-								$values[$key]['value'] = preg_replace('/' . str_replace('VALUE/REGEXP:', '', $field_array['source']) . '/', '\\1', (string) $values[$key]['value']);
+								$values[$key]['value'] = preg_replace(data_query_regexp($field_array['source'], 'VALUE/REGEXP:'), '\\1', (string) $values[$key]['value']);
 							}
 						}
 					}
@@ -1687,7 +1690,7 @@ function query_snmp_host(int $host_id, int $snmp_query_id) : ?bool {
 					}
 
 					if (!$failed) {
-						$value = preg_replace('/' . str_replace('VALUE/REGEXP:', '', $field_array['source']) . '/', '\\1', $value);
+						$value = preg_replace(data_query_regexp($field_array['source'], 'VALUE/REGEXP:'), '\\1', $value);
 					}
 
 					query_debug_timer_offset('data_query', __esc('Executing SNMP get for data @ \'%s\' [value=\'%s\']', $oid, $value));
@@ -1746,9 +1749,16 @@ function query_snmp_host(int $host_id, int $snmp_query_id) : ?bool {
 			}
 
 			if (preg_match('/^value/i', $field_array['source'])) {
+				$field_index_regexp = $field_array['oid_index_parse'] ?? $index_parse_regexp;
+
+				// a field may carry the pattern in the form the data query itself uses
+				if (str_starts_with($field_index_regexp, 'OID/REGEXP:')) {
+					$field_index_regexp = data_query_regexp($field_index_regexp, 'OID/REGEXP:');
+				}
+
 				if (cacti_sizeof($snmp_data)) {
 					foreach ($snmp_data as $oid => $value) {
-						$index_regex = ($field_array['oid_index_parse'] ?? $index_parse_regexp) . (isset($field_array['oid_suffix']) ? ('.' . $field_array['oid_suffix']) : '');
+						$index_regex = $field_index_regexp . (isset($field_array['oid_suffix']) ? ('.' . $field_array['oid_suffix']) : '');
 
 						if (!preg_match($index_regex, $oid)) {
 							continue;
@@ -1777,7 +1787,7 @@ function query_snmp_host(int $host_id, int $snmp_query_id) : ?bool {
 
 							$mode = 'value';
 						} elseif (preg_match('/VALUE\/REGEXP:(.*)/', $field_array['source'], $matches)) {
-							$modified_value = preg_replace('/' . $matches[1] . '/', '\\1', $value);
+							$modified_value = preg_replace(data_query_regexp($matches[1]), '\\1', $value);
 							$mode           = 'regexp value parse';
 						} elseif (preg_match('/^VALUE\/TEST:(.*):(.*):(.*)/', $field_array['source'], $matches)) {
 							$modified_value = (strcmp($matches[1], $value) !== 0) ? $matches[3] : $matches[2];
@@ -1805,7 +1815,7 @@ function query_snmp_host(int $host_id, int $snmp_query_id) : ?bool {
 						// Re-initialize the index
 						$snmp_index  = '';
 
-						$parse_value = preg_replace('/' . str_replace('OID/REGEXP:', '', $field_array['source']) . '/', '\\1', $oid);
+						$parse_value = preg_replace(data_query_regexp($field_array['source'], 'OID/REGEXP:'), '\\1', $oid);
 
 						if (isset($snmp_queries['oid_index_parse'])) {
 							$snmp_index = preg_replace($index_parse_regexp, '\\1', $oid);
@@ -1861,7 +1871,7 @@ function query_snmp_host(int $host_id, int $snmp_query_id) : ?bool {
 						// Re-initialize the index
 						$snmp_index  = '';
 
-						$parse_value = preg_replace('/' . str_replace('OID2HEX/REGEXP:', '', $field_array['source']) . '/', '\\1', $oid);
+						$parse_value = preg_replace(data_query_regexp($field_array['source'], 'OID2HEX/REGEXP:'), '\\1', $oid);
 
 						if (isset($snmp_queries['oid_index_parse'])) {
 							$snmp_index = preg_replace($index_parse_regexp, '\\1', $oid);
@@ -1917,7 +1927,7 @@ function query_snmp_host(int $host_id, int $snmp_query_id) : ?bool {
 						// Re-initialize the index
 						$snmp_index  = '';
 
-						$parse_value = preg_replace('/' . $regex_array[0] . '/', $regex_array[1], $oid);
+						$parse_value = preg_replace(data_query_regexp($regex_array[0]), $regex_array[1], $oid);
 
 						if (isset($snmp_queries['oid_index_parse'])) {
 							$snmp_index = preg_replace($index_parse_regexp, '\\1', $oid);
@@ -2291,9 +2301,8 @@ function data_query_rewrite_indexes(array &$errmsg, int $host_id, int $snmp_quer
 					if (!isset($data_query_rewrite_indexes_cache[$hash])) {
 						$data_query_rewrite_indexes_cache[$hash] = [];
 
-						$iv = db_qstr($iv);
-
-						$field_values = db_fetch_assoc_prepared('SELECT snmp_index, field_value
+						// the table still holds the last run, so a field that returned nothing in this run has no values
+						$field_values = is_array($fields_processed) ? [] : db_fetch_assoc_prepared('SELECT snmp_index, field_value
 							FROM host_snmp_cache
 							WHERE host_id = ?
 							AND snmp_query_id = ?
@@ -2355,6 +2364,24 @@ function data_query_rewrite_indexes(array &$errmsg, int $host_id, int $snmp_quer
 }
 
 /**
+ * Builds a regular expression from a data query resource pattern.
+ *
+ * Resource patterns are written without delimiters, and interface names and
+ * paths often hold a slash, so a slash that the pattern does not already
+ * escape is escaped here.
+ *
+ * @param string $pattern The pattern from the resource file.
+ * @param string $prefix  The keyword in front of the pattern, for example 'VALUE/REGEXP:'.
+ *
+ * @return string The delimited regular expression.
+ */
+function data_query_regexp(string $pattern, string $prefix = '') : string {
+	$pattern = str_replace($prefix, '', $pattern);
+
+	return '/' . preg_replace('~\\\\.(*SKIP)(*FAIL)|/~s', '\\/', $pattern) . '/';
+}
+
+/**
  * Rewrites an SNMP enumeration value based on a translation map.
  *
  * @param string|null $field_name The name of the field to which the translation map applies.
@@ -2406,13 +2433,18 @@ function rewrite_snmp_enum_value(string|null $field_name, string|null $value = n
 
 		foreach ($map as $src => $dst) {
 			if (preg_match('/^REGEXP(NC)?:(.*)$/', $src, $matches)) {
-				if ($matches[1] == 'NC') {
-					$src = '/' . str_replace('/', '\/', $matches[2]) . '/i';
-				} else {
-					$src = '/' . str_replace('/', '\/', $matches[1]) . '/';
-				}
+				$src = data_query_regexp($matches[2]) . ($matches[1] == 'NC' ? 'i' : '');
 			} else {
-				$src = '/^' . str_replace('/^', '\/', $src) . '$/';
+				/* The text itself always matches, and older XML files also use it as an
+				 * expression.  It is tested alone, because a trailing backslash would
+				 * escape the bar that joins the two and still give a valid pattern. */
+				$literal = preg_quote($src, '/');
+
+				if (@preg_match(data_query_regexp('^(?:' . $src . ')$'), '') === false) {
+					$src = '/^' . $literal . '$/';
+				} else {
+					$src = data_query_regexp('^(?:' . $src . '|' . $literal . ')$');
+				}
 			}
 
 			$mapcache[$field_name][$src] = $dst;
@@ -2820,6 +2852,11 @@ function get_formatted_data_query_index(int $host_id, int $data_query_id, string
 		WHERE host_id = ?
 		AND snmp_query_id = ?',
 		[$host_id, $data_query_id]);
+
+	// graphs outlive the data query's association with the device, so fall back to the index itself
+	if (!isset($sort_cache['title_format'])) {
+		return $data_query_index;
+	}
 
 	return substitute_snmp_query_data($sort_cache['title_format'], $host_id, $data_query_id, $data_query_index);
 }

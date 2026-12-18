@@ -97,8 +97,8 @@ $source = dirname(__DIR__, 3) . '/lib/poller.php';
 
 $core = [
 	'automation_graph_rule_items', 'automation_graph_rules', 'automation_match_rule_items',
-	'automation_snmp', 'automation_snmp_items', 'automation_templates', 'automation_tree_rule_items',
-	'automation_tree_rules', 'data_input', 'host_template', 'host_template_graph',
+	'automation_snmp', 'automation_snmp_items', 'automation_templates', 'automation_templates_rules',
+	'automation_tree_rule_items', 'automation_tree_rules', 'data_input', 'host_template', 'host_template_graph',
 	'host_template_snmp_query', 'snmp_query', 'data_input_fields', 'poller', 'version'
 ];
 $plugins = ['plugin_config', 'plugin_hooks', 'plugin_realms'];

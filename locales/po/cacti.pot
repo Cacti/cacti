@@ -2490,7 +2490,7 @@ msgid "Device Description Pattern"
 msgstr ""
 
 #: automation_templates.php
-msgid "Represents the final desired Device description to be used in Cacti.  The following replacement values can be used: |sysName|, |ipAddress|, |dnsName|, |dnsShortName|, |sysLocation|.  The following functions can also be used: CONCAT(), SUBSTRING(), SUBSTRING_INDEX().  See the MySQL/MariaDB documentation for examples on how to use these functions.  An example would be: CONCAT('|sysName|', SUBSTRING('|sysLocation|',1,3)).  Take care to include quoting around the variables names when used in the supported MySQL/MariaDB function examples."
+msgid "Represents the final desired Device description to be used in Cacti.  The following replacement values can be used: |sysName|, |ipAddress|, |dnsName|, |dnsShortName|, |sysLocation|.  An example would be: |sysName| - |sysLocation|.  Functions such as CONCAT() cannot be used.  The system name is used instead when the pattern contains a function, any other |word| value, or a value that the Device does not have."
 msgstr ""
 
 #: automation_templates.php
@@ -15002,8 +15002,11 @@ msgid "Can not find the Tree Rule with the ID %s"
 msgstr ""
 
 #: lib/api_automation.php
-#, php-format
-msgid "Automation Network SNMP Rule '%s' %s!"
+msgid "The Automation import holds an entry that is damaged or incomplete."
+msgstr ""
+
+#: lib/api_automation.php
+msgid "The Automation import could not be saved."
 msgstr ""
 
 #: lib/api_automation.php
@@ -15013,12 +15016,17 @@ msgstr ""
 
 #: lib/api_automation.php
 #, php-format
-msgid "Automation Network SNMP Option %s!"
+msgid "Automation Network SNMP Rule '%s' %s!"
 msgstr ""
 
 #: lib/api_automation.php
 #, php-format
 msgid "Automation Network SNMP Option %s Failed!"
+msgstr ""
+
+#: lib/api_automation.php
+#, php-format
+msgid "Automation Network SNMP Option %s!"
 msgstr ""
 
 #: lib/api_automation.php
@@ -15030,16 +15038,7 @@ msgid "The Automation Network Rule import columns do not match the database sche
 msgstr ""
 
 #: lib/api_automation.php
-msgid "The Device Template related to the Network Rule is not loaded in this Cacti System.  Please edit this Network and set the Device Template, or Import the Device Template and then re-import this Automation Rule."
-msgstr ""
-
-#: lib/api_automation.php
-msgid "Unknown Device Template"
-msgstr ""
-
-#: lib/api_automation.php
-#, php-format
-msgid "Automation Network Rule '%s' %s!"
+msgid "Automation Network Rule Import data is either for another object type or not JSON formatted."
 msgstr ""
 
 #: lib/api_automation.php
@@ -15048,7 +15047,8 @@ msgid "Automation Network Rule '%s' %s Failed!"
 msgstr ""
 
 #: lib/api_automation.php
-msgid "Automation Network Rule Import data is either for another object type or not JSON formatted."
+#, php-format
+msgid "Automation Network Rule '%s' %s!"
 msgstr ""
 
 #: lib/api_automation.php
@@ -15067,12 +15067,12 @@ msgstr ""
 
 #: lib/api_automation.php
 #, php-format
-msgid "Automation Graph Rule '%s' %s!"
+msgid "Automation Graph Rule '%s' %s Failed!"
 msgstr ""
 
 #: lib/api_automation.php
 #, php-format
-msgid "Automation Graph Rule '%s' %s Failed!"
+msgid "Automation Graph Rule '%s' %s!"
 msgstr ""
 
 #: lib/api_automation.php
@@ -15101,12 +15101,12 @@ msgstr ""
 
 #: lib/api_automation.php
 #, php-format
-msgid "Automation Tree Rule '%s' %s!"
+msgid "Automation Tree Device Rule '%s' %s Failed!"
 msgstr ""
 
 #: lib/api_automation.php
 #, php-format
-msgid "Automation Tree Device Rule '%s' %s Failed!"
+msgid "Automation Tree Rule '%s' %s!"
 msgstr ""
 
 #: lib/api_automation.php
@@ -15135,7 +15135,7 @@ msgstr ""
 
 #: lib/api_automation.php
 #, php-format
-msgid "The Cacti install does not include the Device Template with the hash '%s'!"
+msgid "Automation Device Rule '%s' %s Failed!"
 msgstr ""
 
 #: lib/api_automation.php
@@ -15145,21 +15145,12 @@ msgstr ""
 
 #: lib/api_automation.php
 #, php-format
-msgid "Automation Device Rule '%s' %s Failed!"
+msgid "Automation Device Rule Item '%s' %s Failed!"
 msgstr ""
 
 #: lib/api_automation.php
 #, php-format
 msgid "Automation Device Rule Item '%s' %s!"
-msgstr ""
-
-#: lib/api_automation.php
-#, php-format
-msgid "Automation Device Rule Item '%s' %s Failed!"
-msgstr ""
-
-#: lib/api_automation.php
-msgid "The Thold Plugin is not Installed on this system.  So, Thresholds will not be imported."
 msgstr ""
 
 #: lib/api_automation.php
@@ -15170,6 +15161,15 @@ msgstr ""
 #: lib/api_automation.php
 #, php-format
 msgid "Automation Threshold Template Device '%s' %s Failed!"
+msgstr ""
+
+#: lib/api_automation.php
+#, php-format
+msgid "The Cacti install does not include the Device Template with the hash '%s'!"
+msgstr ""
+
+#: lib/api_automation.php
+msgid "The Thold Plugin is not Installed on this system.  So, Thresholds will not be imported."
 msgstr ""
 
 #: lib/api_automation.php

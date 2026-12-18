@@ -65,13 +65,22 @@ function db_execute_prepared(...$arguments): bool {
 
 	return true;
 }
+function db_begin_transaction(): bool {
+	return true;
+}
+function db_commit_transaction(): bool {
+	return true;
+}
+function db_rollback_transaction(): bool {
+	return true;
+}
 function sql_save($data, $table): int {
 	$GLOBALS['import_writes'][] = [$table, $data];
 
 	return 10;
 }
 
-foreach (['automation_query_field_table_aliases', 'get_query_fields', 'array_minus', 'api_automation_sensitive_host_columns', 'cacti_automation_is_sensitive_host_field', 'automation_validate_import_match_fields', 'automation_graph_rule_import', 'automation_tree_rule_import', 'automation_template_import', 'automation_graph_rule_export', 'automation_tree_rule_export'] as $function) {
+foreach (['automation_query_field_table_aliases', 'get_query_fields', 'array_minus', 'api_automation_sensitive_host_columns', 'cacti_automation_is_sensitive_host_field', 'automation_validate_import_match_fields', 'automation_import_text', 'automation_import_row_valid', 'automation_import_rows_valid', 'automation_import_tree_rules_valid', 'automation_import_device_rules_valid', 'automation_import_damaged', 'automation_import_entry', 'automation_import_graph_rule_ids', 'automation_import_items_save', 'automation_graph_rule_save', 'automation_graph_rule_import', 'automation_tree_rule_save', 'automation_tree_rule_import', 'automation_template_import', 'automation_graph_rule_export', 'automation_tree_rule_export'] as $function) {
 	\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/api_automation.php', $function, __NAMESPACE__);
 }
 $cases = 0;
@@ -137,7 +146,7 @@ foreach ([['tree_rule_items', true], ['graph_rule_items', false], ['tree_match_i
 
 // Valid rule items are written unchanged after the rule itself.
 foreach ([['graph_rule_items', 'ifName', fn ($rule) => automation_graph_rule_import(['graph_rules' => [$rule]])], ['tree_rule_items', AUTOMATION_TREE_ITEM_TYPE_STRING, fn ($rule) => automation_tree_rule_import(['tree_rules' => [$rule]])], ['tree_rule_items', 'ht.name', fn ($rule) => automation_tree_rule_import(['tree_rules' => [$rule]])]] as [$item_key, $field, $import]) {
-	$rule = ['hash' => 'rule-hash', 'name' => 'Fixture', 'snmp_query_id' => 'query-hash', 'graph_type_id' => 'graph-hash', 'graph_rule_items' => [], 'graph_match_items' => [], 'tree_rule_items' => [], 'tree_match_items' => []];
+	$rule = ['hash' => 'rule-hash', 'name' => 'Fixture', 'snmp_query_id' => 'query-hash', 'graph_type_id' => 'graph-hash'];
 
 	$rule[$item_key]          = [['hash' => 'rule-item-hash', 'field' => $field, 'operation' => '1']];
 	$GLOBALS['import_writes'] = [];
@@ -172,7 +181,7 @@ foreach ([['0', 'ht.name', 'Linux'], ['1', '', ''], ['3', 's.name', 'HQ'], ['2',
 
 $exports = [
 	'graph' => [['id' => '7', 'hash' => 'graph-rule-hash', 'name' => 'Fixture', 'snmp_query_id' => '1', 'graph_type_id' => '2', 'enabled' => 'on'], fn () => automation_graph_rule_export(7), fn ($json) => automation_graph_rule_import($json)],
-	'tree'  => [['id' => '7', 'hash' => 'tree-rule-hash', 'name' => 'Fixture', 'tree_id' => '1', 'tree_item_id' => '0', 'leaf_type' => '2', 'host_grouping_type' => '1', 'enabled' => 'on'], fn () => automation_tree_rule_export(7), fn ($json) => automation_tree_rule_import($json)],
+	'tree'  => [['id' => '7', 'hash' => 'tree-rule-hash', 'name' => 'Fixture', 'sort_type' => '1', 'tree_id' => '1', 'tree_item_id' => '0', 'leaf_type' => '2', 'host_grouping_type' => '1', 'enabled' => 'on'], fn () => automation_tree_rule_export(7), fn ($json) => automation_tree_rule_import($json)],
 ];
 
 foreach ($exports as [$rule_row, $export, $import]) {
