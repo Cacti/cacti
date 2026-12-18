@@ -15,9 +15,11 @@
 /*
  * Runs the unchanged api_tree_create_node() or api_tree_copy_node() against
  * an SQLite graph tree, tree 1: A(1) > B(2) > C(3), D(4) at the root, and
- * tree 2: E(10), with device 5. Prints the items added and the HTTP status.
+ * tree 2: E(10), with device 5. Prints the items added, the HTTP status and
+ * the response body. A third element of true makes the item save fail.
  *
  *   php TreeParentProbe.php '["create", "tbranch:4"]'
+ *   php TreeParentProbe.php '["create", "tbranch:4", true]'
  */
 
 namespace CactiTreeParentProbe;
@@ -81,12 +83,18 @@ function cacti_count($value) {
 }
 
 function sql_save($save, $table) {
+	if ($GLOBALS['tree_parent_save_fails']) {
+		return false;
+	}
+
 	TreeSqliteFixture::items(array(array_intersect_key($save, array_flip(array('parent', 'position', 'graph_tree_id', 'local_graph_id', 'host_id', 'site_id', 'title')))));
 
 	return (int) TreeSqliteFixture::$pdo->lastInsertId();
 }
 
-[$action, $parent] = json_decode($argv[1], true, 512, JSON_THROW_ON_ERROR);
+[$action, $parent, $fails] = json_decode($argv[1], true, 512, JSON_THROW_ON_ERROR) + array(2 => false);
+
+$GLOBALS['tree_parent_save_fails'] = $fails;
 
 TreeSqliteFixture::reset(5000);
 TreeSqliteFixture::$pdo->exec("INSERT INTO graph_tree (id, name, sort_type) VALUES (1, 'one', 1), (2, 'two', 1)");
@@ -109,6 +117,6 @@ if ($action === 'create') {
 	api_tree_copy_node(1, 'thost:5', $parent, 0);
 }
 
-ob_end_clean();
+$output = ob_get_clean();
 
-print json_encode(array('added' => array_values(array_diff_key(TreeSqliteFixture::parents(), $before)), 'status' => $GLOBALS['tree_parent_status']));
+print json_encode(array('added' => array_values(array_diff_key(TreeSqliteFixture::parents(), $before)), 'status' => $GLOBALS['tree_parent_status'], 'output' => $output));

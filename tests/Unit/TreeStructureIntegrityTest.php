@@ -33,7 +33,7 @@ TreeSqliteFixture::install(__NAMESPACE__);
 
 $root = dirname(__DIR__, 2);
 
-foreach (['api_tree_move_node', 'api_tree_move_allowed', 'api_tree_parse_node_data', 'api_tree_renumber_siblings', 'api_tree_sort_moved_subtree', 'api_tree_sort_branch', 'api_tree_sort_rows', 'api_tree_sort_inheriting_children', 'api_tree_get_branch_ordering', 'api_tree_delete_node_content', 'api_tree_rename_node'] as $function) {
+foreach (['api_tree_move_node', 'api_tree_move_allowed', 'api_tree_parse_node_data', 'api_tree_renumber_siblings', 'api_tree_sort_moved_subtree', 'api_tree_sort_branch', 'api_tree_sort_rows', 'api_tree_sort_inheriting_children', 'api_tree_get_branch_ordering', 'api_tree_delete_node', 'api_tree_delete_node_content', 'api_tree_rename_node'] as $function) {
 	cacti_fixture_source_function($root . '/lib/api_tree.php', $function, __NAMESPACE__);
 }
 
@@ -122,6 +122,14 @@ test('a new item is only added under the root or a branch of the same tree', fun
 	'copy under a branch'             => ['copy', 'tbranch:4', [4]],
 	'copy under another tree'         => ['copy', 'tbranch:10', []],
 ]);
+
+test('a failed item save is reported instead of sorting and answering with an empty id', function (string $action) {
+	$result = cacti_test_isolated_probe(dirname(__DIR__) . '/fixtures/Core/TreeParentProbe.php', [json_encode([$action, 'tbranch:4', true])]);
+
+	expect($result['added'])->toBe([])
+		->and($result['status'])->toBe(500)
+		->and($result['output'])->toBe('');
+})->with(['create', 'copy']);
 
 test('an invalid move is refused before any write', function (string $node, string $parent) {
 	$before = TreeSqliteFixture::parents();
@@ -251,6 +259,25 @@ test('deleting branch content stops on a parent cycle', function () {
 
 	expect(TreeSqliteFixture::parents())->not->toHaveKeys([21, 22]);
 });
+
+test('deleting a node decides branch or leaf from the stored row', function (string $node, array $gone, array $kept) {
+	// device 5 hangs off D(4)
+	TreeSqliteFixture::items([
+		['id' => 30, 'parent' => 4, 'position' => 1, 'graph_tree_id' => 1, 'host_id' => 5, 'title' => ''],
+	]);
+
+	api_tree_delete_node(1, $node);
+
+	expect(TreeSqliteFixture::parents())->not->toHaveKeys($gone)
+		->and(TreeSqliteFixture::parents())->toHaveKeys($kept);
+})->with([
+	'a branch removes its content'                 => ['tbranch:1', [1, 2, 3], [4, 10]],
+	'a branch tagged as a device removes content'  => ['tbranch:1_thost:5', [1, 2, 3], [4, 10]],
+	'a branch tagged as a graph removes content'   => ['tbranch:2_tgraph:7', [2, 3], [1, 4, 10]],
+	'a device leaf leaves its branch alone'        => ['tbranch:30_thost:5', [30], [1, 2, 3, 4, 10]],
+	'a device leaf tagged as a branch stays a leaf' => ['tbranch:30', [30], [1, 2, 3, 4, 10]],
+	'a branch of another tree is left alone'       => ['tbranch:10', [], [1, 2, 3, 4, 10]],
+]);
 
 test('the empty branch check stops on a parent cycle', function () {
 	cycle();

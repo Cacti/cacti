@@ -53,7 +53,9 @@ dataset('post only handlers', array(
 	'vdef item reorder'         => array('vdef.php', "case 'ajax_dnd':"),
 	'device reindex'            => array('host.php', "case 'reindex':"),
 	'device add graph template' => array('host.php', "case 'gt_add':"),
+	'device remove graph tmpl'  => array('host.php', "case 'gt_remove':"),
 	'device add data query'     => array('host.php', "case 'query_add':"),
+	'device remove data query'  => array('host.php', "case 'query_remove':"),
 	'device change data query'  => array('host.php', "case 'query_change':"),
 	'device reload data query'  => array('host.php', "case 'query_reload':"),
 	'device verbose data query' => array('host.php', "case 'query_verbose':"),
@@ -67,6 +69,11 @@ dataset('post only handlers', array(
 	'tree unlock'               => array('tree.php', "case 'unlock':"),
 	'tree device sort'          => array('tree.php', "case 'set_host_sort':"),
 	'tree branch sort'          => array('tree.php', "case 'set_branch_sort':"),
+	'tree node copy'            => array('tree.php', "case 'copy_node':"),
+	'tree node create'          => array('tree.php', "case 'create_node':"),
+	'tree node delete'          => array('tree.php', "case 'delete_node':"),
+	'tree node move'            => array('tree.php', "case 'move_node':"),
+	'tree node rename'          => array('tree.php', "case 'rename_node':"),
 	'external link delete'      => array('links.php', "case 'delete_page':"),
 	'user report send'          => array('reports_user.php', "case 'send':"),
 	'user report reorder'       => array('reports_user.php', "case 'ajax_dnd':"),
@@ -126,6 +133,14 @@ test('the tree node actions are refused without a POST token', function () use (
 	foreach (array('create_node', 'rename_node', 'move_node', 'copy_node', 'delete_node') as $action) {
 		expect($list)->toContain("'$action'");
 	}
+});
+
+test('the device page sends graph template and data query removal as a token POST', function () use ($root) {
+	$host = file_get_contents($root . '/host.php');
+
+	expect($host)->toContain("function hostPageLoad(strURL) {\n\t\tvar scrollTop = $(window).scrollTop();\n\t\tloadPageUsingPost(strURL);")
+		->toContain("var strURL = 'host.php?action=query_remove&id='+$(this).attr('data-id')+'&host_id='+$('#id').val()+'&nostate=true';\n\t\t\thostPageLoad(strURL);")
+		->toContain("strURL = 'host.php?action=gt_remove&id='+$(this).attr('data-id')+'&host_id='+$('#id').val()+'&nostate=true';\n\t\t\thostPageLoad(strURL);");
 });
 
 test('read-only device, tree and report actions stay reachable by GET', function () use ($root) {
