@@ -198,7 +198,7 @@ test('old copies of a stopped run are removed from the archive and nothing else'
 		touch($this->archive . '/' . $file, 1700000000);
 	}
 	rrdclean_remove_old_copies($this->archive, time() - 60);
-	expect(is_file($this->archive . '/' . $name))->toBeTrue();
+	expect($this->archive . '/' . $name)->toBeFile();
 
 	rrdclean_remove_old_copies($this->archive, time() + 60);
 	$left = array_values(array_diff(scandir($this->archive), ['.', '..']));

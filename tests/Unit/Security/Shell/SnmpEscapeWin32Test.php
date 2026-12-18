@@ -85,7 +85,7 @@ test('snmp_format_target strips metacharacters from the device target', function
 	$result = snmp_format_target('host" & calc & "', 161);
 
 	/* no breakout: the injected & and the closing " must be gone */
-	expect(strpos($result, '&'))->toBeFalse();
+	expect($result)->not->toContain('&');
 
 	/* the only quotes are the wrapper cacti_escapeshellarg adds */
 	expect(substr_count($result, '"'))->toBe(2);

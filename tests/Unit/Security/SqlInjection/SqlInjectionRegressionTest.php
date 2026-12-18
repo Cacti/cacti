@@ -149,10 +149,10 @@ test('GHSA-gp82: graph_view.php thumbnails regex is anchored', function () use (
 
 test('GHSA-gp82: anchored regex behavior', function () {
 	$pattern = '/^(true|false)$/';
-	expect(preg_match($pattern, 'true'))->toBe(1);
-	expect(preg_match($pattern, 'false'))->toBe(1);
-	expect(preg_match($pattern, "true' OR 1=1--"))->toBe(0);
-	expect(preg_match($pattern, "fasetrue"))->toBe(0);
+	expect('true')->toMatch($pattern);
+	expect('false')->toMatch($pattern);
+	expect("true' OR 1=1--")->not->toMatch($pattern);
+	expect("fasetrue")->not->toMatch($pattern);
 });
 
 // GHSA-xrh3: stored SQL injection via graph_name_regexp in lib/reports.php.

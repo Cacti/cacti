@@ -7,8 +7,8 @@ on:
       - 'lib/plugins.php'
       - 'lib/database.php'
       - 'cli/plugin_manage.php'
-      - 'tests/integration/PluginInstallLifecycleTest.php'
-      - 'tests/integration/fixtures/plugin_install_*.php'
+      - 'tests/Integration/PluginInstallLifecycleTest.php'
+      - 'tests/Integration/fixtures/plugin_install_*.php'
       - '.github/workflows/plugin-install-lifecycle.yml'
   push:
     branches: [1.2.x]
@@ -16,7 +16,7 @@ on:
       - 'lib/plugins.php'
       - 'lib/database.php'
       - 'cli/plugin_manage.php'
-      - 'tests/integration/fixtures/plugin_install_*.php'
+      - 'tests/Integration/fixtures/plugin_install_*.php'
       - '.github/workflows/plugin-install-lifecycle.yml'
   workflow_dispatch:
 
@@ -91,4 +91,4 @@ jobs:
       - name: Verify real plugin API and CLI
         env:
           CACTI_PLUGIN_INSTALL_TEST: '1'
-        run: php -d auto_prepend_file= tests/integration/fixtures/plugin_install_lifecycle.php
+        run: php -d auto_prepend_file= tests/Integration/fixtures/plugin_install_lifecycle.php

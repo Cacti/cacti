@@ -56,7 +56,7 @@ jobs:
       - name: Install Pest
         run: |
           composer global config allow-plugins.pestphp/pest-plugin true
-          composer global require pestphp/pest:^3 --no-interaction --no-progress
+          composer global require pestphp/pest:^3.8.7 --no-interaction --no-progress
           echo "$(composer global config bin-dir --absolute)" >> "$GITHUB_PATH"
 
       - name: Enforce line coverage

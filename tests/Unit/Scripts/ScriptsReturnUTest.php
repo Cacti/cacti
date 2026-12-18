@@ -41,12 +41,8 @@ test('ss_webseer initialises $value to U', function () {
 	$src = getScriptSource('ss_webseer.php');
 
 	// The get branch must set $value = 'U', not '0'
-	expect(str_contains($src, "\$value = 'U'"))->toBeTrue(
-		"ss_webseer.php must initialise \$value to 'U'"
-	);
-	expect(str_contains($src, "\$value = '0'"))->toBeFalse(
-		"ss_webseer.php must not initialise \$value to '0'"
-	);
+	expect($src)->toContain("\$value = 'U'")
+		->not->toContain("\$value = '0'");
 });
 
 test('ss_webseer get branch returns U for empty/false/null', function () {
@@ -54,9 +50,7 @@ test('ss_webseer get branch returns U for empty/false/null', function () {
 
 	// The return statement must coalesce empty/false/null to 'U'
 	$pattern = '/return\s*\(\s*\$value\s*===\s*\'\'\s*\|\|\s*\$value\s*===\s*false\s*\|\|\s*\$value\s*===\s*null\s*\?\s*\'U\'/';
-	expect(preg_match($pattern, $src))->toBe(1,
-		"ss_webseer.php get branch must return 'U' for empty, false, or null values"
-	);
+	expect($src)->toMatch($pattern);
 });
 
 test('ss_webseer has trailing return U for unhandled commands', function () {
@@ -64,9 +58,7 @@ test('ss_webseer has trailing return U for unhandled commands', function () {
 
 	// After the closing brace of the last elseif, there should be a return 'U'
 	$pattern = '/\}\s+return\s+\'U\';\s*\}\s*$/s';
-	expect(preg_match($pattern, $src))->toBe(1,
-		"ss_webseer.php must have a trailing return 'U' for unhandled command paths"
-	);
+	expect($src)->toMatch($pattern);
 });
 
 // --- ss_gexport.php ---
@@ -74,30 +66,22 @@ test('ss_webseer has trailing return U for unhandled commands', function () {
 test('ss_gexport initialises $value to U', function () {
 	$src = getScriptSource('ss_gexport.php');
 
-	expect(str_contains($src, "\$value = 'U'"))->toBeTrue(
-		"ss_gexport.php must initialise \$value to 'U'"
-	);
-	expect(str_contains($src, "\$value = '0'"))->toBeFalse(
-		"ss_gexport.php must not initialise \$value to '0'"
-	);
+	expect($src)->toContain("\$value = 'U'")
+		->not->toContain("\$value = '0'");
 });
 
 test('ss_gexport get branch returns U for empty/false/null', function () {
 	$src = getScriptSource('ss_gexport.php');
 
 	$pattern = '/return\s*\(\s*\$value\s*===\s*\'\'\s*\|\|\s*\$value\s*===\s*false\s*\|\|\s*\$value\s*===\s*null\s*\?\s*\'U\'/';
-	expect(preg_match($pattern, $src))->toBe(1,
-		"ss_gexport.php get branch must return 'U' for empty, false, or null values"
-	);
+	expect($src)->toMatch($pattern);
 });
 
 test('ss_gexport has trailing return U for unhandled commands', function () {
 	$src = getScriptSource('ss_gexport.php');
 
 	$pattern = '/\}\s+return\s+\'U\';\s*\}\s*$/s';
-	expect(preg_match($pattern, $src))->toBe(1,
-		"ss_gexport.php must have a trailing return 'U' for unhandled command paths"
-	);
+	expect($src)->toMatch($pattern);
 });
 
 // --- query_host_cpu.php ---
@@ -106,9 +90,7 @@ test('query_host_cpu prints U when index is absent', function () {
 	$src = getScriptSource('query_host_cpu.php');
 
 	// The else branch for missing index must print 'U'
-	expect(str_contains($src, "print 'U'"))->toBeTrue(
-		"query_host_cpu.php must print 'U' when the requested index is absent"
-	);
+	expect($src)->toContain("print 'U'");
 });
 
 test('query_host_cpu does not silently skip missing index', function () {
@@ -116,25 +98,19 @@ test('query_host_cpu does not silently skip missing index', function () {
 
 	// The get command block must have both the isset check and the else with 'U'
 	$pattern = '/if\s*\(isset\(\$arr_index\[\$index\]\)\)\s*\{.*?print\s+\$arr\[\$index\].*?\}\s*else\s*\{.*?print\s+\'U\'/s';
-	expect(preg_match($pattern, $src))->toBe(1,
-		"query_host_cpu.php must have an else branch that prints 'U' when index is absent"
-	);
+	expect($src)->toMatch($pattern);
 });
 
 // --- negative: no script returns '0' as fallback ---
 
-test('none of the three scripts use 0 as error fallback', function () {
-	foreach (array('ss_webseer.php', 'ss_gexport.php') as $file) {
-		$src = getScriptSource($file);
+test('none of the scripts use 0 as error fallback', function (string $file) {
+	$src = getScriptSource($file);
 
-		// Old pattern: return (empty($value) ? '0' : $value)
-		// or:          return ($value == '' ? '0' : $value)
-		$pattern = '/return\s*\(.*\?\s*\'0\'\s*:/';
-		expect(preg_match($pattern, $src))->toBe(0,
-			"{$file} must not use '0' as an error fallback in return statements"
-		);
-	}
-});
+	// Old pattern: return (empty($value) ? '0' : $value)
+	// or:          return ($value == '' ? '0' : $value)
+	$pattern = '/return\s*\(.*\?\s*\'0\'\s*:/';
+	expect($src)->not->toMatch($pattern);
+})->with(['ss_webseer.php', 'ss_gexport.php']);
 
 // --- query_host_partitions.php ---
 
@@ -142,6 +118,6 @@ test('query_host_partitions prints U instead of multiplying a failed get', funct
 	$src = getScriptSource('query_host_partitions.php');
 
 	// 'U' * $sau throws a TypeError on PHP 8, so the product needs numeric operands
-	expect(str_contains($src, "print (is_numeric(\$value) && is_numeric(\$sau) ? \$value * \$sau : 'U');"))->toBeTrue();
-	expect(preg_match('/cacti_snmp_get\([^;]*\)\s*\*\s*\$sau/', $src))->toBe(0);
+	expect($src)->toContain("print (is_numeric(\$value) && is_numeric(\$sau) ? \$value * \$sau : 'U');")
+		->not->toMatch('/cacti_snmp_get\([^;]*\)\s*\*\s*\$sau/');
 });

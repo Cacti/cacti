@@ -29,8 +29,7 @@ test('rrdtool_function_create does not use shell_exec with chown', function () u
 	$body = substr($rrdSource, $start, $end - $start);
 
 	// Must not shell out to chown
-	expect(str_contains($body, 'shell_exec'))
-		->toBeFalse();
+	expect($body)->not->toContain('shell_exec');
 });
 
 test('rrdtool_function_create hands the ownership to the permission helpers', function () use ($rrdSource) {
@@ -94,8 +93,7 @@ test('db_dump_data uses proc_open instead of exec', function () use ($dbSource) 
 	$end  = strpos($dbSource, "\nfunction ", $start + 10);
 	$body = substr($dbSource, $start, $end - $start);
 
-	expect(str_contains($body, 'proc_open'))
-		->toBeTrue();
+	expect($body)->toContain('proc_open');
 });
 
 test('db_dump_data does not use exec() directly', function () use ($dbSource) {
@@ -117,8 +115,7 @@ test('db_dump_data uses cacti_escapeshellarg on command elements', function () u
 	$end  = strpos($dbSource, "\nfunction ", $start + 10);
 	$body = substr($dbSource, $start, $end - $start);
 
-	expect(str_contains($body, 'cacti_escapeshellarg'))
-		->toBeTrue();
+	expect($body)->toContain('cacti_escapeshellarg');
 });
 
 // --- lib/database.php: db_qstr fallback ---
@@ -130,8 +127,7 @@ test('db_qstr fallback escaping handles newline character', function () use ($db
 	$end  = strpos($dbSource, "\nfunction ", $start + 10);
 	$body = substr($dbSource, $start, $end - $start);
 
-	expect(str_contains($body, '\\n'))
-		->toBeTrue();
+	expect($body)->toContain('\\n');
 });
 
 test('db_qstr fallback escaping handles carriage return', function () use ($dbSource) {
@@ -141,8 +137,7 @@ test('db_qstr fallback escaping handles carriage return', function () use ($dbSo
 	$end  = strpos($dbSource, "\nfunction ", $start + 10);
 	$body = substr($dbSource, $start, $end - $start);
 
-	expect(str_contains($body, '\\r'))
-		->toBeTrue();
+	expect($body)->toContain('\\r');
 });
 
 test('db_qstr fallback escaping handles SUB character 0x1a', function () use ($dbSource) {
@@ -152,8 +147,7 @@ test('db_qstr fallback escaping handles SUB character 0x1a', function () use ($d
 	$end  = strpos($dbSource, "\nfunction ", $start + 10);
 	$body = substr($dbSource, $start, $end - $start);
 
-	expect(str_contains($body, "\\x1a"))
-		->toBeTrue();
+	expect($body)->toContain("\\x1a");
 });
 
 // --- lib/html_utility.php: validate_redirect_url ---
@@ -178,10 +172,8 @@ test('validate_redirect_url compares the host with SERVER_NAME and not with HTTP
 
 test('validate_redirect_url uses strtolower for scheme check', function () use ($htmlUtilSource) {
 	// strtolower is used to normalize the URL before checking for bad schemes
-	expect(str_contains($htmlUtilSource, 'strtolower('))
-		->toBeTrue();
+	expect($htmlUtilSource)->toContain('strtolower(');
 
 	// The lowered value is used for scheme checks like javascript:
-	expect(str_contains($htmlUtilSource, "'javascript:'"))
-		->toBeTrue();
+	expect($htmlUtilSource)->toContain("'javascript:'");
 });

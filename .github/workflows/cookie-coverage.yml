@@ -24,7 +24,7 @@ on:
       - 'tests/fixtures/Core/LogoutEverywhereProbe.php'
       - 'tests/Unit/Security/Session/LogoutEverywhereSessionsTest.php'
       - 'tests/Helpers/AuthCookieProbe.php'
-      - 'tests/integration/AuthSystemRegressionIntegrationTest.php'
+      - 'tests/Integration/AuthSystemRegressionIntegrationTest.php'
       - 'tests/js/cookie_helpers.test.js'
       - 'tests/composer.json'
       - 'tests/composer.lock'
@@ -52,7 +52,7 @@ on:
       - 'tests/fixtures/Core/LogoutEverywhereProbe.php'
       - 'tests/Unit/Security/Session/LogoutEverywhereSessionsTest.php'
       - 'tests/Helpers/AuthCookieProbe.php'
-      - 'tests/integration/AuthSystemRegressionIntegrationTest.php'
+      - 'tests/Integration/AuthSystemRegressionIntegrationTest.php'
       - 'tests/js/cookie_helpers.test.js'
       - 'tests/composer.json'
       - 'tests/composer.lock'
@@ -102,7 +102,7 @@ jobs:
         run: >-
           ./vendor/bin/pest
           --configuration phpunit-cookie.xml
-          integration/AuthSystemRegressionIntegrationTest.php
+          Integration/AuthSystemRegressionIntegrationTest.php
 
       - name: Run browser cookie helpers
         run: node --test tests/js/cookie_helpers.test.js

@@ -90,7 +90,7 @@ test('no polling run starts once the maximum runtime has passed', function () {
 	$loop   = substr($source, (int) strpos($source, 'while ($poller_runs_completed < $poller_runs) {'));
 
 	/* the first statement of the polling loop leaves it once the runtime has passed */
-	expect(preg_match('/^while \(\$poller_runs_completed < \$poller_runs\) \{\n\t\/\*[^\n]*\*\/\n\tif \(microtime\(true\) > \$poller_start \+ MAX_POLLER_RUNTIME\) \{\n\t\t[^\n]*\n\n\t\tbreak;\n\t\}/', $loop))->toBe(1);
+	expect($loop)->toMatch('/^while \(\$poller_runs_completed < \$poller_runs\) \{\n\t\/\*[^\n]*\*\/\n\tif \(microtime\(true\) > \$poller_start \+ MAX_POLLER_RUNTIME\) \{\n\t\t[^\n]*\n\n\t\tbreak;\n\t\}/');
 });
 
 test('the maximum runtime is checked before the poller output of a waiting run is processed', function () {
