@@ -89,8 +89,9 @@ function ss_ping_collect($host = '') {
 }
 
 /**
- * Strips the transport prefix Cacti stores with a host and validates what
- * is left.
+ * Strips the transport prefix Cacti stores with a host, with the SNMP port a
+ * prefixed target can carry and the brackets of an IPv6 address, and validates
+ * what is left.
  *
  * ping.pl also tries to strip a ':port' suffix, but only when the host holds
  * no colon, so that strip never applies and is not repeated here.
@@ -101,7 +102,20 @@ function ss_ping_collect($host = '') {
  *                     is rejected because ping would read it as an option.
  */
 function ss_ping_host($host) {
-	$host = (string) preg_replace('/^(?:tcp|udp)6?:/i', '', $host);
+	if (preg_match('/^(?:tcp|udp)6?:(.*)$/i', (string) $host, $matches)) {
+		$host = $matches[1];
+
+		/* as in tcp:192.0.2.1:1161, the SNMP port is no part of the address */
+		if (strpos($host, '[') === false && substr_count($host, ':') == 1) {
+			$host = explode(':', $host)[0];
+		}
+	}
+
+	if (preg_match('/^\[([^\]]+)\](?::\d+)?$/', (string) $host, $matches)) {
+		$host = $matches[1];
+	}
+
+	$host = (string) $host;
 
 	if (!preg_match('/^[\w.:][\w.:-]*$/', $host)) {
 		return null;

@@ -80,3 +80,23 @@ test('a host that ping would read as an option is rejected', function (string $h
 test('a program that cannot be run yields no output', function () {
 	expect(ss_ping_run('cacti-no-such-ping', ['-c', '1', '127.0.0.1']))->toBe('');
 });
+
+
+require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
+
+test('a transport host with its SNMP port or IPv6 brackets is pinged by its address', function () {
+	/* udp6:[::1] and tcp:192.0.2.1:1161 work for SNMP, but the host left after the prefix
+	 * was rejected or did not resolve, so the Ping Host Data Source recorded U */
+	$hosts = ['tcp:192.0.2.1:1161', 'udp6:[::1]', 'tcp6:[2001:db8::1]:1161', '[2001:db8::5]', 'UDP:router1', 'udp6:2001:db8::1', 'tcp:-f:161', 'tcp:[-f]'];
+
+	expect(cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Scripts/SsPingHostProbe.php', [json_encode($hosts)]))->toBe([
+		'tcp:192.0.2.1:1161'      => '192.0.2.1',
+		'udp6:[::1]'              => '::1',
+		'tcp6:[2001:db8::1]:1161' => '2001:db8::1',
+		'[2001:db8::5]'           => '2001:db8::5',
+		'UDP:router1'             => 'router1',
+		'udp6:2001:db8::1'        => '2001:db8::1',
+		'tcp:-f:161'              => null,
+		'tcp:[-f]'                => null,
+	]);
+});
