@@ -56,3 +56,28 @@ test('add_data_query.php help describes the already-associated error', function 
 		->and($addQuery)->toContain('the method is updated and the data query is reindexed')
 		->and($addQuery)->not->toContain('If the data query was already associated, it will be reindexed.');
 });
+
+require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
+
+function add_tree_create(array $scenario) : array {
+	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/AddTreeCreateProbe.php', array(json_encode($scenario)));
+}
+
+test('add_tree.php creates a tree after the last one and records when', function ($max, int $sequence) {
+	$verdict = add_tree_create(array('max_sequence' => $max, 'saved_id' => 9));
+
+	expect($verdict['saved']['sequence'])->toBe($sequence)
+		->and($verdict['saved']['last_modified'])->toMatch('/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/')
+		->and($verdict['sorted'])->toBe(9)
+		->and($verdict['output'])->toBe("Tree Created - tree-id: (9)\n");
+})->with(array(
+	'after other trees' => array('4', 5),
+	'first tree'        => array(null, 1),
+));
+
+test('add_tree.php reports a tree it could not save', function () {
+	$verdict = add_tree_create(array('max_sequence' => '1', 'saved_id' => false));
+
+	expect($verdict['sorted'])->toBeNull()
+		->and($verdict['output'])->toBe("ERROR: Failed to create tree (r7 tree)\n");
+});

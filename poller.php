@@ -777,7 +777,8 @@ while ($poller_runs_completed < $poller_runs) {
 				}
 
 				if ($process_leveling != 'on') {
-					if ($host_count == $hosts_per_process) {
+					/* the first process of the main poller also collects the Data Sources without a Device */
+					if ($host_count == $hosts_per_process + ($poller_id == '1' && $started_processes == 0 ? 1 : 0)) {
 						$last_host    = $item['id'];
 						$change_proc  = true;
 					}
