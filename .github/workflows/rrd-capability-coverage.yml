@@ -28,7 +28,9 @@ on:
       - 'tests/fixtures/Core/RrdInfoHtmlEscape.php'
       - 'tests/Unit/Core/ScriptQueryPathTest.php'
       - 'tests/Unit/Core/LoginRealmBindingTest.php'
+      - 'tests/Helpers/BoostOnDemandHarness.php'
       - 'tests/Helpers/RequestCoverage.php'
+      - 'tests/integration/BoostOnDemandDeleteDstMariaDbTest.php'
       - 'tests/integration/BoostProcessTableMariaDbTest.php'
       - 'tests/integration/AggregateCreationIntegrationTest.php'
       - 'tests/fixtures/aggregate_creation_*.php'
@@ -132,18 +134,22 @@ jobs:
           php fixtures/Core/DisplayContextRender.php | grep -Fx 'Display rendering passed'
           php -d auto_prepend_file="$GITHUB_WORKSPACE/tests/Helpers/RequestCoverage.php" vendor/bin/pest \
             Unit/Core/Boost/BoostArchiveDeletionOwnershipBehaviorTest.php \
+            Unit/Core/Boost/BoostCacheCheckReviewTest.php \
             Unit/Core/Boost/BoostFailureAlertBehaviorTest.php \
             Unit/Core/Boost/BoostFailureQueueBehaviorTest.php \
             Unit/Core/Boost/BoostFailureQueueCacheTest.php \
             Unit/Core/Boost/BoostFailureRetryBehaviorTest.php \
             Unit/Core/Boost/BoostFailureRetryDestinationTest.php \
+            Unit/Core/Boost/BoostLocalDataIdsReviewTest.php \
             Unit/Core/Boost/BoostMetadataCacheTest.php \
+            Unit/Core/Boost/BoostOnDemandDeleteScopeTest.php \
             Unit/Core/Boost/BoostPollerCoordinationBehaviorTest.php \
             Unit/Core/Boost/BoostPollerDrainBehaviorTest.php \
             Unit/Core/Boost/BoostPollerOutputBehaviorTest.php \
             Unit/Core/LoginRealmBindingTest.php \
             Unit/Core/Rrd/RrdAcknowledgementResponseFileTest.php \
             Unit/Security/Session/SessionHandlerGcTest.php \
+            integration/BoostOnDemandDeleteDstMariaDbTest.php \
             integration/BoostProcessTableMariaDbTest.php
       - name: Exercise a lost database connection
         env:
