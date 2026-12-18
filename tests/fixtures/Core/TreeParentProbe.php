@@ -118,6 +118,10 @@ TreeSqliteFixture::items(array(
 	array('id' => 10, 'parent' => 0, 'position' => 1, 'graph_tree_id' => 2, 'title' => 'E'),
 	/* left behind by tree 3, which was deleted */
 	array('id' => 20, 'parent' => 0, 'position' => 1, 'graph_tree_id' => 3, 'title' => 'F'),
+	/* a device, a graph and a site leaf below D, which show no stored children */
+	array('id' => 30, 'parent' => 4, 'position' => 1, 'graph_tree_id' => 1, 'title' => '', 'host_id' => 7),
+	array('id' => 31, 'parent' => 4, 'position' => 2, 'graph_tree_id' => 1, 'title' => '', 'local_graph_id' => 9),
+	array('id' => 32, 'parent' => 4, 'position' => 3, 'graph_tree_id' => 1, 'title' => '', 'site_id' => 2),
 ));
 
 $before = TreeSqliteFixture::parents();
