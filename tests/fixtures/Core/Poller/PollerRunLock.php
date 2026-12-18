@@ -133,22 +133,23 @@ $rows = array(
 	'abandoned'   => array('pid' => $live, 'registered_age' => 0, 'heartbeat_age' => 700, 'timeout' => 600),
 	/* the stand-in answers as a process that ended just before its signal would */
 	'vanishing'   => array('pid' => $live, 'registered_age' => 0, 'timeout' => 600),
+	'ending'      => array('pid' => $live, 'registered_age' => 0, 'timeout' => 600),
 	/* without posix nothing on this host can be checked or signalled */
 	'noposix'     => array('pid' => $live, 'registered_age' => 0, 'heartbeat_age' => 10, 'timeout' => 600),
 	'noposix-old' => array('pid' => $live, 'registered_age' => 0, 'heartbeat_age' => 700, 'timeout' => 600),
-	/* another start claims the entry first */
+	/* another start takes the entry first */
 	'raced'       => array('pid' => $live, 'registered_age' => 0, 'timeout' => 600),
-	'raced-free'  => array('pid' => $live, 'registered_age' => 0, 'timeout' => 600),
 );
 
 $GLOBALS['eperm']   = in_array($scenario, array('unsignalled', 'abandoned'), true) ? array($live) : array();
-$GLOBALS['esrch']   = $scenario === 'vanishing' ? array($live) : array();
+$GLOBALS['esrch']   = in_array($scenario, array('vanishing', 'ending'), true) ? array($live) : array();
+$GLOBALS['ending']  = $scenario === 'ending' ? array($live) : array();
 $GLOBALS['noposix'] = str_starts_with($scenario, 'noposix');
 
 $GLOBALS['table']    = $scenario !== 'missing';
 $GLOBALS['row']      = isset($rows[$scenario]) ? $rows[$scenario] + array('heartbeat_age' => 0, 'id' => 7, 'tasktype' => 'poller', 'taskname' => 'master', 'taskid' => 2, 'hostname' => '') : false;
 /* affected rows of the registry writes: the first registration fails unless the lock is free */
-$affected = array('free' => array(1), 'unreadable' => array(0, 0), 'vanished' => array(0, 1), 'raced' => array(0, 0, 0), 'raced-free' => array(0, 0, 1));
+$affected = array('free' => array(1), 'unreadable' => array(0, 0), 'vanished' => array(0, 1), 'raced' => array(0, 0));
 $GLOBALS['affected'] = $affected[$scenario] ?? array(0, 1, 1);
 $GLOBALS['log']      = array();
 $GLOBALS['writes']   = array();
@@ -242,7 +243,7 @@ register_shutdown_function(function () {
 			'writes'  => $GLOBALS['writes'],
 			'mail'    => $GLOBALS['mail'],
 			'alive'   => $alive,
-			'pids'    => array_map(fn ($sleeper) => $sleeper[2], $GLOBALS['sleepers']),
+			'pids'    => array_map(fn ($sleeper) => $sleeper[2], $GLOBALS['sleepers']) + array('self' => getmypid()),
 			'elapsed' => microtime(true) - $GLOBALS['started'],
 		)) . PHP_EOL;
 	});

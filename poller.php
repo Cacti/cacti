@@ -1272,28 +1272,75 @@ function poller_run_lock($poller_id, $force = false) {
 			cacti_log(sprintf('NOTE: Poller[%d] earlier run, process %s, started %d seconds ago and is not overdue', $poller_id, $logged_pid, $r['registered_age']), false, 'POLLER', POLLER_VERBOSITY_MEDIUM);
 
 			return false;
-		} elseif (!cacti_process_signalable($r['pid'], false)) {
+		} elseif (!cacti_process_signalable($r['pid'], false) && !poller_process_ended()) {
 			/* a run of another account */
 			if (!poller_run_lock_unsignalled($poller_id, $r)) {
 				return false;
 			}
 		} else {
-			/* claimed first, so that of two starts only one ends the earlier run and its collectors */
-			if (!cacti_process_registry_retire($r)) {
+			/* the entry passes to this start before anything is signalled, so the lock is never free
+			 * while the earlier run ends, and of two starts only one ends it and its collectors */
+			if (!poller_run_lock_transfer($r, $timeout)) {
 				cacti_log(sprintf('NOTE: Poller[%d] earlier run, process %s, is being ended by another start', $poller_id, $logged_pid), false, 'POLLER', POLLER_VERBOSITY_MEDIUM);
 
-				return register_process('poller', 'master', $poller_id, getmypid(), $timeout);
+				return false;
 			}
 
 			poller_run_takeover($poller_id, $r);
 
-			return register_process('poller', 'master', $poller_id, getmypid(), $timeout);
+			return true;
 		}
 	}
 
 	cacti_process_registry_retire($r);
 
 	return register_process('poller', 'master', $poller_id, getmypid(), $timeout);
+}
+
+/**
+ * Passes the run lock entry of an earlier run to this start, as long as it still names that run.
+ * Used as part of Cacti's poller functionality.
+ *
+ * @param array $r The registry entry of the earlier run.
+ * @param int $timeout The timeout of this start's entry.
+ *
+ * @return bool True when the entry now names this start, false when another start changed it first.
+ */
+function poller_run_lock_transfer($r, $timeout) {
+	$set    = 'pid = ?, timeout = ?, started = NOW(), last_update = NOW()';
+	$params = array(getmypid(), $timeout);
+
+	/* the same columns register_process() writes */
+	if (cacti_process_registry_has_hostname()) {
+		$set     .= ', hostname = ?';
+		$params[] = cacti_process_registry_hostname();
+	}
+
+	if (PHP_SAPI == 'cli' && db_column_exists('processes', 'connection_id')) {
+		$set .= ', connection_id = CONNECTION_ID()';
+	}
+
+	$updated = db_execute_prepared("UPDATE processes
+		SET $set
+		WHERE id = ?
+		AND tasktype = ?
+		AND taskname = ?
+		AND taskid = ?
+		AND pid = ?",
+		array_merge($params, array($r['id'], $r['tasktype'], $r['taskname'], $r['taskid'], $r['pid'])));
+
+	/* a failed statement's error logging can overwrite the shared affected-row count */
+	return $updated !== false && db_affected_rows() > 0;
+}
+
+/**
+ * Whether the last posix call failed because its process does not exist. Used as part of Cacti's
+ * poller functionality.
+ *
+ * @return bool True when the process had ended.
+ */
+function poller_process_ended() {
+	return function_exists('posix_get_last_error') && posix_get_last_error() === 3;
 }
 
 /**
@@ -1326,7 +1373,7 @@ function poller_run_lock_unsignalled($poller_id, $r) {
  * SIGTERM, which its signal handler acts on by ending its data collectors, and about two seconds
  * to end. Then it, and every data collector it listed as unfinished in poller_time that is still
  * alive, gets SIGKILL. The administrator is told, at most once an hour. The caller has already
- * claimed the registry entry of the earlier run. Used as part of Cacti's poller functionality.
+ * passed the registry entry of the earlier run to this start. Used as part of Cacti's poller functionality.
  *
  * @param int $poller_id The poller ID.
  * @param array $r The registry entry of the earlier run.

@@ -14,19 +14,44 @@ if (PHP_SAPI !== 'cli') {
 }
 
 function cacti_process_signalable($pid, $permission_denied_is_alive = true) {
+	unset($GLOBALS['errno']);
+
 	if (in_array((int) $pid, $GLOBALS['eperm'], true)) {
+		$GLOBALS['errno'] = 1;
+
 		return $permission_denied_is_alive;
+	}
+
+	/* alive at the first check, gone by the one that asks whether it may be signalled */
+	if (in_array((int) $pid, $GLOBALS['ending'], true) && !$permission_denied_is_alive) {
+		$GLOBALS['errno'] = 3;
+
+		return false;
 	}
 
 	return \cacti_process_signalable($pid, $permission_denied_is_alive);
 }
 
 function cacti_process_kill($pid, $signal = 15, $environ = 'POLLER') {
-	if (in_array((int) $pid, array_merge($GLOBALS['eperm'], $GLOBALS['esrch']), true)) {
+	unset($GLOBALS['errno']);
+
+	if (in_array((int) $pid, $GLOBALS['eperm'], true)) {
+		$GLOBALS['errno'] = 1;
+
+		return false;
+	}
+
+	if (in_array((int) $pid, $GLOBALS['esrch'], true)) {
+		$GLOBALS['errno'] = 3;
+
 		return false;
 	}
 
 	return \cacti_process_kill($pid, $signal, $environ);
+}
+
+function posix_get_last_error() {
+	return $GLOBALS['errno'] ?? \posix_get_last_error();
 }
 
 function function_exists($name) {

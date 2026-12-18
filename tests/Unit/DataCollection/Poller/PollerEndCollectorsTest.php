@@ -97,6 +97,10 @@ test('the maximum runtime is checked before the poller output of a waiting run i
 	$source = (string) file_get_contents(dirname(__DIR__, 4) . '/poller.php');
 	$wait   = substr($source, (int) strpos($source, '$mtb = microtime(true);'));
 
-	expect(strpos($wait, 'if (microtime(true) > $poller_start + MAX_POLLER_RUNTIME) {'))
-		->toBeLessThan(strpos($wait, 'process_poller_output($rrdtool_pipe);'));
+	$deadline = strpos($wait, 'if (microtime(true) > $poller_start + MAX_POLLER_RUNTIME) {');
+	$output   = strpos($wait, 'process_poller_output($rrdtool_pipe);');
+
+	expect($deadline)->toBeInt()
+		->and($output)->toBeInt()
+		->and($deadline)->toBeLessThan($output);
 });

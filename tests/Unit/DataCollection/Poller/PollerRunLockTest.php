@@ -20,11 +20,16 @@ const REGISTER = 'INSERT poller,master,2';
 
 const REFUSAL = 'Poller[2] is still running from an earlier start, exiting without collecting';
 
-const CLAIM = 'DELETE 7,poller,master';
+const RETIRE = 'DELETE 7,poller,master';
 
-/* the entry is claimed first, then only the collector rows read before the earlier run was ended are cleared */
+/* the entry of the earlier run passes to this start, as the registry records it, before anything is signalled */
+function transfer(array $out) : string {
+	return 'UPDATE ' . $out['pids']['self'] . ',600,' . substr((string) gethostname(), 0, 100);
+}
+
+/* then only the collector rows read before the earlier run was ended are cleared */
 function takeover(array $out) : array {
-	return array(REGISTER, CLAIM, 'DELETE 2,' . $out['pids']['polite'] . ',' . $out['pids']['stubborn'], REGISTER);
+	return array(REGISTER, transfer($out), 'DELETE 2,' . $out['pids']['polite'] . ',' . $out['pids']['stubborn']);
 }
 
 function run(string $scenario, bool $force = false) : array {
@@ -131,7 +136,7 @@ test('an earlier run this account cannot signal is retired once its heartbeat is
 	expect($out['result'])->toBeTrue()
 		->and(logged($out, 'cannot be signalled from this start, has had no heartbeat for 700 seconds and is retired'))->toHaveCount(1)
 		->and($out['alive'])->toBe(array('master', 'polite', 'stubborn'))
-		->and($out['writes'])->toBe(array(REGISTER, CLAIM, REGISTER));
+		->and($out['writes'])->toBe(array(REGISTER, RETIRE, REGISTER));
 });
 
 test('without posix an earlier run on this host keeps the lock while its heartbeat is recent', function () {
@@ -148,30 +153,31 @@ test('without posix an earlier run on this host is retired once its heartbeat is
 
 	expect($out['result'])->toBeTrue()
 		->and(logged($out, 'has had no heartbeat for 700 seconds and is retired'))->toHaveCount(1)
-		->and($out['writes'])->toBe(array(REGISTER, CLAIM, REGISTER));
+		->and($out['writes'])->toBe(array(REGISTER, RETIRE, REGISTER));
 });
 
-test('an earlier run that ends just before its signal still lets this start collect, and its collectors are ended', function () {
-	$out = run('vanishing', true);
+test('an earlier run that ends just before its signal still lets this start collect, and its collectors are ended', function ($scenario) {
+	$out = run($scenario, true);
 
 	expect($out['result'])->toBeTrue()
 		->and(logged($out, 'ended as this start took over its run lock'))->toHaveCount(1)
+		->and(logged($out, 'cannot be signalled from this start'))->toBe(array())
 		->and($out['alive'])->toBe(array('master'))
 		->and($out['writes'])->toBe(takeover($out));
-});
+})->with(array(
+	'before the signal'               => 'vanishing',
+	'before the check of the account' => 'ending',
+));
 
-test('a start that loses the claim on the earlier run to another start signals nothing', function ($scenario, $result) {
-	$out = run($scenario, true);
+test('a start that loses the entry of the earlier run to another start signals nothing and does not collect', function () {
+	$out = run('raced', true);
 
-	expect($out['result'])->toBe($result)
+	expect($out['result'])->toBeFalse()
 		->and(logged($out, 'is being ended by another start'))->toHaveCount(1)
 		->and($out['alive'])->toBe(array('master', 'polite', 'stubborn'))
 		->and($out['mail'])->toBe(array())
-		->and($out['writes'])->toBe(array(REGISTER, CLAIM, REGISTER));
-})->with(array(
-	'the other start holds the lock'         => array('raced', false),
-	'the other start has not yet taken it'   => array('raced-free', true),
-));
+		->and($out['writes'])->toBe(array(REGISTER, transfer($out)));
+});
 
 test('a cron start ends an overdue earlier run that is still alive with its collectors', function () {
 	$out = run('overdue');
