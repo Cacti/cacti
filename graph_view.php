@@ -974,10 +974,9 @@ case 'list':
 			'default' => '-1'
 		),
 		'location' => array(
-			'filter' => FILTER_CALLBACK,
+			'filter' => FILTER_DEFAULT,
 			'pageset' => true,
-			'default' => '-1',
-			'options' => array('options' => 'sanitize_search_string')
+			'default' => '-1'
 		),
 		'graph_add' => array(
 			'filter' => FILTER_VALIDATE_IS_NUMERIC_LIST,
