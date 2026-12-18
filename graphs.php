@@ -940,14 +940,14 @@ function form_actions() {
 					$ag_data['total_prefix']          = form_input_validate(get_nfilter_request_var('aggregate_total_prefix'), 'aggregate_total_prefix', '', true, 3);
 					$ag_data['order_type']            = form_input_validate(get_nfilter_request_var('aggregate_order_type'), 'aggregate_order_type', '^[0-9]+$', true, 3);
 
-					/* get existing item ids and sequences from graph template */
+					/* get existing item ids, sequences and types from graph template */
 					$graph_templates_items = array_rekey(
-						db_fetch_assoc_prepared('SELECT id, sequence
+						db_fetch_assoc_prepared('SELECT id, sequence, graph_type_id, text_format
 							FROM graph_templates_item
 							WHERE local_graph_id=0
 							AND graph_template_id = ?',
 							array($ag_data['graph_template_id'])),
-						'id', array('sequence')
+						'id', array('sequence', 'graph_type_id', 'text_format')
 					);
 
 					/* update graph template item values with posted values */

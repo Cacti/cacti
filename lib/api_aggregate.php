@@ -370,23 +370,8 @@ function aggregate_graphs_insert_graph_items($_new_graph_id, $_old_graph_id, $_g
 				continue;
 			}
 
-			// HRULES will only appear in the total one way or nother
-			if ($graph_item['graph_type_id'] == GRAPH_ITEM_TYPE_HRULE) {
+			if (!aggregate_graph_item_is_copied($graph_item)) {
 				continue;
-			}
-
-			if ($graph_item['graph_type_id'] == GRAPH_ITEM_TYPE_COMMENT) {
-				if (preg_match('/(:bits:|:bytes:|\|sum:)/', $graph_item['text_format'])) {
-					// Only skip nth percentile COMMENT values
-					$parts = explode('|', $graph_item['text_format']);
-
-					if (isset($parts[1])) {
-						$pparts = explode(':', $parts[1]);
-						if (is_numeric($pparts[0])) {
-							continue;
-						}
-					}
-				}
 			}
 
 			if ($_total == AGGREGATE_TOTAL_ONLY) {
@@ -791,21 +776,53 @@ function aggregate_validate_graph_items($posted, &$graph_items) {
 }
 
 /**
+ * Tells whether aggregate_graphs_insert_graph_items() copies a graph item that is not skipped
+ * into an aggregate graph. Used as part of Cacti's lib functionality.
+ *
+ * @param array $graph_item The graph item, with its graph_type_id and text_format.
+ *
+ * @return bool True when the item is copied.
+ */
+function aggregate_graph_item_is_copied($graph_item) {
+	// HRULES will only appear in the total one way or nother
+	if ($graph_item['graph_type_id'] == GRAPH_ITEM_TYPE_HRULE) {
+		return false;
+	}
+
+	if ($graph_item['graph_type_id'] == GRAPH_ITEM_TYPE_COMMENT) {
+		if (preg_match('/(:bits:|:bytes:|\|sum:)/', $graph_item['text_format'])) {
+			// Only skip nth percentile COMMENT values
+			$parts = explode('|', $graph_item['text_format']);
+
+			if (isset($parts[1])) {
+				$pparts = explode(':', $parts[1]);
+				if (is_numeric($pparts[0])) {
+					return false;
+				}
+			}
+		}
+	}
+
+	return true;
+}
+
+/**
  * Tells whether an aggregate graph built from these graph items draws anything. A skipped
  * item is drawn neither as a member nor as a total, even when it is marked for totalling, as
- * aggregate_graphs_insert_graph_items() leaves out every skipped item. With Totals Only, the
- * member items are hidden, so only an item that is not skipped and is marked for totalling is
- * drawn. Used as part of Cacti's lib functionality.
+ * aggregate_graphs_insert_graph_items() leaves out every skipped item, and an item it does not
+ * copy, such as an HRULE, is not drawn either. With Totals Only, the member items are hidden,
+ * so only an item that is not skipped and is marked for totalling is drawn. Used as part of
+ * Cacti's lib functionality.
  *
- * @param array $graph_items Graph items keyed on graph item id, as filled by
- *   aggregate_validate_graph_items().
+ * @param array $graph_items Graph items keyed on graph item id, with their graph_type_id and
+ *   text_format, as filled by aggregate_validate_graph_items().
  * @param int $total The totalling mode, one of the AGGREGATE_TOTAL_* constants.
  *
  * @return bool True when at least one item is drawn.
  */
 function aggregate_graph_items_draw_any($graph_items, $total = AGGREGATE_TOTAL_NONE) {
 	foreach ((array) $graph_items as $item) {
-		if (!isset($item['item_skip']) && ($total != AGGREGATE_TOTAL_ONLY || isset($item['item_total']))) {
+		if (!isset($item['item_skip']) && ($total != AGGREGATE_TOTAL_ONLY || isset($item['item_total'])) && aggregate_graph_item_is_copied($item)) {
 			return true;
 		}
 	}

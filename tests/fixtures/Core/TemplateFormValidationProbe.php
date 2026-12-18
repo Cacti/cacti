@@ -439,10 +439,11 @@ if ($case === 'aggregate' || $case === 'aggregate_graph_type') {
 
 	cacti_fixture_source_function($root . '/lib/api_aggregate.php', 'aggregate_validate_graph_type', '');
 	cacti_fixture_source_function($root . '/lib/api_aggregate.php', 'aggregate_validate_graph_items', '');
+	cacti_fixture_source_function($root . '/lib/api_aggregate.php', 'aggregate_graph_item_is_copied', '');
 	cacti_fixture_source_function($root . '/lib/api_aggregate.php', 'aggregate_graph_items_draw_any', '');
 
-	/* the graph template has an item, which nothing posted skips */
-	$GLOBALS['probe_db'] += array('FROM graph_templates_item' => array(array('id' => 1, 'sequence' => 1)));
+	/* the graph template has a line item, which nothing posted skips */
+	$GLOBALS['probe_db'] += array('FROM graph_templates_item' => array(array('id' => 1, 'sequence' => 1, 'graph_type_id' => GRAPH_ITEM_TYPE_LINE1, 'text_format' => '')));
 	$GLOBALS['probe_rekey'] = true;
 
 	/* the Skip and Total boxes are read from the posted form */
