@@ -793,17 +793,19 @@ function aggregate_validate_graph_items($posted, &$graph_items) {
 /**
  * Tells whether an aggregate graph built from these graph items draws anything. A skipped
  * item is drawn neither as a member nor as a total, even when it is marked for totalling, as
- * aggregate_graphs_insert_graph_items() leaves out every skipped item. Used as part of Cacti's
- * lib functionality.
+ * aggregate_graphs_insert_graph_items() leaves out every skipped item. With Totals Only, the
+ * member items are hidden, so only an item that is not skipped and is marked for totalling is
+ * drawn. Used as part of Cacti's lib functionality.
  *
  * @param array $graph_items Graph items keyed on graph item id, as filled by
  *   aggregate_validate_graph_items().
+ * @param int $total The totalling mode, one of the AGGREGATE_TOTAL_* constants.
  *
- * @return bool True when at least one item is not skipped.
+ * @return bool True when at least one item is drawn.
  */
-function aggregate_graph_items_draw_any($graph_items) {
+function aggregate_graph_items_draw_any($graph_items, $total = AGGREGATE_TOTAL_NONE) {
 	foreach ((array) $graph_items as $item) {
-		if (!isset($item['item_skip'])) {
+		if (!isset($item['item_skip']) && ($total != AGGREGATE_TOTAL_ONLY || isset($item['item_total']))) {
 			return true;
 		}
 	}

@@ -953,8 +953,8 @@ function form_actions() {
 					/* update graph template item values with posted values */
 					aggregate_validate_graph_items($_POST, $graph_templates_items);
 
-					/* an aggregate that skips every item would have nothing to draw */
-					if (!aggregate_graph_items_draw_any($graph_templates_items)) {
+					/* an aggregate that skips every item, or totals none with Totals Only, would have nothing to draw */
+					if (!aggregate_graph_items_draw_any($graph_templates_items, $ag_data['total'])) {
 						raise_message(5);
 						cacti_redirect('graphs.php');
 					}

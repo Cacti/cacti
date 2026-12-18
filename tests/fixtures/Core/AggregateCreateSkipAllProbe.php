@@ -3,8 +3,9 @@
 
 /*
  * Runs the graph item part of the Create Aggregate Graph action in graphs.php,
- * with the posted Skip and Total boxes given as JSON in argv[1] and the template
- * item ids in argv[2], and prints the messages it raised and the items it read.
+ * with the posted Skip and Total boxes given as JSON in argv[1], the template
+ * item ids in argv[2] and the totalling mode in argv[3], and prints the messages
+ * it raised and the items it read.
  */
 
 namespace AggregateCreateSkipAllProbe;
@@ -17,6 +18,9 @@ if (PHP_SAPI !== 'cli') {
 
 require dirname(__DIR__, 2) . '/Helpers/RequestCoverage.php';
 require dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
+
+const AGGREGATE_TOTAL_NONE = 1;
+const AGGREGATE_TOTAL_ONLY = 3;
 
 $root = dirname(__DIR__, 3);
 
@@ -65,6 +69,6 @@ $_POST = json_decode($argv[1] ?? '{}', true);
 
 $vars = \cacti_fixture_source_block($root . '/graphs.php', __NAMESPACE__,
 	'/^\t\t\t\t\t(\/\* get existing item ids and sequences from graph template \*\/.*?cacti_redirect\(\'graphs\.php\'\);\n\t\t\t\t\t\})/ms',
-	array('ag_data' => array('graph_template_id' => 7)));
+	array('ag_data' => array('graph_template_id' => 7, 'total' => $argv[3] ?? '1')));
 
 print json_encode(array('messages' => $GLOBALS['messages'], 'items' => $vars['graph_templates_items']));

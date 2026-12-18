@@ -424,8 +424,8 @@ $GLOBALS['fields_profile_rra_edit']             = array('steps' => array());
 $GLOBALS['aggregation_levels']                  = array();
 
 if ($case === 'aggregate' || $case === 'aggregate_graph_type') {
-	/* the aggregate graph types that the forms offer, as global_arrays.php lists them */
-	preg_match_all("/^define\('((?:AGGREGATE_GRAPH_TYPE|GRAPH_ITEM_TYPE)_\w+)',\s*(\d+)\);/m", file_get_contents($root . '/include/global_constants.php'), $constants, PREG_SET_ORDER);
+	/* the aggregate graph types that the forms offer, as global_arrays.php lists them, and the totalling modes */
+	preg_match_all("/^define\('((?:AGGREGATE_GRAPH_TYPE|AGGREGATE_TOTAL|GRAPH_ITEM_TYPE)_\w+)',\s*(\d+)\);/m", file_get_contents($root . '/include/global_constants.php'), $constants, PREG_SET_ORDER);
 
 	foreach ($constants as $constant) {
 		if (!defined($constant[1])) {
