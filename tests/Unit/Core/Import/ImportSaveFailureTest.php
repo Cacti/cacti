@@ -38,16 +38,18 @@ test('an object whose own row is not saved fails the import and writes nothing u
 	}
 })->with(import_save_dataset());
 
-test('an object whose item is not saved fails the import', function (array $case) {
-	$verdict = import_object_run($case, array('save_fails' => array(end($case['children']))));
+test('an object whose item is not saved fails the import', function (array $case, string $child) {
+	$verdict = import_object_run($case, array('save_fails' => array($child)));
 
 	expect($verdict['error'])->toBeNull()
 		->and($verdict['result'])->toBeFalse();
 })->with(function () {
 	foreach (import_object_cases() as $name => $case) {
-		/* these rows are written by REPLACE, not by sql_save() */
-		if (count($case['children']) && !in_array(end($case['children']), array('host_template_graph', 'data_source_profiles_cf'), true)) {
-			yield $name => array($case);
+		foreach ($case['children'] as $child) {
+			/* these rows are written by REPLACE, not by sql_save() */
+			if (!in_array($child, array('host_template_graph', 'data_source_profiles_cf'), true)) {
+				yield $name . ', ' . $child => array($case, $child);
+			}
 		}
 	}
 });
