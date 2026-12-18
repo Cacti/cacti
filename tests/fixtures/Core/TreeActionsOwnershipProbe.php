@@ -2,12 +2,14 @@
 // Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
 
 /*
- * Runs the checked-in form_actions() of tree.php for a user who owns tree 7
- * but not tree 8, and prints which trees the confirmation lists, which ids
- * the action changes, the messages raised and the redirect. The database,
- * the request and the page shell are stubs.
+ * Runs the checked-in form_actions() of tree.php, with the unchanged
+ * cacti_authorize_resource() of lib/auth.php, for user 5, who owns tree 7 but
+ * not tree 8, and prints which trees the confirmation lists, which ids the
+ * action changes, the messages raised and the redirect. With :manager user 5
+ * holds the Trees realm (4), with :owner it does not. The database, the
+ * request and the page shell are stubs.
  *
- *   php TreeActionsOwnershipProbe.php confirm|execute <drp_action> <tree id>...
+ *   php TreeActionsOwnershipProbe.php confirm|execute[:manager|:owner] <drp_action> <tree id>...
  */
 
 namespace CactiTreeActionsOwnershipFixture;
@@ -26,7 +28,7 @@ require $root . '/tests/Helpers/SourceSlice.php';
 
 const MESSAGE_LEVEL_ERROR = 3;
 
-$mode    = $argv[1];
+[$mode, $role] = explode(':', $argv[1] . ':manager');
 $ids     = array_slice($argv, 3);
 $request = array('drp_action' => $argv[2]);
 $probe   = array('messages' => array(), 'changed' => array(), 'location' => '', 'output' => '');
@@ -78,9 +80,8 @@ function input_validate_input_number($value) {}
 function csrf_require_post() {}
 function set_config_option(...$arguments) {}
 
-/* user 5 owns tree 7; tree 8 belongs to someone else */
-function cacti_authorize_resource($user_id, $resource_id, $resource_type) {
-	return $resource_type == 'graph_tree' && $resource_id == 7;
+foreach (array('cacti_authorize_resource', 'cacti_authorize_has_realm', 'cacti_authorize_is_admin') as $function) {
+	cacti_fixture_source_function($root . '/lib/auth.php', $function, __NAMESPACE__);
 }
 
 function raise_message($id, $message = '', $level = 0) {
@@ -93,7 +94,16 @@ function db_execute_prepared($sql, $params) {
 	}
 }
 
+/* user 5 owns tree 7 and tree 8 belongs to user 9; no one is a system administrator */
 function db_fetch_cell_prepared($sql, $params) {
+	if (strpos($sql, 'UNION') !== false) {
+		return $GLOBALS['role'] == 'manager' && $params[0] == 5 && $params[1] == 4 ? 1 : false;
+	} elseif (strpos($sql, 'user_auth_realm') !== false) {
+		return false;
+	} elseif (strpos($sql, 'SELECT user_id') !== false) {
+		return array(7 => 5, 8 => 9)[$params[0]] ?? false;
+	}
+
 	return array(7 => 'Own tree', 8 => 'Foreign tree')[$params[0]];
 }
 

@@ -6322,6 +6322,11 @@ function cacti_authorize_resource($user_id, $resource_id, $resource_type) {
 			return $owner !== false && $owner !== null && (int) $owner === $user_id;
 
 		case 'graph_tree':
+			// Tree managers (realm 4, tree.php) manage every tree, as they always have.
+			if (cacti_authorize_has_realm($user_id, 4)) {
+				return true;
+			}
+
 			$owner = db_fetch_cell_prepared('SELECT user_id
 				FROM graph_tree
 				WHERE id = ?',

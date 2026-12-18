@@ -42,6 +42,7 @@ Cacti CHANGELOG
 -issue: Give a tree made by add_tree.php the next sequence and a modified time, and report a failed save
 -issue: Keep splice_rrd.php from failing when the new RRDfile has an extra Data Source
 -issue: Keep the title of an aggregate graph rebuilt from its template
+-issue: Let every user with the Trees permission open and manage every tree again, whoever created it
 -issue: Mask SNMP credentials in the Data Source trace
 -issue: Place a tree item only in an existing tree, below one of its own items
 -issue: Refuse the automation rule item editor for an unknown rule type or missing rule
@@ -50,7 +51,6 @@ Cacti CHANGELOG
 -issue: Say that another Boost run holds the lock instead of reporting retained work
 -issue: Show a valid item for missing ids in the Data Template, Graph Template item and CDEF item editors
 -issue: Start the configured number of collector processes on the main poller
--issue: Tell the user when a tree action skips a tree they may not change
 -issue: Wrap long console submenu labels in every theme
 
 1.2.32

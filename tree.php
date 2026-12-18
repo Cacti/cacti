@@ -763,21 +763,15 @@ function form_actions() {
 		$selected_items = sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items'));
 
 		/* Drop any tree id the current user is not authorised to mutate so
-		 * every action branch below runs only on rows owned by the caller or
-		 * accessible to a system admin (realm 1). */
+		 * every action branch below runs only on rows a tree manager, the
+		 * owner or a system admin (realm 1) may change. */
 		if (is_array($selected_items)) {
-			$requested = cacti_sizeof($selected_items);
-
 			$selected_items = array_values(array_filter(
 				$selected_items,
 				function ($tid) {
 					return cacti_authorize_resource($_SESSION['sess_user_id'], (int) $tid, 'graph_tree');
 				}
 			));
-
-			if (cacti_sizeof($selected_items) < $requested) {
-				raise_message('tree_idor', __('You do not have permission to modify this tree.'), MESSAGE_LEVEL_ERROR);
-			}
 
 			if (cacti_sizeof($selected_items) === 0) {
 				$selected_items = false;
@@ -844,7 +838,7 @@ function form_actions() {
 	}
 
 	/* setup some variables */
-	$tree_list = ''; $i = 0; $denied = false;
+	$tree_list = ''; $i = 0;
 
 	/* loop through each of the selected items */
 	foreach ($_POST as $var => $val) {
@@ -853,13 +847,6 @@ function form_actions() {
 			input_validate_input_number($matches[1]);
 			/* ==================================================== */
 
-			/* list only the trees the action will change */
-			if (!cacti_authorize_resource($_SESSION['sess_user_id'], (int) $matches[1], 'graph_tree')) {
-				$denied = true;
-
-				continue;
-			}
-
 			$tree_list .= '<li>' . html_escape(db_fetch_cell_prepared('SELECT name FROM graph_tree WHERE id = ?', array($matches[1]))) . '</li>';
 			$tree_array[$i] = $matches[1];
 
@@ -867,16 +854,9 @@ function form_actions() {
 		}
 	}
 
-	if ($denied) {
-		raise_message('tree_idor', __('You do not have permission to modify this tree.'), MESSAGE_LEVEL_ERROR);
-	}
-
 	/* return to the list before any of the page is drawn, so the redirect still works */
 	if (!isset($tree_array) || !cacti_sizeof($tree_array)) {
-		if (!$denied) {
-			raise_message(40);
-		}
-
+		raise_message(40);
 		header('Location: tree.php?header=false');
 		exit;
 	}
