@@ -26,8 +26,8 @@ function automation_rule_item_edit(int $rule_id, int $rule_type) : array {
 		array(json_encode(array('rule_id' => $rule_id, 'rule_type' => $rule_type))));
 }
 
-test('a new item of an existing rule gets its sequence from the item table of the rule type', function (int $rule_id, int $rule_type, string $sequence) {
-	expect(automation_rule_item_edit($rule_id, $rule_type))->toBe(array('result' => true, 'sequence' => $sequence, 'warnings' => array()));
+test('a new item of an existing rule reads the rule once and gets its sequence from the item table of the rule type', function (int $rule_id, int $rule_type, string $sequence) {
+	expect(automation_rule_item_edit($rule_id, $rule_type))->toBe(array('result' => true, 'sequence' => $sequence, 'rule_reads' => 1, 'warnings' => array()));
 })->with(array(
 	'graph match' => array(5, 1, 'automation_match_rule_items WHERE rule_id=5 AND rule_type=1'),
 	'graph action' => array(5, 2, 'automation_graph_rule_items WHERE rule_id=5'),
@@ -36,7 +36,7 @@ test('a new item of an existing rule gets its sequence from the item table of th
 ));
 
 test('an unknown rule type or a missing rule draws no editor and runs no query', function (int $rule_id, int $rule_type) {
-	expect(automation_rule_item_edit($rule_id, $rule_type))->toBe(array('result' => false, 'sequence' => null, 'warnings' => array()));
+	expect(automation_rule_item_edit($rule_id, $rule_type))->toMatchArray(array('result' => false, 'sequence' => null, 'warnings' => array()));
 })->with(array(
 	'negative type' => array(5, -1),
 	'unknown type' => array(5, 9),

@@ -41,6 +41,8 @@ $GLOBALS['rules'] = array(
 function rule_row($sql, $params) {
 	foreach ($GLOBALS['rules'] as $table => $rows) {
 		if (str_contains($sql, "FROM $table")) {
+			$GLOBALS['rule_reads']++;
+
 			return $rows[(int) $params[0]] ?? array();
 		}
 	}
@@ -75,7 +77,8 @@ function html_end_box(...$args) {}
 function draw_edit_form(...$args) {}
 function inject_form_variables($fields, ...$args) { return $fields; }
 
-$GLOBALS['sequence'] = null;
+$GLOBALS['sequence']   = null;
+$GLOBALS['rule_reads'] = 0;
 $GLOBALS['warnings'] = array();
 
 set_error_handler(function ($errno, $message) {
@@ -88,4 +91,4 @@ $request = json_decode($argv[1], true, 512, JSON_THROW_ON_ERROR);
 
 $result = global_item_edit($request['rule_id'], 0, $request['rule_type']);
 
-print json_encode(array('result' => $result, 'sequence' => $GLOBALS['sequence'], 'warnings' => $GLOBALS['warnings']));
+print json_encode(array('result' => $result, 'sequence' => $GLOBALS['sequence'], 'rule_reads' => $GLOBALS['rule_reads'], 'warnings' => $GLOBALS['warnings']));
