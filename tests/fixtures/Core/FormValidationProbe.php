@@ -728,6 +728,8 @@ try {
 				'garbage_time' => array('mailtime' => 'garbage'),
 				'blank_time'   => array('mailtime' => ''),
 				'count_zero'   => array('count' => '0'),
+				'intrvl_zero'  => array('intrvl' => '0'),
+				'intrvl_other' => array('intrvl' => '12'),
 				'valid'        => array(),
 				'graph_none'   => array('local_graph_id' => '0'),
 				'host_none'    => array('item_type' => '5', 'host_id' => '0'),

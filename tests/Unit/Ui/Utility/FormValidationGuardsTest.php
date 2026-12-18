@@ -228,6 +228,8 @@ test('a report with an unusable address, time or count is refused', function (st
 	array('garbage_time', 'mailtime'),
 	array('blank_time', 'mailtime'),
 	array('count_zero', 'count'),
+	array('intrvl_zero', 'intrvl'),
+	array('intrvl_other', 'intrvl'),
 ));
 
 test('a report with mailable addresses saves', function () {
@@ -377,3 +379,4 @@ test('the TCP Ping Closed method shows the ping port on the device and network f
 
 	expect($output)->toBe('true');
 })->with(array('host.php', 'automation_networks.php'))->skip(form_validation_node() === '', 'node is not installed');
+
