@@ -17,7 +17,7 @@ It provides a scalable framework to collect, store, and visualize time-series da
 Ian Berry made the [first commit](https://github.com/Cacti/cacti/commit/eb59dd520f710a827967399984773f133550c132), "Initial revision", on May 18, 2002.
 
 <!-- HISTORY:START - Updated by .github/scripts/update-contributors.py -->
-As of December 17, 2026, this repository holds 24 years, 6 months, and 29 days of history and 16,846 commits.
+As of December 18, 2026, this repository holds 24 years and 7 months of history and 16,883 commits.
 <!-- HISTORY:END -->
 
 Core capabilities include:
@@ -383,8 +383,8 @@ People credited on Cacti's About page come first. Within each group, the order d
         <td align="center" valign="top" width="14.28%"><a href="https://github.com/earendilfr"><img src="https://avatars.githubusercontent.com/u/2353530?v=4" width="100px;" alt="earendilfr"/><br /><sub><b>earendilfr</b></sub></a><br /><span title="Code">💻</span><span title="Documentation">📖</span></td>
         <td align="center" valign="top" width="14.28%"><a href="https://github.com/riversdev0"><img src="https://avatars.githubusercontent.com/u/7363202?v=4" width="100px;" alt="riversdev0"/><br /><sub><b>riversdev0</b></sub></a><br /><span title="Code">💻</span><span title="Reviewed Pull Requests">👀</span></td>
         <td align="center" valign="top" width="14.28%"><a href="https://github.com/rb83"><img src="https://avatars.githubusercontent.com/u/37115507?v=4" width="100px;" alt="rb83"/><br /><sub><b>rb83</b></sub></a><br /><span title="Code">💻</span><span title="Reviewed Pull Requests">👀</span></td>
-        <td align="center" valign="top" width="14.28%"><a href="https://github.com/TomasVotruba"><img src="https://avatars.githubusercontent.com/u/924196?v=4" width="100px;" alt="TomasVotruba"/><br /><sub><b>TomasVotruba</b></sub></a><br /><span title="Code">💻</span><span title="Tests">⚠️</span><span title="Maintenance">🚧</span><span title="Reviewed Pull Requests">👀</span></td>
         <td align="center" valign="top" width="14.28%"><a href="https://github.com/arsalankhan786777"><img src="https://avatars.githubusercontent.com/u/56648169?v=4" width="100px;" alt="arsalankhan786777"/><br /><sub><b>arsalankhan786777</b></sub></a><br /><span title="Code">💻</span><span title="Security">🛡️</span><span title="Tests">⚠️</span></td>
+        <td align="center" valign="top" width="14.28%"><a href="https://github.com/TomasVotruba"><img src="https://avatars.githubusercontent.com/u/924196?v=4" width="100px;" alt="TomasVotruba"/><br /><sub><b>TomasVotruba</b></sub></a><br /><span title="Code">💻</span><span title="Tests">⚠️</span><span title="Maintenance">🚧</span><span title="Reviewed Pull Requests">👀</span></td>
         <td align="center" valign="top" width="14.28%"><a href="https://github.com/ka1lie"><img src="https://avatars.githubusercontent.com/u/80548876?v=4" width="100px;" alt="Anton Zhuravlev"/><br /><sub><b>Anton Zhuravlev</b></sub></a><br /><span title="Code">💻</span><span title="Translation">🌍</span></td>
         <td align="center" valign="top" width="14.28%"><a href="https://github.com/gadzet21"><img src="https://avatars.githubusercontent.com/u/33205464?v=4" width="100px;" alt="gadzet21"/><br /><sub><b>gadzet21</b></sub></a><br /><span title="Code">💻</span></td>
       </tr>
