@@ -47,6 +47,7 @@
             <file>Unit/Core/DataQueryFieldLengthTest.php</file>
             <file>Unit/Core/DataQueryCacheDeadlockRetryTest.php</file>
             <file>Unit/Core/TestDataSourceDeltaScriptTest.php</file>
+            <file>Unit/Core/GraphTemplateOverrideTest.php</file>
             <file>Unit/Ui/Utility/UiRegressionGuardsTest.php</file>
             <file>Unit/Ui/Utility/ListPageRegressionsTest.php</file>
             <file>Unit/Ui/Utility/TemplateFormValidationTest.php</file>

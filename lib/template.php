@@ -869,6 +869,30 @@ function graph_template_has_override($graph_template_id) {
 		}
 	}
 
+	/* the data source items drawn for the Data Templates can be overridden too */
+	$rrd_items = db_fetch_assoc_prepared('SELECT dtr.*
+		FROM data_template_rrd AS dtr
+		WHERE dtr.local_data_id = 0
+		AND dtr.data_template_id IN (
+			SELECT dtr2.data_template_id
+			FROM data_template_rrd AS dtr2
+			INNER JOIN graph_templates_item AS gti
+			ON dtr2.id = gti.task_item_id
+			WHERE gti.graph_template_id = ?
+			AND gti.local_graph_id = 0
+		)',
+		array($graph_template_id));
+
+	if (cacti_sizeof($rrd_items)) {
+		foreach ($rrd_items as $rrd_item) {
+			foreach ($rrd_item as $field => $value) {
+				if (substr($field, 0, 2) == 't_' && $value == 'on') {
+					return true;
+				}
+			}
+		}
+	}
+
 	$graph_template_inputs = db_fetch_cell_prepared('SELECT COUNT(*)
 		FROM graph_template_input
 		WHERE graph_template_id = ?
