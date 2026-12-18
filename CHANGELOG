@@ -24,6 +24,7 @@ Cacti CHANGELOG
 -issue#10030: Fix Data Collector page, maintenance reindex, purge and RRDproxy cleanup, poller_commands.php debug, and remote realtime polling defects
 -issue#10031: Do not retry a deadlock inside a transaction, report a failed replace as a failure, and fix database helper defects
 -issue#10041: Refuse web requests to ss_apache_stats.php before loading Cacti, and let install_cacti.php and upgrade_database.php clear a stale registration with the new --clear-registration option
+-issue#10049: Skip plugin directories the poller cannot list, return no remote collectors for an empty id list, drop a settings replication clause that can never match, and fix poller debug, thread count and PHP binary escaping defects
 -feature#8169: Add a CLI command to show Max average and Max peak on existing interface traffic graphs and their templates
 
 1.2.32
