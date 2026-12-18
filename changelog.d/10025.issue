@@ -1,0 +1,1 @@
+Check the stored tree item when a tree node is deleted, stop node create and copy when the item save fails, and require a POST at the tree node and device template/query removal pages
