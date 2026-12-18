@@ -14,6 +14,16 @@
 
 require_once dirname(__DIR__, 4) . '/lib/clog_webapi.php';
 
+beforeEach(function () {
+	$this->config = $GLOBALS['config'];
+
+	$GLOBALS['config'][OPTIONS_CLI]['path_cactilog'] = CACTI_PATH_LOG . '/cacti.log';
+});
+
+afterEach(function () {
+	$GLOBALS['config'] = $this->config;
+});
+
 /*
  * On Windows a trailing dot or space, or a drive/stream colon, makes a file
  * name resolve back to the active log while still comparing unequal to it, so

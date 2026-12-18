@@ -28,8 +28,14 @@ it('validates data template name (NotBlank)', function () {
 });
 
 it('validates data source name (Regex)', function () {
-    $constraints = [new Assert\Regex('/^[a-zA-Z0-9_]{1,19}$/')];
+    // the constraint the page itself uses
+    expect(preg_match("/'data_source_name', \[new Assert\\\\Regex\('(.+?)'\)\]/", file_get_contents(dirname(__DIR__, 4) . '/data_templates.php'), $matches))->toBe(1);
+
+    $constraints = [new Assert\Regex($matches[1])];
     expect(CactiValidator::isValid('traffic_in', $constraints))->toBeTrue();
+    expect(CactiValidator::isValid('in-octets', $constraints))->toBeTrue();
+    expect(CactiValidator::isValid("in-octets\n", $constraints))->toBeFalse();
+    expect(CactiValidator::isValid('a.b', $constraints))->toBeFalse();
     expect(CactiValidator::isValid('too_long_name_for_rrd_data_source', $constraints))->toBeFalse();
     expect(CactiValidator::isValid('invalid-char!', $constraints))->toBeFalse();
 });

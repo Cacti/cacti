@@ -136,6 +136,42 @@ test('a plugin with the older upgrade hook or only check_config keeps working un
 	'check_config' => ['function plugin_NAME_check_config() { $GLOBALS["upgrade_calls"][] = "check_config"; db_execute_prepared("UPDATE plugin_config SET version = ? WHERE directory = ?", ["2.0", "NAME"]); return true; }', 'check_config'],
 ]);
 
+test('an older upgrade step that did not record the new version is not reported as upgraded', function (string $upgrade) {
+	upgrade_fixture_load($this, $upgrade);
+
+	$result = $this->installer->upgrade($this->name);
+
+	expect($result->ok)->toBeTrue($result->message)
+		->and($result->message)->toContain('files are at version 2.0')
+		->and($result->message)->toContain('still records version 1.0')
+		->and($result->message)->not->toContain('was upgraded')
+		->and(upgrade_fixture_state($this))->toBe(['version' => '1.0', 'status' => 1, 'hooks' => 1]);
+})->with([
+	'legacy hook'  => ['function plugin_NAME_upgrade() { }'],
+	'check_config' => ['function plugin_NAME_check_config() { return false; }'],
+]);
+
+test('an upgrade that needs a missing plugin is refused before its step runs', function () {
+	$name = $this->name;
+	upgrade_fixture_load($this, 'function plugin_NAME_upgrade(string $old_version, string $new_version) : bool { $GLOBALS["upgrade_calls"][] = "ran"; return true; }');
+	file_put_contents(CACTI_PATH_PLUGINS . '/' . $name . '/INFO', PluginServiceHarness::info($name, '2.0', "requires = notinstalled:1.0\n"));
+
+	$result = $this->installer->upgrade($name);
+
+	expect($result->ok)->toBeFalse()
+		->and($result->message)->toContain('cannot be upgraded')
+		->and($result->message)->toContain('notinstalled')
+		->and($GLOBALS['upgrade_calls'])->toBe([])
+		->and(upgrade_fixture_state($this))->toBe(['version' => '1.0', 'status' => 3, 'hooks' => 0])
+		->and(PluginUpgradePlan::load($name))->not->toBeNull();
+
+	// With the plugin in place the same upgrade goes through.
+	$this->harness->db->prepare('INSERT INTO plugin_config (directory, name, version, status) VALUES (?, ?, ?, 1)')->execute(['notinstalled', 'Needed', '1.0']);
+
+	expect($this->installer->upgrade($name)->ok)->toBeTrue()
+		->and(upgrade_fixture_state($this))->toBe(['version' => '2.0', 'status' => 1, 'hooks' => 1]);
+});
+
 test('a plugin with no upgrade step has its version refreshed', function () {
 	upgrade_fixture_load($this, '');
 

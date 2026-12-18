@@ -1,0 +1,1 @@
+Show the exact XML when a template export is output to the browser, encoding its entities again, so the copied text can be imported

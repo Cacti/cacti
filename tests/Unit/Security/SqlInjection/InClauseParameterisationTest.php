@@ -70,12 +70,12 @@ test('array_to_sql_or yields an empty string for an empty list', function () {
 // lib/api_data_source.php source guards
 // =====================================================================
 
-test('api_data_source.php routes id lists through array_to_sql_or', function () use ($libDir) {
+test('api_data_source.php binds id lists through db_in_params', function () use ($libDir) {
 	$src = file_get_contents($libDir . '/api_data_source.php');
 
-	expect($src)->toContain('array_to_sql_or($ids_to_delete, ');
-	expect($src)->toContain('array_to_sql_or($dtd_ids_to_delete, ');
-	expect($src)->toContain('array_to_sql_or($ids_to_disable, ');
+	expect($src)->toContain('db_in_params($ids_to_delete)');
+	expect($src)->toContain('db_in_params($dtd_ids_to_delete)');
+	expect($src)->toContain('db_in_params($ids_to_disable)');
 });
 
 test('api_data_source.php drops the raw imploded IN() interpolation', function () use ($libDir) {
@@ -100,12 +100,13 @@ test('api_data_source.php purge action binds the method as a placeholder', funct
 // lib/api_device.php source guards
 // =====================================================================
 
-test('api_device.php routes device id lists through db_in_clause', function () use ($libDir) {
+test('api_device.php binds device id lists through db_in_params', function () use ($libDir) {
 	$src = file_get_contents($libDir . '/api_device.php');
 
-	expect($src)->toContain("db_in_clause('host_id', \$int_device_ids)");
-	expect($src)->toContain("db_in_clause('id', \$int_device_ids)");
-	expect($src)->toContain("array_to_sql_or(array_keys(\$objects['data_queries']), ");
+	expect($src)->toContain('db_in_params($int_device_ids)');
+	expect($src)->toContain('host_id IN ($device_in)');
+	expect($src)->toContain('id IN ($device_in)');
+	expect($src)->toContain("db_in_params(array_keys(\$objects['data_queries']))");
 });
 
 test('api_device.php drops the raw imploded/interpolated device IN() clauses', function () use ($libDir) {
@@ -121,10 +122,11 @@ test('api_device.php drops the raw imploded/interpolated device IN() clauses', f
 // lib/utility.php source guards
 // =====================================================================
 
-test('utility.php routes object id lists through array_to_sql_or', function () use ($libDir) {
+test('utility.php binds object id lists through db_in_params', function () use ($libDir) {
 	$src = file_get_contents($libDir . '/utility.php');
 
-	expect($src)->toContain('array_to_sql_or($object_ids, ');
+	expect($src)->toContain('db_in_params($object_ids)');
+	expect($src)->not->toContain('array_to_sql_or($object_ids, ');
 });
 
 test('utility.php drops the raw imploded object_ids IN() interpolation', function () use ($libDir) {

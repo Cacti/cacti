@@ -48,6 +48,14 @@ function db_fetch_cell_prepared(string $sql, array $params = []) : mixed {
 		return 'Main Site';
 	}
 
+	if (str_contains($sql, 'FROM graph_templates')) {
+		return 'Template ' . $params[0];
+	}
+
+	if (str_contains($sql, 'FROM snmp_query')) {
+		return 'Query ' . $params[0];
+	}
+
 	return str_contains($sql, 'FROM graph_tree') ? 'Main Tree' : '';
 }
 
@@ -113,6 +121,10 @@ function draw_navigation_text(string $type = 'url') : string {
 
 function api_plugin_hook_function(string $name, mixed $parm = null) : mixed {
 	return $parm;
+}
+
+function get_formatted_data_query_index(int $host_id, int $data_query_id, string $data_query_index) : string {
+	return "Index $data_query_index of query $data_query_id";
 }
 
 function html_transform_graph_template_ids(mixed $ids) : string {

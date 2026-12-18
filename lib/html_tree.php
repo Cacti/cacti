@@ -1230,6 +1230,40 @@ function draw_tree_filter(bool $render = false) : void {
 }
 
 /**
+ * Parses the tree host grouping selector ('hgd') into its parts.
+ *
+ * Accepts 'gt:<id>', 'dq:<id>' and 'dqi:<id>[:<index>]'. Anything else, including
+ * a missing or non-numeric id, returns an empty type so callers fall back to the
+ * ungrouped view rather than passing a null or non-numeric value to typed functions.
+ *
+ * @param mixed $host_group_data The raw 'hgd' value.
+ *
+ * @return array{type: string, id: int, index: string}
+ */
+function html_tree_parse_host_group_data(mixed $host_group_data) : array {
+	$result = ['type' => '', 'id' => 0, 'index' => ''];
+
+	if (!is_string($host_group_data) || $host_group_data === '') {
+		return $result;
+	}
+
+	$parts = explode(':', $host_group_data);
+
+	if (!in_array($parts[0], ['gt', 'dq', 'dqi'], true) || !isset($parts[1]) || !ctype_digit($parts[1])) {
+		return $result;
+	}
+
+	$result['type'] = $parts[0];
+	$result['id']   = (int) $parts[1];
+
+	if ($parts[0] == 'dqi') {
+		$result['index'] = $parts[2] ?? '';
+	}
+
+	return $result;
+}
+
+/**
  * Generates the right pane tree structure for the given tree and leaf IDs.
  *
  * This function constructs the right pane tree structure for a given tree and leaf ID,
@@ -1339,33 +1373,33 @@ function grow_right_pane_tree(int $tree_id, int $leaf_id, string $host_group_dat
 			[grv('host_template_id')]);
 	}
 
-	$host_group_data_array = explode(':', $host_group_data);
+	$host_group = html_tree_parse_host_group_data($host_group_data);
 
-	if ($host_group_data_array[0] == 'gt') {
+	if ($host_group['type'] == 'gt') {
 		$name = db_fetch_cell_prepared('SELECT name
 			FROM graph_templates
 			WHERE id = ?',
-			[$host_group_data_array[1]]);
+			[$host_group['id']]);
 
 		$host_group_data_name = '<i class="bold">' . __('Graph Template:') . '</i> ' . htmle($name);
-		$graph_template_id    = $host_group_data_array[1];
-	} elseif ($host_group_data_array[0] == 'dq') {
+		$graph_template_id    = (string) $host_group['id'];
+	} elseif ($host_group['type'] == 'dq') {
 		$name = db_fetch_cell_prepared('SELECT name
 			FROM snmp_query
 			WHERE id = ?',
-			[$host_group_data_array[1]]);
+			[$host_group['id']]);
 
-		$host_group_data_name = '<i class="bold">' . __('Graph Template:') . '</i> ' . (empty($host_group_data_array[1]) ? __('Non Query Based') : htmle($name));
-		$data_query_id        = intval($host_group_data_array[1]);
-	} elseif ($host_group_data_array[0] == 'dqi') {
+		$host_group_data_name = '<i class="bold">' . __('Graph Template:') . '</i> ' . (empty($host_group['id']) ? __('Non Query Based') : htmle($name));
+		$data_query_id        = $host_group['id'];
+	} elseif ($host_group['type'] == 'dqi') {
 		$name = db_fetch_cell_prepared('SELECT name
 			FROM snmp_query
 			WHERE id = ?',
-			[$host_group_data_array[1]]);
+			[$host_group['id']]);
 
-		$host_group_data_name = '<i class="bold">' . __('Graph Template:') . '</i> ' . (empty($host_group_data_array[1]) ? __('Non Query Based') : htmle($name)) . '-> ' . (empty($host_group_data_array[2]) ? __('Template Based') : htmle(get_formatted_data_query_index($leaf['host_id'], intval($host_group_data_array[1]), $host_group_data_array[2])));
-		$data_query_id        = intval($host_group_data_array[1]);
-		$data_query_index     = $host_group_data_array[2];
+		$host_group_data_name = '<i class="bold">' . __('Graph Template:') . '</i> ' . (empty($host_group['id']) ? __('Non Query Based') : htmle($name)) . '-> ' . (empty($host_group['index']) ? __('Template Based') : htmle(get_formatted_data_query_index($leaf['host_id'], $host_group['id'], $host_group['index'])));
+		$data_query_id        = $host_group['id'];
+		$data_query_index     = $host_group['index'];
 	}
 
 	if ($tree_name != '') {
@@ -1544,29 +1578,24 @@ function grow_right_pane_tree(int $tree_id, int $leaf_id, string $host_group_dat
 			$sql_where .= ($sql_where != '' ? ' AND ' : '') . 'gl.host_id = ' . grv('host_id');
 		}
 
-		if (isrv('hgd')) {
-			$parts = explode(':', grv('hgd'));
+		$host_group = html_tree_parse_host_group_data(grv('hgd'));
 
-			switch($parts[0]) {
-				case 'gt':
-					input_validate_input_number($parts[1], 'hgd-gt');
-					$sql_where .= ($sql_where != '' ? ' AND ' : '') . 'gl.graph_template_id = ' . $parts[1];
+		switch($host_group['type']) {
+			case 'gt':
+				$sql_where .= ($sql_where != '' ? ' AND ' : '') . 'gl.graph_template_id = ' . $host_group['id'];
 
-					break;
-				case 'dq':
-					input_validate_input_number($parts[1], 'hgd-dq');
-					$sql_where .= ($sql_where != '' ? ' AND ' : '') . 'gl.snmp_query_id = ' . $parts[1];
+				break;
+			case 'dq':
+				$sql_where .= ($sql_where != '' ? ' AND ' : '') . 'gl.snmp_query_id = ' . $host_group['id'];
 
-					break;
-				case 'dqi':
-					input_validate_input_number($parts[1], 'hgd-dqi');
-					$dqi = db_qstr($parts[2]);
-					$sql_where .= ($sql_where != '' ? ' AND ' : '') . 'gl.snmp_query_id = ' . $parts[1] . ' AND snmp_index = ' . $dqi;
+				break;
+			case 'dqi':
+				$dqi = db_qstr($host_group['index']);
+				$sql_where .= ($sql_where != '' ? ' AND ' : '') . 'gl.snmp_query_id = ' . $host_group['id'] . ' AND snmp_index = ' . $dqi;
 
-					break;
-				default:
-					break;
-			}
+				break;
+			default:
+				break;
 		}
 
 		if (grv('rfilter') != '') {
@@ -2104,7 +2133,7 @@ function html_tree_get_content() : void {
 	if (!ierv('node')) {
 		$_SESSION['sess_graph_node'] = sanitize_search_string(gnrv('node'));
 
-		if (!ierv('hgd')) {
+		if (!ierv('hgd') && is_string(gnrv('hgd'))) {
 			$_SESSION['sess_graph_hgd'] = sanitize_search_string(gnrv('hgd'));
 		} else {
 			$_SESSION['sess_graph_hgd'] = '';
@@ -2149,26 +2178,32 @@ function html_tree_get_content() : void {
 	$tree_parameters = [];
 	$tree_id         = 0;
 	$node_id         = 0;
-	$hgdata          = 0;
+	$hgdata          = '';
 
 	if (isrv('node')) {
-		$parts = explode('-', sanitize_search_string(grv('node')));
+		$parts     = explode('-', sanitize_search_string(grv('node')));
+		$node_part = $parts[1] ?? '';
+
+		// a non-numeric id would raise a TypeError in grow_right_pane_tree()
+		if (!ctype_digit($node_part)) {
+			$node_part = '0';
+		}
 
 		// Check for tree anchor
 		if (str_contains(gnrv('node'), 'tree_anchor')) {
-			$tree_id = $parts[1];
+			$tree_id = (int) $node_part;
 			$node_id = 0;
 		} elseif (str_contains(gnrv('node'), 'tbranch')) {
 			// Check for branch
-			$node_id = $parts[1];
-			$tree_id = db_fetch_cell_prepared('SELECT graph_tree_id
-			FROM graph_tree_items
-			WHERE id = ?',
+			$node_id = (int) $node_part;
+			$tree_id = (int) db_fetch_cell_prepared('SELECT graph_tree_id
+				FROM graph_tree_items
+				WHERE id = ?',
 				[$node_id]);
 		}
 	}
 
-	if (isrv('hgd')) {
+	if (isrv('hgd') && is_string(gnrv('hgd'))) {
 		$hgdata = gnrv('hgd');
 	}
 
