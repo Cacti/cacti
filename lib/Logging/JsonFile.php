@@ -30,6 +30,13 @@ namespace Cacti\Logging;
 final readonly class JsonFile implements Sink {
 	private const string FILE = 'cacti.jsonl';
 
+	/** Longest wait for another process to finish its write, in nanoseconds. */
+	private const int LOCK_WAIT = 100_000_000;
+
+	/** The wait and its duration after that wait ran out, so that a stuck lock does not delay every event. */
+	private const int SHORT_WAIT       = 1_000_000;
+	private const int SHORT_WAIT_LASTS = 10_000_000_000;
+
 	public function __construct(private string $directory, private string $textLog = '') {
 	}
 
@@ -128,8 +135,14 @@ final readonly class JsonFile implements Sink {
 		$path = $dir . DIRECTORY_SEPARATOR . self::FILE;
 		$lock = $this->open($path . '.lock');
 
+		/** @var int $shortUntil */
+		static $shortUntil = 0;
+
 		try {
-			for ($attempt = 0; $attempt < 4; $attempt++) {
+			$start    = hrtime(true);
+			$deadline = $start + ($start < $shortUntil ? self::SHORT_WAIT : self::LOCK_WAIT);
+
+			do {
 				if (flock($lock, LOCK_EX | LOCK_NB)) {
 					$operation($path);
 
@@ -137,6 +150,10 @@ final readonly class JsonFile implements Sink {
 				}
 
 				usleep(250);
+			} while (hrtime(true) < $deadline);
+
+			if ($start >= $shortUntil) {
+				$shortUntil = hrtime(true) + self::SHORT_WAIT_LASTS;
 			}
 
 			throw new \RuntimeException('JSON log is busy.');
@@ -169,11 +186,19 @@ final readonly class JsonFile implements Sink {
 			$stream = fopen($path, 'r+b');
 		} else {
 			$mask = umask(0077);
+			// Another process can create the file first; its warning is expected.
+			set_error_handler(static fn () : bool => true);
 
 			try {
 				$stream = fopen($path, 'x+b');
 			} finally {
+				restore_error_handler();
 				umask($mask);
+			}
+
+			if (!$stream) {
+				$this->check($path, false);
+				$stream = fopen($path, 'r+b');
 			}
 		}
 

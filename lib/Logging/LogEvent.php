@@ -91,7 +91,7 @@ final readonly class LogEvent {
 			}
 		}
 
-		return strtr(substr(self::redact((string) $this->message), 0, 8193), $values);
+		return strtr(self::cut(self::redact((string) $this->message), 8193), $values);
 	}
 
 	public function legacyText() : string {
@@ -103,6 +103,21 @@ final readonly class LogEvent {
 		};
 
 		return $prefix . $this->render();
+	}
+
+	/**
+	 * Cut a text without splitting a character. mb_strcut() drops the text in front
+	 * of invalid bytes in PHP 8.4 and later.
+	 */
+	private static function cut(string $text, int $length) : string {
+		if (strlen($text) <= $length) {
+			return $text;
+		}
+
+		// A UTF-8 character has at most three continuation bytes.
+		for ($end = $length; $end > $length - 4 && (ord($text[$end]) & 0xC0) === 0x80; $end--);
+
+		return substr($text, 0, (ord($text[$end]) & 0xC0) === 0x80 ? $length : $end);
 	}
 
 	private static function redact(string $text) : string {
@@ -119,8 +134,8 @@ final readonly class LogEvent {
 			'schema_version' => 1,
 			'timestamp'      => (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d\TH:i:s.v\Z'),
 			'severity'       => $this->severity,
-			'app'            => substr(self::redact($this->app), 0, 128),
-			'message'        => substr($text, 0, 8192),
+			'app'            => self::cut(self::redact($this->app), 128),
+			'message'        => self::cut($text, 8192),
 		];
 
 		if (strlen((string) $this->message) > 8192 || strlen($text) > 8192 || strlen($this->app) > 128) {

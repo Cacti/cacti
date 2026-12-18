@@ -12,6 +12,18 @@ namespace Cacti\Logging {
 		return $GLOBALS['fault'] === 'identity' ? false : \fstat($stream);
 	}
 
+	// Another process creates the log right after this one found no file.
+	function file_exists($path) {
+		if ($GLOBALS['fault'] === 'race' && !\file_exists($path)) {
+			touch($path);
+			chmod($path, 0600);
+
+			return false;
+		}
+
+		return \file_exists($path);
+	}
+
 	function fseek($stream, $offset, $whence) {
 		return $GLOBALS['fault'] === 'seek' ? -1 : \fseek($stream, $offset, $whence);
 	}
@@ -125,6 +137,11 @@ namespace Cacti\Test\StructuredLogging {
 
 		Dispatcher::rotate($dir, '', $date, 0);
 		verify(Dispatcher::dropped() === 8 && json_decode(file_get_contents($path), true)['message'] === 'recovered', 'Archive collisions must not overwrite files');
+
+		\unlink($path);
+		$fault = 'race';
+		Dispatcher::dispatch($factory, 'raced');
+		verify(Dispatcher::dropped() === 8 && json_decode(file_get_contents($path), true)['message'] === 'raced', 'A file that another process created first must be used');
 	} finally {
 		foreach (glob($dir . '/*') as $file) {
 			unlink($file);
