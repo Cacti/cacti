@@ -595,8 +595,6 @@ fs_write	./lib/rrdcleaner.php:629		$handle = fopen($copy, 'r+');
 fs_write	./lib/spikekill.php:893			return @file_put_contents($xmlfile, $output);
 fs_write	./package_import.php:108		if (file_put_contents($xmlfile, $_SESSION['sess_import_package']) === false) {
 fs_write	./package_import.php:417					file_put_contents($xmlfile, $data);
-fs_write	./script_server.php:49		define('STDIN', fopen('php://stdin', 'r'));
-fs_write	./script_server.php:50		define('STDOUT', fopen('php://stdout', 'w'));
 fs_write	./scripts/ss_net_snmp_disk_bytes.php:200			if (file_put_contents($temp, $data) === false || !rename($temp, $file)) {
 fs_write	./scripts/ss_net_snmp_disk_io.php:200			if (file_put_contents($temp, $data) === false || !rename($temp, $file)) {
 fs_write	./scripts/ss_webhits.php:72		$log = @fopen($log_path, 'rb');
