@@ -72,6 +72,7 @@ test('graph and data source edit, save, item and change device requests stop at 
 		['graphs_case_edit', ['id' => 2]],
 		['graphs_change_device', ['host_id' => 20]],
 		['items_case_item_edit', ['local_graph_id' => 2]],
+		['items_case_item_edit', ['session:sess_gitems_local_graph_id' => 2]],
 	] as [$scenario, $request]) {
 		expect(management_access($scenario, $request))->toBe(management_denied('graphs'), $scenario);
 	}
@@ -87,6 +88,8 @@ test('graph and data source edit, save, item and change device requests stop at 
 	}
 
 	expect(management_access('graphs_form_save', ['local_graph_id' => 1, 'host_id' => 10]))->toBe(management_result())
+		->and(management_access('items_case_item_edit', ['session:sess_gitems_local_graph_id' => 1]))->toBe(management_result())
+		->and(management_access('items_case_item_edit', ['local_graph_id' => 1, 'session:sess_gitems_local_graph_id' => 2]))->toBe(management_result())
 		->and(management_access('items_form_save', ['save_component_item' => 1, 'local_graph_id' => 1]))->toBe(management_result())
 		->and(management_access('ds_edit', ['id' => 5]))->toBe(management_result())
 		->and(management_access('ds_edit', ['id' => 7]))->toBe(management_result())

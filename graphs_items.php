@@ -43,7 +43,10 @@ switch (get_request_var('action')) {
 		header('Location: graphs.php?header=false&action=graph_edit&id=' . get_request_var('local_graph_id'));
 		break;
 	case 'item_edit':
-		graph_management_require_allowed(get_filter_request_var('local_graph_id'));
+		/* the graph id may come from the session, so check the one item_edit() will use */
+		validate_item_vars();
+
+		graph_management_require_allowed(get_request_var('local_graph_id'));
 
 		top_header();
 

@@ -69,6 +69,19 @@ function set_request_var($name, $value) {
 function csrf_require_post() {
 }
 
+/* a variable the request leaves out comes from the session, as the page filters do */
+function validate_store_request_vars($filters, $prefix) {
+	foreach ($filters as $name => $filter) {
+		if (!isset($GLOBALS['request'][$name]) && isset($_SESSION[$prefix . '_' . $name])) {
+			$GLOBALS['request'][$name] = $_SESSION[$prefix . '_' . $name];
+		} elseif (!isset($GLOBALS['request'][$name])) {
+			$GLOBALS['request'][$name] = $filter['default'];
+		}
+
+		$_SESSION[$prefix . '_' . $name] = $GLOBALS['request'][$name];
+	}
+}
+
 function api_plugin_hook($name) {
 }
 
@@ -147,7 +160,13 @@ $scenario = $argv[1] ?? '';
 
 foreach (array_slice($argv, 2) as $pair) {
 	[$name, $value] = explode('=', $pair, 2);
-	$GLOBALS['request'][$name] = $value;
+
+	/* session:name=value keeps a value in the session instead of the request */
+	if (strpos($name, 'session:') === 0) {
+		$_SESSION[substr($name, 8)] = $value;
+	} else {
+		$GLOBALS['request'][$name] = $value;
+	}
 }
 
 /* the bulk action confirmations read the checked rows from the POST */
@@ -161,7 +180,7 @@ $blocks = array(
 	'graphs_case_lock'     => array('/graphs.php', "/\tcase 'unlock':\n(\t\tgraph_management_require_allowed\([^\n]*\n)/"),
 	'graphs_case_edit'     => array('/graphs.php', "/\tcase 'graph_edit':\n(\t\tgraph_management_require_allowed\([^\n]*\n)/"),
 	'graphs_change_device' => array('/graphs.php', "/\n(\t\t\t\tgraph_management_require_allowed\(0, \\\$host_id\);\n)/"),
-	'items_case_item_edit' => array('/graphs_items.php', "/\tcase 'item_edit':\n(\t\tgraph_management_require_allowed\([^\n]*\n)/"),
+	'items_case_item_edit' => array('/graphs_items.php', "/\tcase 'item_edit':\n\t\t\/\*[^\n]*\n(\t\tvalidate_item_vars\(\);\n\n\t\tgraph_management_require_allowed\([^\n]*\n)/"),
 	'ds_case_data_edit'    => array('/data_sources.php', "/\tcase 'data_edit':\n(\t\tdata_source_require_authorized\([^\n]*\n)/"),
 	'ds_change_device'     => array('/data_sources.php', "/\n(\t\t\t\tdata_source_require_authorized\(0, [^\n]*\n)/"),
 	'graphs_bulk_filter'   => array('/graphs.php', '/\n(\t\t\t\$allowed_items = array\(\);\n\t\t\tforeach \(\$selected_items as \$local_graph_id\).*?\t\t\t\$selected_items = \$allowed_items;\n)/s'),
@@ -169,6 +188,7 @@ $blocks = array(
 );
 
 cacti_fixture_source_function($root . '/lib/auth.php', 'graph_management_require_allowed', __NAMESPACE__);
+cacti_fixture_source_function($root . '/graphs_items.php', 'validate_item_vars', __NAMESPACE__);
 cacti_fixture_source_function($root . '/data_sources.php', 'data_source_authorized', __NAMESPACE__);
 cacti_fixture_source_function($root . '/data_sources.php', 'data_source_require_authorized', __NAMESPACE__);
 
