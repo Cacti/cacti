@@ -22,12 +22,12 @@ test('the confirmation lists only the trees the user may change and says one was
 		->and($result['messages'])->toBe(array('tree_idor'));
 });
 
-test('a selection of only trees the user may not change returns to the list with a permission message', function () {
+test('a selection of only trees the user may not change returns to the list before the page is drawn', function () {
 	$result = run('confirm', '1', 8);
 
 	expect($result['messages'])->toBe(array('tree_idor'))
 		->and($result['location'])->toBe('Location: tree.php?header=false')
-		->and($result['output'])->not->toContain('Foreign tree');
+		->and($result['output'])->toBe('');
 });
 
 test('an action posted for an unowned tree changes only the owned tree and reports the rest', function () {
@@ -45,5 +45,9 @@ test('an action on owned trees raises no permission message', function () {
 });
 
 test('an empty selection still asks the user to select a tree', function () {
-	expect(run('confirm', '2')['messages'])->toBe(array('40'));
+	$result = run('confirm', '2');
+
+	expect($result['messages'])->toBe(array('40'))
+		->and($result['location'])->toBe('Location: tree.php?header=false')
+		->and($result['output'])->toBe('');
 });

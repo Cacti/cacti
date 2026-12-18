@@ -105,10 +105,14 @@ function escape_page_action($actions, $action) {
 	return '';
 }
 
-/* the page shell prints nothing here */
-function top_header() {}
+/* the page shell prints only a mark that the page was started */
+function top_header() {
+	print '[top_header]';
+}
 function bottom_footer() {}
-function form_start(...$arguments) {}
+function form_start(...$arguments) {
+	print '[form]';
+}
 function form_end(...$arguments) {}
 function html_start_box(...$arguments) {}
 function html_end_box(...$arguments) {}
