@@ -62,13 +62,30 @@ function exec_poll($command) {
  * a failed start. Used as part of Cacti's poller functionality.
  *
  * @param resource $pipe The standard output pipe of the script server.
- * @param int|float $timeout The most seconds to wait for the start to be reported.
+ * @param int|float $timeout The most seconds to wait for the start to be reported, where the pipe
+ *   can be selected.
+ * @param bool|null $selectable Whether the pipe can be selected; by default, except on Windows.
  *
  * @return bool True when the script server reported its start.
  */
-function poller_script_server_started($pipe, $timeout = 10) {
+function poller_script_server_started($pipe, $timeout = 10, $selectable = null) {
 	$deadline = microtime(true) + $timeout;
 	$output   = '';
+
+	/* Windows cannot select() on the pipes of a process, so there each line is waited for */
+	if ($selectable === null) {
+		$selectable = strtoupper(substr(PHP_OS, 0, 3)) !== 'WIN';
+	}
+
+	if (!$selectable) {
+		while (($line = fgets($pipe, 1024)) !== false) {
+			if (strpos($line, 'Started') !== false) {
+				return true;
+			}
+		}
+
+		return false;
+	}
 
 	while (($remaining = $deadline - microtime(true)) > 0) {
 		$read   = array($pipe);

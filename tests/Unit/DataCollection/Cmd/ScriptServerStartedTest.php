@@ -60,3 +60,21 @@ test('a partial line without a line ending does not hold up the caller', functio
 	expect($result)->toBeFalse()
 		->and($elapsed)->toBeLessThan(3.0);
 });
+
+/* Windows cannot select() on the pipes of a process, so there the lines are read as they come */
+function unselectable(string $output) {
+	$stream = fopen('php://memory', 'w+');
+
+	fwrite($stream, $output);
+	rewind($stream);
+
+	return $stream;
+}
+
+test('where the pipe cannot be selected, warning lines before the start are read past', function () {
+	expect(poller_script_server_started(unselectable("PHP Warning:  Module \"snmp\" is already loaded\nPHP Script Server has Started - Parent is cmd\n"), 5, false))->toBeTrue();
+});
+
+test('where the pipe cannot be selected, output that ends without the start has not started', function () {
+	expect(poller_script_server_started(unselectable("PHP Fatal error:  something went wrong\n"), 5, false))->toBeFalse();
+});
