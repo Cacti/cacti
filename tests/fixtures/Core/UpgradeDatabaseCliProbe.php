@@ -113,6 +113,7 @@ if ($scenario['mode'] == 'lock') {
 
 	\cacti_fixture_source_block($script, __NAMESPACE__, '/^(if \(!register_process_start\(\'install\'.*?^if \(\$problem !== false\) \{\n.*?\n\}\n)/ms', array(
 		'forcever'            => $scenario['force'] ?? '',
+		'clear_registration'  => false,
 		'cacti_version_codes' => array('1.2.31' => '', '1.2.32' => ''),
 	));
 

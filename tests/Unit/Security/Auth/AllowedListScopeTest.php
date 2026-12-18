@@ -79,7 +79,9 @@ function is_tree_allowed(int $tree_id, int $user_id = 0) : bool {
 	return true;
 }
 
-function is_tree_branch_empty(int $tree_id, int $parent = 0) : bool {
+function is_tree_branch_empty(int $tree_id, int $parent = 0, array &$visited = [], int $user_id = 0) : bool {
+	$GLOBALS['list_scope_checks'][] = ['branch', $parent, $user_id];
+
 	return false;
 }
 
@@ -138,5 +140,9 @@ test('tree content is checked for the requested user', function () : void {
 
 	get_allowed_tree_content(0, 0, '', '', '', $total, 9);
 
-	expect($GLOBALS['list_scope_checks'])->toBe([['device', 4, 9], ['tree', 1, 9]]);
+	$GLOBALS['list_scope_rows'] = [['tree_id' => 1, 'id' => 8, 'host_id' => 0, 'site_id' => 0]];
+
+	get_allowed_tree_content(1, 0, '', '', '', $total, 9);
+
+	expect($GLOBALS['list_scope_checks'])->toBe([['device', 4, 9], ['branch', 0, 9], ['tree', 1, 9], ['branch', 8, 9]]);
 });

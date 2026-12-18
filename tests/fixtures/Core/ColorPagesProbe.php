@@ -370,8 +370,8 @@ function sql_save($array, $table, $key = 'id', $autoinc = true) {
 	return isset($array[$key]) ? $array[$key] : db()->lastInsertId();
 }
 
-function get_next_sequence($id, $field, $table_name, $group_query, $key_field = 'id') {
-	return 1 + (int) db_fetch_cell('SELECT MAX(' . $field . ') FROM ' . $table_name . ' WHERE ' . $group_query);
+function get_next_sequence($id, $field, $table_name, $group_query, $key_field = 'id', $group_params = array()) {
+	return 1 + (int) db_fetch_cell_prepared('SELECT MAX(' . $field . ') FROM ' . $table_name . ' WHERE ' . $group_query, $group_params);
 }
 
 function get_sequence($id, $field, $table_name, $group_query) {
