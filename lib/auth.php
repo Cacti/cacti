@@ -1610,90 +1610,157 @@ function is_view_allowed(string $view = 'show_tree') : bool {
 /**
  * Given a tree id and a branch id, check if it's empty
  *
+ * A branch is not empty when it holds a graph, device or site with a device
+ * the current user may view, directly or through any nested branch.
+ *
  * @param int $tree_id The ID of the tree to check.
  * @param int $parent  The parent ID of the branch to check. Default is 0.
  *
  * @return bool Returns true if the branch is empty, false otherwise.
  */
 function is_tree_branch_empty(int $tree_id, int $parent = 0) : bool {
-	$graphs = array_rekey(
-		db_fetch_assoc_prepared('SELECT local_graph_id
+	$visible = get_tree_visible_branches($tree_id);
+
+	return !isset($visible[$parent]);
+}
+
+/**
+ * Returns the branches of a tree that hold something the selected user may view
+ *
+ * The tree's items are read once and the graphs and devices they reference are
+ * checked in batches against the user's permissions; every ancestor of a
+ * visible leaf is then marked in memory. Only branches (items with neither a
+ * graph nor a device) pass visibility on to their parent, as the per-branch
+ * walk did. A caller that checks many branches of a tree should keep the result
+ * for that listing; it is not cached here, as permissions can change.
+ *
+ * @param int|int[] $tree_id One tree or the IDs in a report.
+ * @param int       $user_id The selected user, defaulting to the session user.
+ *
+ * @return array<int, true> The non-empty branch ids; key 0 is the tree root.
+ */
+function get_tree_visible_branches(int|array $tree_id, int $user_id = 0) : array {
+	$user_id  = $user_id ?: (int) ($_SESSION[SESS_USER_ID] ?? 0);
+	$tree_ids = (array) $tree_id;
+	$items    = [];
+
+	foreach (array_chunk($tree_ids, 1000) as $chunk) {
+		$rows = db_fetch_assoc_prepared('SELECT id, graph_tree_id, parent, local_graph_id, host_id, site_id
 			FROM graph_tree_items
-			WHERE graph_tree_id = ?
-			AND local_graph_id > 0
-			AND parent = ?',
-			[$tree_id, $parent]
-		), 'local_graph_id', 'local_graph_id'
-	);
+			WHERE graph_tree_id IN (' . implode(',', array_fill(0, cacti_sizeof($chunk), '?')) . ')',
+			$chunk);
 
-	$simple_perms = get_simple_graph_perms($_SESSION[SESS_USER_ID]);
-
-	if (cacti_sizeof($graphs) && ($simple_perms || cacti_sizeof(get_allowed_graphs('gl.id IN(' . implode(',', $graphs) . ')'))) > 0) {
-		return false;
+		$items = array_merge($items, is_array($rows) ? $rows : []);
 	}
 
-	$hosts = array_rekey(
-		db_fetch_assoc_prepared('SELECT host_id
-			FROM graph_tree_items
-			WHERE graph_tree_id = ?
-			AND host_id > 0
-			AND parent = ?',
-			[$tree_id, $parent]
-		), 'host_id', 'host_id'
-	);
+	$trees      = [];
+	$parents    = [];
+	$containers = [];
+	$graphs     = [];
+	$hosts      = [];
+	$sites      = [];
 
-	$sites = array_rekey(
-		db_fetch_assoc_prepared('SELECT site_id
-			FROM graph_tree_items
-			WHERE graph_tree_id = ?
-			AND site_id > 0
-			AND parent = ?',
-			[$tree_id, $parent]
-		), 'site_id', 'site_id'
-	);
+	foreach ($items as $item) {
+		$id = (int) $item['id'];
 
-	if (!cacti_sizeof($sites)) {
-		$total_rows = -1;	// Adding to fix pass by reference error in get_allowed_devices
+		$trees[$id]   = (int) $item['graph_tree_id'];
+		$parents[$id] = (int) $item['parent'];
 
-		if (cacti_sizeof($hosts) && cacti_sizeof(get_allowed_devices('h.id IN(' . implode(',', $hosts) . ')', 'description', '', $total_rows)) > 0) {
-			return false;
+		if ($item['local_graph_id'] > 0) {
+			$graphs[(int) $item['local_graph_id']] = true;
 		}
-	} else {
-		$site_hosts = [];
 
-		foreach ($sites as $site) {
-			$site_hosts += array_rekey(
-				db_fetch_assoc_prepared('SELECT id
-					FROM host
-					WHERE site_id = ?',
-					[$site]
-				), 'id', 'id'
-			);
+		if ($item['host_id'] > 0) {
+			$hosts[(int) $item['host_id']] = true;
 		}
-		$total_rows = -1;	// Adding to fix pass by reference error in get_allowed_devices
 
-		if (cacti_sizeof($site_hosts) && cacti_sizeof(get_allowed_devices('h.id IN(' . implode(',', $site_hosts) . ')', 'description', '', $total_rows)) > 0) {
-			return false;
+		if ($item['site_id'] > 0) {
+			$sites[(int) $item['site_id']] = true;
+		}
+
+		if ($item['local_graph_id'] == 0 && $item['host_id'] == 0) {
+			$containers[$id] = true;
 		}
 	}
 
-	$branches = db_fetch_assoc_prepared('SELECT id, graph_tree_id
-		FROM graph_tree_items
-		WHERE graph_tree_id = ?
-		AND parent = ?
-		AND local_graph_id = 0
-		AND host_id = 0',
-		[$tree_id, $parent]);
+	$allowed_graphs = [];
 
-	if (cacti_sizeof($branches)) {
-		foreach ($branches as $b) {
-			if (!is_tree_branch_empty($b['graph_tree_id'], $b['id'])) {
-				return false;
+	if (cacti_sizeof($graphs)) {
+		if (get_simple_graph_perms($user_id)) {
+			$allowed_graphs = $graphs;
+		} else {
+			foreach (array_chunk(array_keys($graphs), 1000) as $chunk) {
+				$total_rows = -1;
+
+				foreach (get_allowed_graphs('gl.id IN(' . implode(',', $chunk) . ')', '', '', $total_rows, $user_id) as $graph) {
+					$allowed_graphs[(int) $graph['local_graph_id']] = true;
+				}
 			}
 		}
 	}
 
-	return true;
+	$site_hosts = [];
+
+	foreach (array_chunk(array_keys($sites), 1000) as $site_ids) {
+		$site_rows = db_fetch_assoc_prepared('SELECT id, site_id
+			FROM host
+			WHERE site_id IN (' . implode(',', array_fill(0, cacti_sizeof($site_ids), '?')) . ')',
+			$site_ids);
+
+		foreach ($site_rows as $row) {
+			$site_hosts[(int) $row['id']] = (int) $row['site_id'];
+			$hosts[(int) $row['id']]      = true;
+		}
+	}
+
+	$allowed_hosts = [];
+
+	if (cacti_sizeof($hosts)) {
+		foreach (array_chunk(array_keys($hosts), 1000) as $chunk) {
+			$total_rows = -1;
+
+			foreach (get_allowed_devices('h.id IN(' . implode(',', $chunk) . ')', '', '', $total_rows, $user_id) as $host) {
+				$allowed_hosts[(int) $host['id']] = true;
+			}
+		}
+	}
+
+	$allowed_sites = [];
+
+	foreach ($site_hosts as $host_id => $site_id) {
+		if (isset($allowed_hosts[$host_id])) {
+			$allowed_sites[$site_id] = true;
+		}
+	}
+
+	$visible = [];
+
+	foreach ($items as $item) {
+		if (!(($item['local_graph_id'] > 0 && isset($allowed_graphs[(int) $item['local_graph_id']]))
+			|| ($item['host_id'] > 0 && isset($allowed_hosts[(int) $item['host_id']]))
+			|| ($item['site_id'] > 0 && isset($allowed_sites[(int) $item['site_id']])))) {
+			continue;
+		}
+
+		// stopping at an already visible branch also ends a stored parent cycle
+		$branch = (int) $item['parent'];
+
+		while (!isset($visible[$branch])) {
+			if ($branch !== 0 && ($trees[$branch] ?? null) !== (int) $item['graph_tree_id']) {
+				break;
+			}
+
+			$visible[$branch] = true;
+
+			if ($branch == 0 || !isset($containers[$branch])) {
+				break;
+			}
+
+			$branch = $parents[$branch];
+		}
+	}
+
+	return $visible;
 }
 
 /**
@@ -1993,22 +2060,32 @@ function get_allowed_tree_content(int $tree_id, int $parent = 0, string $sql_whe
 	}
 
 	$new_hierarchy = [];
+	$visible       = [];
 
 	if (cacti_sizeof($hierarchy)) {
 		foreach ($hierarchy as $h) {
+			$h_tree = (int) $h['tree_id'];
+
+			// one read per tree answers every branch of this listing
+			if ($h['host_id'] == 0 && $h['site_id'] == 0) {
+				$visible[$h_tree] ??= get_tree_visible_branches($h_tree, $user_id);
+			}
+
 			if ($h['host_id'] > 0) {
-				if (is_device_allowed($h['host_id'])) {
+				if (is_device_allowed($h['host_id'], $user_id)) {
 					$new_hierarchy[] = $h;
 				}
 			} elseif ($h['id'] == 0) {
-				if (!is_tree_branch_empty($h['tree_id'], $h['id'])) {
-					if (is_tree_allowed($h['tree_id'])) {
-						$new_hierarchy[] = $h;
-					}
+				// The permitted tree list is already scoped to the selected user.
+				// Only consult the session tree cache for the signed-in user.
+				$session_view = $user_id === 0 || $user_id === (int) ($_SESSION[SESS_USER_ID] ?? 0);
+
+				if (isset($trees[$h_tree], $visible[$h_tree][0]) && (!$session_view || is_tree_allowed($h_tree, $user_id))) {
+					$new_hierarchy[] = $h;
 				}
 			} elseif ($h['site_id'] > 0) {
 				$new_hierarchy[] = $h;
-			} elseif (!is_tree_branch_empty($h['tree_id'], $h['id'])) {
+			} elseif (isset($visible[$h_tree][(int) $h['id']])) {
 				$new_hierarchy[] = $h;
 			}
 		}
