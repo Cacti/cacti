@@ -12,7 +12,38 @@
  +-------------------------------------------------------------------------+
 */
 
+require_once __DIR__ . '/../../../../lib/poller.php';
+require_once __DIR__ . '/../../../../lib/api_graph.php';
+require_once __DIR__ . '/../../../../lib/api_data_source.php';
+require_once __DIR__ . '/../../../../lib/api_device.php';
+
 $root = dirname(__DIR__, 4);
+
+if (!function_exists('api_plugin_hook_function')) {
+	function api_plugin_hook_function($hook, $data = null) {
+		return $data;
+	}
+}
+
+if (!function_exists('db_fetch_assoc_prepared')) {
+	function db_fetch_assoc_prepared($sql, $params = array()) {
+		$GLOBALS['__test_dev_queries'][] = array('sql' => $sql, 'params' => $params);
+		return array();
+	}
+}
+
+if (!function_exists('db_fetch_cell_prepared')) {
+	function db_fetch_cell_prepared($sql, $params = array()) {
+		return 1;
+	}
+}
+
+if (!function_exists('db_execute_prepared')) {
+	function db_execute_prepared($sql, $params = array()) {
+		$GLOBALS['__test_dev_queries'][] = array('sql' => $sql, 'params' => $params);
+		return true;
+	}
+}
 
 test('graphs.php filters bulk selected_items with is_graph_allowed()', function () use ($root) {
 	$source = file_get_contents($root . '/graphs.php');
@@ -38,14 +69,34 @@ test('data_sources.php enforces data_source_authorized() in form_actions, ds_rrd
 	expect($editBody)->toContain('data_source_authorized(');
 });
 
-test('api_device_remove_multi() normalizes device_ids with intval and uses prepared queries', function () use ($root) {
-	$source = file_get_contents($root . '/lib/api_device.php');
-	$pos = strpos($source, 'function api_device_remove_multi(');
-	$body = substr($source, $pos, 3000);
+test('api_device_remove_multi() handles non-array input safely and executes prepared queries', function () use ($root) {
+	$origBasePath = $GLOBALS['config']['base_path'] ?? null;
+	$GLOBALS['config']['base_path'] = $root;
 
-	expect($body)->toContain("array_map('intval'")
-		->and($body)->toContain('WHERE host_id IN ($placeholders)')
-		->and($body)->not->toContain('WHERE host_id IN (\' . implode(\', \', $device_ids)');
+	try {
+		$GLOBALS['__test_dev_queries'] = array();
+		api_device_remove_multi(false);
+		api_device_remove_multi(array());
+		expect($GLOBALS['__test_dev_queries'])->toBeEmpty();
+
+		api_device_remove_multi(array('12', '0', '-5', 'bad'));
+		expect($GLOBALS['__test_dev_queries'])->not->toBeEmpty();
+
+		$sawPreparedHostDelete = false;
+		foreach ($GLOBALS['__test_dev_queries'] as $call) {
+			if (strpos($call['sql'], 'DELETE FROM host WHERE id IN (?)') !== false) {
+				$sawPreparedHostDelete = true;
+				expect($call['params'])->toBe(array(12));
+			}
+		}
+		expect($sawPreparedHostDelete)->toBeTrue();
+	} finally {
+		if ($origBasePath === null) {
+			unset($GLOBALS['config']['base_path']);
+		} else {
+			$GLOBALS['config']['base_path'] = $origBasePath;
+		}
+	}
 });
 
 test('install/functions.php disables network access when parsing template XML', function () use ($root) {
