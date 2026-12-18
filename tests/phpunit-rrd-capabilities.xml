@@ -139,6 +139,7 @@
             <file>Unit/Core/Rrd/RrdtoolVersionSettingTest.php</file>
             <file>Unit/Ui/Utility/SettingsAvailabilityDefaultTest.php</file>
             <file>Unit/Core/Automation/AutomationTreeRuleTargetTest.php</file>
+            <file>Unit/Core/Automation/AutomationRuleItemEditTypeTest.php</file>
             <file>Unit/Ui/Html/ReportGraphAreaTest.php</file>
             <file>Unit/Ui/Graph/GraphTemplateDuplicateMappingTest.php</file>
             <file>Unit/Ui/Graph/RealtimeImageFormatTest.php</file>
