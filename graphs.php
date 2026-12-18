@@ -842,7 +842,7 @@ function form_actions() {
 		if ($selected_items != false) {
 			$allowed_items = array();
 			foreach ($selected_items as $local_graph_id) {
-				if (is_graph_allowed((int) $local_graph_id)) {
+				if (is_graph_allowed((int) $local_graph_id, 0, false)) {
 					$allowed_items[] = (int) $local_graph_id;
 				}
 			}
