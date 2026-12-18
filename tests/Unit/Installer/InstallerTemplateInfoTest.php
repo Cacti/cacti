@@ -41,3 +41,20 @@ test('opening the installer keeps the Default Device Template the administrator 
 
 	expect($result)->toBe(['chosen' => '20', 'empty' => '24', 'deleted' => '24']);
 });
+
+test('a damaged or missing template package is listed by name without PHP warnings', function () {
+	/*
+	 * A package that is not valid XML, or not there, raised simplexml parser
+	 * warnings, array offset warnings and a false-to-array deprecation on every
+	 * installer page and cli/install_cacti.php run. Its import still fails and
+	 * stops the installation.
+	 */
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Installer/TemplateInfoProbe.php');
+
+	expect($result['diagnostics'])->toBe([])
+		->and($result['count'])->toBe(30)
+		->and($result['damaged'])->toBe(['filename' => 'SNMP_UPS.xml.gz', 'name' => 'SNMP_UPS.xml.gz'])
+		->and($result['missing'])->toBe(['filename' => 'Windows_Device.xml.gz', 'name' => 'Windows_Device.xml.gz'])
+		->and($result['intact'])->toBe(['name' => 'NetSNMP_Device.xml.gz', 'filename' => 'NetSNMP_Device.xml.gz'])
+		->and($result['has_author'])->toBeTrue();
+});
