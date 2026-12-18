@@ -18,10 +18,11 @@ function boost_forced_overlap(array $scenario) : array {
 	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/BoostForcedOverlapProbe.php', array(json_encode($scenario)));
 }
 
-test('an archive another run is writing is not reported as retained work', function () {
+test('a forced run reports an archive another session holds without --debug, not as retained work', function () {
 	$verdict = boost_forced_overlap(array('case' => 'schedule', 'lock_held' => true));
 
-	expect($verdict['debug'])->toContain('Another Boost run holds the archive lock and is processing its archive.')
+	expect($verdict['log'])->toBe(array(array('NOTE: Another session holds the Boost archive lock.', true, 1)))
+		->and($verdict['debug'])->not->toContain('Another session holds the Boost archive lock.')
 		->and($verdict['debug'])->not->toContain('Retained Boost work found; scheduling bounded automatic recovery.')
 		->and($verdict['locks'])->toBe(array(0))
 		->and($verdict['run_now'])->toBeTrue();
@@ -37,7 +38,8 @@ test('an archive no run holds is still recovered', function () {
 test('a scheduled run still honours due retries and the live-row threshold while another run holds the archive', function (array $scenario) {
 	$verdict = boost_forced_overlap($scenario + array('case' => 'schedule', 'lock_held' => true, 'forcerun' => false));
 
-	expect($verdict['debug'])->toContain('Another Boost run holds the archive lock and is processing its archive.')
+	expect($verdict['debug'])->toContain('Another session holds the Boost archive lock.')
+		->and($verdict['log'])->toBe(array())
 		->and($verdict['run_now'])->toBeTrue();
 })->with(array(
 	'due retries'          => array(array('due_failures' => true)),
@@ -55,7 +57,7 @@ test('an archive whose lock could not be checked is still recovered', function (
 	$verdict = boost_forced_overlap(array('case' => 'schedule', 'lock_held' => true, 'forcerun' => false, 'holder' => $holder));
 
 	expect($verdict['debug'])->toContain('Retained Boost work found; scheduling bounded automatic recovery.')
-		->and($verdict['debug'])->not->toContain('Another Boost run holds the archive lock and is processing its archive.')
+		->and($verdict['debug'])->not->toContain('Another session holds the Boost archive lock.')
 		->and($verdict['run_now'])->toBeTrue();
 })->with(array('failed lock query' => array(false), 'lock released meanwhile' => array(null)));
 

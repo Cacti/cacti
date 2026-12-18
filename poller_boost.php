@@ -1179,7 +1179,12 @@ function boost_time_to_run($forcerun, $current_time, $last_run_time, $next_run_t
 		}
 
 		if ($archive_busy) {
-			boost_debug('Another Boost run holds the archive lock and is processing its archive.');
+			/* a forced run is started by hand, so say why the archive is left alone without --debug */
+			if ($forcerun) {
+				cacti_log('NOTE: Another session holds the Boost archive lock.', true, 'BOOST', POLLER_VERBOSITY_NONE);
+			} else {
+				boost_debug('Another session holds the Boost archive lock.');
+			}
 		}
 
 		if ((cacti_sizeof($retained_archives) && !$archive_busy) || $due_failures) {
