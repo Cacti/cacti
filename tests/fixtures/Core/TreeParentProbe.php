@@ -42,11 +42,22 @@ require $root . '/include/global_constants.php';
 TreeSqliteFixture::install(__NAMESPACE__);
 
 foreach (array('api_tree_create_node', 'api_tree_copy_node', 'api_tree_parent_allowed', 'api_tree_branch_exists', 'api_tree_parse_node_data',
-	'api_tree_sort_branch', 'api_tree_sort_rows', 'api_tree_sort_inheriting_children', 'api_tree_get_branch_ordering') as $function) {
+	'api_tree_sort_branch', 'api_tree_sort_rows', 'api_tree_sort_inheriting_children', 'api_tree_get_branch_ordering', 'api_tree_item_save') as $function) {
 	\cacti_fixture_source_function($root . '/lib/api_tree.php', $function, __NAMESPACE__);
 }
 
 $GLOBALS['tree_parent_status'] = 0;
+
+function form_input_validate($value, $field, $regex, $allow_nulls, $custom_message = 3) {
+	return $value;
+}
+
+function is_error_message() {
+	return false;
+}
+
+function raise_message($id, $message = '', $level = 0) {
+}
 
 function input_validate_input_number($value, $name = '') {
 	if (!is_numeric($value) && $value != '') {
@@ -92,7 +103,7 @@ function sql_save($save, $table) {
 	return (int) TreeSqliteFixture::$pdo->lastInsertId();
 }
 
-[$action, $parent, $fails] = json_decode($argv[1], true, 512, JSON_THROW_ON_ERROR) + array(2 => false);
+[$action, $parent, $fails, $tree] = json_decode($argv[1], true, 512, JSON_THROW_ON_ERROR) + array(2 => false, 3 => 1);
 
 $GLOBALS['tree_parent_save_fails'] = $fails;
 
@@ -113,6 +124,9 @@ ob_start();
 
 if ($action === 'create') {
 	api_tree_create_node(1, $parent, 0, 'N');
+} elseif ($action === 'item_save') {
+	/* the Place on a Tree action of the device list */
+	api_tree_item_save(0, $tree, TREE_ITEM_TYPE_HOST, $parent, '', 0, 5, 0, 1, 1, false);
 } else {
 	api_tree_copy_node(1, 'thost:5', $parent, 0);
 }

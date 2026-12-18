@@ -123,6 +123,19 @@ test('a new item is only added under the root or a branch of the same tree', fun
 	'copy under another tree'         => ['copy', 'tbranch:10', []],
 ]);
 
+test('Place on a Tree only adds an item to an existing tree, at its root or below one of its items', function (int $tree, int $parent, array $added) {
+	$result = cacti_test_isolated_probe(dirname(__DIR__) . '/fixtures/Core/TreeParentProbe.php', [json_encode(['item_save', $parent, false, $tree])]);
+
+	expect($result['added'])->toBe($added);
+})->with([
+	'the root of a tree'           => [1, 0, [0]],
+	'a branch of the tree'         => [1, 4, [4]],
+	'a branch of another tree'     => [1, 10, []],
+	'a deleted branch'             => [1, 99, []],
+	'the root of a deleted tree'   => [3, 0, []],
+	'a negative branch'            => [1, -1, []],
+]);
+
 test('a failed item save is reported instead of sorting and answering with an empty id', function (string $action) {
 	$result = cacti_test_isolated_probe(dirname(__DIR__) . '/fixtures/Core/TreeParentProbe.php', [json_encode([$action, 'tbranch:4', true])]);
 
