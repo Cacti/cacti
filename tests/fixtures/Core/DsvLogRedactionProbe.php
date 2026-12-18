@@ -31,7 +31,7 @@ require dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 
 define('POLLER_VERBOSITY_LOW', 2);
 
-foreach (array('dsv_log', 'dsv_log_secret_fields', 'dsv_log_secrets', 'dsv_log_redact', 'dsv_log_mask', 'dsv_log_mask_values') as $function) {
+foreach (array('dsv_log', 'dsv_log_secret_fields', 'dsv_log_secrets', 'dsv_log_redact', 'dsv_log_mask', 'dsv_log_mask_values', 'cacti_is_sensitive_key') as $function) {
 	\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/functions.php', $function, __NAMESPACE__);
 }
 

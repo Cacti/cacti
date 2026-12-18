@@ -360,7 +360,24 @@ function form_actions() {
 
 		$selected_items = sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items'));
 
+		$denied_items = 0;
+
 		if ($selected_items != false) {
+			$allowed_items = array();
+
+			foreach ($selected_items as $device_id) {
+				if (is_device_allowed((int) $device_id)) {
+					$allowed_items[] = (int) $device_id;
+				} else {
+					$denied_items++;
+				}
+			}
+
+			$selected_items = $allowed_items;
+		}
+
+		/* a report still warns about a Device that is gone or not viewable, without naming it */
+		if (cacti_sizeof($selected_items) || ($denied_items > 0 && get_request_var('drp_action') == '8')) {
 			if (get_request_var('drp_action') == '2') { // Enable Selected Devices
 				api_device_enable_devices($selected_items);
 			} elseif (get_request_var('drp_action') == '3') { // Disable Selected Devices
@@ -372,7 +389,15 @@ function form_actions() {
 			} elseif (get_request_var('drp_action') == '7') { // sync to device template
 				api_device_sync_device_templates($selected_items);
 			} elseif (get_request_var('drp_action') == '8') { // place device on report
-				if (!reports_add_devices(get_filter_request_var('report_id'), $selected_items, get_filter_request_var('timespan'), get_filter_request_var('align'))) {
+				$added = reports_add_devices(get_filter_request_var('report_id'), $selected_items, get_filter_request_var('timespan'), get_filter_request_var('align'));
+
+				if ($denied_items > 0 && cacti_authorize_resource($_SESSION['sess_user_id'], (int) get_request_var('report_id'), 'reports')) {
+					raise_message('reports_device_not_found', __('Device not found! Unable to add to Report'), MESSAGE_LEVEL_ERROR);
+
+					$added = false;
+				}
+
+				if (!$added) {
 					$name = db_fetch_cell_prepared('SELECT name
 						FROM reports
 						WHERE id = ?',
