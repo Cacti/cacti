@@ -2363,8 +2363,11 @@ function reports() : void {
 	}
 
 	// form the 'where' clause for our main sql query
+	$sql_params = [];
+
 	if (grv('filter') != '') {
-		$sql_where = 'WHERE (report.name LIKE ' . db_qstr('%' . grv('filter') . '%') . ')';
+		$sql_where    = 'WHERE (report.name LIKE ?)';
+		$sql_params[] = '%' . grv('filter') . '%';
 	} else {
 		$sql_where = '';
 	}
@@ -2390,9 +2393,12 @@ function reports() : void {
 
 	$reports_list = [];
 
+	// the combined list repeats the filter once for each of its two selects
+	$sql_params_both = array_merge($sql_params, $sql_params);
+
 	if ($reportit) {
 		if (grv('report_type') == '-1') {
-			$total_rows = db_fetch_cell("SELECT SUM(row_count)
+			$total_rows = db_fetch_cell_prepared("SELECT SUM(row_count)
 				FROM (
 					SELECT COUNT(report.id) AS row_count
 					FROM reports AS report
@@ -2403,9 +2409,9 @@ function reports() : void {
 					FROM plugin_reportit_reports AS report
 					$rit_join
 					$rit_where
-				) AS rs");
+				) AS rs", $sql_params_both);
 
-			$reports_list = db_fetch_assoc("
+			$reports_list = db_fetch_assoc_prepared("
 				SELECT 'reports' AS type, ua.full_name, ua.username, report.id, report.user_id, report.name, report.enabled,
 				report.sched_type, report.last_runtime, report.last_started, report.run_limit,
 				report.from_email, report.from_name, report.email, report.bcc, report.notify_list, report.next_start
@@ -2420,14 +2426,14 @@ function reports() : void {
 				$rit_join
 				$rit_where
 				$sql_order" .
-				' LIMIT ' . ($rows * (grv('page') - 1)) . ',' . $rows);
+				' LIMIT ' . ($rows * (grv('page') - 1)) . ',' . $rows, $sql_params_both);
 		} elseif (grv('report_type') == 'reports') {
-			$total_rows = db_fetch_cell("SELECT COUNT(report.id)
+			$total_rows = db_fetch_cell_prepared("SELECT COUNT(report.id)
 				FROM reports AS report
 				$sql_join
-				$sql_where");
+				$sql_where", $sql_params);
 
-			$reports_list = db_fetch_assoc("SELECT
+			$reports_list = db_fetch_assoc_prepared("SELECT
 				'reports' AS type, ua.full_name, ua.username, report.id, report.user_id, report.name, report.enabled,
 				report.sched_type, report.last_runtime, report.last_started, report.run_limit,
 				report.from_email, report.from_name, report.email, report.bcc, report.notify_list, report.next_start
@@ -2435,14 +2441,14 @@ function reports() : void {
 				$sql_join
 				$sql_where
 				$sql_order" .
-				' LIMIT ' . ($rows * (grv('page') - 1)) . ',' . $rows);
+				' LIMIT ' . ($rows * (grv('page') - 1)) . ',' . $rows, $sql_params);
 		} else {
-			$total_rows = db_fetch_cell("SELECT COUNT(report.id)
+			$total_rows = db_fetch_cell_prepared("SELECT COUNT(report.id)
 				FROM plugin_reportit_reports AS report
 				$rit_join
-				$rit_where");
+				$rit_where", $sql_params);
 
-			$reports_list = db_fetch_assoc("SELECT
+			$reports_list = db_fetch_assoc_prepared("SELECT
 				'reportit' AS type, ua.full_name, ua.username, report.id, report.user_id, report.name, report.enabled,
 				report.sched_type, report.last_runtime, report.last_started, report.run_limit,
 				'' AS from_email, '' AS from_name, $rit_mail, report.notify_list, report.next_start
@@ -2450,18 +2456,18 @@ function reports() : void {
 				$rit_join
 				$rit_where
 				$sql_order" .
-				' LIMIT ' . ($rows * (grv('page') - 1)) . ',' . $rows);
+				' LIMIT ' . ($rows * (grv('page') - 1)) . ',' . $rows, $sql_params);
 		}
 	} elseif (grv('report_type') == 'reportit') {
 		// ReportIt's reports are not listed while the plugin is disabled
 		$total_rows = 0;
 	} else {
-		$total_rows = db_fetch_cell("SELECT COUNT(report.id)
+		$total_rows = db_fetch_cell_prepared("SELECT COUNT(report.id)
 			FROM reports AS report
 			$sql_join
-			$sql_where");
+			$sql_where", $sql_params);
 
-		$reports_list = db_fetch_assoc("SELECT
+		$reports_list = db_fetch_assoc_prepared("SELECT
 			'reports' AS type, ua.full_name, ua.username, report.id, report.user_id, report.name, report.enabled,
 			report.sched_type, report.last_runtime, report.last_started, report.run_limit,
 			report.from_email, report.from_name, report.email, report.bcc, report.notify_list, report.next_start
@@ -2469,7 +2475,7 @@ function reports() : void {
 			$sql_join
 			$sql_where
 			$sql_order" .
-			' LIMIT ' . ($rows * (grv('page') - 1)) . ',' . $rows);
+			' LIMIT ' . ($rows * (grv('page') - 1)) . ',' . $rows, $sql_params);
 	}
 
 	$display_text = [

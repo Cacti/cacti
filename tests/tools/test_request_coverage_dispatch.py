@@ -176,7 +176,7 @@ class RequestDispatchTest(unittest.TestCase):
     def test_ui_messages_run_their_rendering_probes(self):
         hardening = ['HardeningCoreBulkMatrix.php', 'float-sig', 'genkey-dir-fail', 'genkey-info-fail', 'genkey-tighten-fail', 'genkey-write-fail']
         self.dispatch('link.php', ['ExternalLinkMessage.php'] + hardening)
-        self.dispatch('lib/plugins.php', ['TrustedActionMessages.php', 'PluginSetupConfigScope.php', 'MessageFormatting.php'])
+        self.dispatch('lib/plugins.php', ['TrustedActionMessages.php', 'PluginSetupConfigScope.php', 'MessageFormatting.php', 'PluginInstallerTest.php', 'PluginOperationLockConnectionMariaDbTest.php'])
 
     def test_core_hardening_change_runs_every_fixture_mode(self):
         # the stub records a probe's last argument, which is the mode after the first run
@@ -383,7 +383,9 @@ if (in_array('tests/Unit/DataCollection/Poller/CollectorResourceContentsTest.php
                          'tests/Unit/Database/AuditColumnDefaultCompareTest.php',
                          'tests/Unit/DataCollection/Poller/RemoteRrdNextStepReplicationTest.php',
                          'tests/Unit/DataCollection/Poller/CollectorResourceContentsTest.php',
-                         'tests/integration/ResourceCacheRetryMariaDbTest.php']:
+                         'tests/integration/ResourceCacheRetryMariaDbTest.php',
+                         'tests/Unit/Plugin/PluginInstallerTest.php',
+                         'tests/integration/PluginOperationLockConnectionMariaDbTest.php']:
                 fixture = repository / test
                 fixture.parent.mkdir(parents=True, exist_ok=True)
                 fixture.write_text('<?php // dispatch fixture\n')

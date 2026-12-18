@@ -121,7 +121,7 @@ YAML
 	cat <<YAML
 services:
   db:
-    image: mariadb:11.8
+    image: mariadb:12.3
     environment:
       MARIADB_ROOT_PASSWORD_FILE: /run/secrets/db_root_password
       MARIADB_DATABASE: cacti

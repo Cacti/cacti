@@ -265,9 +265,12 @@ test('legacy expiry is measured with the injected clock', function () {
 	$_SESSION = [];
 
 	$clock = new class() implements Cacti\Csrf\Clock {
-		public int $now = 2_000_000_000;
+		public int $now   = 2_000_000_000;
+		public int $reads = 0;
 
 		public function now() : int {
+			$this->reads++;
+
 			return $this->now;
 		}
 	};
@@ -275,9 +278,20 @@ test('legacy expiry is measured with the injected clock', function () {
 	$guard = new CactiCsrfGuard(new TokenManager(new SessionSecretStore()), true, CSRF_TEST_SECRET, 7200, $clock);
 	$token = csrf_test_forge_legacy(session_id(), 2_000_000_000, CSRF_TEST_SECRET);
 
+	// Without an upgrade secret, a legacy value must be rejected before
+	// expiry is even checked. Native protection is still enabled by default.
+	$native = new CactiCsrfGuard(new TokenManager(new SessionSecretStore()), clock: $clock);
+	expect($native->validate($native->token()))->toBeTrue()
+		->and($native->validate($token))->toBeFalse()
+		->and($clock->reads)->toBe(0);
+
+	$defaults = new CactiCsrfGuard(new TokenManager(new SessionSecretStore()), legacySecret: CSRF_TEST_SECRET, clock: $clock);
+
 	$clock->now += 7199;
+	expect($defaults->validate($token))->toBeTrue();
 	expect($guard->validate($token))->toBeTrue();
 
 	$clock->now += 1;
+	expect($defaults->validate($token))->toBeFalse();
 	expect($guard->validate($token))->toBeFalse();
 });

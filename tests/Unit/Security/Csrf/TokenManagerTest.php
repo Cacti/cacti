@@ -203,7 +203,7 @@ test('a token issued slightly ahead of this server clock is accepted', function 
 	$manager = csrf_test_manager($clock);
 	$token   = $manager->issue('cacti');
 
-	$clock->now -= TokenManager::CLOCK_SKEW;
+	$clock->now -= 60;
 	expect($manager->isValid('cacti', $token))->toBeTrue();
 
 	$clock->now -= 1;
@@ -222,10 +222,18 @@ test('a maximum age outside one second to one week is refused', function (int $m
 	}
 })->with([0, -1, 604801, PHP_INT_MAX]);
 
-test('the shortest and longest maximum ages are allowed', function () {
-	expect(csrf_test_manager(null, 1)->maxAge())->toBe(1)
-		->and(csrf_test_manager(null, TokenManager::MAX_AGE_LIMIT)->maxAge())->toBe(604800);
-});
+test('the shortest and longest maximum ages expire at the configured second', function (int $seconds) {
+	$clock   = csrf_test_clock();
+	$manager = csrf_test_manager($clock, $seconds);
+	$token   = $manager->issue('cacti');
+
+	$clock->now += $seconds - 1;
+	expect($manager->maxAge())->toBe($seconds)
+		->and($manager->isValid('cacti', $token))->toBeTrue();
+
+	$clock->now++;
+	expect($manager->isValid('cacti', $token))->toBeFalse();
+})->with([1, 604800]);
 
 test('the system clock reports the current time', function () {
 	$before = time();

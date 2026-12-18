@@ -201,6 +201,7 @@ namespace CactiLibraryResourceFixture;
 function run(): void {
 	$root = sys_get_temp_dir() . '/cacti-resource-' . bin2hex(random_bytes(6));
 	\library_expect(mkdir($root . '/plugins/coverage_noinfo', 0700, true), true, 'Resource fixture owns an installation tree');
+	\library_expect(mkdir($root . '/plugins/.staging', 0700, true), true, 'Resource fixture owns an installation tree');
 
 	// The unchanged scanner reads this tree instead of the installation under test.
 	foreach (['CACTI_PATH_BASE' => $root, 'CACTI_PATH_SCRIPTS' => $root . '/scripts', 'CACTI_PATH_RESOURCE' => $root . '/resource'] as $name => $value) {
@@ -218,6 +219,7 @@ function run(): void {
 		});
 		\library_expect(str_contains($log, "WARNING: INFO file does not exist for plugin directory '" . $root . "/plugins/coverage_noinfo'"), true, 'A plugin without INFO is reported');
 		\library_expect((int) \db_fetch_cell_prepared('SELECT COUNT(*) FROM poller_resource_cache WHERE `path` LIKE ?', ['%coverage_noinfo%']), 0, 'A plugin without INFO is never cached');
+		\library_expect(str_contains($log, '.staging'), false, 'The plugin staging directory is not taken for a plugin');
 	} finally {
 		\db_execute('DELETE FROM poller_resource_cache');
 		\db_execute('INSERT INTO poller_resource_cache SELECT * FROM `' . $backup . '`');
@@ -228,6 +230,7 @@ function run(): void {
 			\sql_save($row, 'settings', 'name', false);
 		}
 		rmdir($root . '/plugins/coverage_noinfo');
+		rmdir($root . '/plugins/.staging');
 		rmdir($root . '/plugins');
 		rmdir($root);
 	}

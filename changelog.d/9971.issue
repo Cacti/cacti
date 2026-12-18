@@ -1,0 +1,1 @@
+Draw a MAX line from the MAX series when a GPRINT on the same data source and CDEF takes the maximum of the AVERAGE series
