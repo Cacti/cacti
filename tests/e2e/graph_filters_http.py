@@ -71,7 +71,8 @@ with installation() as (sql, origin, password, cli):
     check(sites.get('4') == 'ALLOWED-SITE', 'A report item misses an allowed site')
 
     for path in ('/graphs.php?host_id=2&site_id=-1', '/data_sources.php?host_id=2&site_id=-1', '/data_debug.php?host_id=2&site_id=-1',
-                 '/utilities.php?action=view_poller_cache&host_id=2', '/graphs.php?action=graph_edit&host_id=2'):
+                 '/utilities.php?action=view_poller_cache&host_id=2', '/graphs.php?action=graph_edit&host_id=2',
+                 '/data_sources.php?action=ds_edit&host_id=2'):
         page = viewer.request(path)
         check('SECRET-DEVICE-TWO' not in page, f'{path} names a hidden device')
 
@@ -87,10 +88,12 @@ with installation() as (sql, origin, password, cli):
     check('SECRET-SITE-PROD' in options(page, 'site_id').values(), 'The administrator misses a site')
     page = admin.request('/graphs.php?host_id=2&site_id=-1')
     check('SECRET-DEVICE-TWO' in page, 'Graph Management does not name the device to the administrator')
-    for path in ('/graphs.php?host_id=4&site_id=-1', '/data_sources.php?host_id=4&site_id=-1', '/data_debug.php?host_id=4&site_id=-1',
-                 '/graphs.php?action=graph_edit&host_id=4'):
+    for path in ('/graphs.php?host_id=4&site_id=-1', '/data_sources.php?host_id=4&site_id=-1',
+                 '/graphs.php?action=graph_edit&host_id=4', '/data_sources.php?action=ds_edit&host_id=4'):
         page = admin.request(path)
         check('DISABLED-DEVICE' in page, f'{path} does not name a disabled device to the administrator')
+    page = admin.request('/data_debug.php?host_id=4&site_id=-1')
+    check('DISABLED-DEVICE ( 192.0.2.4 )' in page, 'The Data Source Troubleshooter does not name a disabled device and its hostname to the administrator')
 
 if failures:
     raise SystemExit(f'{len(failures)} graph filter check(s) failed')

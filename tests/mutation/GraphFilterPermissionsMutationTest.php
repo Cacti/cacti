@@ -104,13 +104,13 @@ test('a console page names a hidden device once its permission check is removed 
 	'inverted simple perms'  => array("if (\$device_id > 0 && read_config_option('auth_method') != 0\n\t\t&& (!isset(\$_SESSION['sess_user_id']) || get_simple_device_perms(\$_SESSION['sess_user_id']))\n\t\t&& !is_device_allowed(\$device_id)) {"),
 	'inverted auth method'   => array("if (\$device_id > 0 && read_config_option('auth_method') == 0\n\t\t&& (!isset(\$_SESSION['sess_user_id']) || !get_simple_device_perms(\$_SESSION['sess_user_id']))\n\t\t&& !is_device_allowed(\$device_id)) {"),
 	'inverted device id'     => array("if (\$device_id <= 0 && read_config_option('auth_method') != 0\n\t\t&& (!isset(\$_SESSION['sess_user_id']) || !get_simple_device_perms(\$_SESSION['sess_user_id']))\n\t\t&& !is_device_allowed(\$device_id)) {"),
-))->with(array('graphs', 'graph_edit', 'data_sources', 'data_debug'));
+))->with(array('graphs', 'graph_edit', 'data_sources', 'ds_edit', 'data_debug'));
 
 test('a console page hides a device from a user who may view every device once that user is no longer recognised', function (string $page) {
 	$output = graph_filter_mutant_probe('lib/auth.php', graph_filter_device_name_check(), "if (\$device_id > 0 && read_config_option('auth_method') != 0\n\t\t&& !is_device_allowed(\$device_id)) {", array('mode' => 'device_header', 'page' => $page, 'simple' => true, 'request' => array('host_id' => 65)))['output'];
 
 	expect($output)->toContain('Restricted');
-})->with(array('graphs', 'graph_edit', 'data_sources', 'data_debug'));
+})->with(array('graphs', 'graph_edit', 'data_sources', 'ds_edit', 'data_debug'));
 
 test('a console page names a hidden device once it reads the device directly again', function (string $file, string $search, string $replace, string $page) {
 	$output = graph_filter_mutant_probe($file, $search, $replace, array('mode' => 'device_header', 'page' => $page, 'request' => array('host_id' => 65)))['output'];
@@ -120,5 +120,24 @@ test('a console page names a hidden device once it reads the device directly aga
 	'Graph Management header' => array('graphs.php', "\$description = get_allowed_device_description(get_request_var('host_id'));\n\t\t\$header = __esc('Graph Management", "\$description = db_fetch_cell_prepared('SELECT description FROM host WHERE id = ?', array(get_request_var('host_id')));\n\t\t\$header = __esc('Graph Management", 'graphs'),
 	'graph form Device field' => array('graphs.php', "'value' => get_allowed_device_description(\$host_id),", "'value' => db_fetch_cell_prepared('SELECT description FROM host WHERE id = ?', array(\$host_id)),", 'graph_edit'),
 	'Data Sources header'     => array('data_sources.php', "\$description = get_allowed_device_description(get_request_var('host_id'));", "\$description = db_fetch_cell_prepared('SELECT description FROM host WHERE id = ?', array(get_request_var('host_id')));", 'data_sources'),
+	'data source form Device field' => array('data_sources.php', "\$hostDescription = get_allowed_device_description(get_request_var('host_id'));", "\$hostDescription = db_fetch_cell_prepared('SELECT description FROM host WHERE id = ?', array(get_request_var('host_id')));", 'ds_edit'),
 	'Troubleshooter filter'   => array('data_debug.php', "\$hostname = get_allowed_device_description(get_request_var('host_id'), 'CONCAT(description, \" ( \", hostname, \" )\")');", "\$hostname = db_fetch_cell_prepared('SELECT CONCAT(description, \" ( \", hostname, \" )\") FROM host WHERE id = ?', array(get_request_var('host_id')));", 'data_debug'),
 ));
+
+test('a console page names a device without a session once the session check is inverted', function (string $page) {
+	$output = graph_filter_mutant_probe('lib/auth.php', graph_filter_device_name_check(), "if (\$device_id > 0 && read_config_option('auth_method') != 0\n\t\t&& (isset(\$_SESSION['sess_user_id']) && !get_simple_device_perms(\$_SESSION['sess_user_id']))\n\t\t&& !is_device_allowed(\$device_id)) {", array('mode' => 'device_header', 'page' => $page, 'no_session' => true, 'request' => array('host_id' => 65)))['output'];
+
+	expect($output)->toContain('ascender');
+})->with(array('graphs', 'graph_edit', 'data_sources', 'ds_edit', 'data_debug'));
+
+test('the Data Source Troubleshooter loses the device hostname once the column is dropped', function () {
+	$output = graph_filter_mutant_probe('data_debug.php', "\$hostname = get_allowed_device_description(get_request_var('host_id'), 'CONCAT(description, \" ( \", hostname, \" )\")');", "\$hostname = get_allowed_device_description(get_request_var('host_id'));", array('mode' => 'device_header', 'page' => 'data_debug', 'request' => array('host_id' => 2)))['output'];
+
+	expect($output)->toBe('valma01');
+});
+
+test('the data source form names the device of a hidden saved data source once it reads the device directly again', function () {
+	$output = graph_filter_mutant_probe('data_sources.php', "\$hostDescription = get_allowed_device_description(\$data_local['host_id']);", "\$hostDescription = db_fetch_cell_prepared('SELECT description FROM host WHERE id = ?', array(\$data_local['host_id']));", array('mode' => 'device_header', 'page' => 'ds_edit', 'data_local_host' => 65))['output'];
+
+	expect($output)->toBe('ascender');
+});

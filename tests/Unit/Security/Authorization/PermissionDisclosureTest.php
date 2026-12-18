@@ -249,8 +249,11 @@ dataset('device header pages', array(
 	'Data Sources header'     => array('data_sources', function ($name) {
 		return "Data Sources [ $name ]";
 	}),
-	'Troubleshooter filter'   => array('data_debug', function ($name) {
+	'data source form Device field' => array('ds_edit', function ($name) {
 		return $name;
+	}),
+	'Troubleshooter filter'   => array('data_debug', function ($name) {
+		return array('valma01' => 'valma01 ( host2 )', 'ascender' => 'ascender ( host65 )')[$name] ?? $name;
 	}),
 ));
 
@@ -277,6 +280,21 @@ test('a console page names any device for a user who may view every device, also
 	'simple permissions' => array(array('simple' => true)),
 	'no authentication'  => array(array('auth_method' => '0')),
 ));
+
+test('a console page names no device without a session', function (string $page, Closure $shows) {
+	expect(permission_disclosure_probe(array('mode' => 'device_header', 'page' => $page, 'no_session' => true, 'request' => array('host_id' => 65)))['output'])->toBe($shows('Restricted'));
+})->with('device header pages');
+
+test('the data source form names the device of a saved data source only when the user may view it', function () {
+	$name = function ($host_id, array $scenario = array()) {
+		return permission_disclosure_probe($scenario + array('mode' => 'device_header', 'page' => 'ds_edit', 'data_local_host' => $host_id))['output'];
+	};
+
+	expect($name(2))->toBe('valma01')
+		->and($name(65))->toBe('Restricted')
+		->and($name(65, array('simple' => true)))->toBe('ascender')
+		->and($name(0))->toBeFalse();
+});
 
 test('the graph form names no device for a graph without one', function (array $scenario) {
 	expect(permission_disclosure_probe($scenario + array('mode' => 'device_header', 'page' => 'graph_edit', 'request' => array('host_id' => 0)))['output'])->toBeFalse();

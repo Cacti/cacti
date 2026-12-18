@@ -29,8 +29,9 @@
  *   location_filter - the Location filter, "where" is its SQL condition
  *   report_sites - the Site choices of a report item, "site_id" the saved site
  *   device_header - the device a console page names for the host_id request
- *                   variable, "page" is graphs, graph_edit, data_sources or
- *                   data_debug
+ *                   variable, "page" is graphs, graph_edit, data_sources,
+ *                   ds_edit or data_debug; "data_local_host" is the device of
+ *                   the data source ds_edit opens
  *   no_view     - graph_view.php for a user without any graph view
  *
  *   php PermissionDisclosureProbe.php '{"mode":"...","request":{...}}'
@@ -91,8 +92,9 @@ function is_graph_allowed($id) {
 	return in_array((int) $id, $GLOBALS['fixture']['graphs'], true);
 }
 
+/* like get_allowed_devices(), nothing is allowed without a session user */
 function is_device_allowed($id) {
-	return in_array((int) $id, $GLOBALS['fixture']['devices'], true);
+	return isset($_SESSION['sess_user_id']) && in_array((int) $id, $GLOBALS['fixture']['devices'], true);
 }
 
 function is_tree_allowed($id) {
@@ -259,6 +261,11 @@ function db_fetch_cell_prepared($sql, $params = array()) {
 
 	if (strpos($sql, 'FROM graph_tree') !== false) {
 		return $GLOBALS['fixture']['names'][$id] ?? false;
+	}
+
+	/* the Data Source Troubleshooter names the device with its hostname */
+	if (strpos($sql, 'CONCAT(description') !== false) {
+		return isset($GLOBALS['fixture']['hosts'][$id]) ? $GLOBALS['fixture']['hosts'][$id] . ' ( host' . $id . ' )' : false;
 	}
 
 	if (strpos($sql, 'FROM host') !== false) {
@@ -447,7 +454,12 @@ switch ($scenario['mode']) {
 			'graphs'       => array('/graphs.php', '/^(\tif \(get_request_var\(\'local_graph_ids\'\) != \'\'\) \{\n\t\t\$header = .*?^\t\}\n)/ms', 'header'),
 			'data_sources' => array('/data_sources.php', '/^(\tif \(get_request_var\(\'host_id\'\) == -1\) \{\n\t\t\$header = __\(\'Data Sources.*?^\t\}\n)/ms', 'header'),
 			'data_debug'   => array('/data_debug.php', '/^(\tif \(get_request_var\(\'host_id\'\) > 0.*?^\t\}\n)/ms', 'hostname'),
+			'ds_edit'      => array('/data_sources.php', '/^(\tif \(get_request_var\(\'host_id\'\) > 0\) \{\n\t\t\$hostDescription = .*?^\t\}\n)/ms', 'hostDescription'),
 		);
+
+		if (scenario('no_session')) {
+			$_SESSION = array();
+		}
 
 		if (scenario('page') == 'graph_edit') {
 			/* the Device field of the graph form, with the requested device */
@@ -471,7 +483,9 @@ switch ($scenario['mode']) {
 
 		[$file, $pattern, $variable] = $blocks[scenario('page')];
 
-		$GLOBALS['probe']['result'] = \cacti_fixture_source_block($root . $file, __NAMESPACE__, $pattern)[$variable];
+		$locals = scenario('data_local_host') === null ? array() : array('data_local' => array('host_id' => scenario('data_local_host')));
+
+		$GLOBALS['probe']['result'] = \cacti_fixture_source_block($root . $file, __NAMESPACE__, $pattern, $locals)[$variable];
 
 		break;
 	case 'no_view':
