@@ -34,6 +34,19 @@ test('an aggregate graph is not created when its settings fail validation', func
 		->and($good['calls'])->toContain('aggregate_graph_save');
 });
 
+test('an aggregate graph that skips every graph item is refused before anything is saved', function () {
+	$request = ['selected_items' => 'x', 'drp_action' => '9', 'title_format' => 'probe', 'graph_template_id' => '1',
+		'aggregate_total' => '0', 'aggregate_total_type' => '0', 'aggregate_order_type' => '0', 'aggregate_graph_type' => '8'];
+
+	$skipped = template_form_probe('aggregate', $request + ['agg_skip_1' => 'on']);
+	$totaled = template_form_probe('aggregate', $request + ['agg_skip_1' => 'on', 'agg_total_1' => 'on']);
+
+	expect($skipped['calls'])->toContain('cacti_redirect:graphs.php')
+		->and($skipped['calls'])->not->toContain('db_begin_transaction')
+		->and($skipped['calls'])->not->toContain('aggregate_graph_save')
+		->and($totaled['calls'])->toContain('aggregate_graph_save');
+});
+
 test('an aggregate graph type must be one that the aggregate forms offer', function () {
 	$request = ['selected_items' => 'x', 'drp_action' => '9', 'title_format' => 'probe', 'graph_template_id' => '1',
 		'aggregate_total' => '0', 'aggregate_total_type' => '0', 'aggregate_order_type' => '0'];

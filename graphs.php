@@ -939,6 +939,25 @@ function form_actions() {
 					$ag_data['total_type']            = form_input_validate(get_nfilter_request_var('aggregate_total_type'), 'aggregate_total_type', '^[0-9]+$', true, 3);
 					$ag_data['total_prefix']          = form_input_validate(get_nfilter_request_var('aggregate_total_prefix'), 'aggregate_total_prefix', '', true, 3);
 					$ag_data['order_type']            = form_input_validate(get_nfilter_request_var('aggregate_order_type'), 'aggregate_order_type', '^[0-9]+$', true, 3);
+
+					/* get existing item ids and sequences from graph template */
+					$graph_templates_items = array_rekey(
+						db_fetch_assoc_prepared('SELECT id, sequence
+							FROM graph_templates_item
+							WHERE local_graph_id=0
+							AND graph_template_id = ?',
+							array($ag_data['graph_template_id'])),
+						'id', array('sequence')
+					);
+
+					/* update graph template item values with posted values */
+					aggregate_validate_graph_items($_POST, $graph_templates_items);
+
+					/* an aggregate that skips every item would have nothing to draw */
+					if (!aggregate_graph_items_draw_any($graph_templates_items)) {
+						raise_message(5);
+						cacti_redirect('graphs.php');
+					}
 				} else {
 					$template_data = db_fetch_row_prepared('SELECT *
 						FROM aggregate_graph_templates
@@ -1005,19 +1024,6 @@ function form_actions() {
 
 				/* save aggregate graph - graph items */
 				if (get_request_var('drp_action') == '9') {
-					/* get existing item ids and sequences from graph template */
-					$graph_templates_items = array_rekey(
-						db_fetch_assoc_prepared('SELECT id, sequence
-							FROM graph_templates_item
-							WHERE local_graph_id=0
-							AND graph_template_id = ?',
-							array($ag_data['graph_template_id'])),
-						'id', array('sequence')
-					);
-
-					/* update graph template item values with posted values */
-					aggregate_validate_graph_items($_POST, $graph_templates_items);
-
 					$aggregate_graph_items = array();
 					foreach ($graph_templates_items as $item_id => $data) {
 						$item_new                            = array();

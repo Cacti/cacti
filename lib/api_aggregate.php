@@ -791,6 +791,26 @@ function aggregate_validate_graph_items($posted, &$graph_items) {
 }
 
 /**
+ * Tells whether an aggregate graph built from these graph items draws anything. An item is
+ * drawn unless it is skipped, and an item marked for totalling is drawn as a total. Used as
+ * part of Cacti's lib functionality.
+ *
+ * @param array $graph_items Graph items keyed on graph item id, as filled by
+ *   aggregate_validate_graph_items().
+ *
+ * @return bool True when at least one item is drawn or totalled.
+ */
+function aggregate_graph_items_draw_any($graph_items) {
+	foreach ((array) $graph_items as $item) {
+		if (!isset($item['item_skip']) || isset($item['item_total'])) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
+/**
  * Cleanup of graph items of the new graph. Used as part of Cacti's lib functionality.
  *
  * @param int $base Base graph id.

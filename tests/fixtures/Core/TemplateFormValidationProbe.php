@@ -96,7 +96,18 @@ function __esc($text, ...$args) {
 }
 
 function array_rekey($array, $key, $key_value) {
-	return array();
+	/* only the aggregate case reads rows it rekeys, the graph template items */
+	if (empty($GLOBALS['probe_rekey'])) {
+		return array();
+	}
+
+	$out = array();
+
+	foreach ((array) $array as $row) {
+		$out[$row[$key]] = is_array($key_value) ? array_intersect_key($row, array_flip($key_value)) : $row[$key_value];
+	}
+
+	return $out;
 }
 
 /* ---------- request and messages ---------- */
@@ -427,6 +438,15 @@ if ($case === 'aggregate' || $case === 'aggregate_graph_type') {
 	$GLOBALS['agg_graph_types'] = $locals['agg_graph_types'];
 
 	cacti_fixture_source_function($root . '/lib/api_aggregate.php', 'aggregate_validate_graph_type', '');
+	cacti_fixture_source_function($root . '/lib/api_aggregate.php', 'aggregate_validate_graph_items', '');
+	cacti_fixture_source_function($root . '/lib/api_aggregate.php', 'aggregate_graph_items_draw_any', '');
+
+	/* the graph template has an item, which nothing posted skips */
+	$GLOBALS['probe_db'] += array('FROM graph_templates_item' => array(array('id' => 1, 'sequence' => 1)));
+	$GLOBALS['probe_rekey'] = true;
+
+	/* the Skip and Total boxes are read from the posted form */
+	$_POST = $GLOBALS['probe_req'];
 }
 
 if ($case === 'aggregate_graph_type') {
