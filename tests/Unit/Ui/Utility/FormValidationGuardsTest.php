@@ -388,3 +388,11 @@ test('the graph item editor draws an item id that does not exist as a new item w
 		->and($res['out']['missing'])->toContain('WHERE h.id=3 ORDER BY name');
 });
 
+test('New Graphs draws no fields for a posted graph template or data query graph that does not exist', function () {
+	$out = form_validation_probe('new_graphs_custom')['out'];
+
+	expect($out['template'])->toBe(['drawn' => ['graph 40', 'items 40'], 'warnings' => 0])
+		->and($out['query_graph'])->toBe(['drawn' => ['graph 40', 'items 40'], 'warnings' => 0])
+		->and($out['missing_template'])->toBe(['drawn' => [], 'warnings' => 0])
+		->and($out['missing_graph'])->toBe(['drawn' => [], 'warnings' => 0]);
+});
