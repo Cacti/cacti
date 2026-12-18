@@ -128,6 +128,13 @@ function raise_message($id, $message = '', $level = 0) {
 	$GLOBALS['messages'][] = $id;
 }
 
+/* the graph and data source saves check permissions since #10065; the probe user may change every one */
+function graph_management_require_allowed($local_graph_id, $host_id = 0) {
+}
+
+function data_source_require_authorized($local_data_id, $host_id = 0) {
+}
+
 function is_error_message() {
 	return false;
 }

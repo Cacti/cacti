@@ -939,6 +939,7 @@ header_redirect	./include/themes/sunrise/images/index.php:25	header("Location:..
 header_redirect	./include/themes/sunrise/index.php:25	header("Location:../index.php");
 header_redirect	./include/vendor/index.php:25	header("Location:../index.php");
 header_redirect	./install/upgrades/index.php:25	header("Location:../../index.php");
+header_redirect	./lib/auth.php:1108			header('Location: graphs.php?header=false');
 header_redirect	./lib/auth.php:1309								header('Location: ' . $config['url_path'] . ($disabled ? 'logout.php?action=disabled' : 'index.php'));
 header_redirect	./lib/auth.php:5105			header('Location: ' . $config['url_path'] . 'auth_changepassword.php?ref=' . rawurlencode(validate_redirect_url($_SERVER['HTTP_REFERER'] ?? '', 'index.php')));
 header_redirect	./lib/auth.php:5132					header('Location: ' . $referer);

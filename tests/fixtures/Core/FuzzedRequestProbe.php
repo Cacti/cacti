@@ -410,6 +410,16 @@ switch ($scenario['case']) {
 		$result = $vars['current_type'];
 
 		break;
+	case 'realtime_presets':
+		/* the Presets choice of the realtime graph, with the graph_start the session kept */
+		probe_block('graph_realtime.php', '/^(\t\t\t\t\tforeach \(\$realtime_window as \$interval => \$text\) \{\n.*?\n\t\t\t\t\t\}\n)/ms', array('realtime_window' => array(60 => '1 Minute', 300 => '5 Minutes')));
+
+		break;
+	case 'session_refresh':
+		$vars   = probe_block('include/global_session.php', '/^(\/\* an empty refresh a request left in the session.*?\n\}\n)/ms', array('myrefresh' => array('seconds' => $scenario['seconds'])));
+		$result = $vars['myrefresh']['seconds'];
+
+		break;
 	default:
 		fwrite(STDERR, 'unknown case ' . $scenario['case'] . "\n");
 		exit(1);
