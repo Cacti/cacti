@@ -19,7 +19,7 @@ $root = dirname(__DIR__, 4);
 require_once $root . '/include/global_constants.php';
 
 foreach (['get_matching_hosts', 'get_matching_graphs', 'build_matching_objects_filter', 'build_rule_item_filter',
-	'automation_rule_items_valid', 'create_dq_graphs'] as $function) {
+	'automation_rule_items_valid', 'automation_rule_valid', 'create_dq_graphs'] as $function) {
 	cacti_fixture_source_function($root . '/lib/api_automation.php', $function, __NAMESPACE__);
 }
 
@@ -171,4 +171,17 @@ test('a valid Graph Rule runs its Data Query filter without a warning', function
 
 	expect($GLOBALS['invalid_rule_sql_errors'])->toBe([])
 		->and($GLOBALS['invalid_rule_log'])->toBe([]);
+});
+
+test('automation_rule_valid reads the items of the rule and type it is asked about', function () {
+	/* only rule 1's device match items end in AND; reading another table or type gives another verdict */
+	invalid_rule_items(AUTOMATION_RULE_TYPE_GRAPH_ACTION, [AUTOMATION_OPER_NULL, 'ifName', 'eth']);
+	invalid_rule_items(AUTOMATION_RULE_TYPE_GRAPH_MATCH, [AUTOMATION_OPER_NULL, 'h.hostname', 'router'], [AUTOMATION_OPER_AND, '', '']);
+	invalid_rule_items(AUTOMATION_RULE_TYPE_TREE_MATCH, [AUTOMATION_OPER_NULL, 'h.hostname', 'router']);
+
+	expect(automation_rule_valid(1, AUTOMATION_RULE_TYPE_GRAPH_ACTION))->toBeTrue()
+		->and(automation_rule_valid(1, AUTOMATION_RULE_TYPE_GRAPH_MATCH))->toBeFalse()
+		->and(automation_rule_valid(1, AUTOMATION_RULE_TYPE_TREE_MATCH))->toBeTrue()
+		->and(automation_rule_valid(2, AUTOMATION_RULE_TYPE_GRAPH_MATCH))->toBeTrue()
+		->and($GLOBALS['invalid_rule_sql_errors'])->toBe([]);
 });
