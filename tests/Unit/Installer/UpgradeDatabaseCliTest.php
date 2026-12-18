@@ -88,7 +88,8 @@ test('a second upgrade reports the installer that holds the lock before judging 
 	[$exit, $result] = upgrade_database_cli(array('mode' => 'lock', 'old' => 'new_install', 'force' => '1.2.31', 'held' => true));
 
 	expect($exit)->toBe(1)
-		->and($result['output'])->toBe('An installation or upgrade is already in progress.' . PHP_EOL)
+		->and($result['output'])->toBe('An installation or upgrade is already in progress.' . PHP_EOL
+			. 'If no installation or upgrade is running on any host, rerun with --clear-registration to clear its registration.' . PHP_EOL)
 		->and($result['calls'])->toBe(array('register install master'));
 
 	[$exit, $result] = upgrade_database_cli(array('mode' => 'lock', 'old' => 'new_install', 'force' => '1.2.31'));
