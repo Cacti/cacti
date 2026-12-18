@@ -1018,6 +1018,13 @@ function get_auth_realms($login = false) {
 
 			return $new_realms;
 		}
+
+		/* with no enabled domain a local account can still sign in */
+		if ($login) {
+			return array('0' => array('name' => __('Local'), 'selected' => true));
+		}
+
+		return array('0' => __('Local'));
 	} elseif ($login) {
 		return array(
 			'0' => array('name' => __('Local')),
@@ -1112,8 +1119,8 @@ function auth_augment_roles($role_name, $files) {
 	global $user_auth_roles, $user_auth_realm_filenames;
 
 	foreach($files as $file) {
-		if (array_search($file, $user_auth_realm_filenames, true) !== false) {
-			if (array_search($user_auth_realm_filenames[$file], $user_auth_roles[$role_name], true) === false) {
+		if (isset($user_auth_realm_filenames[$file])) {
+			if (!isset($user_auth_roles[$role_name]) || array_search($user_auth_realm_filenames[$file], $user_auth_roles[$role_name], true) === false) {
 				$user_auth_roles[$role_name][] = $user_auth_realm_filenames[$file];
 			}
 		} else {
@@ -1369,10 +1376,12 @@ function is_view_allowed($view = 'show_tree') {
  * @param int $tree_id The Cacti Tree id.
  * @param int $parent The Cacti Tree branch id.
  * @param array $visited Branches already checked by this walk, so a stored parent cycle ends.
+ * @param int $user_id If checking a user, specify the user_id otherwise for the current user
+ *   leave blank.
  *
  * @return bool True if empty, else false.
  */
-function is_tree_branch_empty($tree_id, $parent = 0, &$visited = array()) {
+function is_tree_branch_empty($tree_id, $parent = 0, &$visited = array(), $user_id = 0) {
 	// a stored parent cycle would otherwise recurse forever
 	if (isset($visited[$parent])) {
 		return true;
@@ -1390,9 +1399,10 @@ function is_tree_branch_empty($tree_id, $parent = 0, &$visited = array()) {
 		), 'local_graph_id', 'local_graph_id'
 	);
 
-	$simple_perms = get_simple_graph_perms($_SESSION['sess_user_id']);
+	$simple_perms = get_simple_graph_perms($user_id != 0 ? $user_id : $_SESSION['sess_user_id']);
+	$graph_rows   = 0;
 
-	if (cacti_sizeof($graphs) && ($simple_perms || cacti_sizeof(get_allowed_graphs('gl.id IN(' . implode(',', $graphs) . ')'))) > 0) {
+	if (cacti_sizeof($graphs) && ($simple_perms || cacti_sizeof(get_allowed_graphs('gl.id IN(' . implode(',', $graphs) . ')', 'gtg.title_cache', '', $graph_rows, $user_id))) > 0) {
 		return false;
 	}
 
@@ -1419,7 +1429,7 @@ function is_tree_branch_empty($tree_id, $parent = 0, &$visited = array()) {
 	$total_rows = -1;
 
 	if (!cacti_sizeof($sites)) {
-		if (cacti_sizeof($hosts) && cacti_sizeof(get_allowed_devices('h.id IN(' . implode(',', $hosts) . ')', 'description', '', $total_rows)) > 0) {
+		if (cacti_sizeof($hosts) && cacti_sizeof(get_allowed_devices('h.id IN(' . implode(',', $hosts) . ')', 'description', '', $total_rows, $user_id)) > 0) {
 			return false;
 		}
 	} else {
@@ -1436,7 +1446,7 @@ function is_tree_branch_empty($tree_id, $parent = 0, &$visited = array()) {
 			);
 		}
 
-		if (cacti_sizeof($site_hosts) && cacti_sizeof(get_allowed_devices('h.id IN(' . implode(',', $site_hosts) . ')', 'description', '', $total_rows)) > 0) {
+		if (cacti_sizeof($site_hosts) && cacti_sizeof(get_allowed_devices('h.id IN(' . implode(',', $site_hosts) . ')', 'description', '', $total_rows, $user_id)) > 0) {
 			return false;
 		}
 	}
@@ -1451,7 +1461,7 @@ function is_tree_branch_empty($tree_id, $parent = 0, &$visited = array()) {
 
 	if (cacti_sizeof($branches)) {
 		foreach($branches as $b) {
-			if (!is_tree_branch_empty($b['graph_tree_id'], $b['id'], $visited)) {
+			if (!is_tree_branch_empty($b['graph_tree_id'], $b['id'], $visited, $user_id)) {
 				return false;
 			}
 		}
@@ -1802,15 +1812,21 @@ function get_allowed_tree_content($tree_id, $parent = 0, $sql_where = '', $sql_o
 						$new_hierarchy[] = $h;
 					}
 				} elseif ($h['id'] == 0) {
-					if (!is_tree_branch_empty($h['tree_id'], $h['id'])) {
+					$visited = array();
+
+					if (!is_tree_branch_empty($h['tree_id'], $h['id'], $visited, $user_id)) {
 						if (is_tree_allowed($h['tree_id'], $user_id)) {
 							$new_hierarchy[] = $h;
 						}
 					}
 				} elseif ($h['site_id'] > 0) {
 					$new_hierarchy[] = $h;
-				} elseif (!is_tree_branch_empty($h['tree_id'], $h['id'])) {
-					$new_hierarchy[] = $h;
+				} else {
+					$visited = array();
+
+					if (!is_tree_branch_empty($h['tree_id'], $h['id'], $visited, $user_id)) {
+						$new_hierarchy[] = $h;
+					}
 				}
 			}
 		}
@@ -3992,6 +4008,8 @@ function get_host_array() {
 
 	$hosts = get_allowed_devices('', 'description', '', $total_rows);
 
+	$return_devices = array();
+
 	foreach($hosts as $host) {
 		$return_devices[] = strip_domain($host['description']) . ' (' . strip_domain($host['hostname']) . ')';
 	}
@@ -4014,8 +4032,11 @@ function get_host_array() {
 function get_allowed_ajax_hosts($include_any = true, $include_none = true, $sql_where = '') {
 	$user_id = $_SESSION['sess_user_id'];
 
+	/* the caller sends the answer to an autocomplete, which expects a JSON list */
 	if (!auth_valid_user($user_id)) {
-		return array();
+		print json_encode(array());
+
+		return;
 	}
 
 	$return = array();
@@ -4066,8 +4087,11 @@ function get_allowed_ajax_hosts($include_any = true, $include_none = true, $sql_
 function get_allowed_ajax_graph_templates($include_any = true, $include_none = true, $sql_where = '') {
 	$user_id = $_SESSION['sess_user_id'];
 
+	/* the caller sends the answer to an autocomplete, which expects a JSON list */
 	if (!auth_valid_user($user_id)) {
-		return array();
+		print json_encode(array());
+
+		return;
 	}
 
 	$return = array();
@@ -4114,8 +4138,11 @@ function get_allowed_ajax_graph_templates($include_any = true, $include_none = t
 function get_allowed_ajax_graph_items($include_none = true, $sql_where = '') {
 	$user_id = $_SESSION['sess_user_id'];
 
+	/* the caller sends the answer to an autocomplete, which expects a JSON list */
 	if (!auth_valid_user($user_id)) {
-		return array();
+		print json_encode(array());
+
+		return;
 	}
 
 	$return = array();
@@ -4156,8 +4183,11 @@ function get_allowed_ajax_graph_items($include_none = true, $sql_where = '') {
 function get_allowed_ajax_graphs($sql_where = '') {
 	$user_id = $_SESSION['sess_user_id'];
 
+	/* the caller sends the answer to an autocomplete, which expects a JSON list */
 	if (!auth_valid_user($user_id)) {
-		return array();
+		print json_encode(array());
+
+		return;
 	}
 
 	$return = array();
@@ -5356,6 +5386,11 @@ function secpass_check_history($id, $password) {
 			AND enabled = 'on'",
 			array($id));
 
+		/* only an enabled local account keeps a history */
+		if (!cacti_sizeof($user)) {
+			return true;
+		}
+
 		if (compat_password_verify($password, $user['password'])) {
 			return false;
 		}
@@ -5452,10 +5487,7 @@ function reset_user_perms($user_id) {
 
 	/* the command line has no session to refresh */
 	if (isset($_SESSION['sess_user_id']) && $user_id == $_SESSION['sess_user_id']) {
-		kill_session_var('sess_user_realms');
-		kill_session_var('sess_user_config_array');
-		kill_session_var('sess_config_array');
-		kill_session_var('sess_auth_names');
+		auth_clear_session_caches();
 	}
 }
 
@@ -6086,7 +6118,7 @@ function auth_login_create_user_from_template($username, $realm) {
 
 		cacti_log("LOGIN FAILED: Template user id '" . read_config_option('user_template') . "' does not exist.", false, 'AUTH');
 
-		if ($auth_method == 2) {
+		if (read_config_option('auth_method') == 2) {
 			auth_display_custom_error_message($error_msg);
 			exit;
 		}
@@ -6176,8 +6208,16 @@ function cacti_csrf_rotate($reason = 'boundary') {
 	if (isset($_SESSION['sess_user_id'])) {
 		$user_id = $_SESSION['sess_user_id'];
 
+		/* the cookie names the realm of the account, which check_auth_cookie() matches */
 		if (isset($_COOKIE['cacti_remembers'])) {
-			set_auth_cookie(array('id' => $user_id));
+			$user = db_fetch_row_prepared('SELECT id, realm
+				FROM user_auth
+				WHERE id = ?',
+				array($user_id));
+
+			if (cacti_sizeof($user)) {
+				set_auth_cookie($user);
+			}
 		}
 
 		if (read_config_option('log_verbosity') >= POLLER_VERBOSITY_MEDIUM) {

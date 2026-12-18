@@ -80,6 +80,10 @@ function cacti_count($value) {
 	return count($value);
 }
 
+function cacti_sizeof($value) {
+	return is_array($value) ? count($value) : 0;
+}
+
 function get_client_addr() {
 	return '127.0.0.1';
 }

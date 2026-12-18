@@ -198,22 +198,25 @@ case 'changepassword':
 				AND enabled = 'on'",
 				array($user_id));
 
-			$op = $h['password'];
-			$h = explode('|', $h['password_history']);
+			/* only an enabled local account keeps a history */
+			if (cacti_sizeof($h)) {
+				$op = $h['password'];
+				$h  = explode('|', $h['password_history']);
 
-			while (cacti_count($h) > $history - 1) {
-				array_shift($h);
+				while (cacti_count($h) > $history - 1) {
+					array_shift($h);
+				}
+
+				$h[] = $op;
+				$h   = implode('|', $h);
+
+				db_execute_prepared("UPDATE user_auth
+					SET password_history = ?
+					WHERE id = ?
+					AND realm = 0
+					AND enabled = 'on'",
+					array($h, $user_id));
 			}
-
-			$h[] = $op;
-			$h = implode('|', $h);
-
-			db_execute_prepared("UPDATE user_auth
-				SET password_history = ?
-				WHERE id = ?
-				AND realm = 0
-				AND enabled = 'on'",
-				array($h, $user_id));
 		}
 
 		db_execute_prepared('INSERT IGNORE INTO user_log
@@ -399,12 +402,12 @@ if ($skip_current) {
 			</form>
 			<div class='loginErrors'><?php print $errorMessage ?></div>
 		</div>
-		<div class='versionInfo'><?php __('Version %s | %s', $version, COPYRIGHT_YEARS_SHORT); ?></div>
+		<div class='versionInfo'><?php print __('Version %s | %s', $version, COPYRIGHT_YEARS_SHORT); ?></div>
 	</div>
 	<div class='loginRight'></div>
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 
-	var minChars=<?php print read_config_option('secpass_minlen');?>;
+	var minChars=<?php print json_encode((int) read_config_option('secpass_minlen'));?>;
 
 	function checkPassword() {
 		if ($('#password').val().length == 0) {

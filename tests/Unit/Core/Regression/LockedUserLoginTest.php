@@ -77,6 +77,10 @@ function set_auth_cookie($user) {
 	$GLOBALS['locked_login_calls'][] = 'cookie';
 }
 
+function db_execute_prepared($sql, $params = array()) {
+	return true;
+}
+
 function db_table_exists($table) {
 	return false;
 }
@@ -115,6 +119,7 @@ function locked_login_run($transition) {
 			'auth_method' => 1,
 			'user'        => array('id' => 7, 'must_change_password' => '', 'password_change' => '', 'login_opts' => 1),
 			'username'    => 'locktest',
+			'client_addr' => '192.0.2.10',
 		)
 	);
 }

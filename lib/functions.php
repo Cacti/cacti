@@ -4860,7 +4860,8 @@ function get_graph_group($graph_template_item_id) {
  * @param int $graph_template_item_id The ID of the current graph item.
  * @param string $direction ('next' or 'previous') whether to find the next or previous parent.
  *
- * @return int The ID of the next or previous parent graph item id.
+ * @return int The ID of the next or previous parent graph item, or 0 when there is none, the
+ *   item does not exist or $direction is neither 'next' nor 'previous'.
  */
 function get_graph_parent($graph_template_item_id, $direction) {
 	$graph_item = db_fetch_row_prepared('SELECT sequence, local_graph_id, graph_template_id
@@ -4868,10 +4869,9 @@ function get_graph_parent($graph_template_item_id, $direction) {
 		WHERE id = ?',
 		array($graph_template_item_id));
 
-	if (empty($graph_item['local_graph_id'])) {
-		$sql_where = 'graph_template_id = ' . $graph_item['graph_template_id'] . ' AND local_graph_id = 0';
-	} else {
-		$sql_where = 'local_graph_id = ' . $graph_item['local_graph_id'];
+	/* an item that no longer exists has no parent to find */
+	if (!cacti_sizeof($graph_item)) {
+		return 0;
 	}
 
 	if ($direction == 'next') {
@@ -4880,15 +4880,28 @@ function get_graph_parent($graph_template_item_id, $direction) {
 	} elseif ($direction == 'previous') {
 		$sql_operator = '<';
 		$sql_order = 'DESC';
+	} else {
+		return 0;
 	}
 
-	$next_parent_id = db_fetch_cell("SELECT id
+	$params = array($graph_item['sequence']);
+
+	if (empty($graph_item['local_graph_id'])) {
+		$sql_where = 'graph_template_id = ? AND local_graph_id = 0';
+		$params[]  = $graph_item['graph_template_id'];
+	} else {
+		$sql_where = 'local_graph_id = ?';
+		$params[]  = $graph_item['local_graph_id'];
+	}
+
+	$next_parent_id = db_fetch_cell_prepared("SELECT id
 		FROM graph_templates_item
-		WHERE sequence $sql_operator " . $graph_item['sequence'] . "
+		WHERE sequence $sql_operator ?
 		AND graph_type_id IN (4, 5, 6, 7, 8, 20)
 		AND $sql_where
 		ORDER BY sequence $sql_order
-		LIMIT 1");
+		LIMIT 1",
+		$params);
 
 	if (empty($next_parent_id)) {
 		return 0;
