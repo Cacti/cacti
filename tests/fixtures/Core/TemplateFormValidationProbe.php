@@ -80,6 +80,11 @@ function is_graph_allowed($local_graph_id, $user_id = 0) {
 	return true;
 }
 
+/* the data source save checks the data source too; the probe user may change every data source */
+function data_source_authorized($local_data_id) {
+	return true;
+}
+
 function cacti_sizeof($value) {
 	return is_array($value) ? count($value) : 0;
 }

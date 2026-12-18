@@ -137,6 +137,7 @@
             <file>Unit/Security/Auth/UserGroupCopyTest.php</file>
             <file>Unit/Security/Auth/ProfileAccountFieldsTest.php</file>
             <file>Unit/Security/Authorization/PermissionDisclosureTest.php</file>
+            <file>Unit/Security/Authorization/ManagementAccessTest.php</file>
             <file>Unit/Security/Authorization/ReportItemPermissionsTest.php</file>
             <file>Unit/Ui/Utility/UserProfileSettingsTest.php</file>
             <file>Unit/Ui/Graph/GraphViewPreferencesTest.php</file>

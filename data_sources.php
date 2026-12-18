@@ -68,6 +68,12 @@ switch (get_request_var('action')) {
 
 		break;
 	case 'data_edit':
+		if (!isempty_request_var('id') && !data_source_authorized((int) get_filter_request_var('id'))) {
+			raise_message('data_source_denied', __('Access Denied to Data Source.'), MESSAGE_LEVEL_ERROR);
+
+			data_source_denied_redirect();
+		}
+
 		top_header();
 
 		data_edit();
@@ -130,6 +136,13 @@ switch (get_request_var('action')) {
 
 function form_save() {
 	csrf_require_post();
+
+	/* a saved data source may only be changed by a user who may change it */
+	if (!isempty_request_var('local_data_id') && !data_source_authorized((int) get_filter_request_var('local_data_id'))) {
+		raise_message('data_source_denied', __('Access Denied to Data Source.'), MESSAGE_LEVEL_ERROR);
+
+		data_source_denied_redirect();
+	}
 
 	if (isset_request_var('save_component_data') || isset_request_var('save_component_data_source')) {
 		/* ================= input validation ================= */
@@ -551,6 +564,11 @@ function form_actions() {
 			input_validate_input_number($matches[1]);
 			/* ==================================================== */
 
+			/* the action skips a data source the user may not change, so do not offer it */
+			if (!data_source_authorized((int) $matches[1])) {
+				continue;
+			}
+
 			$ds_list .= '<li>' . html_escape(get_data_source_title($matches[1])) . '</li>';
 			$ds_array[$i] = $matches[1];
 
@@ -890,6 +908,23 @@ function data_source_authorized($local_data_id) {
 }
 
 /**
+ * Returns to the Data Sources list after an access denial. A page opened directly gets the
+ * full page, and a page loaded into the console only its content. Used as part of Cacti's
+ * data sources functionality.
+ *
+ * @return void The function does not return.
+ */
+function data_source_denied_redirect() {
+	if (isset_request_var('header') && get_nfilter_request_var('header') == 'false') {
+		header('Location: data_sources.php?header=false');
+	} else {
+		header('Location: data_sources.php');
+	}
+
+	exit;
+}
+
+/**
  * Handles the DS disable. Used as part of Cacti's data sources functionality.
  *
  * @return void No value is returned.
@@ -1035,8 +1070,8 @@ function ds_edit() {
 	if (!isempty_request_var('id')) {
 		if (!data_source_authorized((int) get_request_var('id'))) {
 			raise_message('data_source_denied', __('Access Denied to Data Source.'), MESSAGE_LEVEL_ERROR);
-			header('Location: data_sources.php?header=false');
-			exit;
+
+			data_source_denied_redirect();
 		}
 
 		$data_local = db_fetch_row_prepared('SELECT id, host_id, data_template_id

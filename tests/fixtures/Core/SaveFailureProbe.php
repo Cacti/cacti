@@ -110,10 +110,22 @@ function __($text) {
 	return $text;
 }
 
+/* the saves run for a user who may change every graph */
+function is_graph_allowed($local_graph_id, $user_id = 0) {
+	return true;
+}
+
 foreach (['update_graph_title_cache', 'api_graph_change_device', 'change_graph_template', 'update_graph_data_query_cache',
 	'change_data_template', 'update_data_source_title_cache', 'push_out_host', 'update_poller_cache',
 	'generate_data_source_path', 'update_data_source_data_query_cache'] as $name) {
 	eval('namespace ' . __NAMESPACE__ . '; function ' . $name . '(...$args) { $GLOBALS["verdict"]["calls"][] = "' . $name . '"; return true; }');
+}
+
+if ($argv[1] == 'graphs') {
+	cacti_fixture_source_function($root . '/graphs.php', 'graph_access_check', __NAMESPACE__);
+} else {
+	cacti_fixture_source_function($root . '/data_sources.php', 'data_source_authorized', __NAMESPACE__);
+	cacti_fixture_source_function($root . '/data_sources.php', 'data_source_denied_redirect', __NAMESPACE__);
 }
 
 cacti_fixture_source_function($root . '/' . $argv[1] . '.php', 'form_save', __NAMESPACE__);
