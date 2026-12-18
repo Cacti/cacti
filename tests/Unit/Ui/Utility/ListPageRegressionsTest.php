@@ -91,3 +91,10 @@ test('the users Group filter lists the group names', function () {
 test('the Place Device on Report confirmation names the selected Devices', function () {
 	expect($GLOBALS['list_page_regressions']['report_confirm'])->toContain("add the selected Devices to the Report below.");
 });
+
+test('the SNMP Options list counts the networks and items of each option once', function () {
+	expect($GLOBALS['list_page_regressions']['snmp_groups'])->toBe([
+		['id' => 1, 'networks' => 2, 'totals' => 3, 'v1entries' => 0, 'v2entries' => 2, 'v3entries' => 1],
+		['id' => 2, 'networks' => 1, 'totals' => 1, 'v1entries' => 1, 'v2entries' => 0, 'v3entries' => 0],
+	]);
+});
