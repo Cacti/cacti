@@ -76,7 +76,8 @@ test('plugins.php, pollers.php, and sites.php escape LIKE wildcards and validate
 		->and($plugins)->toContain("in_array(\$webpage_scheme, array('http', 'https'), true)");
 
 	$pollers = file_get_contents($root . '/pollers.php');
-	expect(substr_count($pollers, "str_replace(array('\\\\', '%', '_'), array('\\\\\\\\', '\\\\%', '\\\\_')"))->toBeGreaterThanOrEqual(2);
+	expect(substr_count($pollers, "str_replace(array('\\\\', '%', '_'), array('\\\\\\\\', '\\\\%', '\\\\_')"))->toBeGreaterThanOrEqual(2)
+		->and($pollers)->toContain("filter_var(\$poller['dbport'], FILTER_VALIDATE_INT");
 
 	$sites = file_get_contents($root . '/sites.php');
 	expect(substr_count($sites, "str_replace(array('\\\\', '%', '_'), array('\\\\\\\\', '\\\\%', '\\\\_')"))->toBeGreaterThanOrEqual(2);

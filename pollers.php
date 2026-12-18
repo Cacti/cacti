@@ -974,6 +974,32 @@ function test_database_connection($poller = array()) {
 		}
 	}
 
+	if (!is_string($poller['dbhost']) || (!filter_var($poller['dbhost'], FILTER_VALIDATE_IP) && !preg_match('/^[A-Za-z0-9._-]+$/', $poller['dbhost']))) {
+		print __('Invalid database host specified');
+		return false;
+	}
+
+	if (filter_var($poller['dbport'], FILTER_VALIDATE_INT, array('options' => array('min_range' => 1, 'max_range' => 65535))) === false) {
+		print __('Invalid database port specified');
+		return false;
+	}
+
+	if (filter_var($poller['dbretries'], FILTER_VALIDATE_INT, array('options' => array('min_range' => 0, 'max_range' => 100))) === false) {
+		print __('Invalid database retry count specified');
+		return false;
+	}
+
+	foreach (array('dbsslkey', 'dbsslcert', 'dbsslca') as $ssl_field) {
+		if (!is_string($poller[$ssl_field])) {
+			print __('Invalid TLS certificate or key path specified');
+			return false;
+		}
+		if ($poller[$ssl_field] !== '' && (preg_match('/[\x00-\x1F\x7F]/', $poller[$ssl_field]) || (!empty($poller['dbssl']) && !is_file($poller[$ssl_field])))) {
+			print __('Invalid TLS certificate or key path specified');
+			return false;
+		}
+	}
+
 	$connection = db_connect_real(
 		$poller['dbhost'],
 		$poller['dbuser'],
