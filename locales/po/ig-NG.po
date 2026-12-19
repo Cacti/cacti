@@ -20884,6 +20884,12 @@ msgstr "Enweghị Ọkwa SNMP"
 msgid "Always Notify"
 msgstr "Gbanyụọ Mgbe Niile"
 
+#: data_sources.php
+#, fuzzy
+#| msgid "Access Denied! User account locked."
+msgid "Access Denied to Data Source."
+msgstr "A jụrụ nnweta! A kpọchiri akaụntụ onye ọrụ."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Nke a bụ ọnụọgụgụ ụbọchị kachasị tupu agbanyụọ akaụntụ ndị anaghị arụ ọrụ. Ewepụrụ akaụntụ Admin n'iwu a."
 

@@ -21023,6 +21023,12 @@ msgstr "Δεν υπάρχουν ειδοποιήσεις SNMP"
 msgid "Always Notify"
 msgstr "Πάντα ανενεργό"
 
+#: data_sources.php
+#, fuzzy
+#| msgid "Access Denied!  User account disabled."
+msgid "Access Denied to Data Source."
+msgstr "Δεν επιτρέπεται η πρόσβαση, ο λογαριασμός χρήστη είναι απενεργοποιημένος."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Αυτός είναι ο μέγιστος αριθμός ημερών πριν απενεργοποιηθούν οι ανενεργοί λογαριασμοί. Ο λογαριασμός διαχειριστή εξαιρείται από αυτήν την πολιτική."
 

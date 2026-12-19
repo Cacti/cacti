@@ -1069,15 +1069,49 @@ function auth_login_is_valid_domain_realm($realm) {
  *
  * @param int $local_graph_id The ID of the graph to check permissions for.
  * @param int $user_id The ID of the user to check permissions for.
+ * @param bool $hide_disabled False to ignore the "Hide Disabled Devices" setting of the user,
+ *   which is a display choice, for the management of the graph.
  *
  * @return bool Whether the current user is allowed the view the specified graph or not.
  */
-function is_graph_allowed($local_graph_id, $user_id = 0) {
+function is_graph_allowed($local_graph_id, $user_id = 0, $hide_disabled = true) {
 	$rows  = 0;
 
-	get_allowed_graphs('', '', '', $rows, $user_id, $local_graph_id);
+	get_allowed_graphs('', '', '', $rows, $user_id, $local_graph_id, $hide_disabled);
 
 	return ($rows > 0);
+}
+
+/**
+ * Ends a Graph management request for a Graph the current user may not use, or one that would
+ * move a Graph to a Device they may not use, and returns them to the Graph list. Used by
+ * graphs.php and graphs_items.php.
+ *
+ * @param int $local_graph_id The Graph to change, or 0 for a new Graph.
+ * @param int $host_id        The Device the Graph is to use, or 0 when it does not change.
+ *
+ * @return void Returns only when the user may make the change.
+ */
+function graph_management_require_allowed($local_graph_id, $host_id = 0) {
+	$allowed      = true;
+	$current_host = 0;
+
+	if ($local_graph_id > 0) {
+		$allowed      = is_graph_allowed($local_graph_id, 0, false);
+		$current_host = db_fetch_cell_prepared('SELECT host_id FROM graph_local WHERE id = ?', array($local_graph_id));
+	}
+
+	if ($allowed && $host_id > 0 && $host_id != $current_host) {
+		$allowed = is_device_allowed($host_id, 0, false);
+	}
+
+	if (!$allowed) {
+		raise_message('permission_denied');
+
+		/* the full page, which the console's AJAX loader also takes its content from */
+		header('Location: graphs.php');
+		exit;
+	}
 }
 
 /**
@@ -1288,12 +1322,14 @@ function auth_tree_permitted($tree_id, $user_id) {
  * @param int $device_id The ID of the device to check permissions for.
  * @param int $user_id If checking a user, specify the user_id otherwise for the current user
  *   leave blank.
+ * @param bool $hide_disabled False to ignore the "Hide Disabled Devices" setting of the user,
+ *   which is a display choice, for the management of the device and its objects.
  *
  * @return bool Whether the current user is allowed the view the specified device or not.
  */
-function is_device_allowed($device_id, $user_id = 0) {
+function is_device_allowed($device_id, $user_id = 0, $hide_disabled = true) {
 	$total_rows = -2;
-	get_allowed_devices('', '', '', $total_rows, $user_id, $device_id);
+	get_allowed_devices('', '', '', $total_rows, $user_id, $device_id, $hide_disabled);
 	return ($total_rows > 0);
 }
 
@@ -2037,10 +2073,12 @@ function get_allowed_tree_header_graphs($tree_id, $leaf_id = 0, $sql_where = '',
  * @param int $user_id If checking a user, specify the user_id otherwise for the current user
  *   leave blank.
  * @param int $graph_id If just searching for if a single graph is permitted, the id of that graph.
+ * @param bool $hide_disabled False to include the graphs of disabled devices even when the
+ *   user hides disabled devices.
  *
  * @return array Of allowed graphs.
  */
-function get_allowed_graphs($sql_where = '', $sql_order = 'gtg.title_cache', $sql_limit = '', &$total_rows = 0, $user_id = 0, $graph_id = 0) {
+function get_allowed_graphs($sql_where = '', $sql_order = 'gtg.title_cache', $sql_limit = '', &$total_rows = 0, $user_id = 0, $graph_id = 0, $hide_disabled = true) {
 	if (!auth_valid_user($user_id)) {
 		return array();
 	}
@@ -2078,7 +2116,7 @@ function get_allowed_graphs($sql_where = '', $sql_order = 'gtg.title_cache', $sq
 		$sql_where .= ($sql_where != '' ? ' AND ' : ' ') . " gl.id = " . (int) $graph_id;
 	}
 
-	if (read_user_setting('hide_disabled', false, false, $user_id) == 'on') {
+	if ($hide_disabled && read_user_setting('hide_disabled', false, false, $user_id) == 'on') {
 		$sql_where .= ($sql_where != '' ? ' AND ':'') . '(h.disabled = "" OR h.disabled IS NULL)';
 	}
 
@@ -3574,10 +3612,12 @@ function get_allowed_branches($sql_where = '', $sql_order = 'name', $sql_limit =
  * @param int $user_id If checking a user, specify the user_id otherwise for the current user
  *   leave blank.
  * @param int $device_id The ID of a specific device to retrieve. Default is 0.
+ * @param bool $hide_disabled False to include disabled devices even when the user hides
+ *   disabled devices.
  *
  * @return array An array of permitted devices.
  */
-function get_allowed_devices($sql_where = '', $sql_order = 'description', $sql_limit = '', &$total_rows = 0, $user_id = 0, $device_id = 0) {
+function get_allowed_devices($sql_where = '', $sql_order = 'description', $sql_limit = '', &$total_rows = 0, $user_id = 0, $device_id = 0, $hide_disabled = true) {
 	if (!auth_valid_user($user_id)) {
 		return array();
 	}
@@ -3617,7 +3657,7 @@ function get_allowed_devices($sql_where = '', $sql_order = 'description', $sql_l
 		$sql_order = "ORDER BY $sql_order";
 	}
 
-	if (read_user_setting('hide_disabled', false, false, $user_id) == 'on') {
+	if ($hide_disabled && read_user_setting('hide_disabled', false, false, $user_id) == 'on') {
 		$sql_where .= ($sql_where != '' ? ' AND ':'') . '(h.disabled = "" OR h.disabled IS NULL)';
 	}
 

@@ -335,7 +335,11 @@ function reports_form_save() {
 		$save['graph_height']  = form_input_validate(get_nfilter_request_var('graph_height'), 'graph_height', '^[0-9]+$', false, 3);
 		$save['thumbnails']    = form_input_validate((isset_request_var('thumbnails') ? get_nfilter_request_var('thumbnails'):''), 'thumbnails', '', true, 3);
 
-		$save['intrvl']        = form_input_validate(get_nfilter_request_var('intrvl'), 'intrvl', '^[-+]?[0-9]+$', false, 3);
+		/* only an interval the schedule knows, which the report list can name */
+		$intervals = array(REPORTS_SCHED_INTVL_MINUTE, REPORTS_SCHED_INTVL_HOUR, REPORTS_SCHED_INTVL_DAY, REPORTS_SCHED_INTVL_WEEK,
+			REPORTS_SCHED_INTVL_MONTH_DAY, REPORTS_SCHED_INTVL_MONTH_WEEKDAY, REPORTS_SCHED_INTVL_YEAR);
+
+		$save['intrvl']        = form_input_validate(get_nfilter_request_var('intrvl'), 'intrvl', '^(' . implode('|', $intervals) . ')$', false, 3);
 		$save['count']         = form_input_validate(get_nfilter_request_var('count'), 'count', '^[1-9][0-9]*$', false, 3);
 		$save['offset']        = '0';
 
@@ -2451,7 +2455,8 @@ function reports() {
 				}
 			}
 
-			$interval = __('Every') . ' ' . $report['count'] . ' ' . $reports_interval[$report['intrvl']];
+			/* a report saved before the interval was validated can hold one the schedule does not know */
+			$interval = __('Every') . ' ' . $report['count'] . ' ' . ($reports_interval[$report['intrvl']] ?? __('Invalid'));
 
 			form_selectable_cell($interval, $report['id']);
 			form_selectable_cell(($report['lastsent'] == 0) ? __('Never') : date($date_format, $report['lastsent']), $report['lastsent']);

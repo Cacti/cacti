@@ -21350,6 +21350,11 @@ msgstr "لا إشعارات SNMP"
 msgid "Always Notify"
 msgstr "دائما خارج"
 
+#: data_sources.php
+#, fuzzy
+msgid "Access Denied to Data Source."
+msgstr "رفض الوصول ، تعطيل حساب المستخدم."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "هذا هو الحد الأقصى لعدد الأيام قبل تعطيل الحسابات غير النشطة. يتم استبعاد حساب المشرف من هذه السياسة."
 

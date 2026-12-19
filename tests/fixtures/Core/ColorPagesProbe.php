@@ -388,6 +388,10 @@ function raise_message($id, $message = '', $level = MESSAGE_LEVEL_NONE) {
 	$GLOBALS['raised'][] = array('id' => $id, 'message' => $message, 'level' => $level);
 }
 
+/* the graph item saves check permissions since #10065; the probe user may change every graph */
+function graph_management_require_allowed($local_graph_id, $host_id = 0) {
+}
+
 function cacti_log($message, $output = false, $environ = 'CMDPHP', $level = '') {
 }
 

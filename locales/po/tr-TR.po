@@ -21031,6 +21031,12 @@ msgstr "SNMP Bildirimi Yok"
 msgid "Always Notify"
 msgstr "Her Zaman Kapalı"
 
+#: data_sources.php
+#, fuzzy
+#| msgid "Access Denied!  User account disabled."
+msgid "Access Denied to Data Source."
+msgstr "Erişim Reddedildi, kullanıcı hesabı devre dışı bırakıldı."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Bu, etkin olmayan hesapların devre dışı bırakılmasından önceki maksimum gün sayısıdır. Yönetici hesabı bu politikadan hariç tutuldu."
 

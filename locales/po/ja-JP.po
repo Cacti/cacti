@@ -20968,6 +20968,12 @@ msgstr "SNMP通知なし"
 msgid "Always Notify"
 msgstr "常にオフ"
 
+#: data_sources.php
+#, fuzzy
+#| msgid "Access Denied! User account locked."
+msgid "Access Denied to Data Source."
+msgstr "アクセスが拒否されました! ユーザーアカウントがロックされています。"
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "これは、非アクティブアカウントが無効になるまでの最大日数です。管理者アカウントはこのポリシーから除外されます。"
 

@@ -21024,6 +21024,12 @@ msgstr "Няма SNMP известия"
 msgid "Always Notify"
 msgstr "Винаги изключен"
 
+#: data_sources.php
+#, fuzzy
+#| msgid "Access Denied!  User account disabled."
+msgid "Access Denied to Data Source."
+msgstr "Отказан достъп, потребителският профил е деактивиран."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Това е максималният брой дни преди деактивирането на неактивните профили. Администраторският профил е изключен от тази политика."
 

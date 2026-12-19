@@ -20965,6 +20965,12 @@ msgstr "Nta menyesha rya SNMP rihari"
 msgid "Always Notify"
 msgstr "Bizimije buri gihe"
 
+#: data_sources.php
+#, fuzzy
+#| msgid "Access Denied! User account locked."
+msgid "Access Denied to Data Source."
+msgstr "Uburenganzira bwanzwe! Konti y'ukoresha yarafunzwe."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Uyu ni umubare ntarengwa w'iminsi mbere y'uko konti zidakoreshwa zihagarikwa. Konti ya Admin ntiyarebwa n'iri tegeko."
 

@@ -123,6 +123,23 @@ test('a new item is only added under the root or a branch of the same tree', fun
 	'copy under another tree'         => ['copy', 'tbranch:10', []],
 ]);
 
+test('a copied node must be a device, graph or site that exists, whether or not the user may view it', function (string $node, array $added, int $status) {
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/TreeParentProbe.php', [json_encode(['copy', 'tbranch:1', false, 1, $node])]);
+
+	expect($result['added'])->toBe($added)
+		->and($result['status'])->toBe($status);
+})->with([
+	'an existing device the user may not view' => ['thost:5', [1], 0],
+	'a missing device'                         => ['thost:99', [], 404],
+	'an existing graph the user may not view'  => ['tgraph:7', [1], 0],
+	'a missing graph'                          => ['tgraph:99', [], 404],
+	'an existing site the user may not view'   => ['tsite:2', [1], 0],
+	'a missing site'                           => ['tsite:99', [], 404],
+	'a device with a missing graph'            => ['thost:5_tgraph:99', [], 404],
+	'a device with a missing site'             => ['thost:5_tsite:99', [], 404],
+	'a graph with a missing site'              => ['tgraph:7_tsite:99', [], 404],
+	'an existing device and graph'             => ['thost:5_tgraph:7', [1], 0],
+]);
 test('Place on a Tree only adds an item to an existing tree, at its root or below one of its items', function (int $tree, int $parent, array $added) {
 	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/TreeParentProbe.php', [json_encode(['item_save', $parent, false, $tree])]);
 

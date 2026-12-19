@@ -21199,6 +21199,12 @@ msgstr "אין הודעות SNMP"
 msgid "Always Notify"
 msgstr "תמיד כבוי"
 
+#: data_sources.php
+#, fuzzy
+#| msgid "Access Denied!  User account disabled."
+msgid "Access Denied to Data Source."
+msgstr "הגישה נדחתה, חשבון המשתמש מושבת."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "זהו מספר הימים המרבי לפני שחשבונות לא פעילים מושבתים. חשבון מנהל המערכת אינו נכלל במדיניות זו."
 

@@ -42,23 +42,43 @@ Cacti CHANGELOG
 -issue: Accept a Script Server data source that reports 0 when creating graphs
 -issue: Accept the GTG title fields that a Graph Tree Rule match item offers
 -issue: Answer the time zone autocomplete without an SQL error for 4-byte characters
+-issue: Check graph and data source permissions on the graph and data source edit pages, saves, graph items, lock and Change Device as the bulk actions do
 -issue: Close the Graph Properties page with the footer and repair its table tag
 -issue: Count each network and item once on the SNMP Options list
 -issue: Create the Device - Uptime graph before the first poll of a device that answers its SNMP sysUpTimeInstance
 -issue: Draw New Graphs fields that a Data Source item leaves open inside the form so Create works
+-issue: Draw New Graphs without fields or PHP warnings for a posted Graph Template or data query graph that does not exist
+-issue: Draw a graph item that does not exist as a new item in the graph item editor without a PHP warning
 -issue: Draw no SNMP item editor for an SNMP option that does not exist
 -issue: Escape device and graph names when the tree editor rebuilds its panes
+-issue: Fail the import of a damaged template package without an undefined key warning
 -issue: Give a tree made by add_tree.php the next sequence and a modified time, and report a failed save
+-issue: Give the graph item Data Source field a value when the editor draws no autocomplete
+-issue: Keep a location with quotes, brackets or other special characters selectable in the Device and graph List View Location filters
+-issue: Keep an empty page refresh or realtime graph window stored in the session from breaking the page
 -issue: Keep splice_rrd.php from failing when the new RRDfile has an extra Data Source
+-issue: Keep the New Graphs Graph Type and Set Default controls working on a fully loaded page, and save the default of the data query whose button was pressed
+-issue: Keep the original Graph Templates and Data Query mappings intact when a Device Template clone copies a Data Query
 -issue: Keep the title of an aggregate graph rebuilt from its template
+-issue: Let a user who hides disabled devices, the default, manage the graphs and data sources of a disabled device again
 -issue: Let every user with the Trees permission open and manage every tree again, whoever created it
+-issue: List a damaged or missing template package in the installer and install_cacti.php without PHP warnings
+-issue: List only the graphs and data sources a bulk action will change on its confirmation, and say when the action skips some
+-issue: Log DSStats and RRDcheck child launches and kills under their own log category
 -issue: Mask SNMP credentials in the Data Source trace
+-issue: Offer only the locations of devices the user may view in the device Location autocomplete
+-issue: Ping a Device whose hostname has an upper case transport prefix or an SNMP port instead of reporting it down
+-issue: Ping the address of a transport prefixed host in the Unix - Ping Host script instead of recording U
 -issue: Place a tree item only in an existing tree, below one of its own items
+-issue: Refuse a damaged bulk selection without unserialize warnings in the logs
+-issue: Refuse a device, graph or site that does not exist when the tree editor copies it onto a tree
+-issue: Refuse a report interval the schedule does not know, and name a stored one Invalid in the report list
 -issue: Refuse the automation rule item editor for an unknown rule type or missing rule
 -issue: Refuse to create an aggregate graph that skips every item
 -issue: Refuse web requests to script_server.php before it starts
 -issue: Say that another Boost run holds the lock instead of reporting retained work
 -issue: Show a valid item for missing ids in the Data Template, Graph Template item and CDEF item editors
+-issue: Show the full Data Sources page with its message when a data source edit is refused
 -issue: Start the configured number of collector processes on the main poller
 -issue: Stop poller_maintenance.php --force from removing Data Sources and graphs because their RRDfile is missing, which new and disabled Data Sources do not have yet
 -issue: Wrap long console submenu labels in every theme

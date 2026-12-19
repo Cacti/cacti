@@ -20965,6 +20965,12 @@ msgstr "Tsy misy fampandrenesana SNMP"
 msgid "Always Notify"
 msgstr "Maty foana"
 
+#: data_sources.php
+#, fuzzy
+#| msgid "Access Denied! User account locked."
+msgid "Access Denied to Data Source."
+msgstr "Tsy nahazo alalana! Voahidy ny kaontin'ny mpampiasa."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Ity no isa fara fahabetsan'ny andro alohan'ny hanakatonana ny kaonty tsy miasa. Ny kaonty Admin dia tsy tafiditra ao anatin'ity fitsipika ity."
 

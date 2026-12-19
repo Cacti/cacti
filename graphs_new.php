@@ -1029,19 +1029,24 @@ function graphs() {
 	}
 
 	if ($script != '') {
+		/* bind after layout.js unbinds the inputs of a fully loaded page, and save the default of the query whose button was pressed */
 		$script .= "
-			$('.default').on('click', function() {
-				$.post('graphs_new.php?action=ajax_save&query=" . (isset($snmp_query['id']) ? $snmp_query['id']:'') . "'+'&item='+$(\".dqselect\").val(), {__csrf_magic: csrfMagicToken})
-				.fail(function(data) {
+			$(function() {
+				$('.default').on('click', function() {
+					var query = $(this).attr('id').replace('default_', '');
+
+					$.post('graphs_new.php?action=ajax_save&query=' + query + '&item=' + $('#sgg_' + query).val(), {__csrf_magic: csrfMagicToken})
+					.fail(function(data) {
 						getPresentHTTPError(data);
+					});
 				});
-			});
 
-			$('tr.notemplate').tooltip();
+				$('tr.notemplate').tooltip();
 
-			$('.dqselect').on('change', function() {
-				var prefix = $(this).data('prefix').split(',')[0];
-				dqUpdateDeps(prefix);
+				$('.dqselect').on('change', function() {
+					var prefix = $(this).data('prefix').split(',')[0];
+					dqUpdateDeps(prefix);
+				});
 			});
 		</script>";
 

@@ -75,3 +75,10 @@ test('an array value for a scalar filter is refused instead of reaching the filt
 		'get_scalar'     => 7,
 	]);
 });
+
+test('the Location filter of the device list and the graph List View keeps a location as stored', function () {
+	expect($GLOBALS['request_filter_normalize']['location'])->toBe([
+		'device'     => "Bob's rack (A) <1> & 2",
+		'graph_list' => "Bob's rack (A) <1> & 2",
+	]);
+});

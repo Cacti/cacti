@@ -20965,6 +20965,12 @@ msgstr "ምንም የSNMP ማሳወቂያዎች የሉም"
 msgid "Always Notify"
 msgstr "ሁልጊዜ የጠፋ"
 
+#: data_sources.php
+#, fuzzy
+#| msgid "Access Denied! User account locked."
+msgid "Access Denied to Data Source."
+msgstr "መዳረሻ ተከልክሏል! የተጠቃሚ መለያ ተቆልፏል."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "ቦዘኔ መለያዎች ከመሰናከላቸው በፊት ያለው ከፍተኛ የቀናት ብዛት ይህ ነው። የአስተዳዳሪው መለያ ከዚህ ፖሊሲ ተገልሏል."
 
