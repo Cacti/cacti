@@ -50,6 +50,7 @@ if (api_notification_dependencies_available()) {
 	require_once __DIR__ . '/CactiNotification.php';
 	require_once __DIR__ . '/CactiRecipient.php';
 	require_once __DIR__ . '/CactiEmailChannel.php';
+	require_once __DIR__ . '/CactiWebhookChannel.php';
 }
 
 function api_notification_assert_dependencies() : void {
@@ -74,7 +75,10 @@ function api_notification_assert_dependencies() : void {
 function api_notification_channels() : array {
 	api_notification_assert_dependencies();
 
-	$channels = ['email' => new CactiEmailChannel()];
+	$channels = [
+		'email'   => new CactiEmailChannel(),
+		'webhook' => new CactiWebhookChannel(),
+	];
 
 	if (function_exists('api_plugin_hook_function')) {
 		$channels = api_plugin_hook_function('notification_channels', $channels);
