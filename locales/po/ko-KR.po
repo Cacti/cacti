@@ -20970,6 +20970,12 @@ msgstr "SNMP 알림 없음"
 msgid "Always Notify"
 msgstr "항상 꺼짐"
 
+#: data_sources.php
+#, fuzzy
+#| msgid "Access Denied! User account locked."
+msgid "Access Denied to Data Source."
+msgstr "접근이 거부되었습니다! 사용자 계정이 잠겼습니다."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "비활성 계정이 비활성화되기 전의 최대 일 수입니다. 관리자 계정은이 정책에서 제외됩니다."
 
