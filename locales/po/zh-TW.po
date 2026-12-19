@@ -20902,6 +20902,12 @@ msgstr "沒有SNMP通知"
 msgid "Always Notify"
 msgstr "總是關閉"
 
+#: data_sources.php
+#, fuzzy
+#| msgid "Access Denied!  User account disabled."
+msgid "Access Denied to Data Source."
+msgstr "拒絕訪問，禁用用戶帳戶。"
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "這是禁用非活動帳戶之前的最大天數。管理員帳戶已從此政策中排除。"
 
