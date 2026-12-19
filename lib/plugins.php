@@ -29,6 +29,7 @@ use Cacti\Plugin\PluginUpgradePlan;
 
 require_once __DIR__ . '/Plugin/PluginInstaller.php';
 require_once __DIR__ . '/Plugin/PluginFetcher.php';
+require_once __DIR__ . '/plugin_api.php';
 
 function do_hook(string $name) : array {
 	$data = func_get_args();
