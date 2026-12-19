@@ -20965,6 +20965,12 @@ msgstr "Babu Sanarwowin SNMP"
 msgid "Always Notify"
 msgstr "A Kashe Kullum"
 
+#: data_sources.php
+#, fuzzy
+#| msgid "Access Denied! User account locked."
+msgid "Access Denied to Data Source."
+msgstr "An hana shiga! An kulle asusun mai amfani."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Wannan shi ne mafi yawan adadin kwanaki kafin a kashe asusai marasa aiki. An keɓe asusun Admin daga wannan manufa."
 
