@@ -1,0 +1,46 @@
+#!/usr/bin/env php
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ |                                                                         |
+ | This program is distributed in the hope that it will be useful,         |
+ | but WITHOUT ANY WARRANTY; without even the implied warranty of          |
+ | MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the           |
+ | GNU General Public License for more details.                            |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+ */
+
+if (in_array('--help', $argv ?? [], true) || in_array('-h', $argv ?? [], true)) {
+	print "usage: poller_metrics.php [--poller-id=ID] [--format=openmetrics|json]\n";
+	exit(0);
+}
+
+require(__DIR__ . '/../include/cli_check.php');
+require_once(CACTI_PATH_LIBRARY . '/poller_metrics.php');
+
+$pollerId = 0;
+$format   = 'openmetrics';
+
+foreach (getopt('', ['poller-id:', 'format:', 'help']) as $arg => $val) {
+	if ($arg === 'poller-id' && is_scalar($val)) {
+		$pollerId = (int) $val;
+	} elseif ($arg === 'format' && is_string($val)) {
+		$format = $val;
+	}
+}
+
+$metrics = poller_metrics_collect($pollerId);
+
+if ($format === 'json') {
+	print json_encode($metrics, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
+} else {
+	print poller_metrics_render_openmetrics($metrics);
+}
