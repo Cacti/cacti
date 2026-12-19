@@ -20947,6 +20947,12 @@ msgstr "Không có thông báo SNMP"
 msgid "Always Notify"
 msgstr "Luôn luôn tắt"
 
+#: data_sources.php
+#, fuzzy
+#| msgid "Access Denied!  User account disabled."
+msgid "Access Denied to Data Source."
+msgstr "Truy cập bị từ chối, tài khoản người dùng bị vô hiệu hóa."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Đây là số ngày tối đa trước khi tài khoản không hoạt động bị vô hiệu hóa. Tài khoản quản trị được loại trừ khỏi chính sách này."
 
