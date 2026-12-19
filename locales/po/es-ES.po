@@ -21026,6 +21026,12 @@ msgstr "No hay notificaciones SNMP"
 msgid "Always Notify"
 msgstr "Siempre Desactivado"
 
+#: data_sources.php
+#, fuzzy
+#| msgid "Access Denied!  User account disabled."
+msgid "Access Denied to Data Source."
+msgstr "¡Acceso denegado! cuenta de usuario deshabilitada."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Cantidad máxima de días antes que las cuentas inactivas sean deshabilitadas. La cuenta Admin está excluida de esta política."
 
