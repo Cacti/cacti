@@ -21123,6 +21123,12 @@ msgstr "Nav SNMP paziņojumu"
 msgid "Always Notify"
 msgstr "Vienmēr izslēgts"
 
+#: data_sources.php
+#, fuzzy
+#| msgid "Access Denied! User account locked."
+msgid "Access Denied to Data Source."
+msgstr "Piekļuve liegta! Lietotāja konts bloķēts."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Šis ir maksimālais dienu skaits, līdz tiek atspējoti neaktīvie konti. Administratora konts ir izslēgts no šīs politikas."
 
