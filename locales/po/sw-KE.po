@@ -20965,6 +20965,12 @@ msgstr "Hakuna Arifa za SNMP"
 msgid "Always Notify"
 msgstr "Zima Daima"
 
+#: data_sources.php
+#, fuzzy
+#| msgid "Access Denied! User account locked."
+msgid "Access Denied to Data Source."
+msgstr "Ufikiaji Umekataliwa! Akaunti ya mtumiaji imefungwa."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Hii ni idadi ya juu zaidi ya siku kabla ya akaunti zisizotumika kuzimwa. Akaunti ya Msimamizi haijumuishwi katika sera hii."
 
