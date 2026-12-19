@@ -21012,6 +21012,12 @@ msgstr "Сповіщення"
 msgid "Always Notify"
 msgstr ""
 
+#: data_sources.php
+#, fuzzy
+#| msgid "Access Denied! User account locked."
+msgid "Access Denied to Data Source."
+msgstr "Доступ заборонено! Обліковий запис користувача заблоковано."
+
 #~ msgid "rule_name"
 #~ msgstr "ім'я_правила"
 
