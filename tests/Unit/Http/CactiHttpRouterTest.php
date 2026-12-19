@@ -19,12 +19,19 @@
 
 declare(strict_types = 1);
 
+use Cacti\Http\Psr\Psr7Bridge;
 use Cacti\Http\Request;
 use Cacti\Http\Response;
 use Cacti\Http\Router;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\MiddlewareInterface;
+use Psr\Http\Server\RequestHandlerInterface;
 
 require_once dirname(__DIR__, 3) . '/lib/Http/Request.php';
 require_once dirname(__DIR__, 3) . '/lib/Http/Response.php';
+require_once dirname(__DIR__, 3) . '/lib/Http/Psr/Psr7Bridge.php';
+require_once dirname(__DIR__, 3) . '/lib/Http/Psr/Psr15MiddlewareAdapter.php';
 require_once dirname(__DIR__, 3) . '/lib/Http/Router.php';
 
 test('Request parses URI query, headers, JSON bodies, and route parameters', function () : void {
@@ -117,4 +124,39 @@ test('Router supports nested groups, typed path parameters, middleware, 404, 405
 	$devErr = $router->dispatch(Request::create('GET', '/boom'), true);
 	expect($devErr->status())->toBe(500)
 		->and($devErr->body())->toContain('db secret leaked');
+});
+
+test('Psr7Bridge and Router::use() support PSR-7 messages and PSR-15 middleware', function () : void {
+	$cactiReq = Request::create('POST', '/v1/ping?a=1', [], [], ['X-Test' => 'yes'], [], '{"ok":true}');
+	$psrReq   = Psr7Bridge::toPsrRequest($cactiReq);
+
+	expect($psrReq)->toBeInstanceOf(ServerRequestInterface::class)
+		->and($psrReq->getMethod())->toBe('POST')
+		->and($psrReq->getQueryParams())->toBe(['a' => '1'])
+		->and($psrReq->getHeaderLine('X-Test'))->toBe('yes');
+
+	$roundReq = Psr7Bridge::fromPsrRequest($psrReq);
+	expect($roundReq->method())->toBe('POST')
+		->and($roundReq->query('a'))->toBe('1')
+		->and($roundReq->json())->toBe(['ok' => true]);
+
+	$psrResp = Psr7Bridge::toPsrResponse(Response::json(['pong' => true], 202, ['X-Cacti' => '1']));
+	expect($psrResp)->toBeInstanceOf(ResponseInterface::class)
+		->and($psrResp->getStatusCode())->toBe(202);
+
+	$router = new Router();
+	$router->use(new class implements MiddlewareInterface {
+		public function process(ServerRequestInterface $request, RequestHandlerInterface $handler) : ResponseInterface {
+			$response = $handler->handle($request->withHeader('X-Psr15', 'injected'));
+
+			return $response->withHeader('X-Middleware', 'psr15');
+		}
+	});
+
+	$router->get('/check', fn (Request $req) : Response => Response::json(['hdr' => $req->header('x-psr15')]));
+
+	$res = $router->dispatch(Request::create('GET', '/check'));
+	expect($res->status())->toBe(200)
+		->and($res->header('X-Middleware'))->toBe('psr15')
+		->and($res->body())->toBe('{"hdr":"injected"}');
 });

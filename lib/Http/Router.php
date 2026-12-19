@@ -21,7 +21,9 @@ declare(strict_types = 1);
 
 namespace Cacti\Http;
 
+use Cacti\Http\Psr\Psr15MiddlewareAdapter;
 use Closure;
+use Psr\Http\Server\MiddlewareInterface;
 use Throwable;
 
 /**
@@ -74,8 +76,10 @@ final class Router {
 		return $this;
 	}
 
-	public function use(callable $middleware) : self {
-		$this->middleware[] = Closure::fromCallable($middleware);
+	public function use(callable|MiddlewareInterface $middleware) : self {
+		$this->middleware[] = $middleware instanceof MiddlewareInterface
+			? Psr15MiddlewareAdapter::wrap($middleware)
+			: Closure::fromCallable($middleware);
 
 		return $this;
 	}
