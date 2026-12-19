@@ -20965,6 +20965,12 @@ msgstr "Azikho Izaziso ze-SNMP"
 msgid "Always Notify"
 msgstr "Ivaliwe Njalo"
 
+#: data_sources.php
+#, fuzzy
+#| msgid "Access Denied! User account locked."
+msgid "Access Denied to Data Source."
+msgstr "Ukufinyelela Kwenqatshelwe! I-akhawunti yomsebenzisi ikhiyiwe."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Leli inani eliphakeme lezinsuku ngaphambi kokuba ama-akhawunti angasebenzi akhutshazwe. I-akhawunti yoMlawuli ayifakiwe kule nqubomgomo."
 
