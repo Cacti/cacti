@@ -20965,6 +20965,12 @@ msgstr "Ma jiraan Ogeysiisyo SNMP ah"
 msgid "Always Notify"
 msgstr "Had iyo jeer Dansan"
 
+#: data_sources.php
+#, fuzzy
+#| msgid "Access Denied! User account locked."
+msgid "Access Denied to Data Source."
+msgstr "Gelitaanka waa la diiday! Akoonka isticmaalaha waa la xiray."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Tani waa tirada ugu badan ee maalmaha ka hor inta aan la damin koontooyinka aan firfircoonayn. Koontada Admin waa laga reebay siyaasaddan."
 
