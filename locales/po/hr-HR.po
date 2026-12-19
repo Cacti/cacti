@@ -21046,6 +21046,12 @@ msgstr "Nema SNMP obavijesti"
 msgid "Always Notify"
 msgstr "Uvijek isključeno"
 
+#: data_sources.php
+#, fuzzy
+#| msgid "Access Denied! User account locked."
+msgid "Access Denied to Data Source."
+msgstr "Pristup odbijen! Korisnički račun je zaključan."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Ovo je najveći broj dana prije nego što se neaktivni računi onemoguće. Račun Admin izuzet je iz ovog pravila."
 
