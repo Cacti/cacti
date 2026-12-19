@@ -20968,6 +20968,12 @@ msgstr "Inga SNMP-aviseringar"
 msgid "Always Notify"
 msgstr "Alltid av"
 
+#: data_sources.php
+#, fuzzy
+#| msgid "Access Denied! User account locked."
+msgid "Access Denied to Data Source."
+msgstr "Åtkomst nekad! Användarkontot är låst."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Högsta antal dagar innan inaktiva konton inaktiveras. Administratörskontot undantas från denna regel."
 
