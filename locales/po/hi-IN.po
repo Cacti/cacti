@@ -21008,6 +21008,12 @@ msgstr "कोई SNMP सूचनाएं नहीं"
 msgid "Always Notify"
 msgstr "हमेशा बंद"
 
+#: data_sources.php
+#, fuzzy
+#| msgid "Access Denied! User account locked."
+msgid "Access Denied to Data Source."
+msgstr "एक्सेस अस्वीकृत! उपयोगकर्ता खाता लॉक है।"
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "निष्क्रिय खातों को निष्क्रिय करने से पहले यह अधिकतम दिनों की संख्या है। व्यवस्थापक खाते को इस नीति से बाहर रखा गया है।"
 
