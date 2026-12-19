@@ -20884,6 +20884,12 @@ msgstr "Kò Sí Àwọn Ìfitónilétí SNMP"
 msgid "Always Notify"
 msgstr "Pípà Nígbà Gbogbo"
 
+#: data_sources.php
+#, fuzzy
+#| msgid "Access Denied! User account locked."
+msgid "Access Denied to Data Source."
+msgstr "A kọ̀ Ìwọlé! Àkọọ́lẹ̀ olùlò ti wà ní títìpa."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Èyí ni iye ọjọ́ tí ó pọ̀ jùlọ kí a tó pa àwọn àkọọ́lẹ̀ tí kò ṣiṣẹ́. Àkọọ́lẹ̀ Olùṣàkóso kò sí nínú ìlànà yìí."
 
