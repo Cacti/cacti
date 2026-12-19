@@ -20965,6 +20965,12 @@ msgstr "Geen SNMP-kennisgewings nie"
 msgid "Always Notify"
 msgstr "Altyd af"
 
+#: data_sources.php
+#, fuzzy
+#| msgid "Access Denied! User account locked."
+msgid "Access Denied to Data Source."
+msgstr "Toegang Geweier! Gebruikersrekening gesluit."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Dit is die maksimum aantal dae voordat onaktiewe rekeninge gedeaktiveer word. Die Admin-rekening is van hierdie beleid uitgesluit."
 
