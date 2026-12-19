@@ -20774,3 +20774,7 @@ msgstr ""
 #: lib/functions.php
 msgid "Always Notify"
 msgstr ""
+
+#: data_sources.php
+msgid "Access Denied to Data Source."
+msgstr ""

@@ -21,3 +21,24 @@ test('dsstats_boost_bottom leaves the collection to the children it launched', f
 		->and($matches[0])->toContain("dsstats_launch_children('bmaster');")
 		->and($matches[0])->not->toContain('dsstats_get_and_store_ds_avgpeak_values(');
 });
+
+
+require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
+
+test('DSStats and RRDcheck log their child launches and kills under their own category', function () {
+	/* they were logged as BOOST, so a Log Viewer filtered on BOOST showed them and one on DSSTATS or RRDCHECK did not */
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/CollectorLogCategoryProbe.php');
+
+	expect($result)->toBe([
+		'dsstats' => [
+			['DSSTATS', 'NOTE: Launching DSStats Process Number N for Type bmaster'],
+			['DSSTATS', 'WARNING: Killing DSStats Bchild PID N due to signal or overrun.'],
+			['DSSTATS', 'kill'],
+		],
+		'rrdcheck' => [
+			['RRDCHECK', 'NOTE: Launching rrdcheck Process Number N for Type bmaster'],
+			['RRDCHECK', 'WARNING: Killing rrdcheck Bchild PID N due to signal or overrun.'],
+			['RRDCHECK', 'kill'],
+		],
+	]);
+});

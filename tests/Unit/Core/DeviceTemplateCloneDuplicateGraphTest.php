@@ -27,3 +27,32 @@ test('a failed data query graph template clone leaves its snmp_query_graph row a
 		->and($result['logged'])->toHaveCount(1)
 		->and($result['logged'][0])->toContain('Failing GT');
 });
+
+test('the clone returns the new device template instead of ending the process', function () use ($probe): void {
+	expect(cacti_test_isolated_probe($probe, ['gt'])['returned'])->toBe(99);
+});
+
+test('a cloned data query moves only its own graph templates and mappings to one data template clone', function () use ($probe): void {
+	$result   = cacti_test_isolated_probe($probe, ['dqdt']);
+	$by_table = static fn (string $prefix): array => array_values(array_map(
+		static fn (array $call): array => $call[1],
+		array_filter($result['executed'], static fn (array $call): bool => str_starts_with($call[0], $prefix))
+	));
+
+	expect($result['dt_duped'])->toBe([40])
+		// the items of the original graph templates keep their data template
+		->and($by_table('UPDATE graph_templates_item'))->toBe([[900, 400, 606], [901, 401, 606], [900, 400, 608], [901, 401, 608]])
+		// the copied mappings are repointed, not inserted a second time
+		->and($by_table('UPDATE snmp_query_graph_rrd SET'))->toBe([[41, 900, 206, 400], [41, 901, 206, 401], [41, 900, 208, 400], [41, 901, 208, 401]])
+		->and($by_table('INSERT INTO snmp_query_graph_rrd'))->toBe([])
+		->and($by_table('UPDATE snmp_query_graph_rrd_sv'))->toBe([[41, 206, 40], [41, 208, 40]]);
+});
+
+test('a data template that fails to clone is logged and leaves every mapping and item alone', function () use ($probe): void {
+	$result = cacti_test_isolated_probe($probe, ['dqdtfail']);
+	$writes = array_filter($result['executed'], static fn (array $call): bool => preg_match('/^UPDATE (graph_templates_item|snmp_query_graph_rrd)/', $call[0]) === 1);
+
+	expect($result['dt_duped'])->toBe([40])
+		->and($writes)->toBe([])
+		->and($result['logged'])->toContain("ERROR: Unable to clone Data Template '40'");
+});

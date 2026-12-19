@@ -89,6 +89,8 @@ switch (get_request_var('action')) {
 
 		break;
 	case 'item':
+		graph_management_require_allowed(get_filter_request_var('id'));
+
 		top_header();
 		item();
 		bottom_footer();
@@ -128,9 +130,13 @@ switch (get_request_var('action')) {
 		break;
 	case 'lock':
 	case 'unlock':
+		graph_management_require_allowed(get_filter_request_var('id'));
+
 		$_SESSION['sess_graph_lock_id'] = get_filter_request_var('id');
 		$_SESSION['sess_graph_locked']  = (get_request_var('action') == 'lock' ? true:false);
 	case 'graph_edit':
+		graph_management_require_allowed(get_filter_request_var('id'));
+
 		top_header();
 		graph_edit();
 		bottom_footer();
@@ -226,6 +232,8 @@ function form_save() {
 	} else {
 		get_filter_request_var('host_id');
 	}
+
+	graph_management_require_allowed(get_request_var('local_graph_id'), get_request_var('host_id'));
 
 	$gt_id_unparsed      = get_nfilter_request_var('graph_template_id');
 	$gt_id_prev_unparsed = get_nfilter_request_var('graph_template_id_prev');
@@ -842,10 +850,15 @@ function form_actions() {
 		if ($selected_items != false) {
 			$allowed_items = array();
 			foreach ($selected_items as $local_graph_id) {
-				if (is_graph_allowed((int) $local_graph_id)) {
+				if (is_graph_allowed((int) $local_graph_id, 0, false)) {
 					$allowed_items[] = (int) $local_graph_id;
 				}
 			}
+
+			if (cacti_sizeof($allowed_items) < cacti_sizeof($selected_items)) {
+				raise_message('permission_denied');
+			}
+
 			$selected_items = $allowed_items;
 		}
 
@@ -893,6 +906,8 @@ function form_actions() {
 				$failures = 0;
 				$success  = 0;
 				$host_id  = get_filter_request_var('host_id');
+
+				graph_management_require_allowed(0, $host_id);
 
 				for ($i=0;($i<cacti_count($selected_items));$i++) {
 					$local_graph_id = $selected_items[$i];
@@ -1158,6 +1173,7 @@ function form_actions() {
 	$i          = 0;
 	$graph_list = '';
 	$graph      = array();
+	$skipped    = false;
 
 	/* loop through each of the graphs selected on the previous page and get more info about them */
 	foreach ($_POST as $var => $val) {
@@ -1165,6 +1181,13 @@ function form_actions() {
 			/* ================= input validation ================= */
 			input_validate_input_number($matches[1]);
 			/* ==================================================== */
+
+			/* the action skips a graph the user may not manage, so do not offer it */
+			if (!is_graph_allowed((int) $matches[1], 0, false)) {
+				$skipped = true;
+
+				continue;
+			}
 
 			$graph_list .= '<li>' . html_escape(get_graph_title($matches[1])) . '</li>';
 			$graph_array[$i] = $matches[1];
@@ -1179,6 +1202,10 @@ function form_actions() {
 
 			$i++;
 		}
+	}
+
+	if ($skipped) {
+		raise_message('permission_denied');
 	}
 
 	top_header();

@@ -406,6 +406,12 @@ if ($mode === 'failure') {
 	load_actual_functions("$root/lib/html_utility.php", ['isset_request_var', 'isempty_request_var', 'set_request_var', 'get_request_var', 'get_nfilter_request_var', 'get_filter_request_var']);
 	load_actual_functions("$root/lib/functions.php", ['sanitize_unserialize_selected_items']);
 	load_actual_functions("$root/graphs.php", ['form_actions']);
+
+	/* the graph actions check permissions since #10065; the probe user may change every graph */
+	function is_graph_allowed($local_graph_id, $user_id = 0, $hide_disabled = true) {
+		return true;
+	}
+
 	$_REQUEST = $_POST = ['selected_items' => serialize([102, 101]), 'drp_action' => '9', 'title_format' => 'Action aggregate', 'graph_template_id' => 1, 'gprint_prefix' => '', 'aggregate_graph_type' => 0, 'aggregate_total' => 1, 'aggregate_total_type' => 2, 'aggregate_total_prefix' => '', 'aggregate_order_type' => 1, 'item_no' => 1, 'agg_color_1' => 0];
 	$before = snapshot_aggregate_tables();
 	$stage = $argv[2];

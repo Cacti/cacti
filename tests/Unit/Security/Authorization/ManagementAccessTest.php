@@ -1,0 +1,123 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/* The Graphs, Graph Items and Data Sources pages refuse the edit pages, saves, item changes and
+ * Change Device of a graph or data source the user may not manage, as their bulk actions do,
+ * and return to the full list with a message. The bulk action confirmations offer only the
+ * objects the action will change and say when they skipped some. */
+
+require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
+
+function management_access(string $scenario, array $request = []) : array {
+	$args = [$scenario];
+
+	foreach ($request as $name => $value) {
+		$args[] = $name . '=' . $value;
+	}
+
+	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/ManagementAccessProbe.php', $args);
+}
+
+function management_result(array $changes = []) : array {
+	return array_merge(['returned' => true, 'messages' => [], 'headers' => [], 'writes' => []], $changes);
+}
+
+function management_denied(string $page) : array {
+	return [
+		'returned' => false,
+		'messages' => [$page == 'graphs' ? 'permission_denied' : 'data_source_denied'],
+		'headers'  => ['Location: ' . $page . '.php'],
+		'writes'   => [],
+	];
+}
+
+test('the graph management check allows a permitted graph and device and denies the others', function () : void {
+	expect(management_access('graph_guard', ['local_graph_id' => 1]))->toBe(management_result())
+		->and(management_access('graph_guard', ['local_graph_id' => 1, 'host_id' => 10]))->toBe(management_result())
+		->and(management_access('graph_guard', ['local_graph_id' => 0, 'host_id' => 10]))->toBe(management_result())
+		->and(management_access('graph_guard', ['local_graph_id' => 2]))->toBe(management_denied('graphs'))
+		->and(management_access('graph_guard', ['local_graph_id' => 1, 'host_id' => 20]))->toBe(management_denied('graphs'))
+		->and(management_access('graph_guard', ['local_graph_id' => 0, 'host_id' => 20]))->toBe(management_denied('graphs'));
+});
+
+test('the data source check allows a permitted or deviceless data source and denies the others', function () : void {
+	expect(management_access('ds_guard', ['local_data_id' => 5]))->toBe(management_result())
+		->and(management_access('ds_guard', ['local_data_id' => 7]))->toBe(management_result())
+		->and(management_access('ds_guard', ['local_data_id' => 0, 'host_id' => 10]))->toBe(management_result())
+		->and(management_access('ds_guard', ['local_data_id' => 6]))->toBe(management_denied('data_sources'))
+		->and(management_access('ds_guard', ['local_data_id' => 5, 'host_id' => 20]))->toBe(management_denied('data_sources'));
+});
+
+test('graph and data source edit, save, item and change device requests stop at the check', function () : void {
+	foreach ([
+		['graphs_form_save', ['local_graph_id' => 2, 'host_id' => 20]],
+		['graphs_form_save', ['local_graph_id' => 1, 'host_id' => 20]],
+		['item_remove', ['id' => 9, 'local_graph_id' => 2]],
+		['item_movedown', ['id' => 9, 'local_graph_id' => 2]],
+		['item_moveup', ['id' => 9, 'local_graph_id' => 2]],
+		['items_form_save', ['save_component_item' => 1, 'local_graph_id' => 2]],
+		['graphs_case_item', ['id' => 2]],
+		['graphs_case_lock', ['id' => 2]],
+		['graphs_case_edit', ['id' => 2]],
+		['graphs_change_device', ['host_id' => 20]],
+		['items_case_item_edit', ['local_graph_id' => 2]],
+		['items_case_item_edit', ['session:sess_gitems_local_graph_id' => 2]],
+	] as [$scenario, $request]) {
+		expect(management_access($scenario, $request))->toBe(management_denied('graphs'), $scenario);
+	}
+
+	foreach ([
+		['ds_form_save', ['local_data_id' => 6, 'save_component_data_source' => 1]],
+		['ds_form_save', ['local_data_id' => 5, 'host_id' => 20, 'save_component_data_source' => 1]],
+		['ds_edit', ['id' => 6]],
+		['ds_case_data_edit', ['id' => 6]],
+		['ds_change_device', ['host_id' => 20]],
+	] as [$scenario, $request]) {
+		expect(management_access($scenario, $request))->toBe(management_denied('data_sources'), $scenario);
+	}
+
+	expect(management_access('graphs_form_save', ['local_graph_id' => 1, 'host_id' => 10]))->toBe(management_result())
+		->and(management_access('items_case_item_edit', ['session:sess_gitems_local_graph_id' => 1]))->toBe(management_result())
+		->and(management_access('items_case_item_edit', ['local_graph_id' => 1, 'session:sess_gitems_local_graph_id' => 2]))->toBe(management_result())
+		->and(management_access('items_form_save', ['save_component_item' => 1, 'local_graph_id' => 1]))->toBe(management_result())
+		->and(management_access('ds_edit', ['id' => 5]))->toBe(management_result())
+		->and(management_access('ds_edit', ['id' => 7]))->toBe(management_result())
+		->and(management_access('item_remove', ['id' => 9, 'local_graph_id' => 1]))->toBe(management_result(['writes' => ['DELETE FROM graph_templates_item WHERE id = ?']]));
+});
+
+test('a bulk graph or data source action says so when it skips an item the user may not manage', function () : void {
+	expect(management_access('graphs_bulk_filter', ['selected_items' => '1,2']))->toBe(management_result(['messages' => ['permission_denied'], 'selected' => [1]]))
+		->and(management_access('graphs_bulk_filter', ['selected_items' => '1']))->toBe(management_result(['selected' => [1]]))
+		->and(management_access('ds_bulk_filter', ['selected_items' => '5,6,7']))->toBe(management_result(['messages' => ['permission_denied'], 'selected' => [5, 7]]))
+		->and(management_access('ds_bulk_filter', ['selected_items' => '5,7']))->toBe(management_result(['selected' => [5, 7]]));
+});
+
+test('the bulk action confirmations list only the graphs and data sources the action will change', function () : void {
+	$graphs  = management_access('graph_confirm', ['chk_1' => 'on', 'chk_2' => 'on', 'drp_action' => '1']);
+	$sources = management_access('ds_confirm', ['chk_5' => 'on', 'chk_6' => 'on', 'chk_7' => 'on']);
+	$forged  = management_access('graph_confirm', ['chk_2' => 'on']);
+	$own     = management_access('ds_confirm', ['chk_5' => 'on']);
+
+	expect($graphs['list'])->toBe('<li>Graph 1</li>')
+		->and($graphs['array'])->toBe(['1'])
+		->and($graphs['messages'])->toBe(['permission_denied'])
+		->and($sources['list'])->toBe('<li>Data Source 5</li><li>Data Source 7</li>')
+		->and($sources['array'])->toBe(['5', '7'])
+		->and($sources['messages'])->toBe(['permission_denied'])
+		->and($forged['list'])->toBe('')
+		->and($forged['array'])->toBe([])
+		->and($forged['messages'])->toBe(['permission_denied'])
+		->and($own['list'])->toBe('<li>Data Source 5</li>')
+		->and($own['messages'])->toBe([]);
+});

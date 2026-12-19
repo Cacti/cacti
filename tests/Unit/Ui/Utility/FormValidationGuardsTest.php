@@ -228,6 +228,8 @@ test('a report with an unusable address, time or count is refused', function (st
 	array('garbage_time', 'mailtime'),
 	array('blank_time', 'mailtime'),
 	array('count_zero', 'count'),
+	array('intrvl_zero', 'intrvl'),
+	array('intrvl_other', 'intrvl'),
 ));
 
 test('a report with mailable addresses saves', function () {
@@ -377,3 +379,21 @@ test('the TCP Ping Closed method shows the ping port on the device and network f
 
 	expect($output)->toBe('true');
 })->with(array('host.php', 'automation_networks.php'))->skip(form_validation_node() === '', 'node is not installed');
+
+test('the graph item editor draws an item id that does not exist or belongs to another graph as a new item without a warning', function () {
+	$res = form_validation_probe('graph_item_edit');
+
+	expect($res['warnings'])->toBe([])
+		->and($res['out']['existing'])->toContain('WHERE (h.id=3) OR (dtr.id=21)')
+		->and($res['out']['missing'])->toContain('WHERE h.id=3 ORDER BY name')
+		->and($res['out']['other_graph'])->toContain('WHERE h.id=3 ORDER BY name');
+});
+
+test('New Graphs draws no fields for a posted graph template or data query graph that does not exist', function () {
+	$out = form_validation_probe('new_graphs_custom')['out'];
+
+	expect($out['template'])->toBe(['drawn' => ['graph 40', 'items 40'], 'warnings' => 0])
+		->and($out['query_graph'])->toBe(['drawn' => ['graph 40', 'items 40'], 'warnings' => 0])
+		->and($out['missing_template'])->toBe(['drawn' => [], 'warnings' => 0])
+		->and($out['missing_graph'])->toBe(['drawn' => [], 'warnings' => 0]);
+});

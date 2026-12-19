@@ -137,6 +137,7 @@
             <file>Unit/Security/Auth/UserGroupCopyTest.php</file>
             <file>Unit/Security/Auth/ProfileAccountFieldsTest.php</file>
             <file>Unit/Security/Authorization/PermissionDisclosureTest.php</file>
+            <file>Unit/Security/Authorization/ManagementAccessTest.php</file>
             <file>Unit/Security/Authorization/ReportItemPermissionsTest.php</file>
             <file>Unit/Ui/Utility/UserProfileSettingsTest.php</file>
             <file>Unit/Ui/Graph/GraphViewPreferencesTest.php</file>
@@ -174,9 +175,15 @@
             <file>Unit/DataCollection/Poller/ProcessRegistryCallSitesTest.php</file>
             <file>Unit/Ui/Tree/TreeActionsOwnershipTest.php</file>
             <file>Unit/Ui/Graph/GraphPropertiesPageTest.php</file>
+            <file>Unit/Ui/Graph/GraphItemEditFieldsTest.php</file>
             <file>Unit/Core/PollerMaintenanceTasksTest.php</file>
             <file>Unit/Core/TemplateReviewHardeningTest.php</file>
             <file>Unit/Scripts/ScriptServerCliGuardTest.php</file>
+            <file>Unit/Security/Hardening/Release12xOverlapHardeningTest.php</file>
+            <file>Unit/Core/PingZonedAddressTest.php</file>
+            <file>Unit/DataCollection/DataInput/SsPingTest.php</file>
+            <file>Unit/Core/DeviceTemplateCloneDuplicateGraphTest.php</file>
+            <file>Unit/DataCollection/Poller/DsstatsBoostBottomTest.php</file>
         </testsuite>
     </testsuites>
 </phpunit>

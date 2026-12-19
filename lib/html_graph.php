@@ -722,6 +722,11 @@ function html_graph_custom_data($host_id, $host_template_id, $snmp_query_id, $fo
 		}
 	}
 
+	/* a posted graph template or data query graph that does not exist has no fields to draw */
+	if (empty($graph_template_id) || !db_fetch_cell_prepared('SELECT COUNT(*) FROM graph_templates WHERE id = ?', array($graph_template_id))) {
+		return $num_output_fields;
+	}
+
 	if ($display) {
 		form_start('graphs_new.php', 'new_graphs');
 

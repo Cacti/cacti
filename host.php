@@ -273,6 +273,14 @@ function get_site_locations() {
 		ORDER BY location",
 		$args);
 
+	/* like the Location filters, offer only the locations of devices the user may view */
+	if (read_config_option('auth_method') != 0 && !get_simple_device_perms($_SESSION['sess_user_id'] ?? 0)) {
+		$allowed   = array_flip(get_allowed_locations());
+		$locations = array_filter(is_array($locations) ? $locations : array(), function ($l) use ($allowed) {
+			return isset($allowed[$l['location']]);
+		});
+	}
+
 	if (cacti_sizeof($locations)) {
 		foreach($locations as $l) {
 			/* label must be html_escape()'d to match the select2-callback client
@@ -1635,10 +1643,9 @@ function host_validate_vars() {
 			'default' => ''
 			),
 		'location' => array(
-			'filter' => FILTER_CALLBACK,
+			'filter' => FILTER_DEFAULT,
 			'pageset' => true,
-			'default' => '-1',
-			'options' => array('options' => 'sanitize_search_string')
+			'default' => '-1'
 			),
 		'sort_column' => array(
 			'filter' => FILTER_CALLBACK,

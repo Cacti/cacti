@@ -137,6 +137,13 @@ function raise_message($id, $message = '', $level = MESSAGE_LEVEL_NONE) {
 	probe_call('raise_message:' . $id);
 }
 
+/* the graph and data source saves check permissions since #10065; the probe user may change every one */
+function graph_management_require_allowed($local_graph_id, $host_id = 0) {
+}
+
+function data_source_require_authorized($local_data_id, $host_id = 0) {
+}
+
 function raise_message_html($id, $message = '', $level = MESSAGE_LEVEL_NONE) {
 	raise_message($id, $message, $level);
 }

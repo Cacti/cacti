@@ -173,6 +173,16 @@ function db_fetch_assoc_prepared($sql, $params = array()) {
 	return $GLOBALS['probe']['scenario']['assoc'] ?? array();
 }
 
+function get_simple_device_perms($user_id) {
+	probe_record('calls', array('get_simple_device_perms', $user_id));
+
+	return $GLOBALS['probe']['scenario']['simple_perms'] ?? true;
+}
+
+function get_allowed_locations($sql_where = '', $user_id = 0) {
+	return $GLOBALS['probe']['scenario']['allowed_locations'] ?? array();
+}
+
 function api_plugin_hook_function($name, $data = null) {
 	return $data;
 }
@@ -408,6 +418,16 @@ switch ($scenario['case']) {
 			'cdef_item_types' => array(1 => 'Function', 2 => 'Operator', 4 => 'Special Data Source', 5 => 'Another CDEF', 6 => 'Custom String'),
 		));
 		$result = $vars['current_type'];
+
+		break;
+	case 'realtime_presets':
+		/* the Presets choice of the realtime graph, with the graph_start the session kept */
+		probe_block('graph_realtime.php', '/^(\t\t\t\t\tforeach \(\$realtime_window as \$interval => \$text\) \{\n.*?\n\t\t\t\t\t\}\n)/ms', array('realtime_window' => array(60 => '1 Minute', 300 => '5 Minutes')));
+
+		break;
+	case 'session_refresh':
+		$vars   = probe_block('include/global_session.php', '/^(\/\* an empty refresh a request left in the session.*?\n\}\n)/ms', array('myrefresh' => array('seconds' => $scenario['seconds'])));
+		$result = $vars['myrefresh']['seconds'];
 
 		break;
 	default:
