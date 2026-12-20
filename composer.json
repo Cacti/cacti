@@ -139,7 +139,8 @@
             "Cacti\\Auth\\": "lib/Auth/",
             "Cacti\\HtmlSanitizer\\": "lib/HtmlSanitizer/",
             "Cacti\\RateLimiter\\": "lib/RateLimiter/",
-            "Cacti\\Clock\\": "lib/Clock/"
+            "Cacti\\Clock\\": "lib/Clock/",
+            "Cacti\\Psr\\": "lib/Psr/"
         },
         "files": [
             "lib/Clock/functions.php"

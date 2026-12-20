@@ -38,15 +38,6 @@ use Psr\Http\Message\StreamInterface;
 use Psr\Http\Message\UploadedFileInterface;
 use Psr\Http\Message\UriInterface;
 
-require_once dirname(__DIR__, 3) . '/lib/Psr/ListenerProvider.php';
-require_once dirname(__DIR__, 3) . '/lib/Psr/EventDispatcher.php';
-require_once dirname(__DIR__, 3) . '/lib/Psr/CacheInvalidArgumentException.php';
-require_once dirname(__DIR__, 3) . '/lib/Psr/FileCache.php';
-require_once dirname(__DIR__, 3) . '/lib/Psr/HttpFactory.php';
-require_once dirname(__DIR__, 3) . '/lib/Psr/HttpRequestException.php';
-require_once dirname(__DIR__, 3) . '/lib/Psr/HttpNetworkException.php';
-require_once dirname(__DIR__, 3) . '/lib/Psr/HttpClient.php';
-
 test('PSR-14 EventDispatcher and ListenerProvider respect priority and stoppable events', function () : void {
 	$event = new class implements StoppableEventInterface {
 		/** @var list<string> */
@@ -99,6 +90,11 @@ test('PSR-16 FileCache handles CRUD, TTL expiration, batch ops, and invalid keys
 			->and($cache->deleteMultiple(['k1', 'k2']))->toBeTrue()
 			->and($cache->has('k1'))->toBeFalse()
 			->and($cache->clear())->toBeTrue();
+
+		expect($cache->set('metric', ['value' => 2.0]))->toBeTrue()
+			->and($cache->get('metric'))->toBe(['value' => 2.0])
+			->and($cache->set('metric', ['value' => (object) ['count' => 1]]))->toBeFalse()
+			->and($cache->get('metric', 'miss'))->toBe('miss');
 
 		expect(fn () => $cache->get('bad/key'))->toThrow(CacheInvalidArgumentException::class);
 	} finally {

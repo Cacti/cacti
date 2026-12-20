@@ -22,11 +22,6 @@ declare(strict_types = 1);
 use Cacti\Psr\HttpClient;
 use Cacti\Psr\HttpFactory;
 
-require_once dirname(__DIR__, 2) . '/lib/Psr/HttpFactory.php';
-require_once dirname(__DIR__, 2) . '/lib/Psr/HttpRequestException.php';
-require_once dirname(__DIR__, 2) . '/lib/Psr/HttpNetworkException.php';
-require_once dirname(__DIR__, 2) . '/lib/Psr/HttpClient.php';
-
 test('PSR-18 HttpClient sends live HTTP requests through cURL transport', function () : void {
 	if (!function_exists('curl_init')) {
 		$this->markTestSkipped('ext-curl is not installed in this runtime.');

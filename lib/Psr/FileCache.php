@@ -91,7 +91,14 @@ final class FileCache implements CacheInterface {
 			$encoded = json_encode([
 				'expires_at' => $expiresAt,
 				'value'      => $value,
-			], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+			], JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR);
+
+			// JSON objects decode as arrays. Never serve a value with a different type.
+			if (json_decode($encoded, true, 512, JSON_THROW_ON_ERROR)['value'] !== $value) {
+				$this->delete($key);
+
+				return false;
+			}
 		} catch (JsonException $e) {
 			throw new CacheInvalidArgumentException('Cache value must be JSON-serializable: ' . $e->getMessage(), 0, $e);
 		}
