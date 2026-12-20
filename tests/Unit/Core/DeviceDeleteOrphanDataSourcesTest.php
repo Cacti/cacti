@@ -54,11 +54,6 @@ function db_fetch_assoc_prepared($sql, $params = []) {
 	return db_fetch_assoc($sql);
 }
 
-function db_fetch_cell($sql) {
-	// no graph survives the graph delete
-	return 0;
-}
-
 function db_in_params($values, $numeric = true) {
 	$values = array_values(array_unique(array_map('intval', $values)));
 
@@ -66,14 +61,14 @@ function db_in_params($values, $numeric = true) {
 }
 
 function db_fetch_cell_prepared($sql, $params = []) {
-	if (str_contains($sql, 'FROM graph_local')) {
-		// no graph survives the graph delete
-		return 0;
-	}
-
 	// rows of the removed data sources that survived api_data_source_remove_multi()
 	if (str_contains($sql, 'FROM data_local WHERE id IN')) {
 		return $GLOBALS['device_delete_ds_remaining'];
+	}
+
+	// graphs that survived api_delete_graphs()
+	if (str_contains($sql, 'FROM graph_local')) {
+		return $GLOBALS['device_delete_graphs_remaining'];
 	}
 
 	return 1;
@@ -138,15 +133,16 @@ require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 \cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/api_device.php', 'api_device_remove_multi', __NAMESPACE__);
 
 beforeEach(function () {
-	$GLOBALS['device_delete_graphs_deleted'] = false;
-	$GLOBALS['device_delete_graphs']         = [];
-	$GLOBALS['device_delete_removed']        = [];
-	$GLOBALS['device_delete_disabled']       = [];
-	$GLOBALS['device_delete_messages']       = [];
-	$GLOBALS['device_delete_in_use']         = [300];
-	$GLOBALS['device_delete_ds_remaining']   = 0;
-	$GLOBALS['device_delete_committed']      = false;
-	$GLOBALS['device_delete_rolled_back']    = false;
+	$GLOBALS['device_delete_graphs_deleted']   = false;
+	$GLOBALS['device_delete_graphs']           = [];
+	$GLOBALS['device_delete_removed']          = [];
+	$GLOBALS['device_delete_disabled']         = [];
+	$GLOBALS['device_delete_messages']         = [];
+	$GLOBALS['device_delete_in_use']           = [300];
+	$GLOBALS['device_delete_ds_remaining']     = 0;
+	$GLOBALS['device_delete_graphs_remaining'] = 0;
+	$GLOBALS['device_delete_committed']        = false;
+	$GLOBALS['device_delete_rolled_back']      = false;
 });
 
 test('api_device_remove_multi removes the data sources left without a graph', function () {
