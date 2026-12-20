@@ -198,7 +198,7 @@ function getFieldData(fields, fieldData) {
 			if (field.name) {
 				fieldData[field.name] = $("#" + fieldId).is(':checked');
 			} else {
-				prefix="chk_";
+				let prefix = 'chk_';
 				if (field.prefix) {
 					prefix = field.prefix;
 				}
@@ -213,7 +213,7 @@ function getFieldData(fields, fieldData) {
 					fieldData[element.id] = element.value;
 				});
 			} else {
-				element = $(`#${fieldId}`);
+				const element = $(`#${fieldId}`);
 				if (element !== null && element.length > 0) {
 					if (field.type == 'textbox') {
 						fieldData[field.name] = element[0].value;
@@ -236,7 +236,7 @@ function toggleHeader(key, initial) {
 	}
 
 	if (key != null) {
-		header = $(key);
+		const header = $(key);
 		if (header !== null && header.length > 0) {
 			const firstSibling = header.next();
 
@@ -259,7 +259,7 @@ function toggleSection(key, initial) {
 	}
 
 	if (key != null) {
-		header = $(key);
+		const header = $(key);
 		if (header !== null && header.length > 0) {
 
 			if (initial === null) {
@@ -279,7 +279,7 @@ function toggleSection(key, initial) {
 }
 
 function disableButton(buttonName) {
-	button = $(`#button${buttonName}`);
+	const button = $(`#button${buttonName}`);
 	if (button !== null) {
 		button.button();
 		button.button('disable');
@@ -287,7 +287,7 @@ function disableButton(buttonName) {
 }
 
 function enableButton(buttonName) {
-	button = $(`#button${buttonName}`);
+	const button = $(`#button${buttonName}`);
 	if (button !== null) {
 		button.button();
 		button.button('enable');
@@ -553,11 +553,12 @@ function progress(timeleft, timetotal, $element, fnComplete, fnStatus) {
 }
 
 function prepareInstallData(installStep, stepOnly) {
-	installData = $('#installData').data('installData');
+	let installData = $('#installData').data('installData');
 	if (typeof installData === 'undefined' || installData === null) {
 		installData = getDefaultInstallData();
 	}
 
+	let newData;
 	// No installation step if we have never started.
 	if (installStep === undefined && installData.Step == STEP_NONE) {
 		newData = [];
@@ -573,7 +574,7 @@ function prepareInstallData(installStep, stepOnly) {
 		}
 
 		if (installStep !== undefined) {
-			step = installData.Step;
+			const step = installData.Step;
 			if (step == STEP_WELCOME) prepareStepWelcome(newData);
 
 			// Assume we want all data if stepOnly not set
@@ -638,7 +639,7 @@ function refreshCsrfMagicToken(data) {
 		data !== null &&
 		typeof data.csrfMagicToken == 'string' &&
 		data.csrfMagicToken != '') {
-		csrfMagicToken = data.csrfMagicToken;
+		window.csrfMagicToken = data.csrfMagicToken;
 		delete data.csrfMagicToken;
 
 		return true;
@@ -676,9 +677,9 @@ function performStep(installStep, suppressRefresh, forceReload, csrfRetry) {
 		$('#installLoader').show();
 	}
 
-	installData = prepareInstallData(installStep);
+	const installData = prepareInstallData(installStep);
 	const installJson = JSON.parse(`{"data":${installData}, "__csrf_magic":"${csrfMagicToken}"}`);
-	url = 'step_json.php'; //?data=' + installData;
+	const url = 'step_json.php'; //?data=' + installData;
 
 	$.post(url, installJson)
 		.done(function(data) {
@@ -866,7 +867,7 @@ $.urlParam = function(name){
     }
 }
 
-install_step = 0;
+let install_step = 0;
 
 $(function() {
 	disableButton('Previous');
@@ -877,15 +878,15 @@ $(function() {
 	   installer state held by the server instead of replaying URL data. */
 	$('#installData').data('installData', null);
 
-	installDebug = $.urlParam('debug');
+	const installDebug = $.urlParam('debug');
 	if (installDebug != null && installDebug != 0) {
 		$('#installData').data('debug', true);
 	}
 
 	$('.installButton').on('click', function(e) {
-		button = $(e.currentTarget);
+		const button = $(e.currentTarget);
 		if (button !== null) {
-			buttonData = button.data('buttonData');
+			const buttonData = button.data('buttonData');
 			if (buttonData != null) {
 				if (buttonData.Step == STEP_GO_SITE) {
 					window.location.assign('../');
