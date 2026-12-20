@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"regexp"
 	"strings"
 	"syscall"
 	"time"
@@ -31,16 +32,20 @@ type Sample struct {
 	Output      string `json:"output"`
 }
 
-// BuildSubscribeRequest builds a gNMI STREAM SubscribeRequest for the given XPath/OpenConfig paths.
+// BuildSubscribeRequest returns nil for intervals shorter than one second.
+// poller_output stores only one value per series per second.
 func BuildSubscribeRequest(paths []string, sampleInterval time.Duration) *gnmipb.SubscribeRequest {
+	if sampleInterval < time.Second {
+		return nil
+	}
 	subs := make([]*gnmipb.Subscription, 0, len(paths))
 	for _, raw := range paths {
-		trimmed := strings.TrimSpace(raw)
-		if trimmed == "" {
+		path := parsePath(strings.TrimSpace(raw))
+		if path == nil {
 			continue
 		}
 		subs = append(subs, &gnmipb.Subscription{
-			Path:           parsePath(trimmed),
+			Path:           path,
 			Mode:           gnmipb.SubscriptionMode_SAMPLE,
 			SampleInterval: uint64(sampleInterval.Nanoseconds()),
 		})
@@ -55,26 +60,45 @@ func BuildSubscribeRequest(paths []string, sampleInterval time.Duration) *gnmipb
 	}
 }
 
+// Each element can select one exact list key. A slash in the key value
+// belongs to the interface name, not to the next path element.
+var pathElement = regexp.MustCompile(`^/([a-zA-Z0-9_.:-]+)(?:\[([a-zA-Z0-9_.:-]+)=([^\[\],*\\]+)\])?`)
+
 func parsePath(raw string) *gnmipb.Path {
-	parts := strings.Split(strings.TrimPrefix(raw, "/"), "/")
-	elems := make([]*gnmipb.PathElem, 0, len(parts))
-	for _, p := range parts {
-		if p != "" {
-			elems = append(elems, &gnmipb.PathElem{Name: p})
+	raw = "/" + strings.TrimPrefix(raw, "/")
+	path := &gnmipb.Path{}
+	for raw != "" {
+		match := pathElement.FindStringSubmatch(raw)
+		if match == nil {
+			return nil
 		}
+		elem := &gnmipb.PathElem{Name: match[1]}
+		if match[2] != "" {
+			elem.Key = map[string]string{match[2]: match[3]}
+		}
+		path.Elem = append(path.Elem, elem)
+		raw = raw[len(match[0]):]
 	}
-	return &gnmipb.Path{Elem: elems}
+	return path
 }
 
-func formatPath(p *gnmipb.Path) string {
-	if p == nil {
-		return ""
+func formatPath(paths ...*gnmipb.Path) string {
+	var result strings.Builder
+	for _, path := range paths {
+		for _, elem := range path.GetElem() {
+			if elem.GetName() == "" || strings.ContainsAny(elem.GetName(), "/[]") || len(elem.GetKey()) > 1 {
+				return ""
+			}
+			result.WriteString("/" + elem.GetName())
+			for key, value := range elem.GetKey() {
+				if strings.ContainsAny(key, "=[]") || strings.ContainsAny(value, "[]") {
+					return ""
+				}
+				result.WriteString("[" + key + "=" + value + "]")
+			}
+		}
 	}
-	parts := make([]string, 0, len(p.GetElem()))
-	for _, e := range p.GetElem() {
-		parts = append(parts, e.GetName())
-	}
-	return "/" + strings.Join(parts, "/")
+	return result.String()
 }
 
 // NormalizeNotification converts a gNMI Notification into Cacti poller_output samples.
@@ -83,11 +107,10 @@ func NormalizeNotification(n *gnmipb.Notification, pathToLocalData map[string]in
 		return nil
 	}
 	ts := time.Unix(0, n.GetTimestamp()).UTC().Format("2006-01-02 15:04:05")
-	prefix := formatPath(n.GetPrefix())
 	var out []Sample
 
 	for _, upd := range n.GetUpdate() {
-		fullPath := strings.TrimSuffix(prefix, "/") + formatPath(upd.GetPath())
+		fullPath := formatPath(n.GetPrefix(), upd.GetPath())
 		localID, ok := pathToLocalData[fullPath]
 		if !ok || localID <= 0 {
 			continue
@@ -160,15 +183,27 @@ func main() {
 	target := flag.String("target", "", "gNMI target host:port")
 	endpoint := flag.String("ingest-url", "", "Cacti telemetry ingest HTTP URL")
 	secret := flag.String("secret", "", "Optional HMAC-SHA256 shared secret")
-	pathsCSV := flag.String("paths", "", "Comma-separated gNMI subscription paths")
-	interval := flag.Duration("interval", 60*time.Second, "gNMI sample interval")
+	path := flag.String("paths", "", "One gNMI path, e.g. /interfaces/interface[name=eth0]/state/counters/in-octets")
+	interval := flag.Duration("interval", 60*time.Second, "gNMI sample interval (minimum 1s)")
 	localDataID := flag.Int("local-data-id", 0, "Cacti local_data_id for single-path streaming")
 	rrdName := flag.String("rrd-name", "value", "Cacti RRD data source name")
 	flag.Parse()
 
-	if *target == "" || *endpoint == "" || *pathsCSV == "" || *localDataID <= 0 {
+	if *target == "" || *endpoint == "" || *path == "" || *localDataID <= 0 {
 		log.Fatal("target, ingest-url, paths, and positive local-data-id are required")
 	}
+
+	// poller_output identifies a series by local_data_id and rrd_name.
+	// This invocation has one pair, so it must subscribe to one exact path.
+	request := BuildSubscribeRequest([]string{*path}, *interval)
+	if request == nil {
+		log.Fatal("interval must be at least 1s")
+	}
+	subs := request.GetSubscribe().GetSubscription()
+	if len(subs) != 1 {
+		log.Fatal("paths must specify one exact gNMI path with at most one key per element")
+	}
+	pathMap := map[string]int{formatPath(subs[0].GetPath()): *localDataID}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -185,16 +220,8 @@ func main() {
 		log.Fatalf("subscribe failed: %v", err)
 	}
 
-	paths := strings.Split(*pathsCSV, ",")
-	if err := stream.Send(BuildSubscribeRequest(paths, *interval)); err != nil {
+	if err := stream.Send(request); err != nil {
 		log.Fatalf("send subscribe request failed: %v", err)
-	}
-
-	pathMap := make(map[string]int, len(paths))
-	for _, p := range paths {
-		if trimmed := strings.TrimSpace(p); trimmed != "" {
-			pathMap[trimmed] = *localDataID
-		}
 	}
 
 	httpClient := &http.Client{Timeout: 10 * time.Second}
