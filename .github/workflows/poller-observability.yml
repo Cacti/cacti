@@ -7,7 +7,7 @@
 # | of the License, or (at your option) any later version.                  |
 # +-------------------------------------------------------------------------+
 
-name: Poller Observability & Adaptive SNMP
+name: Poller Observability
 
 on:
   push:
@@ -18,10 +18,9 @@ on:
       - 'composer.json'
       - 'composer.lock'
       - 'lib/poller_metrics.php'
-      - 'lib/snmp_adaptive.php'
       - 'cli/poller_metrics.php'
       - 'tests/phpunit-poller-observability.xml'
-      - 'tests/Unit/Core/PollerObservabilityAdaptiveSnmpTest.php'
+      - 'tests/Unit/Core/PollerObservabilityTest.php'
       - 'tests/bootstrap-unit.php'
   pull_request:
     branches: [develop]
@@ -31,10 +30,9 @@ on:
       - 'composer.json'
       - 'composer.lock'
       - 'lib/poller_metrics.php'
-      - 'lib/snmp_adaptive.php'
       - 'cli/poller_metrics.php'
       - 'tests/phpunit-poller-observability.xml'
-      - 'tests/Unit/Core/PollerObservabilityAdaptiveSnmpTest.php'
+      - 'tests/Unit/Core/PollerObservabilityTest.php'
       - 'tests/bootstrap-unit.php'
   workflow_dispatch:
 
@@ -50,7 +48,7 @@ env:
 
 jobs:
   test:
-    name: Poller observability & adaptive SNMP (PHP ${{ matrix.php }})
+    name: Poller Observability (PHP ${{ matrix.php }})
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
