@@ -121,6 +121,14 @@ function native(): void {
 		$ldap           = $factory();
 		$ldap->username = 'ldapuser*)(uid=*)';
 		\library_expect($ldap->Search()['error_num'], \LdapError::SearchFoundNoUserDN, 'Filter metacharacters cannot broaden the account search');
+		// A search base the directory does not hold makes the search itself fail,
+		// which is a directory error rather than an unknown user (#7458).
+		$ldap              = $factory();
+		$ldap->search_base = 'ou=missing,' . $base;
+		\library_expect($ldap->Search()['error_num'], \LdapError::SearchFailed, 'A search under a missing base fails as a directory error');
+		$ldap           = $factory();
+		$ldap->username = 'nobody';
+		\library_expect($ldap->Search()['error_num'], \LdapError::SearchFoundNoUserDN, 'A search that finds nobody stays an unknown user');
 	} finally {
 		if ($owned) {
 			\library_expect(ldap_delete($connection, $groupDn), true, 'LDAP fixture removes only its group');

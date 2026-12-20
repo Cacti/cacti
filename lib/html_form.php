@@ -551,11 +551,7 @@ function draw_edit_control(string $field_name, array &$field_array) : void {
 				}
 			}
 
-			if (isset($field_array['type']) && $field_array['type'] == 'flex') {
-				print '</div>' . PHP_EOL;
-			} else {
-				print '</div>' . PHP_EOL;
-			}
+			print '</div>' . PHP_EOL;
 
 			break;
 		case 'radio':

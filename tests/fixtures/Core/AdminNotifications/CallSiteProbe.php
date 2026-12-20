@@ -161,7 +161,7 @@ $sites = [
 	'poller_maintenance.php' => [['poller_'], 4],
 	'lib/api_poller.php'     => [['poller_interval_mismatch'], 1],
 	'lib/functions.php'      => [['plugin_disabled'], 2],
-	'lib/auth.php'           => [['ldap_search_account'], 1],
+	'lib/auth.php'           => [['ldap_search_account', 'ldap_directory_error'], 2],
 ];
 
 foreach ($sites as $file => [$prefixes, $expected]) {
