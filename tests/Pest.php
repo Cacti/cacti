@@ -14,4 +14,4 @@
 
 require_once __DIR__ . '/Helpers/CactiTestCase.php';
 
-uses(Cacti\Tests\Helpers\CactiTestCase::class)->in('Unit', 'integration');
+uses(Cacti\Tests\Helpers\CactiTestCase::class)->in('Unit', 'integration', 'Fuzz');
