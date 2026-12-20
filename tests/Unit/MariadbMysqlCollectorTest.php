@@ -135,8 +135,24 @@ it('handles unknown section and null replication lag safely', function () {
 
 	$rep = ss_mariadb_mysql_format([], [], ['Slave_IO_Running' => 'No', 'Seconds_Behind_Master' => 'NULL'], [], 'replication');
 	expect($rep)->toContain('replica_io_running:0')
-		->and($rep)->toContain('replica_sql_running:0')
-		->and($rep)->toContain('seconds_behind:0');
+		->and($rep)->toContain('replica_sql_running:U')
+		->and($rep)->toContain('seconds_behind:U');
+});
+
+it('keeps unknown status and unavailable replica lag separate from measured zero', function () {
+	$missing = ss_mariadb_mysql_format(['Binlog_cache_use' => '0'], [], [], [], 'replication');
+	expect($missing)->toContain('seconds_behind:U', 'replica_io_running:U', 'replica_sql_running:U', 'relay_log_space:U')
+		->and($missing)->toContain('binlog_cache_use:0', 'binlog_cache_disk:U');
+
+	foreach (['Seconds_Behind_Source', 'Seconds_Behind_Master'] as $key) {
+		foreach ([null, '', 'NULL', 'invalid'] as $value) {
+			expect(ss_mariadb_mysql_format([], [], [$key => $value], [], 'replication'))->toContain('seconds_behind:U');
+		}
+
+		expect(ss_mariadb_mysql_format([], [], [$key => '0'], [], 'replication'))->toContain('seconds_behind:0');
+	}
+
+	expect(ss_mariadb_mysql_format([], [], [], [], 'innodb_io'))->toContain('checkpoint_age:U', 'checkpoint_max_age:U');
 });
 
 it('fetches kv, replica, and innodb metrics from PDO and handles connection failures', function () {

@@ -256,11 +256,11 @@ function ss_mariadb_mysql_fetch_innodb_metrics(PDO $pdo): array {
 /**
  * Format collected MariaDB/MySQL status, variables, replica, and InnoDB metrics into Cacti output.
  *
- * @param array<string, string>    $status  SHOW GLOBAL STATUS map.
- * @param array<string, string>    $vars    SHOW GLOBAL VARIABLES map.
- * @param array<string, string>    $replica SHOW REPLICA/SLAVE STATUS row.
- * @param array<string, int|float> $innodb  information_schema.INNODB_METRICS map.
- * @param string                   $section Requested section name.
+ * @param array<string, string>      $status  SHOW GLOBAL STATUS map.
+ * @param array<string, string>      $vars    SHOW GLOBAL VARIABLES map.
+ * @param array<string, string|null> $replica SHOW REPLICA/SLAVE STATUS row.
+ * @param array<string, int|float>   $innodb  information_schema.INNODB_METRICS map.
+ * @param string                     $section Requested section name.
  *
  * @return string Space-separated key:value pairs, or 'U' for unknown sections.
  */
@@ -271,11 +271,11 @@ function ss_mariadb_mysql_format(
 	array $innodb,
 	string $section = 'all'
 ): string {
-	$num = static function (array $map, string $key, string $default = '0'): string {
+	$num = static function (array $map, string $key, string $default = 'U'): string {
 		return isset($map[$key]) && is_numeric($map[$key]) ? (string) $map[$key] : $default;
 	};
 
-	$checkpointAge = '0';
+	$checkpointAge = 'U';
 
 	if (isset($innodb['log_lsn_checkpoint_age'])) {
 		$checkpointAge = (string) max(0, (int) $innodb['log_lsn_checkpoint_age']);
@@ -283,7 +283,7 @@ function ss_mariadb_mysql_format(
 		$checkpointAge = (string) max(0, (int) ($innodb['log_lsn_current'] - $innodb['log_lsn_last_checkpoint']));
 	}
 
-	$checkpointMax = '0';
+	$checkpointMax = 'U';
 
 	if (isset($innodb['innodb_checkpoint_max_age'])) {
 		$checkpointMax = (string) max(0, (int) $innodb['innodb_checkpoint_max_age']);
@@ -291,27 +291,18 @@ function ss_mariadb_mysql_format(
 		$checkpointMax = (string) max(0, (int) $innodb['log_max_modified_age_async']);
 	}
 
-	$ioRunning = '0';
-	$ioVal     = $replica['Replica_IO_Running'] ?? ($replica['Slave_IO_Running'] ?? '');
+	$running = static function (string $value): string {
+		return match (strtolower($value)) {
+			'yes'              => '1',
+			'no', 'connecting' => '0',
+			default            => 'U',
+		};
+	};
 
-	if (strcasecmp($ioVal, 'Yes') === 0) {
-		$ioRunning = '1';
-	}
-
-	$sqlRunning = '0';
-	$sqlVal     = $replica['Replica_SQL_Running'] ?? ($replica['Slave_SQL_Running'] ?? '');
-
-	if (strcasecmp($sqlVal, 'Yes') === 0) {
-		$sqlRunning = '1';
-	}
-
-	$secBehind = $replica['Seconds_Behind_Source'] ?? ($replica['Seconds_Behind_Master'] ?? '0');
-
-	if (!is_numeric($secBehind)) {
-		$secBehind = '0';
-	}
-
-	$deadlocks = $num($status, 'Innodb_deadlocks', $num($innodb, 'lock_deadlocks'));
+	$ioRunning  = $running($replica['Replica_IO_Running'] ?? $replica['Slave_IO_Running'] ?? '');
+	$sqlRunning = $running($replica['Replica_SQL_Running'] ?? $replica['Slave_SQL_Running'] ?? '');
+	$secBehind  = $num($replica, 'Seconds_Behind_Source', $num($replica, 'Seconds_Behind_Master'));
+	$deadlocks  = $num($status, 'Innodb_deadlocks', $num($innodb, 'lock_deadlocks'));
 
 	$sections = [
 		'connections' => [
@@ -389,7 +380,7 @@ function ss_mariadb_mysql_format(
 			'binlog_bytes_wr'     => $num($status, 'Binlog_bytes_written'),
 			'binlog_cache_use'    => $num($status, 'Binlog_cache_use'),
 			'binlog_cache_disk'   => $num($status, 'Binlog_cache_disk_use'),
-			'seconds_behind'      => (string) $secBehind,
+			'seconds_behind'      => $secBehind,
 			'replica_io_running'  => $ioRunning,
 			'replica_sql_running' => $sqlRunning,
 			'relay_log_space'     => $num($replica, 'Relay_Log_Space'),
