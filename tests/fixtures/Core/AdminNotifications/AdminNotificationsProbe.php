@@ -158,6 +158,9 @@ ok(debounce_run_notification('ldap_search_account', 3600) === true, 'LDAP Search
 ok(debounce_run_notification('ldap_search_account', 3600) === false, 'LDAP Search Account sends once an hour');
 db_execute('UPDATE admin_notifications_state SET last_sent = 0');
 ok(debounce_run_notification('ldap_search_account', 3600) === true, 'a Reset LDAP Search Account sends again');
+ok(pattern_row('ldap_directory_error')['frequency'] == 3600, 'LDAP Directory Error defaults to one hour');
+ok(debounce_run_notification('ldap_directory_error', 3600) === true, 'LDAP Directory Error sends');
+ok(debounce_run_notification('ldap_directory_error', 3600) === false, 'LDAP Directory Error sends once an hour');
 
 // a remote Data Collector that is online uses the main database, one that is offline its own
 $saved_poller     = $config['poller_id'];
