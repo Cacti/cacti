@@ -110,6 +110,10 @@ function http_row(int $local_data_id, string $url, string $pointer, string $opti
  */
 function cacti_log($message, $print = false, $type = '', $level = 0) {
 	$GLOBALS['fixture_logs'][] = $message;
+
+	if (!empty($GLOBALS['expire_on_fetch']) && str_contains($message, ' HTTP: Polled ')) {
+		$GLOBALS['start'] -= $GLOBALS['poller_interval'] + 1;
+	}
 }
 
 /**
@@ -478,7 +482,17 @@ function display_version() : void {
 	print 'Cacti Legacy Poller, Version fixture' . PHP_EOL;
 }
 
-function db_execute_prepared(string $sql, array $params, bool $log, $connection) : void {
+function db_execute(string $sql, bool $log, $connection) : void {
+	$GLOBALS['walk_rows'][] = $sql;
+}
+
+function db_execute_prepared(string $sql, array $params, bool $log = true, $connection = false) : void {
+	if (!empty($GLOBALS['expire_on_fetch'])) {
+		$GLOBALS['walk_updates'][] = [$sql, $params];
+
+		return;
+	}
+
 	check(str_contains($sql, 'INSERT IGNORE INTO poller_output'), 'unexpected HTTP-only write');
 	$GLOBALS['handoff_writes'][] = $params;
 }
@@ -590,7 +604,7 @@ $loop                 = source_blocks($root . '/cmd.php', [
 	['~^\$http_outputs = \[\];$~', '~^\$http_reasons = \[\];$~'],
 	['~^global \$http_outputs, \$http_reasons;$~', '~~'],
 	['~^// one request per device and endpoint~', '~^}$~'],
-	['~^\t\$host_checks = \[\];$~', '~~'],
+	['~^\t\$host_checks = \[\];$~', '~^\t\$elapsed\s+= \[\];$~'],
 	['~^\tif \(cacti_sizeof\(\$http_items\)\) \{$~', '~^\t}$~'],
 ]);
 
@@ -618,6 +632,44 @@ try {
 } finally {
 	unlink($host_branch);
 }
+
+// Expire the interval immediately after prefetch, without a timing-sensitive sleep.
+$poller_items = [
+	http_row(21, "$base/stats", '/missing'),
+	http_row(22, "$base/stats", '/out'),
+	$script + ['rrd_name' => 'script'],
+	$down_row,
+	['host_id' => 4, 'local_data_id' => 23, 'rrd_name' => 'other'] + $script,
+];
+$script_server_calls         = 1;
+$poller_id                   = 1;
+$poller_db_cnn_id            = false;
+$host_count                  = 0;
+$tot_errors                  = 0;
+$medium                      = POLLER_VERBOSITY_MEDIUM;
+$hmedium                     = POLLER_VERBOSITY_MEDIUM;
+$print_data_to_stdout        = false;
+$GLOBALS['expire_on_fetch']  = true;
+$GLOBALS['handoff_config']   = ['poller_enabled' => 'on'];
+$GLOBALS['pinged']           = [];
+$walk                        = source_blocks($root . '/cmd.php', [
+	['~^// one request per device and endpoint~', '~^// Try to check device status~'],
+]);
+
+try {
+	require $walk;
+} finally {
+	unlink($walk);
+	$GLOBALS['expire_on_fetch'] = false;
+}
+
+$writes = implode("\n", $GLOBALS['walk_rows']);
+
+foreach (["21, 'value', CURRENT_TIMESTAMP(), 'U'", "22, 'value', CURRENT_TIMESTAMP(), '7'", "8, 'script', CURRENT_TIMESTAMP(), '42'", "23, 'other', CURRENT_TIMESTAMP(), '42'"] as $value) {
+	check(substr_count($writes, $value) === 1, 'incomplete mixed walk: ' . $writes);
+}
+check(!str_contains($writes, '(14, ') && $host_count === 3 && $tot_errors === 1, 'wrong host or error totals');
+check($GLOBALS['pinged'] === [21, 14, 23], 'availability checks repeated or missing');
 
 // cmd_realtime.php fetches a device's HTTP rows once, then each item's action
 // picks its output: the HTTP item reads the prefetched value, the script server
@@ -771,13 +823,16 @@ upgrade_http_data_input();
 
 $executes = $GLOBALS['fixture_executes'];
 
-check(count($executes) === 5, 'upgrade ran ' . count($executes) . ' statements');
+check(count($executes) === 6, 'upgrade ran ' . count($executes) . ' statements');
 check($executes[0][1] === [HTTP_HASH, DATA_INPUT_TYPE_HTTP, HTTP_HASH], 'upgrade method parameters were ' . json_encode($executes[0][1]));
-check(array_column(array_column(array_slice($executes, 1), 1), 5) === ['http_url', 'http_json_pointer', 'http_scale', 'http_timeout'], 'upgrade field type codes were wrong');
+check(array_column(array_column(array_slice($executes, 1, 4), 1), 5) === ['http_url', 'http_json_pointer', 'http_scale', 'http_timeout'], 'upgrade field type codes were wrong');
 
-foreach (array_slice($executes, 1) as [$sql, $params]) {
+foreach (array_slice($executes, 1, 4) as [$sql, $params]) {
 	check($params[1] === 13 && $params[0] === $params[8] && str_contains($sql, 'WHERE NOT EXISTS'), 'upgrade field insert is not guarded by its hash');
 }
+
+// the earlier Timeout regexp is replaced, and only that one
+check(str_starts_with($executes[5][0], 'UPDATE data_input_fields') && $executes[5][1][0] === $executes[4][1][6] && $executes[5][1][1] === $executes[4][1][0], 'upgrade did not replace the earlier Timeout regexp');
 
 // upgrade_to_1_3_0() runs the step
 $GLOBALS['fixture_executes'] = [];
@@ -789,7 +844,7 @@ try {
 	unlink($upgrade);
 }
 
-check(count($GLOBALS['fixture_executes']) === 5, 'upgrade_to_1_3_0 did not add the HTTP method');
+check(count($GLOBALS['fixture_executes']) === 6, 'upgrade_to_1_3_0 did not add the HTTP method');
 
 // Spine handoff only starts when this poller has HTTP items and can skip them in Spine.
 $GLOBALS['handoff_poller'] = 2;

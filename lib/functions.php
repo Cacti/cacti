@@ -8048,7 +8048,7 @@ function mailer(array|string $from, array|string $to, null|array|string $cc = nu
 			];
 
 			if ($providerName == 'azure') {
-				$params['tenantId'] = $tenantId;
+				$params['tenantId'] = (string) $tenantId;
 			}
 
 			$provider = CactiOAuth::getProvider($providerName, $params);

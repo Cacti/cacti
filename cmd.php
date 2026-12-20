@@ -373,17 +373,14 @@ if (cacti_sizeof($poller_items) && read_config_option('poller_enabled') == 'on')
 	}
 
 	/*
-	 * Fetching device by device would add each slow endpoint's timeout to the
-	 * walk, and the overrun check only runs between items, so the HTTP items
-	 * of every device are fetched together first.  Devices with HTTP items get
-	 * their availability check now instead of during the walk, and the items
-	 * of a device found down are not fetched, as for SNMP and script items.
-	 * Requests run in rounds of at most CactiHttpPoller::MAX_CONCURRENCY, and
-	 * of http_poller_concurrency per device, so a slow fetch costs about one
-	 * timeout per round.  The fetch stops at the end of the polling interval,
-	 * and items still unanswered then report U.
+	 * In a mixed batch, collect ordinary items before HTTP consumes the
+	 * remaining interval. Cache values by row, since several items can
+	 * share a data source. The device walk then only has to drain results.
 	 */
 	$host_checks = [];
+	$ordinary    = [];
+	$failures    = [];
+	$elapsed     = [];
 
 	if (cacti_sizeof($http_items)) {
 		$host_checks = http_check_hosts($poller_items, $http_items, $mibs, (int) $script_timeout);
@@ -392,11 +389,48 @@ if (cacti_sizeof($poller_items) && read_config_option('poller_enabled') == 'on')
 		}));
 
 		if (cacti_sizeof($http_items)) {
+			foreach ($poller_items as $index => $item) {
+				if ($item['action'] == POLLER_ACTION_HTTP) {
+					continue;
+				}
+
+				$before = microtime(true);
+
+				if ($before >= $start + $poller_interval) {
+					cacti_log('WARNING: cmd.php poller has run over its polling interval and therefore is ending');
+
+					break;
+				}
+
+				$id = $item['host_id'];
+
+				if (!isset($host_checks[$id])) {
+					$set_spike_kill = false;
+					$down           = !empty($id) && ping_and_reindex_check($item, $mibs, $script_timeout);
+
+					$host_checks[$id] = ['down' => $down, 'spike_kill' => $set_spike_kill];
+				}
+
+				if (!$host_checks[$id]['down']) {
+					$failures[$id] ??= [];
+					$ordinary[$index] = collect_device_data($item, $failures[$id], $script_timeout);
+				}
+
+				$elapsed[$id] = ($elapsed[$id] ?? 0) + (microtime(true) - $before);
+			}
+
+			$set_spike_kill = false;
 			http_prefetch_items(CactiHttpPoller::create((int) read_config_option('http_poller_concurrency')), $http_items, $start + $poller_interval);
 		}
 	}
 
-	foreach ($poller_items as $item) {
+	foreach ($poller_items as $index => $item) {
+		// Skip ordinary work that never started, but drain every HTTP result.
+		if ($http_items && $item['action'] != POLLER_ACTION_HTTP
+			&& !isset($ordinary[$index]) && empty($host_checks[$item['host_id']]['down'])) {
+			continue;
+		}
+
 		$ds      = $item['local_data_id'];
 		$host_id = $item['host_id'];
 
@@ -477,9 +511,9 @@ if (cacti_sizeof($poller_items) && read_config_option('poller_enabled') == 'on')
 				}
 			}
 
-			$error_ds    = [];
-			$itemcnt     = 0;
-			$host_start  = microtime(true);
+			$error_ds   = $failures[$host_id] ?? [];
+			$itemcnt    = 0;
+			$host_start = microtime(true) - ($elapsed[$host_id] ?? 0);
 
 			$host_count++;
 		}
@@ -498,7 +532,8 @@ if (cacti_sizeof($poller_items) && read_config_option('poller_enabled') == 'on')
 		$last_host = $host_id;
 
 		if (!$host_down) {
-			$output = collect_device_data($item, $error_ds, $script_timeout);
+			$output = $ordinary[$index] ?? collect_device_data($item, $error_ds, $script_timeout);
+			unset($ordinary[$index]);
 			$itemcnt++;
 
 			if (read_config_option('poller_debug') == 'on' && strlen($output) > $maxwidth) {
@@ -543,6 +578,11 @@ if (cacti_sizeof($poller_items) && read_config_option('poller_enabled') == 'on')
 			} else {
 				$output_count++;
 			}
+		}
+
+		// The HTTP pass has already bounded collection by the deadline.
+		if ($http_items) {
+			continue;
 		}
 
 		// check for an over running poller
