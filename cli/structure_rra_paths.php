@@ -85,7 +85,7 @@ if (cacti_sizeof($parms)) {
 				print "ERROR: Invalid Argument: ($arg)" . PHP_EOL . PHP_EOL;
 				display_help();
 
-				exit(1);
+			exit(1);
 		}
 	}
 }
@@ -96,14 +96,14 @@ if (read_config_option('boost_rrd_update_enable') !== 'on') {
 	print PHP_EOL . 'FATAL: Cacti\'s Performance Booster required to run this utility.' . PHP_EOL . PHP_EOL;
 	display_help();
 
-	exit -1;
+	exit(1);
 }
 
 if ($host_id !== false && ($host_id <= 0 || !is_numeric($host_id))) {
 	print PHP_EOL . 'FATAL: When specifying a Device ID, you must pick on greater or equal than zero.' . PHP_EOL . PHP_EOL;
 	display_help();
 
-	exit -1;
+	exit(1);
 }
 
 if ($host_template_id !== false && ($host_template_id <= 0 || !is_numeric($host_template_id))) {
@@ -111,7 +111,7 @@ if ($host_template_id !== false && ($host_template_id <= 0 || !is_numeric($host_
 		'or equal than zero.') . PHP_EOL . PHP_EOL;
 	display_help();
 
-	exit -1;
+	exit(1);
 }
 
 if ($proceed == false) {
@@ -119,7 +119,7 @@ if ($proceed == false) {
 		'\'--proceed\' Option') . PHP_EOL . PHP_EOL;
 	display_help();
 
-	exit -1;
+	exit(1);
 }
 
 // check ownership of the current base path
@@ -237,13 +237,13 @@ foreach ($data_sources as $info) {
 				} else {
 					print "FATAL: Could not Set Permissions for Directory '$new_base_path'" . PHP_EOL;
 
-					exit -5;
+					exit(5);
 				}
 			}
 		} else {
 			print "FATAL: Could NOT Make New Directory '$new_base_path'" . PHP_EOL;
 
-			exit -1;
+			exit(1);
 		}
 	}
 
@@ -344,7 +344,7 @@ foreach ($data_sources as $info) {
 					} else {
 						print "FATAL: Could not Set Permissions for File '$new_rrd_path'" . PHP_EOL;
 
-						exit -6;
+						exit(6);
 					}
 				}
 
@@ -353,7 +353,7 @@ foreach ($data_sources as $info) {
 			} else {
 				print "FATAL: Could not Move RRD File '$old_rrd_path' to '$new_rrd_path'" . PHP_EOL;
 
-				exit -3;
+				exit(3);
 			}
 		} else {
 			$skip_count++;
