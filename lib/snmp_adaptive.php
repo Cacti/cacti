@@ -74,7 +74,11 @@ function snmp_adaptive_recommend(int $bulkWalkSize, int $timeoutMs, bool $timedO
 }
 
 /**
- * Apply adaptive SNMP bulk_walk_size and snmp_timeout tuning to a host row.
+ * Apply adaptive SNMP tuning to the main database and the assigned collector.
+ * When supplying a separate main database, also pass its remote connection
+ * for remote hosts. Never route a custom database through the default pollers.
+ *
+ * @throws RuntimeException When a write fails or the host has changed.
  *
  * @param array{
  *   min_bulk?: int,
@@ -87,9 +91,9 @@ function snmp_adaptive_recommend(int $bulkWalkSize, int $timeoutMs, bool $timedO
  * @return array{bulk_walk_size: int, snmp_timeout: int, changed: bool, reason: string}
  */
 function snmp_adaptive_apply_host(int $hostId, bool $timedOut = false, bool $tooBig = false,
-	int $consecutiveSuccesses = 0, array $bounds = [], mixed $dbConn = false) : array {
+	int $consecutiveSuccesses = 0, array $bounds = [], mixed $dbConn = false, ?PDO $remoteConn = null) : array {
 	$host = db_fetch_row_prepared(
-		'SELECT id, bulk_walk_size, snmp_timeout FROM host WHERE id = ?',
+		'SELECT id, poller_id, bulk_walk_size, snmp_timeout FROM host WHERE id = ?',
 		[$hostId],
 		false,
 		$dbConn
@@ -108,13 +112,84 @@ function snmp_adaptive_apply_host(int $hostId, bool $timedOut = false, bool $too
 		$bounds
 	);
 
-	if ($rec['changed']) {
-		db_execute_prepared(
-			'UPDATE host SET bulk_walk_size = ?, snmp_timeout = ? WHERE id = ?',
-			[$rec['bulk_walk_size'], $rec['snmp_timeout'], $hostId],
-			false,
-			$dbConn
-		);
+	if (!$rec['changed']) {
+		return $rec;
+	}
+
+	$pollerId = (int) $host['poller_id'];
+	$targets  = [$dbConn];
+
+	if ($pollerId > 1) {
+		if ($remoteConn === null && $dbConn === false && remote_poller_up($pollerId)) {
+			$remoteConn = poller_push_to_remote_db_connect($pollerId, true);
+		}
+
+		if (!$remoteConn instanceof PDO) {
+			throw new RuntimeException(sprintf('Collector #%d unavailable for host #%d.', $pollerId, $hostId));
+		}
+
+		$targets[] = $remoteConn;
+	}
+
+	$pending = [];
+
+	try {
+		foreach ($targets as $target) {
+			if (!db_begin_transaction($target)) {
+				throw new RuntimeException(sprintf('Cannot start SNMP update for host #%d.', $hostId));
+			}
+
+			$pending[] = $target;
+			$updated   = db_execute_prepared(
+				'UPDATE host SET bulk_walk_size = ?, snmp_timeout = ?
+				WHERE id = ? AND poller_id = ? AND (bulk_walk_size = ? OR (bulk_walk_size IS NULL AND ? IS NULL))
+				AND snmp_timeout = ?',
+				[$rec['bulk_walk_size'], $rec['snmp_timeout'], $hostId, $pollerId, $host['bulk_walk_size'], $host['bulk_walk_size'], $host['snmp_timeout']],
+				false,
+				$target
+			);
+
+			if (!$updated || db_affected_rows($target) !== 1) {
+				throw new RuntimeException(sprintf('Cannot update SNMP settings for host #%d.', $hostId));
+			}
+
+			// Only change items that inherited the host timeout.
+			if ($rec['snmp_timeout'] !== (int) $host['snmp_timeout'] && !db_execute_prepared(
+				'UPDATE poller_item SET snmp_timeout = ?
+				WHERE host_id = ? AND poller_id = ? AND snmp_timeout = ?',
+				[$rec['snmp_timeout'], $hostId, $pollerId, $host['snmp_timeout']],
+				false,
+				$target
+			)) {
+				throw new RuntimeException(sprintf('Cannot update poller cache for host #%d.', $hostId));
+			}
+		}
+
+		// Commit the collector first so its failure still rolls back the primary.
+		foreach (array_reverse($pending, true) as $key => $target) {
+			if (!db_commit_transaction($target)) {
+				throw new RuntimeException(sprintf('Cannot commit SNMP update for host #%d.', $hostId));
+			}
+
+			unset($pending[$key]);
+		}
+	} finally {
+		foreach ($pending as $target) {
+			db_rollback_transaction($target);
+		}
+	}
+
+	if ($dbConn === false) {
+		require_once __DIR__ . '/api_device.php';
+
+		unset($_SESSION['sess_host_cache_array'][$hostId]);
+		api_device_cache_crc_update($pollerId);
+
+		if ($rec['snmp_timeout'] !== (int) $host['snmp_timeout']) {
+			require_once __DIR__ . '/utility.php';
+
+			push_out_host($hostId);
+		}
 	}
 
 	return $rec;
