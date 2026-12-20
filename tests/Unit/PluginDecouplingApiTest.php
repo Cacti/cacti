@@ -93,4 +93,15 @@ describe('core plugin decoupling APIs', function () {
 
 		expect($res)->toBe(['seen:99']);
 	});
+
+	it('provides shared PluginTestStubs and canonical CSS tokens', function () {
+		require_once dirname(__DIR__) . '/Helpers/PluginTestStubs.php';
+
+		Cacti\Tests\Helpers\PluginTestStubs::reset();
+		Cacti\Tests\Helpers\PluginTestStubs::willReturn('db_fetch_cell', 42);
+
+		expect(Cacti\Tests\Helpers\PluginTestStubs::record('db_fetch_cell', 'SELECT 1'))->toBe(42)
+			->and(Cacti\Tests\Helpers\PluginTestStubs::callsTo('db_fetch_cell'))->toHaveCount(1)
+			->and(is_file(dirname(__DIR__, 2) . '/include/css/cacti-tokens.css'))->toBeTrue();
+	});
 });
