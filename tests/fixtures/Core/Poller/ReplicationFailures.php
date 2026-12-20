@@ -83,6 +83,10 @@ function cacti_log(mixed $string, bool $output = false, string $environ = 'CMDPH
 
 cacti_fixture_source_function($root . '/lib/functions.php', 'cacti_sizeof', __NAMESPACE__);
 
+foreach (['db_is_safe_identifier', 'db_schema_identifiers_valid'] as $function) {
+	cacti_fixture_source_function($root . '/lib/database.php', $function, __NAMESPACE__);
+}
+
 foreach (['replicate_log', 'replicate_out_table', 'poller_sync_overlaps'] as $function) {
 	cacti_fixture_source_function($root . '/lib/poller.php', $function, __NAMESPACE__);
 }

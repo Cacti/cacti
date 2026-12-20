@@ -54,6 +54,7 @@ if (!isset($pages[$page])) {
 	exit;
 }
 
+\cacti_fixture_source_function($root . '/lib/database.php', 'db_in_params', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/lib/functions.php', 'sanitize_unserialize_selected_items', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/lib/reports.php', 'reports_unserialize_selected_items', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/lib/reports.php', 'reports_owner_authorized', __NAMESPACE__);

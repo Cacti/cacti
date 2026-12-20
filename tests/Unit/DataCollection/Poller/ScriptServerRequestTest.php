@@ -271,7 +271,7 @@ test('the direct fallback executes an allowed script without a command shell', f
 	$marker = sys_get_temp_dir() . '/script-server-direct-' . bin2hex(random_bytes(8));
 	$value  = 'literal; $(echo not-a-command)';
 
-	file_put_contents($script, '<?php file_put_contents(' . var_export($marker, true) . ", 'loaded'); if (\$argv[1] === 'oversized') { fwrite(STDOUT, str_repeat('x', " . (SCRIPT_SERVER_MAX_RESPONSE_LENGTH + 3) . ")); } elseif (\$argv[1] === 'multiple') { fwrite(STDOUT, \"first\\nsecond\\n\"); } elseif (\$argv[1] === 'line') { fwrite(STDOUT, \"line\\n\"); } elseif (\$argv[1] === 'crlf') { fwrite(STDOUT, \"crlf\\r\\n\"); } else { fwrite(STDOUT, \$argv[2]); }");
+	file_put_contents($script, '<?php file_put_contents(' . var_export($marker, true) . ", 'loaded'); if (\$argv[1] === 'oversized') { fwrite(STDOUT, str_repeat('x', " . (SCRIPT_SERVER_MAX_RESPONSE_LENGTH + 3) . ")); } elseif (\$argv[1] === 'multiple') { fwrite(STDOUT, \"first\\nsecond\\n\"); } elseif (\$argv[1] === 'line') { fwrite(STDOUT, \"line\\n\"); } elseif (\$argv[1] === 'crlf') { fwrite(STDOUT, \"crlf\\r\\n\"); } else { fwrite(STDOUT, \$argv[1]); }");
 
 	try {
 		expect(exec_poll_php(escapeshellarg($script), false, false, false, 2.0))->toBe('U')
@@ -287,7 +287,7 @@ test('the direct fallback executes an allowed script without a command shell', f
 		expect(exec_poll_php($command, false, false, false, 2.0))->toBe($value)
 			->and(file_exists($marker))->toBeTrue();
 
-		$command = escapeshellarg($script) . ' oversized';
+		$command = escapeshellarg($script) . ' ignored oversized';
 
 		expect(exec_poll_php($command, false, false, false, 2.0))->toBe('U');
 
@@ -298,12 +298,34 @@ test('the direct fallback executes an allowed script without a command shell', f
 		$missing = CACTI_PATH_SCRIPTS . '/.script-server-missing-' . bin2hex(random_bytes(8)) . '.php';
 
 		expect(exec_poll_php(escapeshellarg($missing) . ' ignored', false, false, false, 2.0))->toBe('U')
-			->and(exec_poll_php(escapeshellarg($script) . ' multiple', false, false, false, 2.0))->toBe('U')
-			->and(exec_poll_php(escapeshellarg($script) . ' line', false, false, false, 2.0))->toBe('line')
-			->and(exec_poll_php(escapeshellarg($script) . ' crlf', false, false, false, 2.0))->toBe('crlf');
+			->and(exec_poll_php(escapeshellarg($script) . ' ignored multiple', false, false, false, 2.0))->toBe('U')
+			->and(exec_poll_php(escapeshellarg($script) . ' ignored line', false, false, false, 2.0))->toBe('line')
+			->and(exec_poll_php(escapeshellarg($script) . ' ignored crlf', false, false, false, 2.0))->toBe('crlf');
 	} finally {
 		@unlink($script);
 		@unlink($marker);
+	}
+});
+
+test('the direct fallback passes a bundled script its arguments without the function name', function () {
+	$token    = bin2hex(random_bytes(8));
+	$function = 'ss_direct_' . $token;
+	$script   = CACTI_PATH_SCRIPTS . '/.script-server-direct-args-' . $token . '.php';
+
+	// The shape every bundled ss_*.php script uses when run on its own.
+	file_put_contents($script, "<?php\n" .
+		"if (!isset(\$called_by_script_server)) {\n" .
+		"\tarray_shift(\$_SERVER['argv']);\n" .
+		"\tprint call_user_func_array('{$function}', \$_SERVER['argv']);\n" .
+		"}\n" .
+		"function {$function}(string \$hostname = '', string \$host_id = '') : string { return \$hostname . '|' . \$host_id; }\n");
+
+	try {
+		$command = escapeshellarg($script) . ' ' . $function . ' ' . escapeshellarg('192.0.2.1') . ' 42';
+
+		expect(exec_poll_php($command, false, false, false, 2.0))->toBe('192.0.2.1|42');
+	} finally {
+		@unlink($script);
 	}
 });
 

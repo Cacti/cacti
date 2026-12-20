@@ -266,7 +266,7 @@ function display_template_data(array &$templates) : void {
 				'display' => __('Dependencies')
 			],
 			[
-				'display' => __('Changes/Diffferences')
+				'display' => __('Changes/Differences')
 			]
 		];
 

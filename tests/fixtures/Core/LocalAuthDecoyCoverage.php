@@ -16,7 +16,7 @@ if (getenv('CACTI_PR_XDEBUG_EXTENSION')) {
 	$arguments = ['-d', 'zend_extension=' . getenv('CACTI_PR_XDEBUG_EXTENSION')];
 }
 
-foreach (['known' => false, 'unknown' => false, 'unknown-empty' => false, 'legacy' => true, 'current' => true] as $scenario => $success) {
+foreach (['known' => false, 'unknown' => false, 'unknown-empty' => false, 'legacy' => true, 'current' => true, 'long' => true, 'cut' => true, 'cut-policy' => true] as $scenario => $success) {
 	$process = proc_open(array_merge([PHP_BINARY], $arguments, [__DIR__ . '/LocalAuthDecoyProbe.php', $scenario]), [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 	$output  = stream_get_contents($pipes[1]);
 	$error   = stream_get_contents($pipes[2]);

@@ -221,7 +221,7 @@ foreach ($data_sources as $info) {
 	}
 
 	// acquire lock in order to prevent race conditions
-	while (!db_fetch_cell("SELECT GET_LOCK('boost.single_ds.$local_data_id', 1)")) {
+	while (!db_fetch_cell_prepared('SELECT GET_LOCK(?, 1)', ['boost.single_ds.' . $local_data_id])) {
 		usleep(50000);
 	}
 
@@ -360,7 +360,7 @@ foreach ($data_sources as $info) {
 		}
 	}
 
-	db_fetch_cell("SELECT RELEASE_LOCK('boost.single_ds.$local_data_id')");
+	db_fetch_cell_prepared('SELECT RELEASE_LOCK(?)', ['boost.single_ds.' . $local_data_id]);
 }
 
 $end = microtime(true);
@@ -410,38 +410,34 @@ function update_database(array $info) : void {
  * sp_recursive_chown - Recursively chown on a path
  */
 function sp_recursive_chown(string $path, mixed $user) : bool {
-	$directory = rtrim($path, '/');
+	$success = true;
+	$items   = is_dir($path) ? glob(rtrim($path, '/') . '/*') : [];
 
-	if ($items = glob($path . '/*')) {
-		foreach ($items as $item) {
-			if (is_dir($item)) {
-				return sp_recursive_chown($item, $user);
-			} else {
-				return chown($item, $user);
-			}
+	foreach ($items ?: [] as $item) {
+		// a link can lead out of the directory
+		if (is_link($item) || !sp_recursive_chown($item, $user)) {
+			$success = false;
 		}
 	}
 
-	return chown($path, $user);
+	return chown($path, $user) && $success;
 }
 
 /**
  * sp_recursive_chgrp - Recursively chgrp on a path
  */
 function sp_recursive_chgrp(string $path, mixed $group) : bool {
-	$directory = rtrim($path, '/');
+	$success = true;
+	$items   = is_dir($path) ? glob(rtrim($path, '/') . '/*') : [];
 
-	if ($items = glob($path . '/*')) {
-		foreach ($items as $item) {
-			if (is_dir($item)) {
-				return sp_recursive_chgrp($item, $group);
-			} else {
-				return chgrp($item, $group);
-			}
+	foreach ($items ?: [] as $item) {
+		// a link can lead out of the directory
+		if (is_link($item) || !sp_recursive_chgrp($item, $group)) {
+			$success = false;
 		}
 	}
 
-	return chgrp($path, $group);
+	return chgrp($path, $group) && $success;
 }
 
 /**

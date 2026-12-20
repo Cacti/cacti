@@ -393,12 +393,15 @@ function run_data_query(int $host_id, int $snmp_query_id, bool $automation = fal
 		query_debug_timer_offset('data_query', __esc('No Index Changes Detected, Skipping Re-Index and Poller Cache Re-population'));
 	}
 
-	if (cacti_sizeof($orphaned_ids) &&
+	[$orphan_in, $orphan_params] = db_in_params($orphaned_ids);
+
+	if ($orphan_in !== '' &&
 		(isset($query_array['index_orphan_removal']) && $query_array['index_orphan_removal'] == 'true')) {
 		$poller_ids = array_rekey(
-			db_fetch_assoc_prepared('SELECT DISTINCT poller_id
+			db_fetch_assoc_prepared("SELECT DISTINCT poller_id
 				FROM poller_item
-				WHERE local_data_id IN (' . implode(', ', $orphaned_ids) . ')'),
+				WHERE local_data_id IN ($orphan_in)",
+				$orphan_params),
 			'poller_id', 'poller_id'
 		);
 
@@ -483,7 +486,8 @@ function data_query_remote_result(mixed $result) : void {
  * so the data source side is converted to the cache column's character set and
  * collation. The cache column stays bare, so its field_value index remains
  * usable, and no index hint is given because upgraded installs can lack that
- * index. MIN() selects one stable match when cached identities are duplicated.
+ * index. When several cached identities match, one with the same upper and lower
+ * case comes first, then the lowest index.
  *
  * @param int    $host_id        The id of the device that owns the data sources.
  * @param int    $snmp_query_id  The id of the data query that owns the data sources.
@@ -525,7 +529,10 @@ function data_query_local_data(int $host_id, int $snmp_query_id, string $old_sor
 		AND cache.snmp_query_id = dl.snmp_query_id
 		AND cache.field_name = ' . $cache_type . '
 		AND cache.snmp_index = (
-			SELECT MIN(identity_cache.snmp_index)
+			SELECT COALESCE(
+				MIN(CASE WHEN HEX(identity_cache.field_value) = HEX(' . $cache_identity . ') THEN identity_cache.snmp_index END),
+				MIN(identity_cache.snmp_index)
+			)
 			FROM host_snmp_cache AS identity_cache
 			WHERE identity_cache.host_id = dl.host_id
 			AND identity_cache.snmp_query_id = dl.snmp_query_id
@@ -631,13 +638,16 @@ function data_query_cache_compare(string $expression, string $column, array $col
  * @param array $orphaned_ids An array of orphaned `local_data_id` values to be removed.
  */
 function data_query_remove_disabled_items(array $orphaned_ids) : void {
-	if (cacti_sizeof($orphaned_ids)) {
+	[$in, $params] = db_in_params($orphaned_ids);
+
+	if ($in !== '') {
 		// resolve which pollers currently hold these items before the local
 		// delete removes the rows we'd need to look that up from
 		$poller_ids = array_rekey(
-			db_fetch_assoc_prepared('SELECT DISTINCT poller_id
+			db_fetch_assoc_prepared("SELECT DISTINCT poller_id
 				FROM poller_item
-				WHERE local_data_id IN (' . implode(', ', $orphaned_ids) . ')'),
+				WHERE local_data_id IN ($in)",
+				$params),
 			'poller_id', 'poller_id'
 		);
 
@@ -659,8 +669,9 @@ function data_query_remove_disabled_items(array $orphaned_ids) : void {
 			}
 		}
 
-		db_execute_prepared('DELETE FROM poller_output_boost
-			WHERE local_data_id IN (' . implode(', ', $orphaned_ids) . ')');
+		db_execute_prepared("DELETE FROM poller_output_boost
+			WHERE local_data_id IN ($in)",
+			$params);
 
 		$archive_tables = array_rekey(
 			db_fetch_assoc('SELECT TABLE_NAME
@@ -671,8 +682,8 @@ function data_query_remove_disabled_items(array $orphaned_ids) : void {
 
 		if (cacti_sizeof($archive_tables)) {
 			foreach ($archive_tables as $table) {
-				db_execute("DELETE FROM $table
-					WHERE local_data_id IN (" . implode(', ', $orphaned_ids) . ')', false);
+				db_execute_prepared("DELETE FROM $table
+					WHERE local_data_id IN ($in)", $params, false);
 			}
 		}
 	}
@@ -753,11 +764,13 @@ function data_query_remap_indexes(array $local_data) : void {
 				'local_graph_id', 'local_graph_id'
 			);
 
-			if (cacti_sizeof($local_graph_ids)) {
-				db_execute_prepared('UPDATE graph_local
+			[$graph_in, $graph_params] = db_in_params($local_graph_ids);
+
+			if ($graph_in !== '') {
+				db_execute_prepared("UPDATE graph_local
 					SET snmp_index = ?
-					WHERE id IN(' . implode(', ', $local_graph_ids) . ')',
-					[$index]);
+					WHERE id IN ($graph_in)",
+					array_merge([$index], $graph_params));
 			}
 		}
 	}
@@ -788,11 +801,14 @@ function data_query_update_input_method(int $snmp_query_id, int $previous_input_
 		'data_template_id', 'data_template_id'
 	);
 
-	if (cacti_sizeof($data_templates)) {
+	[$in, $params] = db_in_params(array_keys($data_templates));
+
+	if ($in !== '') {
 		// Look for messed up templates
-		$data_inputs = db_fetch_assoc('SELECT DISTINCT data_input_id
+
+		$data_inputs = db_fetch_assoc_prepared("SELECT DISTINCT data_input_id
 			FROM data_template_data
-			WHERE data_template_id IN (' . implode(', ', array_keys($data_templates)) . ')');
+			WHERE data_template_id IN ($in)", $params);
 
 		if (cacti_sizeof($data_inputs) > 1) {
 			$change_data_input = true;
@@ -801,15 +817,13 @@ function data_query_update_input_method(int $snmp_query_id, int $previous_input_
 		}
 
 		if ($change_data_input) {
-			if (cacti_sizeof($data_templates)) {
-				db_execute_prepared('UPDATE data_template_data
-					SET data_input_id = ?
-					WHERE data_input_id = ?
-					AND data_template_id IN (' . implode(', ', array_keys($data_templates)) . ')',
-					[$new_input_id, $previous_input_id]);
+			db_execute_prepared("UPDATE data_template_data
+				SET data_input_id = ?
+				WHERE data_input_id = ?
+				AND data_template_id IN ($in)",
+				array_merge([$new_input_id, $previous_input_id], $params));
 
-				push_out_data_input_method($new_input_id);
-			}
+			push_out_data_input_method($new_input_id);
 		}
 	}
 }
@@ -2420,7 +2434,9 @@ function rewrite_snmp_enum_value(string|null $field_name, string|null $value = n
 
 /**
  * Returns an array containing the data query ID and index value given
- * a data query index type/value combination and a host ID
+ * a data query index type/value combination and a host ID. The database ignores
+ * upper and lower case, so a row with exactly this value comes first.
+ * Compare bytes in the connection character set even on a legacy cache.
  *
  * @param string $index_type    The type of the SNMP index field (e.g., field name).
  * @param string $index_value   The value of the SNMP index field.
@@ -2435,8 +2451,9 @@ function data_query_index(string $index_type, string $index_value, int $host_id,
 		WHERE field_name = ?
 		AND field_value = ?
 		AND host_id = ?
-		AND snmp_query_id = ?',
-		[$index_type, $index_value, $host_id, $data_query_id]);
+		AND snmp_query_id = ?
+		ORDER BY HEX(CAST(field_value AS CHAR)) = HEX(?) DESC, snmp_index',
+		[$index_type, $index_value, $host_id, $data_query_id, $index_value]);
 }
 
 /**
@@ -2818,7 +2835,8 @@ function calculate_or_set_index_order(array &$raw_xml) : void {
 	if (!isset($raw_xml['index_order']) && isset($raw_xml['fields']) && is_array($raw_xml['fields'])) {
 		foreach ($raw_xml['fields'] as $name => $attribs) {
 			if (isset($attribs['source']) && $attribs['source'] == 'index') {
-				$raw_xml['index_order'] = $name;
+				$raw_xml['index_order']         = $name;
+				$raw_xml['index_order_derived'] = true;
 
 				break;
 			}
@@ -3021,6 +3039,21 @@ function update_data_query_sort_cache(int $host_id, int $data_query_id) : string
 	} else {
 		// grab the first field off the list
 		$sort_field = $valid_index_types[0];
+	}
+
+	/* An index_order that the XML file does not name is only a first choice.
+	 * The data sources of a device are tied to the field that it already uses,
+	 * and they follow another object after a renumbering when it changes. */
+	if (!empty($raw_xml['index_order_derived'])) {
+		$stored_field = (string) db_fetch_cell_prepared('SELECT sort_field
+			FROM host_snmp_query
+			WHERE host_id = ?
+			AND snmp_query_id = ?',
+			[$host_id, $data_query_id]);
+
+		if (in_array($raw_xml['fields'][$stored_field]['direction'] ?? '', ['input', 'input-output'], true)) {
+			$sort_field = $stored_field;
+		}
 	}
 
 	// substitute variables
@@ -3277,21 +3310,29 @@ function update_snmp_index_order(array $local_data) : void {
 			[$local_data['host_id'], $local_data['snmp_query_id'], $local_data['snmp_index_on'], $local_data['snmp_index']]);
 
 		// only update data source index if there actually *is* an index returned from host_snmp_cache
-		if (!empty($snmp_cache_value)) {
+		if (!empty($snmp_cache_value) && !empty($local_data['data_template_data_id'])) {
+			$values = [
+				// the field to index on (ie. ifindex, ifip, etc)
+				'index_type'  => $local_data['snmp_index_on'],
+				// the actual value (ie. 3, 192.168.1.101, etc)
+				'index_value' => $snmp_cache_value
+			];
+
+			// the expected output type (ie. bytes, errors, packets); a data source without one stays without
+			if (isset($local_data['snmp_query_graph_id'])) {
+				$values['output_type'] = $local_data['snmp_query_graph_id'];
+			}
+
+			$params = [];
+
+			foreach ($values as $type_code => $value) {
+				array_push($params, $data_input_field[$type_code], $local_data['data_template_data_id'], $local_data['data_template_id'], $local_data['local_data_id'], $local_data['host_id'], $value);
+			}
+
 			db_execute_prepared('REPLACE INTO data_input_data
 				(data_input_field_id, data_template_data_id, data_template_id, local_data_id, host_id, t_value, value)
-				VALUES
-				(?, ?, ?, ?, ?, "", ?),
-				(?, ?, ?, ?, ?, "", ?),
-				(?, ?, ?, ?, ?, "", ?)',
-				[
-					// save the value to index on (ie. ifindex, ifip, etc)
-					$data_input_field['index_type'], $local_data['data_template_data_id'], $local_data['data_template_id'], $local_data['local_data_id'], $local_data['host_id'], $local_data['snmp_index_on'],
-					// save the actual value (ie. 3, 192.168.1.101, etc)
-					$data_input_field['index_value'], $local_data['data_template_data_id'], $local_data['data_template_id'], $local_data['local_data_id'], $local_data['host_id'], $snmp_cache_value,
-					// set the expected output type (ie. bytes, errors, packets)
-					$data_input_field['output_type'], $local_data['data_template_data_id'], $local_data['data_template_id'], $local_data['local_data_id'], $local_data['host_id'], $local_data['snmp_query_graph_id']
-				]
+				VALUES ' . implode(', ', array_fill(0, count($values), '(?, ?, ?, ?, ?, "", ?)')),
+				$params
 			);
 		}
 
@@ -3369,12 +3410,17 @@ function data_query_duplicate(int $_data_query_id, string $data_query_name) : in
 
 	$data_query_id = sql_save($save, 'snmp_query');
 
+	if (!$data_query_id) {
+		return false;
+	}
+
 	$_snmp_query_graph = db_fetch_assoc_prepared('SELECT *
 		FROM snmp_query_graph
 		WHERE snmp_query_id = ?',
 		[$_data_query_id]);
 
-	if (cacti_sizeof($_snmp_query_graph)) {
+	// An empty result is valid for a data query without graph types.
+	if (is_array($_snmp_query_graph)) {
 		foreach ($_snmp_query_graph as $_sqg) {
 			$save                  = $_sqg;
 			$save['id']            = 0;

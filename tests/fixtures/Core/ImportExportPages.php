@@ -33,7 +33,7 @@ function check(bool $condition, string $message) : void {
 	}
 }
 
-$GLOBALS['fixture'] = ['request' => [], 'columns' => [], 'logs' => [], 'headers' => [], 'messages' => [], 'calls' => []];
+$GLOBALS['fixture'] = ['request' => [], 'columns' => [], 'logs' => [], 'headers' => [], 'table_headers' => [], 'messages' => [], 'calls' => []];
 
 function __(string $format, mixed ...$arguments) : string {
 	return $arguments === [] ? $format : vsprintf($format, $arguments);
@@ -146,6 +146,10 @@ function import_package_get_name(string $xmlfile) : string {
 	return 'Sample <Package>';
 }
 
+function import_package_get_details(string $xmlfile) : array {
+	return ['version' => '', 'copyright' => '', 'author' => '', 'email' => '', 'homepage' => ''];
+}
+
 function import_package(string $xmlfile, mixed ...$arguments) : mixed {
 	$GLOBALS['fixture']['calls'][] = ['import_package', $arguments, basename($xmlfile)];
 
@@ -157,7 +161,7 @@ function package_prepare_import_array(array &$templates, array &$files, string $
 }
 
 // The differences link scenario loads the real function instead.
-if (($argv[1] ?? '') !== 'package-diff-link') {
+if (!in_array($argv[1] ?? '', ['package-diff-link', 'import-column-headers'], true)) {
 	function import_display_package_data(array $templates, array $files, string $package_name, string $filename, array $data, bool $multipackage = true) : void {
 		$GLOBALS['fixture']['calls'][] = ['display', $package_name];
 	}
@@ -186,7 +190,7 @@ function import_display_results(array $import_debug_info, array $filestatus, boo
 function get_item_xml(string $type, mixed $id, bool $follow_deps) : string {
 	$GLOBALS['fixture']['calls'][] = ['get_item_xml', $type];
 
-	return '<xml/>';
+	return $GLOBALS['fixture']['xml'] ?? '<xml/>';
 }
 
 function automation_snmp_option_import(array $snmp) : array {
@@ -208,7 +212,11 @@ function html_start_box(string $title, mixed ...$arguments) : void {
 function html_end_box(bool $trailing_br = true, bool $div = false) : void {
 }
 
+function html_header(array $header_items, mixed ...$arguments) : void {
+}
+
 function html_header_checkbox(array $header_items, mixed ...$arguments) : void {
+	$GLOBALS['fixture']['table_headers'][] = array_column($header_items, 'display');
 }
 
 function form_alternate_row(string $row_id = '', bool $light = false, bool $disabled = false) : void {
@@ -351,6 +359,28 @@ switch ($mode) {
 		check($templates['abc']['name'] === 'Traffic' && $templates['abc']['type_name'] === 'Graph Template', 'The template row is described');
 
 		break;
+	case 'import-column-headers':
+		\cacti_fixture_source_function($root . '/templates_import.php', 'display_template_data', __NAMESPACE__);
+		\cacti_fixture_source_function($root . '/package_import.php', 'import_display_package_data', __NAMESPACE__);
+		\cacti_fixture_source_function($root . '/lib/functions.php', 'cacti_js_encode', __NAMESPACE__);
+
+		$templates = ['hash' => ['type_name' => 'Graph Template', 'name' => 'Traffic', 'status' => 'new']];
+
+		display_template_data($templates);
+		$header = end($GLOBALS['fixture']['table_headers']);
+		check(end($header) === 'Changes/Differences', 'The template import table uses the corrected column heading');
+
+		$packages = ['hash' => ['package' => 'Sample', 'package_file' => 'sample.xml.gz', 'type_name' => 'Graph Template', 'name' => 'Traffic', 'status' => 'new']];
+
+		import_display_package_data($packages, [], 'Sample', 'sample.xml.gz', [], true);
+		$header = end($GLOBALS['fixture']['table_headers']);
+		check(end($header) === 'Changes/Differences', 'The multi-package import table uses the corrected column heading');
+
+		import_display_package_data($packages, [], 'Sample', 'sample.xml.gz', [], false);
+		$header = end($GLOBALS['fixture']['table_headers']);
+		check(end($header) === 'Changes/Differences', 'The single-package import table uses the corrected column heading');
+
+		break;
 	case 'package-preview-failure':
 		\cacti_fixture_source_function($root . '/package_import.php', 'form_save', __NAMESPACE__);
 
@@ -462,6 +492,38 @@ switch ($mode) {
 		form_save();
 
 		check(false, 'An unknown export type ends the request');
+
+		break;
+	case 'export-browser':
+		\cacti_fixture_source_function($root . '/templates_export.php', 'form_save', __NAMESPACE__);
+
+		function top_header() : void {
+		}
+
+		function bottom_footer() : void {
+		}
+
+		$GLOBALS['export_types']       = ['data_query' => ['name' => 'Data Query', 'title_sql' => 'SELECT name FROM snmp_query WHERE id=|id|']];
+		$GLOBALS['fixture']['request'] = ['save_component_export' => '1', 'export_type' => 'data_query', 'export_item_id' => '1', 'output_format' => '1'];
+		$GLOBALS['fixture']['xml']     = "<cacti><hash_04>\n\t<xml_path>&lt;path_cacti&gt;/resource/snmp_queries/interface.xml</xml_path>\n\t<name>A &amp; B</name>\n</hash_04></cacti>";
+
+		ob_start();
+		form_save();
+		$html = (string) ob_get_clean();
+
+		check(preg_match('#<pre>(.*)</pre>#s', $html, $match) === 1, 'The browser export prints the XML in a pre block');
+		check(str_contains($match[1], '&amp;lt;path_cacti&amp;gt;') && str_contains($match[1], 'A &amp;amp; B'), 'Entities in the exported XML stay encoded on the page');
+
+		// The text a browser shows, and a user copies, is the decoded page content
+		$copied = html_entity_decode($match[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+		check($copied === $GLOBALS['fixture']['xml'], 'The page shows the exact exported XML');
+
+		$previous = libxml_use_internal_errors(true);
+		$document = simplexml_load_string($copied);
+		libxml_use_internal_errors($previous);
+
+		check($document !== false && (string) $document->hash_04->xml_path === '<path_cacti>/resource/snmp_queries/interface.xml', 'The copied XML parses');
 
 		break;
 	case 'snmp-option-results':
