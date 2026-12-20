@@ -43,7 +43,7 @@
         "ext-sqlite3": "*",
         "ext-xml": "*",
         "firebase/php-jwt": "^7.2",
-        "greew/oauth2-azure-provider": "^2.0",
+        "ipwsystems/oauth2-entraid-provider": "^2.0",
         "guzzlehttp/guzzle": "^7.18",
         "guzzlehttp/promises": "^2.6",
         "guzzlehttp/psr7": "^2.13",
