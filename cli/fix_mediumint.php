@@ -195,37 +195,33 @@ function database_fix_mediumint_columns() : int {
 
 		// print "Checking $table" . PHP_EOL;
 
-		if (!array_key_exists($table, $tables)) {
+		// a table name cannot be bound, so only plain names are inspected
+		if (!array_key_exists($table, $tables) && db_is_safe_identifier($table)) {
 			$columns = array_rekey(
-				db_fetch_assoc('SHOW COLUMNS FROM ' . $table),
+				db_fetch_assoc('SHOW COLUMNS FROM `' . $table . '`'),
 				'Field', ['Type', 'Null', 'Key', 'Default', 'Extra']
 			);
 
 			foreach ($columns as $field => $attribs) {
 				if (array_key_exists($field, $known_columns)) {
+					// only widen a mediumint, other tables may keep their own wider or signed type
 					if (!str_contains($attribs['Type'], 'mediumint')) {
-						if (str_contains($attribs['Type'], 'int(10) unsigned')) {
-							debug("Column $field in Table $table already converted.");
+						debug("Column $field in Table $table is not a mediumint.");
 
-							continue;
-						}
+						continue;
 					}
 
+					// each column is altered on its own table, never appended to an earlier statement
+					$sql = 'ALTER TABLE `' . $table . '` MODIFY COLUMN `' . $field . '`';
+
 					if (cacti_strtolower($attribs['Extra']) == 'auto_increment') {
-						$sql .= ($i == 0 ? '' : ', ') . ' MODIFY COLUMN ' . $field . ' int(10) unsigned NOT NULL AUTO_INCREMENT';
+						$sql .= ' int(10) unsigned NOT NULL AUTO_INCREMENT';
+					} elseif ($attribs['Default'] != '') {
+						$sql .= ' int(10) unsigned NOT NULL default "' . $attribs['Default'] . '"';
+					} elseif ($attribs['Null'] == 'NO') {
+						$sql .= ' int(10) unsigned NOT NULL';
 					} else {
-						if ($attribs['Default'] != '') {
-							$sql .= ($i == 0 ? '' : ', ') .
-								' MODIFY COLUMN ' .
-								$field .
-								' int(10) unsigned NOT NULL default "' .
-								$attribs['Default'] .
-								'"';
-						} elseif ($attribs['Null'] == 'NO') {
-							$sql .= ($i == 0 ? '' : ', ') . ' MODIFY COLUMN ' . $field . ' int(10) unsigned NOT NULL';
-						} else {
-							$sql .= ($i == 0 ? '' : ', ') . ' MODIFY COLUMN ' . $field . ' int(10) unsigned DEFAULT NULL';
-						}
+						$sql .= ' int(10) unsigned DEFAULT NULL';
 					}
 
 					debug("Updating Table $table.");
@@ -240,7 +236,11 @@ function database_fix_mediumint_columns() : int {
 }
 
 function database_get_column_attribs(string $table, string $column) : mixed {
-	return db_fetch_row("SHOW COLUMNS FROM $table LIKE '$column'");
+	if (!db_is_safe_identifier($table)) {
+		return [];
+	}
+
+	return db_fetch_row_prepared("SHOW COLUMNS FROM `$table` LIKE ?", [$column]);
 }
 
 function debug(string $string) : void {

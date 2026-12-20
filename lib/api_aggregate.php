@@ -325,15 +325,37 @@ function aggregate_graphs_insert_graph_items(int $_new_graph_id, int $_old_graph
 					$graph_item['cdef_id'] = $make0_cdef;
 
 					// try to pick the best totaling cf id
-					$graph_item['consolidation_function_id'] = db_fetch_cell('SELECT consolidation_function_id
+					$cf_where  = '';
+					$cf_params = [$graph_item['sequence']];
+
+					[$mg_in, $mg_params] = db_in_params($member_graphs);
+
+					if ($mg_in !== '') {
+						$cf_where .= " AND local_graph_id IN ($mg_in)";
+						$cf_params = array_merge($cf_params, $mg_params);
+					}
+
+					[$skip_in, $skip_params] = db_in_params($_skip);
+
+					if ($skip_in !== '') {
+						$cf_where .= " AND sequence NOT IN ($skip_in)";
+						$cf_params = array_merge($cf_params, $skip_params);
+					}
+
+					[$tot_in, $tot_params] = db_in_params($_totali);
+
+					if ($tot_in !== '') {
+						$cf_where .= " AND sequence IN ($tot_in)";
+						$cf_params = array_merge($cf_params, $tot_params);
+					}
+
+					$graph_item['consolidation_function_id'] = db_fetch_cell_prepared("SELECT consolidation_function_id
 						FROM graph_templates_item
 						WHERE color_id > 0
-						AND sequence = ' . $graph_item['sequence'] .
-						(cacti_sizeof($member_graphs) ? ' AND ' . array_to_sql_or($member_graphs, 'local_graph_id') : '') .
-						(cacti_sizeof($_skip) ? ' AND sequence NOT IN (' . implode(',', $_skip) . ')' : '') .
-						(cacti_sizeof($_totali) ? ' AND sequence IN (' . implode(',', $_totali) . ')' : '') . '
+						AND sequence = ?
+						$cf_where
 						ORDER BY sequence ASC
-						LIMIT 1');
+						LIMIT 1", $cf_params);
 				}
 			} elseif ($graph_item['graph_type_id'] == GRAPH_ITEM_TYPE_AREA ||
 				$graph_item['graph_type_id'] == GRAPH_ITEM_TYPE_LINE1 ||
@@ -566,7 +588,7 @@ function aggregate_graph_items_save(array $items, string $table) : bool {
 
 	// remove all old items
 	if (isset($items[0][$id_field])) {
-		db_execute("DELETE FROM $table WHERE " . $id_field . '=' . $items[0][$id_field]);
+		db_execute_prepared("DELETE FROM $table WHERE $id_field = ?", [$items[0][$id_field]]);
 	}
 
 	if (db_execute($sql) == 1) {
@@ -830,29 +852,32 @@ function aggregate_reorder_ds_graph(int $base, string $graph_template_id, int $a
 			$sql_order = 'FIELD(dtr.local_data_id, ' . implode(', ', $list) . '), gti.sequence';
 		}
 
+		[$in, $params] = db_in_params($list);
+
+		// the FIELD() order list holds the local_data_id integers read above
 		$sql = "SELECT gti.id, gti.task_item_id, graph_type_id
 			FROM graph_templates_item AS gti
 			LEFT JOIN data_template_rrd AS dtr
 			ON gti.task_item_id = dtr.id
-			WHERE gti.local_graph_id = $aggregate
-			AND dtr.local_data_id IN (" . implode(', ', $list) . ")
+			WHERE gti.local_graph_id = ?
+			AND dtr.local_data_id IN ($in)
 			ORDER BY $sql_order";
 
 		if ($reorder != AGGREGATE_ORDER_NONE && $reorder != AGGREGATE_ORDER_DS_GRAPH) {
-			$color_ids = db_fetch_assoc("SELECT color_id
+			$color_ids = ($in === '') ? [] : db_fetch_assoc_prepared("SELECT color_id
 				FROM graph_templates_item AS gti
 				LEFT JOIN data_template_rrd AS dtr
 				ON gti.task_item_id = dtr.id
-				WHERE gti.local_graph_id = $aggregate
-				AND dtr.local_data_id IN (" . implode(', ', $list) . ')
-				ORDER BY gti.sequence');
+				WHERE gti.local_graph_id = ?
+				AND dtr.local_data_id IN ($in)
+				ORDER BY gti.sequence", array_merge([$aggregate], $params));
 		} else {
 			$color_ids = [];
 		}
 
 		cacti_log(__FUNCTION__ . ' sql: ' . $sql, false, 'AGGREGATE', POLLER_VERBOSITY_DEBUG);
 
-		$items = db_fetch_assoc($sql);
+		$items = ($in === '') ? [] : db_fetch_assoc_prepared($sql, array_merge([$aggregate], $params));
 		$i     = 0;
 
 		foreach ($items as $item) {

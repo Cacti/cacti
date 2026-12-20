@@ -39,6 +39,9 @@ require_once dirname(__DIR__) . '/Helpers/FakeMySQLPDO.php';
  * a full run can hand sqlite a MySQL modifier in the middle of a SELECT list.
  */
 class InputTypesPDO extends FakeMySQLPDO {
+	/** Whether each device lookup bypassed the database query cache. */
+	public array $uncached_host_reads = [];
+
 	/**
 	 * Strips SQL_NO_CACHE, then prepares the query.
 	 *
@@ -48,6 +51,10 @@ class InputTypesPDO extends FakeMySQLPDO {
 	 * @return PDOStatement|false The prepared statement
 	 */
 	public function prepare(string $query, array $options = []) : PDOStatement|false {
+		if (preg_match('/\bFROM\s+host\b/i', $query)) {
+			$this->uncached_host_reads[] = (bool) preg_match('/\bSQL_NO_CACHE\b/i', $query);
+		}
+
 		return parent::prepare(preg_replace('/\bSQL_NO_CACHE\b/', '', $query), $options);
 	}
 }
@@ -155,6 +162,36 @@ afterEach(function () {
 	@unlink($this->log_file);
 });
 
+test('a source without a device can run a local script but cannot poll SNMP', function () {
+	// Exercise the defensive fallback for a partial host row at the PDO boundary.
+	$conn = new class extends InputTypesPDO {
+		public function prepare(string $query, array $options = []) : PDOStatement|false {
+			if (str_contains($query, 'FROM host')) {
+				$query = 'SELECT NULL AS id, 2 AS poller_id WHERE CAST(? AS INTEGER) = 8605';
+			}
+
+			return parent::prepare($query, $options);
+		}
+	};
+	$conn->exec('CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT)');
+	$conn->exec("INSERT INTO settings VALUES ('process_leveling', 'on'), ('poller_interval', '300')");
+	input_types_wire($conn);
+
+	expect(api_poller_get_rrd_next_step(0, 600, 8600))->toBe(0)
+		->and(api_poller_cache_item_add(8605, ['snmp_version' => 3], 0, 300, POLLER_ACTION_SNMP, 'load', 1))->toBeNull();
+
+	$item = api_poller_cache_item_add(8605, [], 0, 300, POLLER_ACTION_SCRIPT, 'load', 1, 'uptime');
+	$row  = $conn->query("VALUES $item")->fetch(PDO::FETCH_NUM);
+
+	expect(array_slice($row, 0, 5))->toBe([0, 1, 0, POLLER_ACTION_SCRIPT, 'None'])
+		->and(array_slice($row, 5, 12))->toBe(array_fill(0, 12, ''))
+		->and($row[22])->toBe('uptime');
+
+	// The normalized row also serves later scripts with no host record.
+	$local = api_poller_cache_item_add(0, [], 0, 300, POLLER_ACTION_SCRIPT, 'load', 1, 'uptime');
+	expect($local)->toBe($item);
+});
+
 test('a multi-output script is cached with its expanded command and no item name', function () {
 	$conn = input_types_seed(81);
 
@@ -169,7 +206,28 @@ test('a multi-output script is cached with its expanded command and no item name
 	$conn->exec("INSERT INTO data_input_data VALUES (814, 813, 'router.example.net'), (815, 813, 'short')");
 	input_types_wire($conn);
 
-	$items = update_poller_cache(801, false);
+	// Only one warning is sent per process. Exercise equality before the
+	// first short step and repeat it afterwards to check suppression.
+	$GLOBALS['config'][OPTIONS_CLI]['poller_interval'] = '300';
+	$GLOBALS['config'][OPTIONS_CLI]['admin_user']      = 0;
+	expect(api_poller_get_rrd_next_step(81, 300, 800))->toBe(0)
+		->and(file_exists($this->log_file))->toBeFalse();
+
+	ob_start();
+
+	try {
+		$items = update_poller_cache(801, false);
+		expect(api_poller_get_rrd_next_step(81, 299, 802))->toBe(0);
+	} finally {
+		$output = ob_get_clean();
+	}
+
+	expect($output)->toBe('');
+
+	$log = file_get_contents($this->log_file);
+	expect(substr_count($log, 'The Poller Interval is'))->toBe(1)
+		->and($log)->toContain('The Poller Interval is 300 and you have a Data Source with a sampling interval of 60.')
+		->and($log)->toContain('Unable to send administrative Email.');
 
 	expect($items)->toHaveCount(1)
 		->and($items[0])->toStartWith('(801, 1, 81, ' . POLLER_ACTION_SCRIPT . ',')
@@ -325,4 +383,101 @@ test('a flush with no data source ids for a disabled remote poller still warns o
 	expect($rows)->toBe(['load', 'stale'])
 		->and(array_keys($messages))->toBe(['poller_down_2'])
 		->and($messages['poller_down_2']['message'])->toContain('Remote Poller 2 is Down');
+});
+
+test('poller cache admits only supported SNMP versions with the required community', function () {
+	$conn = input_types_seed(8601);
+	$conn->exec("INSERT INTO host (id, disabled) VALUES (8602, 'on')");
+	input_types_wire($conn);
+
+	expect(api_poller_cache_item_add(8602, [], 8603, 300, POLLER_ACTION_SCRIPT, 'load', 1))->toBeNull()
+		->and(api_poller_cache_item_add(8604, [], 8603, 300, POLLER_ACTION_SCRIPT, 'load', 1))->toBeNull();
+
+	foreach ([[0, 'public'], [4, 'public'], [1, ''], [2, null], [2, '']] as [$version, $community]) {
+		$override = ['snmp_version' => $version, 'snmp_community' => $community];
+
+		expect(api_poller_cache_item_add(8601, $override, 8603, 300, POLLER_ACTION_SNMP, 'load', 1))->toBeNull();
+	}
+
+	// A failed override must not poison the device cached for the next item.
+	$snmp   = api_poller_cache_item_add(8601, [], 8603, 300, POLLER_ACTION_SNMP, 'load', 1);
+	$script = api_poller_cache_item_add(8601, ['snmp_version' => 0], 8603, 300, POLLER_ACTION_SCRIPT, 'load', 1);
+
+	$rows = $conn->query("VALUES $snmp, $script")->fetchAll(PDO::FETCH_NUM);
+	expect(array_slice($rows[0], 3, 4))->toBe([POLLER_ACTION_SNMP, 'router.example.net', 'public', '2'])
+		->and(array_slice($rows[1], 3, 4))->toBe([POLLER_ACTION_SCRIPT, 'router.example.net', 'public', '0']);
+});
+
+test('poller cache persists the device defaults and per source overrides in their own columns', function () {
+	$conn = input_types_seed_remote();
+	$conn->exec('UPDATE host SET id = 8701');
+	$conn->exec("INSERT INTO data_template_data (local_data_id, name, data_source_path)
+		VALUES (8702, 'traffic', '<path_rra>/traffic.rrd'), (8703, 'status', '<path_rra>/status.rrd')");
+	input_types_wire($conn);
+
+	$override = [
+		'snmp_version'         => '3',
+		'snmp_community'       => '',
+		'snmp_username'        => 'reader',
+		'snmp_password'        => 'auth-value',
+		'snmp_auth_protocol'   => 'SHA',
+		'snmp_priv_passphrase' => 'priv-value',
+		'snmp_priv_protocol'   => 'AES',
+		'snmp_context'         => 'router',
+		'snmp_engine_id'       => '80000001',
+		'snmp_port'            => 1161,
+	];
+
+	$items = [api_poller_cache_item_add(8701, $override, 8702, 600, POLLER_ACTION_SNMP, 'traffic', 2, '.1.3.6', 'second', 'third')];
+
+	// Both rows must use the same device snapshot even if the device changes mid-build.
+	$conn->exec("UPDATE host SET hostname = 'changed.example.net' WHERE id = 8701");
+	$items[] = api_poller_cache_item_add(8701, ['snmp_version' => 1], 8703, 300, POLLER_ACTION_SNMP, 'status', 1);
+
+	// The first lookup must bypass MySQL's query cache. The second item
+	// shares the poller's snapshot without another trip to the database.
+	expect($conn->uncached_host_reads)->toBe([SQL_NO_CACHE !== '']);
+
+	poller_update_poller_cache_from_buffer([8702, 8703], $items);
+
+	$rows = $conn->query('SELECT * FROM poller_item WHERE host_id = 8701 ORDER BY local_data_id')->fetchAll(PDO::FETCH_NUM);
+
+	expect($rows)->toBe([
+		[8702, 1, 8701, POLLER_ACTION_SNMP, 'router.example.net', '', 3, 500, 3, 'reader', 'auth-value',
+			'SHA', 'priv-value', 'AES', 'router', '80000001', 1161, 'traffic', CACTI_PATH_RRA . '/traffic.rrd',
+			2, 600, 0, '.1.3.6', 'second', 'third', 1],
+		[8703, 1, 8701, POLLER_ACTION_SNMP, 'router.example.net', 'public', 1, 500, 3, null, null,
+			null, null, null, null, null, 161, 'status', CACTI_PATH_RRA . '/status.rrd',
+			1, 300, 0, '', '', '', 1],
+	]);
+});
+
+test('levelling rotates distinct sources and resets on a new device or when disabled', function () {
+	$conn = input_types_seed(8801);
+	$conn->exec("INSERT INTO settings VALUES ('process_leveling', 'on'), ('poller_interval', '60')");
+	input_types_wire($conn);
+
+	// A 125 second step spans three polls. A second output shares its
+	// source's slot, and a source polled every cycle consumes no slot.
+	expect(api_poller_get_rrd_next_step(8801, 125, 10))->toBe(0)
+		->and(api_poller_get_rrd_next_step(8801, 125, 11))->toBe(60)
+		->and(api_poller_get_rrd_next_step(8801, 125, 11))->toBe(60)
+		->and(api_poller_get_rrd_next_step(8801, 60, 12))->toBe(0)
+		->and(api_poller_get_rrd_next_step(8801, 125, 13))->toBe(120)
+		->and(api_poller_get_rrd_next_step(8801, 125, 14))->toBe(0)
+		->and(api_poller_get_rrd_next_step(8802, 125, 15))->toBe(0)
+		->and(api_poller_get_rrd_next_step(8802, 125, 16))->toBe(60);
+
+	$GLOBALS['config'][OPTIONS_CLI]['process_leveling'] = '';
+	expect(api_poller_get_rrd_next_step(8802, 125, 17))->toBe(0);
+
+	$GLOBALS['config'][OPTIONS_CLI]['process_leveling'] = 'on';
+	$GLOBALS['config'][OPTIONS_CLI]['poller_interval']  = '';
+	expect(api_poller_get_rrd_next_step(8802, 600, 18))->toBe(300)
+		->and(api_poller_get_rrd_next_step(8802, 600, 19))->toBe(0);
+
+	// The option cache preserves the type passed to set_config_option()
+	// until the next reload from the settings table.
+	set_config_option('process_leveling', true);
+	expect(api_poller_get_rrd_next_step(8802, 600, 20))->toBe(300);
 });

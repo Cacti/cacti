@@ -701,7 +701,7 @@ msgstr ""
 msgid "Failed to verify token"
 msgstr ""
 
-#: auth_2fa.php
+#: auth_2fa.php lib/auth.php
 msgid "2FA Verification"
 msgstr ""
 
@@ -721,7 +721,7 @@ msgstr ""
 msgid "Verify"
 msgstr ""
 
-#: auth_changepassword.php
+#: auth_changepassword.php auth_resetpassword.php
 msgid "You cannot use a previously entered password!"
 msgstr ""
 
@@ -14601,12 +14601,27 @@ msgid "Plugin '%s' is already at version %s."
 msgstr ""
 
 #: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' cannot be upgraded. %s"
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' files are at version %s, but the plugin still records version %s. It finishes the upgrade itself when one of its pages is opened."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
 msgid "The new version was not recorded."
 msgstr ""
 
 #: lib/Plugin/PluginInstaller.php
 #, php-format
 msgid "Plugin '%s' was upgraded from %s to %s."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' files belong to user %s. Run this command as that user, not as root."
 msgstr ""
 
 #: lib/Plugin/PluginInstaller.php
@@ -15184,6 +15199,11 @@ msgstr ""
 
 #: lib/api_device.php
 #, php-format
+msgid "Unable to remove Device %s because Data Source cleanup did not complete."
+msgstr ""
+
+#: lib/api_device.php
+#, php-format
 msgid "Unable to remove Device %s because dependent database cleanup failed."
 msgstr ""
 
@@ -15203,6 +15223,10 @@ msgstr ""
 
 #: lib/api_device.php
 msgid "Unable to remove the selected Devices because Graph cleanup did not complete."
+msgstr ""
+
+#: lib/api_device.php
+msgid "Unable to remove the selected Devices because Data Source cleanup did not complete."
 msgstr ""
 
 #: lib/api_device.php
@@ -15507,6 +15531,10 @@ msgid "Password Change Required"
 msgstr ""
 
 #: lib/auth.php
+msgid "You must verify your second factor to access this area of Cacti."
+msgstr ""
+
+#: lib/auth.php
 #, php-format
 msgid "Your account had not been used for %d days.  Accounts that are not used for %d days are disabled."
 msgstr ""
@@ -15588,6 +15616,15 @@ msgstr ""
 
 #: lib/auth.php
 msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
+msgstr ""
+
+#: lib/auth.php
+msgid "Cacti LDAP Directory Error"
+msgstr ""
+
+#: lib/auth.php
+#, php-format
+msgid "Cacti could not search the LDAP directory configured for %s because the directory server is unreachable or the LDAP configuration is wrong.  No LDAP user can log in until it is corrected.  Directory response: %s"
 msgstr ""
 
 #: lib/auth.php
@@ -19754,6 +19791,11 @@ msgstr ""
 
 #: lib/ldap.php
 #, php-format
+msgid "Unable to search the directory (%s) on Server (%s)"
+msgstr ""
+
+#: lib/ldap.php
+#, php-format
 msgid "Unexpected error %s (Ldap Error: %s) on Server (%s)"
 msgstr ""
 
@@ -20008,7 +20050,7 @@ msgstr ""
 
 #: lib/plugins.php
 #, php-format
-msgid "Unable to get %s from GitHub/GitLab location."
+msgid "Plugin '%s' %s was skipped because its archive could not be downloaded."
 msgstr ""
 
 #: lib/plugins.php
@@ -22062,6 +22104,10 @@ msgstr ""
 
 #: managers.php
 msgid "Enable Forwarding Objects"
+msgstr ""
+
+#: oauth2.php
+msgid "The OAuth2 provider did not authorize Cacti. The Cacti log has the reason."
 msgstr ""
 
 #: oauth2.php

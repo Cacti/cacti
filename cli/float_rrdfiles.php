@@ -376,7 +376,7 @@ function float_rrdfile(string $rrd_path, int $local_data_id, mixed $step, int $s
 
 	$return     = 0;
 	$output     = [];
-	$command    = cacti_escapeshellcmd($rrdtool_bin) . ' dump ' . cacti_escapeshellarg($rrd_path);
+	$command    = cacti_escapeshellarg($rrdtool_bin) . ' dump ' . cacti_escapeshellarg($rrd_path);
 	$db_prefix  = '                       ';
 
 	if (file_exists($rrd_path)) {
@@ -534,7 +534,7 @@ function float_rrdfile(string $rrd_path, int $local_data_id, mixed $step, int $s
 				// restore the file
 				$return  = 0;
 				$output  = [];
-				$command = cacti_escapeshellcmd($rrdtool_bin) .
+				$command = cacti_escapeshellarg($rrdtool_bin) .
 					' restore -f ' .
 					cacti_escapeshellarg($tmp_file) .
 					' ' .

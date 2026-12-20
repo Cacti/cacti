@@ -272,7 +272,7 @@ if (!file_exists($rrdtool)) {
 	}
 }
 
-$response = shell_exec(cacti_escapeshellcmd($rrdtool));
+$response = shell_exec(cacti_escapeshellarg($rrdtool));
 
 if (strlen((string) $response)) {
 	$response_array = explode(' ', (string) $response);
@@ -308,13 +308,13 @@ if ($finrrd === '') {
 
 // execute the dump commands
 debug("Creating XML file '$oldxmlfile' from '$oldrrd'");
-shell_exec(cacti_escapeshellcmd($rrdtool) . ' dump ' . cacti_escapeshellarg($oldrrd) . ' > ' . cacti_escapeshellarg($oldxmlfile));
+shell_exec(cacti_escapeshellarg($rrdtool) . ' dump ' . cacti_escapeshellarg($oldrrd) . ' > ' . cacti_escapeshellarg($oldxmlfile));
 
 debug("Creating XML file '$newxmlfile' from '$newrrd'");
-shell_exec(cacti_escapeshellcmd($rrdtool) . ' dump ' . cacti_escapeshellarg($newrrd) . ' > ' . cacti_escapeshellarg($newxmlfile));
+shell_exec(cacti_escapeshellarg($rrdtool) . ' dump ' . cacti_escapeshellarg($newrrd) . ' > ' . cacti_escapeshellarg($newxmlfile));
 
-// read the xml files into arrays
-if (file_exists($oldxmlfile)) {
+// read the xml files into arrays, the shell creates an empty one when RRDtool fails
+if (is_file($oldxmlfile) && filesize($oldxmlfile) > 0) {
 	$old_output = file($oldxmlfile);
 
 	// remove the temp file
@@ -325,7 +325,7 @@ if (file_exists($oldxmlfile)) {
 	exit(-12);
 }
 
-if (file_exists($newxmlfile)) {
+if (is_file($newxmlfile) && filesize($newxmlfile) > 0) {
 	$new_output = file($newxmlfile);
 
 	// remove the temp file
@@ -470,7 +470,7 @@ function getOldRRDValue(array &$old_flat, int $dsnum, string $cf, int $time) : s
 
 		$result = $stmt->execute();
 
-		while ($row = $result->fetchArray()) {
+		if ($row = $result->fetchArray()) {
 			return $row['value'];
 		}
 

@@ -46,7 +46,7 @@ function db_execute(string $sql, bool $log = true, mixed $db_conn = false) : boo
 }
 
 function db_execute_prepared(string $sql, array $params = [], bool $log = true, mixed $db_conn = false, string $function = '') : bool {
-	$GLOBALS['fixture_executed'][] = [$sql, $log];
+	$GLOBALS['fixture_executed'][]                       = [$sql, $log];
 	$GLOBALS['affected_rows'][spl_object_hash($db_conn)] = 1;
 
 	return $GLOBALS['fixture_execute_result'];
@@ -61,6 +61,7 @@ function db_is_safe_identifier(string $name) : bool {
 }
 
 \cacti_fixture_source_function($root . '/lib/database.php', 'db_close', __NAMESPACE__);
+\cacti_fixture_source_function($root . '/lib/database.php', 'db_current_connection', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/lib/database.php', 'db_insert_batch', __NAMESPACE__);
 
 global $database_sessions, $database_details, $database_hostname, $database_port, $database_default, $database_persist, $error_logged, $config;
@@ -91,9 +92,9 @@ check(db_close() === true, 'default connection closed');
 check($database_details === [] && $reference->get() === null, 'default connection details released');
 
 // an explicit handle that no session slot owns is released too
-$remote = new \stdClass();
+$remote                                     = new \stdClass();
 $database_details[spl_object_hash($remote)] = ['database_conn' => $remote, 'database_hostname' => 'remote'];
-$reference = \WeakReference::create($remote);
+$reference                                  = \WeakReference::create($remote);
 check(db_close($remote) === true && $remote === null, 'explicit connection closed');
 check($database_details === [] && $reference->get() === null, 'explicit connection details released');
 

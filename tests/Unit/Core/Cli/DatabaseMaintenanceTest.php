@@ -18,7 +18,7 @@ test('a plugin upgrade step that fails is logged and does not end the audit', fu
 test('repair uses live metadata only for dynamic conversion of eligible base tables', function ($scenario) {
 	$events = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/DatabaseMaintenance.php', [$scenario]);
 
-	expect(array_values(preg_grep('/^ALTER/', $events)))->toBe($scenario === 'dynamic' ? ['ALTER TABLE host ROW_FORMAT=DYNAMIC'] : [])
+	expect(array_values(preg_grep('/^ALTER/', $events)))->toBe($scenario === 'dynamic' ? ['ALTER TABLE `host` ROW_FORMAT=DYNAMIC'] : [])
 		->and(preg_grep('/^REPAIR/', $events))->toHaveCount(4)
 		->and(array_keys($events, 'metadata', true))->toHaveCount($scenario === 'plain' ? 0 : 1);
 })->with(['dynamic', 'plain', 'unavailable', 'no-result']);

@@ -268,7 +268,7 @@ if ($rrdtool_bin == '') {
 if (cacti_sizeof($rrdfiles)) {
 	foreach ($rrdfiles as $f) {
 		if (file_exists($f['rrd'])) {
-			$command = cacti_escapeshellcmd($rrdtool_bin) . ' tune ' . cacti_escapeshellarg($f['rrd']);
+			$command = cacti_escapeshellarg($rrdtool_bin) . ' tune ' . cacti_escapeshellarg($f['rrd']);
 
 			$data_sources = explode(',', $f['data_sources']);
 
