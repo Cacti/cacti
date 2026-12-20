@@ -146,7 +146,8 @@ function api_notification_recipients(array|string|RecipientInterface $recipients
  *
  * The options array accepts `importance` plus channel-specific arrays. Email
  * options are: from, cc, bcc, reply_to, html, text, attachments, headers and
- * expand_ids.
+ * expand_ids. A webhook uses one endpoint per send, regardless of the number
+ * of recipients for the other channels.
  *
  * @param list<string>         $channels
  * @param array<string, mixed> $options
@@ -162,10 +163,20 @@ function api_notification_send(string $subject, string $content, array|string|Re
 			throw new InvalidArgumentException('At least one notification recipient is required.');
 		}
 
-		$notification = new CactiNotification($subject, $content, $channels, $options);
-
 		$notifier ??= new Notifier(api_notification_channels());
-		$notifier->send($notification, ...$normalized);
+
+		// Symfony calls each channel once per recipient. Include the fixed
+		// webhook endpoint only on the first pass, preserving channel order.
+		if (count($normalized) > 1 && in_array('webhook', $channels, true)) {
+			$notifier->send(new CactiNotification($subject, $content, $channels, $options), array_shift($normalized));
+			$channels = array_values(array_diff($channels, ['webhook']));
+
+			if ($channels === []) {
+				return true;
+			}
+		}
+
+		$notifier->send(new CactiNotification($subject, $content, $channels, $options), ...$normalized);
 
 		return true;
 	} catch (Throwable $e) {
