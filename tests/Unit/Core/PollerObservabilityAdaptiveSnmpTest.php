@@ -44,6 +44,8 @@ function poller_metrics_seed_db() : FakeMySQLPDO {
 		bulk_walk_size INTEGER NOT NULL,
 		snmp_timeout INTEGER NOT NULL
 	)');
+	$conn->exec('CREATE TABLE poller_item (host_id INTEGER, poller_id INTEGER, snmp_timeout INTEGER)');
+	$conn->exec('INSERT INTO poller_item VALUES (11, 1, 1000), (11, 1, 3000), (20, 2, 500), (20, 1, 500)');
 	$conn->exec('CREATE TABLE poller_output (local_data_id INTEGER, rrd_name TEXT)');
 	$conn->exec('CREATE TABLE poller_output_boost (local_data_id INTEGER, rrd_name TEXT)');
 
@@ -124,6 +126,59 @@ test('snmp_adaptive_apply_host persists tuned SNMP settings to the host table', 
 
 	expect(fn () => snmp_adaptive_apply_host(999, true, false, 0, [], $conn))
 		->toThrow(InvalidArgumentException::class, 'Host #999 not found.');
+});
+
+test('failed host or poller cache writes leave the previous settings in place', function (string $table) : void {
+	$conn = poller_metrics_seed_db();
+	$conn->exec("CREATE TRIGGER reject_update BEFORE UPDATE ON $table BEGIN SELECT RAISE(ABORT, 'rejected'); END");
+
+	expect(fn () => snmp_adaptive_apply_host(11, true, dbConn: $conn))->toThrow(RuntimeException::class)
+		->and($conn->query('SELECT bulk_walk_size, snmp_timeout FROM host WHERE id = 11')->fetch())
+		->toBe(['bulk_walk_size' => 16, 'snmp_timeout' => 1000])
+		->and($conn->inTransaction())->toBeFalse();
+})->with(['host', 'poller_item']);
+
+test('the next poll uses the new timeout and keeps distinct per-source timeouts', function () : void {
+	$conn = poller_metrics_seed_db();
+
+	snmp_adaptive_apply_host(11, true, dbConn: $conn);
+
+	expect($conn->query('SELECT snmp_timeout FROM poller_item WHERE host_id = 11 ORDER BY snmp_timeout')->fetchAll(PDO::FETCH_COLUMN))
+		->toBe([1500, 3000]);
+});
+
+test('remote host and poller cache follow the primary only on the assigned collector', function () : void {
+	$conn   = poller_metrics_seed_db();
+	$remote = poller_metrics_seed_db();
+
+	snmp_adaptive_apply_host(20, true, dbConn: $conn, remoteConn: $remote);
+
+	foreach ([$conn, $remote] as $db) {
+		expect($db->query('SELECT bulk_walk_size, snmp_timeout FROM host WHERE id = 20')->fetch())
+			->toBe(['bulk_walk_size' => 5, 'snmp_timeout' => 750])
+			->and($db->query('SELECT snmp_timeout FROM poller_item WHERE host_id = 20 ORDER BY poller_id')->fetchAll(PDO::FETCH_COLUMN))
+			->toBe([500, 750]);
+	}
+});
+
+test('an explicit database cannot accidentally tune a different installation on the default connection', function () : void {
+	$conn = poller_metrics_seed_db();
+
+	expect(snmp_adaptive_apply_host(20, dbConn: $conn)['changed'])->toBeFalse()
+		->and(fn () => snmp_adaptive_apply_host(20, true, dbConn: $conn))->toThrow(RuntimeException::class, 'Collector #2 unavailable')
+		->and($conn->query('SELECT snmp_timeout FROM host WHERE id = 20')->fetchColumn())->toBe(500);
+});
+
+test('a failed remote update cannot leave a successful local backoff', function () : void {
+	$conn   = poller_metrics_seed_db();
+	$remote = poller_metrics_seed_db();
+	$remote->exec('DELETE FROM host WHERE id = 20');
+
+	expect(fn () => snmp_adaptive_apply_host(20, true, dbConn: $conn, remoteConn: $remote))->toThrow(RuntimeException::class)
+		->and($conn->query('SELECT snmp_timeout FROM host WHERE id = 20')->fetchColumn())->toBe(500)
+		->and($conn->query('SELECT snmp_timeout FROM poller_item WHERE host_id = 20 AND poller_id = 2')->fetchColumn())->toBe(500)
+		->and($conn->inTransaction())->toBeFalse()
+		->and($remote->inTransaction())->toBeFalse();
 });
 
 test('cli/poller_metrics.php --help exits cleanly', function () : void {
