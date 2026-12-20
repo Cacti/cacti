@@ -5350,6 +5350,76 @@ function auth_ldap_search_account_rejected(string $source, string $error_text) :
 }
 
 /**
+ * Tells whether an LDAP DN search failed because of the directory server or
+ * Cacti's LDAP configuration rather than the username being looked up.  The
+ * search binds with an administrator stored credential (or anonymously), so
+ * the person logging in controls only the username.  These failures are an
+ * operations problem that every user hits the same way, not a brute force
+ * signal, and must not count toward the account lockout.
+ *
+ * DN search error_num values, from Ldap::Search() and Ldap::Connect():
+ *
+ *   #   LdapError constant      Cause                                    Class
+ *   --  ----------------------  ---------------------------------------  ---------------
+ *   0   Success                 DN found                                 none
+ *   1   Failure                 Search account bind rejected             search account
+ *   2   UndefinedUsername       The typed username is empty              per-username
+ *   3   ProtocolErrorVersion    Unable to set the protocol version       directory
+ *   4   ProtocolErrorReferral   Unable to set the referrals option       directory
+ *   5   ProtocolErrorTls        Unable to start TLS                      directory
+ *   6   MissingLdapObject       Unable to create the connection object   directory
+ *   7   ProtocolErrorGeneral    Protocol error on bind                   directory
+ *   8   InsufficientAccess      Search account lacks access              directory
+ *   9   ConnectionUnavailable   Unable to connect to the server          directory
+ *   10  ConnectionTimeout       Connection timeout                       directory
+ *   11  ProtocolErrorBind       General bind error                       directory
+ *   12  SearchFoundNoGroup      Group DN not found (not from a search)   directory
+ *   13  SearchFoundMultiUser    More than one matching user              per-username
+ *   14  SearchFoundNoUser       Unable to find users DN (Getcn() only)   per-username
+ *   15  SearchFoundNoUserDN     Search ran and found no entry            per-username
+ *   16  UndefinedDnOrPassword   Search DN and password not configured    search account
+ *   17  EmptyPassword           Empty password (not from a search)       per-username
+ *   18  SearchFailed            Search could not run: invalid base or    directory
+ *                               filter, denied access, server error
+ *   99  Disabled                PHP LDAP not enabled                     directory
+ *
+ * Search account codes are handled by auth_ldap_search_account_failed().  A
+ * Login Provider with no LDAP server configured is also a directory error;
+ * LdapLoginProvider reports it without running a search.
+ *
+ * @param mixed $response The response from Ldap::Search().
+ *
+ * @return bool True when the directory or its configuration failed.
+ */
+function auth_ldap_directory_failed(mixed $response) : bool {
+	if (!is_array($response) || !isset($response['error_num'])) {
+		return false;
+	}
+
+	return in_array((int) $response['error_num'], [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 18, 99], true);
+}
+
+/**
+ * Records an unreachable or misconfigured LDAP directory as a critical error
+ * and notifies the primary administrator, at most once an hour by default.
+ *
+ * @param string $source     The authentication source, for example the Login Provider name.
+ * @param string $error_text The directory error text.
+ *
+ * @return string The message to show the user.
+ */
+function auth_ldap_directory_error(string $source, string $error_text) : string {
+	cacti_log(sprintf('CRITICAL: The LDAP directory for %s is unreachable or misconfigured, so no LDAP user can log in: %s', $source, $error_text), false, 'AUTH');
+
+	if (debounce_run_notification('ldap_directory_error', 3600)) {
+		admin_email(__('Cacti LDAP Directory Error'),
+			__('Cacti could not search the LDAP directory configured for %s because the directory server is unreachable or the LDAP configuration is wrong.  No LDAP user can log in until it is corrected.  Directory response: %s', html_escape($source), html_escape($error_text)));
+	}
+
+	return __('Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support.');
+}
+
+/**
  * Login through a Login Provider (LDAP, Active Directory, SAML2, or OpenID).
  *
  * SAML2 and OpenID are redirect-only flows and cannot authenticate from a
