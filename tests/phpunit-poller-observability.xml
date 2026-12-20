@@ -5,8 +5,8 @@
 		<env name="CACTI_TEST_BOOTSTRAP" value="1"/>
 	</php>
 	<testsuites>
-		<testsuite name="Poller Observability and Adaptive SNMP">
-			<file>Unit/Core/PollerObservabilityAdaptiveSnmpTest.php</file>
+		<testsuite name="Poller Observability">
+			<file>Unit/Core/PollerObservabilityTest.php</file>
 		</testsuite>
 	</testsuites>
 </phpunit>
