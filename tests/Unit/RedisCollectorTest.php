@@ -86,6 +86,22 @@ it('parses INFO ALL output and formats all sections with <= 19 char keys', funct
 	expect(ss_redis_format($info, 'unknown_section'))->toBe('U');
 });
 
+it('distinguishes missing or malformed INFO values from an observed zero', function () {
+	$info = ss_redis_parse_info("connected_clients:2\r\nblocked_clients:0\r\ntracking_clients:n/a\r\n");
+
+	expect(ss_redis_format($info, 'clients'))
+		->toBe('connected_clients:2 blocked_clients:0 tracking_clients:U rejected_conns:U total_conns_rec:U')
+		->and(ss_redis_format($info, 'cpu_network'))->toContain('total_keys:U');
+});
+
+it('only sums complete key counts and preserves an empty keyspace', function () {
+	$empty   = ss_redis_parse_info("# Keyspace\r\n");
+	$partial = ss_redis_parse_info("# Keyspace\r\ndb0:keys=1,expires=0\r\ndb1:keys=2x,expires=0\r\n");
+
+	expect(ss_redis_format($empty, 'cpu_network'))->toContain('total_keys:0')
+		->and(ss_redis_format($partial, 'cpu_network'))->toContain('total_keys:U');
+});
+
 it('handles RESP2 socket protocol replies including AUTH and error branches', function () {
 	[$client, $server] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
 

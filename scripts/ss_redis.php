@@ -232,11 +232,17 @@ function ss_redis_read_reply($stream): ?string {
  * @return array<string, string>
  */
 function ss_redis_parse_info(string $raw): array {
-	$out       = [];
-	$totalKeys = 0;
+	$out         = [];
+	$totalKeys   = 0;
+	$hasKeyspace = false;
+	$complete    = true;
 
 	foreach (preg_split('/\r?\n/', $raw) ?: [] as $line) {
 		$line = trim($line);
+
+		if ($line === '# Keyspace') {
+			$hasKeyspace = true;
+		}
 
 		if ($line === '' || str_starts_with($line, '#')) {
 			continue;
@@ -251,14 +257,20 @@ function ss_redis_parse_info(string $raw): array {
 		$k = substr($line, 0, $pos);
 		$v = substr($line, $pos + 1);
 
-		if (preg_match('/^db\d+$/', $k) && preg_match('/keys=(\d+)/', $v, $m)) {
-			$totalKeys += (int) $m[1];
+		if (preg_match('/^db\d+$/', $k)) {
+			$hasKeyspace = true;
+
+			if (preg_match('/(?:^|,)keys=(\d+)(?:,|$)/', $v, $m)) {
+				$totalKeys += (int) $m[1];
+			} else {
+				$complete = false;
+			}
 		}
 
 		$out[$k] = $v;
 	}
 
-	$out['_total_keys'] = (string) $totalKeys;
+	$out['_total_keys'] = $hasKeyspace && $complete ? (string) $totalKeys : 'U';
 
 	return $out;
 }
@@ -273,9 +285,9 @@ function ss_redis_parse_info(string $raw): array {
  */
 function ss_redis_format(array $info, string $section = 'all'): string {
 	$num = static function (string $key) use ($info): string {
-		$val = $info[$key] ?? '0';
+		$val = $info[$key] ?? null;
 
-		return is_numeric($val) ? (string) $val : '0';
+		return is_numeric($val) ? (string) $val : 'U';
 	};
 
 	$sections = [
