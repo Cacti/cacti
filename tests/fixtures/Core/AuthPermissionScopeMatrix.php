@@ -214,7 +214,7 @@ final class FixtureLdapProvider extends LdapLoginProvider {
 	}
 }
 
-foreach (['get_basic_auth_username', 'get_allowed_tree_content', 'get_allowed_branches', 'get_allowed_sites', 'auth_ldap_search_account_failed', 'auth_ldap_search_account_rejected', 'reset_group_perms', 'reset_user_perms'] as $function) {
+foreach (['get_basic_auth_username', 'get_allowed_tree_content', 'get_allowed_branches', 'get_allowed_sites', 'auth_ldap_search_account_failed', 'auth_ldap_search_account_rejected', 'auth_ldap_directory_failed', 'auth_ldap_directory_error', 'reset_group_perms', 'reset_user_perms'] as $function) {
 	\cacti_fixture_source_function($root . '/lib/auth.php', $function, __NAMESPACE__);
 }
 
@@ -372,6 +372,46 @@ check($GLOBALS['fixture_logs'] === [], 'An unknown user was reported as a search
 
 $result = (new FixtureLdapProvider(['ldap1' => ['error_num' => 0, 'dn' => 'uid=alice,dc=example']], ['error_num' => 1]))->authenticate('alice', 'wrong');
 check(!$result->success && $result->isCredentialFailure, 'An invalid user password did not count toward the lockout');
+
+// 5b. A directory that could not be searched is a configuration error too (#7458).
+foreach ([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 18, 99, '9'] as $error) {
+	check(auth_ldap_directory_failed(['error_num' => $error, 'error_text' => 'x']), 'Directory error ' . $error . ' was not recognised');
+}
+
+foreach ([['error_num' => 0], ['error_num' => 1], ['error_num' => 2], ['error_num' => 13], ['error_num' => 14], ['error_num' => 15], ['error_num' => 16], ['error_num' => 17], ['error_num' => 32], ['error_text' => 'x'], false, null] as $response) {
+	check(!auth_ldap_directory_failed($response), 'A search response was taken for a directory error: ' . json_encode($response));
+}
+
+$GLOBALS['fixture_logs']                             = [];
+$GLOBALS['fixture_mail']                             = [];
+$GLOBALS['fixture_debounce']['ldap_directory_error'] = time() - 7200;
+
+$searches = [
+	'ldap1' => ['error_num' => 9, 'error_text' => 'Unable to Connect to Server (ldap1)'],
+	'ldap2' => ['error_num' => 10, 'error_text' => 'Connection Timeout to Server (<ldap2>)'],
+];
+$result = (new FixtureLdapProvider($searches, ['error_num' => 0]))->authenticate('alice', 'secret');
+check(!$result->success && !$result->isCredentialFailure, 'A directory error counted toward the lockout');
+check(str_contains($result->error, 'directory configuration error'), 'A directory error was reported as a failed login');
+check(count($GLOBALS['fixture_logs']) === 1 && $GLOBALS['fixture_logs'][0][0] === 'AUTH' && str_starts_with($GLOBALS['fixture_logs'][0][1], 'CRITICAL: The LDAP directory for Corporate <LDAP> is unreachable or misconfigured') && str_ends_with($GLOBALS['fixture_logs'][0][1], ': Connection Timeout to Server (<ldap2>)'), 'A directory error was not logged as critical');
+check(count($GLOBALS['fixture_mail']) === 1 && $GLOBALS['fixture_mail'][0][0] === 'Cacti LDAP Directory Error' && str_contains($GLOBALS['fixture_mail'][0][1], 'Corporate &lt;LDAP&gt;') && str_contains($GLOBALS['fixture_mail'][0][1], '(&lt;ldap2&gt;)'), 'The administrator was not alerted of a directory error, or the alert was not escaped');
+check($GLOBALS['fixture_debounce']['ldap_directory_error'] >= time() - 5, 'The directory alert time was not recorded');
+
+// a second directory error within the hour logs again, but does not mail again
+(new FixtureLdapProvider($searches, ['error_num' => 0]))->authenticate('alice', 'secret');
+check(count($GLOBALS['fixture_logs']) === 2 && count($GLOBALS['fixture_mail']) === 1, 'The administrator was alerted of a directory error more than once an hour');
+
+// a server that answered for this username keeps the ordinary failed login
+$GLOBALS['fixture_logs'] = [];
+$GLOBALS['fixture_mail'] = [];
+$result                  = (new FixtureLdapProvider(['ldap1' => $searches['ldap1'], 'ldap2' => ['error_num' => 14, 'error_text' => 'Unable to find users DN']], ['error_num' => 0]))->authenticate('alice', 'secret');
+check(!$result->success && !$result->isCredentialFailure && $result->error === 'Access Denied!  Login Failed.', 'A username one server could not find was reported as a directory error');
+check($GLOBALS['fixture_logs'] === [] && $GLOBALS['fixture_mail'] === [], 'A username one server could not find alerted the administrator');
+
+// a Login Provider without a server is a configuration error
+$result = (new FixtureLdapProvider([], ['error_num' => 0]))->authenticate('alice', 'secret');
+check(!$result->success && !$result->isCredentialFailure && str_contains($result->error, 'directory configuration error'), 'A Login Provider without a server was reported as a failed login');
+check(count($GLOBALS['fixture_logs']) === 1 && str_ends_with($GLOBALS['fixture_logs'][0][1], ': No LDAP server is configured'), 'A Login Provider without a server was not logged as critical');
 
 // 6. Resetting permissions also expires the cached permission rows.
 reset_group_perms(2);
