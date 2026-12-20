@@ -1971,11 +1971,7 @@ class Installer implements JsonSerializable {
 			$param_step = Installer::STEP_WELCOME;
 			$step       = $param_step;
 		} elseif ($param_step > Installer::STEP_NONE && $param_step <= Installer::STEP_ERROR) {
-			if ($param_step == Installer::STEP_WELCOME) {
-				$step = $param_step;
-			} else {
-				$step = $param_step;
-			}
+			$step = $param_step;
 		}
 
 		if ($step === Installer::STEP_NONE) {
