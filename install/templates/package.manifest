@@ -479,6 +479,22 @@
                 "version": "1.3.0",
                 "copyright": "GNU General Public License"
             }
+        },
+        {
+            "kind": "Package",
+            "name": "Redis \/ Valkey Server",
+            "filename": "Redis_Valkey.xml.gz",
+            "metadata": {
+                "author": "The Cacti Group",
+                "homepage": "https:\/\/www.cacti.net",
+                "email": "developers@cacti.net",
+                "description": "Operational monitoring templates for Redis and Valkey servers (Clients, Memory, Commands, Persistence, Replication, CPU & Network).",
+                "class": "database",
+                "tags": "redis valkey cache memory",
+                "installation": "General information about Cacti templates:\nhttps:\/\/github.com\/Cacti\/documentation\/blob\/develop\/Device-Templates.md",
+                "version": "1.0",
+                "copyright": "GNU General Public License"
+            }
         }
     ],
     "keys": [

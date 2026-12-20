@@ -1,0 +1,181 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ |                                                                         |
+ | This program is distributed in the hope that it will be useful,         |
+ | but WITHOUT ANY WARRANTY; without even the implied warranty of          |
+ | MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the           |
+ | GNU General Public License for more details.                            |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+$called_by_script_server = true;
+require_once dirname(__DIR__, 2) . '/scripts/ss_redis.php';
+
+it('returns U on invalid host, invalid socket, or unreachable endpoint', function () {
+	expect(ss_redis('', '6379', '', 'clients'))->toBe('U');
+	expect(ss_redis('redis.example/bad', '6379', '', 'clients'))->toBe('U');
+	expect(ss_redis('localhost', '6379', '', 'clients', '/tmp/bad;sock'))->toBe('U');
+	expect(ss_redis('localhost', '6379', '', 'clients', '/tmp/nonexistent-cacti-redis.sock'))->toBe('U');
+});
+
+it('parses INFO ALL output and formats all sections with <= 19 char keys', function () {
+	$raw = implode("\r\n", [
+		'# Clients',
+		'connected_clients:18',
+		'blocked_clients:2',
+		'tracking_clients:1',
+		'rejected_connections:0',
+		'total_connections_received:450',
+		'# Memory',
+		'used_memory:1048576',
+		'used_memory_rss:2097152',
+		'used_memory_peak:3145728',
+		'mem_fragmentation_ratio:2.00',
+		'maxmemory:134217728',
+		'# Stats',
+		'instantaneous_ops_per_sec:320',
+		'keyspace_hits:9000',
+		'keyspace_misses:1000',
+		'expired_keys:45',
+		'evicted_keys:0',
+		'total_commands_processed:120000',
+		'sync_full:1',
+		'sync_partial_ok:3',
+		'total_net_input_bytes:55000',
+		'total_net_output_bytes:88000',
+		'# Persistence',
+		'rdb_changes_since_last_save:12',
+		'rdb_last_bgsave_time_sec:1',
+		'aof_current_size:4096',
+		'aof_base_size:2048',
+		'# Replication',
+		'connected_slaves:2',
+		'master_repl_offset:999111',
+		'repl_backlog_size:1048576',
+		'# CPU',
+		'used_cpu_sys:12.50',
+		'used_cpu_user:24.75',
+		'# Keyspace',
+		'db0:keys=100,expires=10,avg_ttl=1000',
+		'db2:keys=55,expires=0,avg_ttl=0',
+	]);
+
+	$info = ss_redis_parse_info($raw);
+	expect($info['_total_keys'])->toBe('155');
+
+	foreach (['clients', 'memory', 'commands', 'persistence', 'replication', 'cpu_network', 'all'] as $section) {
+		$out = ss_redis_format($info, $section);
+		expect($out)->not->toBe('U');
+
+		foreach (explode(' ', $out) as $pair) {
+			[$k, $v] = explode(':', $pair, 2);
+			expect(strlen($k))->toBeLessThanOrEqual(19)
+				->and(is_numeric($v))->toBeTrue();
+		}
+	}
+
+	expect(ss_redis_format($info, 'unknown_section'))->toBe('U');
+});
+
+it('handles RESP2 socket protocol replies including AUTH and error branches', function () {
+	[$client, $server] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
+
+	$infoBody = "connected_clients:7\r\ndb0:keys=12,expires=0\r\n";
+	fwrite($server, "+OK\r\n$" . strlen($infoBody) . "\r\n" . $infoBody . "\r\n");
+
+	$out = ss_redis_collect($client, 'redis.example', 's3cr3t', 'clients');
+	expect($out)->toContain('connected_clients:7');
+	fclose($client);
+	fclose($server);
+
+	// AUTH error
+	[$c2, $s2] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
+	fwrite($s2, "-WRONGPASS invalid password\r\n");
+	expect(ss_redis_collect($c2, 'redis.example', 'bad', 'all'))->toBe('U');
+	fclose($c2);
+	fclose($s2);
+
+	// INFO error & nil bulk & integer
+	[$c3, $s3] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
+	fwrite($s3, "-ERR unknown command\r\n:42\r\n$-1\r\n?invalid\r\n");
+	expect(ss_redis_collect($c3, 'redis.example', '', 'all'))->toBe('U');
+	expect(ss_redis_read_reply($c3))->toBe('42');
+	expect(ss_redis_read_reply($c3))->toBe('');
+	expect(ss_redis_read_reply($c3))->toBeNull();
+	fclose($s3);
+	expect(ss_redis_read_reply($c3))->toBeNull();
+	fclose($c3);
+
+	// Truncated bulk string hits EOF immediately when writer closes
+	[$c4, $s4] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
+	fwrite($s4, "\$5\r\nab");
+	fclose($s4);
+	expect(ss_redis_read_reply($c4))->toBeNull();
+	fclose($c4);
+
+	// Port clamping, empty section default, and TLS target failure
+	expect(ss_redis('127.0.0.1', '0', '', '', '', '1'))->toBe('U');
+});
+
+it('ships a valid Redis_Valkey device package matching script DS keys and manifest', function () {
+	$root    = dirname(__DIR__, 2);
+	$pkgFile = $root . '/install/templates/Redis_Valkey.xml.gz';
+	expect($pkgFile)->toBeFile();
+
+	$raw = gzdecode((string) file_get_contents($pkgFile));
+	expect($raw)->toBeString();
+	$pkg = simplexml_load_string($raw);
+	expect($pkg)->toBeInstanceOf(SimpleXMLElement::class);
+	expect((string) $pkg->info->name)->toBe('Redis / Valkey Server');
+
+	$embeddedScript = null;
+	$embeddedXml    = null;
+
+	foreach ($pkg->files->file as $file) {
+		$name = (string) $file->name;
+		$data = base64_decode((string) $file->data, true);
+		expect($data)->toBeString();
+
+		if ($name === 'scripts/ss_redis.php') {
+			$embeddedScript = $data;
+		} elseif ($name === 'Redis_Valkey.xml') {
+			$embeddedXml = $data;
+		}
+	}
+
+	expect($embeddedScript)->toBe(file_get_contents($root . '/scripts/ss_redis.php'));
+	expect($embeddedXml)->toBeString();
+
+	$cacti = simplexml_load_string($embeddedXml);
+	expect($cacti)->toBeInstanceOf(SimpleXMLElement::class);
+
+	$emitted = [];
+
+	foreach (explode(' ', ss_redis_format([], 'all')) as $pair) {
+		[$k]         = explode(':', $pair, 2);
+		$emitted[$k] = true;
+	}
+
+	foreach ($cacti->children() as $node) {
+		if (str_starts_with($node->getName(), 'hash_01')) {
+			foreach ($node->items->children() as $dsItem) {
+				$dsName = (string) $dsItem->data_source_name;
+				expect(strlen($dsName))->toBeLessThanOrEqual(19)
+					->and($emitted)->toHaveKey($dsName);
+			}
+		}
+	}
+
+	$manifest = json_decode((string) file_get_contents($root . '/install/templates/package.manifest'), true, 512, JSON_THROW_ON_ERROR);
+	$found    = array_values(array_filter($manifest['manifest'], static fn (array $m): bool => ($m['filename'] ?? '') === 'Redis_Valkey.xml.gz'));
+	expect($found)->toHaveCount(1);
+});
