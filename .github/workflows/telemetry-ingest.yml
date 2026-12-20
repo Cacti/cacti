@@ -93,7 +93,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Go
-        uses: actions/setup-go@0a12ed9d6a96ab950c8f02b39f726bdf0da7870b # v5
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: tools/gnmi-collector/go.mod
           cache-dependency-path: tools/gnmi-collector/go.sum
