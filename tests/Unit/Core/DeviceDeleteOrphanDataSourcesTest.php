@@ -66,6 +66,11 @@ function db_in_params($values, $numeric = true) {
 }
 
 function db_fetch_cell_prepared($sql, $params = []) {
+	if (str_contains($sql, 'FROM graph_local')) {
+		// no graph survives the graph delete
+		return 0;
+	}
+
 	// rows of the removed data sources that survived api_data_source_remove_multi()
 	if (str_contains($sql, 'FROM data_local WHERE id IN')) {
 		return $GLOBALS['device_delete_ds_remaining'];
