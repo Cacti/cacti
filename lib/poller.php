@@ -4434,16 +4434,14 @@ function cacti_process_registry_lock(string $tasktype, string $taskname, int $ta
  * Takes the run lock that keeps a second copy of a single-instance script
  * (poller.php, poller_recovery.php) from running alongside the first.
  *
- * Two locks guard a run: a flock() on a file in the locks directory under
- * the Cacti cache path, and, whenever the collector has a database
- * connection, a GET_LOCK() named lock on that connection. Both end with the
- * process (or its connection), including after a crash or kill. A run that
- * can take only one of them still excludes a run that holds the other.
+ * Every run takes a GET_LOCK() named lock on the collector connection.
+ * A flock() under the Cacti cache path also guards the run when available.
+ * A process with only a file lock could overlap one with only a named lock.
  *
  * - Signs of tampering with the lock directory or file refuse the run.
  * - A lock directory that is merely unusable (cannot be created, entered or
  *   opened) leaves the named lock to guard the run, with a warning.
- * - With no usable lock at all the run is refused.
+ * - If the named lock is unavailable, the run is refused.
  * Problems are logged and reported to the administrator at most once an
  * hour for each kind of problem.
  *
@@ -4464,7 +4462,6 @@ function cacti_run_lock(string $name, ?string $directory = null, ?PDO $connectio
 	$connection ??= cacti_run_lock_connection();
 	$resource    = 'cacti.run.' . $name;
 	$file        = null;
-	$named       = null;
 
 	try {
 		$file = (new \Cacti\Lock\Locker(new \Cacti\Lock\Backend\FileBackend($directory)))->lock($resource, null);
@@ -4490,13 +4487,13 @@ function cacti_run_lock(string $name, ?string $directory = null, ?PDO $connectio
 			return false;
 		}
 	} catch (Throwable $e) {
-		$named = null;
-		cacti_log(sprintf('%s: The database lock for %s is not available: %s', $file === null ? 'ERROR' : 'NOTE', $name, $e->getMessage()), false, 'POLLER', $file === null ? POLLER_VERBOSITY_NONE : POLLER_VERBOSITY_MEDIUM);
+		$file?->release();
+		cacti_log(sprintf('ERROR: The database lock for %s is not available: %s', $name, $e->getMessage()), false, 'POLLER', POLLER_VERBOSITY_NONE);
+
+		return null;
 	}
 
-	$held = array_filter([$file, $named]);
-
-	return $held === [] ? null : new \Cacti\Lock\HeldLocks(...$held);
+	return new \Cacti\Lock\HeldLocks(...array_filter([$file, $named]));
 }
 
 /**

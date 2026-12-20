@@ -14,10 +14,8 @@
 
 /*
  * cacti_run_lock() guards single-instance scripts (poller.php,
- * poller_recovery.php). It takes a flock() in the lock directory and, when
- * the collector has a database connection, also a GET_LOCK() named lock,
- * so a run that can only take one of them still excludes a run that holds
- * the other. Tampering refuses the run outright.
+ * poller_recovery.php). Every run needs the database named lock, even
+ * when the file lock is available. Tampering refuses the run outright.
  */
 
 declare(strict_types = 1);
@@ -84,26 +82,45 @@ describe('with a usable lock directory', function () {
 			->and(run_lock($this, $this->dir, $server))->toBeInstanceOf(HeldLocks::class);
 	});
 
-	test('without a database connection the file lock stands alone', function () {
-		$held = run_lock($this, $this->dir);
-
-		expect(count($held))->toBe(1)
-			->and(run_lock($this, $this->dir))->toBeFalse();
+	test('a missing or unusable database refuses the run and gives back the file lock', function () {
+		expect(run_lock($this, $this->dir))->toBeNull()
+			->and(run_lock($this, $this->dir, new PDO('sqlite::memory:')))->toBeNull()
+			->and(count(run_lock($this, $this->dir, new NamedLockServer())))->toBe(2);
 	});
 
 	test('a named lock held elsewhere gives the file lock back and refuses the run', function () {
 		$other = new NamedLockServer();
 		$other->getLock('cacti_main.cacti.run.' . $this->name, 0);
 
-		expect(run_lock($this, $this->dir, new NamedLockServer()))->toBeFalse()
-			->and(count(run_lock($this, $this->dir)))->toBe(1);
+		expect(run_lock($this, $this->dir, new NamedLockServer()))->toBeFalse();
+
+		$other->releaseLock('cacti_main.cacti.run.' . $this->name);
+
+		expect(count(run_lock($this, $this->dir, new NamedLockServer())))->toBe(2);
 	});
 
-	test('a database that cannot lock leaves the file lock to guard the run', function () {
-		$held = run_lock($this, $this->dir, new PDO('sqlite::memory:'));
+	test('repairing the directory cannot bypass a named lock during a database error', function () {
+		mkdir($this->dir, 0700);
+		chmod($this->dir, 0770);
+		$first = run_lock($this, $this->dir, new NamedLockServer());
 
-		expect(count($held))->toBe(1)
-			->and(run_lock($this, $this->dir))->toBeFalse();
+		expect(count($first))->toBe(1);
+
+		chmod($this->dir, 0700);
+		clearstatcache();
+		$next              = new NamedLockServer();
+		$next->answersNull = true;
+
+		expect(run_lock($this, $this->dir, $next))->toBeNull()
+			->and($first->isHeld())->toBeTrue();
+
+		$next->answersNull = false;
+
+		expect(run_lock($this, $this->dir, $next))->toBeFalse();
+
+		$first->release();
+
+		expect(count(run_lock($this, $this->dir, $next)))->toBe(2);
 	});
 
 	test('the collector connection is used when none is given', function () {
