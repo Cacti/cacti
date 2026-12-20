@@ -403,14 +403,11 @@ function db_fetch_cell_prepared(string $sql, array $params) : mixed {
 	throw new RuntimeException('Unexpected cell lookup: ' . $sql);
 }
 function db_execute_prepared(string $sql, array $params = []) : bool {
-	if (!str_contains($sql, 'UPDATE automation_ips')) {
+	if (str_contains($sql, 'REPLACE INTO automation_devices')) {
+		record('found', preg_replace('/\s+/', ' ', trim($sql)), $params);
+	} elseif (!str_contains($sql, 'UPDATE automation_ips')) {
 		record('execute', preg_replace('/\s+/', ' ', trim($sql)), $params);
 	}
-
-	return true;
-}
-function db_execute(string $sql) : bool {
-	record('found', $sql);
 
 	return true;
 }
@@ -584,7 +581,7 @@ expect_same(array_column(calls('execute'), 0), [
 	'UPDATE host SET snmp_sysName = ? WHERE id = ?', 'UPDATE host SET snmp_sysLocation = ? WHERE id = ?',
 	'DELETE FROM automation_devices WHERE host_id = ?'], 'added device metadata');
 expect_same([calls('update_device'), count(calls('snmp')), calls('done')], [[[55]], 1, [['192.0.2.10']]], 'added device finished');
-expect_same(str_contains(calls('found')[0][0], "VALUES (7, 55, 'edge.example.net', '192.0.2.10'"), true, 'found row keeps the new host');
+expect_same(array_slice(calls('found')[0][1], 0, 4), [7, 55, 'edge.example.net', '192.0.2.10'], 'found row keeps the new host');
 
 // Without a description pattern or location population neither is set.
 discover(['os' => ['description_pattern' => '', 'populate_location' => ''] + $template, 'snmp' => ['snmp_sysLocation' => '']]);
@@ -607,7 +604,8 @@ foreach ([['rack', 'edge', 'rack'], ['Lab (|sysName|) | 4', 'edge', 'Lab (edge) 
 foreach (['dry run' => [['os' => $template, 'dryrun' => true], ''], 'no template' => [[], ''], 'add disabled' => [['os' => $template, 'network' => ['add_to_cacti' => ''] + NETWORK], 'Fixture OS']] as $label => [$scenario, $os]) {
 	discover($scenario);
 	expect_same([calls('add'), calls('update_device'), calls('done')], [[], [], [['192.0.2.10']]], $label . ' adds nothing');
-	expect_same(str_contains(calls('found')[0][0], "VALUES (7, 0, 'edge.example.net'") && str_contains(calls('found')[0][0], "'" . $os . "', 1, 1,"), true, $label . ' found row');
+	[$found_sql, $found_params] = calls('found')[0];
+	expect_same([array_slice($found_params, 0, 3), $found_params[18], str_contains($found_sql, '?, 1, 1, ?)')], [[7, 0, 'edge.example.net'], $os, true], $label . ' found row');
 }
 
 // sysNames that are addresses or contain numeric labels are kept whole;
