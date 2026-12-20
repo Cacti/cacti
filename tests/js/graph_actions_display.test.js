@@ -8,7 +8,9 @@ const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '../../include/layout.js'), 'utf8');
 const start = source.indexOf('function labelVisibleGraphActions()');
 const end = source.indexOf('\nfunction initializeGraphs(', start);
-assert.ok(start >= 0 && end > start);
+test('locates labelVisibleGraphActions in include/layout.js', () => {
+	assert.ok(start >= 0 && end > start);
+});
 
 function initialize(links, withSpikeKill = true, activeLayout = 'icons') {
 	const handlers = new Map();
