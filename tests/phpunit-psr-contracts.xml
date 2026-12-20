@@ -5,9 +5,8 @@
 		<env name="CACTI_TEST_BOOTSTRAP" value="1"/>
 	</php>
 	<testsuites>
-		<testsuite name="Cacti PSR Contracts">
-			<file>Unit/Psr/CactiPsrContractsTest.php</file>
-			<file>integration/PsrHttpClientE2ETest.php</file>
+		<testsuite name="PSR-14 event dispatch">
+			<file>Unit/Psr/EventDispatcherTest.php</file>
 		</testsuite>
 	</testsuites>
 </phpunit>

@@ -19,22 +19,38 @@
 
 declare(strict_types = 1);
 
-namespace Cacti\Psr;
+use Cacti\Psr\EventDispatcher;
+use Cacti\Psr\ListenerProvider;
+use Psr\EventDispatcher\StoppableEventInterface;
 
-use Psr\Http\Client\NetworkExceptionInterface;
-use Psr\Http\Message\RequestInterface;
-use RuntimeException;
-use Throwable;
 
-final class HttpNetworkException extends RuntimeException implements NetworkExceptionInterface {
-	private RequestInterface $request;
+require dirname(__DIR__, 3) . '/include/vendor/autoload.php';
 
-	public function __construct(string $message, RequestInterface $request, ?Throwable $previous = null) {
-		parent::__construct($message, 0, $previous);
-		$this->request = $request;
-	}
+function api_plugin_hook_function(string $name, object $event) : object {
+	$event->log[] = $name;
 
-	public function getRequest() : RequestInterface {
-		return $this->request;
-	}
+	return clone $event;
 }
+
+$event = new class implements StoppableEventInterface {
+	public array $log = [];
+	public bool $stopped = false;
+
+	public function isPropagationStopped() : bool {
+		return $this->stopped;
+	}
+};
+
+$provider   = new ListenerProvider();
+$dispatcher = new EventDispatcher($provider, [$event::class => 'legacy']);
+$same       = $dispatcher->dispatch($event) === $event;
+
+$event->stopped = true;
+$dispatcher->dispatch($event);
+$event->stopped = false;
+$provider->listen($event::class, static function (object $event) : void {
+	$event->stopped = true;
+});
+$dispatcher->dispatch($event);
+
+echo json_encode([$same, $event->log], JSON_THROW_ON_ERROR);

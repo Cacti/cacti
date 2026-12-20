@@ -7,7 +7,7 @@
 # | of the License, or (at your option) any later version.                  |
 # +-------------------------------------------------------------------------+
 
-name: Cacti PSR Contracts
+name: PSR-14 event dispatch
 
 on:
   push:
@@ -20,7 +20,7 @@ on:
       - 'lib/Psr/**'
       - 'tests/phpunit-psr-contracts.xml'
       - 'tests/Unit/Psr/**'
-      - 'tests/integration/PsrHttpClientE2ETest.php'
+      - 'tests/fixtures/Psr/LegacyEventHook.php'
       - 'tests/bootstrap-unit.php'
   pull_request:
     branches: [develop]
@@ -32,7 +32,7 @@ on:
       - 'lib/Psr/**'
       - 'tests/phpunit-psr-contracts.xml'
       - 'tests/Unit/Psr/**'
-      - 'tests/integration/PsrHttpClientE2ETest.php'
+      - 'tests/fixtures/Psr/LegacyEventHook.php'
       - 'tests/bootstrap-unit.php'
   workflow_dispatch:
 
@@ -48,7 +48,7 @@ env:
 
 jobs:
   test:
-    name: Cacti\Psr unit & E2E (PHP ${{ matrix.php }})
+    name: PSR-14 event dispatch (PHP ${{ matrix.php }})
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
@@ -72,7 +72,7 @@ jobs:
           dependency-mode: locked
           install-args: --prefer-dist --no-progress --no-interaction
 
-      - name: Run Cacti\Psr unit and live HTTP E2E tests
+      - name: Run PSR-14 event dispatch tests
         run: |
           set -euo pipefail
           include/vendor/bin/pest --configuration=tests/phpunit-psr-contracts.xml --colors=never

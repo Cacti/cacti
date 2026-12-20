@@ -51,14 +51,15 @@ final class EventDispatcher implements EventDispatcherInterface {
 			$listener($event);
 		}
 
+		if ($event instanceof StoppableEventInterface && $event->isPropagationStopped()) {
+			return $event;
+		}
+
 		$hook = $this->legacyHooks[$event::class] ?? null;
 
 		if ($hook !== null && function_exists('api_plugin_hook_function')) {
-			$returned = api_plugin_hook_function($hook, $event);
-
-			if (is_object($returned)) {
-				return $returned;
-			}
+			// PSR-14 permits mutation, but dispatch must return the original event.
+			api_plugin_hook_function($hook, $event);
 		}
 
 		return $event;
