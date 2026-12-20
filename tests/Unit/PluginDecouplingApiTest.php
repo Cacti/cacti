@@ -104,4 +104,16 @@ describe('core plugin decoupling APIs', function () {
 			->and(Cacti\Tests\Helpers\PluginTestStubs::callsTo('db_fetch_cell'))->toHaveCount(1)
 			->and(is_file(dirname(__DIR__, 2) . '/include/css/cacti-tokens.css'))->toBeTrue();
 	});
+
+	it('exposes namespaced Cacti\Plugin\PluginApi entry points', function () {
+		expect(Cacti\Plugin\PluginApi::supports('device_dataset'))->toBeTrue()
+			->and(Cacti\Plugin\PluginApi::supports('unknown_capability'))->toBeFalse();
+
+		$pill = Cacti\Plugin\PluginApi::statusPill('<b>up</b>', 'up', 'ok');
+		expect($pill)->toContain('deviceUp')
+			->and($pill)->toContain('&lt;b&gt;up&lt;/b&gt;');
+
+		Cacti\Plugin\PluginApi::subscribe('ns.event', fn (array $p): string => 'ns:' . ($p['v'] ?? ''));
+		expect(Cacti\Plugin\PluginApi::emit('ns.event', ['v' => 'ok']))->toBe(['ns:ok']);
+	});
 });
