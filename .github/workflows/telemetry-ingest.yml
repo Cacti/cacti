@@ -7,7 +7,7 @@
 # | of the License, or (at your option) any later version.                  |
 # +-------------------------------------------------------------------------+
 
-name: Telemetry Ingest & gNMI Collector
+name: OpenMetrics telemetry ingest
 
 on:
   push:
@@ -22,7 +22,6 @@ on:
       - 'tests/Unit/Core/TelemetryIngestTest.php'
       - 'tests/integration/OpenMetricsScrapeE2ETest.php'
       - 'tests/bootstrap-unit.php'
-      - 'tools/gnmi-collector/**'
   pull_request:
     branches: [develop]
     paths:
@@ -35,7 +34,6 @@ on:
       - 'tests/Unit/Core/TelemetryIngestTest.php'
       - 'tests/integration/OpenMetricsScrapeE2ETest.php'
       - 'tests/bootstrap-unit.php'
-      - 'tools/gnmi-collector/**'
   workflow_dispatch:
 
 permissions:
@@ -78,28 +76,3 @@ jobs:
         run: |
           set -euo pipefail
           include/vendor/bin/pest --configuration=tests/phpunit-telemetry-ingest.xml --colors=never
-
-  gnmi:
-    name: Go gNMI streaming collector
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: read
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Setup Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: tools/gnmi-collector/go.mod
-          cache-dependency-path: tools/gnmi-collector/go.sum
-
-      - name: Run Go tests
-        working-directory: tools/gnmi-collector
-        run: |
-          set -euo pipefail
-          go test -v ./...
