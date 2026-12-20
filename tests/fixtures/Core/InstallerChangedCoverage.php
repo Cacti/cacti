@@ -188,6 +188,7 @@ function html_escape($text) {
 	return (string) $text;
 }
 function api_plugin_uninstall_integrated() {
+	$GLOBALS['cacti_fixture_integrated_forgotten'] = true;
 }
 function db_execute($sql, ...$args) {
 	return true;
@@ -205,7 +206,7 @@ function get_cacti_version_text($long, $version) {
 	return (string) $version;
 }
 function get_cacti_db_version() {
-	return '1.2.22';
+	return $GLOBALS['cacti_fixture_db_version'] ?? '1.2.22';
 }
 function db_install_errors($version) {
 	return 3;
@@ -581,6 +582,23 @@ try {
 	$completeHost->processStepComplete();
 } catch (Throwable $error) {
 }
+
+// Settings an older release left behind can show the completion step before the upgrade (#9783)
+if (!empty($GLOBALS['cacti_fixture_integrated_forgotten'])) {
+	throw new RuntimeException('processStepComplete forgot the integrated plugins before the database reached this release');
+}
+
+$GLOBALS['cacti_fixture_db_version'] = '1.3.0';
+
+try {
+	$completeHost->processStepComplete();
+} catch (Throwable $error) {
+}
+
+if (empty($GLOBALS['cacti_fixture_integrated_forgotten'])) {
+	throw new RuntimeException('processStepComplete kept the integrated plugins after the upgrade');
+}
+unset($GLOBALS['cacti_fixture_db_version']);
 
 foreach ([Installer::MODE_UPGRADE, Installer::MODE_INSTALL, Installer::MODE_POLLER] as $mode) {
 	$installHost            = new InstallHost();

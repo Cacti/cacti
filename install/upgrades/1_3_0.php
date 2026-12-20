@@ -2541,7 +2541,9 @@ function upgrade_audit_settings_1_3_0() : void {
 /**
  * Grant the core Audit realms to every user and group that held the matching
  * plugin realm, and to the primary administrator.  The installer removes the
- * plugin realms after the upgrade, so this has to run first.
+ * plugin realms after the upgrade, so this has to run first.  When the plugin
+ * realms were removed before the upgrade, api_plugin_remove_realms() has
+ * already granted their holders the core realms, and nothing is left to read.
  */
 function upgrade_audit_realms_1_3_0() : void {
 	$realms = [
