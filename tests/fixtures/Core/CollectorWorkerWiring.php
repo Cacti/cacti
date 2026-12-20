@@ -116,7 +116,7 @@ try {
 			$ready = $calls > 0 && $available;
 
 			if ($environment === 'cmd') {
-				$result = source_range('cmd.php', 'if ($script_server_calls > 0) {', 'foreach ($poller_items as $item)', $variables);
+				$result = source_range('cmd.php', 'if ($script_server_calls > 0) {', 'if (cacti_sizeof($http_items)) {', $variables);
 			} else {
 				$result = source_range('cmd_realtime.php', '$cactiphp = false;', '// all polled items need the same insert time', $variables);
 			}

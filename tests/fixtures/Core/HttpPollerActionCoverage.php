@@ -110,6 +110,10 @@ function http_row(int $local_data_id, string $url, string $pointer, string $opti
  */
 function cacti_log($message, $print = false, $type = '', $level = 0) {
 	$GLOBALS['fixture_logs'][] = $message;
+
+	if (!empty($GLOBALS['expire_on_fetch']) && str_contains($message, ' HTTP: Polled ')) {
+		$GLOBALS['start'] -= $GLOBALS['poller_interval'] + 1;
+	}
 }
 
 /**
@@ -478,7 +482,17 @@ function display_version() : void {
 	print 'Cacti Legacy Poller, Version fixture' . PHP_EOL;
 }
 
-function db_execute_prepared(string $sql, array $params, bool $log, $connection) : void {
+function db_execute(string $sql, bool $log, $connection) : void {
+	$GLOBALS['walk_rows'][] = $sql;
+}
+
+function db_execute_prepared(string $sql, array $params, bool $log = true, $connection = false) : void {
+	if (!empty($GLOBALS['expire_on_fetch'])) {
+		$GLOBALS['walk_updates'][] = [$sql, $params];
+
+		return;
+	}
+
 	check(str_contains($sql, 'INSERT IGNORE INTO poller_output'), 'unexpected HTTP-only write');
 	$GLOBALS['handoff_writes'][] = $params;
 }
@@ -590,7 +604,7 @@ $loop                 = source_blocks($root . '/cmd.php', [
 	['~^\$http_outputs = \[\];$~', '~^\$http_reasons = \[\];$~'],
 	['~^global \$http_outputs, \$http_reasons;$~', '~~'],
 	['~^// one request per device and endpoint~', '~^}$~'],
-	['~^\t\$host_checks = \[\];$~', '~~'],
+	['~^\t\$host_checks = \[\];$~', '~^\t\$elapsed\s+= \[\];$~'],
 	['~^\tif \(cacti_sizeof\(\$http_items\)\) \{$~', '~^\t}$~'],
 ]);
 
@@ -618,6 +632,44 @@ try {
 } finally {
 	unlink($host_branch);
 }
+
+// Expire the interval immediately after prefetch, without a timing-sensitive sleep.
+$poller_items = [
+	http_row(21, "$base/stats", '/missing'),
+	http_row(22, "$base/stats", '/out'),
+	$script + ['rrd_name' => 'script'],
+	$down_row,
+	['host_id' => 4, 'local_data_id' => 23, 'rrd_name' => 'other'] + $script,
+];
+$script_server_calls         = 1;
+$poller_id                   = 1;
+$poller_db_cnn_id            = false;
+$host_count                  = 0;
+$tot_errors                  = 0;
+$medium                      = POLLER_VERBOSITY_MEDIUM;
+$hmedium                     = POLLER_VERBOSITY_MEDIUM;
+$print_data_to_stdout        = false;
+$GLOBALS['expire_on_fetch']  = true;
+$GLOBALS['handoff_config']   = ['poller_enabled' => 'on'];
+$GLOBALS['pinged']           = [];
+$walk                        = source_blocks($root . '/cmd.php', [
+	['~^// one request per device and endpoint~', '~^// Try to check device status~'],
+]);
+
+try {
+	require $walk;
+} finally {
+	unlink($walk);
+	$GLOBALS['expire_on_fetch'] = false;
+}
+
+$writes = implode("\n", $GLOBALS['walk_rows']);
+
+foreach (["21, 'value', CURRENT_TIMESTAMP(), 'U'", "22, 'value', CURRENT_TIMESTAMP(), '7'", "8, 'script', CURRENT_TIMESTAMP(), '42'", "23, 'other', CURRENT_TIMESTAMP(), '42'"] as $value) {
+	check(substr_count($writes, $value) === 1, 'incomplete mixed walk: ' . $writes);
+}
+check(!str_contains($writes, '(14, ') && $host_count === 3 && $tot_errors === 1, 'wrong host or error totals');
+check($GLOBALS['pinged'] === [21, 14, 23], 'availability checks repeated or missing');
 
 // cmd_realtime.php fetches a device's HTTP rows once, then each item's action
 // picks its output: the HTTP item reads the prefetched value, the script server
