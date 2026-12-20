@@ -54,6 +54,7 @@ final class LegacyCommandMap {
 		'plugin_manage'                     => 'plugin:manage',
 		'poller_data_sources_reapply_names' => 'poller:data-sources:reapply-names',
 		'poller_graphs_reapply_names'       => 'poller:graphs:reapply-names',
+		'poller_metrics'                    => 'poller:metrics',
 		'poller_output_empty'               => 'poller:clear-empty-output',
 		'poller_reindex_hosts'              => 'poller:reindex',
 		'poller_replicate'                  => 'poller:replicate',
