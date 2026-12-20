@@ -23,7 +23,6 @@ use Cacti\Psr\EventDispatcher;
 use Cacti\Psr\ListenerProvider;
 use Psr\EventDispatcher\StoppableEventInterface;
 
-
 require dirname(__DIR__, 3) . '/include/vendor/autoload.php';
 
 function api_plugin_hook_function(string $name, object $event) : object {
@@ -33,7 +32,7 @@ function api_plugin_hook_function(string $name, object $event) : object {
 }
 
 $event = new class implements StoppableEventInterface {
-	public array $log = [];
+	public array $log    = [];
 	public bool $stopped = false;
 
 	public function isPropagationStopped() : bool {
@@ -53,4 +52,4 @@ $provider->listen($event::class, static function (object $event) : void {
 });
 $dispatcher->dispatch($event);
 
-echo json_encode([$same, $event->log], JSON_THROW_ON_ERROR);
+print json_encode([$same, $event->log], JSON_THROW_ON_ERROR);
