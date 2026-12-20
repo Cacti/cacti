@@ -10957,6 +10957,7 @@ function admin_notification_known() {
 		'plugin_disabled:*'           => ['Plugin Disabled Due to an Error', 0],
 		'mpf_*'                       => ['Plugin Hook Function Missing', 7200],
 		'ldap_search_account'         => ['LDAP Search Account Rejected or Not Configured', 3600],
+		'ldap_directory_error'        => ['LDAP Directory Unreachable or Misconfigured', 3600],
 	];
 }
 
