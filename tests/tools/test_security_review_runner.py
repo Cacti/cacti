@@ -11,6 +11,7 @@ from pathlib import Path
 import tempfile
 from unittest import TestCase, main, mock
 import urllib.error
+import urllib.parse
 from email.message import Message
 
 SCRIPT = Path(__file__).resolve().parents[2] / '.github/scripts/security_review.py'
@@ -247,7 +248,7 @@ class MainTest(TestCase):
             requests = []
 
             def urlopen(request, timeout):
-                if 'api.github.com' in request.full_url:
+                if urllib.parse.urlparse(request.full_url).hostname == 'api.github.com':
                     posted.append(json.loads(request.data)['body'])
                     if len(posted) <= len(post_errors):
                         raise post_errors[len(posted) - 1]

@@ -6,8 +6,9 @@
 */
 
 /**
- * A rejected LDAP search account is a configuration error: it is logged as
- * critical and the primary administrator is emailed at most once an hour.
+ * A rejected LDAP search account, or an unreachable or misconfigured LDAP
+ * directory, is a configuration error: it is logged as critical and the
+ * primary administrator is emailed at most once an hour.
  */
 
 function ldap_search_account_alert_run(array $calls) : array {
@@ -28,7 +29,10 @@ $GLOBALS['emails']   = [];
 $GLOBALS['logs']     = [];
 $GLOBALS['notification_enabled'] = $calls['enabled'] ?? true;
 $GLOBALS['debounce_calls'] = [];
-$GLOBALS['debounce_last'] = ['ldap_search_account' => (int) $calls['last_alert']];
+$GLOBALS['debounce_last'] = [
+	'ldap_search_account'  => (int) $calls['last_alert'],
+	'ldap_directory_error' => (int) $calls['last_alert'],
+];
 
 function __(...$args) {
 	return vsprintf((string) $args[0], array_slice($args, 1));
@@ -82,7 +86,17 @@ PHP;
 $messages = [];
 
 for ($i = 0; $i < $calls['attempts']; $i++) {
-	$messages[] = auth_ldap_search_account_rejected('Domain 1', 'Invalid <credentials>');
+	if (($calls['kind'] ?? 'account') == 'directory') {
+		$messages[] = auth_ldap_directory_error('Corporate LDAP', 'Unable to Connect to Server (<ldap>)');
+	} else {
+		$messages[] = auth_ldap_search_account_rejected('Domain 1', 'Invalid <credentials>');
+	}
+}
+
+$directory = [];
+
+foreach (array_merge(range(0, 18), [99]) as $code) {
+	$directory[$code] = auth_ldap_directory_failed(['error_num' => (string) $code]);
 }
 
 print json_encode([
@@ -97,6 +111,8 @@ print json_encode([
 		auth_ldap_search_account_failed(['error_num' => '9']),
 		auth_ldap_search_account_failed(false),
 	],
+	'directory'       => $directory,
+	'directory_other' => [auth_ldap_directory_failed(false), auth_ldap_directory_failed(null), auth_ldap_directory_failed([])],
 ]);
 PHP;
 
@@ -145,4 +161,36 @@ test('a disabled Admin Notification is logged but not emailed', function () {
 
 	expect($result['emails'])->toHaveCount(0)
 		->and($result['logs'])->toHaveCount(1);
+});
+
+test('the directory classifier matches every configuration or server error and no per-username outcome', function () {
+	$result   = ldap_search_account_alert_run(['attempts' => 0, 'last_alert' => '']);
+	$expected = [];
+
+	foreach (array_merge(range(0, 18), [99]) as $code) {
+		$expected[$code] = in_array($code, [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 18, 99], true);
+	}
+
+	expect($result['directory'])->toBe($expected)
+		->and($result['directory_other'])->toBe([false, false, false]);
+});
+
+test('repeated directory errors log each attempt but email the administrator once an hour', function () {
+	$result = ldap_search_account_alert_run(['attempts' => 3, 'last_alert' => '', 'kind' => 'directory']);
+
+	expect($result['logs'])->toHaveCount(3)
+		->and($result['logs'][0])->toStartWith('CRITICAL: The LDAP directory for Corporate LDAP is unreachable or misconfigured')
+		->and($result['emails'])->toHaveCount(1)
+		->and($result['emails'][0][0])->toBe('Cacti LDAP Directory Error')
+		->and($result['emails'][0][1])->toContain('Unable to Connect to Server (&lt;ldap&gt;)')
+		->and(array_unique(array_column($result['debounce'], 0)))->toBe(['ldap_directory_error'])
+		->and($result['debounce'][0])->toBe(['ldap_directory_error', 3600])
+		->and($result['messages'][2])->toBe('Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support.');
+});
+
+test('a recent directory alert is not sent again', function () {
+	$recent = ldap_search_account_alert_run(['attempts' => 1, 'last_alert' => (string) (time() - 60), 'kind' => 'directory']);
+
+	expect($recent['emails'])->toHaveCount(0)
+		->and($recent['logs'])->toHaveCount(1);
 });

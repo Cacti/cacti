@@ -470,7 +470,7 @@ function getOldRRDValue(array &$old_flat, int $dsnum, string $cf, int $time) : s
 
 		$result = $stmt->execute();
 
-		while ($row = $result->fetchArray()) {
+		if ($row = $result->fetchArray()) {
 			return $row['value'];
 		}
 
