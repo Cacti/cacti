@@ -26,17 +26,15 @@ test('Cacti\Http\Router serves live HTTP requests end to end', function () : voi
 
 	$tmpDir     = sys_get_temp_dir() . '/cacti-http-e2e-' . getmypid();
 	$frontFile  = $tmpDir . '/index.php';
-	$libDir     = dirname(__DIR__, 2) . '/lib/Http';
+	$autoload   = dirname(__DIR__, 2) . '/include/vendor/autoload.php';
 
 	if (!mkdir($tmpDir, 0700, true) && !is_dir($tmpDir)) {
 		throw new RuntimeException('Unable to create temporary HTTP E2E directory.');
 	}
 
-	$frontPhp = str_replace('__LIB_DIR__', var_export($libDir, true), <<<'PHP'
+	$frontPhp = str_replace('__AUTOLOAD__', var_export($autoload, true), <<<'PHP'
 <?php
-require __LIB_DIR__ . '/Request.php';
-require __LIB_DIR__ . '/Response.php';
-require __LIB_DIR__ . '/Router.php';
+require __AUTOLOAD__;
 
 use Cacti\Http\Request;
 use Cacti\Http\Response;

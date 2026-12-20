@@ -28,12 +28,6 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
-require_once dirname(__DIR__, 3) . '/lib/Http/Request.php';
-require_once dirname(__DIR__, 3) . '/lib/Http/Response.php';
-require_once dirname(__DIR__, 3) . '/lib/Http/Psr/Psr7Bridge.php';
-require_once dirname(__DIR__, 3) . '/lib/Http/Psr/Psr15MiddlewareAdapter.php';
-require_once dirname(__DIR__, 3) . '/lib/Http/Router.php';
-
 test('Request parses URI query, headers, JSON bodies, and route parameters', function () : void {
 	$req = Request::create(
 		'post',
