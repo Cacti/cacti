@@ -7,6 +7,7 @@
 	<testsuites>
 		<testsuite name="Telemetry Ingest">
 			<file>Unit/Core/TelemetryIngestTest.php</file>
+			<file>integration/OpenMetricsScrapeE2ETest.php</file>
 		</testsuite>
 	</testsuites>
 </phpunit>
