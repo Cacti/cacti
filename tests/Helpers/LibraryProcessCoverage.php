@@ -3,9 +3,9 @@
 
 // Pest and its isolated PHP subprocesses each own an Xdebug session.
 if (PHP_SAPI === 'cli' && getenv('CACTI_LIBRARY_COVERAGE')) {
-	$root  = dirname(__DIR__, 2);
-	$files = ['api_data_source', 'boost', 'CactiProcessLock', 'data_query', 'dsstats', 'functions', 'html_form', 'ldap', 'plugins', 'poller', 'reports', 'utility'];
-	$paths = array_map(static fn ($file) => $root . '/lib/' . $file . '.php', $files);
+	$root    = dirname(__DIR__, 2);
+	$files   = ['api_data_source', 'boost', 'CactiProcessLock', 'data_query', 'dsstats', 'functions', 'html_form', 'ldap', 'plugins', 'poller', 'reports', 'utility'];
+	$paths   = array_map(static fn ($file) => $root . '/lib/' . $file . '.php', $files);
 	$paths[] = $root . '/install/upgrades/1_3_0.php';
 	// Include the complete lock component in subprocess coverage.
 	$paths[] = $root . '/lib/Lock/';

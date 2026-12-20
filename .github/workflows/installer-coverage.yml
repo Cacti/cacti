@@ -111,7 +111,7 @@ jobs:
           XDEBUG_MODE: coverage
         run: |
           set -euo pipefail
-          include/vendor/bin/pest --colors=never --display-warnings \
+          composer test -- --colors=never \
             --configuration=tests/phpunit-installer.xml \
             --testsuite='Installer Unit' \
             --fail-on-empty-test-suite \
@@ -124,7 +124,7 @@ jobs:
       - name: Run installer integration contracts
         run: |
           set -euo pipefail
-          include/vendor/bin/pest --colors=never --display-warnings \
+          composer test -- --colors=never \
             --configuration=tests/phpunit-installer.xml \
             --testsuite='Installer Integration' \
             --fail-on-empty-test-suite \
