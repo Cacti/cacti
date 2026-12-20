@@ -20,6 +20,7 @@
 use Symfony\Component\Notifier\Exception\LogicException;
 use Symfony\Component\Notifier\Exception\RuntimeException;
 use Symfony\Component\Notifier\Notification\Notification;
+use Symfony\Component\Notifier\Notifier;
 use Symfony\Component\Notifier\Recipient\NoRecipient;
 
 require_once dirname(__DIR__, 3) . '/lib/api_notification.php';
@@ -30,6 +31,34 @@ test('api_notification_channels registers the built-in webhook channel', functio
 	expect($channels)->toHaveKey('webhook')
 		->and($channels['webhook'])->toBeInstanceOf(CactiWebhookChannel::class)
 		->and($channels['webhook']->supports(new Notification('Test'), new NoRecipient()))->toBeTrue();
+});
+
+test('each send posts once to the webhook while email reaches every recipient', function () : void {
+	$posts    = [];
+	$emails   = [];
+	$notifier = new Notifier([
+		'webhook' => new CactiWebhookChannel(function (string $url) use (&$posts) : array {
+			$posts[] = $url;
+
+			return ['status' => 202, 'body' => '', 'error' => ''];
+		}),
+		'email' => new CactiEmailChannel(function ($from, array $to) use (&$emails) : string {
+			$emails[] = $to[0]['email'];
+
+			return '';
+		}),
+	]);
+
+	$recipients = [new CactiRecipient('one@example.org'), new CactiRecipient('two@example.org')];
+	$url        = 'https://93.184.216.34/hooks/cacti';
+	$options    = ['webhook' => ['url' => $url]];
+
+	expect(api_notification_send('Alert', 'Body', $recipients, ['email', 'webhook'], $options, $notifier))->toBeTrue()
+		->and($posts)->toBe([$url])
+		->and($emails)->toBe(['one@example.org', 'two@example.org'])
+		->and(api_notification_send('Alert', 'Body', $recipients, ['webhook'], $options, $notifier))->toBeTrue()
+		->and($posts)->toBe([$url, $url])
+		->and($emails)->toBe(['one@example.org', 'two@example.org']);
 });
 
 test('the webhook channel formats generic JSON payloads and signs with HMAC-SHA256', function () : void {
