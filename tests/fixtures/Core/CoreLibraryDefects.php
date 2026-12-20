@@ -609,15 +609,21 @@ cld_check('bind-only search closes the connection', [$result['error_num'], $resu
 [$result, $calls, $left] = cld_ldap_run('Search', ['username' => 'jane', 'mode' => 2], []);
 cld_check('specific search without credentials closes the connection', [$result['error_num'], $calls, $left], [16, ['close'], []]);
 
-// Search reads the entry count only when the directory returned one.
+// Search reads the entry count only when the directory returned one. A search
+// that could not run is a directory error that notifies the administrator; a
+// search that ran and found nobody is an ordinary failed login (#7458).
+\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/auth.php', 'auth_ldap_directory_failed', __NAMESPACE__);
+
 foreach ([
-	'one user'     => [['count' => 1, '0' => ['dn' => 'uid=jane,dc=example']], 0, 'uid=jane,dc=example'],
-	'two users'    => [['count' => 2], 13, ''],
-	'no count'     => [[], 15, ''],
-	'failed entry' => [null, 15, ''],
-] as $label => [$entries, $error, $dn]) {
-	[$result] = cld_ldap_run('Search', ['username' => 'jane', 'mode' => 1, 'search_filter' => '(uid=<username>)'], ['search' => new LDAP\Result(), 'get_entries' => $entries]);
-	cld_check('search ' . $label, [$result['error_num'], $result['dn']], [$error, $dn]);
+	'one user'      => [new LDAP\Result(), ['count' => 1, '0' => ['dn' => 'uid=jane,dc=example']], 0, 'uid=jane,dc=example', false],
+	'two users'     => [new LDAP\Result(), ['count' => 2], 13, '', false],
+	'no entries'    => [new LDAP\Result(), ['count' => 0], 15, '', false],
+	'no count'      => [new LDAP\Result(), [], 15, '', false],
+	'failed entry'  => [new LDAP\Result(), null, 18, '', true],
+	'failed search' => [null, null, 18, '', true],
+] as $label => [$search, $entries, $error, $dn, $directory]) {
+	[$result] = cld_ldap_run('Search', ['username' => 'jane', 'mode' => 1, 'search_filter' => '(uid=<username>)'], ['search' => $search, 'get_entries' => $entries]);
+	cld_check('search ' . $label, [$result['error_num'], $result['dn'], auth_ldap_directory_failed($result)], [$error, $dn, $directory]);
 }
 
 // Getcn returns each requested attribute that has a name, matched case-insensitively.

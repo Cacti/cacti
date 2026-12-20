@@ -175,6 +175,13 @@ function cacti_ldap_auth(string $username, string $password = '', string $dn = '
  * 15	Unable to find user from DN
  * 99	PHP LDAP not enabled
  *
+ * The numbers above predate the LdapError constants.  Ldap::Search()
+ * returns an LdapError constant; auth_ldap_directory_failed() in
+ * lib/auth.php lists each one and how a login treats it.  A search that
+ * could not run (LdapError::SearchFailed) is a directory error, while a
+ * search that ran and found nobody (LdapError::SearchFoundNoUserDN) is
+ * a per-username outcome.
+ *
  * @param string $username          - username to search for in the LDAP directory
  * @param string $dn                - configured LDAP DN for binding, '<username>' will be replaced with $username
  * @param string $host              - Hostname or IP of LDAP server, Default = Configured settings value
@@ -404,6 +411,7 @@ abstract class LdapError {
 	const SearchFoundNoUserDN   = 15;
 	const UndefinedDnOrPassword = 16;
 	const EmptyPassword         = 17;
+	const SearchFailed          = 18;
 	const Disabled              = 99;
 
 	public static function GetErrorDetails(int $returnError, mixed $ldapConn = null, string $ldapServer = '', int $ldapError = 0) : array {
@@ -436,6 +444,7 @@ abstract class LdapError {
 				LdapError::MissingLdapObject        => __('Unable to create LDAP connection object to Server (%s)', $ldapServer),
 				LdapError::UndefinedDnOrPassword    => __('Specific DN and Password required'),
 				LdapError::EmptyPassword            => __('Invalid Password provided.  Login failed.'),
+				LdapError::SearchFailed             => __('Unable to search the directory (%s) on Server (%s)', $ldapError, $ldapServer),
 				default                             => __('Unexpected error %s (Ldap Error: %s) on Server (%s)', $returnError, $ldapError, $ldapServer),
 			};
 		}
@@ -1477,21 +1486,24 @@ class Ldap {
 			if ($ldap_results) {
 				$ldap_entries = ldap_get_entries($ldap_conn, $ldap_results);
 
-				if ($ldap_entries !== false && isset($ldap_entries['count']) && $ldap_entries['count'] === 1) {
+				if ($ldap_entries === false) {
+					// the results could not be read
+					$output = LdapError::GetErrorDetails(LdapError::SearchFailed, $ldap_conn, $this->host);
+				} elseif (isset($ldap_entries['count']) && $ldap_entries['count'] === 1) {
 					// single response return user dn
 					$output       = LdapError::GetErrorDetails(LdapError::Success);
 					$output['dn'] = $ldap_entries['0']['dn'];
 					Ldap::RecordError($output, 'LDAP_SEARCH');
-				} elseif ($ldap_entries !== false && isset($ldap_entries['count']) && is_numeric($ldap_entries['count']) && $ldap_entries['count'] > 1) {
+				} elseif (isset($ldap_entries['count']) && is_numeric($ldap_entries['count']) && $ldap_entries['count'] > 1) {
 					// more than 1 result
 					$output = LdapError::GetErrorDetails(LdapError::SearchFoundMultiUser);
 				} else {
-					// no search results
+					// the search ran and found nobody: a per-username outcome
 					$output = LdapError::GetErrorDetails(LdapError::SearchFoundNoUserDN);
 				}
 			} else {
-				// no search results, user not found
-				$output = LdapError::GetErrorDetails(LdapError::SearchFoundNoUser);
+				// the search could not run: an invalid base or filter, denied access, or a server error
+				$output = LdapError::GetErrorDetails(LdapError::SearchFailed, $ldap_conn, $this->host);
 			}
 		} else {
 			// unable to bind
