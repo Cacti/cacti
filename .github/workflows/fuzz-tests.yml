@@ -1,0 +1,84 @@
+# +-------------------------------------------------------------------------+
+# | Copyright (C) 2004-2026 The Cacti Group                                 |
+# |                                                                         |
+# | This program is free software; you can redistribute it and/or           |
+# | modify it under the terms of the GNU General Public License             |
+# | as published by the Free Software Foundation; either version 2          |
+# | of the License, or (at your option) any later version.                  |
+# +-------------------------------------------------------------------------+
+
+name: Fuzz Tests
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - '.github/workflows/fuzz-tests.yml'
+      - '.github/actions/setup-php-composer/**'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'lib/functions.php'
+      - 'lib/xml.php'
+      - 'tests/phpunit-fuzz.xml'
+      - 'tests/Fuzz/**'
+      - 'tests/Pest.php'
+      - 'tests/bootstrap-unit.php'
+      - 'tests/Helpers/CactiStubs.php'
+      - 'tests/Helpers/UnitStubs.php'
+  pull_request:
+    branches: [develop]
+    paths:
+      - '.github/workflows/fuzz-tests.yml'
+      - '.github/actions/setup-php-composer/**'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'lib/functions.php'
+      - 'lib/xml.php'
+      - 'tests/phpunit-fuzz.xml'
+      - 'tests/Fuzz/**'
+      - 'tests/Pest.php'
+      - 'tests/bootstrap-unit.php'
+      - 'tests/Helpers/CactiStubs.php'
+      - 'tests/Helpers/UnitStubs.php'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz-tests-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  COMPOSER_ALLOW_SUPERUSER: 1
+
+jobs:
+  fuzz:
+    name: PHP ${{ matrix.php }} parser and sanitizer fuzzing
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.3', '8.4']
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup locked PHP ${{ matrix.php }}
+        uses: ./.github/actions/setup-php-composer
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: intl, mysql, gd, ldap, gmp, xml, curl, json, mbstring
+          dependency-mode: locked
+          install-args: --prefer-dist --no-progress --no-interaction
+
+      - name: Run fuzzing suite
+        run: |
+          set -euo pipefail
+          include/vendor/bin/pest --configuration=tests/phpunit-fuzz.xml --colors=never
