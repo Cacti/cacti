@@ -149,3 +149,16 @@ test('cli/poller_metrics.php rejects an unknown --format', function () : void {
 	expect($rc)->toBe(1)
 		->and(implode("\n", $out))->toContain("ERROR: Unknown --format 'xml'");
 });
+
+test('cli/poller_metrics.php rejects a --poller-id that is not a whole number', function () : void {
+	$cli = dirname(__DIR__, 3) . '/cli/poller_metrics.php';
+
+	foreach (['west', '-2', '1.5'] as $value) {
+		$out = [];
+		$rc  = 0;
+		exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($cli) . ' --poller-id=' . escapeshellarg($value) . ' 2>&1', $out, $rc);
+
+		expect($rc)->toBe(1)
+			->and(implode("\n", $out))->toContain('ERROR: --poller-id must be');
+	}
+});
