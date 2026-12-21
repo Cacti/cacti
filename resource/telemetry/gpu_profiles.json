@@ -1,0 +1,209 @@
+{
+  "nvidia": {
+    "name": "NVIDIA DCGM Exporter GPUs",
+    "provider": "NVIDIA dcgm-exporter",
+    "validation": "Synthetic fixtures only; no hardware or firmware validation",
+    "sources": [
+      "https://github.com/NVIDIA/dcgm-exporter/blob/fafd151148052628061a80450b4ee037a5fa0c3c/etc/default-counters.csv",
+      "https://github.com/NVIDIA/DCGM/blob/9fae2867e6e5264fa0fca22a07dc898d591baa21/dcgmlib/dcgm_fields.h",
+      "https://github.com/NVIDIA/DCGM/blob/9fae2867e6e5264fa0fca22a07dc898d591baa21/dcgmlib/dcgm_structs.h",
+      "https://github.com/NVIDIA/DCGM/blob/9fae2867e6e5264fa0fca22a07dc898d591baa21/dcgmlib/src/dcgm_fields.cpp"
+    ],
+    "fields": {
+      "utilization": {
+        "metric": "DCGM_FI_DEV_GPU_UTIL",
+        "label": "GPU utilization",
+        "unit": "percent",
+        "rrd_type": "GAUGE",
+        "min": 0,
+        "max": 100,
+        "native_type": "int64"
+      },
+      "temperature": {
+        "metric": "DCGM_FI_DEV_GPU_TEMP",
+        "label": "GPU temperature",
+        "unit": "Celsius",
+        "rrd_type": "GAUGE",
+        "min": -273.15,
+        "max": 1000,
+        "native_type": "int64"
+      },
+      "memory_temp": {
+        "metric": "DCGM_FI_DEV_MEMORY_TEMP",
+        "label": "Memory temperature",
+        "unit": "Celsius",
+        "rrd_type": "GAUGE",
+        "min": -273.15,
+        "max": 1000,
+        "native_type": "int64"
+      },
+      "memory_used": {
+        "metric": "DCGM_FI_DEV_FB_USED",
+        "label": "VRAM used",
+        "unit": "MiB",
+        "rrd_type": "GAUGE",
+        "min": 0,
+        "max": null,
+        "native_type": "int64"
+      },
+      "memory_free": {
+        "metric": "DCGM_FI_DEV_FB_FREE",
+        "label": "VRAM free",
+        "unit": "MiB",
+        "rrd_type": "GAUGE",
+        "min": 0,
+        "max": null,
+        "native_type": "int64"
+      },
+      "memory_total": {
+        "metric": "DCGM_FI_DEV_FB_TOTAL",
+        "label": "VRAM total",
+        "unit": "MiB",
+        "rrd_type": "GAUGE",
+        "min": 0,
+        "max": null,
+        "native_type": "int64"
+      },
+      "power": {
+        "metric": "DCGM_FI_DEV_POWER_USAGE",
+        "label": "Power draw",
+        "unit": "Watts",
+        "rrd_type": "GAUGE",
+        "min": 0,
+        "max": null,
+        "native_type": "double"
+      },
+      "energy": {
+        "metric": "DCGM_FI_DEV_TOTAL_ENERGY_CONSUMPTION",
+        "label": "Energy consumption rate",
+        "unit": "milliJoules/second",
+        "rrd_type": "DERIVE",
+        "min": 0,
+        "max": null,
+        "native_type": "int64"
+      },
+      "ecc_corrected": {
+        "metric": "DCGM_FI_DEV_ECC_SBE_AGG_TOTAL",
+        "label": "Persistent corrected ECC error rate",
+        "unit": "errors/second",
+        "rrd_type": "DERIVE",
+        "min": 0,
+        "max": null,
+        "native_type": "int64"
+      },
+      "ecc_uncorrected": {
+        "metric": "DCGM_FI_DEV_ECC_DBE_AGG_TOTAL",
+        "label": "Persistent uncorrected ECC error rate",
+        "unit": "errors/second",
+        "rrd_type": "DERIVE",
+        "min": 0,
+        "max": null,
+        "native_type": "int64"
+      },
+      "pcie_replays": {
+        "metric": "DCGM_FI_DEV_PCIE_REPLAY_COUNTER",
+        "label": "PCIe replay rate",
+        "unit": "replays/second",
+        "rrd_type": "DERIVE",
+        "min": 0,
+        "max": null,
+        "native_type": "int64"
+      },
+      "pcie_tx": {
+        "metric": "DCGM_FI_PROF_PCIE_TX_BYTES",
+        "label": "PCIe transmit throughput",
+        "unit": "Bytes/second",
+        "rrd_type": "GAUGE",
+        "min": 0,
+        "max": null,
+        "native_type": "int64"
+      },
+      "pcie_rx": {
+        "metric": "DCGM_FI_PROF_PCIE_RX_BYTES",
+        "label": "PCIe receive throughput",
+        "unit": "Bytes/second",
+        "rrd_type": "GAUGE",
+        "min": 0,
+        "max": null,
+        "native_type": "int64"
+      },
+      "thermal_time": {
+        "metric": "DCGM_FI_DEV_THERMAL_VIOLATION",
+        "label": "Thermal violation duration rate",
+        "unit": "nanoseconds/second",
+        "rrd_type": "DERIVE",
+        "min": 0,
+        "max": null,
+        "native_type": "int64"
+      },
+      "power_time": {
+        "metric": "DCGM_FI_DEV_POWER_VIOLATION",
+        "label": "Power violation duration rate",
+        "unit": "nanoseconds/second",
+        "rrd_type": "DERIVE",
+        "min": 0,
+        "max": null,
+        "native_type": "int64"
+      },
+      "clock_events": {
+        "metric": "DCGM_FI_DEV_CLOCKS_EVENT_REASONS",
+        "label": "Clock event reason bitmask",
+        "unit": "bitmask",
+        "rrd_type": "GAUGE",
+        "min": 0,
+        "max": null,
+        "native_type": "int64"
+      },
+      "fan": {
+        "metric": "DCGM_FI_DEV_FAN_SPEED",
+        "label": "GPU fan speed",
+        "unit": "percent",
+        "rrd_type": "GAUGE",
+        "min": 0,
+        "max": null,
+        "native_type": "int64"
+      },
+      "pcie_gen": {
+        "metric": "DCGM_FI_DEV_PCIE_LINK_GEN",
+        "label": "Current PCIe link generation",
+        "unit": "generation",
+        "rrd_type": "GAUGE",
+        "min": 0,
+        "max": null,
+        "native_type": "int64"
+      },
+      "pcie_width": {
+        "metric": "DCGM_FI_DEV_PCIE_LINK_WIDTH",
+        "label": "Current PCIe link width",
+        "unit": "lanes",
+        "rrd_type": "GAUGE",
+        "min": 0,
+        "max": null,
+        "native_type": "int64"
+      },
+      "pcie_max_gen": {
+        "metric": "DCGM_FI_DEV_PCIE_MAX_LINK_GEN",
+        "label": "Maximum PCIe link generation",
+        "unit": "generation",
+        "rrd_type": "GAUGE",
+        "min": 0,
+        "max": null,
+        "native_type": "int64"
+      },
+      "pcie_max_width": {
+        "metric": "DCGM_FI_DEV_PCIE_MAX_LINK_WIDTH",
+        "label": "Maximum PCIe link width",
+        "unit": "lanes",
+        "rrd_type": "GAUGE",
+        "min": 0,
+        "max": null,
+        "native_type": "int64"
+      }
+    },
+    "metadata_fields": [
+      "index",
+      "name",
+      "uuid"
+    ]
+  }
+}
