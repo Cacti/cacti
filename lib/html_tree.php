@@ -1952,7 +1952,7 @@ function get_matching_nodes() : void {
 
 	$filter = '%' . $str . '%';
 
-	$matching = db_fetch_assoc_prepared('SELECT gti.parent, gti.graph_tree_id, gti.local_graph_id
+	$matching = db_fetch_assoc_prepared('SELECT gti.parent, gti.graph_tree_id, gti.local_graph_id, gti.host_id, gti.site_id
 		FROM graph_tree_items AS gti
 		LEFT JOIN host AS h
 		ON h.id = gti.host_id
@@ -2035,6 +2035,51 @@ function get_matching_nodes() : void {
 			}
 		}
 
+		// A matched device or site opens its branch only when the user may view
+		// the device or one of the site's devices, as get_tree_visible_branches()
+		// decides; all of them are checked in batches.
+		$hosts = [];
+		$sites = [];
+
+		foreach ($matching as $row) {
+			if (isset($parents[(int) $row['graph_tree_id']])) {
+				if ($row['host_id'] > 0) {
+					$hosts[(int) $row['host_id']] = (int) $row['host_id'];
+				} elseif ($row['site_id'] > 0) {
+					$sites[(int) $row['site_id']] = (int) $row['site_id'];
+				}
+			}
+		}
+
+		$site_hosts = [];
+
+		foreach (array_chunk($sites, 1000) as $chunk) {
+			$rows = db_fetch_assoc_prepared('SELECT id, site_id
+				FROM host
+				WHERE site_id IN (' . implode(',', array_fill(0, cacti_sizeof($chunk), '?')) . ')',
+				$chunk);
+
+			foreach (is_array($rows) ? $rows : [] as $host) {
+				$site_hosts[(int) $host['id']] = (int) $host['site_id'];
+				$hosts[(int) $host['id']]      = (int) $host['id'];
+			}
+		}
+
+		$allowed_hosts = [];
+		$allowed_sites = [];
+
+		foreach (array_chunk($hosts, 1000) as $chunk) {
+			$total_rows = -1;
+
+			foreach (get_allowed_devices('h.id IN(' . implode(',', $chunk) . ')', '', '', $total_rows) as $host) {
+				$allowed_hosts[(int) $host['id']] = true;
+
+				if (isset($site_hosts[(int) $host['id']])) {
+					$allowed_sites[$site_hosts[(int) $host['id']]] = true;
+				}
+			}
+		}
+
 		// Cache validity, not complete ancestor prefixes. Every parent link is
 		// checked once and every result node is emitted once, even for deep trees.
 		$valid       = [];
@@ -2050,6 +2095,10 @@ function get_matching_nodes() : void {
 			}
 
 			if ($row['local_graph_id'] > 0 && !$graphs[(int) $row['local_graph_id']]) {
+				continue;
+			}
+
+			if (($row['host_id'] > 0 && !isset($allowed_hosts[(int) $row['host_id']])) || ($row['host_id'] == 0 && $row['site_id'] > 0 && !isset($allowed_sites[(int) $row['site_id']]))) {
 				continue;
 			}
 

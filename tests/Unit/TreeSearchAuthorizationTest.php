@@ -250,3 +250,48 @@ test('matched graphs are checked in one permission query, not one per graph', fu
 	expect(search('Uplink'))->toBe(['tbranch-50', 'tree_anchor-1'])
 		->and(TreeSqliteFixture::$queries)->toBeLessThan(20);
 });
+
+/*
+ * Floor(60) holds device 300, Basement(62) holds device 301 and Annex(64)
+ * holds site 8, whose only device is 302. Devices are denied by default and
+ * each device in $allowed is an exception.
+ */
+function device_matches(array $allowed) : void {
+	TreeSqliteFixture::insert('host', [
+		['id' => 300, 'description' => 'Spine switch', 'hostname' => 'spine-1'],
+		['id' => 301, 'description' => 'Spine router', 'hostname' => 'spine-2'],
+		['id' => 302, 'description' => 'Lab box', 'hostname' => 'lab-1', 'site_id' => 8],
+	]);
+	TreeSqliteFixture::insert('sites', [['id' => 8, 'name' => 'Lab']]);
+	TreeSqliteFixture::items([
+		['id' => 60, 'parent' => 0, 'graph_tree_id' => 1, 'title' => 'Floor'],
+		['id' => 61, 'parent' => 60, 'graph_tree_id' => 1, 'host_id' => 300],
+		['id' => 62, 'parent' => 0, 'graph_tree_id' => 1, 'title' => 'Basement'],
+		['id' => 63, 'parent' => 62, 'graph_tree_id' => 1, 'host_id' => 301],
+		['id' => 64, 'parent' => 0, 'graph_tree_id' => 1, 'title' => 'Annex'],
+		['id' => 65, 'parent' => 64, 'graph_tree_id' => 1, 'site_id' => 8],
+	]);
+
+	TreeSqliteFixture::$pdo->exec('UPDATE user_auth SET policy_graphs = 2, policy_hosts = 2, policy_graph_templates = 2 WHERE id = ' . USER);
+
+	foreach ($allowed as $host_id) {
+		TreeSqliteFixture::insert('user_auth_perms', [['user_id' => USER, 'item_id' => $host_id, 'type' => 3]]);
+	}
+
+	TreeSqliteFixture::touch();
+}
+
+test('a matched device opens its branch only when the user may view the device', function () {
+	device_matches([300]);
+
+	expect(search('Spine'))->toBe(['tbranch-60', 'tree_anchor-1']);
+});
+
+test('a matched site opens its branch only when the user may view one of its devices', function (array $allowed, array $nodes) {
+	device_matches($allowed);
+
+	expect(search('Lab'))->toBe($nodes);
+})->with([
+	'no device of the site' => [[300], []],
+	'a device of the site'  => [[302], ['tbranch-64', 'tree_anchor-1']],
+]);
