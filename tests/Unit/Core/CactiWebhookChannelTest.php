@@ -210,6 +210,23 @@ test('slack payloads escape the characters slack treats as markup', function () 
 		->toBe("*R&amp;D &lt;!channel&gt;*\nsee &lt;https://evil.example|here&gt; &amp; &gt; 5");
 });
 
+test('slack section text stays within the 3000 characters slack accepts', function () : void {
+	$requests = [];
+	$channel  = new CactiWebhookChannel(webhook_recording_sender($requests, 200));
+
+	$channel->notify(new CactiNotification('Disk & CPU', str_repeat('a<b ', 2000), ['webhook'], [
+		'webhook' => ['url' => 'https://hooks.example.org/slack', 'format' => 'slack'],
+	]), new NoRecipient());
+
+	$text = json_decode($requests[0]['options']['body'], true, 512, JSON_THROW_ON_ERROR)['blocks'][0]['text']['text'];
+
+	expect(mb_strlen($text))->toBeLessThanOrEqual(3000)
+		->and(mb_strlen($text))->toBeGreaterThan(2990)
+		->and($text)->toStartWith("*Disk &amp; CPU*\na&lt;b ")
+		->and($text)->toEndWith('…')
+		->and($text)->not->toMatch('/&(?!amp;|lt;|gt;)/');
+});
+
 test('pagerduty summaries are cut to the 1024 characters the Events API accepts', function () : void {
 	$requests = [];
 	$channel  = new CactiWebhookChannel(webhook_recording_sender($requests, 202));
@@ -283,6 +300,26 @@ test('the default sender is cacti_http, which refuses loopback and private targe
 		expect(fn () => $channel->notify($n, new NoRecipient()))
 			->toThrow(RuntimeException::class, 'disallowed address');
 	}
+});
+
+test('the private network setting still leaves link-local and reserved targets blocked', function () : void {
+	webhook_test_settings(allowHttp: true, privateNetwork: true);
+
+	$channel = new CactiWebhookChannel();
+
+	foreach (['http://169.254.169.254/latest', 'https://[fe80::1]/hook', 'https://0.0.0.0/hook'] as $url) {
+		$n = new CactiNotification('T', 'B', ['webhook'], ['webhook' => ['url' => $url]]);
+
+		expect(fn () => $channel->notify($n, new NoRecipient()))
+			->toThrow(RuntimeException::class, 'disallowed address');
+	}
+});
+
+test('a send with no channels fails and is logged', function () : void {
+	$delivered = ['stale' => true];
+
+	expect(api_notification_send('Alert', 'Body', new CactiRecipient('ops@example.org'), [], [], new Notifier([]), $delivered))->toBeFalse()
+		->and($delivered)->toBe([]);
 });
 
 test('the webhook channel rejects invalid transport, URLs, and bad options', function () : void {

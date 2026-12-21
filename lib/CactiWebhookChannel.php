@@ -35,6 +35,9 @@ use Symfony\Component\Notifier\Recipient\RecipientInterface;
  * notification_webhook_private_network (private or loopback addresses).
  */
 final class CactiWebhookChannel implements ChannelInterface {
+	/** Slack rejects section text longer than this. */
+	private const SLACK_SECTION_MAX = 3000;
+
 	/** PagerDuty Events API v2 rejects a summary longer than this. */
 	private const PAGERDUTY_SUMMARY_MAX = 1024;
 
@@ -171,7 +174,7 @@ final class CactiWebhookChannel implements ChannelInterface {
 						'type' => 'section',
 						'text' => [
 							'type' => 'mrkdwn',
-							'text' => sprintf("*%s*\n%s", $this->slackEscape($subject), $this->slackEscape($content)),
+							'text' => $this->slackSection($subject, $content),
 						],
 					],
 				],
@@ -222,5 +225,28 @@ final class CactiWebhookChannel implements ChannelInterface {
 	 */
 	private function slackEscape(string $text) : string {
 		return str_replace(['&', '<', '>'], ['&amp;', '&lt;', '&gt;'], $text);
+	}
+
+	/**
+	 * Builds the escaped section text, shortening the content so the result
+	 * stays within Slack's limit without splitting an escaped entity.
+	 */
+	private function slackSection(string $subject, string $content) : string {
+		$head = sprintf("*%s*\n", $this->slackEscape($subject));
+		$body = $this->slackEscape($content);
+		$room = self::SLACK_SECTION_MAX - mb_strlen($head);
+
+		if (mb_strlen($body) <= $room) {
+			return $head . $body;
+		}
+
+		$body = mb_substr($body, 0, max(0, $room - 1));
+		$amp  = mb_strrpos($body, '&');
+
+		if ($amp !== false && mb_strpos($body, ';', $amp) === false) {
+			$body = mb_substr($body, 0, $amp);
+		}
+
+		return mb_substr($head . $body . '…', 0, self::SLACK_SECTION_MAX);
 	}
 }
