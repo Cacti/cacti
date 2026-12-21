@@ -7,9 +7,10 @@
 
 /*
  * LdapLoginProvider only counts an invalid user password toward lockout. A DN
- * search failure never does, and a rejected or missing search account is
- * reported to the administrator. The directory is replaced with a canned Ldap
- * subclass, and auth_ldap_search_account_rejected() is wrapped in the
+ * search failure never does, and a rejected or missing search account, or a
+ * directory that could not be searched, is reported to the administrator. The
+ * directory is replaced with a canned Ldap subclass, and the alert helpers are
+ * wrapped in the
  * Cacti\Auth namespace (the same fallback OpenIdLoginProviderTest uses) so the
  * test can see the call without sending email.
  */
@@ -23,6 +24,16 @@ namespace Cacti\Auth {
 		$GLOBALS['__ldap_search_alerts'][] = [$source, $error_text];
 
 		return 'contact support';
+	}
+
+	function auth_ldap_directory_error(string $source, string $error_text): string {
+		if (!isset($GLOBALS['__ldap_search_alerts'])) {
+			return \auth_ldap_directory_error($source, $error_text);
+		}
+
+		$GLOBALS['__ldap_search_alerts'][] = ['directory', $source, $error_text];
+
+		return 'directory contact support';
 	}
 }
 
@@ -82,13 +93,24 @@ namespace {
 	});
 
 	test('a username the search cannot find does not count toward lockout or alert', function () {
-		foreach ([13, 14, 15, 9] as $error_num) {
+		foreach ([2, 13, 14, 15] as $error_num) {
 			[$result, $alerts] = ldap_search_account_authenticate(['error_num' => $error_num, 'error_text' => 'not found']);
 
 			expect($result->success)->toBeFalse()
 				->and($result->isCredentialFailure)->toBeFalse()
 				->and($result->error)->toBe('Access Denied!  Login Failed.')
 				->and($alerts)->toBe([]);
+		}
+	});
+
+	test('a directory server or configuration error alerts the administrator and does not count toward lockout', function () {
+		foreach ([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 18, 99] as $error_num) {
+			[$result, $alerts] = ldap_search_account_authenticate(['error_num' => $error_num, 'error_text' => 'Unable to Connect']);
+
+			expect($result->success)->toBeFalse()
+				->and($result->isCredentialFailure)->toBeFalse()
+				->and($result->error)->toBe('directory contact support')
+				->and($alerts)->toBe([['directory', 'Corporate LDAP', 'Unable to Connect']]);
 		}
 	});
 
