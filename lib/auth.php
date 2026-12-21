@@ -1568,6 +1568,40 @@ function is_graph_template_allowed(int $graph_template_id, int $user = 0) : bool
 }
 
 /**
+ * Checks whether the current user may see an item of a tree, by the rules the tree navigation
+ * uses to list it: the tree is published and allowed, a device is an allowed device and a branch
+ * holds something the user may view. The branch check is answered from the visibility
+ * that get_tree_visible_branches() keeps for the request, so a tree write or a permission
+ * reset is seen by the next check.
+ *
+ * @param int $item_id The id of the tree item.
+ *
+ * @return bool True if the user may see the item, otherwise false.
+ */
+function is_tree_item_allowed(int $item_id) : bool {
+	$item = db_fetch_row_prepared('SELECT gti.graph_tree_id, gti.parent, gti.host_id, gti.site_id
+		FROM graph_tree_items AS gti
+		INNER JOIN graph_tree AS gt
+		ON gt.id = gti.graph_tree_id
+		WHERE gti.id = ?
+		AND gt.enabled = \'on\'',
+		[$item_id]);
+
+	if (!is_array($item) || !cacti_sizeof($item) || !is_tree_allowed($item['graph_tree_id'])) {
+		$allowed = false;
+	} elseif ($item['host_id'] > 0) {
+		$allowed = is_device_allowed($item['host_id']);
+	} elseif ($item['site_id'] > 0) {
+		// a site is listed under any branch the user sees
+		$allowed = $item['parent'] == 0 || !is_tree_branch_empty($item['graph_tree_id'], $item['parent']);
+	} else {
+		$allowed = !is_tree_branch_empty($item['graph_tree_id'], $item_id);
+	}
+
+	return $allowed;
+}
+
+/**
  * Returns a true or false as to whether or not a specific view type is allowed
  *   View options include 'show_tree', 'show_list', 'show_preview', 'graph_settings'
  *
