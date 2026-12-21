@@ -3,6 +3,8 @@
 
 declare(strict_types=1);
 
+require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
+
 /*
  * discoverDevices() stores the result of gethostbyaddr() as the hostname
  * without a false check. That is safe because the address is validated

@@ -40,6 +40,7 @@ Cacti CHANGELOG
 -issue#10063: Standardize the 1.2.x Pest 3 test suite, directory layout, parallel runner, and PHP 8.6 test compatibility
 -issue#10097: Ask before Purge removes every discovered device when the Network filter is Any
 -issue#10097: Keep the page offset of the Automation matching and new Graphs lists an integer and return to the first page when it overflows
+-issue#10097: Reset a paged value below 1 or above 2147483647 to the first page on every list that uses a paged filter, not only the Automation lists
 -issue#10097: Match nothing for an automation rule whose items do not form a complete condition and say so in its matching lists
 -feature#8169: Add a CLI command to show Max average and Max peak on existing interface traffic graphs and their templates
 -issue: Accept a Script Server data source that reports 0 when creating graphs

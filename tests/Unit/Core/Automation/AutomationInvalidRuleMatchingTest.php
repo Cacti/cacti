@@ -89,7 +89,7 @@ function get_best_data_query_index_type(mixed $host_id, mixed $snmp_query_id) : 
 function invalid_rule_items(int $rule_type, array ...$items) : void {
 	$pdo    = $GLOBALS['invalid_rule_pdo'];
 	$table  = $rule_type === AUTOMATION_RULE_TYPE_GRAPH_ACTION ? 'automation_graph_rule_items' : 'automation_match_rule_items';
-	$insert = $pdo->prepare("INSERT INTO $table (rule_id, rule_type, sequence, operation, field, operator, pattern) VALUES (1, ?, ?, ?, ?, ?, ?)");
+	$insert = $pdo->prepare("INSERT INTO $table (rule_id, rule_type, sequence, operation, field, operator, pattern) VALUES (1, ?, ?, ?, ?, ?, ?)"); // NOSONAR SQLite fixture, $table is one of two fixed table names from the caller
 
 	foreach ($items as $sequence => [$operation, $field, $pattern]) {
 		$insert->execute([$rule_type, $sequence + 1, $operation, $field, AUTOMATION_OP_CONTAINS, $pattern]);
