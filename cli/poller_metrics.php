@@ -18,12 +18,15 @@
  +-------------------------------------------------------------------------+
  */
 
-if (array_intersect(['--version', '-V', '-v'], $argv ?? [])) {
-	print 'Cacti Poller Metrics Utility, Version ' . str_replace('.-1', ' - Dev', trim((string) file_get_contents(__DIR__ . '/../include/cacti_version'))) . PHP_EOL;
+// getopt() keeps a flag that follows --poller-id or --format as that option's value
+$options = getopt('hHvV', ['poller-id:', 'format:', 'help', 'version']);
+
+if (array_intersect_key($options, ['version' => 1, 'V' => 1, 'v' => 1])) {
+	print 'Cacti Poller Metrics Utility, Version ' . preg_replace(['/\.-1$/D', '/^(\d+\.\d+\.\d+)\.(\d+)$/D'], [' - Dev', '$1 - Beta $2'], trim((string) file_get_contents(__DIR__ . '/../include/cacti_version'))) . PHP_EOL;
 	exit(0);
 }
 
-if (array_intersect(['--help', '-H', '-h'], $argv ?? [])) {
+if (array_intersect_key($options, ['help' => 1, 'H' => 1, 'h' => 1])) {
 	print "usage: poller_metrics.php [--poller-id=ID] [--format=openmetrics|json]\n";
 	print "    --poller-id=ID    Report one poller; 0, the default, reports all of them\n";
 	print "    --format=FORMAT   openmetrics, the default, or json\n";
@@ -33,7 +36,7 @@ if (array_intersect(['--help', '-H', '-h'], $argv ?? [])) {
 $pollerId = 0;
 $format   = 'openmetrics';
 
-foreach (getopt('', ['poller-id:', 'format:', 'help']) as $arg => $val) {
+foreach ($options as $arg => $val) {
 	if ($arg === 'poller-id') {
 		if (!is_string($val) || !ctype_digit($val)) {
 			fwrite(STDERR, "ERROR: --poller-id must be a poller ID, or 0 for all pollers.\n");
