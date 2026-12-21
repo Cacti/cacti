@@ -25,6 +25,8 @@ tables its agent exposes.
 - Nimble capacity is always in bytes. Arrays report configured size and logical usage in MiB, and the script converts them.
   The older `ss_nimble_alletra_volumes.php` multiplies those two values by 1,000,000 instead, so its graphs read about
   5% lower. Do not mix the two in one graph.
+- F5 pool, member and virtual server rows whose names are too long for Cacti's index column get a short index that starts
+  with `x`. The name shown on the graph is unchanged.
 - Some vendors report PoE consumption in a unit other than Watts.
 - Pure bandwidth is a 32-bit gauge and stops at 2,147,483,647 bytes per second.
 
@@ -36,5 +38,6 @@ page after such a change.
 
 ## Testing
 
-The scripts have unit tests, and several queries were checked against recorded device output. No query has been
+The scripts have unit tests. The queries were also run through Cacti against recorded device output, but not every
+recording contains every table. No query has been
 validated on physical hardware.

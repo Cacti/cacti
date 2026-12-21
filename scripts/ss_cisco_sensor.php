@@ -18,11 +18,13 @@ global $config;
 if (!isset($called_by_script_server)) {
 	require_once __DIR__ . '/../include/cli_check.php';
 	$called_by_script_server = true;
+	require_once __DIR__ . '/../lib/snmp_table.php';
 	require_once __DIR__ . '/ss_entity_sensor.php';
 	array_shift($_SERVER['argv']);
 	$_SERVER['argv'][0] = isset($_SERVER['argv'][0]) && ctype_digit($_SERVER['argv'][0]) ? (int) $_SERVER['argv'][0] : 0;
 	print ss_cisco_sensor(...$_SERVER['argv']);
 } else {
+	require_once __DIR__ . '/../lib/snmp_table.php';
 	require_once __DIR__ . '/ss_entity_sensor.php';
 }
 

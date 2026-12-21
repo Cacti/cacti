@@ -26,7 +26,9 @@ function ss_f5_table(int $host_id = 0, string $table = '', string $cmd = 'index'
 	}
 	$definition = $catalog[$table] ?? null;
 
-	if (!is_array($definition) || !in_array($cmd, ['index', 'num_indexes', 'query', 'get'], true) || ($cmd === 'get' && !ss_f5_table_index($index))) {
+	$suffix     = $cmd === 'get' ? ss_f5_table_suffix($index) : '';
+
+	if (!is_array($definition) || !in_array($cmd, ['index', 'num_indexes', 'query', 'get'], true) || $suffix === null) {
 		return $cmd === 'get' ? 'U' : '';
 	}
 	$columns = $definition['labels'];
@@ -51,11 +53,11 @@ function ss_f5_table(int $host_id = 0, string $table = '', string $cmd = 'index'
 		if (!is_array($host) || !$host) {
 			return $cmd === 'get' ? 'U' : '';
 		}
-		$reader = ss_f5_table_reader($host, $cmd === 'get' ? $index : '');
+		$reader = ss_f5_table_reader($host, $suffix);
 	}
 	$column = $cmd === 'index' || $cmd === 'num_indexes' || $field === 'index' ? $definition['index_column'] : $columns[$field];
 	$rows   = $reader($definition['base'] . '.' . $column);
-	$rows   = array_filter($rows, static fn ($key): bool => ss_f5_table_index((string) $key), ARRAY_FILTER_USE_KEY);
+	$rows   = array_filter($rows, static fn ($key): bool => ss_f5_table_key((string) $key) !== null, ARRAY_FILTER_USE_KEY);
 
 	if ($cmd === 'num_indexes') {
 		return count($rows);
@@ -63,7 +65,7 @@ function ss_f5_table(int $host_id = 0, string $table = '', string $cmd = 'index'
 
 	foreach ($rows as $key => $value) {
 		if ($field === 'index' || $cmd === 'index') {
-			$value = (string) $key;
+			$value = ss_f5_table_key((string) $key);
 		} elseif (isset($metrics[$field])) {
 			$metric = $metrics[$field];
 			// Retain integer strings without a float conversion of Counter64 values.
@@ -80,18 +82,72 @@ function ss_f5_table(int $host_id = 0, string $table = '', string $cmd = 'index'
 	}
 
 	if ($cmd === 'get') {
-		return $rows[$index] ?? 'U';
+		return $rows[$suffix] ?? 'U';
 	}
 
 	foreach ($rows as $key => $value) {
-		print ($cmd === 'index' ? (string) $key : $key . '!' . $value) . PHP_EOL;
+		print ss_f5_table_key((string) $key) . ($cmd === 'index' ? '' : '!' . $value) . PHP_EOL;
 	}
 
 	return '';
 }
 
 function ss_f5_table_index(string $index): bool {
-	return strlen($index) <= 255 && preg_match('/^(0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*))*$/D', $index) === 1;
+	return preg_match('/^(0|[1-9][0-9]{0,9})(?:\.(?:0|[1-9][0-9]{0,9}))*$/D', $index) === 1;
+}
+
+/**
+ * The key Cacti stores for a table index, or null when it cannot be stored.
+ * F5 indexes spell out object names one number per character, so names past about
+ * 70 characters overflow Cacti's 255 character column. Those are stored as "x" and
+ * the hexadecimal form of SNMP's own variable-length encoding, which can be reversed.
+ * Hexadecimal keeps keys distinct in a column that ignores letter case.
+ */
+function ss_f5_table_key(string $suffix): ?string {
+	if (!ss_f5_table_index($suffix)) {
+		return null;
+	}
+
+	if (strlen($suffix) <= 255) {
+		return $suffix;
+	}
+	$bytes = '';
+
+	foreach (explode('.', $suffix) as $part) {
+		$number = (int) $part;
+		$packed = chr($number & 0x7f);
+
+		while (($number >>= 7) > 0) {
+			$packed = chr(($number & 0x7f) | 0x80) . $packed;
+		}
+		$bytes .= $packed;
+	}
+	$key = 'x' . bin2hex($bytes);
+
+	return strlen($key) <= 255 ? $key : null;
+}
+
+/** The table index for a stored key, or null when no index is stored under that key. */
+function ss_f5_table_suffix(string $key): ?string {
+	$suffix = $key;
+
+	if (preg_match('/^x((?:[0-9a-f]{2})+)$/D', $key, $match)) {
+		$parts  = [];
+		$number = 0;
+
+		foreach (str_split($match[1], 2) as $pair) {
+			$byte   = (int) hexdec($pair);
+			$number = (($number & 0xffffffff) << 7) | ($byte & 0x7f);
+
+			if ($byte < 0x80) {
+				$parts[] = $number;
+				$number  = 0;
+			}
+		}
+		$suffix = implode('.', $parts);
+	}
+
+	return ss_f5_table_key($suffix) === $key ? $suffix : null;
 }
 
 /** Indexed polling uses one targeted GET. Discovery alone walks one column. */
