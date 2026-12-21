@@ -229,7 +229,10 @@ final class Router {
 			$close  = null;
 
 			for ($j = $open; $j < $length; $j++) {
-				if ($pattern[$j] === '{') {
+				if ($pattern[$j] === '\\') {
+					// an escaped character, such as \{ in a constraint, is not a brace
+					$j++;
+				} elseif ($pattern[$j] === '{') {
 					$depth++;
 				} elseif ($pattern[$j] === '}' && --$depth === 0) {
 					$close = $j;
@@ -248,12 +251,19 @@ final class Router {
 				throw new InvalidArgumentException(sprintf("Invalid placeholder '{%s}' in route '%s'.", $placeholder, $pattern));
 			}
 
-			// '#' is the delimiter, so it is escaped inside a constraint
-			$regex .= '(?P<' . $m[1] . '>' . (isset($m[2]) ? str_replace('#', '\\#', $m[2]) : '[^/]+') . ')';
+			// '#' is the delimiter, so a '#' the constraint has not already escaped is escaped here
+			$regex .= '(?P<' . $m[1] . '>' . (isset($m[2]) ? preg_replace('/(?<!\\\\)((?:\\\\{2})*)#/', '$1\\\\#', $m[2]) : '[^/]+') . ')';
 			$i      = $close + 1;
 		}
 
 		// D: '$' must not match before a trailing line end, such as a decoded %0A
-		return '#^' . $regex . '$#D';
+		$regex = '#^' . $regex . '$#D';
+
+		// a regex that does not compile would never match; refuse it now instead
+		if (@preg_match($regex, '') === false) {
+			throw new InvalidArgumentException(sprintf("Route '%s' does not compile as a regular expression.", $pattern));
+		}
+
+		return $regex;
 	}
 }

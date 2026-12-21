@@ -198,3 +198,26 @@ test('a route with an unclosed placeholder is refused when it is added', functio
 	expect(fn () => (new Router())->get('/v1/zip/{code:\d{5}', fn () : Response => Response::text('x')))
 		->toThrow(InvalidArgumentException::class, "Unclosed placeholder in route '/v1/zip/{code:\\d{5}'");
 });
+
+test('escaped delimiters, escaped braces and groups in a constraint still match', function () : void {
+	$router = new Router();
+	$router->get('/v1/hash/{h:\#[0-9]+}', fn (Request $req) : Response => Response::text((string) $req->param('h')));
+	$router->get('/v1/brace/{b:\{[a-z]+\}}', fn (Request $req) : Response => Response::text((string) $req->param('b')));
+	$router->get('/v1/kind/{k:(in|out)}/{n:\d+}', fn (Request $req) : Response => Response::text($req->param('k') . '-' . $req->param('n')));
+
+	expect($router->dispatch(Request::create('GET', '/v1/hash/%2312'))->body())->toBe('#12')
+		->and($router->dispatch(Request::create('GET', '/v1/brace/%7Babc%7D'))->body())->toBe('{abc}')
+		->and($router->dispatch(Request::create('GET', '/v1/kind/out/3'))->body())->toBe('out-3');
+});
+
+test('a route that cannot compile is refused when it is added', function (string $pattern, string $message) : void {
+	expect(fn () => (new Router())->get($pattern, fn () : Response => Response::text('x')))
+		->toThrow(InvalidArgumentException::class, $message);
+})->with([
+	'empty placeholder'   => ['/v1/{}', "Invalid placeholder '{}'"],
+	'no name'             => ['/v1/{:\d+}', "Invalid placeholder '{:\\d+}'"],
+	'name with a digit'   => ['/v1/{1a}', "Invalid placeholder '{1a}'"],
+	'empty constraint'    => ['/v1/{x:}', "Invalid placeholder '{x:}'"],
+	'duplicate name'      => ['/v1/{id}/{id}', "Route '/v1/{id}/{id}' does not compile"],
+	'bad constraint'      => ['/v1/{x:[a-z}', "Route '/v1/{x:[a-z}' does not compile"],
+]);
