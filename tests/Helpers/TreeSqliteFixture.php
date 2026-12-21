@@ -175,6 +175,7 @@ if (!class_exists('TreeSqliteFixture')) {
 
 			// the permission caches describe the previous database
 			unset($_SESSION[SESS_TREE_PERMS], $_SESSION[SESS_SIMPLE_PERMS]);
+			reset_tree_visible_branches();
 
 			self::$pdo        = $pdo;
 			self::$budget     = $budget;
@@ -254,6 +255,7 @@ if (!class_exists('TreeSqliteFixture')) {
 			global $config;
 
 			$config[OPTIONS_CLI]['time_last_change_branch'] = 'fixture-' . ++self::$generation;
+			reset_tree_visible_branches();
 		}
 
 		/**
