@@ -23,19 +23,25 @@ if (in_array('--help', $argv ?? [], true) || in_array('-h', $argv ?? [], true)) 
 	exit(0);
 }
 
-require(__DIR__ . '/../include/cli_check.php');
-require_once(CACTI_PATH_LIBRARY . '/poller_metrics.php');
-
 $pollerId = 0;
 $format   = 'openmetrics';
 
 foreach (getopt('', ['poller-id:', 'format:', 'help']) as $arg => $val) {
 	if ($arg === 'poller-id' && is_scalar($val)) {
 		$pollerId = (int) $val;
-	} elseif ($arg === 'format' && is_string($val)) {
-		$format = $val;
+	} elseif ($arg === 'format') {
+		$format = is_string($val) ? $val : '';
 	}
 }
+
+// Checked before the database connects, so a typo fails fast.
+if (!in_array($format, ['openmetrics', 'json'], true)) {
+	fwrite(STDERR, sprintf("ERROR: Unknown --format '%s'. Use openmetrics or json.\n", $format));
+	exit(1);
+}
+
+require(__DIR__ . '/../include/cli_check.php');
+require_once(CACTI_PATH_LIBRARY . '/poller_metrics.php');
 
 $metrics = poller_metrics_collect($pollerId);
 

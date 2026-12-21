@@ -20,6 +20,12 @@
 /**
  * Collect per-poller latency, host status, and queue depth metrics.
  *
+ * poller_output and the boost tables are local to the database read here,
+ * so their depth is reported against the poller that owns that database:
+ * $queuePollerId, or POLLER_ID, the poller this process runs as. The boost
+ * depth is the InnoDB table-statistics estimate, which avoids scanning a
+ * large boost table on every scrape.
+ *
  * @return array<int, array{
  *   poller_id: int,
  *   name: string,
@@ -35,7 +41,9 @@
  *   boost_queue_rows: int
  * }>
  */
-function poller_metrics_collect(int $pollerId = 0, mixed $dbConn = false) : array {
+function poller_metrics_collect(int $pollerId = 0, mixed $dbConn = false, ?int $queuePollerId = null) : array {
+	$queuePollerId ??= defined('POLLER_ID') ? (int) POLLER_ID : 1;
+
 	$params = [];
 	$where  = '';
 
@@ -80,9 +88,10 @@ function poller_metrics_collect(int $pollerId = 0, mixed $dbConn = false) : arra
 	}
 
 	$outputQueue = (int) db_fetch_cell('SELECT COUNT(*) FROM poller_output', '', false, $dbConn);
-	$boostQueue  = db_table_exists('poller_output_boost', false, $dbConn)
-		? (int) db_fetch_cell('SELECT COUNT(*) FROM poller_output_boost', '', false, $dbConn)
-		: 0;
+	$boostQueue  = (int) db_fetch_cell("SELECT SUM(TABLE_ROWS)
+		FROM information_schema.TABLES
+		WHERE TABLE_SCHEMA = SCHEMA()
+		AND (TABLE_NAME = 'poller_output_boost' OR TABLE_NAME LIKE 'poller_output_boost_arch_%')", '', false, $dbConn);
 
 	$metrics = [];
 
@@ -99,8 +108,8 @@ function poller_metrics_collect(int $pollerId = 0, mixed $dbConn = false) : arra
 			'total_polls'       => (int) ($p['total_polls'] ?? 0),
 			'hosts_total'       => $hostCounts[$pid]['total'] ?? 0,
 			'hosts_down'        => $hostCounts[$pid]['down'] ?? 0,
-			'output_queue_rows' => $pid === 1 ? $outputQueue : 0,
-			'boost_queue_rows'  => $pid === 1 ? $boostQueue : 0,
+			'output_queue_rows' => $pid === $queuePollerId ? $outputQueue : 0,
+			'boost_queue_rows'  => $pid === $queuePollerId ? $boostQueue : 0,
 		];
 	}
 
@@ -112,42 +121,52 @@ function poller_metrics_escape_label(string $value) : string {
 }
 
 /**
+ * Metric families in exposition order: name, type, help, source key, and
+ * whether the value is fractional. A counter's family name has no _total
+ * suffix; its sample does (OpenMetrics 1.0).
+ *
+ * @return list<array{0: string, 1: string, 2: string, 3: string, 4: bool}>
+ */
+function poller_metrics_families() : array {
+	return [
+		['cacti_poller_total_time_seconds', 'gauge', 'Last poller cycle duration in seconds.', 'total_time', true],
+		['cacti_poller_avg_time_seconds', 'gauge', 'Average poller cycle duration in seconds.', 'avg_time', true],
+		['cacti_poller_max_time_seconds', 'gauge', 'Longest poller cycle duration in seconds.', 'max_time', true],
+		['cacti_poller_status', 'gauge', 'Poller status code from the poller table.', 'status', false],
+		['cacti_poller_disabled', 'gauge', 'Whether the poller is disabled (1) or enabled (0).', 'disabled', false],
+		['cacti_poller_hosts', 'gauge', 'Enabled hosts assigned to the poller.', 'hosts_total', false],
+		['cacti_poller_hosts_down', 'gauge', 'Enabled hosts assigned to the poller that are down.', 'hosts_down', false],
+		['cacti_poller_polls', 'counter', 'Completed poller cycles.', 'total_polls', false],
+		['cacti_poller_output_queue_rows', 'gauge', 'Pending rows in poller_output.', 'output_queue_rows', false],
+		['cacti_poller_boost_queue_rows', 'gauge', 'Estimated pending rows in the boost tables, from table statistics.', 'boost_queue_rows', false],
+	];
+}
+
+/**
  * Render collected poller metrics in OpenMetrics / Prometheus text exposition format.
  *
  * @param array<int, array<string, mixed>> $metrics
  */
 function poller_metrics_render_openmetrics(array $metrics) : string {
-	$lines = [
-		'# HELP cacti_poller_total_time_seconds Last poller cycle duration in seconds.',
-		'# TYPE cacti_poller_total_time_seconds gauge',
-		'# HELP cacti_poller_avg_time_seconds Average poller cycle duration in seconds.',
-		'# TYPE cacti_poller_avg_time_seconds gauge',
-		'# HELP cacti_poller_hosts_total Active hosts assigned to the poller.',
-		'# TYPE cacti_poller_hosts_total gauge',
-		'# HELP cacti_poller_hosts_down Down hosts assigned to the poller.',
-		'# TYPE cacti_poller_hosts_down gauge',
-		'# HELP cacti_poller_polls_total Total completed poller cycles.',
-		'# TYPE cacti_poller_polls_total counter',
-		'# HELP cacti_poller_output_queue_rows Pending rows in poller_output.',
-		'# TYPE cacti_poller_output_queue_rows gauge',
-		'# HELP cacti_poller_boost_queue_rows Pending rows in poller_output_boost.',
-		'# TYPE cacti_poller_boost_queue_rows gauge',
-	];
+	$lines = [];
 
-	foreach ($metrics as $m) {
-		$labels = sprintf(
-			'poller_id="%d",name="%s"',
-			(int) ($m['poller_id'] ?? 0),
-			poller_metrics_escape_label((string) ($m['name'] ?? ''))
-		);
+	foreach (poller_metrics_families() as [$family, $type, $help, $key, $fractional]) {
+		$sample  = $type === 'counter' ? $family . '_total' : $family;
+		$lines[] = '# TYPE ' . $family . ' ' . $type;
+		$lines[] = '# HELP ' . $family . ' ' . $help;
 
-		$lines[] = sprintf('cacti_poller_total_time_seconds{%s} %.6F', $labels, (float) ($m['total_time'] ?? 0.0));
-		$lines[] = sprintf('cacti_poller_avg_time_seconds{%s} %.6F', $labels, (float) ($m['avg_time'] ?? 0.0));
-		$lines[] = sprintf('cacti_poller_hosts_total{%s} %d', $labels, (int) ($m['hosts_total'] ?? 0));
-		$lines[] = sprintf('cacti_poller_hosts_down{%s} %d', $labels, (int) ($m['hosts_down'] ?? 0));
-		$lines[] = sprintf('cacti_poller_polls_total{%s} %d', $labels, (int) ($m['total_polls'] ?? 0));
-		$lines[] = sprintf('cacti_poller_output_queue_rows{%s} %d', $labels, (int) ($m['output_queue_rows'] ?? 0));
-		$lines[] = sprintf('cacti_poller_boost_queue_rows{%s} %d', $labels, (int) ($m['boost_queue_rows'] ?? 0));
+		foreach ($metrics as $m) {
+			$labels = sprintf(
+				'poller_id="%d",name="%s"',
+				(int) ($m['poller_id'] ?? 0),
+				poller_metrics_escape_label((string) ($m['name'] ?? ''))
+			);
+
+			$value   = $m[$key] ?? 0;
+			$lines[] = $fractional
+				? sprintf('%s{%s} %.6F', $sample, $labels, (float) $value)
+				: sprintf('%s{%s} %d', $sample, $labels, (int) $value);
+		}
 	}
 
 	$lines[] = '# EOF';

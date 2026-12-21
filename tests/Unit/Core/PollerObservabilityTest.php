@@ -57,32 +57,77 @@ function poller_metrics_seed_db() : FakeMySQLPDO {
 	$conn->exec("INSERT INTO poller_output VALUES (1, 'traffic_in'), (2, 'traffic_out')");
 	$conn->exec("INSERT INTO poller_output_boost VALUES (3, 'cpu')");
 
+	// Boost depth comes from table statistics, so the estimate deliberately
+	// differs from the one row stored above.
+	$conn->exec("ATTACH DATABASE ':memory:' AS information_schema");
+	$conn->exec('CREATE TABLE information_schema.TABLES (TABLE_SCHEMA TEXT, TABLE_NAME TEXT, TABLE_ROWS INTEGER)');
+	$conn->exec("INSERT INTO information_schema.TABLES VALUES
+		('cacti', 'poller_output_boost', 1234),
+		('cacti', 'poller_output_boost_arch_1700000000', 66),
+		('cacti', 'poller_output', 2),
+		('other', 'poller_output_boost', 999)");
+
 	return $conn;
 }
 
-test('poller_metrics_collect and poller_metrics_render_openmetrics report per-poller stats and queues', function () : void {
+test('poller_metrics_collect reports per-poller stats and queue depth', function () : void {
 	$conn = poller_metrics_seed_db();
 
-	$all = poller_metrics_collect(0, $conn);
+	$all = poller_metrics_collect(0, $conn, 1);
 	expect($all)->toHaveCount(2);
 	expect($all[0]['poller_id'])->toBe(1)
 		->and($all[0]['hosts_total'])->toBe(2)
 		->and($all[0]['hosts_down'])->toBe(1)
+		->and($all[0]['max_time'])->toBe(24.0)
 		->and($all[0]['output_queue_rows'])->toBe(2)
-		->and($all[0]['boost_queue_rows'])->toBe(1);
+		->and($all[0]['boost_queue_rows'])->toBe(1300);
 	expect($all[1]['poller_id'])->toBe(2)
 		->and($all[1]['hosts_total'])->toBe(1)
-		->and($all[1]['hosts_down'])->toBe(0);
+		->and($all[1]['hosts_down'])->toBe(0)
+		->and($all[1]['output_queue_rows'])->toBe(0)
+		->and($all[1]['boost_queue_rows'])->toBe(0);
 
 	$single = poller_metrics_collect(2, $conn);
 	expect($single)->toHaveCount(1)
 		->and($single[0]['name'])->toBe('Remote "West"');
+});
 
-	$om = poller_metrics_render_openmetrics($all);
+test('queue depth belongs to the poller that owns the database, not to poller 1', function () : void {
+	$conn = poller_metrics_seed_db();
+
+	$all = poller_metrics_collect(0, $conn, 2);
+
+	expect($all[0]['output_queue_rows'])->toBe(0)
+		->and($all[0]['boost_queue_rows'])->toBe(0)
+		->and($all[1]['output_queue_rows'])->toBe(2)
+		->and($all[1]['boost_queue_rows'])->toBe(1300);
+
+	$default = poller_metrics_collect(0, $conn);
+	$owner   = array_values(array_filter($default, fn (array $m) : bool => $m['output_queue_rows'] > 0));
+
+	expect(array_column($owner, 'poller_id'))->toBe([POLLER_ID]);
+});
+
+test('poller_metrics_render_openmetrics follows OpenMetrics family naming', function () : void {
+	$om = poller_metrics_render_openmetrics(poller_metrics_collect(0, poller_metrics_seed_db(), 1));
+
 	expect($om)->toContain('# TYPE cacti_poller_total_time_seconds gauge')
+		->and($om)->toContain('# TYPE cacti_poller_polls counter')
+		->and($om)->toContain('# HELP cacti_poller_polls ')
+		->and($om)->toContain('cacti_poller_polls_total{poller_id="1",name="Main Poller"} 100')
+		->and($om)->not->toContain('# TYPE cacti_poller_polls_total')
+		->and($om)->toContain('# TYPE cacti_poller_hosts gauge')
+		->and($om)->toContain('cacti_poller_hosts{poller_id="2",name="Remote \\"West\\""} 1')
+		->and($om)->not->toContain('cacti_poller_hosts_total')
 		->and($om)->toContain('cacti_poller_hosts_down{poller_id="1",name="Main Poller"} 1')
-		->and($om)->toContain('cacti_poller_hosts_total{poller_id="2",name="Remote \"West\""} 1')
-		->and($om)->toContain('# EOF');
+		->and($om)->toContain('# TYPE cacti_poller_max_time_seconds gauge')
+		->and($om)->toContain('cacti_poller_max_time_seconds{poller_id="1",name="Main Poller"} 24.000000')
+		->and($om)->toContain('# TYPE cacti_poller_status gauge')
+		->and($om)->toContain('cacti_poller_status{poller_id="1",name="Main Poller"} 2')
+		->and($om)->toContain('# TYPE cacti_poller_disabled gauge')
+		->and($om)->toContain('cacti_poller_disabled{poller_id="2",name="Remote \\"West\\""} 0')
+		->and($om)->toContain('cacti_poller_boost_queue_rows{poller_id="1",name="Main Poller"} 1300')
+		->and($om)->toEndWith("# EOF\n");
 });
 
 test('cli/poller_metrics.php --help exits cleanly', function () : void {
@@ -93,4 +138,14 @@ test('cli/poller_metrics.php --help exits cleanly', function () : void {
 
 	expect($rc)->toBe(0)
 		->and(implode("\n", $out))->toContain('usage: poller_metrics.php');
+});
+
+test('cli/poller_metrics.php rejects an unknown --format', function () : void {
+	$cli = dirname(__DIR__, 3) . '/cli/poller_metrics.php';
+	$out = [];
+	$rc  = 0;
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($cli) . ' --format=xml 2>&1', $out, $rc);
+
+	expect($rc)->toBe(1)
+		->and(implode("\n", $out))->toContain("ERROR: Unknown --format 'xml'");
 });
