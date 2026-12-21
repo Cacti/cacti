@@ -51,7 +51,7 @@ final class NativeOperationsTest extends TestCase {
 		self::assertCount(1, DB::$writes);
 		self::assertStringContainsString('-30.500000,-20.250000', DB::$writes[0][1][11]);
 		DB::$rows = ['FROM sites' => [['id' => 7, 'name' => 'Main'] + array_fill_keys(explode(' ', 'address1 address2 city state postal_code country timezone latitude longitude alternate_id'), 'original')]];
-		$run      = $this->command(0, $cmd, '--name=Main', '--device-map-wildcard=Ed%', '--ip-map-wildcard=192.0.2.2', '--do-map');
+		$run      = $this->command(0, $cmd, '--name=Main', '--device-map-wildcard=eD%', '--ip-map-wildcard=192.0.2.2', '--do-map');
 		self::assertStringContainsString('Updating existing site', $run->output);
 		self::assertSame('original', DB::$writes[1][1][1]);
 		self::assertSame([[7, 1], [7, 2]], array_slice(array_column(DB::$writes, 1), 2));

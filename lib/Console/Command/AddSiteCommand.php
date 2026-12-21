@@ -232,8 +232,8 @@ final class AddSiteCommand extends VersionedCommand {
 			return 1;
 		}
 
-		$devWild = $deviceMapWild !== '' ? '/^' . strtr(preg_quote($deviceMapWild, '/'), ['%' => '.*', '_' => '.']) . '$/uD' : '';
-		$ipWild  = $ipMapWild !== '' ? '/^' . strtr(preg_quote($ipMapWild, '/'), ['%' => '.*', '_' => '.']) . '$/uD' : '';
+		$devWild = $deviceMapWild !== '' ? '/^' . strtr(preg_quote($deviceMapWild, '/'), ['%' => '.*', '_' => '.']) . '$/iuD' : '';
+		$ipWild  = $ipMapWild !== '' ? '/^' . strtr(preg_quote($ipMapWild, '/'), ['%' => '.*', '_' => '.']) . '$/iuD' : '';
 
 		$matched = [];
 
