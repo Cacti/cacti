@@ -105,19 +105,14 @@ function amd_smi_run(array $config,array $arguments):?string {
 				foreach ($read as $pipe) {
 					$chunk = fread($pipe,8192);
 
-					if ($chunk === false) {
-						$valid = false;
-
-						break 2;
-					}
-
 					if ($pipe === $pipes[1]) {
 						$output .= $chunk;
 					} else {
 						$diagnostic .= $chunk;
 					}
 
-					if (strlen($output) > 1048576 || strlen($diagnostic) > 65536) {
+					// a failed read, like an oversized one, ends the run without a result
+					if ($chunk === false || strlen($output) > 1048576 || strlen($diagnostic) > 65536) {
 						$valid = false;
 
 						break 2;
@@ -129,12 +124,6 @@ function amd_smi_run(array $config,array $arguments):?string {
 				usleep(1000);
 			}
 			$status = proc_get_status($process);
-
-			if (!is_array($status)) {
-				$valid = false;
-
-				break;
-			}
 
 			if (!$status['running']) {
 				if ($status['exitcode'] >= 0) {
