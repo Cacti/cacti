@@ -200,17 +200,17 @@ test('add_graph_template binds the host and graph template', function () : void 
 });
 
 test('add_tree passes a quoted tree name as a value', function () : void {
-	run_statement('cli/add_tree.php', '$existsAlready = db_fetch_cell_prepared', ['name' => "o'tree"]);
+	run_statement('lib/Console/Command/AddTreeCommand.php', '$existsAlready = db_fetch_cell_prepared', ['name' => "o'tree"]);
 	[$sql, $params] = only_query();
 	expect($params)->toBe(["o'tree"])
 		->and($sql)->not->toContain("o'tree");
 
 	$GLOBALS['bind_sql_unit']['queries'] = [];
-	run_statement('cli/add_tree.php', '$parentNodeExists = db_fetch_cell_prepared', ['treeId' => 2, 'parentNode' => 12]);
+	run_statement('lib/Console/Command/AddTreeCommand.php', '$parentExists = db_fetch_cell_prepared', ['treeId' => 2, 'parentNode' => 12]);
 	expect(only_query()[1])->toBe([2, 12]);
 
 	$GLOBALS['bind_sql_unit']['queries'] = [];
-	run_statement('cli/add_tree.php', '$graphs = db_fetch_assoc_prepared', ['graphId' => 22]);
+	run_statement('lib/Console/Command/AddTreeCommand.php', '$graphs = db_fetch_assoc_prepared', ['graphId' => 22]);
 	expect(only_query()[1])->toBe([22]);
 });
 

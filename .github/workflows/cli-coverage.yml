@@ -25,6 +25,12 @@ on:
       - 'tests/Helpers/RunCompletionGuard.php'
       - 'tests/Helpers/UnitStubs.php'
       - 'tests/Unit/Console/**'
+      - 'tests/Behaviour/Console/**'
+      - 'tests/integration/Console/**'
+      - 'tests/Helpers/NativeCommands.php'
+      - 'tests/Helpers/ConsoleProcessCoverage.php'
+      - 'tests/tools/run_console_coverage.sh'
+      - 'cli/**'
   pull_request:
     branches: [develop]
     paths:
@@ -49,6 +55,12 @@ on:
       - 'tests/Helpers/RunCompletionGuard.php'
       - 'tests/Helpers/UnitStubs.php'
       - 'tests/Unit/Console/**'
+      - 'tests/Behaviour/Console/**'
+      - 'tests/integration/Console/**'
+      - 'tests/Helpers/NativeCommands.php'
+      - 'tests/Helpers/ConsoleProcessCoverage.php'
+      - 'tests/tools/run_console_coverage.sh'
+      - 'cli/**'
   workflow_dispatch:
 
 permissions:

@@ -44,8 +44,16 @@ if ($requestCoverageDirectory !== false && $requestCoverageDirectory !== '') {
 			$hashes[$file]    = hash_file('sha256', $file);
 			$htmlSpans[$file] = [];
 
+			// A full token array can exhaust the launcher's 8 MB limit at shutdown.
+			// A file that starts and stays in PHP mode has no inline HTML.
+			$source = file_get_contents($file);
+
+			if (preg_match('/^<\?php[ \t\r\n]/', $source) === 1 && !str_contains($source, '?>') && stripos($source, '__halt_compiler') === false) {
+				continue;
+			}
+
 			// Zend records a literal HTML output opcode at the end of its block.
-			foreach (token_get_all(file_get_contents($file)) as $token) {
+			foreach (token_get_all($source) as $token) {
 				if (is_array($token) && $token[0] === T_INLINE_HTML) {
 					$htmlSpans[$file][] = [$token[2], $token[2] + substr_count($token[1], "\n")];
 				}

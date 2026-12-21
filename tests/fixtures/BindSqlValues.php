@@ -156,12 +156,13 @@ check(empty(statement('cli/add_graph_template.php', '$exists_already = db_fetch_
 statement('cli/add_graph_template.php', "db_execute_prepared('replace into host_graph", $link);
 check(statement('cli/add_graph_template.php', '$exists_already = db_fetch_cell_prepared', $link)['exists_already'] == 8, 'add_graph_template association was not stored');
 
-// cli/add_tree.php: a tree name carrying a quote is matched as a value.
-check(statement('cli/add_tree.php', '$existsAlready = db_fetch_cell_prepared', ['name' => "o'tree"])['existsAlready'] == 2, 'add_tree did not find a quoted tree name');
-check(empty(statement('cli/add_tree.php', '$existsAlready = db_fetch_cell_prepared', ['name' => 'absent'])['existsAlready']), 'add_tree matched an absent tree');
-check(statement('cli/add_tree.php', '$parentNodeExists = db_fetch_cell_prepared', ['treeId' => 2, 'parentNode' => 12])['parentNodeExists'] == 12, 'add_tree parent lookup');
-check(empty(statement('cli/add_tree.php', '$parentNodeExists = db_fetch_cell_prepared', ['treeId' => 1, 'parentNode' => 12])['parentNodeExists']), 'add_tree accepted a parent from another tree');
-check(cacti_sizeof(statement('cli/add_tree.php', '$graphs = db_fetch_assoc_prepared', ['graphId' => 22])['graphs']) === 1, 'add_tree graph lookup');
+// tree:add (cli/add_tree.php): a tree name carrying a quote is matched as a value.
+$command = 'lib/Console/Command/AddTreeCommand.php';
+check(statement($command, '$existsAlready = db_fetch_cell_prepared', ['name' => "o'tree"])['existsAlready'] == 2, 'add_tree did not find a quoted tree name');
+check(empty(statement($command, '$existsAlready = db_fetch_cell_prepared', ['name' => 'absent'])['existsAlready']), 'add_tree matched an absent tree');
+check(statement($command, '$parentExists = db_fetch_cell_prepared', ['treeId' => 2, 'parentNode' => 12])['parentExists'] == 12, 'add_tree parent lookup');
+check(empty(statement($command, '$parentExists = db_fetch_cell_prepared', ['treeId' => 1, 'parentNode' => 12])['parentExists']), 'add_tree accepted a parent from another tree');
+check(cacti_sizeof(statement($command, '$graphs = db_fetch_assoc_prepared', ['graphId' => 22])['graphs']) === 1, 'add_tree graph lookup');
 
 // cli/repair_graphs.php: the optional host filter changes the placeholder list.
 check(array_column(statement('cli/repair_graphs.php', '$graph = db_fetch_assoc_prepared', ['graph_template_id' => 1])['graph'], 'id') == [21, 22], 'repair_graphs without a host');

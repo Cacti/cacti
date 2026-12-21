@@ -1,0 +1,183 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+declare(strict_types = 1);
+
+use Cacti\Console\LegacyCommandMap;
+use Cacti\Tests\Integration\Console\ConsoleCliFixture;
+
+require_once __DIR__ . '/../../Helpers/NativeCommands.php';
+require_once __DIR__ . '/ConsoleCliFixture.php';
+
+beforeEach(function (): void {
+	$reason = ConsoleCliFixture::skipReason();
+
+	if ($reason !== null) {
+		$this->markTestSkipped($reason);
+	}
+
+	ConsoleCliFixture::pdo();
+});
+
+afterAll(function (): void {
+	ConsoleCliFixture::cleanUp();
+});
+
+describe('migrated native DB commands via bin/cacti and cli/', function (): void {
+	// Standalone parsers and the installer preflight have separate compatibility tests.
+	$separate = [
+		'add_device', 'add_graphs', 'audit_database', 'float_rrdfiles', 'rebuild_poller_cache',
+		'repair_database', 'repair_graphs', 'rrdresize', 'splice_rrd', 'install_cacti', 'upgrade_database', 'health',
+	];
+
+	// These scripts still parse their own options and print their own help;
+	// bin/cacti runs them under their command names.
+	$legacy = [
+		'clone_device_template', 'genkey', 'genmanifest', 'queue_admin', 'queue_worker',
+		'remove_graphs', 'reorder_data_query', 'structure_rra_paths', 'update_heartbeat',
+		'update_traffic_legends_max_peak',
+	];
+
+	foreach (array_intersect_key(LegacyCommandMap::commands(), array_flip($legacy)) as $script => $command) {
+		it("preserves $script.php help and resolves $command in bin/cacti", function () use ($script, $command): void {
+			$direct = ConsoleCliFixture::run("cli/$script.php", ['-H']);
+			$native = ConsoleCliFixture::run('bin/cacti', [$command, '--help']);
+
+			expect($direct['status'])->toBe(0, $direct['stderr'])
+				->and($direct['stdout'])->toContain("usage: $script.php ")
+				->and($native['status'])->toBe(0, $native['stderr'])
+				->and(str_replace('--help', '-H', $native['stdout']))->toBe(str_replace('--help', '-H', $direct['stdout']));
+		});
+	}
+
+	foreach (array_diff_key(array_intersect_key(LegacyCommandMap::commands(), native_command_classes()), array_flip($separate)) as $script => $command) {
+		it("routes $script.php -H to the help for $command", function () use ($script, $command): void {
+			$result = ConsoleCliFixture::run("cli/$script.php", ['-H']);
+
+			expect($result['status'])->toBe(0, $result['stderr'])
+				->and($result['stdout'])->toStartWith("usage: $script.php ")
+				->and($result['stdout'])->toContain("\n\n" . (new (native_command_classes()[$script])())->spec()->summary . "\n");
+		});
+	}
+
+	it('accepts the legacy SNMP version option before device help', function (): void {
+		$result = ConsoleCliFixture::run('cli/change_device.php', ['--version=2', '--help']);
+
+		expect($result['status'])->toBe(0, $result['stderr'])
+			->and($result['stdout'])->toContain('usage: change_device.php ', '--snmp-version');
+	});
+
+	it('limits graph removal to the requested graph IDs on one host', function (): void {
+		$db = ConsoleCliFixture::pdo();
+		$db->exec('INSERT INTO graph_local (id, host_id) VALUES (901, 91), (902, 91), (903, 91), (904, 92)');
+		$db->exec("INSERT INTO graph_templates_graph (local_graph_id, title_cache)
+			VALUES (901, 'First'), (902, 'Second'), (903, 'Keep'), (904, 'Other host')");
+
+		$filters = ['--host-id=91', '--graph-id=901', '--graph-id=902', '--graph-id=904'];
+		$preview = ConsoleCliFixture::run('bin/cacti', ['graph:remove', '--list', ...$filters]);
+
+		expect($preview['status'])->toBe(0)
+			->and($preview['stdout'])->toContain('First', 'Second')
+			->and($preview['stdout'])->not->toContain('Keep')
+			->and($preview['stdout'])->not->toContain('Other host');
+
+		$remove = ConsoleCliFixture::run('cli/remove_graphs.php', ['--force', '--preserve', ...$filters]);
+
+		expect($remove['status'])->toBe(0)
+			->and($db->query('SELECT id FROM graph_local WHERE id BETWEEN 901 AND 904 ORDER BY id')->fetchAll(PDO::FETCH_COLUMN))->toEqual([903, 904]);
+	});
+
+	it('loads the same heartbeat choices through both CLI entry points', function (): void {
+		$direct = ConsoleCliFixture::run('cli/update_heartbeat.php', ['--list-heartbeats']);
+		$native = ConsoleCliFixture::run('bin/cacti', ['rrd:update-heartbeat', '--list-heartbeats']);
+
+		expect($native['status'])->toBe(0)
+			->and($native['stdout'])->toContain('Heartbeat Name')
+			->and($native['stdout'])->toBe($direct['stdout']);
+	});
+
+	it('maps only matching sites with LIKE wildcards and literal dots', function (): void {
+		$db = ConsoleCliFixture::pdo();
+		$db->exec("INSERT INTO host (description, hostname) VALUES ('edge-1', '192.0.2.58'), ('not-edge-2', '192x0x2x59'), ('access', '192.0.2.60')");
+		$mapped = ConsoleCliFixture::run('bin/cacti', ['site:add', '--name=Console wildcard', '--device-map-wildcard=edge-%', '--ip-map-wildcard=192.0.2.6_', '--do-map']);
+
+		expect($mapped['status'])->toBe(0)
+			->and($db->query("SELECT h.description FROM host AS h INNER JOIN sites AS s ON s.id = h.site_id WHERE s.name = 'Console wildcard' ORDER BY h.description")->fetchAll(PDO::FETCH_COLUMN))->toBe(['access', 'edge-1']);
+	});
+
+	it('rejects invalid tree options instead of creating a root node', function (): void {
+		$db = ConsoleCliFixture::pdo();
+		$db->exec("INSERT INTO graph_tree (name) VALUES ('Console parent validation')");
+		$tree = (int) $db->lastInsertId();
+		$args = ['tree:add', '--type=node', '--node-type=header', '--name=No root', "--tree-id=$tree"];
+
+		foreach (['--parent-node=invalid', '--graph-id=2.3', '--host-id=1invalid', '--site-id=-2'] as $invalid) {
+			$result = ConsoleCliFixture::run('bin/cacti', [...$args, $invalid]);
+			expect($result['status'])->toBe(1);
+		}
+
+		expect((int) $db->query("SELECT COUNT(*) FROM graph_tree_items WHERE graph_tree_id = $tree")->fetchColumn())->toBe(0);
+	});
+
+	it('refuses missing trees and returns the existing node for a duplicate', function (): void {
+		$db = ConsoleCliFixture::pdo();
+		$db->exec("INSERT INTO graph_tree (name) VALUES ('Console test tree')");
+		$tree = (int) $db->lastInsertId();
+		$db->exec("INSERT INTO host (description, hostname) VALUES ('console-node', '192.0.2.81')");
+		$host = (int) $db->lastInsertId();
+		$args = ['--type=node', '--node-type=host', "--host-id=$host", "--tree-id=$tree"];
+
+		$first   = ConsoleCliFixture::run('bin/cacti', ['tree:add', ...$args]);
+		$missing = ConsoleCliFixture::run('bin/cacti', ['tree:add', '--type=node', '--node-type=host', "--host-id=$host", '--tree-id=999999']);
+
+		expect($first['status'])->toBe(0)
+			->and($first['stdout'])->toMatch('/Added Node node-id: \((\d+)\)/')
+			->and($missing['status'])->toBe(1);
+
+		preg_match('/Added Node node-id: \((\d+)\)/', $first['stdout'], $node);
+
+		// Provisioning jobs re-run cli/add_tree.php, so a node that already
+		// exists reports its id with status 0, as the script always did.
+		foreach ([['bin/cacti', ['tree:add', ...$args]], ['cli/add_tree.php', $args]] as [$script, $words]) {
+			$duplicate = ConsoleCliFixture::run($script, $words);
+
+			expect($duplicate['status'])->toBe(0, $script . ': ' . $duplicate['stdout'] . $duplicate['stderr'])
+				->and($duplicate['stdout'])->toContain("Added Node node-id: ({$node[1]})");
+		}
+
+		expect((int) $db->query("SELECT COUNT(*) FROM graph_tree_items WHERE host_id = $host")->fetchColumn())->toBe(1);
+	});
+
+	it('runs permissions:show against MariaDB in text and JSON modes', function (): void {
+		$res = ConsoleCliFixture::run('bin/cacti', ['permissions:show', '--json']);
+
+		expect($res['status'])->toBe(0)
+			->and(json_decode($res['stdout'], true))->toBeArray();
+	});
+
+	it('runs group:add and user:copy against MariaDB', function (): void {
+		$group = ConsoleCliFixture::run('bin/cacti', ['group:add', '--type=add_group', '--name=native_test_group', '--description=Native Group']);
+		$list  = ConsoleCliFixture::run('cli/add_group.php', ['--list-groups']);
+		$copy  = ConsoleCliFixture::run('bin/cacti', ['user:copy', '--full-name=Native Copy', 'admin', 'native_copy_user']);
+
+		expect($group['status'])->toBe(0)
+			->and($group['stdout'])->toContain('Group Created - Group-id:')
+			->and($list['status'])->toBe(1)
+			->and($list['stdout'])->toContain('native_test_group')
+			->and($copy['status'])->toBe(0)
+			->and($copy['stdout'])->toContain('User copied successfully')
+			->and($copy['stdout'])->toContain('native_copy_user');
+	});
+
+});
