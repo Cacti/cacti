@@ -494,4 +494,31 @@ describe('checking a path before it is used', function () {
 			->and(flock($handle, LOCK_EX | LOCK_NB))->toBeTrue();
 		fclose($handle);
 	});
+
+	test('a program started while a read-only lock file is open does not keep its lock', function () {
+		if (posix_geteuid() === 0) {
+			$this->markTestSkipped('root may write any file, so the read-only fallback cannot be reached.');
+		}
+
+		mkdir($this->dir, 0700);
+		$file = $this->dir . '/file';
+		file_put_contents($file, '');
+		chmod($file, 0400);
+		$handle = FileBackend::openRegular($file, 'shown');
+		flock($handle, LOCK_EX | LOCK_NB);
+
+		$child = proc_open(['sleep', '5'], [], $pipes);
+
+		try {
+			// closed without unlocking, so a copy of the descriptor in the program would keep the lock
+			fclose($handle);
+			$other = FileBackend::openRegular($file, 'shown');
+
+			expect(flock($other, LOCK_EX | LOCK_NB))->toBeTrue();
+			fclose($other);
+		} finally {
+			proc_terminate($child, 9);
+			proc_close($child);
+		}
+	});
 })->skipOnWindows();

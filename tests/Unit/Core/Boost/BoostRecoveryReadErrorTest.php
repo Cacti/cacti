@@ -64,12 +64,17 @@ function run_recovery(array $reads, bool $notifications_fail = false) {
 	$GLOBALS['recovery_writes']             = [];
 	$GLOBALS['recovery_logs']               = [];
 
+	// the recovery holds its run lock, as poller_recovery.php does when it reaches the block
+	$lock = (new \Cacti\Lock\Locker(new \Cacti\Lock\Backend\MemoryBackend()))->lock('cacti.run.recovery', null);
+	$lock->take();
+
 	$result = \cacti_fixture_source_block(
 		dirname(__DIR__, 4) . '/poller_recovery.php',
 		__NAMESPACE__,
 		'/^(if \(\$run\) \{\n\t\$my_pid.*?^\})(?= else \{\n\tdebug\(\'Recovery process still running)/ms',
 		[
 			'run'              => true,
+			'recovery_lock'    => new \Cacti\Lock\HeldLocks($lock),
 			'poller_id'        => 2,
 			'record_limit'     => 10,
 			'sleep_time'       => 1,
