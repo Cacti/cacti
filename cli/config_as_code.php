@@ -31,6 +31,13 @@ $profileId  = 1;
 
 // the options are read before cli_check.php so --help and bad options need no database
 foreach (getopt('h', ['action:', 'type:', 'id:', 'format:', 'file:', 'no-deps', 'apply', 'dry-run', 'profile-id:', 'help']) as $arg => $val) {
+	// getopt() returns a list for a repeated option; refuse it rather than pick one
+	if (is_array($val)) {
+		fwrite(STDERR, sprintf("ERROR: Option --%s was given more than once.\n", $arg) . CONFIG_AS_CODE_USAGE);
+
+		exit(1);
+	}
+
 	switch ($arg) {
 		case 'h':
 		case 'help':
