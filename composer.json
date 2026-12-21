@@ -52,7 +52,7 @@
         "mikepultz/netdns2": "^2.0",
         "onelogin/php-saml": "^4.6",
         "php-mqtt/client": "^2.2",
-        "phpseclib/phpseclib": "^3.0.59",
+        "phpseclib/phpseclib": "^3.0.60",
         "psr/clock": "^1.0",
         "psr/log": "^3.0",
         "stevenmaguire/oauth2-keycloak": "^6.1.0",
