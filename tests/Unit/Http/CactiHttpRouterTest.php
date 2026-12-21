@@ -219,5 +219,42 @@ test('a route that cannot compile is refused when it is added', function (string
 	'name with a digit'   => ['/v1/{1a}', "Invalid placeholder '{1a}'"],
 	'empty constraint'    => ['/v1/{x:}', "Invalid placeholder '{x:}'"],
 	'duplicate name'      => ['/v1/{id}/{id}', "Route '/v1/{id}/{id}' does not compile"],
-	'bad constraint'      => ['/v1/{x:[a-z}', "Route '/v1/{x:[a-z}' does not compile"],
+	'unclosed class'      => ['/v1/{x:[a-z}', "Unclosed placeholder in route '/v1/{x:[a-z}'"],
 ]);
+
+test('a # after an even number of backslashes in a constraint is still escaped', function () : void {
+	$router = new Router();
+	// the constraint is \\# (a literal backslash, then #) and \\\# (a backslash, then an escaped #)
+	$router->get('/v1/two/{x:\\\\#}', fn (Request $req) : Response => Response::text((string) $req->param('x')));
+	$router->get('/v1/three/{x:\\\\\\#}', fn (Request $req) : Response => Response::text((string) $req->param('x')));
+
+	expect($router->dispatch(Request::create('GET', '/v1/two/%5C%23'))->body())->toBe('\\#')
+		->and($router->dispatch(Request::create('GET', '/v1/three/%5C%23'))->body())->toBe('\\#');
+});
+
+test('a backslash in the fixed part of a path is matched literally', function () : void {
+	$router = new Router();
+	$router->get('/v1/a\\b/{x}', fn (Request $req) : Response => Response::text((string) $req->param('x')));
+
+	expect($router->dispatch(Request::create('GET', '/v1/a%5Cb/1'))->body())->toBe('1')
+		->and($router->dispatch(Request::create('GET', '/v1/ab/1'))->status())->toBe(404);
+});
+
+test('braces inside a character class in a constraint are not counted', function () : void {
+	$router = new Router();
+	$router->get('/v1/open/{x:[{]}', fn (Request $req) : Response => Response::text((string) $req->param('x')));
+	$router->get('/v1/both/{x:[{}]+}', fn (Request $req) : Response => Response::text((string) $req->param('x')));
+	$router->get('/v1/not/{x:[^}/]+}', fn (Request $req) : Response => Response::text((string) $req->param('x')));
+	$router->get('/v1/first/{x:[]{]+}', fn (Request $req) : Response => Response::text((string) $req->param('x')));
+
+	expect($router->dispatch(Request::create('GET', '/v1/open/%7B'))->body())->toBe('{')
+		->and($router->dispatch(Request::create('GET', '/v1/both/%7B%7D'))->body())->toBe('{}')
+		->and($router->dispatch(Request::create('GET', '/v1/not/abc'))->body())->toBe('abc')
+		->and($router->dispatch(Request::create('GET', '/v1/not/a%7Db'))->status())->toBe(404)
+		->and($router->dispatch(Request::create('GET', '/v1/first/%5D%7B'))->body())->toBe(']{');
+});
+
+test('a constraint with balanced braces that PCRE rejects is refused when it is added', function () : void {
+	expect(fn () => (new Router())->get('/v1/{x:a{2,1}}', fn () : Response => Response::text('x')))
+		->toThrow(InvalidArgumentException::class, "Route '/v1/{x:a{2,1}}' does not compile");
+});

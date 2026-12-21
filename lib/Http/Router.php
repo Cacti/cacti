@@ -227,11 +227,26 @@ final class Router {
 			$regex .= preg_quote(substr($pattern, $i, $open - $i), '#');
 			$depth  = 0;
 			$close  = null;
+			$class  = false;
 
 			for ($j = $open; $j < $length; $j++) {
 				if ($pattern[$j] === '\\') {
 					// an escaped character, such as \{ in a constraint, is not a brace
 					$j++;
+				} elseif ($class) {
+					// a brace inside a character class, as in [{}], is not counted either
+					$class = $pattern[$j] !== ']';
+				} elseif ($pattern[$j] === '[') {
+					$class = true;
+
+					// a ']' first in a class, after an optional '^', is a literal ']'
+					if (($pattern[$j + 1] ?? '') === '^') {
+						$j++;
+					}
+
+					if (($pattern[$j + 1] ?? '') === ']') {
+						$j++;
+					}
 				} elseif ($pattern[$j] === '{') {
 					$depth++;
 				} elseif ($pattern[$j] === '}' && --$depth === 0) {
