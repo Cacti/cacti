@@ -366,3 +366,55 @@ it('refuses a username without a password before it opens a connection', functio
 		$config = $saved;
 	}
 });
+
+it('collects over a real TCP connection and closes the stream afterwards', function () {
+	$server = <<<'PHP'
+		$l = stream_socket_server('tcp://127.0.0.1:0');
+		fwrite(STDOUT, parse_url('tcp://' . stream_socket_get_name($l, false), PHP_URL_PORT) . "\n");
+		$c = stream_socket_accept($l, 10);
+		$req = '';
+		while (!str_contains($req, "ALL\r\n")) {
+			$chunk = fread($c, 1024);
+			if ($chunk === '' || $chunk === false) {
+				break;
+			}
+			$req .= $chunk;
+		}
+		$body = "connected_clients:5\r\n";
+		fwrite($c, '$' . strlen($body) . "\r\n" . $body . "\r\n");
+		fclose($c);
+		PHP;
+
+	$proc = proc_open([PHP_BINARY, '-r', $server], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+	expect($proc)->not->toBeFalse();
+
+	try {
+		$port = trim((string) fgets($pipes[1]));
+
+		expect($port)->toMatch('/^\d+$/')
+			->and(ss_redis('127.0.0.1', $port, '', 'clients'))->toContain('connected_clients:5');
+	} finally {
+		fclose($pipes[1]);
+		fclose($pipes[2]);
+		proc_close($proc);
+	}
+});
+
+it('reports no data when the wait deadline has already passed', function () {
+	[$client, $server] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
+	fwrite($server, "+OK\r\n");
+
+	// data is readable, but the deadline decides: an expired budget never reads
+	expect(ss_redis_wait($client, microtime(true) - 1.0))->toBeFalse()
+		->and(ss_redis_wait($client, microtime(true) + 5.0))->toBeTrue();
+
+	fclose($client);
+	fclose($server);
+});
+
+it('skips INFO lines that have no colon', function () {
+	$info = ss_redis_parse_info("garbage line without separator\r\nconnected_clients:3\r\n");
+
+	expect($info)->toHaveKey('connected_clients', '3')
+		->and($info)->not->toHaveKey('garbage line without separator');
+});
