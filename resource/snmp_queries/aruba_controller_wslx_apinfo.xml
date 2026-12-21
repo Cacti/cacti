@@ -29,12 +29,12 @@
                         <oid>.1.3.6.1.4.1.14823.2.2.1.5.2.1.4.1.14</oid>
 		</APLocation>
                 <APRadioChannelG>
-			 <name>AP Radio Channel 2.5GHz</name>
+			 <name>AP Radio Channel 2.4GHz</name>
                         <method>walk</method>
                         <source>value</source>
                         <direction>output</direction>
                         <oid>.1.3.6.1.4.1.14823.2.2.1.5.2.1.5.1.3</oid>
-			<oid_suffix>1</oid_suffix>
+			<oid_suffix>2</oid_suffix>
 		</APRadioChannelG>
                 <APRadioChannelA>
                          <name>AP Radio Channel 5GHz</name>
@@ -42,15 +42,15 @@
                         <source>value</source>
                         <direction>output</direction>
                         <oid>.1.3.6.1.4.1.14823.2.2.1.5.2.1.5.1.3</oid>
-			<oid_suffix>2</oid_suffix>
+			<oid_suffix>1</oid_suffix>
                 </APRadioChannelA>
 		<APAssocClientsG>
-                        <name>Associated Clients 2.5GHz</name>
+                        <name>Associated Clients 2.4GHz</name>
                         <method>walk</method>
                         <source>value</source>
                         <direction>output</direction>
                         <oid>.1.3.6.1.4.1.14823.2.2.1.5.2.1.5.1.7</oid>
-                        <oid_suffix>1</oid_suffix>
+                        <oid_suffix>2</oid_suffix>
                 </APAssocClientsG>
 		<APAssocClientsA>
                         <name>Associated Clients 5GHz</name>
@@ -58,15 +58,15 @@
                         <source>value</source>
                         <direction>output</direction>
                         <oid>.1.3.6.1.4.1.14823.2.2.1.5.2.1.5.1.7</oid>
-                        <oid_suffix>2</oid_suffix>
+                        <oid_suffix>1</oid_suffix>
 		</APAssocClientsA>
 		<APMonitoredClientsG>
-                        <name>Monitored Clients 2.5GHz</name>
+                        <name>Monitored Clients 2.4GHz</name>
                         <method>walk</method>
                         <source>value</source>
                         <direction>output</direction>
                         <oid>.1.3.6.1.4.1.14823.2.2.1.5.2.1.5.1.8</oid>
-                        <oid_suffix>1</oid_suffix>
+                        <oid_suffix>2</oid_suffix>
                 </APMonitoredClientsG>
                 <APMonitoredClientsA>
                         <name>Monitored Clients 5GHz</name>
@@ -74,15 +74,15 @@
                         <source>value</source>
                         <direction>output</direction>
                         <oid>.1.3.6.1.4.1.14823.2.2.1.5.2.1.5.1.8</oid>
-                        <oid_suffix>2</oid_suffix>
+                        <oid_suffix>1</oid_suffix>
                 </APMonitoredClientsA>
                 <APRadioUtilisationG>
-                        <name>Radio Utilisation 2.5GHz</name>
+                        <name>Radio Utilisation 2.4GHz</name>
                         <method>walk</method>
                         <source>value</source>
                         <direction>output</direction>
                         <oid>.1.3.6.1.4.1.14823.2.2.1.5.2.1.5.1.6</oid>
-                        <oid_suffix>1</oid_suffix>
+                        <oid_suffix>2</oid_suffix>
                 </APRadioUtilisationG>
                 <APRadioUtilisationA>
 			<name>Radio Utilisation 5GHz</name>
@@ -90,7 +90,7 @@
                         <source>value</source>
                         <direction>output</direction>
                         <oid>.1.3.6.1.4.1.14823.2.2.1.5.2.1.5.1.6</oid>
-                        <oid_suffix>2</oid_suffix>
+                        <oid_suffix>1</oid_suffix>
 		</APRadioUtilisationA>
                 <APRadioMonBSSIDA>
                         <name>Monitored 5GHz BSSID</name>
@@ -98,23 +98,23 @@
                         <source>value</source>
                         <direction>output</direction>
                         <oid>.1.3.6.1.4.1.14823.2.2.1.5.2.1.5.1.10</oid>
-                        <oid_suffix>2</oid_suffix>
+                        <oid_suffix>1</oid_suffix>
                 </APRadioMonBSSIDA>
                 <APRadioMonBSSIDG>
-                        <name>Monitored 2.5GHz BSSID</name>
+                        <name>Monitored 2.4GHz BSSID</name>
                         <method>walk</method>
                         <source>value</source>
                         <direction>output</direction>
                         <oid>.1.3.6.1.4.1.14823.2.2.1.5.2.1.5.1.10</oid>
-                        <oid_suffix>1</oid_suffix>
+                        <oid_suffix>2</oid_suffix>
                 </APRadioMonBSSIDG>
                 <APRadioActBSSIDG>
-                        <name>Active 2.5GHz BSSID</name>
+                        <name>Active 2.4GHz BSSID</name>
                         <method>walk</method>
                         <source>value</source>
                         <direction>output</direction>
                         <oid>.1.3.6.1.4.1.14823.2.2.1.5.2.1.5.1.9</oid>
-                        <oid_suffix>1</oid_suffix>
+                        <oid_suffix>2</oid_suffix>
                 </APRadioActBSSIDG>
                 <APRadioActBSSIDA>
                         <name>Active 5GHz BSSID</name>
@@ -122,7 +122,7 @@
                         <source>value</source>
                         <direction>output</direction>
                         <oid>.1.3.6.1.4.1.14823.2.2.1.5.2.1.5.1.9</oid>
-                        <oid_suffix>2</oid_suffix>
+                        <oid_suffix>1</oid_suffix>
                 </APRadioActBSSIDA>
 
         </fields>
