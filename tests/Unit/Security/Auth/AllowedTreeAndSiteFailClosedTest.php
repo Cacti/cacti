@@ -57,6 +57,14 @@ function get_simple_device_perms(int $user) : bool {
 	return $GLOBALS['fc_simple_perms'];
 }
 
+function get_simple_graph_perms(int $user_id) : bool {
+	return true;
+}
+
+function get_tree_visible_branches(array $tree_ids, int $user_id) : array {
+	return [];
+}
+
 function get_policies(int $user_id) : array {
 	return [];
 }

@@ -60,8 +60,12 @@ PROBES = [(name[5:-4], name[5:]) for name in FIXTURES[:15]] + [
     *COMMANDS]
 
 
-def record(runner, fixtures, specs, changed=None):
-    """Run a runner against doubles and return its status and their calls."""
+def record(runner, fixtures, specs, changed=None, coverage_modes=None):
+    """Run a runner against doubles and return its status and their calls.
+
+    coverage_modes, when given, receives CACTI_COVERAGE_LINES_ONLY as each
+    probe saw it.
+    """
     with tempfile.TemporaryDirectory() as temporary:
         root = Path(temporary)
         repository = root / 'repo'
@@ -70,7 +74,8 @@ def record(runner, fixtures, specs, changed=None):
         log = root / 'log'
         log.write_text('')
         for name, line in [
-                ('php', 'printf "%s\\t" probe "${CACTI_COVERAGE_FILE##*/}" "${@:5}"'),
+                ('php', 'printf "%s\\t" probe "${CACTI_COVERAGE_FILE##*/}" "${@:5}"; '
+                 'printf "%s\\n" "${CACTI_COVERAGE_LINES_ONLY-unset}" >> "$CACTI_TEST_LOG.modes"'),
                 ('python', 'printf "%s\\t" python "$@"'),
                 ('npx', 'printf "%s\\t" browser "$CACTI_THEME_COVERAGE" "${@:3}"')]:
             (tools / name).write_text('#!' + shutil.which('bash') + '\n{ ' + line + '; echo; } >> "$CACTI_TEST_LOG"\n')
@@ -110,6 +115,9 @@ def record(runner, fixtures, specs, changed=None):
         result = subprocess.run(['bash', str(runner), git('rev-list', '--max-parents=0', 'HEAD')], cwd=repository,
                                 env=env, capture_output=True, text=True)
         calls = [tuple(line.split('\t')[:-1]) for line in log.read_text().splitlines()]
+        if coverage_modes is not None:
+            modes = root / 'log.modes'
+            coverage_modes.extend(modes.read_text().splitlines() if modes.exists() else [])
         return result, calls
 
 
@@ -134,6 +142,16 @@ class ChangedCodeProbeGroupTest(unittest.TestCase):
         reports = [argument.split('/coverage/')[-1] for argument in python[1][4:]]
         self.assertEqual([name for name in reports if name in labels], [probe[0] for probe in probes])
         return probes, reports, [call[1:] for call in calls if call[0] == 'browser']
+
+    def test_every_probe_collects_line_hits_only(self):
+        # The report reads line hits only. Branch checking every file that
+        # include/global.php loads needs about 1G per probe, which is the limit.
+        modes = []
+        result, calls = record(RUNNER, FIXTURES, SPECS, coverage_modes=modes)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(modes), len([call for call in calls if call[0] == 'probe']))
+        self.assertTrue(modes)
+        self.assertEqual(set(modes), {'1'})
 
     def test_every_probe_runs_in_the_order_it_ran_before_the_move(self):
         probes, reports, browser = self.run_groups(FIXTURES, SPECS)

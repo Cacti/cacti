@@ -359,6 +359,7 @@ if ($mode === 'realtime-denied') {
 }
 
 if ($mode === 'tree-unpublished') {
+	\cacti_fixture_source_function($root . '/lib/functions.php', 'parse_tree_node', __NAMESPACE__);
 	\cacti_fixture_source_function($root . '/lib/html_tree.php', 'html_tree_get_content', __NAMESPACE__);
 	$GLOBALS['fixture_tree_published'] = 0;
 	$GLOBALS['fixture_request']        = ['node' => 'tree_anchor-7', 'hgd' => ''];
@@ -660,6 +661,7 @@ $GLOBALS['fixture_request'] = ['graphs' => 'invalid'];
 $res                        = \cacti_fixture_source_block($root . '/lib/html_tree.php', __NAMESPACE__, $treeRowsPattern);
 check($res['graph_rows'] === 10, 'tree rows invalid fallback');
 
+\cacti_fixture_source_function($root . '/lib/functions.php', 'parse_tree_node', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/lib/html_tree.php', 'html_tree_init', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/lib/html_tree.php', 'html_tree_get_content', __NAMESPACE__);
 $GLOBALS['fixture_request'] = ['tree_id' => 1, 'node' => 'tree_anchor-1', 'hgd' => ''];
