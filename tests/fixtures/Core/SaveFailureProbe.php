@@ -34,6 +34,7 @@ namespace {
 
 	$root = dirname(__DIR__, 3);
 
+	require $root . '/tests/Helpers/FixtureCoverage.php';
 	require $root . '/tests/Helpers/SourceSlice.php';
 	require $root . '/include/global_constants.php';
 

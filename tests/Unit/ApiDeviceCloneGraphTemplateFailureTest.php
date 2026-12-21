@@ -12,8 +12,14 @@ namespace CactiApiDeviceCloneGraphTemplateFixture;
  * lib/api_device.php unchanged and run against recording fakes.
  */
 
-function extract_block(string $anchor) : string {
-	$src   = file_get_contents(dirname(__DIR__, 2) . '/lib/api_device.php');
+/**
+ * Load one loop of lib/api_device.php, unchanged, as the body of a function.
+ * The body keeps its original line numbers, so request coverage credits the
+ * checked-in file.
+ */
+function load_block(string $function, string $signature, string $anchor) : void {
+	$file  = dirname(__DIR__, 2) . '/lib/api_device.php';
+	$src   = file_get_contents($file);
 	$start = strpos($src, $anchor);
 
 	if ($start === false || strpos($src, $anchor, $start + 1) !== false) {
@@ -32,7 +38,17 @@ function extract_block(string $anchor) : string {
 		$cursor++;
 	} while ($depth > 0);
 
-	return substr($src, $start, $cursor - $start);
+	$line      = substr_count(substr($src, 0, $start), "\n");
+	$temporary = tempnam(sys_get_temp_dir(), 'cacti-api-device-block-');
+	// the function header shares line 1 with the open tag so the block keeps its line
+	file_put_contents($temporary, '<?php namespace ' . __NAMESPACE__ . '; function ' . $function . '(' . $signature . ') { ' . str_repeat("\n", $line) . substr($src, $start, $cursor - $start) . ' return true; }');
+	$GLOBALS['cacti_fixture_source_map'][$temporary] = realpath($file);
+
+	try {
+		require $temporary;
+	} finally {
+		unlink($temporary);
+	}
 }
 
 function api_duplicate_graph(int $local_graph_id, int $graph_template_id, string $title, bool $map = true) : int|false {
@@ -57,12 +73,8 @@ function db_fetch_cell_prepared(string $sql, array $params = []) : int {
 	return 0;
 }
 
-// eval is safe here: the code comes from this repository's own lib/api_device.php.
-eval('namespace ' . __NAMESPACE__ . '; function clone_data_query_graph_templates(array $dqgt, array $duped_graph_templates, array $duped_data_templates) { '
-	. extract_block('foreach ($dqgt as $gt_data) {') . ' return true; }');
-
-eval('namespace ' . __NAMESPACE__ . '; function clone_plain_graph_templates(array $cloned_graph_templates, array $objects, int $new_template, array $duped_graph_templates) { '
-	. extract_block('foreach ($cloned_graph_templates as $id) {') . ' return true; }');
+load_block('clone_data_query_graph_templates', 'array $dqgt, array $duped_graph_templates, array $duped_data_templates', 'foreach ($dqgt as $gt_data) {');
+load_block('clone_plain_graph_templates', 'array $cloned_graph_templates, array $objects, int $new_template, array $duped_graph_templates', 'foreach ($cloned_graph_templates as $id) {');
 
 function run_clone(callable $clone, bool $duplicate_fails) : array {
 	$GLOBALS['clone_events']           = [];

@@ -75,6 +75,19 @@ test('a new data source that cannot be saved is not given a template or a poller
 		->and($verdict['calls'])->not->toContain('push_out_host');
 });
 
+test('a new data source from a template is given its template, title and poller entry', function () {
+	$verdict = form_save_probe('data_sources', [
+		'save_component_data_source_new' => '1',
+		'host_id'                        => '1',
+		'data_template_id'               => '3',
+	], [], ['data_local' => 7]);
+
+	expect($verdict['saves'])->toBe(['data_local'])
+		->and($verdict['messages'])->toBe([])
+		->and($verdict['calls'])->toBe(['change_data_template', 'update_data_source_title_cache', 'push_out_host', 'update_poller_cache'])
+		->and($verdict['config'])->toBe(['time_last_change_data_source']);
+});
+
 test('saving a new data source records the time of the change', function () {
 	$verdict = form_save_probe('data_sources', data_source_form(), [], ['data_local' => 7, 'data_template_data' => 8]);
 
