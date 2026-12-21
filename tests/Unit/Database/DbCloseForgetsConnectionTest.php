@@ -21,15 +21,15 @@
 
 namespace DbCloseForgetsConnectionTest;
 
-function cacti_object_hash($object) {
-	return spl_object_hash($object);
-}
-
 function db_execute($sql, $log = true, $db_conn = false) {
 	$GLOBALS['db_close_forgets_executed'][] = $sql;
 
 	return true;
 }
+
+require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
+
+\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/functions.php', 'cacti_object_hash', __NAMESPACE__);
 
 $source = file_get_contents(dirname(__DIR__, 3) . '/lib/database.php');
 
@@ -46,8 +46,8 @@ eval('namespace DbCloseForgetsConnectionTest;' . $matches[0]); // nosemgrep: php
 function register_connection() {
 	$connection = new \stdClass();
 
-	$GLOBALS['database_sessions']['database:3306:cacti'] = $connection;
-	$GLOBALS['database_details'][spl_object_hash($connection)] = [
+	$GLOBALS['database_sessions']['database:3306:cacti']         = $connection;
+	$GLOBALS['database_details'][cacti_object_hash($connection)] = [
 		'database_conn'     => $connection,
 		'database_hostname' => 'database',
 		'database_port'     => 3306,
@@ -118,9 +118,9 @@ test('closing the default connection forgets its details (#9080)', function () {
 });
 
 test('closing an explicitly passed connection forgets its details (#9080)', function () {
-	$connection = new \stdClass();
-	$GLOBALS['database_details'][spl_object_hash($connection)] = ['database_conn' => $connection, 'database_hostname' => 'remote'];
-	$reference = \WeakReference::create($connection);
+	$connection                                                  = new \stdClass();
+	$GLOBALS['database_details'][cacti_object_hash($connection)] = ['database_conn' => $connection, 'database_hostname' => 'remote'];
+	$reference                                                   = \WeakReference::create($connection);
 
 	expect(db_close($connection))->toBeTrue()
 		->and($connection)->toBeNull()
@@ -130,7 +130,7 @@ test('closing an explicitly passed connection forgets its details (#9080)', func
 
 test('closing a cached explicit connection keeps its reconnect details (#9080)', function () {
 	$remote = new \stdClass();
-	$hash   = spl_object_hash($remote);
+	$hash   = cacti_object_hash($remote);
 
 	$GLOBALS['database_sessions']['remote:3306:cacti'] = $remote;
 	$GLOBALS['database_details'][$hash]                = ['database_conn' => $remote, 'database_hostname' => 'remote'];
@@ -149,19 +149,19 @@ test('repeated reconnects do not accumulate connection details (#9080)', functio
 });
 
 test('closing the default connection keeps the details of other connections (#9080)', function () {
-	$other = new \stdClass();
-	$GLOBALS['database_details'][spl_object_hash($other)] = ['database_conn' => $other, 'database_hostname' => 'remote'];
+	$other                                                  = new \stdClass();
+	$GLOBALS['database_details'][cacti_object_hash($other)] = ['database_conn' => $other, 'database_hostname' => 'remote'];
 
 	register_connection();
 	db_close();
 
 	expect($GLOBALS['database_details'])->toHaveCount(1)
-		->and($GLOBALS['database_details'][spl_object_hash($other)]['database_hostname'])->toBe('remote');
+		->and($GLOBALS['database_details'][cacti_object_hash($other)]['database_hostname'])->toBe('remote');
 });
 
 test('closing with no default connection changes nothing (#9080)', function () {
-	$other = new \stdClass();
-	$GLOBALS['database_details'][spl_object_hash($other)] = ['database_conn' => $other];
+	$other                                                  = new \stdClass();
+	$GLOBALS['database_details'][cacti_object_hash($other)] = ['database_conn' => $other];
 	// an earlier db_close() leaves the session slot null
 	$GLOBALS['database_sessions']['database:3306:cacti'] = null;
 
