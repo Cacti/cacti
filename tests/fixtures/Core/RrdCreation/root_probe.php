@@ -100,13 +100,15 @@ namespace CactiFixture\RrdCreationRoot {
 	}
 
 	cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/rrd.php', 'rrdtool_create_file', __NAMESPACE__);
+	cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/rrd.php', 'rrdtool_function_create', __NAMESPACE__);
+	cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/boost.php', 'boost_rrdtool_function_create', __NAMESPACE__);
 
 	$verdict = [];
 
 	foreach (['unsafe' => [false, false], 'unsafe_boost' => [false, true], 'failed' => [true, false], 'failed_boost' => [true, true]] as $name => [$safe, $boost]) {
 		$GLOBALS['safe'] = $safe;
 		$GLOBALS['logs'] = [];
-		$result          = rrdtool_create_file(1, false, null, $boost);
+		$result          = $boost ? boost_rrdtool_function_create(1, false, null) : rrdtool_function_create(1, false, null);
 		$verdict[$name]  = ['result' => $result, 'logs' => $GLOBALS['logs']];
 	}
 

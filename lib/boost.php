@@ -2217,7 +2217,16 @@ function boost_expand_stream_rrd_path(int $local_data_id, string $stored) : stri
  *               or the result of the RRDTool execution.
  */
 function boost_rrdtool_function_create(int $local_data_id, bool $show_source, mixed $rrdtool_pipe) : mixed {
-	return rrdtool_create_file($local_data_id, $show_source, $rrdtool_pipe, true);
+	// Boost creates files in bulk, so it stays quiet and keeps its own maximum defaults
+	return rrdtool_create_file($local_data_id, $show_source, $rrdtool_pipe, [
+		'log_context'           => 'BOOST',
+		'check_context'         => 'BOOST',
+		'log_to_stdout'         => false,
+		'log_missing_rras'      => false,
+		'quote_preview_path'    => false,
+		'empty_maximum_unknown' => true,
+		'gauge_maximum_unknown' => false,
+	]);
 }
 
 /**
