@@ -737,21 +737,8 @@ function api_tree_move_node(int $tree_id, int|string $node_id, int|string $new_p
 
 		// An editor may have loaded the tree before another move. Follow the
 		// current path to the root and stop on a missing or repeated ancestor.
-		$seen = [$leaf => true];
-
-		for ($ancestor = $parent; $ancestor > 0; $ancestor = (int) $row['parent']) {
-			if (isset($seen[$ancestor])) {
-				return false;
-			}
-
-			$seen[$ancestor] = true;
-			$row             = db_fetch_row_prepared('SELECT parent FROM graph_tree_items
-				WHERE graph_tree_id = ? AND id = ?',
-				[$tree_id, $ancestor]);
-
-			if (!is_array($row) || !$row) {
-				return false;
-			}
+		if (!api_tree_move_allowed($tree_id, $leaf, $parent)) {
+			return false;
 		}
 
 		// jsTree reports the final zero-based index.
