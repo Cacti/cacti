@@ -299,3 +299,49 @@ test('exporter CLI answers every spelling of version and help before it needs a 
 	['--version', 'Cacti Exporter Configuration Utility, Version 1.3.0'], ['-v', 'Cacti Exporter'], ['-V', 'Cacti Exporter'],
 	['--help', 'Configure an exporter'], ['-h', 'Configure an exporter'], ['-H', 'Configure an exporter'],
 ]);
+
+test('a host profile that does not exist, or a snapshot with a malformed supported sample, yields no rows', function () {
+	expect(host_exporter_parse(host_exporter_disk_fixture(), 'no_such_profile'))->toBe([])
+		->and(host_exporter_parse(host_exporter_disk_fixture(), 'node_disk'))->toHaveCount(1)
+		// the last line is cut off, so the whole snapshot is refused rather than read as complete
+		->and(host_exporter_parse(rtrim(host_exporter_disk_fixture(), "\n"), 'node_disk'))->toBe([])
+		->and(host_exporter_parse(host_exporter_disk_fixture() . "node_disk_io_now{device=\"nvme0n1\" 1\n", 'node_disk'))->toBe([]);
+});
+
+test('a container is listed only with an image, a full container ID and a start time that is real and not in the future', function (string $labels, string $start) {
+	$text = 'container_start_time_seconds{' . $labels . '} ' . $start . "\n";
+
+	expect(host_exporter_parse($text, 'cadvisor', 2000.0))->toBe([]);
+})->with([
+	'no image'                 => ['id="/docker/' . str_repeat('a', 64) . '",name="n"', '1000'],
+	'an empty image'           => ['id="/docker/' . str_repeat('a', 64) . '",name="n",image=""', '1000'],
+	'a short container ID'     => ['id="/docker/' . str_repeat('a', 63) . '",name="n",image="i"', '1000'],
+	'no container ID'          => ['name="n",image="i"', '1000'],
+	'a start time of zero'     => ['id="/docker/' . str_repeat('a', 64) . '",name="n",image="i"', '0'],
+	'a negative start time'    => ['id="/docker/' . str_repeat('a', 64) . '",name="n",image="i"', '-5'],
+	'a start time that is NaN' => ['id="/docker/' . str_repeat('a', 64) . '",name="n",image="i"', 'NaN'],
+	'a start in the future'    => ['id="/docker/' . str_repeat('a', 64) . '",name="n",image="i"', '2006'],
+]);
+
+test('a host that lists more than 256 disks is refused rather than truncated', function () {
+	$text = '';
+
+	for ($i = 0; $i < 257; $i++) {
+		$text .= sprintf('node_disk_info{device="nvme%dn1",wwn="eui.%016x"} 1' . "\n", $i, $i + 1);
+	}
+	$last = substr($text, 0, strrpos(rtrim($text, "\n"), "\n") + 1);
+
+	expect(host_exporter_parse($last, 'node_disk'))->toHaveCount(256)
+		->and(host_exporter_parse($text, 'node_disk'))->toBe([]);
+});
+
+test('host CPU samples with an unusable CPU or mode, or a host that reports nothing usable, yield no rows', function (string $text) {
+	expect(host_exporter_parse($text, 'node_host'))->toBe([]);
+})->with([
+	'a CPU that is not a number'  => ["node_cpu_seconds_total{cpu=\"x\",mode=\"idle\"} 1\n"],
+	'a CPU with a leading zero'   => ["node_cpu_seconds_total{cpu=\"01\",mode=\"idle\"} 1\n"],
+	'a mode in upper case'        => ["node_cpu_seconds_total{cpu=\"0\",mode=\"IDLE\"} 1\n"],
+	'an empty snapshot'           => [''],
+	'memory that is negative'     => ["node_memory_MemTotal_bytes -1\n"],
+	'memory that is not a number' => ["node_memory_MemTotal_bytes NaN\nnode_memory_MemAvailable_bytes Inf\n"],
+]);
