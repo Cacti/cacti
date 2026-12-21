@@ -5101,7 +5101,8 @@ function rrdtool_compare_definitions(int $data_source_id, array &$info, array $c
 				 */
 				if ($data_source['minimal_heartbeat'] != $profile_heartbeat) {
 					if (!$repair_heartbeat) {
-						$diff['ds'][$data_source_name]['profile_heartbeat'] = true;
+						// A message like its siblings, as the RRD check report prints every leaf.
+						$diff['ds'][$data_source_name]['profile_heartbeat'] = __("Heartbeat for Data Source '%s' should be '%s' to match its Data Source Profile", $data_source_name, $profile_heartbeat);
 					} else {
 						cacti_log(sprintf('NOTE: Incorrect Data Source heartbeat found and corrected for Local Data ID %s and Data Source \'%s\'', $data_source_id, $data_source_name), false, 'DSDEBUG');
 

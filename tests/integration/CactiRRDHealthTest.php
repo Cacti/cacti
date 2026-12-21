@@ -79,12 +79,34 @@ test('structural diagnostics preserve both file bytes and the unpropagated heart
 		$query->execute([$id]);
 		expect((int) $query->fetchColumn())->toBe(99);
 
+		// The RRD check report prints every leaf of a comparison, so each one is a message.
+		$leaves = static function (array $diff) : array {
+			$found = [];
+			array_walk_recursive($diff, static function ($value) use (&$found) : void {
+				$found[] = $value;
+			});
+
+			return $found;
+		};
+		$file  = rrdtool_function_info($id);
+		$plain = rrdtool_compare_definitions($id, $file, rrdtool_function_info_from_ds($id), false);
+		expect($plain['ds']['in'])->toHaveKey('profile_heartbeat')
+			->and(array_filter($leaves($plain), static fn ($leaf) : bool => !is_string($leaf)))->toBe([]);
+
 		// The original inspection path still performs its documented propagation.
 		$info = rrdtool_function_info($id);
 		$diff = rrdtool_cacti_compare($id, $info);
 		$query->execute([$id]);
 		expect((int) $query->fetchColumn())->toBe(120)
-			->and($diff['ds']['in'])->toHaveKeys(['type', 'minimal_heartbeat']);
+			->and($diff['ds']['in'])->toHaveKeys(['type', 'minimal_heartbeat'])
+			->and($diff['ds']['in'])->not->toHaveKey('profile_heartbeat');
+
+		// The repair report lists the same messages as before the diagnostics were added.
+		ob_start();
+		rrdtool_tune_print_cli($path, $diff);
+		$report = (string) ob_get_clean();
+		expect($report)->not->toContain('Data Source Profile')
+			->and(explode(PHP_EOL, $report))->not->toContain('1');
 
 		$db->exec('DELETE FROM data_source_profiles_cf WHERE data_source_profile_id = 1');
 		expect(CactiRRDHealth::inspect($id, null)['reason'])->toBe('definition_unavailable');
