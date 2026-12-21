@@ -2781,7 +2781,7 @@ function automation_execute_data_query(int $host_id, int $snmp_query_id) : void 
 	// see if this is a new style automation or legacy
 	if (cacti_sizeof($rules)) {
 		// two device rules may share a template and a graph rule, so return each rule once
-		$sql = 'SELECT DISTINCT agr.id, agr.name,
+		$sql = "SELECT DISTINCT agr.id, agr.name,
 			agr.snmp_query_id, agr.graph_type_id
 			FROM automation_graph_rules AS agr
 			INNER JOIN automation_templates_rules AS atr
@@ -2796,16 +2796,16 @@ function automation_execute_data_query(int $host_id, int $snmp_query_id) : void 
 			AND hsq.host_id = h.id
 			WHERE agr.snmp_query_id = ?
 			AND hsq.host_id = ?
-			AND agr.enabled = "on"';
+			AND agr.enabled = 'on'";
 	} else {
-		$sql = 'SELECT agr.id, agr.name,
+		$sql = "SELECT agr.id, agr.name,
 			agr.snmp_query_id, agr.graph_type_id
 			FROM automation_graph_rules AS agr
 			INNER JOIN host_snmp_query AS hsq
 			ON agr.snmp_query_id = hsq.snmp_query_id
 			WHERE agr.snmp_query_id = ?
 			AND hsq.host_id = ?
-			AND enabled = "on"';
+			AND agr.enabled = 'on'";
 	}
 
 	$rules = db_fetch_assoc_prepared($sql, [$snmp_query_id, $host_id]);
