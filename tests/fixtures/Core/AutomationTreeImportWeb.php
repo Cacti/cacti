@@ -84,5 +84,6 @@ $failure = implode("\n", $result['failure'] ?? []);
 check(str_contains($failure, '&lt;b&gt;Edge&lt;/b&gt;') && !str_contains($failure, '<b>'), 'the device rule import encodes the tree rule name');
 check((int) $conn->query('SELECT COUNT(*) FROM automation_tree_rules')->fetchColumn() === 0, 'the device rule import stores no tree rule without a path');
 check((int) $conn->query('SELECT COUNT(*) FROM automation_templates_rules')->fetchColumn() === 0, 'a device rule is not mapped to a tree rule that failed');
+check(!str_contains($failure, 'Rule Item'), 'a device rule that maps a failed tree rule is skipped before its items are imported');
 
 print json_encode(['assertions' => $GLOBALS['passed'], 'passed' => true], JSON_THROW_ON_ERROR) . "\n";

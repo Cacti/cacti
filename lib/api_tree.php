@@ -604,6 +604,9 @@ function api_tree_delete_node_content(int $tree_id, int $leaf_id, bool $update_c
 	}
 
 	if ($transaction && !db_commit_transaction()) {
+		// a refused commit can leave the transaction open; end it so no later commit saves part of the delete
+		db_rollback_transaction();
+
 		cacti_log(sprintf('ERROR: Unable to remove the content of Tree Branch %d in Tree %d', $leaf_id, $tree_id), false, 'TREE');
 
 		return false;

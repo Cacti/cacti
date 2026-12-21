@@ -218,6 +218,16 @@ test('a branch whose items cannot be read is not deleted', function () use ($see
 	expect($treeState($this->db))->toBe($before);
 });
 
+test('branch content whose own delete cannot be committed is kept and no transaction is left open', function () use ($seedEditTree, $treeState) : void {
+	$seedEditTree($this->db, TREE_ORDERING_NONE, [[1, 0, 1, 'A'], [2, 1, 1, 'B'], [3, 2, 1, 'C']]);
+	$this->db->exec('INSERT INTO reports_items VALUES (3, 1, 2)');
+	$before                = $treeState($this->db);
+	$this->db->commitFails = true;
+
+	expect(api_tree_delete_node_content(1, 1))->toBeFalse()
+		->and($treeState($this->db))->toBe($before);
+});
+
 test('sibling positions are renumbered or reported as failed without a partial write', function () use ($seedEditTree) : void {
 	$seedEditTree($this->db, TREE_ORDERING_NONE, [[1, 0, 1, 'A'], [2, 0, 7, 'B']]);
 	$positions = fn () => $this->db->query('SELECT position FROM graph_tree_items ORDER BY id')->fetchAll(PDO::FETCH_COLUMN);
@@ -258,6 +268,20 @@ test('a move is refused when an ancestor is missing, the item cannot be updated 
 	$this->db->failing = ['/site_id = 0 ORDER BY/'];
 	expect(api_tree_move_node(1, 'tbranch:3', '#', 0))->toBeFalse()
 		->and($treeState($this->db))->toBe($before);
+});
+
+test('a move to another parent is refused when the moved branch cannot be re-sorted', function () use ($seedEditTree, $treeState) : void {
+	// C inherits its ordering, so moving it from A to B re-sorts its children
+	$seedEditTree($this->db, TREE_ORDERING_NONE, [[1, 0, 1, 'A'], [2, 0, 2, 'B'], [3, 1, 1, 'C', TREE_ORDERING_INHERIT], [4, 3, 1, 'D']]);
+	$before            = $treeState($this->db);
+	$this->db->failing = ['/SELECT MIN\\(id\\)/'];
+
+	expect(api_tree_move_node(1, 'tbranch:3', 'tbranch:2', 0))->toBeFalse()
+		->and($treeState($this->db))->toBe($before);
+
+	// the same move goes through once the branch can be read
+	$this->db->failing = [];
+	expect(api_tree_move_node(1, 'tbranch:3', 'tbranch:2', 0))->toBeTrue();
 });
 
 test('sorting reports a failed read at each level and leaves the order as it was', function (string $pattern) use ($seedEditTree) : void {
