@@ -1293,11 +1293,12 @@ function read_user_setting(string $config_name, mixed $default = false, bool $fo
 			$user_config_array[$config_name] = read_default_user_setting($config_name);
 		}
 
+		// Update only this setting, so a forced read keeps the other cached values.
 		if ($own_user) {
 			$set_var = CACTI_WEB ? '_SESSION' : 'config';
 			$set_key = CACTI_WEB ? OPTIONS_USER : 'config_user_options_array';
 
-			${$set_var}[$set_key] = $user_config_array;
+			${$set_var}[$set_key][$config_name] = $user_config_array[$config_name];
 		}
 	}
 

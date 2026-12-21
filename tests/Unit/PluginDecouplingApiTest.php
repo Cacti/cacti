@@ -158,6 +158,28 @@ describe('core plugin decoupling APIs', function () {
 			->and($_SESSION[OPTIONS_USER])->toBe(['hide_disabled' => 'on']);
 	});
 
+	it('updates only the read key when a forced read refreshes the settings cache', function () {
+		global $config;
+
+		$_SESSION[SESS_USER_ID] = 8;
+		$_SESSION[OPTIONS_USER] = ['hide_disabled' => 'on', 'default_view_mode' => '2'];
+
+		// The cache this process writes: the session on the web, $config on the CLI.
+		$cache = CACTI_WEB ? OPTIONS_USER : 'config_user_options_array';
+
+		if (!CACTI_WEB) {
+			$config[$cache] = $_SESSION[OPTIONS_USER];
+		}
+
+		read_user_setting('hide_disabled', false, true);
+
+		$after = CACTI_WEB ? $_SESSION[$cache] : $config[$cache];
+
+		expect($after)->toHaveKey('default_view_mode')
+			->and($after['default_view_mode'])->toBe('2')
+			->and($after)->toHaveKey('hide_disabled');
+	});
+
 	it('treats every sql_save() result except false as a save', function () {
 		expect(cacti_sql_save_ok(42))->toBeTrue()
 			->and(cacti_sql_save_ok(0))->toBeTrue()
