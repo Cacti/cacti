@@ -655,6 +655,10 @@ function api_tree_move_node(int $tree_id, int|string $node_id, int|string $new_p
 
 		api_tree_sort_branch($data['leaf_id'], $tree_id, true, false);
 		api_tree_sort_moved_subtree($tree_id, (int) $data['leaf_id']);
+
+		// the item now counts towards other branches
+		set_config_option('time_last_change_branch', time());
+		reset_tree_visible_branches();
 	} elseif (isset($data['leaf_id']) && $data['leaf_id'] > 0 && isset($pdata['leaf_id']) && $pdata['leaf_id'] >= 0) {
 		db_execute_prepared('UPDATE graph_tree_items
 			SET position = ?
@@ -1142,8 +1146,10 @@ int $host_id, int $site_id, int $host_grouping_type, int $sort_children_type, bo
 				 * for Caching.
 				 */
 				set_config_option('time_last_change_branch', time());
-				reset_tree_visible_branches();
 			}
+
+			// an edit can change the parent, device, site or graph of the item
+			reset_tree_visible_branches();
 		}
 	} finally {
 		api_tree_release_write_lock($tree_id);
