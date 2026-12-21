@@ -52,7 +52,7 @@ BASE_COMMIT="$base_commit" CACTI_TEST_COVERAGE=1 CACTI_PR_RAW_COVERAGE="${CACTI_
 	CACTI_PR_COVERAGE_OUTPUT="$request_raw" bash tests/tools/run_request_coverage.sh
 
 clover_args=()
-if [[ -n "$(git diff --name-only "$(git merge-base "$base_commit" HEAD)" HEAD -- '*.php' ':(exclude)tests/**' ':(exclude)include/vendor/**')" ]]; then
+if [[ -n "$(git diff --name-only "$(git merge-base "$base_commit" HEAD)" HEAD -- '*.php' ':(exclude)tests/**' ':(exclude)include/tests/**' ':(exclude)include/vendor/**')" ]]; then
 	"$python_binary" tests/tools/check_changed_php_coverage.py --base "$base_commit" \
 		--prepare-config tests/phpunit.xml --output-config "$coverage_dir/phpunit-changed.xml"
 	# data-query-coverage.sh runs the data-query-database group against its own

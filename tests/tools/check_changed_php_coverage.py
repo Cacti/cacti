@@ -20,7 +20,7 @@ def added_lines(base, root):
     diff = subprocess.check_output(
         ['git', '-c', 'core.quotePath=false', 'diff', '--no-ext-diff',
          '--no-textconv', '--unified=0', merge_base, 'HEAD', '--', '*.php',
-         ':(exclude)tests/**', ':(exclude)include/vendor/**'], cwd=root, text=True)
+         ':(exclude)tests/**', ':(exclude)include/tests/**', ':(exclude)include/vendor/**'], cwd=root, text=True)
     changed = {}
     name = None
     line = 0
