@@ -72,13 +72,28 @@ final class NativePackageTest extends TestCase {
 		self::assertStringContainsString('Audits successful for total of 2', $this->command(0, $cmd, '--audit')->output);
 		$before                           = file_get_contents($file);
 		State::$inputs[0]['input_string'] = 'read bytes';
-		$audit                            = $this->command(0, $cmd, '--audit');
+		// a failed audit is a failure for scripts and monitoring that check the exit status
+		$audit                            = $this->command(1, $cmd, '--audit');
 		self::assertStringContainsString('1 audits failed out of a total of 2', $audit->errors);
 		self::assertStringContainsString("Command:   read bytes\nWhitelist: read traffic", $audit->output);
 		self::assertSame($before, file_get_contents($file));
 		self::assertStringContainsString('Traffic (7)', $this->command(0, $cmd, '-U', '-P')->output);
 		self::assertSame([7], State::$pushes);
 		self::assertSame(['a' => 'read bytes', 'b' => 'read storage'], json_decode(file_get_contents($file), true));
+	}
+
+	public function testWhitelistAuditFailsWhenTheFileCannotBeUsed(): void {
+		define('Cacti\Console\Command\POLLER_ID', 1);
+		$cmd                                  = 'security:input-whitelist';
+		$file                                 = $this->root . '/inputs.json';
+		$GLOBALS['config']['input_whitelist'] = $file;
+
+		foreach (['invalid json', '[]', '{}', '"text"'] as $contents) {
+			file_put_contents($file, $contents);
+			$audit = $this->command(1, $cmd, '--audit');
+			self::assertStringContainsString("Data Input Whitelist file '$file' could not be read or is empty.", $audit->errors, $contents);
+			self::assertStringNotContainsString('SUCCESS', $audit->output, $contents);
+		}
 	}
 
 	public function testWhitelistWriteFailuresDoNotPushChanges(): void {

@@ -72,35 +72,43 @@ final class InputWhitelistCommand extends VersionedCommand {
 				return 1;
 			}
 
-			$input  = json_decode((string) file_get_contents($whitelist), true);
-			$totals = 0;
+			$contents = @file_get_contents($whitelist);
+			$input    = $contents === false ? null : json_decode($contents, true);
 
-			if (is_array($input) && $input !== []) {
-				$items = count($input);
-				$out->line('Data Input Methods Whitelist Verification' . PHP_EOL);
-				$out->line(str_repeat('-', 108));
+			// an audit with nothing to check must not read as a pass
+			if (!is_array($input) || $input === []) {
+				$out->fail("Data Input Whitelist file '$whitelist' could not be read or is empty.  Please run with the '--update' option.");
 
-				foreach ($input as $hash => $input_string) {
-					$aud = verify_data_input((string) $hash, (string) $input_string);
-
-					if (!empty($aud['status'])) {
-						$out->line('ID: ' . $aud['id'] . ', Name: ' . $aud['name'] . ', Status: Success');
-					} else {
-						$out->line('ID: ' . $aud['id'] . ', Name: ' . $aud['name'] . ', Status: Failed');
-						$totals++;
-					}
-
-					$out->line(str_repeat('-', 108));
-					$out->line('Command:   ' . $aud['input_string'] . PHP_EOL . 'Whitelist: ' . $input_string);
-					$out->line(str_repeat('-', 108) . PHP_EOL);
-				}
-
-				if ($totals > 0) {
-					$out->fail("$totals audits failed out of a total of $items Data Input Methods");
-				} else {
-					$out->result("SUCCESS: Audits successful for total of $items Data Input Methods");
-				}
+				return 1;
 			}
+
+			$items  = count($input);
+			$totals = 0;
+			$out->line('Data Input Methods Whitelist Verification' . PHP_EOL);
+			$out->line(str_repeat('-', 108));
+
+			foreach ($input as $hash => $input_string) {
+				$aud = verify_data_input((string) $hash, (string) $input_string);
+
+				if (!empty($aud['status'])) {
+					$out->line('ID: ' . $aud['id'] . ', Name: ' . $aud['name'] . ', Status: Success');
+				} else {
+					$out->line('ID: ' . $aud['id'] . ', Name: ' . $aud['name'] . ', Status: Failed');
+					$totals++;
+				}
+
+				$out->line(str_repeat('-', 108));
+				$out->line('Command:   ' . $aud['input_string'] . PHP_EOL . 'Whitelist: ' . $input_string);
+				$out->line(str_repeat('-', 108) . PHP_EOL);
+			}
+
+			if ($totals > 0) {
+				$out->fail("$totals audits failed out of a total of $items Data Input Methods");
+
+				return 1;
+			}
+
+			$out->result("SUCCESS: Audits successful for total of $items Data Input Methods");
 
 			return 0;
 		}
