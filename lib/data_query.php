@@ -1217,7 +1217,7 @@ function query_snmp_host(int $host_id, int $snmp_query_id) : ?bool {
 	$host = db_fetch_row_prepared('SELECT hostname, snmp_community, snmp_version,
 		snmp_username, snmp_password, snmp_auth_protocol, snmp_priv_passphrase,
 		snmp_priv_protocol, snmp_context, snmp_engine_id, snmp_port, snmp_timeout,
-		snmp_retries, ping_retries, max_oids, bulk_walk_size
+		snmp_retries, max_oids, bulk_walk_size
 		FROM host
 		WHERE id = ?',
 		[$host_id]);
@@ -1716,7 +1716,7 @@ function query_snmp_host(int $host_id, int $snmp_query_id) : ?bool {
 				$data = cacti_snmp_walk($host['hostname'], $host['snmp_community'], $field_array['oid'], $host['snmp_version'],
 					$host['snmp_username'], $host['snmp_password'], $host['snmp_auth_protocol'],
 					$host['snmp_priv_passphrase'], $host['snmp_priv_protocol'], $host['snmp_context'],
-					$host['snmp_port'], $host['snmp_timeout'], $host['ping_retries'], $walk_size, 'SNMP',
+					$host['snmp_port'], $host['snmp_timeout'], $host['snmp_retries'], $walk_size, 'SNMP',
 					$host['snmp_engine_id'], $value_output_format);
 
 				$snmp_data = [];

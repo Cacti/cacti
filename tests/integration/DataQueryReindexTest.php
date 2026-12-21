@@ -818,6 +818,25 @@ test('a field with an output format is requested in that format', function ($fie
 	'rewritten indexes' => [['source' => 'value', 'output_format' => 'hex', 'rewrite_index' => '|index|'], SNMP_STRING_OUTPUT_HEX],
 ]);
 
+test('a walk-method field uses the SNMP retries of the Device, as its gets do', function () {
+	sql('UPDATE data_input SET type_id=?', [DATA_INPUT_TYPE_SNMP_QUERY]);
+	sql('UPDATE host SET snmp_retries=4, ping_retries=9');
+	$GLOBALS['xml'] = ['oid_index' => '.1.2.1', 'index_order' => 'ifName', 'fields' => [
+		'ifName'  => ['direction' => 'input', 'method' => 'get', 'source' => 'value', 'oid' => '.1.2.2', 'output_format' => 'hex'],
+		'ifAlias' => ['direction' => 'input', 'method' => 'walk', 'source' => 'value', 'oid' => '.1.2.3', 'output_format' => 'ascii'],
+	]];
+	$GLOBALS['benchmark_walks'] = ['.1.2.1' => ['.1.2.1.1' => '1', '.1.2.1.2' => '2']];
+	$GLOBALS['dq_walk_args']    = [];
+	$GLOBALS['dq_get_args']     = [];
+
+	query_snmp_host(1, 1);
+
+	// A field with an output format is walked and read without the session.
+	// retries is the thirteenth argument of both cacti_snmp_walk() and cacti_snmp_get().
+	expect(array_column($GLOBALS['dq_walk_args'], 12))->toEqual([4])
+		->and(array_unique(array_column($GLOBALS['dq_get_args'], 12)))->toEqual([4]);
+});
+
 test('an OID rewrite pattern that does not compile fails the read and is logged', function ($field) {
 	sql('UPDATE data_input SET type_id=?', [DATA_INPUT_TYPE_SNMP_QUERY]);
 	$before         = cache_snapshot();

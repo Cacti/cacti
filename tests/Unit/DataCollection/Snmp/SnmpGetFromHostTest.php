@@ -38,10 +38,20 @@ function cacti_snmp_get(mixed ...$args) : string {
 	return '1';
 }
 
+/** Records the session arguments by name, as cacti_snmp_get() above does. */
+function cacti_snmp_session(mixed ...$args) : object {
+	$names = array_map(static fn (\ReflectionParameter $parameter) : string => $parameter->getName(), (new \ReflectionFunction('cacti_snmp_session'))->getParameters());
+
+	$GLOBALS['snmp_session_from_host'] = array_combine(array_slice($names, 0, count($args)), $args);
+
+	return new \stdClass();
+}
+
 \cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/snmp.php', 'cacti_snmp_get_from_host', __NAMESPACE__);
+\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/snmp.php', 'cacti_snmp_session_from_host', __NAMESPACE__);
 
 afterEach(function () : void {
-	unset($GLOBALS['snmp_get_from_host']);
+	unset($GLOBALS['snmp_get_from_host'], $GLOBALS['snmp_session_from_host']);
 });
 
 test('each column reaches its own argument', function () : void {
@@ -92,3 +102,16 @@ test('a missing column falls back to the default of cacti_snmp_get()', function 
 		}
 	}
 });
+
+test('a session uses the SNMP retries of the Device, as a single get does', function (array $host, int $retries) : void {
+	cacti_snmp_session_from_host(['hostname' => 'device.example'] + $host);
+	cacti_snmp_get_from_host(['hostname' => 'device.example'] + $host, '.1.3');
+
+	expect($GLOBALS['snmp_session_from_host']['retries'])->toBe($retries)
+		->and($GLOBALS['snmp_get_from_host']['retries'])->toBe($retries === 9 ? 0 : $retries);
+})->with([
+	'both columns'            => [['snmp_retries' => 4, 'ping_retries' => 9], 4],
+	'a row without either'    => [[], 0],
+	// A row read before snmp_retries was selected keeps the retries it had.
+	'only the ping retries'   => [['ping_retries' => 9], 9],
+]);
