@@ -42,6 +42,9 @@ Cacti CHANGELOG
 -issue#10097: Keep the page offset of the Automation matching and new Graphs lists an integer and return to the first page when it overflows
 -issue#10097: Reset a paged value below 1 or above 2147483647 to the first page on every list that uses a paged filter, not only the Automation lists
 -issue#10097: Match nothing for an automation rule whose items do not form a complete condition and say so in its matching lists
+-issue#10103: Apply only the fields the New Graphs form offers for a template when creating graphs, and start RRDtool for RRDcheck without a shell
+-issue#10112: Let the Devices page bulk actions act on disabled devices when the user hides disabled devices
+-issue#10114: End the Cisco health snmpget options before the device, and keep a device or SNMP notification receiver hostname from reaching the SNMP and ping commands as an option
 -feature#8169: Add a CLI command to show Max average and Max peak on existing interface traffic graphs and their templates
 -issue: Accept a Script Server data source that reports 0 when creating graphs
 -issue: Accept the GTG title fields that a Graph Tree Rule match item offers
