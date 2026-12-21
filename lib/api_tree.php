@@ -422,7 +422,10 @@ function api_tree_delete_node(int $tree_id, int|string $node_id) : void {
 
 		if (isset($data['leaf_id']) && $data['leaf_id'] > 0) {
 			if ($data['host'] == 0 && $data['graph'] == 0 && $data['site'] == 0) {
-				api_tree_delete_node_content($tree_id, $data['leaf_id'], false);
+				// keep the branch when its content could not be removed
+				if (!api_tree_delete_node_content($tree_id, $data['leaf_id'], false)) {
+					return;
+				}
 			}
 
 			db_execute_prepared('DELETE FROM graph_tree_items
@@ -452,8 +455,11 @@ function api_tree_delete_node(int $tree_id, int|string $node_id) : void {
  * @param int  $tree_id      The ID of the tree from which the node content is to be deleted.
  * @param int  $leaf_id      The ID of the node whose content is to be deleted.
  * @param bool $update_cache Whether to record the branch change time for caching.
+ *
+ * @return bool False when the content could not be removed; it is then left as it was,
+ *              unless the caller's own transaction goes on.
  */
-function api_tree_delete_node_content(int $tree_id, int $leaf_id, bool $update_cache = true) : void {
+function api_tree_delete_node_content(int $tree_id, int $leaf_id, bool $update_cache = true) : bool {
 	$items = db_fetch_assoc_prepared('SELECT id, parent, host_id, local_graph_id
 		FROM graph_tree_items
 		WHERE graph_tree_id = ?',
@@ -492,7 +498,7 @@ function api_tree_delete_node_content(int $tree_id, int $leaf_id, bool $update_c
 	}
 
 	if (!cacti_sizeof($parents)) {
-		return;
+		return true;
 	}
 
 	// a caller that holds a transaction keeps it; otherwise the batches get their own
@@ -513,12 +519,14 @@ function api_tree_delete_node_content(int $tree_id, int $leaf_id, bool $update_c
 
 			cacti_log(sprintf('ERROR: Unable to remove the content of Tree Branch %d in Tree %d', $leaf_id, $tree_id), false, 'TREE');
 
-			return;
+			return false;
 		}
 	}
 
-	if ($transaction) {
-		db_commit_transaction();
+	if ($transaction && !db_commit_transaction()) {
+		cacti_log(sprintf('ERROR: Unable to remove the content of Tree Branch %d in Tree %d', $leaf_id, $tree_id), false, 'TREE');
+
+		return false;
 	}
 
 	if ($update_cache) {
@@ -529,6 +537,8 @@ function api_tree_delete_node_content(int $tree_id, int $leaf_id, bool $update_c
 		set_config_option('time_last_change_branch', time());
 		reset_tree_visible_branches();
 	}
+
+	return true;
 }
 
 /**

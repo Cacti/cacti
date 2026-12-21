@@ -134,8 +134,19 @@ test('a failed delete leaves the whole branch in place', function () {
 	TreeSqliteFixture::$pdo->exec("CREATE TRIGGER refuse BEFORE DELETE ON graph_tree_items WHEN OLD.parent = $first BEGIN SELECT RAISE(ABORT, 'refused'); END");
 	TreeSqliteFixture::resetCounters();
 
-	api_tree_delete_node_content(1, 6);
-
-	expect(TreeSqliteFixture::$pdo->query('SELECT COUNT(*) FROM graph_tree_items')->fetchColumn())->toBe($before)
+	expect(api_tree_delete_node_content(1, 6))->toBeFalse()
+		->and(TreeSqliteFixture::$pdo->query('SELECT COUNT(*) FROM graph_tree_items')->fetchColumn())->toBe($before)
 		->and(config_writes())->toBe(0);
+});
+
+test('a removed or empty branch reports success', function () {
+	expect(api_tree_delete_node_content(1, 1))->toBeTrue()
+		->and(api_tree_delete_node_content(1, 6))->toBeTrue();
+});
+
+test('a branch whose content could not be removed is kept', function () {
+	$source = (string) file_get_contents(dirname(__DIR__, 2) . '/lib/api_tree.php');
+
+	expect(preg_match('/^function api_tree_delete_node\(.*?^}$/ms', $source, $delete))->toBe(1)
+		->and($delete[0])->toMatch('/if \(!api_tree_delete_node_content\(\$tree_id, \$data\[\'leaf_id\'\], false\)\) \{\s*return;/');
 });
