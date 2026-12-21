@@ -57,10 +57,7 @@ function cacti_supports(string $capability) : bool {
  * so the user's Device, Graph and Graph Template policies and the graph
  * permission method apply as on the Devices page. The user is never read
  * from the session; a $user_id below 1 or an unknown user returns [].
- *
- * Known limitation: get_allowed_devices() applies the hide_disabled user
- * setting through read_user_setting(), which reads the signed-in user's
- * cached settings, so that user's preference can hide disabled Devices.
+ * The listed user's hide_disabled setting applies, as on the Devices page.
  *
  * @param int                  $user_id The Cacti user the list is for.
  * @param array<string, mixed> $filters Optional keys: site_id, poller_id, status,
