@@ -443,13 +443,28 @@ function api_tree_delete_node(int $tree_id, int|string $node_id) : void {
 }
 
 /**
- * Given a tree and a branch/leaf, recursively remove all elements
+ * Given a tree and a branch/leaf, remove all elements below it
+ *
+ * The tree is read once and the branches below the leaf are found in memory.
+ * Their items are then deleted in batches inside one transaction, so a failed
+ * batch leaves the branch as it was.
  *
  * @param int  $tree_id      The ID of the tree from which the node content is to be deleted.
  * @param int  $leaf_id      The ID of the node whose content is to be deleted.
  * @param bool $update_cache Whether to record the branch change time for caching.
  */
 function api_tree_delete_node_content(int $tree_id, int $leaf_id, bool $update_cache = true) : void {
+	$items = db_fetch_assoc_prepared('SELECT id, parent, host_id, local_graph_id
+		FROM graph_tree_items
+		WHERE graph_tree_id = ?',
+		[$tree_id]);
+
+	$children = [];
+
+	foreach (is_array($items) ? $items : [] as $item) {
+		$children[(int) $item['parent']][] = $item;
+	}
+
 	// Walk the branches below the leaf without recursion. Only branches are
 	// walked, as device and graph items hold no content; the visited set keeps
 	// a stored parent cycle from being walked forever.
@@ -460,18 +475,13 @@ function api_tree_delete_node_content(int $tree_id, int $leaf_id, bool $update_c
 	while (cacti_sizeof($pending)) {
 		$parent = array_pop($pending);
 
-		$children = db_fetch_assoc_prepared('SELECT id, host_id, local_graph_id
-			FROM graph_tree_items
-			WHERE graph_tree_id = ? AND parent = ?',
-			[$tree_id, $parent]);
-
-		if (!cacti_sizeof($children)) {
+		if (!isset($children[$parent])) {
 			continue;
 		}
 
 		$parents[] = $parent;
 
-		foreach ($children as $child) {
+		foreach ($children[$parent] as $child) {
 			$id = (int) $child['id'];
 
 			if ($child['host_id'] == 0 && $child['local_graph_id'] == 0 && !isset($visited[$id])) {
@@ -485,13 +495,30 @@ function api_tree_delete_node_content(int $tree_id, int $leaf_id, bool $update_c
 		return;
 	}
 
-	// deepest branches first, as the recursive walk deleted them
-	foreach (array_reverse($parents) as $parent) {
-		db_execute_prepared('DELETE
+	// a caller that holds a transaction keeps it; otherwise the batches get their own
+	$connection  = db_current_connection(false);
+	$transaction = $connection instanceof PDO && !$connection->inTransaction() && db_begin_transaction();
+
+	foreach (array_chunk($parents, 1000) as $chunk) {
+		$deleted = db_execute_prepared('DELETE
 			FROM graph_tree_items
 			WHERE graph_tree_id = ?
-			AND parent = ?',
-			[$tree_id, $parent]);
+			AND parent IN (' . implode(',', array_fill(0, cacti_sizeof($chunk), '?')) . ')',
+			array_merge([$tree_id], $chunk));
+
+		if ($deleted === false) {
+			if ($transaction) {
+				db_rollback_transaction();
+			}
+
+			cacti_log(sprintf('ERROR: Unable to remove the content of Tree Branch %d in Tree %d', $leaf_id, $tree_id), false, 'TREE');
+
+			return;
+		}
+	}
+
+	if ($transaction) {
+		db_commit_transaction();
 	}
 
 	if ($update_cache) {

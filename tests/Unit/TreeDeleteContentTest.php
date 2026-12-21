@@ -92,3 +92,50 @@ test('an empty branch records no change', function () {
 
 	expect(config_writes())->toBe(0);
 });
+
+/**
+ * Add $levels of ten branches each below $parent, with ten graphs below each of the deepest.
+ */
+function nested_branches(int $parent, int $levels) : void {
+	$insert = TreeSqliteFixture::$pdo->prepare('INSERT INTO graph_tree_items (parent, graph_tree_id, local_graph_id) VALUES (?, 1, ?)');
+
+	$build = function (int $parent, int $depth) use (&$build, $insert, $levels) : void {
+		for ($i = 0; $i < 10; $i++) {
+			$insert->execute([$parent, $depth <= $levels ? 0 : $i + 1]);
+
+			if ($depth <= $levels) {
+				$build((int) TreeSqliteFixture::$pdo->lastInsertId(), $depth + 1);
+			}
+		}
+	};
+
+	TreeSqliteFixture::$pdo->beginTransaction();
+	$build($parent, 1);
+	TreeSqliteFixture::$pdo->commit();
+}
+
+test('the content is read once and removed in batches', function () {
+	nested_branches(6, 2);
+	TreeSqliteFixture::resetCounters();
+
+	api_tree_delete_node_content(1, 6);
+
+	// 111 branches below branch 6: one read of the tree and one delete per batch of branches
+	expect(TreeSqliteFixture::$pdo->query('SELECT COUNT(*) FROM graph_tree_items')->fetchColumn())->toBe(7)
+		->and(TreeSqliteFixture::$queries)->toBeLessThanOrEqual(3);
+});
+
+test('a failed delete leaves the whole branch in place', function () {
+	// 1,111 branches below branch 6 take two batches; the second one fails
+	nested_branches(6, 3);
+	$before = TreeSqliteFixture::$pdo->query('SELECT COUNT(*) FROM graph_tree_items')->fetchColumn();
+	$first  = (int) TreeSqliteFixture::$pdo->query('SELECT MIN(id) FROM graph_tree_items WHERE parent = 6')->fetchColumn();
+
+	TreeSqliteFixture::$pdo->exec("CREATE TRIGGER refuse BEFORE DELETE ON graph_tree_items WHEN OLD.parent = $first BEGIN SELECT RAISE(ABORT, 'refused'); END");
+	TreeSqliteFixture::resetCounters();
+
+	api_tree_delete_node_content(1, 6);
+
+	expect(TreeSqliteFixture::$pdo->query('SELECT COUNT(*) FROM graph_tree_items')->fetchColumn())->toBe($before)
+		->and(config_writes())->toBe(0);
+});
