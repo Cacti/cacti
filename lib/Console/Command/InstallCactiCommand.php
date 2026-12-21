@@ -253,7 +253,7 @@ final class InstallCactiCommand implements Command {
 	/**
 	 * Print the errors the installer recorded and return whether there were any.
 	 *
-	 * @param array<string, array<int|string, string>> $sections
+	 * @param array<string, array<int|string, bool|float|int|string|null>> $sections
 	 */
 	private function reportErrors(array $sections, CommandConsole $out): bool {
 		$sections = array_filter($sections);
@@ -261,8 +261,9 @@ final class InstallCactiCommand implements Command {
 
 		foreach ($sections as $section => $errors) {
 			foreach ($errors as $key => $message) {
-				// some errors are recorded without a section
-				$out->fail($section === '' ? $message : sprintf('%s %s: %s', $section, $key, $message));
+				// some errors are recorded without a section, and some as a plain list
+				$label = is_int($key) ? $section : $section . ' ' . $key;
+				$out->fail($section === '' ? (string) $message : $label . ': ' . $message);
 				$count++;
 			}
 		}
