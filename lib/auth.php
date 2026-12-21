@@ -3633,7 +3633,7 @@ function get_allowed_branches(string $sql_where = '', string $sql_order = 'name'
 				ON gti.graph_tree_id = gt.id
 				LEFT JOIN host AS h
 				ON h.id = gti.host_id
-				WHERE $sql_where", $sql_params);
+				WHERE ($sql_where)", $sql_params);
 
 			$tree_ids = array_values(array_intersect($tree_ids, is_array($rows) ? array_column($rows, 'id') : []));
 		}

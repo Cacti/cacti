@@ -25,7 +25,7 @@ require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 
 define(__NAMESPACE__ . '\SESS_USER_ID', 'sess_user_id');
 
-foreach (['is_tree_branch_empty', 'get_tree_visible_branches', 'get_allowed_branches'] as $function) {
+foreach (['is_tree_branch_empty', 'get_tree_visible_branches', 'tree_visible_branches_cache', 'reset_tree_visible_branches', 'get_allowed_branches'] as $function) {
 	cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/auth.php', $function, __NAMESPACE__);
 }
 
@@ -131,6 +131,7 @@ function get_total_row_data() : int {
 function db_fetch_assoc_prepared(string $sql, array $params) : array|false {
 	if (strpos($sql, 'SELECT DISTINCT gt.id') !== false) {
 		$GLOBALS['branch_tree_lookups'][] = [substr_count($sql, '?'), $params];
+		$GLOBALS['branch_tree_sql'][]     = (string) preg_replace('/\s+/', ' ', $sql);
 
 		return [['id' => '1']];
 	}
@@ -187,11 +188,15 @@ function allowed_branches_list(int $user_id) : array {
 beforeEach(function () : void {
 	$_SESSION = ['sess_user_id' => 5];
 
+	// each test changes the permissions behind the per-request visibility cache
+	reset_tree_visible_branches();
+
 	$GLOBALS['branch_perms']        = ['devices' => false, 'graphs' => false];
 	$GLOBALS['branch_rows']         = [];
 	$GLOBALS['branch_checks']       = 0;
 	$GLOBALS['branch_list_failed']  = false;
 	$GLOBALS['branch_tree_lookups'] = [];
+	$GLOBALS['branch_tree_sql']     = [];
 });
 
 test('a failed branch query offers no selections', function () : void {
@@ -248,4 +253,12 @@ test('the tree lookup receives the values bound to the condition', function () :
 	get_allowed_branches('gt.id = ?', 'name', '', $total, 6, [1]);
 
 	expect($GLOBALS['branch_tree_lookups'])->toBe([[1, [1]]]);
+});
+
+test('a condition with alternatives limits the tree lookup as a whole', function () : void {
+	$total = 0;
+
+	get_allowed_branches('gt.id = ? OR gt.id = ?', 'name', '', $total, 6, [1, 2]);
+
+	expect($GLOBALS['branch_tree_sql'][0])->toEndWith('WHERE (gt.id = ? OR gt.id = ?)');
 });
