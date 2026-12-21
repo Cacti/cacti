@@ -507,6 +507,18 @@ describe('checking a path before it is used', function () {
 		$handle = FileBackend::openRegular($file, 'shown');
 		flock($handle, LOCK_EX | LOCK_NB);
 
+		// Linux lists what a program inherited. The mutation run needs this check: its
+		// file wrapper turns every flock() into a shared lock, so the one below always works there.
+		if (is_dir('/proc/self/fd')) {
+			$lister = proc_open(['ls', '-l', '/proc/self/fd'], [1 => ['pipe', 'w']], $output);
+			$opened = stream_get_contents($output[1]);
+			fclose($output[1]);
+
+			expect(proc_close($lister))->toBe(0)
+				->and($opened)->toContain('/proc/')
+				->and($opened)->not->toContain($file);
+		}
+
 		$child = proc_open(['sleep', '5'], [], $pipes);
 
 		try {
