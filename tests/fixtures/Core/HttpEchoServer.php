@@ -30,6 +30,20 @@ if ($_SERVER['REQUEST_URI'] === '/redirect') {
 	return;
 }
 
+// Streams the number of bytes asked for, without announcing a length.
+if (str_starts_with($_SERVER['REQUEST_URI'], '/large?bytes=')) {
+	$left = (int) substr($_SERVER['REQUEST_URI'], 13);
+
+	while ($left > 0) {
+		$chunk = min($left, 65536);
+		print str_repeat('x', $chunk);
+		flush();
+		$left -= $chunk;
+	}
+
+	return;
+}
+
 header('Content-Type: application/json');
 print json_encode([
 	'host'       => $_SERVER['HTTP_HOST'] ?? '',

@@ -159,3 +159,33 @@ test('the proxy from the settings is used even when the environment exempts the 
 		->and($seen['host'])->toBe('pinned.invalid')
 		->and($seen['proxy_auth'])->toBe('Basic ' . base64_encode('cacti:p@ss'));
 });
+
+test('an absolute name with a trailing dot reaches the checked address', function () : void {
+	$port   = $GLOBALS['cacti_http_echo']['port'];
+	$client = ClientFactory::create(null, static fn (string $host) : array => ['127.0.0.1']);
+
+	expect($client->request('GET', 'http://pinned.invalid.:' . $port . '/hello')->getStatusCode())->toBe(200);
+});
+
+test('a body larger than the default limit is cut off and one within it is returned', function () : void {
+	$url = 'http://pinned.invalid:' . $GLOBALS['cacti_http_echo']['port'] . '/large?bytes=';
+
+	ClientFactory::setShared(ClientFactory::create(null, static fn (string $host) : array => ['127.0.0.1']));
+
+	try {
+		$over   = cacti_http('GET', $url . (ClientFactory::MAX_BYTES + 1));
+		$within = cacti_http('GET', $url . 70000);
+	} finally {
+		ClientFactory::setShared(null);
+	}
+
+	expect($over)->toBe(['success' => false, 'status' => 0, 'body' => '', 'error' => 'Response exceeds ' . ClientFactory::MAX_BYTES . ' bytes'])
+		->and(strlen($within['body']))->toBe(70000);
+});
+
+test('a max_bytes option replaces the default limit', function () : void {
+	$url = 'http://127.0.0.1:' . $GLOBALS['cacti_http_echo']['port'] . '/large?bytes=200';
+
+	expect(cacti_http('GET', $url, ['max_bytes' => 100, 'blocked_subnets' => []])['error'])->toBe('Response exceeds 100 bytes')
+		->and(cacti_http('GET', $url, ['max_bytes' => 200, 'blocked_subnets' => []])['body'])->toBe(str_repeat('x', 200));
+});

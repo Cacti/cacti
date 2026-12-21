@@ -52,13 +52,13 @@ require_once __DIR__ . '/CactiDate.php';
  * @param string $url     The absolute http(s) URL to fetch.
  * @param array  $options Optional: 'body' (string), 'headers' (array of 'Name: value'
  *                        strings), 'timeout' (seconds for the whole request including
- *                        redirects, fractions allowed, default 10; the guarded client
- *                        does not count the time its name lookups take), 'allowed_hosts'
+ *                        redirects, fractions allowed, default 10), 'allowed_hosts'
  *                        (array restricting the request to those hostnames only),
  *                        'private_network_origins' (origins explicitly allowed to use
  *                        private or loopback addresses, rechecked at each hop),
  *                        'max_redirects' (int, default 0), 'max_bytes' (int, abandon
- *                        bodies larger than this), 'deadline' (microtime(true) value the
+ *                        bodies larger than this; a request without any of the
+ *                        poller options stops at 16 MiB), 'deadline' (microtime(true) value the
  *                        request may not run past, whatever its timeout) and
  *                        'blocked_subnets' (list of CIDR ranges refused instead of all
  *                        non-public space). See
@@ -106,9 +106,14 @@ function cacti_http(string $method, string $url, array $options = []) : array {
 		}
 	}
 
+	// Without a max_bytes option a response is still held to a default size.
+	$sink = new Cacti\Http\BoundedSink(Cacti\Http\ClientFactory::MAX_BYTES);
+
 	$request = [
 		GuzzleHttp\RequestOptions::TIMEOUT          => (int) ($options['timeout'] ?? Cacti\Http\ClientFactory::TIMEOUT),
 		Cacti\Http\ClientFactory::PRIVATE_ORIGINS   => $options['private_network_origins'] ?? [],
+		GuzzleHttp\RequestOptions::SINK             => $sink,
+		GuzzleHttp\RequestOptions::ON_HEADERS       => $sink->checkDeclaredLength(...),
 	];
 
 	if (isset($options['body'])) {
@@ -131,6 +136,10 @@ function cacti_http(string $method, string $url, array $options = []) : array {
 		// can hold a credential.
 		return ['success' => false, 'status' => 0, 'body' => '', 'error' => 'Invalid request'];
 	} catch (GuzzleHttp\Exception\GuzzleException $e) {
+		if ($sink->exceeded()) {
+			return ['success' => false, 'status' => 0, 'body' => '', 'error' => 'Response exceeds ' . Cacti\Http\ClientFactory::MAX_BYTES . ' bytes'];
+		}
+
 		// Report cURL's own error text. The exception message adds the full
 		// request URL, query string included.
 		$context = method_exists($e, 'getHandlerContext') ? $e->getHandlerContext() : [];

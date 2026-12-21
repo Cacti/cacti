@@ -43,6 +43,12 @@ final class ClientFactory {
 	public const CONNECT_TIMEOUT = 5;
 
 	/**
+	 * The largest response body cacti_http() accepts when the caller sets no
+	 * max_bytes, in bytes as sent.
+	 */
+	public const MAX_BYTES = 16 * 1024 * 1024;
+
+	/**
 	 * Request option: a list of AddressGuard::origin() values whose host may
 	 * resolve to a private or loopback address. An administrator must have opted
 	 * in for each one.

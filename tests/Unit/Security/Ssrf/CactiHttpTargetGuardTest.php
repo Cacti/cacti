@@ -124,7 +124,9 @@ test('a host that is not a plain name or address literal is refused', function (
 	'whole hex address'   => ['0x7f000001'],
 	'hex final label'     => ['127.0.0.0x1'],
 	'short address'       => ['127.1'],
-	'trailing dot'        => ['example.org.'],
+	'two trailing dots'   => ['example.org..'],
+	'only a dot'          => ['.'],
+	'address and a dot'   => ['8.8.8.8.'],
 	'leading hyphen'      => ['-example.org'],
 	'empty label'         => ['example..org'],
 	'zone id'             => ['[fe80::1%25eth0]'],
@@ -135,7 +137,7 @@ test('a host that is not a plain name or address literal is refused', function (
 
 test('a plain name or address literal is a canonical host', function (string $host) : void {
 	expect(Cacti\Http\AddressGuard::isCanonicalHost($host))->toBeTrue();
-})->with(['example.org', 'idp-1.example.org', 'xn--bcher-kva.example', 'localhost', 'a_b.example.org', '8.8.8.8', '[2001:4860:4860::8888]', '2001:4860:4860::8888']);
+})->with(['example.org', 'example.org.', 'idp-1.example.org', 'xn--bcher-kva.example', 'localhost', 'a_b.example.org', '8.8.8.8', '[2001:4860:4860::8888]', '2001:4860:4860::8888']);
 
 test('a request whose host is not canonical never reaches the transport', function () : void {
 	$mock = new GuzzleHttp\Handler\MockHandler([new GuzzleHttp\Psr7\Response(200)]);

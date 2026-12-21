@@ -16,7 +16,14 @@ declare(strict_types = 1);
 
 namespace Cacti\Http;
 
+use React\Dns\Config\Config;
 use React\Dns\Config\HostsFile;
+use React\Dns\Model\Message;
+use React\Dns\RecordNotFoundException;
+use React\Dns\Resolver\Factory;
+use React\Dns\Resolver\ResolverInterface;
+use React\EventLoop\LoopInterface;
+use React\EventLoop\StreamSelectLoop;
 
 /**
  * Decides which addresses an outbound request may connect to.
@@ -37,15 +44,17 @@ final class AddressGuard {
 	 *                                                                                 the hosts file, DNS and the system
 	 *                                                                                 resolver, see lookup().
 	 *
-	 * @param bool $allowPrivate Also accept private and loopback addresses, see
-	 *                           isPrivateNetworkAddress().
+	 * @param bool       $allowPrivate Also accept private and loopback addresses, see
+	 *                                 isPrivateNetworkAddress().
+	 * @param float|null $timeout      Seconds the default lookup may take, see
+	 *                                 lookupWithin(), or null for no limit.
 	 *
 	 * @return list<string> The addresses, or [] when there are none or any of
 	 *                      them is loopback, private, link-local or reserved.
 	 */
-	public static function safeAddresses(string $host, ?callable $lookup = null, bool $allowPrivate = false) : array {
+	public static function safeAddresses(string $host, ?callable $lookup = null, bool $allowPrivate = false, ?float $timeout = null) : array {
 		$bareHost = trim($host, '[]');
-		$lookup ??= self::lookup(...);
+		$lookup ??= $timeout === null ? self::lookup(...) : static fn (string $name) : array => self::lookupWithin($name, $timeout);
 
 		if (filter_var($bareHost, FILTER_VALIDATE_IP)) {
 			$ips = [$bareHost];
@@ -84,20 +93,145 @@ final class AddressGuard {
 	 * @return list<array<string, mixed>>
 	 */
 	private static function lookup(string $host, int $type) : array {
-		try {
-			$local = HostsFile::loadFromPathBlocking()->getIpsForHost($host);
-		} catch (\RuntimeException) {
-			$local = [];
-		}
+		$local = self::hostsFileIps($host);
 
 		if ($local !== []) {
-			return array_map(static fn (string $ip) : array => ['ip' => $ip], array_values($local));
+			return self::records($local);
 		}
 
 		$records = @dns_get_record($host, $type) ?: [];
 		$system  = array_diff(@gethostbynamel($host) ?: [], array_column($records, 'ip'));
 
 		return array_merge($records, array_map(static fn (string $ip) : array => ['ip' => $ip], array_values($system)));
+	}
+
+	/**
+	 * Look a name up through DNS, giving up after a number of seconds.
+	 *
+	 * The hosts file is read first, as in lookup(). DNS then follows the
+	 * resolver's search domains, as cacti_http_multi() does. Without a usable
+	 * resolver configuration only the system resolver is left, and that one
+	 * cannot be cut short.
+	 *
+	 * @param string                 $host     A hostname without brackets. A trailing dot
+	 *                                         marks it as absolute.
+	 * @param float                  $timeout  Seconds the whole lookup may take.
+	 * @param ResolverInterface|null $resolver The DNS resolver. Defaults to the system configuration.
+	 * @param LoopInterface|null     $loop     The loop $resolver runs on.
+	 *
+	 * @return list<array<string, mixed>> The records, or [] when the name is unknown,
+	 *                                    the lookup failed or time ran out.
+	 */
+	public static function lookupWithin(string $host, float $timeout, ?ResolverInterface $resolver = null, ?LoopInterface $loop = null) : array {
+		$absolute = str_ends_with($host, '.');
+		$name     = $absolute ? substr($host, 0, -1) : $host;
+		$local    = self::hostsFileIps($name);
+
+		if ($local !== []) {
+			return self::records($local);
+		}
+
+		$deadline = microtime(true) + $timeout;
+		$loop ??= new StreamSelectLoop();
+
+		if ($resolver === null) {
+			try {
+				$resolver = (new Factory())->create(Config::loadSystemConfigBlocking(), $loop);
+			} catch (\Throwable) {
+				return self::lookup($host, DNS_A + DNS_AAAA);
+			}
+		}
+
+		$candidates = $absolute || !function_exists('cacti_http_dns_candidates') ? [$name] : \cacti_http_dns_candidates($name, \cacti_http_dns_search_config());
+
+		foreach ($candidates as $candidate) {
+			$ips = self::resolveBoth($resolver, $loop, $candidate, $deadline - microtime(true));
+
+			// A failed or timed out query refuses the name rather than moving on
+			// to a search domain the administrator did not mean.
+			if ($ips === null) {
+				return [];
+			}
+
+			if ($ips !== []) {
+				return self::records($ips);
+			}
+		}
+
+		return [];
+	}
+
+	/**
+	 * Ask for the A and AAAA records of a name at the same time.
+	 *
+	 * @return list<string>|null The addresses, [] when the name has none, or null
+	 *                           when a query failed or did not finish in time.
+	 */
+	private static function resolveBoth(ResolverInterface $resolver, LoopInterface $loop, string $name, float $timeout) : ?array {
+		if ($timeout <= 0) {
+			return null;
+		}
+
+		$ips     = [];
+		$pending = 2;
+		$failed  = false;
+		$queries = [];
+
+		foreach ([Message::TYPE_A, Message::TYPE_AAAA] as $type) {
+			$queries[] = $query = $resolver->resolveAll($name, $type);
+
+			$query->then(static function (array $found) use (&$ips, &$pending, $loop) : void {
+				$ips = array_merge($ips, $found);
+
+				if (--$pending === 0) {
+					$loop->stop();
+				}
+			}, static function (\Throwable $error) use (&$failed, &$pending, $loop) : void {
+				$failed = $failed || !($error instanceof RecordNotFoundException);
+
+				if (--$pending === 0) {
+					$loop->stop();
+				}
+			});
+		}
+
+		if ($pending > 0) {
+			$timer = $loop->addTimer($timeout, static fn () => $loop->stop());
+			$loop->run();
+			$loop->cancelTimer($timer);
+		}
+
+		if ($pending > 0) {
+			foreach ($queries as $query) {
+				$query->cancel();
+			}
+
+			return null;
+		}
+
+		return $failed ? null : array_values(array_unique($ips));
+	}
+
+	/**
+	 * The addresses the hosts file gives a name, without a trailing dot.
+	 *
+	 * @return list<string>
+	 */
+	private static function hostsFileIps(string $host) : array {
+		try {
+			return array_values(HostsFile::loadFromPathBlocking()->getIpsForHost(rtrim($host, '.')));
+		} catch (\RuntimeException) {
+			return [];
+		}
+	}
+
+	/**
+	 * @param list<string> $ips
+	 *
+	 * @return list<array<string, string>>
+	 */
+	private static function records(array $ips) : array {
+		return array_map(static fn (string $ip) : array => ['ip' => $ip], $ips);
 	}
 
 	/**
@@ -142,13 +276,16 @@ final class AddressGuard {
 			return true;
 		}
 
-		if (strlen($host) > 253 || preg_match('/^[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?(\.[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?)*$/iD', $host) !== 1) {
+		// One trailing dot marks an absolute name.
+		$name = str_ends_with($host, '.') ? substr($host, 0, -1) : $host;
+
+		if (strlen($name) > 253 || preg_match('/^[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?(\.[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?)*$/iD', $name) !== 1) {
 			return false;
 		}
 
 		// A final label that is a number in any base is an address to cURL,
 		// not a name.
-		$last = substr($host, (int) strrpos('.' . $host, '.'));
+		$last = substr($name, (int) strrpos('.' . $name, '.'));
 
 		return preg_match('/^(0x[0-9a-f]*|[0-9]+)$/iD', $last) !== 1;
 	}
@@ -293,13 +430,22 @@ final class AddressGuard {
 	 * @param int          $port The port the request connects to.
 	 * @param list<string> $ips  The addresses to pin, from safeAddresses().
 	 *
-	 * @return list<string> One entry of the form host:port:address[,address], or [].
+	 * @return list<string> One entry of the form host:port:address[,address], a
+	 *                      second without the dot for an absolute name, or [].
 	 */
 	public static function pins(string $host, int $port, array $ips) : array {
 		if ($ips === []) {
 			return [];
 		}
 
-		return [self::bracketIpv6($host) . ':' . $port . ':' . implode(',', array_map(self::bracketIpv6(...), $ips))];
+		$addresses = implode(',', array_map(self::bracketIpv6(...), $ips));
+		$pins      = [self::bracketIpv6($host) . ':' . $port . ':' . $addresses];
+
+		// An absolute name is pinned in both spellings, whichever one cURL looks up.
+		if (str_ends_with($host, '.')) {
+			$pins[] = substr($host, 0, -1) . ':' . $port . ':' . $addresses;
+		}
+
+		return $pins;
 	}
 }

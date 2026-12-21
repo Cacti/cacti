@@ -16,6 +16,7 @@ declare(strict_types = 1);
 
 namespace Cacti\Http;
 
+use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Promise\Create;
 use GuzzleHttp\Promise\PromiseInterface;
 use Psr\Http\Message\RequestInterface;
@@ -27,21 +28,22 @@ use Psr\Http\Message\RequestInterface;
  * a redirected request is checked and pinned as well as the first.
  */
 final class SafeAddressMiddleware {
-	/** @var \Closure(string, bool): list<string> */
+	/** @var \Closure(string, bool, ?float): list<string> */
 	private \Closure $resolver;
 
 	/** @var \Closure(): string */
 	private \Closure $proxy;
 
 	/**
-	 * @param (callable(string, bool): list<string>)|null $resolver Returns the safe
-	 *                                                              addresses of a host, or [] to refuse it. The second argument tells
-	 *                                                              whether private addresses are allowed. Defaults to AddressGuard.
-	 * @param (callable(): string)|null                   $proxy    Returns the proxy URL, or '' for none. Defaults to the Cacti settings.
+	 * @param (callable(string, bool, ?float): list<string>)|null $resolver Returns the safe
+	 *                                                                      addresses of a host, or [] to refuse it. The second argument tells
+	 *                                                                      whether private addresses are allowed, the third how many seconds
+	 *                                                                      the lookup may take (null for no limit). Defaults to AddressGuard.
+	 * @param (callable(): string)|null                           $proxy    Returns the proxy URL, or '' for none. Defaults to the Cacti settings.
 	 */
 	public function __construct(?callable $resolver = null, ?callable $proxy = null) {
 		$this->proxy    = $proxy !== null ? $proxy(...) : ProxySetting::fromSettings(...);
-		$this->resolver = $resolver !== null ? $resolver(...) : static fn (string $host, bool $allowPrivate) : array => AddressGuard::safeAddresses($host, null, $allowPrivate);
+		$this->resolver = $resolver !== null ? $resolver(...) : static fn (string $host, bool $allowPrivate, ?float $timeout = null) : array => AddressGuard::safeAddresses($host, null, $allowPrivate, $timeout);
 	}
 
 	/**
@@ -67,7 +69,25 @@ final class SafeAddressMiddleware {
 			// is compared again, so a redirect elsewhere loses the permission.
 			$origins      = (array) ($options[ClientFactory::PRIVATE_ORIGINS] ?? []);
 			$allowPrivate = in_array(AddressGuard::origin((string) $uri), $origins, true);
-			$ips          = ($this->resolver)($host, $allowPrivate);
+			$timeout      = (float) ($options['timeout'] ?? 0);
+			$started      = microtime(true);
+			$ips          = ($this->resolver)($host, $allowPrivate, $timeout > 0 ? $timeout : null);
+
+			// The timeout covers the name lookup too, so the transfer gets what is
+			// left of it.
+			if ($timeout > 0) {
+				$remaining = $timeout - (microtime(true) - $started);
+
+				if ($remaining <= 0) {
+					return Create::rejectionFor(new ConnectException('Timed out', $request, null, ['error' => 'Timed out']));
+				}
+
+				$options['timeout'] = $remaining;
+
+				if ((float) ($options['connect_timeout'] ?? 0) > $remaining) {
+					$options['connect_timeout'] = $remaining;
+				}
+			}
 
 			if ($ips === []) {
 				return Create::rejectionFor(new UnsafeTargetException('Target host resolves to a disallowed address'));

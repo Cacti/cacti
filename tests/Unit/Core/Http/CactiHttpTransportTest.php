@@ -94,6 +94,7 @@ test('the connection is pinned to the validated address', function (string $url,
 	'explicit port'      => ['https://idp.example.org:8443/', ['93.184.216.34'], ['idp.example.org:8443:93.184.216.34']],
 	'several addresses'  => ['https://idp.example.org/', ['93.184.216.34', '2606:2800:220:1::1'], ['idp.example.org:443:93.184.216.34,[2606:2800:220:1::1]']],
 	'ipv6 literal host'  => ['https://[2001:4860:4860::8888]/', ['2001:4860:4860::8888'], ['[2001:4860:4860::8888]:443:[2001:4860:4860::8888]']],
+	'absolute name'      => ['https://idp.example.org./', ['93.184.216.34'], ['idp.example.org.:443:93.184.216.34', 'idp.example.org:443:93.184.216.34']],
 ]);
 
 test('a host that resolves to an unsafe address is refused before the transport', function () : void {
@@ -122,7 +123,7 @@ test('requests verify TLS, refuse redirects and have finite timeouts', function 
 
 	expect($options['verify'])->toBeTrue()
 		->and($options['allow_redirects'])->toBeFalse()
-		->and($options['timeout'])->toBe(10)
+		->and($options['timeout'])->toBeGreaterThan(9.5)->toBeLessThanOrEqual(10)
 		->and($options['connect_timeout'])->toBe(5)
 		->and($options['protocols'])->toBe(['http', 'https'])
 		->and($options['http_errors'])->toBeFalse()
@@ -130,7 +131,7 @@ test('requests verify TLS, refuse redirects and have finite timeouts', function 
 
 	cacti_http('GET', 'https://8.8.8.8/', ['timeout' => '3']);
 
-	expect($mock->getLastOptions()['timeout'])->toBe(3);
+	expect($mock->getLastOptions()['timeout'])->toBeGreaterThan(2.5)->toBeLessThanOrEqual(3);
 });
 
 test('the method, headers and body reach the request', function () : void {
@@ -451,3 +452,77 @@ test('non-address input is neither a public nor a private network address', func
 	expect(AddressGuard::isPublicAddress($text))->toBeFalse()
 		->and(AddressGuard::isPrivateNetworkAddress($text))->toBeFalse();
 })->with(['', 'example.org', '1.2.3', '8.8.8.8/32', '::ffff:', ' 8.8.8.8']);
+
+test('a response that declares a body over the size limit is refused before it is read', function () : void {
+	cacti_http_test_mock([new Response(200, ['Content-Length' => (string) (ClientFactory::MAX_BYTES + 1)], 'short')]);
+
+	expect(cacti_http('GET', 'https://8.8.8.8/'))
+		->toBe(['success' => false, 'status' => 0, 'body' => '', 'error' => 'Response exceeds ' . ClientFactory::MAX_BYTES . ' bytes']);
+});
+
+test('a response that declares a body within the size limit is returned', function (string $length) : void {
+	cacti_http_test_mock([new Response(200, ['Content-Length' => $length], 'payload')]);
+
+	expect(cacti_http('GET', 'https://8.8.8.8/')['body'])->toBe('payload');
+})->with(['7', (string) ClientFactory::MAX_BYTES, 'not a number']);
+
+test('the sink stores nothing past its limit and remembers that it went over', function () : void {
+	$sink = new Cacti\Http\BoundedSink(8);
+
+	expect($sink->write('12345'))->toBe(5)
+		->and($sink->exceeded())->toBeFalse()
+		->and($sink->write('6789'))->toBe(0)
+		->and($sink->exceeded())->toBeTrue()
+		->and($sink->write('6'))->toBe(0)
+		->and((string) $sink)->toBe('12345');
+});
+
+test('a declared length too long for an integer is over the limit', function () : void {
+	$sink = new Cacti\Http\BoundedSink(8);
+
+	expect(fn () => $sink->checkDeclaredLength(new Response(200, ['Content-Length' => '99999999999999999999999'])))->toThrow(LengthException::class)
+		->and($sink->exceeded())->toBeTrue();
+});
+
+test('the name lookup is given the request timeout and the transfer only what is left of it', function () : void {
+	$given = null;
+	$mock  = cacti_http_test_mock([new Response(200)], static function (string $host, bool $allowPrivate, ?float $timeout) use (&$given) : array {
+		$given = $timeout;
+		usleep(200000);
+
+		return ['93.184.216.34'];
+	});
+
+	cacti_http('GET', 'https://idp.example.org/', ['timeout' => 2]);
+	$options = $mock->getLastOptions();
+
+	expect($given)->toBe(2.0)
+		->and($options['timeout'])->toBeLessThan(1.85)->toBeGreaterThan(0)
+		->and($options['connect_timeout'])->toBe($options['timeout']);
+});
+
+test('a connect timeout longer than the time left is shortened to it', function () : void {
+	$mock   = new MockHandler([new Response(200)]);
+	$client = ClientFactory::create($mock, static function () : array {
+		usleep(100000);
+
+		return ['93.184.216.34'];
+	});
+
+	$client->request('GET', 'https://idp.example.org/', ['timeout' => 0.5, 'connect_timeout' => 5]);
+
+	expect($mock->getLastOptions()['connect_timeout'])->toBe($mock->getLastOptions()['timeout'])
+		->and($mock->getLastOptions()['timeout'])->toBeLessThan(0.45);
+});
+
+test('a name lookup that uses up the timeout fails the request without a transfer', function () : void {
+	$mock = cacti_http_test_mock([new Response(200)], static function () : array {
+		usleep(1050000);
+
+		return ['93.184.216.34'];
+	});
+
+	expect(cacti_http('GET', 'https://idp.example.org/', ['timeout' => 1]))
+		->toBe(['success' => false, 'status' => 0, 'body' => '', 'error' => 'Timed out'])
+		->and($mock->count())->toBe(1);
+});
