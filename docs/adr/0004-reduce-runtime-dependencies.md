@@ -75,6 +75,8 @@ of the core functions plugins call, and add no package to replace a removed one.
    - `http-foundation`: a `cacti_ip_in_cidr()` helper for IPv4 and IPv6.
    - `lock`: the 1.2.x process-table implementation of
      `register_process_start()`, or `flock()` where no database is available.
+     Done: Cacti's own `Cacti\Lock` component (#9283) replaced every use, and
+     that pull request also removed `symfony/lock` from `composer.json`.
    - `filesystem`: temporary file plus `rename()` for atomic writes, and the
      existing containment helpers.
    - `notifier`: a native `cacti_notifier` with email (through `mailer()`) and

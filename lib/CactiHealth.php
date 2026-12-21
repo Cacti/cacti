@@ -19,8 +19,9 @@
 
 use Cacti\Cache\SharedCache;
 use Cacti\Clock\Clock;
-use Symfony\Component\Lock\LockFactory;
-use Symfony\Component\Lock\Store\FlockStore;
+use Cacti\Lock\Backend\FileBackend;
+use Cacti\Lock\Locker;
+use Cacti\Lock\TakeOutcome;
 
 require_once __DIR__ . '/cache.php';
 
@@ -213,9 +214,9 @@ final class CactiHealth {
 
 		require_once __DIR__ . '/CactiHealthRunner.php';
 
-		$lock = (new LockFactory(new FlockStore(CACTI_PATH_CACHE)))->createLock('health_' . POLLER_ID);
+		$lock = (new Locker(new FileBackend(CACTI_PATH_CACHE . '/locks')))->lock('health_' . POLLER_ID, null);
 
-		if (!$lock->acquire()) {
+		if ($lock->take() !== TakeOutcome::Taken) {
 			return false;
 		}
 

@@ -125,3 +125,26 @@ test('the process lock no longer depends on an external lock library', function 
 
 	expect($source)->not->toContain('Symfony');
 });
+
+test('nothing in Cacti or its tests uses the Symfony lock component', function () {
+	$root  = dirname(__DIR__, 3);
+	$found = [];
+	// Third-party code and the separately installed plugin harness are not Cacti's.
+	$skip  = ['.git', 'cache', 'include/vendor', 'node_modules', 'plugins', 'tests/tools/plugin-harness', 'vendor'];
+	$tree  = new RecursiveCallbackFilterIterator(
+		new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS),
+		static fn (SplFileInfo $file) : bool => !in_array(substr($file->getPathname(), strlen($root) + 1), $skip, true),
+	);
+
+	foreach (new RecursiveIteratorIterator($tree) as $file) {
+		if ($file->getExtension() === 'php' && str_contains((string) file_get_contents($file->getPathname()), 'Symfony\\' . 'Component\\Lock')) {
+			$found[] = substr($file->getPathname(), strlen($root) + 1);
+		}
+	}
+
+	$composer = json_decode((string) file_get_contents($root . '/composer.json'), true);
+
+	expect($found)->toBe([])
+		->and($composer['require'])->not->toHaveKey('symfony/lock')
+		->and($composer['require-dev'] ?? [])->not->toHaveKey('symfony/lock');
+});

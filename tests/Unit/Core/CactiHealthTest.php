@@ -97,6 +97,22 @@ test('a user session cannot run a collector check or refresh the snapshot', func
 		->and(fn () => $this->health->refresh())->toThrow(RuntimeException::class, 'FORBIDDEN');
 });
 
+test('a refresh gives way to one that already holds the collector lock', function (): void {
+	$other = (new Cacti\Lock\Locker(new Cacti\Lock\Backend\FileBackend(CACTI_PATH_CACHE . '/locks')))->lock('health_' . POLLER_ID, null);
+
+	expect($other->take())->toBe(Cacti\Lock\TakeOutcome::Taken);
+
+	try {
+		expect($this->health->refresh())->toBeFalse();
+	} finally {
+		$other->release();
+	}
+});
+
+test('the health checks take Cacti\'s own lock, not an external library', function (): void {
+	expect(file_get_contents(CACTI_PATH_LIBRARY . '/CactiHealth.php'))->not->toContain('Symfony');
+});
+
 test('unsupported and malformed transport health never imply a healthy queue', function (): void {
 	require_once CACTI_PATH_LIBRARY . '/api_queue.php';
 
