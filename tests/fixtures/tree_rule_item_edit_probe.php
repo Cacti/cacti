@@ -60,7 +60,9 @@ function __(string $text, mixed ...$args): string {
 	return $text;
 }
 
-function global_item_edit(mixed ...$args): void {
+// the editor stops unless the rule and item exist; the item form is drawn
+function global_item_edit(mixed ...$args): bool {
+	return true;
 }
 
 function form_hidden_box(mixed ...$args): void {
