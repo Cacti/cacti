@@ -152,7 +152,7 @@ test('legacy collector bootstrap identity fails closed without valid assignment'
 	global $config;
 
 	if (defined('POLLER_ID')) {
-		$this->markTestSkipped('The native constant is immutable; legacy fallback runs in the LTS native probe.');
+		$this->markTestSkipped('POLLER_ID is already defined and cannot be changed in this process.');
 	}
 	$original = $config ?? null;
 

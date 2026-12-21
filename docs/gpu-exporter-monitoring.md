@@ -8,8 +8,8 @@ the monitored host.
 
 The field contract is fixture-tested against NVIDIA's published field
 identifiers and exporter format. The synthetic fixture includes A100 and H100
-model labels within the requested 2016–2026 hardware window. No physical GPU, firmware, exporter daemon, SNMPv3 session, or
-production cluster was tested. A model label does not establish that all
+model labels within the requested 2016–2026 hardware window. No physical GPU, firmware, DCGM Exporter
+daemon, or production cluster was tested. A model label does not establish that all
 metrics are available on that GPU.
 
 ## Configure the assigned collector
@@ -21,8 +21,7 @@ query; the exporter profile must not attach generic SNMP interface graphs.
 
 Run the command on the Cacti data collector assigned to the device. Endpoint
 settings are local to that collector. Cacti 1.3 exposes its collector ID through
-`POLLER_ID`; Cacti 1.2 supplies `$config['poller_id']`. The collector uses the
-branch's existing identity and refuses an absent or invalid assignment. Repeat configuration when moving a device
+`POLLER_ID`. The collector refuses an absent or invalid assignment. Repeat configuration when moving a device
 to another collector; exporter credentials are not copied from SNMP settings.
 
 ```sh
@@ -124,25 +123,8 @@ compressed bodies, and short declared-length bodies. Parsing accepts at most
 or malformed supported samples fail closed. OS DNS resolution remains subject
 to the host resolver's own timeout behavior.
 
-Run the isolated checks with a mise-selected absolute PHP binary:
-
-```sh
-mise exec python@3.12 -- python tests/tools/run_gpu_exporter.py \
-  --php="$(mise which php)"
-```
-
-Select the branch's PHP version through mise first. The runner creates only
-local disposable HTTP/TLS endpoints and a temporary self-signed certificate;
-it does not contact hardware or modify Cacti databases or RRD files.
-
-A synthetic positive parser benchmark on PHP 8.5.12 admitted 256 GPU identities
-and all 5,376 field samples from a 727,802-byte response in 0.013516 seconds,
-with 10,485,760 peak allocated bytes. The collector source SHA-256 was
-`4ef9a7fd79f469eb8a49cf475077b7df6ff0cbd5516a06eca6496d81d5736589`.
-This measures in-process parsing, without network, exporter, device, or RRD cost.
-A separate 4,060,000-byte duplicate-sample workload took 0.0945 seconds and
-75,366,400 peak allocated bytes; it correctly produced an unknown duplicate
-field and is a negative case, not a throughput result.
+The unit tests in `tests/Unit/DataCollection/Scripts` cover the parser, the limits
+above, and the HTTP transport against a local server. They do not contact hardware.
 
 ## Deferred providers and measurements
 

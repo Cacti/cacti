@@ -1,6 +1,6 @@
 # AMD Instinct local collection
 
-The built-in `AMD SMI - Local GPU` query reads an optional AMD-SMI executable on
+The `resource/script_server/amd_smi.xml` query reads an optional AMD-SMI executable on
 the device's assigned Cacti collector. It does not use SNMP or SSH. A separate
 collector must run on each monitored GPU node. Its Cacti device hostname must
 exactly equal PHP's `gethostname()` on that node. Remote device records cannot
