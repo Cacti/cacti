@@ -367,7 +367,7 @@ it('refuses a username without a password before it opens a connection', functio
 	}
 });
 
-it('collects over a real TCP connection and closes the stream afterwards', function () {
+it('collects over a real TCP connection', function () {
 	$server = <<<'PHP'
 		$l = stream_socket_server('tcp://127.0.0.1:0');
 		fwrite(STDOUT, parse_url('tcp://' . stream_socket_get_name($l, false), PHP_URL_PORT) . "\n");
