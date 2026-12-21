@@ -544,4 +544,6 @@ it('shows the help when given no options, as the old scripts did', function (str
 	'remove_device.php'      => [RemoveDeviceCommand::class, 'device:remove'],
 	'add_graph_template.php' => [AddGraphTemplateCommand::class, 'graph-template:add'],
 	'add_data_query.php'     => [AddDataQueryCommand::class, 'data-query:add'],
+	'migrate_poller.php'     => [MigratePollerCommand::class, 'poller:migrate'],
+	'removespikes.php'       => [RemoveSpikesCommand::class, 'rrd:remove-spikes'],
 ]);

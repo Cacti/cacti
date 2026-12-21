@@ -367,4 +367,8 @@ foreach ([[false, ['status' => false]], [['input_string' => 'a'], ['input_string
 	check(verify_data_input('hash', 'a'), $expected, 'verify_data_input');
 }
 
+// a method that is gone is not verified, even against an empty command
+$GLOBALS['fetched_row'] = [];
+check(verify_data_input('hash', ''), ['status' => false], 'verify_data_input without a row');
+
 print json_encode(['passed' => $GLOBALS['passed']], JSON_THROW_ON_ERROR) . "\n";

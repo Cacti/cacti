@@ -29,7 +29,11 @@ use Cacti\Console\Command\PollerGraphsReapplyNamesCommand;
 require(__DIR__ . '/../include/cli_check.php');
 
 $args = array_values(array_map(
-	static fn (mixed $arg): string => $arg === '-H' ? '-h' : (string) $arg,
+	static fn (mixed $arg): string => match (true) {
+		$arg === '-H'                          => '-h',
+		str_starts_with((string) $arg, '-id=') => '--id=' . substr((string) $arg, 4),
+		default                                => (string) $arg,
+	},
 	array_slice($_SERVER['argv'], 1)
 ));
 

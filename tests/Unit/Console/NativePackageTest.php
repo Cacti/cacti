@@ -96,6 +96,16 @@ final class NativePackageTest extends TestCase {
 		}
 	}
 
+	public function testWhitelistAuditFailsForAnEntryThatIsNoLongerInstalled(): void {
+		define('Cacti\Console\Command\POLLER_ID', 1);
+		$file                                 = $this->root . '/inputs.json';
+		$GLOBALS['config']['input_whitelist'] = $file;
+		file_put_contents($file, '{"gone":"read traffic"}');
+		$audit = $this->command(1, 'security:input-whitelist', '--audit');
+		self::assertStringContainsString('ID: unknown, Name: unknown (gone), Status: Failed', $audit->output);
+		self::assertStringContainsString('1 audits failed', $audit->errors);
+	}
+
 	public function testWhitelistWriteFailuresDoNotPushChanges(): void {
 		define('Cacti\Console\Command\POLLER_ID', 1);
 		$cmd                                  = 'security:input-whitelist';

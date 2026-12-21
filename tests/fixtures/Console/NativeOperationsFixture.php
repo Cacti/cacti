@@ -13,6 +13,7 @@ final class MaintenanceFixture {
 	public static array $actions  = [];
 	public static bool $success   = true;
 	public static bool $flagged = false;
+	public static bool $unwritable = false;
 	public static bool $binlog    = true;
 	public static array $tables   = [];
 	public static array $config   = [];
@@ -216,7 +217,11 @@ function api_device_save(mixed ...$arguments): int {
 function is_error_message(): bool {
 	return MaintenanceFixture::$flagged || !MaintenanceFixture::$success;
 }
-function file_put_contents(string $path, string $data, int $flags = 0): int {
+function file_put_contents(string $path, string $data, int $flags = 0): int|false {
+	if (MaintenanceFixture::$unwritable) {
+		return false;
+	}
+
 	MaintenanceFixture::$files[] = [$path, $data, $flags];
 
 	return strlen($data);

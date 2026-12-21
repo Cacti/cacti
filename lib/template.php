@@ -2729,7 +2729,7 @@ function verify_data_input(string $hash, string $input_string) : array {
 		WHERE hash = ?',
 		[$hash]);
 
-	if (!is_array($input)) {
+	if (!is_array($input) || !cacti_sizeof($input)) {
 		return ['status' => false];
 	}
 

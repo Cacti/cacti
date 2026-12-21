@@ -354,6 +354,21 @@ describe('migrated native DB commands via bin/cacti and cli/', function (): void
 			->and((int) $pdo->query("SELECT COUNT(*) FROM host_graph WHERE host_id = $hostId AND graph_template_id = $templateId")->fetchColumn())->toBe(1);
 	});
 
+	it('still accepts -id for the reapply names scripts and a bare --user for removespikes.php', function (): void {
+		foreach (['cli/poller_data_sources_reapply_names.php', 'cli/poller_graphs_reapply_names.php'] as $script) {
+			$run = ConsoleCliFixture::run($script, ['-id=999999']);
+
+			expect($run['status'])->toBe(0, $run['stderr']);
+		}
+
+		foreach (['--user', '-U'] as $option) {
+			$run = ConsoleCliFixture::run('cli/removespikes.php', [$option, '--version']);
+
+			expect($run['status'])->toBe(0, $run['stderr'])
+				->and($run['stdout'])->toContain('Cacti Spike Remover Utility');
+		}
+	});
+
 	it('still accepts the two-letter short options of install_cacti.php', function (): void {
 		foreach (['-am=1', '-ar=192.0.2.0/24'] as $option) {
 			$run = ConsoleCliFixture::run('cli/install_cacti.php', [$option, '--version']);

@@ -27,6 +27,7 @@ declare(strict_types = 1);
 namespace Cacti\Console\Command;
 
 use Cacti\Console\CactiBootstrap;
+use Cacti\Console\Help;
 use Cacti\Console\Input\Invocation;
 use Cacti\Console\Output\CommandConsole;
 use Cacti\Console\Spec\CommandSpec;
@@ -59,6 +60,13 @@ final class MigratePollerCommand extends VersionedCommand {
 
 	#[\Override]
 	protected function execute(Invocation $in, CommandConsole $out, string $root): int {
+		// migrate_poller.php printed its help when it was given nothing
+		if (InvocationArgv::toArgv($in) === []) {
+			$out->result(implode("\n", Help::command('cacti', $this->spec())));
+
+			return 0;
+		}
+
 		CactiBootstrap::bootCli($root);
 		require_once CACTI_PATH_LIBRARY . '/api_automation_tools.php';
 		require_once CACTI_PATH_LIBRARY . '/api_device.php';
@@ -135,6 +143,7 @@ final class MigratePollerCommand extends VersionedCommand {
 			if (!$quietMode) {
 				$out->line("Migration Mode: All devices from poller $sourcePoller");
 				$out->line('Found ' . count($devices) . " device(s) on poller $sourcePoller");
+				$this->listDevices(array_column($devices, 'id'), $out);
 
 				if (!$out->confirm("This will move ALL devices from Poller $sourcePoller to Poller $destPoller. Continue?", false)) {
 					$out->line('Migration cancelled by user');
@@ -162,6 +171,7 @@ final class MigratePollerCommand extends VersionedCommand {
 			if (!$quietMode) {
 				$out->line('Migration Mode: Specific host IDs');
 				$out->line('Host IDs to migrate: ' . implode(', ', $hostIdArray));
+				$this->listDevices($hostIdArray, $out);
 
 				if (!$out->confirm('Move ' . count($hostIdArray) . " device(s) to Poller $destPoller?", false)) {
 					$out->line('Migration cancelled by user');
@@ -201,11 +211,31 @@ final class MigratePollerCommand extends VersionedCommand {
 	}
 
 	/**
+	 * Show what is about to move and where each device is polled now.
+	 *
+	 * @param list<int|string> $hostIds
+	 */
+	private function listDevices(array $hostIds, CommandConsole $out): void {
+		$out->line('Devices to be migrated:');
+
+		foreach ($hostIds as $hostId) {
+			$device = db_fetch_row_prepared('SELECT id, hostname, description, poller_id FROM host WHERE id = ?', [(int) $hostId]);
+
+			if (is_array($device) && $device !== []) {
+				$out->line("  ID: {$device['id']} - {$device['hostname']} ({$device['description']}) [Current Poller: {$device['poller_id']}]");
+			} else {
+				$out->line("  ID: $hostId - ERROR: Device not found");
+			}
+		}
+	}
+
+	/**
 	 * @param list<array<string, mixed>> $devices
 	 */
 	private function migrateDeviceRows(array $devices, int $destPoller, bool $quietMode, string $migrationLogFile, CommandConsole $out): void {
 		$successCount = 0;
 		$errorCount   = 0;
+		$recorded     = false;
 
 		foreach ($devices as $device) {
 			$full = db_fetch_row_prepared('SELECT * FROM host WHERE id = ?', [$device['id']]);
@@ -260,7 +290,14 @@ final class MigratePollerCommand extends VersionedCommand {
 
 			$successCount++;
 			cacti_log("Moving device {$full['description']} (ID: {$full['id']}) from Poller {$full['poller_id']} to Poller $destPoller", false, 'MIGRATE');
-			file_put_contents($migrationLogFile, date('Y-m-d H:i:s') . " - Migrated device ID: {$full['id']}, Hostname: {$full['hostname']}, Description: {$full['description']}, From Poller: {$full['poller_id']} to Poller: $destPoller" . PHP_EOL, FILE_APPEND);
+			$written = file_put_contents($migrationLogFile, date('Y-m-d H:i:s') . " - Migrated device ID: {$full['id']}, Hostname: {$full['hostname']}, Description: {$full['description']}, From Poller: {$full['poller_id']} to Poller: $destPoller" . PHP_EOL, FILE_APPEND);
+
+			if ($written === false) {
+				cacti_log("ERROR: Failed to write to migration log file: $migrationLogFile", false, 'MIGRATE');
+				$out->warn("Could not write the rollback record for device {$full['id']} to $migrationLogFile. It was on Poller {$full['poller_id']}.");
+			} else {
+				$recorded = true;
+			}
 
 			if (!$quietMode) {
 				$out->line("Moved device: {$full['description']} (ID: {$full['id']}) to Poller $destPoller");
@@ -270,6 +307,10 @@ final class MigratePollerCommand extends VersionedCommand {
 		if (!$quietMode) {
 			$out->line("Successfully migrated: $successCount device(s)");
 			$out->line("Failed migrations: $errorCount device(s)");
+
+			if ($recorded) {
+				$out->line("Rollback data recorded in: $migrationLogFile");
+			}
 		}
 	}
 }

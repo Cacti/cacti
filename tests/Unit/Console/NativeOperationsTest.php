@@ -130,6 +130,13 @@ final class NativeOperationsTest extends TestCase {
 		$cmd = 'poller:replicate';
 		self::assertStringContainsString('NOT valid', $this->command(1, $cmd, '--class=no')->errors);
 		self::assertStringContainsString('greater than', $this->command(1, $cmd, '--poller=-1')->errors);
+		DB::$rows = ['FROM poller' => [['id' => 7], ['id' => 9]]];
+
+		// a mistyped id must not be read as 0, which means every remote poller
+		foreach (['--poller=abc', '--poller=', '--poller=7x', '-p=abc'] as $typo) {
+			self::assertStringContainsString('must be a number', $this->command(1, $cmd, $typo)->errors);
+		}
+		self::assertSame([], DB::$actions);
 		DB::$rows = ['FROM poller' => []];
 		self::assertStringContainsString('disabled', $this->command(1, $cmd, '--poller=7')->errors);
 		DB::$rows    = ['FROM poller' => [['id' => 7], ['id' => 9]]];
@@ -172,19 +179,19 @@ final class NativeOperationsTest extends TestCase {
 		DB::$rows = ['FROM (graph_local' => static function (array $params) {
 			self::assertSame(['%edge%', '%edge%', 7, 9], $params);
 
-			return [['local_graph_id' => 12, 'title_cache' => 'edge']];
+			return [['local_graph_id' => 11, 'title_cache' => 'edge'], ['local_graph_id' => 12, 'title_cache' => 'edge']];
 		}, 'FROM (data_local' => static function (array $params) {
 			self::assertSame(['%edge%', '%edge%', '%edge%', '%edge%', 7, 9], $params);
 
-			return [['local_data_id' => 14, 'name_cache' => 'edge']];
+			return [['local_data_id' => 13, 'name_cache' => 'edge'], ['local_data_id' => 14, 'name_cache' => 'edge']];
 		}];
 
 		foreach ([$graphs, $data] as $cmd) {
 			$run = $this->command(0, $cmd, '--host-id=7,9', '--filter=edge', '--debug');
 			self::assertStringContainsString('Rename Done', $run->output);
-			self::assertStringContainsString('.', $this->command(0, $cmd, '--host-id=7,9', '--filter=edge')->output);
+			self::assertSame("..\n", $this->command(0, $cmd, '--host-id=7,9', '--filter=edge')->output);
 		}
-		self::assertSame(['switch', ['data', 14], ['data-cache', 14]], array_slice(DB::$actions, -3));
+		self::assertSame(['switch', ['data', 13], ['data-cache', 13], ['data', 14], ['data-cache', 14]], array_slice(DB::$actions, -5));
 		self::assertContains(['graph-cache', 12], DB::$actions);
 		DB::$rows = ['FROM (data_local' => []];
 		self::assertStringContainsString('No Data Sources', $this->command(0, $data, '--host-id=all')->errors);
@@ -218,8 +225,8 @@ final class NativeOperationsTest extends TestCase {
 	public function testRemoteRrdCommands(): void {
 		$this->poller(2);
 
-		foreach (['rrd:batch-gap-fix', 'rrd:remove-spikes', 'graph-template:audit-inputs'] as $name) {
-			self::assertStringContainsString('main Data Collector', $this->command(1, $name)->errors);
+		foreach ([['rrd:batch-gap-fix'], ['rrd:remove-spikes', '--rrdfile=traffic.rrd'], ['graph-template:audit-inputs']] as $words) {
+			self::assertStringContainsString('main Data Collector', $this->command(1, ...$words)->errors);
 		}
 	}
 
@@ -343,7 +350,7 @@ final class NativeOperationsTest extends TestCase {
 		$args     = [$cmd, '--source-poller=1', '--dest-poller=2'];
 		$all      = [...$args, '--all'];
 		$specific = [...$args, '--host-ids=3'];
-		self::assertStringContainsString('positive', $this->command(1, $cmd)->errors);
+		self::assertStringContainsString('positive', $this->command(1, $cmd, '--all')->errors);
 		self::assertStringContainsString('same', $this->command(1, $cmd, '--source-poller=1', '--dest-poller=1')->errors);
 		self::assertStringContainsString('exactly one', $this->command(1, ...$args)->errors);
 		self::assertStringContainsString('both', $this->command(1, ...[...$specific, '--all'])->errors);
@@ -355,11 +362,16 @@ final class NativeOperationsTest extends TestCase {
 		self::assertStringContainsString('No devices', $this->command(0, ...$all)->errors);
 		self::assertStringContainsString('No valid', $this->command(1, ...[...$args, '--host-ids=a,0'])->errors);
 		$device   = ['id' => 3, 'description' => 'Router', 'hostname' => 'edge', 'poller_id' => 1] + array_fill_keys(explode(' ', 'host_template_id snmp_community snmp_version snmp_username snmp_password snmp_port snmp_timeout disabled availability_method ping_method ping_port ping_timeout ping_retries notes snmp_auth_protocol snmp_priv_passphrase snmp_priv_protocol snmp_context snmp_engine_id max_oids device_threads site_id external_id location bulk_walk_size snmp_options snmp_retries'), '');
-		DB::$rows = ['FROM poller WHERE' => ['id' => 1], 'SELECT * FROM host' => [], 'FROM host WHERE id' => $device, 'FROM host WHERE poller_id' => [$device]];
+		DB::$rows = ['FROM poller WHERE' => ['id' => 1], 'SELECT * FROM host' => [], 'FROM host WHERE id' => static fn (array $params) => $params === [3] ? $device : [], 'FROM host WHERE poller_id' => [$device]];
 
 		foreach ([$specific, $all] as $words) {
-			self::assertStringContainsString('cancelled', $this->tester->run($words, ['no'])->output);
+			$run = $this->tester->run($words, ['no']);
+			self::assertStringContainsString('cancelled', $run->output);
+			// the operator sees what will move before answering
+			self::assertStringContainsString('ID: 3 - edge (Router) [Current Poller: 1]', $run->output);
 		}
+		$run = $this->tester->run([...$args, '--host-ids=3,44'], ['no']);
+		self::assertStringContainsString('ID: 44 - ERROR: Device not found', $run->output);
 		self::assertSame([], DB::$actions);
 		self::assertStringContainsString('Could not find device', $this->tester->run($all, ['yes'])->errors);
 		DB::$rows['SELECT * FROM host'] = $device;
@@ -373,6 +385,14 @@ final class NativeOperationsTest extends TestCase {
 		self::assertSame(2, end(DB::$actions)[24]);
 		self::assertStringContainsString('From Poller: 1 to Poller: 2', DB::$files[0][1]);
 		self::assertSame(FILE_APPEND, DB::$files[0][2]);
+		self::assertStringContainsString('Rollback data recorded in: ' . DB::$files[0][0], $run->output);
+
+		// a device that moved without a rollback record is reported
+		DB::$unwritable = true;
+		$run            = $this->tester->run($all, ['yes']);
+		DB::$unwritable = false;
+		self::assertStringContainsString('Could not write the rollback record for device 3', $run->errors);
+		self::assertStringNotContainsString('Rollback data recorded', $run->output);
 
 		// a host id that names no device is reported, and the others are still moved
 		DB::$actions                    = [];
@@ -541,11 +561,12 @@ final class NativeOperationsTest extends TestCase {
 			return array_shift($counts);
 		},
 			'FROM host_snmp_query' => [['host_id' => 7, 'snmp_query_id' => 3]]];
-		$args        = [$cmd, '--id=7', '--qid=3', '--host-descr=Edge', '--force', '--debug', '--threads=2'];
+		$args        = [$cmd, '--id=7', '--qid=3', '--host-descr=Edge', '--debug', '--threads=2'];
 		DB::$success = false;
 		$this->command(0, ...$args);
 		self::assertSame([], DB::$jobs);
-		DB::$success = true;
+		// --force runs even while another reindex holds the registration
+		$args[] = '--force';
 		$run         = $this->command(0, ...$args);
 		self::assertStringContainsString('3 data sources to process per thread', $run->output);
 		self::assertCount(2, DB::$jobs);
@@ -553,6 +574,7 @@ final class NativeOperationsTest extends TestCase {
 		self::assertContains('--host-descr=Edge', DB::$jobs[1]);
 		$this->command(0, $cmd, ...array_slice(DB::$jobs[0], 1));
 		self::assertContains([7, 3, true], DB::$actions);
+		DB::$success = true;
 	}
 
 	public function testReindexInterruptCleanup(): void {
@@ -757,7 +779,7 @@ final class NativeOperationsTest extends TestCase {
 		foreach (['start', 'end'] as $key) {
 			self::assertStringContainsString("outlier $key", $this->command(1, $cmd, "--outlier-$key=invalid")->errors);
 		}
-		self::assertStringContainsString('Missing RRD', $this->command(1, $cmd)->errors);
+		self::assertStringContainsString('Missing RRD', $this->command(1, $cmd, '--dryrun')->errors);
 
 		foreach ([2 => 'float', 3 => 'fill', 4 => 'absolute'] as $option => $method) {
 			DB::$config = ['spikekill_method' => (string)$option];

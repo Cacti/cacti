@@ -46,10 +46,17 @@ final class PollerReplicateCommand extends VersionedCommand {
 	#[\Override]
 	protected function execute(Invocation $in, CommandConsole $out, string $root): int {
 		$class     = (string) $in->setting('class');
-		$poller_id = (int) $in->setting('poller');
+		$poller_id = filter_var($in->setting('poller'), FILTER_VALIDATE_INT);
 
 		if (!preg_match('/^(all|data|auth|settings)$/', $class)) {
 			$out->fail("The class $class is NOT valid!");
+
+			return 1;
+		}
+
+		// 0 means every remote poller, so a mistyped id must not become one
+		if ($poller_id === false) {
+			$out->fail('The poller specified must be a number, or 0 for all enabled remote pollers!');
 
 			return 1;
 		}

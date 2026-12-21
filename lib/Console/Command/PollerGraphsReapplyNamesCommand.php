@@ -107,7 +107,7 @@ final class PollerGraphsReapplyNamesCommand extends VersionedCommand {
 
 		foreach ($graphs as $graph) {
 			if (!$debug) {
-				$out->line('.');
+				$out->line('.', newline: false);
 			} else {
 				$out->line("DEBUG: Graph Name '" . $graph['title_cache'] . "' starting");
 			}
@@ -118,6 +118,10 @@ final class PollerGraphsReapplyNamesCommand extends VersionedCommand {
 			if ($debug) {
 				$out->line("DEBUG: Graph Rename Done for Graph '" . $graph['title_cache'] . "'");
 			}
+		}
+
+		if (!$debug && cacti_sizeof($graphs) > 0) {
+			$out->line('');
 		}
 
 		return 0;

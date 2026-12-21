@@ -109,7 +109,7 @@ final class PollerDataSourcesReapplyNamesCommand extends VersionedCommand {
 
 			foreach ($dataSources as $ds) {
 				if (!$debug) {
-					$out->line('.');
+					$out->line('.', newline: false);
 				} else {
 					$out->line("DEBUG: Data Source Name '" . $ds['name_cache'] . "' starting");
 				}
@@ -120,6 +120,10 @@ final class PollerDataSourcesReapplyNamesCommand extends VersionedCommand {
 				if ($debug) {
 					$out->line("DEBUG: Data Source Rename Done for Data Source '" . addslashes((string) get_data_source_title((int) $ds['local_data_id'])) . "'");
 				}
+			}
+
+			if (!$debug) {
+				$out->line('');
 			}
 		} else {
 			$out->warn('WARNING: No Data Sources where found matching the selected criteria.');

@@ -66,7 +66,7 @@ function verify_data_input(string $hash, string $input): array {
 		}
 	}
 
-	throw new \LogicException("Unexpected hash $hash");
+	return ['status' => false];
 }
 
 function push_out_data_input_method(int $id): void {

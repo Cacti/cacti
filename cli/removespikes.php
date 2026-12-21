@@ -29,7 +29,12 @@ use Cacti\Console\Command\RemoveSpikesCommand;
 require(__DIR__ . '/../include/cli_check.php');
 
 $args = array_values(array_map(
-	static fn (mixed $arg): string => $arg === '-H' ? '-h' : (string) $arg,
+	static fn (mixed $arg): string => match ($arg) {
+		'-H'           => '-h',
+		// These were ignored with or without a value, so they must not take the next option as one.
+		'--user', '-U' => '--user=',
+		default        => (string) $arg,
+	},
 	array_slice($_SERVER['argv'], 1)
 ));
 

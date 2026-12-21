@@ -163,7 +163,8 @@ final class PollerReindexHostsCommand extends VersionedCommand {
 			cacti_log('Poller reindex hosts process started', true, 'REINDEX');
 		}
 
-		if (!register_process_start('reindex', $type, $threadId, 86400)) {
+		// --force runs beside a registered reindex. The cleanup below names this pid, so it leaves that one alone.
+		if (!register_process_start('reindex', $type, $threadId, 86400) && !$forcerun) {
 			return 0;
 		}
 

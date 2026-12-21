@@ -90,15 +90,18 @@ final class InputWhitelistCommand extends VersionedCommand {
 			foreach ($input as $hash => $input_string) {
 				$aud = verify_data_input((string) $hash, (string) $input_string);
 
+				// an entry whose method was removed has no row to describe it
+				$label = 'ID: ' . ($aud['id'] ?? 'unknown') . ', Name: ' . ($aud['name'] ?? "unknown ($hash)");
+
 				if (!empty($aud['status'])) {
-					$out->line('ID: ' . $aud['id'] . ', Name: ' . $aud['name'] . ', Status: Success');
+					$out->line($label . ', Status: Success');
 				} else {
-					$out->line('ID: ' . $aud['id'] . ', Name: ' . $aud['name'] . ', Status: Failed');
+					$out->line($label . ', Status: Failed');
 					$totals++;
 				}
 
 				$out->line(str_repeat('-', 108));
-				$out->line('Command:   ' . $aud['input_string'] . PHP_EOL . 'Whitelist: ' . $input_string);
+				$out->line('Command:   ' . ($aud['input_string'] ?? '') . PHP_EOL . 'Whitelist: ' . $input_string);
 				$out->line(str_repeat('-', 108) . PHP_EOL);
 			}
 

@@ -27,6 +27,7 @@ declare(strict_types = 1);
 namespace Cacti\Console\Command;
 
 use Cacti\Console\CactiBootstrap;
+use Cacti\Console\Help;
 use Cacti\Console\Input\Invocation;
 use Cacti\Console\Output\CommandConsole;
 use Cacti\Console\Spec\CommandSpec;
@@ -67,6 +68,13 @@ final class RemoveSpikesCommand extends VersionedCommand {
 
 	#[\Override]
 	protected function execute(Invocation $in, CommandConsole $out, string $root): int {
+		// removespikes.php printed its help when it was given nothing
+		if (InvocationArgv::toArgv($in) === []) {
+			$out->result(implode("\n", Help::command('cacti', $this->spec())));
+
+			return 0;
+		}
+
 		if ($in->given('user')) {
 			$out->warn('WARNING: The user --user and -U are deprecated');
 		}
@@ -161,7 +169,7 @@ final class RemoveSpikesCommand extends VersionedCommand {
 			return 1;
 		}
 
-		$out->line($spiker->get_output());
+		$out->line(rtrim($spiker->get_output(), "\n"));
 
 		return 0;
 	}
