@@ -1074,7 +1074,7 @@ function tree_edit(bool $partial = false) : void {
 
 		function createNode() {
 			var ref = $('#ctree').jstree(true);
-			sel = ref.create_node('#', '<?php print __esc('New Node'); ?>', '0');
+			var sel = ref.create_node('#', '<?php print __esc('New Node'); ?>', '0');
 			if (sel) {
 				ref.edit(sel);
 			}

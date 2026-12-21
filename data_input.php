@@ -728,7 +728,7 @@ function data_input_edit() : void {
 		$('.delete').unbind().click(function (event) {
 			event.preventDefault();
 
-			request = $(this).attr('href');
+			var request = $(this).attr('href');
 			$.get(request)
 				.done(function(data) {
 					$('#cdialog').html(data);

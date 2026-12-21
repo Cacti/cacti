@@ -703,7 +703,7 @@ function color_item() : void {
 			event.preventDefault();
 
 			id = $(this).attr('id').split('_');
-			request = 'color_templates.php?action=item_remove_confirm&id='+id[0]+'&color_id='+id[1];
+			var request = 'color_templates.php?action=item_remove_confirm&id='+id[0]+'&color_id='+id[1];
 			$.get(request)
 				.done(function(data) {
 					$('#cdialog').html(data);
