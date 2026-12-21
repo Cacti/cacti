@@ -28,11 +28,17 @@ require_once CACTI_PATH_LIBRARY . '/plugin_api.php';
 
 /*
  * cacti_device_dataset() lists Devices through get_allowed_devices(), so a
- * plugin sees what the user could see on the Devices page. User 7 may see
- * every Device. User 8 is denied Graphs, Graph Templates and Devices by
+ * plugin sees what the user could see on the Devices page. User 9107 may see
+ * every Device. User 9108 is denied Graphs, Graph Templates and Devices by
  * default, with Device exceptions for Devices 1 and 3, under Device Based
  * graph permissions.
+ *
+ * auth_valid_user() remembers for the whole process which users exist, so the
+ * IDs must not be ones that another test looks up without creating the user.
  */
+const PLUGIN_API_USER_ALL    = 9107;
+const PLUGIN_API_USER_DENIED = 9108;
+
 function plugin_api_seed_permissions() : FakeMySQLPDO {
 	global $config;
 
@@ -48,8 +54,8 @@ function plugin_api_seed_permissions() : FakeMySQLPDO {
 	$conn->exec('CREATE TABLE graph_local (id INTEGER PRIMARY KEY, host_id INTEGER, graph_template_id INTEGER)');
 	$conn->exec('CREATE TABLE graph_templates (id INTEGER PRIMARY KEY, name TEXT)');
 
-	$conn->exec('INSERT INTO user_auth VALUES (7, 1, 1, 1, 1), (8, 2, 2, 2, 1)');
-	$conn->exec('INSERT INTO user_auth_perms VALUES (8, 1, 3), (8, 3, 3)');
+	$conn->exec('INSERT INTO user_auth VALUES (' . PLUGIN_API_USER_ALL . ', 1, 1, 1, 1), (' . PLUGIN_API_USER_DENIED . ', 2, 2, 2, 1)');
+	$conn->exec('INSERT INTO user_auth_perms VALUES (' . PLUGIN_API_USER_DENIED . ', 1, 3), (' . PLUGIN_API_USER_DENIED . ', 3, 3)');
 	$conn->exec("INSERT INTO host VALUES
 		(1, 'alpha', 'alpha.example', 1, 1, 3, '', '', 0),
 		(2, 'bravo', 'bravo.example', 1, 1, 1, '', '', 0),
@@ -122,19 +128,19 @@ describe('core plugin decoupling APIs', function () {
 	});
 
 	it('lists only the Devices the user may see', function () {
-		expect(array_column(cacti_device_dataset(7), 'id'))->toBe([1, 2, 3])
-			->and(array_column(cacti_device_dataset(8), 'id'))->toBe([1, 3]);
+		expect(array_column(cacti_device_dataset(PLUGIN_API_USER_ALL), 'id'))->toBe([1, 2, 3])
+			->and(array_column(cacti_device_dataset(PLUGIN_API_USER_DENIED), 'id'))->toBe([1, 3]);
 	});
 
 	it('applies filters inside the permission scope', function () {
-		expect(array_column(cacti_device_dataset(7, ['site_id' => 1, 'status' => 3]), 'id'))->toBe([1])
-			->and(array_column(cacti_device_dataset(7, ['poller_id' => 2]), 'id'))->toBe([3])
-			->and(array_column(cacti_device_dataset(7, ['enabled_only' => true]), 'id'))->toBe([1, 2])
-			->and(array_column(cacti_device_dataset(8, ['host_ids' => [2, 3]]), 'id'))->toBe([3])
-			->and(cacti_device_dataset(8, ['host_ids' => [0, -4]]))->toBe([])
-			->and(array_column(cacti_device_dataset(7, ['limit' => 1, 'offset' => 1]), 'id'))->toBe([2]);
+		expect(array_column(cacti_device_dataset(PLUGIN_API_USER_ALL, ['site_id' => 1, 'status' => 3]), 'id'))->toBe([1])
+			->and(array_column(cacti_device_dataset(PLUGIN_API_USER_ALL, ['poller_id' => 2]), 'id'))->toBe([3])
+			->and(array_column(cacti_device_dataset(PLUGIN_API_USER_ALL, ['enabled_only' => true]), 'id'))->toBe([1, 2])
+			->and(array_column(cacti_device_dataset(PLUGIN_API_USER_DENIED, ['host_ids' => [2, 3]]), 'id'))->toBe([3])
+			->and(cacti_device_dataset(PLUGIN_API_USER_DENIED, ['host_ids' => [0, -4]]))->toBe([])
+			->and(array_column(cacti_device_dataset(PLUGIN_API_USER_ALL, ['limit' => 1, 'offset' => 1]), 'id'))->toBe([2]);
 
-		expect(cacti_device_dataset(8, ['host_ids' => [1]]))->toBe([[
+		expect(cacti_device_dataset(PLUGIN_API_USER_DENIED, ['host_ids' => [1]]))->toBe([[
 			'id'          => 1,
 			'description' => 'alpha',
 			'hostname'    => 'alpha.example',
@@ -146,7 +152,7 @@ describe('core plugin decoupling APIs', function () {
 	});
 
 	it('needs an explicit user and never falls back to the session', function () {
-		$_SESSION[SESS_USER_ID] = 7;
+		$_SESSION[SESS_USER_ID] = PLUGIN_API_USER_ALL;
 
 		expect(cacti_device_dataset(0))->toBe([])
 			->and(cacti_device_dataset(-1))->toBe([])
@@ -154,26 +160,26 @@ describe('core plugin decoupling APIs', function () {
 	});
 
 	it('applies the listed user\'s hide_disabled setting, not the signed-in user\'s', function () {
-		// The signed-in user 8 hides disabled Devices; user 7 has no such setting.
-		$_SESSION[SESS_USER_ID] = 8;
+		// The signed-in user hides disabled Devices; the listed one has no such setting.
+		$_SESSION[SESS_USER_ID] = PLUGIN_API_USER_DENIED;
 		$_SESSION[OPTIONS_USER] = ['hide_disabled' => 'on'];
 
-		expect(array_column(cacti_device_dataset(7), 'id'))->toBe([1, 2, 3])
-			->and(array_column(cacti_device_dataset(8), 'id'))->toBe([1])
+		expect(array_column(cacti_device_dataset(PLUGIN_API_USER_ALL), 'id'))->toBe([1, 2, 3])
+			->and(array_column(cacti_device_dataset(PLUGIN_API_USER_DENIED), 'id'))->toBe([1])
 			->and($_SESSION[OPTIONS_USER])->toBe(['hide_disabled' => 'on']);
 	});
 
 	it('hides disabled Devices from a listed user who has the shipped default', function () {
 		global $settings_user;
 
-		// The signed-in user 8 shows disabled Devices; user 7 never saved the setting.
+		// The signed-in user shows disabled Devices; the listed one never saved the setting.
 		$settings_user['general']['hide_disabled']['default'] = 'on';
 
-		$_SESSION[SESS_USER_ID] = 8;
+		$_SESSION[SESS_USER_ID] = PLUGIN_API_USER_DENIED;
 		$_SESSION[OPTIONS_USER] = ['hide_disabled' => ''];
 
-		expect(array_column(cacti_device_dataset(7), 'id'))->toBe([1, 2])
-			->and(array_column(cacti_device_dataset(8), 'id'))->toBe([1, 3])
+		expect(array_column(cacti_device_dataset(PLUGIN_API_USER_ALL), 'id'))->toBe([1, 2])
+			->and(array_column(cacti_device_dataset(PLUGIN_API_USER_DENIED), 'id'))->toBe([1, 3])
 			->and($_SESSION[OPTIONS_USER])->toBe(['hide_disabled' => '']);
 	});
 
@@ -188,7 +194,7 @@ describe('core plugin decoupling APIs', function () {
 	it('updates only the read key when a forced read refreshes the settings cache', function () {
 		global $config;
 
-		$_SESSION[SESS_USER_ID] = 8;
+		$_SESSION[SESS_USER_ID] = PLUGIN_API_USER_DENIED;
 		$_SESSION[OPTIONS_USER] = ['hide_disabled' => 'on', 'default_view_mode' => '2'];
 
 		// The cache this process writes: the session on the web, $config on the CLI.
