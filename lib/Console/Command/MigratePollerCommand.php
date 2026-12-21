@@ -145,7 +145,7 @@ final class MigratePollerCommand extends VersionedCommand {
 				$out->line('Found ' . count($devices) . " device(s) on poller $sourcePoller");
 				$this->listDevices(array_column($devices, 'id'), $out);
 
-				if (!$out->confirm("This will move ALL devices from Poller $sourcePoller to Poller $destPoller. Continue?", false)) {
+				if (!$out->confirm("This will move ALL devices from Poller $sourcePoller to Poller $destPoller. Continue?", false, piped: true)) {
 					$out->line('Migration cancelled by user');
 
 					return 0;
@@ -173,7 +173,7 @@ final class MigratePollerCommand extends VersionedCommand {
 				$out->line('Host IDs to migrate: ' . implode(', ', $hostIdArray));
 				$this->listDevices($hostIdArray, $out);
 
-				if (!$out->confirm('Move ' . count($hostIdArray) . " device(s) to Poller $destPoller?", false)) {
+				if (!$out->confirm('Move ' . count($hostIdArray) . " device(s) to Poller $destPoller?", false, piped: true)) {
 					$out->line('Migration cancelled by user');
 
 					return 0;

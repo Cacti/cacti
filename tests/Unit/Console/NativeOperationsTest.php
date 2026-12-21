@@ -387,6 +387,14 @@ final class NativeOperationsTest extends TestCase {
 		self::assertSame(FILE_APPEND, DB::$files[0][2]);
 		self::assertStringContainsString('Rollback data recorded in: ' . DB::$files[0][0], $run->output);
 
+		// the script took its answer from a pipe as well as from a terminal
+		foreach (["y\n" => 'Successfully migrated: 1', "n\n" => 'cancelled', '' => 'cancelled'] as $piped => $expected) {
+			$stdout  = \Cacti\Console\Output\Stream::memory();
+			$console = new \Cacti\Console\Output\CommandConsole($stdout, \Cacti\Console\Output\Stream::memory(), \Cacti\Console\Output\Stream::memory($piped, false));
+			(new \Cacti\Console\CommandRunner($this->tester->find($cmd)))->run($all, $console);
+			self::assertStringContainsString($expected, $stdout->contents());
+		}
+
 		// a device that moved without a rollback record is reported
 		DB::$unwritable = true;
 		$run            = $this->tester->run($all, ['yes']);

@@ -169,9 +169,11 @@ final class CommandConsole {
 	/**
 	 * Ask a yes or no question: y, yes, n or no, in any case.
 	 *
+	 * @param bool $piped also read an answer from a pipe, for a script that has always accepted one
+	 *
 	 * @throws NoAnswer when nobody can be asked and there is no default
 	 */
-	public function confirm(string $question, ?bool $default = null): bool {
+	public function confirm(string $question, ?bool $default = null, bool $piped = false): bool {
 		$hint = match ($default) {
 			true  => ' [Y/n]',
 			false => ' [y/N]',
@@ -182,7 +184,7 @@ final class CommandConsole {
 			'y', 'yes' => true,
 			'n', 'no'  => false,
 			default    => null,
-		});
+		}, $piped);
 	}
 
 	/**
@@ -215,14 +217,15 @@ final class CommandConsole {
 	 *
 	 * @param T|null                     $default
 	 * @param \Closure(string): (T|null) $read    turns a non-empty answer into a value, or null to ask again
+	 * @param bool                       $piped   also take the answer from input that is not a terminal
 	 *
 	 * @return T
 	 */
-	private function prompt(string $question, string $hint, mixed $default, string $retry, \Closure $read): mixed {
+	private function prompt(string $question, string $hint, mixed $default, string $retry, \Closure $read, bool $piped = false): mixed {
 		$unanswered = new NoAnswer(Text::__('"%s" has no default answer and there is no terminal to ask on.', Text::clean($question)));
 		$in         = $this->in;
 
-		if ($in === null || !$in->isTerminal()) {
+		if ($in === null || (!$piped && !$in->isTerminal())) {
 			return $default ?? throw $unanswered;
 		}
 
