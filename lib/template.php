@@ -2752,8 +2752,11 @@ function verify_data_input(string $hash, string $input_string) : array {
  *
  * Without $input_whitelist in config.php the feature is off, CACTI_WHITELIST is
  * not defined and callers allow every Data Input before calling this.  Once it
- * is configured, a missing, empty, unreadable or corrupt file allows nothing:
- * a damaged whitelist must not let unverified commands through.
+ * is configured, a file that is missing, empty, unreadable or not valid JSON
+ * (an array or object) returns false, and callers then refuse every Data Input
+ * that runs a script or command.  A valid file that is an empty {} or [] is
+ * readable but lists nothing, so it allows every Data Input with a warning for
+ * each entry that is missing.
  *
  * @param string $file The whitelist file, CACTI_WHITELIST
  *
@@ -2773,6 +2776,27 @@ function data_input_whitelist_read(string $file) : array|false {
 	}
 
 	return $whitelist;
+}
+
+/**
+ * Tells whether a Data Input type runs a script or command when it collects.
+ *
+ * These are the types an unusable whitelist must refuse.  The indexed script
+ * query types have an empty input string, because the query XML holds the
+ * command, so the type is the only way to see that they run one.  SNMP, SNMP
+ * query, stream and internal types run no command and still collect.
+ *
+ * @param int $type_id The type_id of the data_input row
+ *
+ * @return bool True when the Data Input runs a script or command
+ */
+function data_input_type_runs_command(int $type_id) : bool {
+	return in_array($type_id, [
+		DATA_INPUT_TYPE_SCRIPT,
+		DATA_INPUT_TYPE_SCRIPT_QUERY,
+		DATA_INPUT_TYPE_PHP_SCRIPT_SERVER,
+		DATA_INPUT_TYPE_QUERY_SCRIPT_SERVER
+	], true);
 }
 
 function verify_data_input_whitelist(string $hash, string $input_string) : mixed {
@@ -2809,11 +2833,6 @@ function graph_template_whitelist_check(int $graph_template_id) : bool {
 	// load whitelist, but only once within process execution, failures included
 	$data_input_whitelist ??= data_input_whitelist_read(CACTI_WHITELIST);
 
-	// a configured whitelist that cannot be read allows nothing
-	if ($data_input_whitelist === false) {
-		return false;
-	}
-
 	$valid = true;
 
 	$data_input_ids = db_fetch_assoc_prepared('SELECT DISTINCT dtd.data_input_id
@@ -2833,6 +2852,15 @@ function graph_template_whitelist_check(int $graph_template_id) : bool {
 				FROM data_input
 				WHERE id = ?',
 				[$dii['data_input_id']]);
+
+			// a configured whitelist that cannot be read refuses the Data Inputs that run a command
+			if ($data_input_whitelist === false) {
+				if (is_array($data_input) && data_input_type_runs_command((int) $data_input['type_id'])) {
+					$valid = false;
+				}
+
+				continue;
+			}
 
 			if (isset($data_input_whitelist[$data_input['hash']])) {
 				$found = true;
