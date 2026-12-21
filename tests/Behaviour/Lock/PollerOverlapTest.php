@@ -492,3 +492,24 @@ test('a poller run that starts too soon after the last one keeps its existing me
 	expect($second->output())->toContain('is configured to run too often')
 		->and($second->output())->not->toContain('still running from an earlier start');
 });
+
+test('a poller run that loses its only lock stops before it collects', function () {
+	// Given a lock directory that leaves the database lock as the only guard,
+	// and a database that drops that lock once the run has recorded its start
+	chmod($this->cache . '/locks', 0770);
+	$this->db->exec("CREATE TRIGGER lose_poller_lock AFTER INSERT ON settings FOR EACH ROW
+		IF NEW.name = 'poller_lastrun_1' THEN SET @lost = RELEASE_LOCK(CONCAT(DATABASE(), '.cacti.run.poller.1')); END IF");
+
+	try {
+		// When poller.php starts
+		$status = poller_overlap_run($this->root)->wait(240);
+	} finally {
+		$this->db->exec('DROP TRIGGER lose_poller_lock');
+		chmod($this->cache . '/locks', 0700);
+	}
+
+	// Then it stops with an error and completes no collection cycle
+	expect($status)->toBe(1)
+		->and(file_get_contents($this->root . '/log/cacti.log'))->toContain('ERROR: The run lock for poller.1 was lost')
+		->and(file_get_contents($this->root . '/log/cacti.log'))->not->toContain('SYSTEM STATS');
+});

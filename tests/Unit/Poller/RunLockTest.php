@@ -214,6 +214,23 @@ describe('with an unusable lock directory', function () {
 		expect($kept)->toBeFalse();
 	});
 
+	test('a run whose database cannot be asked about its only lock stops', function () {
+		file_put_contents($this->base . '/blocked', 'a file');
+		$server = new NamedLockServer();
+		$held   = run_lock($this, $this->base . '/blocked/locks', $server);
+
+		// The connection is gone, so asking about the lock is an error.
+		$server->isGone = true;
+
+		ob_start();
+		$kept           = cacti_run_lock_kept($held, $this->name);
+		$output         = ob_get_clean();
+		$server->isGone = false;
+
+		expect($kept)->toBeFalse()
+			->and($output)->toContain('MySQL server has gone away');
+	});
+
 	test('a run with neither a usable lock directory nor a database is refused', function () {
 		file_put_contents($this->base . '/blocked', 'a file');
 

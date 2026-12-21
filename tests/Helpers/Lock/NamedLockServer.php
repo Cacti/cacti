@@ -49,6 +49,8 @@ final class NamedLockServer extends NamedLockServerConnection {
 
 	public bool $answersNull = false;
 
+	public bool $isGone = false;
+
 	public ?string $schema = 'cacti_main';
 
 	public function __construct() {
@@ -73,6 +75,10 @@ final class NamedLockServer extends NamedLockServerConnection {
 	#[\Override]
 	public function prepare(string $query, array $options = []) : \PDOStatement|false {
 		$this->statements[] = $query;
+
+		if ($this->isGone) {
+			throw new \PDOException('SQLSTATE[HY000]: General error: 2006 MySQL server has gone away');
+		}
 
 		return parent::prepare($query, $options);
 	}

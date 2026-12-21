@@ -128,3 +128,26 @@ test('a recovery run refuses to start when its lock directory is not safe', func
 		->and(file_get_contents($this->log))->toContain('RECOVERY ERROR: Unable to take the recovery lock for Poller 2, exiting')
 		->and(file_get_contents($this->log))->not->toContain('starting recovery process');
 });
+
+test('a recovery run that loses its only lock stops before it sends anything and clears its own pid', function () {
+	// Given a lock directory that leaves the database lock as the only guard,
+	// and a database that drops that lock once the run has recorded its pid
+	chmod($this->cache . '/locks', 0770);
+	$this->db->exec("CREATE TRIGGER lose_recovery_lock AFTER INSERT ON settings FOR EACH ROW
+		IF NEW.name = 'recovery_pid' THEN SET @lost = RELEASE_LOCK(CONCAT(DATABASE(), '.cacti.run.recovery')); END IF");
+
+	try {
+		// When recovery is started
+		$status = recovery_overlap_run($this->root)->wait(120);
+	} finally {
+		$this->db->exec('DROP TRIGGER lose_recovery_lock');
+		chmod($this->cache . '/locks', 0700);
+	}
+
+	// Then it stops with an error, sends no records and leaves no pid behind
+	expect($status)->toBe(1)
+		->and(file_get_contents($this->log))->toContain('RECOVERY: No pid exists, starting recovery process')
+		->and(file_get_contents($this->log))->toContain('ERROR: The run lock for recovery was lost')
+		->and(file_get_contents($this->log))->not->toContain('RECOVERY: Getting max_time')
+		->and(recovery_overlap_pid($this->db))->toBeNull();
+});
