@@ -148,6 +148,16 @@ describe('core plugin decoupling APIs', function () {
 			->and(cacti_device_dataset(99))->toBe([]);
 	});
 
+	it('applies the listed user\'s hide_disabled setting, not the signed-in user\'s', function () {
+		// The signed-in user 8 hides disabled Devices; user 7 has no such setting.
+		$_SESSION[SESS_USER_ID] = 8;
+		$_SESSION[OPTIONS_USER] = ['hide_disabled' => 'on'];
+
+		expect(array_column(cacti_device_dataset(7), 'id'))->toBe([1, 2, 3])
+			->and(array_column(cacti_device_dataset(8), 'id'))->toBe([1])
+			->and($_SESSION[OPTIONS_USER])->toBe(['hide_disabled' => 'on']);
+	});
+
 	it('treats every sql_save() result except false as a save', function () {
 		expect(cacti_sql_save_ok(42))->toBeTrue()
 			->and(cacti_sql_save_ok(0))->toBeTrue()

@@ -1258,10 +1258,14 @@ function read_user_setting(string $config_name, mixed $default = false, bool $fo
 		$effective_uid = $user;
 	}
 
-	if (!$force) {
-		if (isset($_SESSION[OPTIONS_USER])) {
-			$user_config_array = $_SESSION[OPTIONS_USER];
-		}
+	// The session cache holds the signed-in user's settings only. Another
+	// user's setting is read from the database and never cached there.
+	$own_user = $user == 0 || (isset($_SESSION[SESS_USER_ID]) && $effective_uid == $_SESSION[SESS_USER_ID]);
+
+	$user_config_array = [];
+
+	if (!$force && $own_user && isset($_SESSION[OPTIONS_USER])) {
+		$user_config_array = $_SESSION[OPTIONS_USER];
 	}
 
 	// We use isset instead of array_key_exists so that
@@ -1289,10 +1293,12 @@ function read_user_setting(string $config_name, mixed $default = false, bool $fo
 			$user_config_array[$config_name] = read_default_user_setting($config_name);
 		}
 
-		$set_var = CACTI_WEB ? '_SESSION' : 'config';
-		$set_key = CACTI_WEB ? OPTIONS_USER : 'config_user_options_array';
+		if ($own_user) {
+			$set_var = CACTI_WEB ? '_SESSION' : 'config';
+			$set_key = CACTI_WEB ? OPTIONS_USER : 'config_user_options_array';
 
-		${$set_var}[$set_key] = $user_config_array;
+			${$set_var}[$set_key] = $user_config_array;
+		}
 	}
 
 	return $user_config_array[$config_name];
