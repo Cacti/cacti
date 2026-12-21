@@ -72,6 +72,7 @@ class ChangedPhpCoverageTest(unittest.TestCase):
         'tests/Helpers/SourceSlice.php',
         'tests/Helpers/PhpSource.php',
         'cli/fetch_plugins.php',
+        'cli/add_tree.php',
                          'tests/e2e/Dockerfile', 'tests/e2e/entrypoint.sh',
                          'tests/e2e/docker-compose.yml', 'tests/e2e/ldap/50-e2e.ldif',
         'tests/fixtures/snmp-coverage/Dockerfile',

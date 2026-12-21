@@ -121,6 +121,7 @@ def validate_fixture_contract(request, path, root):
         'tests/Helpers/SourceSlice.php',
         'tests/Helpers/PhpSource.php',
         'cli/fetch_plugins.php',
+        'cli/add_tree.php',
         'tests/e2e/Dockerfile',
         'tests/e2e/entrypoint.sh',
         'tests/e2e/docker-compose.yml',
