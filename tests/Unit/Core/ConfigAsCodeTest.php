@@ -33,16 +33,18 @@ require_once dirname(__DIR__, 3) . '/lib/utility.php';
 require_once dirname(__DIR__, 3) . '/lib/config_as_code.php';
 
 /**
- * Creates the tables get_item_xml() and import_xml_data() use for CDEFs.
+ * Creates the tables get_item_xml() and import_xml_data() use for CDEFs and
+ * data input methods.
  * Run after template_exchange_wire(), which loads the form arrays.
  */
 function config_as_code_test_seed(PDO $conn) : void {
 	global $fields_cdef_edit, $fields_data_query_edit, $fields_data_query_item_edit;
 	global $fields_grprint_presets_edit, $fields_host_template_edit, $fields_profile_edit;
+	global $fields_data_input_edit, $fields_data_input_field_edit, $fields_data_input_field_edit_1;
 
 	// every table that import_xml_data() unions into its hash cache
 	foreach (['graph_templates', 'graph_templates_item', 'graph_template_input', 'data_template',
-		'data_template_rrd', 'data_input', 'data_input_fields', 'snmp_query_graph_sv',
+		'data_template_rrd', 'snmp_query_graph_sv',
 		'snmp_query_graph_rrd_sv', 'vdef', 'vdef_items'] as $table) {
 		$conn->exec("CREATE TABLE $table (id INTEGER PRIMARY KEY, hash TEXT, name TEXT)");
 	}
@@ -51,6 +53,9 @@ function config_as_code_test_seed(PDO $conn) : void {
 	$conn->exec('CREATE TABLE cdef_items (id INTEGER PRIMARY KEY, hash TEXT, cdef_id INTEGER, sequence INTEGER, type INTEGER, value TEXT)');
 
 	template_exchange_table($conn, 'cdef', ['id INTEGER PRIMARY KEY', 'hash TEXT'], $fields_cdef_edit);
+	template_exchange_table($conn, 'data_input', ['id INTEGER PRIMARY KEY', 'hash TEXT'], $fields_data_input_edit);
+	template_exchange_table($conn, 'data_input_fields', ['id INTEGER PRIMARY KEY', 'hash TEXT', 'data_input_id INTEGER', 'name TEXT', 'sequence INTEGER NOT NULL DEFAULT 0'],
+		$fields_data_input_field_edit + $fields_data_input_field_edit_1);
 	template_exchange_table($conn, 'snmp_query', ['id INTEGER PRIMARY KEY', 'hash TEXT'], $fields_data_query_edit);
 	template_exchange_table($conn, 'snmp_query_graph', ['id INTEGER PRIMARY KEY', 'hash TEXT', 'snmp_query_id INTEGER'], $fields_data_query_item_edit);
 	template_exchange_table($conn, 'graph_templates_gprint', ['id INTEGER PRIMARY KEY', 'hash TEXT'], $fields_grprint_presets_edit);
@@ -72,6 +77,30 @@ function config_as_code_test_cdefs(PDO $conn) : void {
 		(21, 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 2, 1, 5, '1'),
 		(22, '99999999999999999999999999999999', 2, 2, 6, '2'),
 		(23, '88888888888888888888888888888888', 2, 3, 2, '3')");
+}
+
+/**
+ * A script data input method with two inputs and one output.  The import
+ * renumbers the inputs from their order in input_string.
+ */
+function config_as_code_test_data_input(PDO $conn) : void {
+	$conn->exec("INSERT INTO data_input (id, hash, name, type_id, input_string)
+		VALUES (5, '77777777777777777777777777777777', 'Ping & Loss', 1, '<path_cacti>/scripts/ping.php <host> <count>')");
+	$conn->exec("INSERT INTO data_input_fields (id, hash, data_input_id, name, data_name, input_output, update_rra, sequence, type_code, regexp_match, allow_nulls) VALUES
+		(51, '66666666666666666666666666666666', 5, 'Hostname', 'host', 'in', '', 1, 'hostname', '', ''),
+		(52, '55555555555555555555555555555555', 5, 'Count', 'count', 'in', '', 2, '', '^[0-9]+$', 'on'),
+		(53, '44444444444444444444444444444444', 5, 'Loss', 'loss', 'out', 'on', 0, '', '', '')");
+}
+
+/**
+ * @return array<int,array<string,mixed>> The data input method rows without their ids
+ */
+function config_as_code_test_dump_data_input(PDO $conn) : array {
+	return $conn->query('SELECT d.hash, d.name, d.type_id, d.input_string, f.hash AS field_hash, f.name AS field_name,
+			f.data_name, f.input_output, f.update_rra, f.sequence, f.type_code, f.regexp_match, f.allow_nulls
+		FROM data_input d
+		JOIN data_input_fields f ON f.data_input_id = d.id
+		ORDER BY d.hash, f.hash')->fetchAll(PDO::FETCH_ASSOC);
 }
 
 /**
@@ -173,6 +202,26 @@ test('exporting, deleting and applying the imports restores the same CDEFs', fun
 		->and(config_as_code_export_template('cdef', config_as_code_test_cdef_id($this->conn, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'), true))->toBe($total);
 });
 
+test('exporting, deleting and applying the import restores the same data input method', function () {
+	config_as_code_test_data_input($this->conn);
+
+	$before = config_as_code_test_dump_data_input($this->conn);
+	$json   = config_as_code_export_template('data_input_method', 5, true);
+
+	$this->conn->exec('DELETE FROM data_input_fields');
+	$this->conn->exec('DELETE FROM data_input');
+
+	$result = config_as_code_import($json, false);
+	$id     = (int) $this->conn->query("SELECT id FROM data_input WHERE hash = '77777777777777777777777777777777'")->fetchColumn();
+
+	expect($GLOBALS['export_errors'])->toBe(0)
+		->and($json)->toContain('"name": "Ping & Loss"')
+		->and($result['ok'])->toBeTrue()
+		->and($result['info']['data_input_method'][0])->toMatchArray(['title' => 'Ping & Loss', 'type' => 'new', 'result' => 'success'])
+		->and(config_as_code_test_dump_data_input($this->conn))->toBe($before)
+		->and(config_as_code_export_template('data_input_method', $id, true))->toBe($json);
+});
+
 test('an edited export shows up in the diff and is applied by the import', function () {
 	$json   = config_as_code_export_template('cdef', 2, true);
 	$edited = str_replace('"name": "Total Bits"', '"name": "Total Bits (edited)"', $json);
@@ -219,3 +268,18 @@ test('cli/config_as_code.php refuses any format but json', function (string $for
 	expect($rc)->toBe(1)
 		->and(implode("\n", $out))->toContain("ERROR: Unsupported config-as-code format '$format'; only json is supported.");
 })->with(['yaml', 'xml']);
+
+test('cli/config_as_code.php refuses an option given more than once', function (string $args, string $option) {
+	$cli = dirname(__DIR__, 3) . '/cli/config_as_code.php';
+	$out = [];
+	$rc  = 0;
+
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($cli) . ' ' . $args . ' 2>&1', $out, $rc);
+
+	expect($rc)->toBe(1)
+		->and(implode("\n", $out))->toContain("ERROR: Option --$option was given more than once.");
+})->with([
+	'value option' => ['--action=export --id=1 --id=2', 'id'],
+	'format'       => ['--action=export --id=1 --format=json --format=json', 'format'],
+	'flag'         => ['--action=import --file=x.json --apply --apply', 'apply'],
+]);
