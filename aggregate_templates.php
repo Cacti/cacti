@@ -69,6 +69,8 @@ switch (grv('action')) {
  * aggregate_form_save	the save function
  */
 function aggregate_form_save() : void {
+	csrf_require_post();
+
 	// make sure we are saving aggregate template
 	if (!isrv('save_component_template')) {
 		header('Location: aggregate_templates.php?action=edit&id=' . gnrv('id'));

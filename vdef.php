@@ -114,6 +114,8 @@ function draw_vdef_preview(int $vdef_id) : void {
 }
 
 function vdef_form_save() : void {
+	csrf_require_post();
+
 	if (isrv('save_component_vdef')) {
 		$save['id']   = gfrv('id');
 		$save['hash'] = get_hash_vdef(grv('id'));

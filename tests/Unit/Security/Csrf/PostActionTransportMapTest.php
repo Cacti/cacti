@@ -35,7 +35,8 @@ function post_action_transport_map(string $root) : array {
 }
 
 /**
- * Return the actions each page's dispatcher guard sends to csrf_require_post().
+ * Return the actions each page's dispatcher guard sends to csrf_require_post(),
+ * either in a top-level in_array() guard or as the first statement of its case.
  *
  * @param string $root The Cacti root directory
  *
@@ -45,14 +46,23 @@ function post_action_dispatcher_guards(string $root) : array {
 	$guards = [];
 
 	foreach (glob($root . '/*.php') as $file) {
-		if (!preg_match_all('/^if \(in_array\(grv\(\'action\'\), \[(.*?)\], true\)\) \{\s*csrf_require_post\(\);/ms', file_get_contents($file), $matches)) {
-			continue;
+		$source = file_get_contents($file);
+		$found  = [];
+
+		if (preg_match_all('/^if \(in_array\(grv\(\'action\'\), \[(.*?)\], true\)\) \{\s*csrf_require_post\(\);/ms', $source, $matches)) {
+			foreach ($matches[1] as $list) {
+				preg_match_all("/'([^']+)'/", $list, $names);
+
+				$found = array_merge($found, $names[1]);
+			}
 		}
 
-		foreach ($matches[1] as $list) {
-			preg_match_all("/'([^']+)'/", $list, $names);
+		if (preg_match_all('/^\t\tcase \'([a-z_]+)\':\s*csrf_require_post\(\);/m', $source, $cases)) {
+			$found = array_merge($found, $cases[1]);
+		}
 
-			$guards[basename($file)] = array_merge($guards[basename($file)] ?? [], $names[1]);
+		if ($found !== []) {
+			$guards[basename($file)] = $found;
 		}
 	}
 
