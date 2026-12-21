@@ -355,6 +355,7 @@ function upgrade_to_1_3_0() : void {
 	$data['comment']    = 'Holds mappings of Automation Templates to Rules';
 	$data['row_format'] = 'Dynamic';
 	db_install_update_table('automation_templates_rules', $data);
+	upgrade_tree_rule_associations_1_3_0();
 
 	// add automation hashes
 	$tables = [
@@ -1589,6 +1590,24 @@ function upgrade_retired_themes_1_3_0() : void {
 
 	db_install_execute('UPDATE settings SET value = ? WHERE name = ? AND value IN (?, ?)', $params);
 	db_install_execute('UPDATE settings_user SET value = ? WHERE name = ? AND value IN (?, ?)', $params);
+}
+
+/**
+ * Logs the Tree Rules associated with a Device Template.
+ *
+ * Earlier builds saved these associations but never ran them. They run now, so
+ * the Devices of those templates may be placed in other Trees than before.
+ *
+ * @return void
+ */
+function upgrade_tree_rule_associations_1_3_0() : void {
+	$rules = db_fetch_row('SELECT COUNT(*) AS rules, COUNT(DISTINCT template_id) AS templates
+		FROM automation_templates_rules
+		WHERE rule_type = 2');
+
+	if (!empty($rules['rules'])) {
+		cacti_log(sprintf('NOTE: %d Tree Rule associations of %d Device Templates, ignored before, now apply. Devices of these templates may be placed in other Trees than before.', $rules['rules'], $rules['templates']), false, 'INSTALL');
+	}
 }
 
 /**
