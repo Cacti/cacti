@@ -528,3 +528,14 @@ it('shows the site:add help when given no options, as add_site.php did', functio
 	expect($run->status)->toBe(0)
 		->and($run->output)->toStartWith('usage: cacti site:add ');
 });
+it('shows the help when given no options, as the old scripts did', function (string $class, string $name): void {
+	$run = ConsoleTester::of(new $class())->run([$name]);
+
+	expect($run->status)->toBe(0, $run->errors)
+		->and($run->output)->toStartWith("usage: cacti $name ")
+		->and($run->errors)->toBe('');
+})->with([
+	'add_tree.php'      => [AddTreeCommand::class, 'tree:add'],
+	'change_device.php' => [ChangeDeviceCommand::class, 'device:change'],
+	'remove_device.php' => [RemoveDeviceCommand::class, 'device:remove'],
+]);
