@@ -91,6 +91,9 @@ sed -e "s|\$database_default *= *'cacti'|\$database_default = '$main'|" \
 	include/config.php.dist > include/config.php
 mkdir -p log cache
 
+# db_connect_real() refuses a database without Cacti tables, so the remote collector needs the schema too.
+db "$remote" < cacti.sql
+
 printf 'Scenario: a 1.2.31 upgrade moves the debounce settings\n'
 git show release/1.2.31:cacti.sql | db "$main"
 sql "UPDATE version SET cacti = '1.2.31'"
