@@ -32,7 +32,7 @@ run_curl -o /dev/null \
     --data-urlencode "login_username=admin" \
     --data-urlencode "login_password=cacti-e2e-admin" \
     --data-urlencode "__csrf_magic=$CSRF" \
-    --data-urlencode "realm=local" \
+    --data-urlencode "realm=0" \
     'http://127.0.0.1/index.php'
 
 # Fetch settings.php?tab=path. Several Path-tab descriptions contain literal <strong>
