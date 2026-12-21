@@ -38,7 +38,8 @@ require_once __DIR__ . '/ip.php';
 require_once __DIR__ . '/CactiDate.php';
 
 /**
- * Performs an SSRF-hardened outbound HTTP request.
+ * Performs an SSRF-hardened outbound HTTP request. The guarded Guzzle client
+ * handles ordinary requests. Poller limits and fractional or expired timeouts use cacti_http_multi().
  *
  * Every outbound fetch of an admin-supplied URL (OpenID discovery documents,
  * JWKS, userinfo, token endpoints, etc.) must go through this function rather
@@ -56,7 +57,8 @@ require_once __DIR__ . '/CactiDate.php';
  *                        'private_network_origins' (origins explicitly allowed to use
  *                        private or loopback addresses, rechecked at each hop),
  *                        'max_redirects' (int, default 0), 'max_bytes' (int, abandon
- *                        bodies larger than this), 'deadline' (microtime(true) value the
+ *                        bodies larger than this; a request without any of the
+ *                        poller options stops at 16 MiB), 'deadline' (microtime(true) value the
  *                        request may not run past, whatever its timeout) and
  *                        'blocked_subnets' (list of CIDR ranges refused instead of all
  *                        non-public space). See
@@ -65,7 +67,97 @@ require_once __DIR__ . '/CactiDate.php';
  * @return array{success: bool, status: int, body: string, error: string}
  */
 function cacti_http(string $method, string $url, array $options = []) : array {
-	return cacti_http_multi([['method' => $method, 'url' => $url, 'options' => $options]])[0];
+	// Poller options need the multi transport's per-hop checks and shared deadline.
+	$timeout = (float) ($options['timeout'] ?? 10);
+
+	if (isset($options['max_redirects']) || isset($options['max_bytes']) || isset($options['deadline'])
+		|| isset($options['blocked_subnets']) || $timeout <= 0 || $timeout !== (float) (int) $timeout) {
+		return cacti_http_multi([['method' => $method, 'url' => $url, 'options' => $options]])[0];
+	}
+
+	if ($url === '' || $method === '') {
+		return ['success' => false, 'status' => 0, 'body' => '', 'error' => 'Invalid URL'];
+	}
+
+	$parts = parse_url($url);
+
+	if ($parts === false || empty($parts['scheme']) || empty($parts['host'])) {
+		return ['success' => false, 'status' => 0, 'body' => '', 'error' => 'Invalid URL'];
+	}
+
+	$scheme = strtolower($parts['scheme']);
+
+	if (!in_array($scheme, ['https', 'http'], true)) {
+		return ['success' => false, 'status' => 0, 'body' => '', 'error' => 'Unsupported URL scheme'];
+	}
+
+	if (isset($options['allowed_hosts']) && !in_array($parts['host'], $options['allowed_hosts'], true)) {
+		return ['success' => false, 'status' => 0, 'body' => '', 'error' => 'Host not allowed'];
+	}
+
+	$headers = [];
+
+	foreach ($options['headers'] ?? [] as $line) {
+		[$name, $value] = array_pad(explode(':', (string) $line, 2), 2, '');
+
+		// A line with a colon and no value was never sent, so it is skipped here too.
+		if (trim($name) !== '' && trim($value) !== '') {
+			$headers[trim($name)][] = trim($value);
+		}
+	}
+
+	// Without a max_bytes option a response is still held to a default size.
+	$sink = new Cacti\Http\BoundedSink(Cacti\Http\ClientFactory::MAX_BYTES);
+
+	$request = [
+		GuzzleHttp\RequestOptions::TIMEOUT          => (int) ($options['timeout'] ?? Cacti\Http\ClientFactory::TIMEOUT),
+		Cacti\Http\ClientFactory::PRIVATE_ORIGINS   => $options['private_network_origins'] ?? [],
+		GuzzleHttp\RequestOptions::SINK             => $sink,
+		GuzzleHttp\RequestOptions::ON_HEADERS       => $sink->checkDeclaredLength(...),
+	];
+
+	if (isset($options['body'])) {
+		$request[GuzzleHttp\RequestOptions::BODY] = (string) $options['body'];
+
+		// A body sent without a type has always gone out as a form post.
+		if (!array_key_exists('content-type', array_change_key_case($headers, CASE_LOWER))) {
+			$headers['Content-Type'][] = 'application/x-www-form-urlencoded';
+		}
+	}
+
+	$request[GuzzleHttp\RequestOptions::HEADERS] = $headers;
+
+	try {
+		$response = Cacti\Http\ClientFactory::shared()->request(strtoupper($method), $url, $request);
+	} catch (Cacti\Http\UnsafeTargetException $e) {
+		return ['success' => false, 'status' => 0, 'body' => '', 'error' => $e->getMessage()];
+	} catch (InvalidArgumentException $e) {
+		// The library's message quotes the URL or header it rejected, which
+		// can hold a credential.
+		return ['success' => false, 'status' => 0, 'body' => '', 'error' => 'Invalid request'];
+	} catch (GuzzleHttp\Exception\GuzzleException $e) {
+		if ($sink->exceeded()) {
+			return ['success' => false, 'status' => 0, 'body' => '', 'error' => 'Response exceeds ' . Cacti\Http\ClientFactory::MAX_BYTES . ' bytes'];
+		}
+
+		// Report cURL's own error text. The exception message adds the full
+		// request URL, query string included.
+		$context = method_exists($e, 'getHandlerContext') ? $e->getHandlerContext() : [];
+		$error   = is_string($context['error'] ?? null) ? $context['error'] : '';
+
+		return ['success' => false, 'status' => 0, 'body' => '', 'error' => $error !== '' ? $error : 'Request failed'];
+	} catch (RuntimeException $e) {
+		return ['success' => false, 'status' => 0, 'body' => '', 'error' => $e->getMessage()];
+	}
+
+	$status = $response->getStatusCode();
+
+	return [
+		'success' => $status >= 200 && $status < 300,
+		'status'  => $status,
+		'body'    => (string) $response->getBody(),
+		'error'   => $status >= 300 ? 'HTTP ' . $status : ''
+	];
 }
 
 /**
@@ -499,14 +591,7 @@ function cacti_http_finish(CurlMultiHandle $multi, stdClass $transfer, int $code
  *                $url has no http(s) scheme or no host.
  */
 function cacti_http_origin(string $url) : string {
-	$parts  = parse_url($url);
-	$scheme = is_array($parts) ? strtolower($parts['scheme'] ?? '') : '';
-
-	if (empty($parts['host']) || !in_array($scheme, ['https', 'http'], true)) {
-		return '';
-	}
-
-	return $scheme . '://' . strtolower($parts['host']) . ':' . ($parts['port'] ?? ($scheme === 'https' ? 443 : 80));
+	return Cacti\Http\AddressGuard::origin($url);
 }
 
 /**
@@ -520,8 +605,7 @@ function cacti_http_origin(string $url) : string {
  * @return bool True for a private or loopback address.
  */
 function cacti_http_private_network_address(string $ip) : bool {
-	return IpUtils::checkIp($ip, ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '127.0.0.0/8', '::1/128', 'fc00::/7'])
-		&& !IpUtils::checkIp($ip, ['fd00:ec2::/32']);
+	return Cacti\Http\AddressGuard::isPrivateNetworkAddress($ip);
 }
 
 /**
@@ -761,15 +845,7 @@ function cacti_http_resolve_async(stdClass $transfer) : void {
  * @return string|null The embedded IPv4 address, or null.
  */
 function cacti_http_ipv4_mapped_address(string $ip) : ?string {
-	$binary = @inet_pton($ip);
-
-	if ($binary === false || strlen($binary) !== 16 || substr($binary, 0, 10) !== str_repeat("\x00", 10) || substr($binary, 10, 2) !== "\xff\xff") {
-		return null;
-	}
-
-	$embedded = inet_ntop(substr($binary, 12, 4));
-
-	return $embedded !== false ? $embedded : null;
+	return Cacti\Http\AddressGuard::ipv4MappedAddress($ip);
 }
 
 /**
@@ -780,9 +856,7 @@ function cacti_http_ipv4_mapped_address(string $ip) : ?string {
  * @param string $host An IPv6/IPv4 address or hostname, optionally already bracketed.
  */
 function cacti_http_bracket_ipv6(string $host) : string {
-	$bare = trim($host, '[]');
-
-	return filter_var($bare, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) ? '[' . $bare . ']' : $host;
+	return Cacti\Http\AddressGuard::bracketIpv6($host);
 }
 
 /**
