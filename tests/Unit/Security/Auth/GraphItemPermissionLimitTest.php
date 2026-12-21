@@ -44,7 +44,12 @@ function read_user_setting(string $name, mixed $default = false, bool $force = f
 }
 
 function get_allowed_devices(string $sql_where = '', string $sql_order = 'description', string $sql_limit = '', int &$total_rows = 0, int $user_id = 0, int $device_id = 0) : array {
-	return array_map(fn (int $id) : array => ['id' => (string) $id], $GLOBALS['item_limit_devices']);
+	throw new \LogicException('the item lookup must not read the whole list of permitted devices');
+}
+
+// the device policy as the real helper words it: a WHERE clause over host AS h
+function get_allowed_devices_where(int $user_id, string $sql_where = '') : string {
+	return $GLOBALS['item_limit_devices'] === [] ? 'WHERE 1 = 0' : 'WHERE h.id IN (' . implode(', ', $GLOBALS['item_limit_devices']) . ')';
 }
 
 function is_device_allowed(int $device_id, int $user_id = 0) : bool {
@@ -87,10 +92,13 @@ function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
 	$db->exec('CREATE TABLE data_local (id INTEGER, host_id INTEGER)');
 	$db->exec('CREATE TABLE data_template_data (local_data_id INTEGER, name_cache TEXT)');
 	$db->exec('CREATE TABLE data_template_rrd (id INTEGER, local_data_id INTEGER, data_source_name TEXT)');
-	$db->exec('CREATE TABLE host (id INTEGER, deleted TEXT, disabled TEXT)');
+	$db->exec('CREATE TABLE host (id INTEGER, deleted TEXT, disabled TEXT, host_template_id INTEGER DEFAULT 0)');
+	$db->exec('CREATE TABLE graph_local (id INTEGER, host_id INTEGER, graph_template_id INTEGER)');
+	$db->exec('CREATE TABLE graph_templates (id INTEGER)');
+	$db->exec('CREATE TABLE host_template (id INTEGER)');
 
 	foreach ([10, 20] as $id) {
-		$db->exec("INSERT INTO host VALUES ($id, '" . (in_array($id, $GLOBALS['item_limit_deleted'], true) ? 'on' : '') . "', '" . (in_array($id, $GLOBALS['item_limit_disabled'], true) ? 'on' : '') . "')");
+		$db->exec("INSERT INTO host VALUES ($id, '" . (in_array($id, $GLOBALS['item_limit_deleted'], true) ? 'on' : '') . "', '" . (in_array($id, $GLOBALS['item_limit_disabled'], true) ? 'on' : '') . "', 0)");
 	}
 
 	foreach ([[1, 10, 'alpha'], [2, 10, 'bravo'], [3, 20, 'charlie'], [4, 0, 'delta'], [5, 20, 'echo']] as [$id, $host, $name]) {
@@ -117,6 +125,15 @@ beforeEach(function () : void {
 test('the limit counts only items the user may view', function () : void {
 	expect(array_column(get_allowed_graph_items('', 'name_cache', 2, 5), 'id'))->toBe([3, 4])
 		->and(array_column(get_allowed_graph_items('', 'name_cache', 3, 5), 'id'))->toBe([3, 4, 5]);
+});
+
+test('the device permission is part of the item query', function () : void {
+	get_allowed_graph_items('', 'name_cache', 2, 5);
+
+	// one statement, with the permitted devices as a subquery rather than an id list
+	expect($GLOBALS['item_limit_sql'])->toHaveCount(1)
+		->and($GLOBALS['item_limit_sql'][0])->toContain('FROM host AS h')
+		->and($GLOBALS['item_limit_sql'][0])->not->toContain('IN (0, 20)');
 });
 
 test('a filter with alternatives stays inside the device permission', function () : void {

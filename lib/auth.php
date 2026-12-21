@@ -3707,6 +3707,36 @@ function get_allowed_branches(string $sql_where = '', string $sql_order = 'name'
 }
 
 /**
+ * Returns the WHERE clause that limits the devices of a query to those a user may view
+ *
+ * The clause reads host AS h, graph_local AS gl, graph_templates AS gt and
+ * host_template AS ht, joined as get_allowed_devices() joins them. It leaves out
+ * deleted devices, and disabled ones when the user hides them.
+ *
+ * @param int    $user_id   The user whose permissions apply.
+ * @param string $sql_where An extra condition, already in parentheses.
+ *
+ * @return string The clause, starting with WHERE.
+ */
+function get_allowed_devices_where(int $user_id, string $sql_where = '') : string {
+	if (read_user_setting('hide_disabled', false, false, $user_id) == 'on') {
+		$sql_where .= ($sql_where != '' ? ' AND ' : '') . '(h.disabled = "" OR h.disabled IS NULL)';
+	}
+
+	if ($sql_where != '') {
+		$sql_where = "WHERE ((h.id > 0 AND h.deleted = '') OR h.id IS NULL) AND $sql_where";
+	} else {
+		$sql_where = "WHERE ((h.id > 0 AND h.deleted = '') OR h.id IS NULL) ";
+	}
+
+	if (!get_simple_device_perms($user_id)) {
+		$sql_where = get_policy_where(read_config_option('graph_auth_method'), get_policies($user_id), $sql_where);
+	}
+
+	return $sql_where;
+}
+
+/**
  * Returns the list of devices that the user is allowed to access.
  * This function is generally intended for both listbox and table displays as well as other tasks.
  *
@@ -3740,8 +3770,6 @@ function get_allowed_devices(string $sql_where = '', string $sql_order = 'descri
 		}
 	}
 
-	$simple_perms = get_simple_device_perms($user_id);
-
 	$init_rows = $total_rows;
 
 	$host_list = [];
@@ -3756,28 +3784,11 @@ function get_allowed_devices(string $sql_where = '', string $sql_order = 'descri
 		$sql_order = "ORDER BY $sql_order";
 	}
 
-	if (read_user_setting('hide_disabled', false, false, $user_id) == 'on') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : '') . '(h.disabled = "" OR h.disabled IS NULL)';
-	}
-
-	if ($sql_where != '') {
-		$sql_where = "WHERE ((h.id > 0 AND h.deleted = '') OR h.id IS NULL) AND $sql_where";
-	} else {
-		$sql_where = "WHERE ((h.id > 0 AND h.deleted = '') OR h.id IS NULL) ";
-	}
+	$sql_where = get_allowed_devices_where($user_id, $sql_where);
 
 	if ($device_id > 0) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' h.id = ?';
+		$sql_where .= ' AND h.id = ?';
 		$sql_params[] = $device_id;
-	}
-
-	$graph_auth_method = read_config_option('graph_auth_method');
-
-	// get policies for all groups and user
-	$policies = get_policies($user_id);
-
-	if (!$simple_perms) {
-		$sql_where = get_policy_where($graph_auth_method, $policies, $sql_where);
 	}
 
 	if ($total_rows != -2) {
@@ -4474,18 +4485,20 @@ function get_allowed_graph_items(string $sql_where, string $sql_order = 'name', 
 		$sql_where = 'WHERE (' . $sql_where . ')';
 	}
 
-	// the limit has to count permitted items only, so the query needs the permitted devices
+	// the limit has to count permitted items only, so the query applies the device policy
 	if (!get_simple_device_perms($user_id)) {
-		$host_rows = -1;
-		$hosts     = get_allowed_devices('', '', '', $host_rows, $user_id);
-
-		if (!cacti_sizeof($hosts)) {
-			return [];
-		}
+		$devices = 'SELECT h.id
+			FROM host AS h
+			LEFT JOIN graph_local AS gl
+			ON h.id=gl.host_id
+			LEFT JOIN graph_templates AS gt
+			ON gt.id=gl.graph_template_id
+			LEFT JOIN host_template AS ht
+			ON h.host_template_id=ht.id
+			' . get_allowed_devices_where($user_id);
 
 		// items without a device are open to a user who may view any device
-		$host_ids   = array_merge([0], array_map(intval(...), array_column($hosts, 'id')));
-		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . 'dl.host_id IN (' . implode(', ', $host_ids) . ')';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . "(dl.host_id IN ($devices) OR (dl.host_id = 0 AND EXISTS ($devices)))";
 	} else {
 		// a user who may view every device is still not shown these
 		$visible = "h.deleted = ''";

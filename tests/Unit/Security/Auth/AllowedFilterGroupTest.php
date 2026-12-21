@@ -27,7 +27,7 @@ if (!defined('SESS_USER_ID')) {
 
 require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 
-foreach (['get_policy_where', 'get_allowed_devices', 'get_allowed_site_devices', 'get_allowed_graphs', 'get_allowed_aggregate_graphs', 'get_allowed_graph_templates'] as $function) {
+foreach (['get_policy_where', 'get_allowed_devices_where', 'get_allowed_devices', 'get_allowed_site_devices', 'get_allowed_graphs', 'get_allowed_aggregate_graphs', 'get_allowed_graph_templates'] as $function) {
 	cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/auth.php', $function, __NAMESPACE__);
 }
 
