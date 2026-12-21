@@ -241,6 +241,23 @@ describe('migrated native DB commands via bin/cacti and cli/', function (): void
 			->and($res['stdout'])->toContain("\$data['charset'] = 'utf8mb4';", "\$data['row_format'] = 'Dynamic';", "db_table_create ('host', \$data);");
 	});
 
+	it('grants a group a tree and refreshes its members against MariaDB', function (): void {
+		$pdo = ConsoleCliFixture::pdo();
+		$pdo->exec("INSERT INTO user_auth_group (name, description) VALUES ('native_perm_group', 'Native perms')");
+		$groupId = (int) $pdo->lastInsertId();
+		$userId  = (int) $pdo->query("SELECT id FROM user_auth WHERE username = 'admin'")->fetchColumn();
+		$pdo->exec("INSERT INTO user_auth_group_members (group_id, user_id) VALUES ($groupId, $userId)");
+		$pdo->exec("UPDATE user_auth SET reset_perms = 0 WHERE id = $userId");
+		$treeId = (int) $pdo->query('SELECT id FROM graph_tree ORDER BY id LIMIT 1')->fetchColumn();
+
+		$run = ConsoleCliFixture::run('cli/add_group_perms.php', ["--group-id=$groupId", '--item-type=tree', "--item-id=$treeId"]);
+
+		expect($run['status'])->toBe(0, $run['stderr'])
+			->and($run['stdout'])->toContain('Group Permissions Created')
+			->and((int) $pdo->query("SELECT COUNT(*) FROM user_auth_group_perms WHERE group_id = $groupId AND item_id = $treeId AND type = 2")->fetchColumn())->toBe(1)
+			->and((int) $pdo->query("SELECT reset_perms FROM user_auth WHERE id = $userId")->fetchColumn())->toBeGreaterThan(0);
+	});
+
 	it('runs group:add and user:copy against MariaDB', function (): void {
 		$group = ConsoleCliFixture::run('bin/cacti', ['group:add', '--type=add_group', '--name=native_test_group', '--description=Native Group']);
 		$list  = ConsoleCliFixture::run('cli/add_group.php', ['--list-groups']);

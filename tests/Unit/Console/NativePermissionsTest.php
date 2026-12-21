@@ -83,7 +83,7 @@ final class NativePermissionsTest extends TestCase {
 		self::assertSame([[7, 11, 1], [7, 12, 2], [7, 13, 3], [7, 14, 4]], DB::$db->query('SELECT user_id,item_id,type FROM user_auth_perms ORDER BY type')->fetchAll(PDO::FETCH_NUM));
 		self::assertSame(array_fill(0, 5, 7), DB::$invalidated);
 		$run = $this->command(0, 'group:permissions:add', '--group-id=9', '--item-type=host', '--item-id=13');
-		self::assertSame([['user_auth_group_perms', ['group_id' => 9, 'item_id' => 13, 'type' => 3]]], DB::$saved);
+		self::assertSame([[9, 13, 3]], DB::$db->query('SELECT group_id,item_id,type FROM user_auth_group_perms')->fetchAll(PDO::FETCH_NUM));
 		self::assertStringContainsString('Operators', $run->output);
 		self::assertStringContainsString('13 - edge', $run->output);
 		self::assertSame(6, DB::$switches);
@@ -92,9 +92,9 @@ final class NativePermissionsTest extends TestCase {
 	}
 
 	public function testGroupGrantReportsAFailedSave(): void {
-		DB::$saveFails = true;
-		$run           = $this->command(1, 'group:permissions:add', '--group-id=9', '--item-type=host', '--item-id=13');
-		DB::$saveFails = false;
+		DB::$writeFails = true;
+		$run            = $this->command(1, 'group:permissions:add', '--group-id=9', '--item-type=host', '--item-id=13');
+		DB::$writeFails = false;
 		self::assertStringContainsString('Failed to save group permissions', $run->errors);
 		self::assertStringNotContainsString('Created', $run->output);
 		self::assertSame([], DB::$groupsReset);

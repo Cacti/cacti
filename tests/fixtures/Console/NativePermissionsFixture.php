@@ -18,6 +18,7 @@ final class PermissionsFixture {
 	public static array $copied      = [];
 	public static int $switches      = 0;
 	public static bool $saveFails    = false;
+	public static bool $writeFails   = false;
 	public static bool $copyFails    = false;
 	public static bool $skipInsert   = false;
 	public static bool $coldStart    = false;
@@ -30,6 +31,7 @@ final class PermissionsFixture {
 			CREATE TABLE user_auth_group (id INTEGER PRIMARY KEY, name TEXT);
 			INSERT INTO user_auth_group VALUES (9,'Operators');
 			CREATE TABLE user_auth_perms (user_id INTEGER, item_id INTEGER, type INTEGER, PRIMARY KEY(user_id,item_id,type));
+			CREATE TABLE user_auth_group_perms (group_id INTEGER, item_id INTEGER, type INTEGER, PRIMARY KEY(group_id,item_id,type));
 			CREATE TABLE graph_templates_graph (local_graph_id INTEGER);
 			INSERT INTO graph_templates_graph VALUES (11);
 			CREATE TABLE graph_tree (id INTEGER);
@@ -62,6 +64,10 @@ function db_fetch_row_prepared(string $sql, array $params): mixed {
 }
 
 function db_execute_prepared(string $sql, array $params): bool {
+	if (PermissionsFixture::$writeFails) {
+		return false;
+	}
+
 	PermissionsFixture::query($sql, $params);
 
 	return true;

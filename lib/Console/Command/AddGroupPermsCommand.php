@@ -85,13 +85,10 @@ final class AddGroupPermsCommand extends VersionedCommand {
 			return 1;
 		}
 
-		$saved = sql_save(
-			[
-				'group_id' => $groupId,
-				'item_id'  => $itemId,
-				'type'     => $itemType,
-			],
-			'user_auth_group_perms'
+		// the table has no id column, so sql_save() would report false after a write
+		$saved = db_execute_prepared(
+			'REPLACE INTO user_auth_group_perms (group_id, item_id, type) VALUES (?, ?, ?)',
+			[$groupId, $itemId, $itemType]
 		);
 
 		if ($saved === false) {

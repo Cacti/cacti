@@ -324,3 +324,15 @@ it('registers the template, data query and database commands under their names a
 
 	expect($app->run(['graph:remove-broken', '--report', '--remove'])->status)->toBe(1);
 });
+
+it('shows the help when given no options, as the old scripts did', function (string $class, string $name): void {
+	$run = ConsoleTester::of(new $class())->run([$name]);
+
+	expect($run->status)->toBe(0, $run->errors)
+		->and($run->output)->toStartWith("usage: cacti $name ")
+		->and($run->errors)->toBe('');
+})->with([
+	'add_tree.php'      => [AddTreeCommand::class, 'tree:add'],
+	'change_device.php' => [ChangeDeviceCommand::class, 'device:change'],
+	'remove_device.php' => [RemoveDeviceCommand::class, 'device:remove'],
+]);
