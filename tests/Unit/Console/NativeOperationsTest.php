@@ -81,14 +81,17 @@ final class NativeOperationsTest extends TestCase {
 
 	public function testVerboseAndDebugShowTheGeocodingRequest(): void {
 		DB::$rows = ['FROM sites' => [], 'geocode' => '{"results":[{"geometry":{"location":{"lat":48.5,"lng":-0.25}}}]}'];
-		$verbose  = $this->command(0, ...[...self::GEOCODE, '--verbose', '--proxy=http://ops:pr0xy@192.0.2.8:3128']);
+		$verbose  = $this->command(0, ...[...self::GEOCODE, '--verbose', '--proxy=http://ops:pr0@xy@192.0.2.8:3128']);
 		self::assertStringContainsString('Geocode URL: ' . self::SHOWN_URL, $verbose->output);
 		self::assertStringContainsString('Using HTTPS proxy: http://192.0.2.8:3128', $verbose->output);
 		self::assertStringNotContainsString('Result was:', $verbose->output);
 		self::assertStringNotContainsString('k3y', $verbose->output . $verbose->errors);
-		self::assertStringNotContainsString('pr0xy', $verbose->output . $verbose->errors);
-		self::assertSame('http://ops:pr0xy@192.0.2.8:3128', DB::$requests[0][CURLOPT_PROXY]);
-		$debug = $this->command(0, ...[...self::GEOCODE, '--debug', '--proxy=[bad']);
+		self::assertStringNotContainsString('pr0', $verbose->output . $verbose->errors);
+		self::assertStringNotContainsString('xy@', $verbose->output);
+		self::assertSame('http://ops:pr0@xy@192.0.2.8:3128', DB::$requests[0][CURLOPT_PROXY]);
+		// a service may echo the request back; the debug dump hides the key there too
+		DB::$rows['geocode'] = '{"request":"key=k3y","results":[{"geometry":{"location":{"lat":48.5,"lng":-0.25}}}]}';
+		$debug               = $this->command(0, ...[...self::GEOCODE, '--debug', '--proxy=[bad']);
 		self::assertStringContainsString('Geocode URL: ' . self::SHOWN_URL, $debug->output);
 		self::assertStringContainsString('Using HTTPS proxy: [bad', $debug->output);
 		self::assertStringContainsString('Result was: stdClass Object', $debug->output);

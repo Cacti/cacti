@@ -27,6 +27,7 @@ declare(strict_types = 1);
 namespace Cacti\Console\Command;
 
 use Cacti\Console\CactiBootstrap;
+use Cacti\Console\Help;
 use Cacti\Console\Input\Invocation;
 use Cacti\Console\Output\CommandConsole;
 use Cacti\Console\Spec\CommandSpec;
@@ -69,6 +70,13 @@ final class AddTreeCommand extends VersionedCommand {
 
 	#[\Override]
 	protected function execute(Invocation $in, CommandConsole $out, string $root): int {
+		// add_tree.php printed its help when it was given nothing
+		if (InvocationArgv::toArgv($in) === []) {
+			$out->result(implode("\n", Help::command('cacti', $this->spec())));
+
+			return 0;
+		}
+
 		CactiBootstrap::bootCli($root);
 		require_once CACTI_PATH_LIBRARY . '/api_automation_tools.php';
 		require_once CACTI_PATH_LIBRARY . '/api_tree.php';

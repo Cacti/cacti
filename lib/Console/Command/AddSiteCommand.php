@@ -333,7 +333,7 @@ final class AddSiteCommand extends VersionedCommand {
 		}
 
 		if ($in->flag('debug')) {
-			$say('Result was: ' . trim(print_r(json_decode($answer), true)));
+			$say('Result was: ' . str_replace($key, 'REDACTED', trim(print_r(json_decode($answer), true))));
 		}
 
 		$json     = json_decode($answer, true);
@@ -373,7 +373,7 @@ final class AddSiteCommand extends VersionedCommand {
 		if ($proxy !== '') {
 			if ($show) {
 				// a proxy URL may carry user:password@; show only where it points
-				$say('Using HTTPS proxy: ' . preg_replace('~^([a-z][a-z0-9+.-]*://)?[^/@]*@~i', '$1', $proxy));
+				$say('Using HTTPS proxy: ' . preg_replace('~^([a-z][a-z0-9+.-]*://)?[^/]*@~i', '$1', $proxy));
 			}
 
 			curl_setopt($curl, CURLOPT_PROXY, $proxy);
