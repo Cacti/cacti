@@ -5540,6 +5540,9 @@ function automation_tree_rule_create_tree(array $tree_data, array $branch_data) 
 				$parent = $branch_id;
 			}
 
+			// branches may have been added to the tree
+			reset_tree_visible_branches();
+
 			return [$tree_id, $parent];
 		} finally {
 			api_tree_release_write_lock($tree_id);

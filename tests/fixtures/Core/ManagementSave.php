@@ -308,6 +308,11 @@ if (str_starts_with($scenario, 'device-')) {
 	foreach (['api_tree_delete_node', 'api_tree_renumber_siblings', 'api_tree_parse_node_data'] as $function) {
 		cacti_fixture_source_function($root . '/lib/api_tree.php', $function, __NAMESPACE__);
 	}
+	foreach (['tree_visible_branches_cache', 'reset_tree_visible_branches'] as $function) {
+		cacti_fixture_source_function($root . '/lib/auth.php', $function, __NAMESPACE__);
+	}
+	$visible = &tree_visible_branches_cache();
+	$visible = ['1:1' => [1 => true]];
 	// the tree write lock is a MariaDB GET_LOCK(), which this SQLite database cannot take
 	function api_tree_acquire_write_lock($tree_id) {
 		return true;
@@ -351,6 +356,7 @@ if (str_starts_with($scenario, 'device-')) {
 			check(db_fetch_assoc_prepared('SELECT id, position FROM graph_tree_items ORDER BY id') === [['id' => 3, 'position' => 1], ['id' => 4, 'position' => 2]], 'Site delete left a gap in the sibling positions');
 			check(db_fetch_cell_prepared('SELECT site_id FROM host WHERE id = 7') === '0' && isset($settings['time_last_change_branch']), 'Site delete left host assignment or tree cache stale');
 			check(db_fetch_cell_prepared('SELECT site_id FROM host WHERE id = 8') === '0', 'Site delete left a removed device assigned to the site');
+			check(tree_visible_branches_cache() === [], 'Site delete kept the visible tree branches of this request');
 			check(db_fetch_cell_prepared('SELECT GROUP_CONCAT(site_id) FROM automation_networks ORDER BY id') === '0,2', 'Site delete left discovery assigning devices to the deleted site');
 		} elseif ($scenario === 'site-save-failure' || $scenario === 'site-delete-failure') {
 			check(db_fetch_cell_prepared('SELECT name FROM sites WHERE id = 1') === 'Old Site' && !$settings && !$titles, 'Failed site write changed related state');

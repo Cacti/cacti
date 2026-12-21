@@ -138,7 +138,7 @@ test('api_tree_delete_node_content deletes by parent and api_tree_sort_branch ba
 	$result = cacti_test_isolated_probe($probe, ['tree_delete_and_sort']);
 
 	expect($result['config_sets'])->toBe(1)
-		->and(array_column($result['deletes'], 'params'))->toBe([[REPORTS_ITEM_TREE, 1, 1, 2], [1, 2], [REPORTS_ITEM_TREE, 1, 1, 1], [1, 1]])
+		->and(array_column($result['deletes'], 'params'))->toBe([[REPORTS_ITEM_TREE, 1, 1, 1, 2], [1, 1, 2]])
 		->and($result['non_recursive_min_queries'])->toBe(0)
 		->and($result['non_recursive_updates'])->toHaveCount(1)
 		->and($result['non_recursive_updates'][0])->toContain('CASE id WHEN 101 THEN 1 WHEN 100 THEN 2 END')

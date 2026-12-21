@@ -199,6 +199,9 @@ function api_device_remove(int $device_id) : void {
 		return;
 	}
 
+	// the tree items of the device are gone
+	reset_tree_visible_branches();
+
 	if ($poller_id > 1) {
 		api_device_purge_from_remote($device_id, $poller_id);
 	}
@@ -299,6 +302,9 @@ function api_device_purge_deleted_devices() : void {
 
 			api_device_purge_from_remote($d['id'], $d['poller_id']);
 		}
+
+		// the tree items of the devices are gone
+		reset_tree_visible_branches();
 	}
 }
 
@@ -443,6 +449,9 @@ function api_device_remove_multi(array $device_ids, int $delete_type = 2) : void
 
 			return;
 		}
+
+		// the tree items of the devices are gone
+		reset_tree_visible_branches();
 
 		if (cacti_sizeof($poller_ids)) {
 			foreach ($poller_ids as $poller_id) {

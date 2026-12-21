@@ -417,6 +417,7 @@ function tree_dnd() : void {
 		 * for Caching.
 		 */
 		set_config_option('time_last_change_branch', time());
+		reset_tree_visible_branches();
 	}
 
 	header('Location: tree.php');
@@ -664,6 +665,7 @@ function form_save() : void {
 					if ($tree_id && $existing && $save['sort_type'] != $prev_order && $save['sort_type'] != TREE_ORDERING_NONE) {
 						api_tree_sort_branch(0, $tree_id);
 						set_config_option('time_last_change_branch', time());
+						reset_tree_visible_branches();
 					}
 				} finally {
 					if ($existing) {
@@ -735,6 +737,7 @@ function form_actions() : void {
 				 */
 				set_config_option('time_last_change_tree', time());
 				set_config_option('time_last_change_branch', time());
+				reset_tree_visible_branches();
 			} elseif (gnrv('drp_action') == '2') { // publish
 				db_execute_prepared("UPDATE graph_tree
 					SET enabled='on',
@@ -749,6 +752,7 @@ function form_actions() : void {
 				 */
 				set_config_option('time_last_change_tree', time());
 				set_config_option('time_last_change_branch', time());
+				reset_tree_visible_branches();
 			} elseif (gnrv('drp_action') == '3') { // un-publish
 				db_execute_prepared("UPDATE graph_tree
 					SET enabled='off',
@@ -763,6 +767,7 @@ function form_actions() : void {
 				 */
 				set_config_option('time_last_change_tree', time());
 				set_config_option('time_last_change_branch', time());
+				reset_tree_visible_branches();
 			} elseif (gnrv('drp_action') == '4') { // un-lock
 				db_execute_prepared("UPDATE graph_tree
 					SET locked=0,
