@@ -45,7 +45,7 @@ foreach (getopt('hHvV', ['action:', 'type:', 'id:', 'format:', 'file:', 'no-deps
 		case 'v':
 		case 'V':
 		case 'version':
-			print 'Cacti Config as Code Utility, Version ' . str_replace('.-1', ' - Dev', trim((string) file_get_contents(__DIR__ . '/../include/cacti_version'))) . PHP_EOL;
+			print 'Cacti Config as Code Utility, Version ' . preg_replace(['/\.-1$/D', '/^(\d+\.\d+\.\d+)\.(\d+)$/D'], [' - Dev', '$1 - Beta $2'], trim((string) file_get_contents(__DIR__ . '/../include/cacti_version'))) . PHP_EOL;
 
 			exit(0);
 		case 'h':
