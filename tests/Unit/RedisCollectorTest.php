@@ -339,3 +339,30 @@ it('warns and returns U for a username without a password, sending nothing', fun
 		$config = $saved;
 	}
 });
+
+it('refuses a username without a password before it opens a connection', function () {
+	global $config;
+
+	$saved   = $config;
+	$logfile = tempnam(sys_get_temp_dir(), 'ss-redis-log-');
+
+	$config[OPTIONS_CLI]['path_cactilog']          = $logfile;
+	$config[OPTIONS_CLI]['log_destination']        = 1;
+	$config[OPTIONS_CLI]['selective_debug']        = '';
+	$config[OPTIONS_CLI]['selective_plugin_debug'] = '';
+	$config[OPTIONS_CLI]['log_verbosity']          = POLLER_VERBOSITY_LOW;
+
+	// a listener on a free port: any connect attempt would be waiting to be accepted
+	$listener = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
+	$port     = (string) parse_url('tcp://' . stream_socket_get_name($listener, false), PHP_URL_PORT);
+
+	try {
+		expect(ss_redis('127.0.0.1', $port, '', 'clients', '', '0', 'cacti'))->toBe('U')
+			->and(@stream_socket_accept($listener, 0))->toBeFalse()
+			->and((string) file_get_contents($logfile))->toContain('WARNING: ss_redis - A username is set for 127.0.0.1 but no password');
+	} finally {
+		fclose($listener);
+		unlink($logfile);
+		$config = $saved;
+	}
+});

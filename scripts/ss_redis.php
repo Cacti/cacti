@@ -86,7 +86,13 @@ function ss_redis(
 		$section = 'all';
 	}
 
-	$useTls = in_array(strtolower(trim($tls)), ['1', 'true', 'yes', 'on'], true);
+	$useTls   = in_array(strtolower(trim($tls)), ['1', 'true', 'yes', 'on'], true);
+	$username = trim($username);
+
+	// checked before connecting, so a setup error opens no connection
+	if (!ss_redis_credentials_ok($host, $password, $username)) {
+		return 'U';
+	}
 
 	$stream = ss_redis_connect($host, $portNum, $socket, $useTls);
 
@@ -95,10 +101,30 @@ function ss_redis(
 	}
 
 	try {
-		return ss_redis_collect($stream, $host, $password, $section, trim($username));
+		return ss_redis_collect($stream, $host, $password, $section, $username);
 	} finally {
 		fclose($stream);
 	}
+}
+
+/**
+ * Check that a username comes with a password.  AUTH needs a password, so a
+ * username alone is a setup error, not an anonymous login; it is logged.
+ *
+ * @param string $host     Host label for logging.
+ * @param string $password Optional password.
+ * @param string $username Optional ACL user.
+ *
+ * @return bool False when a username is set without a password.
+ */
+function ss_redis_credentials_ok(string $host, string $password, string $username): bool {
+	if ($username !== '' && $password === '') {
+		cacti_log('WARNING: ss_redis - A username is set for ' . $host . ' but no password; set both for an ACL user, or neither', false, 'POLLER');
+
+		return false;
+	}
+
+	return true;
 }
 
 /**
@@ -152,10 +178,7 @@ function ss_redis_collect($stream, string $host, string $password, string $secti
 	// one deadline for every read, so a slow server cannot hold the poller for long
 	$deadline = microtime(true) + SS_REDIS_TIMEOUT;
 
-	// AUTH needs a password; a username alone is a setup error, not an anonymous login
-	if ($username !== '' && $password === '') {
-		cacti_log('WARNING: ss_redis - A username is set for ' . $host . ' but no password; set both for an ACL user, or neither', false, 'POLLER');
-
+	if (!ss_redis_credentials_ok($host, $password, $username)) {
 		return 'U';
 	}
 
