@@ -23,6 +23,7 @@
 */
 
 require_once dirname(__DIR__, 3) . '/Helpers/CactiStubs.php';
+require_once dirname(__DIR__, 3) . '/Helpers/ReadOnlyResourceDirectory.php';
 require_once dirname(__DIR__, 4) . '/include/global.php';
 require_once dirname(__DIR__, 4) . '/lib/utility.php';
 
@@ -62,25 +63,15 @@ test('show_tech_environment flags a directory that is not writable', function ()
 
 	// CACTI_PATH_RESOURCE is one of the directories the report inspects and is
 	// not a required path, so making it read-only exercises the not-writable
-	// warning branch. Restore the mode in finally{} so a failure never leaves
-	// the checkout in a read-only state.
-	$dir  = CACTI_PATH_RESOURCE;
-	$mode = fileperms($dir) & 0777;
-
-	expect(chmod($dir, 0555))->toBeTrue();
-
-	try {
-		clearstatcache(true, $dir);
-
+	// warning branch. The helper restores the mode even when the report fails.
+	$html = cacti_with_read_only_resource_directory(function () : string {
 		ob_start();
 		show_tech_environment();
-		$html = ob_get_clean();
 
-		expect($html)->toContain(__('Not writable'));
-	} finally {
-		chmod($dir, $mode);
-		clearstatcache(true, $dir);
-	}
+		return ob_get_clean();
+	});
+
+	expect($html)->toContain(__('Not writable'));
 })->skip(function_exists('posix_getuid') && posix_getuid() === 0, 'root bypasses directory write permissions');
 
 /*
