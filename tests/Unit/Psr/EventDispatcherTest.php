@@ -23,6 +23,8 @@ use Cacti\Psr\EventDispatcher;
 use Cacti\Psr\ListenerProvider;
 use Psr\EventDispatcher\StoppableEventInterface;
 
+require_once dirname(__DIR__, 2) . '/Helpers/IsolatedProbe.php';
+
 test('PSR-14 EventDispatcher and ListenerProvider respect priority and stoppable events', function () : void {
 	$event = new class implements StoppableEventInterface {
 		/** @var list<string> */
@@ -102,16 +104,17 @@ test('an exception from a listener reaches the caller and stops later listeners'
 });
 
 test('legacy hooks keep the event identity, use the hook result and match parent types', function () : void {
-	// Keep the plugin hook stub out of the shared test process.
-	$fixture = dirname(__DIR__, 2) . '/fixtures/Psr/LegacyEventHook.php';
-	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($fixture), $output, $status);
+	// The plugin hook stub is a global function, so it runs in its own process;
+	// the probe also reports its coverage of lib/Psr/EventDispatcher.php.
+	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Psr/LegacyEventHook.php', [], true);
 
-	expect($status)->toBe(0)
-		->and(json_decode(implode('', $output), true, 512, JSON_THROW_ON_ERROR))->toBe([
-			'identity'     => true,
-			'log'          => ['legacy'],
-			'replacement'  => ['same' => true, 'label' => 'from hook', 'secret' => 'from hook'],
-			'foreign'      => 'kept',
-			'parent hooks' => ['child', 'parent', 'interface'],
-		]);
+	expect($verdict)->toBe([
+		'identity'     => true,
+		'log'          => ['legacy'],
+		'replacement'  => ['same' => true, 'label' => 'from hook', 'secret' => 'from hook'],
+		'foreign'      => 'kept',
+		'dynamic'      => 'by hook',
+		'locked'       => ['original', 'changed'],
+		'parent hooks' => ['child', 'parent', 'interface'],
+	]);
 });
