@@ -91,6 +91,11 @@ function array_rekey($array, $key, $value) {
 	return array();
 }
 
+/* these tests cover paging only; a rule with valid items is assumed */
+function automation_rule_valid($rule_id, $rule_type) {
+	return true;
+}
+
 function build_matching_objects_filter($rule_id, $rule_type) {
 	return '1 = 1';
 }

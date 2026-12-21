@@ -230,6 +230,8 @@ foreach (array('display_matching_hosts', 'display_matching_graphs', 'display_mat
 	cacti_fixture_source_function($root . '/lib/api_automation.php', $function, '');
 }
 
+cacti_fixture_source_function($root . '/lib/html_utility.php', 'html_limit_offset', '');
+
 $GLOBALS['probe_rule_items'] = array(array('operation' => AUTOMATION_OPER_NULL, 'field' => 'h.hostname'));
 $GLOBALS['probe_messages']   = array();
 $GLOBALS['probe_sql']        = array();
