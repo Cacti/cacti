@@ -11,7 +11,7 @@ require_once dirname(__DIR__, 2) . '/Helpers/IsolatedProbe.php';
 
 test('the ICMP check never hands ping a target it could read as an option', function () {
 	$refused = ['-router.example', 'udp:-router.example', 'TCP:-router.example', '[-router.example]', 'udp6:[-router.example]', 'tcp6:[-router.example]:161', 'udp6:[[-router.example]'];
-	$runs    = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Core/PingOptionTargetProbe.php', array_merge($refused, ['router.example', 'udp:router-1.example']));
+	$runs    = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Core/PingOptionTargetProbe.php', array_merge($refused, ['router.example', 'udp:router-1.example']), true);
 
 	foreach ($refused as $hostname) {
 		expect($runs[$hostname])->toBeNull($hostname);
