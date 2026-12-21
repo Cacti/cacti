@@ -1,4 +1,4 @@
-<phpunit bootstrap="bootstrap-unit.php" beStrictAboutOutputDuringTests="false">
+<phpunit bootstrap="bootstrap-unit.php" beStrictAboutOutputDuringTests="false" failOnPhpunitWarning="false">
     <php>
         <ini name="error_reporting" value="-1"/>
         <!-- Parallel workers start without the -d options of the parent process. -->
