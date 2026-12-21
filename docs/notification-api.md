@@ -116,10 +116,13 @@ generic format, and `routing_key`, `event_action`, `dedup_key` and `source`
 for PagerDuty.
 
 PagerDuty `event_action` is `trigger` (the default), `acknowledge` or
-`resolve`. A trigger without a `dedup_key` gets one derived from the source and
-subject, so repeating the same alert updates one PagerDuty alert.
-`acknowledge` and `resolve` must pass the `dedup_key` of the alert they act on.
-An empty `source` falls back to the host name.
+`resolve`. A trigger without a `dedup_key` gets
+`'cacti-' . hash('sha256', $source . "\0" . $subject)`, so the same alert from
+the same source updates one open PagerDuty alert instead of opening another.
+Pass your own `dedup_key`, for example built from the device and threshold IDs,
+when different alerts can share a subject. `acknowledge` and `resolve` must pass
+the `dedup_key` of the alert they act on. An empty `source` falls back to the
+host name.
 
 Requests go through `cacti_http()`, which refuses loopback, private,
 link-local and reserved addresses and does not follow redirects. Two settings
