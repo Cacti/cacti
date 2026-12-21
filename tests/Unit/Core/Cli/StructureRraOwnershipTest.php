@@ -7,7 +7,8 @@
  +-------------------------------------------------------------------------+
 */
 
-// structure_rra_paths.php sets the owner and the group of everything below a directory.
+// structure_rra_paths.php sets the owner and the group of everything below a directory,
+// and refuses an argument that it does not know.
 
 namespace StructureRraOwnershipFixture;
 
@@ -31,6 +32,14 @@ function chown(string $path, int $user) : bool {
 
 function chgrp(string $path, int $group) : bool {
 	return record_change($path, $group);
+}
+
+// Stands in for the end of the script, so the test run goes on.
+final class CliExit extends \RuntimeException {
+}
+
+function display_help() : void {
+	print 'usage';
 }
 
 beforeEach(function () : void {
@@ -91,3 +100,32 @@ test('a single file is changed', function (string $function) : void {
 	expect(change_all($function, $GLOBALS['rra_directory'] . '/b/20.rrd'))->toBeTrue()
 		->and($GLOBALS['rra_changes'])->toBe(['/b/20.rrd' => 500]);
 })->with(['chown', 'chgrp']);
+
+test('an unknown argument prints the help and leaves with a failure status', function () : void {
+	$region = \cacti_fixture_source_region(
+		dirname(__DIR__, 4) . '/cli/structure_rra_paths.php',
+		'/^(if \(cacti_sizeof\(\$parms\)\) \{.*?^\}\n)/ms',
+		__NAMESPACE__
+	);
+
+	// exit() would end the test run: throw with the same status, on the same line.
+	file_put_contents($region, preg_replace('/\bexit\((\d+)\);/', 'throw new CliExit(\'\', $1);', file_get_contents($region)));
+
+	$parms   = ['--proceed', '--no-such-option=1'];
+	$proceed = false;
+	$status  = null;
+
+	ob_start();
+
+	try {
+		require $region;
+	} catch (CliExit $e) {
+		$status = $e->getCode();
+	} finally {
+		$output = ob_get_clean();
+	}
+
+	expect($status)->toBe(1)
+		->and($proceed)->toBeTrue()
+		->and($output)->toBe('ERROR: Invalid Argument: (--no-such-option)' . PHP_EOL . PHP_EOL . 'usage');
+});
