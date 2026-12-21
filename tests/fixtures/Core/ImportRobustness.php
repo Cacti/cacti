@@ -520,6 +520,26 @@ $cases['cdef-damaged-file'] = function () : void {
 	$GLOBALS['preview_only'] = false;
 };
 
+$cases['object-save-failed'] = function () : void {
+	// a Graph Template whose row cannot be saved is neither damaged nor an XML parse error
+	$hash = object_hash('graph_template', 'a');
+	database(template_tables([
+		'graph_templates'       => "id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT DEFAULT '', name TEXT DEFAULT '' CHECK (name = 'never')",
+		'graph_templates_graph' => 'id INTEGER PRIMARY KEY AUTOINCREMENT, graph_template_id INTEGER, local_graph_id INTEGER DEFAULT 0',
+	]));
+	$GLOBALS['struct_graph']                     = [];
+	$GLOBALS['struct_graph_item']                = [];
+	$GLOBALS['fields_graph_template_input_edit'] = [];
+	$GLOBALS['preview_only']                     = false;
+	$GLOBALS['import_messages']                  = [];
+
+	$xml = "<cacti><$hash><name>Demo</name><graph></graph><items></items><inputs></inputs></$hash></cacti>";
+
+	check(\import_xml_data($xml, false, 1) === false, 'An object that could not be saved was accepted');
+	check(in_array(47, $GLOBALS['import_messages'], true), 'The import did not say that the object could not be saved: ' . json_encode($GLOBALS['import_messages']));
+	check(!in_array(7, $GLOBALS['import_messages'], true), 'The import called a save failure an XML parse error');
+};
+
 $cases['default-profile'] = function () : void {
 	$conn = database(template_tables([
 		'data_source_profiles'                => "id INTEGER PRIMARY KEY, hash TEXT DEFAULT '', name TEXT DEFAULT '', step INTEGER, heartbeat INTEGER, `default` TEXT DEFAULT ''",
