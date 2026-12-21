@@ -120,8 +120,8 @@ $(function() {
 });
 
 function resizeWindow() {
-	height = parseInt($('#navigation_right').height());
-	width  = $('#main').width();
+	var height = parseInt($('#navigation_right').height());
+	var width  = $('#main').width();
 	$('.content').css({'height':height+'px', 'width':width, 'margin-top':'-5px'});
 }
 </script>

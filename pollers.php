@@ -851,8 +851,8 @@ function poller_edit() : void {
 				});
 
 				function ping_database() {
-					dbssl = $('#dbssl').is(':checked') ? 'on' : '';
-					dbsslverifyservercert = $('#dbsslverifyservercert').is(':checked') ? 'on' : '';
+					var dbssl = $('#dbssl').is(':checked') ? 'on' : '';
+					var dbsslverifyservercert = $('#dbsslverifyservercert').is(':checked') ? 'on' : '';
 
 					var options = {
 						url: 'pollers.php',
