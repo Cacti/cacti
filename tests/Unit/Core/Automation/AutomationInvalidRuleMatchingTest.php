@@ -109,9 +109,11 @@ beforeEach(function () {
 	$pdo->exec('CREATE TABLE host_snmp_cache (host_id INTEGER, snmp_query_id INTEGER, field_name TEXT, field_value TEXT, snmp_index TEXT)');
 	$pdo->exec('CREATE TABLE automation_graph_rules (id INTEGER PRIMARY KEY, name TEXT)');
 
+	$item_columns = '(id INTEGER PRIMARY KEY, rule_id INTEGER, rule_type INTEGER, sequence INTEGER,
+		operation INTEGER, field TEXT, operator INTEGER, pattern TEXT)';
+
 	foreach (['automation_match_rule_items', 'automation_graph_rule_items'] as $table) {
-		$pdo->exec("CREATE TABLE $table (id INTEGER PRIMARY KEY, rule_id INTEGER, rule_type INTEGER, sequence INTEGER,
-			operation INTEGER, field TEXT, operator INTEGER, pattern TEXT)");
+		$pdo->exec("CREATE TABLE $table $item_columns"); // NOSONAR SQLite fixture, the table names are the two literals above
 	}
 
 	$pdo->exec("INSERT INTO host (id, hostname, description) VALUES (1, 'router', 'core router'), (2, 'switch', 'edge switch')");
