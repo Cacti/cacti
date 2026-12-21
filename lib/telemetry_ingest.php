@@ -84,7 +84,8 @@ function telemetry_parse_openmetrics_line(string $line) : ?array {
 	$tokens = preg_split('/[ \t]+/', trim(substr($line, $pos))) ?: [];
 	$value  = $tokens[0] ?? '';
 
-	if ($value === '' || $value === '#') {
+	// a value that starts with '{' is a label set after a space, which is malformed
+	if ($value === '' || $value[0] === '#' || $value[0] === '{') {
 		return null;
 	}
 
@@ -92,6 +93,8 @@ function telemetry_parse_openmetrics_line(string $line) : ?array {
 
 	if ($timestamp === '#') {
 		$timestamp = null;
+	} elseif ($timestamp !== null && !is_numeric($timestamp)) {
+		return null;
 	}
 
 	return [
@@ -279,9 +282,11 @@ function telemetry_scrape_openmetrics(string $url, string $metricName, array $la
  *
  * Nothing in Cacti calls this yet. Each sample needs a positive local_data_id,
  * an rrd_name of at most 19 characters, a non-empty output of at most 512
- * characters and a time as a positive Unix timestamp. A sample that does not
- * qualify is skipped on its own. The time is written with FROM_UNIXTIME(), so
- * it is stored correctly whatever the time zone of the database session.
+ * characters and a time as a positive Unix timestamp no later than 2038-01-19,
+ * the end of the TIMESTAMP column. A sample that does not qualify is skipped on
+ * its own. The time is written with FROM_UNIXTIME(), so the time zone of the
+ * database session does not shift it, except within the repeated hour when a
+ * session zone with daylight saving time falls back.
  *
  * @param list<array<string, mixed>> $samples each with local_data_id, rrd_name, time and output
  *
@@ -291,8 +296,9 @@ function telemetry_ingest_samples(array $samples, mixed $dbConn = false) : int {
 	$rows = [];
 
 	foreach ($samples as $sample) {
-		$localDataId = filter_var($sample['local_data_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-		$time        = filter_var($sample['time'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+		// the ranges of the unsigned INT and TIMESTAMP columns, so one bad row cannot fail its batch
+		$localDataId = filter_var($sample['local_data_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 4294967295]]);
+		$time        = filter_var($sample['time'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 2147483647]]);
 		$rrdName     = is_string($sample['rrd_name'] ?? null) ? trim($sample['rrd_name']) : '';
 		$output      = is_scalar($sample['output'] ?? null) ? trim((string) $sample['output']) : '';
 

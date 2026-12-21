@@ -110,11 +110,13 @@ TXT;
 test('malformed label sets are skipped', function (string $line) : void {
 	expect(telemetry_parse_openmetrics($line))->toBe([]);
 })->with([
-	'unterminated value' => ['m{a="1} 5'],
-	'missing quote'      => ['m{a=1} 5'],
-	'missing close'      => ['m{a="1" 5'],
-	'no value'           => ['m{a="1"}'],
-	'no separator'       => ['m{a="1"}5'],
+	'unterminated value'  => ['m{a="1} 5'],
+	'missing quote'       => ['m{a=1} 5'],
+	'missing close'       => ['m{a="1" 5'],
+	'no value'            => ['m{a="1"}'],
+	'no separator'        => ['m{a="1"}5'],
+	'bad timestamp'       => ['m 1 abc'],
+	'space before labels' => ['m {a="1"} 1'],
 ]);
 
 test('more than one matching series is ambiguous and logged', function () : void {
@@ -189,6 +191,8 @@ test('telemetry_ingest_samples writes valid rows as UTC epochs and skips invalid
 		['local_data_id' => 104, 'rrd_name' => 'long', 'time' => 1766152800, 'output' => str_repeat('9', 513)],
 		['local_data_id' => 105, 'rrd_name' => 'date', 'time' => '2026-12-19 14:00:00', 'output' => '1'],
 		['local_data_id' => 106, 'rrd_name' => 'zero', 'time' => 0, 'output' => '1'],
+		['local_data_id' => 108, 'rrd_name' => 'late', 'time' => 2147483648, 'output' => '1'],
+		['local_data_id' => 4294967296, 'rrd_name' => 'big', 'time' => 1766152800, 'output' => '1'],
 		['local_data_id' => 107, 'rrd_name' => 'missing'],
 		['local_data_id' => 102, 'rrd_name' => str_repeat('c', 19), 'time' => '1766152800', 'output' => '42.5'],
 	], $conn);
