@@ -174,12 +174,16 @@ test('a permission change in the same request is honoured both ways', function (
 	allow();
 	expect(is_tree_branch_empty(1, 2))->toBeTrue();
 
-	// only the grant changes; the tree itself and its change time stay as they are
+	// only the grant changes; the tree itself and its change time stay as they are.
+	// The permission pages call reset_user_perms() or reset_group_perms() after a
+	// change, which clear the per-request visibility cache as done here.
 	TreeSqliteFixture::insert('user_auth_perms', [['user_id' => USER, 'item_id' => 50, 'type' => 1]]);
+	reset_tree_visible_branches();
 	expect(is_tree_branch_empty(1, 2))->toBeFalse()
 		->and(array_column(get_allowed_tree_content(1, 0), 'id'))->toEqual([1]);
 
 	TreeSqliteFixture::$pdo->exec('DELETE FROM user_auth_perms');
+	reset_tree_visible_branches();
 	expect(is_tree_branch_empty(1, 2))->toBeTrue()
 		->and(get_allowed_tree_content(1, 0))->toBe([]);
 });
@@ -244,4 +248,50 @@ test('the root of another user does not read or change the session tree decision
 		->and(array_column(get_allowed_tree_content(0, 0, '', '', '', $total, 4), 'tree_id'))->toEqual([1])
 		->and($_SESSION[SESS_TREE_PERMS][1])->toBeFalse()
 		->and(is_tree_allowed(1, USER))->toBeFalse();
+});
+
+test('checking several branches of one tree reads the tree once per request', function () {
+	allow([50]);
+	TreeSqliteFixture::resetCounters();
+
+	expect(is_tree_branch_empty(1, 2))->toBeFalse();
+
+	$first = TreeSqliteFixture::$queries;
+
+	expect(is_tree_branch_empty(1, 1))->toBeFalse()
+		->and(is_tree_branch_empty(1, 6))->toBeTrue()
+		->and(is_tree_branch_empty(1, 0))->toBeFalse()
+		->and(TreeSqliteFixture::$queries)->toBe($first);
+});
+
+test('the per-request visibility cache keeps users apart', function () {
+	allow([50]);
+	TreeSqliteFixture::user(4, ['policy_graphs' => 2, 'policy_hosts' => 2, 'policy_graph_templates' => 2]);
+
+	expect(get_tree_visible_branches(1, USER))->toHaveKey(2)
+		->and(get_tree_visible_branches(1, 4))->toBe([])
+		->and(get_tree_visible_branches(1, USER))->toHaveKey(2);
+});
+
+test('a tree write clears the per-request visibility cache', function () {
+	allow();
+	expect(is_tree_branch_empty(1, 6))->toBeTrue();
+
+	// as api_tree and tree.php do after they change graph_tree_items
+	TreeSqliteFixture::$pdo->exec('INSERT INTO user_auth_perms (user_id, item_id, type) VALUES (3, 70, 1)');
+	TreeSqliteFixture::items([['id' => 7, 'parent' => 6, 'graph_tree_id' => 1, 'local_graph_id' => 70]]);
+	expect(is_tree_branch_empty(1, 6))->toBeTrue();
+
+	reset_tree_visible_branches();
+	expect(is_tree_branch_empty(1, 6))->toBeFalse();
+});
+
+test('the tree writers clear the per-request visibility cache', function () {
+	$sources = file_get_contents(dirname(__DIR__, 2) . '/lib/api_tree.php') . file_get_contents(dirname(__DIR__, 2) . '/tree.php');
+
+	// every place that records a tree change also drops the cached visibility
+	preg_match_all("/set_config_option\\('time_last_change_branch', time\\(\\)\\);\\s*reset_tree_visible_branches\\(\\);/", $sources, $paired);
+
+	expect(substr_count($sources, "set_config_option('time_last_change_branch'"))->toBeGreaterThan(0)
+		->and(count($paired[0]))->toBe(substr_count($sources, "set_config_option('time_last_change_branch'"));
 });

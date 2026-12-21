@@ -44,6 +44,10 @@ function cacti_sizeof(mixed $v) : int {
 	return is_array($v) ? count($v) : 0;
 }
 
+// lib/auth.php owns the per-request tree visibility cache that tree writes drop
+function reset_tree_visible_branches() : void {
+}
+
 function array_rekey(mixed $array, string $key, string|array $value) : array {
 	$ret = [];
 
