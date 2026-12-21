@@ -201,3 +201,76 @@ test('cli/poller_metrics.php reads a flag after --poller-id or --format as its v
 	expect($status)->toBe(1)
 		->and(implode("\n", $output))->toContain($error);
 })->with([['--poller-id -v', 'ERROR: --poller-id must be'], ['--format -h', "ERROR: Unknown --format '-h'"]]);
+
+test('poller_metrics_collect reports nothing when the poller table cannot be read', function () : void {
+	// A query that the server refuses makes db_fetch_assoc_prepared() return false, not an empty list.
+	$conn = new class extends FakeMySQLPDO {
+		public function prepare(string $query, array $options = []) : PDOStatement|false {
+			return new class extends PDOStatement {
+				public function execute(?array $params = null) : bool {
+					throw new PDOException("Table 'cacti.poller' doesn't exist", 1146);
+				}
+
+				public function closeCursor() : bool {
+					return true;
+				}
+			};
+		}
+	};
+
+	expect(poller_metrics_collect(0, $conn, 1))->toBe([]);
+});
+
+/**
+ * Run cli/poller_metrics.php through tests/fixtures/Core/PollerMetricsCli.php, which gives it an in-memory database.
+ *
+ * @return array{0: int, 1: string, 2: string} exit status, output and error output
+ */
+function poller_metrics_cli_fixture(string ...$words) : array {
+	// The request coverage run keeps Xdebug on, so the script's lines are credited to cli/poller_metrics.php.
+	$xdebug  = getenv('CACTI_PR_RAW_COVERAGE') === false || getenv('CACTI_PR_RAW_COVERAGE') === '' ? ['-d', 'xdebug.mode=off'] : [];
+	$process = proc_open([PHP_BINARY, ...$xdebug, dirname(__DIR__, 2) . '/fixtures/Core/PollerMetricsCli.php', ...$words], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+	$output  = (string) stream_get_contents($pipes[1]);
+	$error   = (string) stream_get_contents($pipes[2]);
+
+	fclose($pipes[1]);
+	fclose($pipes[2]);
+
+	return [proc_close($process), $output, $error];
+}
+
+test('cli/poller_metrics.php prints every poller as JSON, or the one it is asked for', function (array $words, array $pollers) : void {
+	[$status, $output, $error] = poller_metrics_cli_fixture('--format=json', ...$words);
+	$metrics                   = json_decode($output, true, 512, JSON_THROW_ON_ERROR);
+
+	expect($error)->toBe('')
+		->and($status)->toBe(0)
+		->and(array_column($metrics, 'poller_id'))->toBe($pollers)
+		->and($metrics[0])->toMatchArray(['name' => $pollers === [2] ? 'West' : 'Main Poller', 'hosts_total' => $pollers === [2] ? 1 : 2, 'hosts_down' => $pollers === [2] ? 0 : 1]);
+})->with([
+	'all pollers'       => [[], [1, 2]],
+	'poller 0 is all'   => [['--poller-id=0'], [1, 2]],
+	'one poller'        => [['--poller-id=2'], [2]],
+]);
+
+test('cli/poller_metrics.php prints OpenMetrics unless it is asked for JSON', function (array $words) : void {
+	[$status, $output, $error] = poller_metrics_cli_fixture(...$words);
+
+	expect($error)->toBe('')
+		->and($status)->toBe(0)
+		->and($output)->toContain('Main Poller')
+		->and($output)->toEndWith("# EOF\n");
+})->with([[[]], [['--format=openmetrics']]]);
+
+test('cli/poller_metrics.php answers version and help, and refuses bad options, as the script does', function (array $words, int $status, string $out, string $err) : void {
+	[$code, $output, $error] = poller_metrics_cli_fixture(...$words);
+
+	expect($code)->toBe($status)
+		->and(str_starts_with($output, $out))->toBeTrue()
+		->and(str_starts_with($error, $err))->toBeTrue();
+})->with([
+	'version' => [['-V'], 0, 'Cacti Poller Metrics Utility, Version ', ''],
+	'help'    => [['-h'], 0, 'usage: poller_metrics.php', ''],
+	'id'      => [['--poller-id=west'], 1, '', 'ERROR: --poller-id must be a poller ID'],
+	'format'  => [['--format=xml'], 1, '', "ERROR: Unknown --format 'xml'. Use openmetrics or json."],
+]);
