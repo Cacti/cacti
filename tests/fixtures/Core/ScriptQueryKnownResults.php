@@ -10,13 +10,13 @@ if (PHP_SAPI !== 'cli') {
 
 $mode = $argv[1] ?? 'known';
 
-if ($mode === 'lmsensors') {
+if ($mode === 'lmsensors' || $mode === 'get') {
 	require dirname(__DIR__, 2) . '/bootstrap-unit.php';
 	require_once dirname(__DIR__, 3) . '/lib/snmp.php';
 }
 
 $GLOBALS['cacti_fixture_contract'] = ['name' => 'script-query-known-results', 'complete' => false, 'assertions' => 0,
-	'producers'                                 => ['scripts/ss_apache_stats.php', 'scripts/ss_fortigate_virus.php', 'scripts/ss_nimble_alletra_volumes.php', 'scripts/ss_fping.php', 'scripts/aruba_instant_wlan_client.php', 'scripts/query_akcp_temperature.php', 'scripts/ss_netsnmp_lmsensors.php']];
+	'producers'                                 => ['scripts/ss_apache_stats.php', 'scripts/ss_fortigate_virus.php', 'scripts/ss_nimble_alletra_volumes.php', 'scripts/ss_fping.php', 'scripts/aruba_instant_wlan_client.php', 'scripts/query_akcp_temperature.php', 'scripts/ss_netsnmp_lmsensors.php', 'scripts/ss_aruba_oscx_6x00.php', 'scripts/ss_mikrotik_snmpget.php']];
 require dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';
 require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 require_once dirname(__DIR__, 3) . '/include/global_constants.php';
@@ -81,6 +81,10 @@ function cacti_snmp_get(string $hostname, mixed $community, string $oid, mixed $
 	}
 
 	return '2';
+}
+
+function cacti_snmp_get_from_host(array $host, string $oid) : string {
+	return cacti_snmp_get($host['hostname'], $host['snmp_community'], $oid, $host['snmp_version']);
 }
 
 function cacti_snmp_walk(string $hostname, mixed $community, string $oid, mixed $version, mixed $auth_user = '', mixed $auth_pass = '',
@@ -181,10 +185,28 @@ if ($mode === 'known') {
 	if ($result !== '1:racksensor' . PHP_EOL || count($walks) !== 1 || count($gets) !== 1) {
 		throw new \RuntimeException('Sensor names must preserve their index and remove device-supplied line breaks.');
 	}
+} elseif ($mode === 'get') {
+	$config['base_path'] = $root;
+	\cacti_fixture_source_function($root . '/scripts/ss_aruba_oscx_6x00.php', 'ss_aruba_oscx_6x00', __NAMESPACE__);
+	\cacti_fixture_source_function($root . '/scripts/ss_mikrotik_snmpget.php', 'ss_mikrotik_snmpget', __NAMESPACE__);
+
+	// both 32-bit halves of the volume counter are 2
+	foreach ([
+		'volume name'    => [static fn (): mixed => ss_nimble_alletra_volumes(7, 'get', 'name', '1'), '2', ['.1.3.6.1.4.1.37447.1.2.1.3.1']],
+		'volume counter' => [static fn (): mixed => ss_nimble_alletra_volumes(7, 'get', 'data', '1'), 2 * 2 ** 32 + 2, ['.1.3.6.1.4.1.37447.1.2.1.52.1', '.1.3.6.1.4.1.37447.1.2.1.53.1']],
+		'fan speed'      => [static fn (): mixed => ss_aruba_oscx_6x00(7, 'fan', 'get', 'rpm', '1.1'), '2', ['.1.3.6.1.4.1.47196.4.1.1.3.11.5.1.1.8.1.1']],
+		'single OID'     => [static fn (): mixed => ss_mikrotik_snmpget(7, '.1.3.6.1.2.1.1.3.0'), '2', ['.1.3.6.1.2.1.1.3.0']],
+	] as $label => [$call, $expected, $oids]) {
+		$gets = [];
+
+		if ($call() !== $expected || $gets !== $oids) {
+			throw new \RuntimeException('A single value must come from exactly its own OID: ' . $label . '.');
+		}
+	}
 } else {
 	query_entrypoint_cases($root, $mode);
 }
-$assertions                                      = ['known' => 7, 'aruba' => 4, 'akcp' => 5, 'lmsensors' => 1][$mode];
+$assertions                                      = ['known' => 7, 'aruba' => 6, 'akcp' => 5, 'lmsensors' => 1, 'get' => 4][$mode];
 $GLOBALS['cacti_fixture_contract']['assertions'] = $assertions;
 $GLOBALS['cacti_fixture_contract']['complete']   = true;
 printf("PASS: %d known query result contracts (%s)\n", $assertions, $mode);
@@ -218,7 +240,7 @@ function query_entrypoint(string $file, string $start, string $end, array $argum
 }
 
 function query_entrypoint_cases(string $root, string $mode): void {
-	global $unit;
+	global $unit, $gets;
 
 	if ($mode === 'aruba') {
 		$file = $root . '/scripts/aruba_instant_wlan_client.php';
@@ -229,6 +251,16 @@ function query_entrypoint_cases(string $root, string $mode): void {
 
 			if ($result !== $expected) {
 				throw new \RuntimeException('Aruba query must preserve its command, delimiter, and one-based index.');
+			}
+		}
+
+		// the script counts rows from one, the device from zero
+		foreach (['name' => '.1.3.6.1.4.1.14823.2.3.3.1.1.7.1.2.0', 'count' => '.1.3.6.1.4.1.14823.2.3.3.1.1.7.1.4.0'] as $field => $oid) {
+			$gets   = [];
+			$result = query_entrypoint($file, '$oids = [', 'function reindex(', [$file, '7', 'get', $field, '1']);
+
+			if ($result !== '2' || $gets !== [$oid]) {
+				throw new \RuntimeException('Aruba get must read the requested field of the requested row.');
 			}
 		}
 	} elseif ($mode === 'akcp') {
