@@ -750,7 +750,10 @@ try {
 // Run both native commands with their real option parsing, control flow and
 // streams. Substitute the Cacti bootstrap and migration dependencies only.
 class CliInstaller {
+	public const MODE_INSTALL         = 1;
+	public const MODE_POLLER          = 2;
 	public const MODE_UPGRADE         = 3;
+	public const MODE_DOWNGRADE       = 4;
 	public const STEP_INSTALL_CONFIRM = 10;
 	public const STEP_COMPLETE        = 98;
 	private int $step                 = self::STEP_INSTALL_CONFIRM;
@@ -820,7 +823,7 @@ PHP;
 $install = ConsoleTester::of(new InstallCactiCommand($root))->run(['system:install', '--install', '--accept-eula']);
 
 if ($install->status !== 0 || !str_contains($install->output, '1.2.22') || !str_contains($install->errors, 'collector')) {
-	throw new RuntimeException('system:install did not report its upgrade plan and completion warning');
+	throw new RuntimeException('system:install did not report its upgrade plan and completion warning: ' . $install->errors);
 }
 
 $GLOBALS['cacti_version_codes'] = ['1.2.22' => 'h', '1.3.0' => 'h'];
