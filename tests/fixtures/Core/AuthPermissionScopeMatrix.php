@@ -214,7 +214,7 @@ final class FixtureLdapProvider extends LdapLoginProvider {
 	}
 }
 
-foreach (['get_basic_auth_username', 'get_allowed_tree_content', 'get_allowed_branches', 'get_allowed_sites', 'auth_ldap_search_account_failed', 'auth_ldap_search_account_rejected', 'auth_ldap_directory_failed', 'auth_ldap_directory_error', 'reset_group_perms', 'reset_user_perms'] as $function) {
+foreach (['get_basic_auth_username', 'get_allowed_tree_content', 'get_allowed_branches', 'get_allowed_sites', 'auth_ldap_search_account_failed', 'auth_ldap_search_account_rejected', 'auth_ldap_directory_failed', 'auth_ldap_directory_error', 'tree_visible_branches_cache', 'reset_tree_visible_branches', 'reset_group_perms', 'reset_user_perms'] as $function) {
 	\cacti_fixture_source_function($root . '/lib/auth.php', $function, __NAMESPACE__);
 }
 
@@ -413,8 +413,11 @@ $result = (new FixtureLdapProvider([], ['error_num' => 0]))->authenticate('alice
 check(!$result->success && !$result->isCredentialFailure && str_contains($result->error, 'directory configuration error'), 'A Login Provider without a server was reported as a failed login');
 check(count($GLOBALS['fixture_logs']) === 1 && str_ends_with($GLOBALS['fixture_logs'][0][1], ': No LDAP server is configured'), 'A Login Provider without a server was not logged as critical');
 
-// 6. Resetting permissions also expires the cached permission rows.
+// 6. Resetting permissions also expires the cached permission rows and the visible branches of this request.
+$visible = &tree_visible_branches_cache();
+$visible = ['4:1' => [20 => true]];
 reset_group_perms(2);
+check(tree_visible_branches_cache() === [], 'Resetting a group kept the visible tree branches of this request');
 check(array_column($GLOBALS['fixture_statements'], 0) === [
 	'DELETE FROM user_auth_cache WHERE user_id IN (?,?)',
 	'DELETE FROM user_auth_row_cache WHERE user_id IN (?,?)',
@@ -423,7 +426,9 @@ check(array_column($GLOBALS['fixture_statements'], 0) === [
 
 $GLOBALS['fixture_statements'] = [];
 $_SESSION                      = [SESS_USER_ID => 4, SESS_USER_REALMS => [1], OPTIONS_USER => [], OPTIONS_WEB => [], SESS_AUTH_NAMES => []];
+$visible                       = ['4:1' => [20 => true]];
 reset_user_perms(4);
+check(tree_visible_branches_cache() === [], 'Resetting a user kept the visible tree branches of this request');
 check($GLOBALS['fixture_statements'][1] === ['DELETE FROM user_auth_row_cache WHERE user_id = ?', [4]], 'Resetting a user did not expire the cached permission rows');
 check($_SESSION === [SESS_USER_ID => 4], 'Resetting the signed in user did not reload the session permissions');
 
