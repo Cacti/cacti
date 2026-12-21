@@ -67,7 +67,7 @@ services:
       CACTI_DB_PASS: cactiuser
       CACTI_DB_ROOT_PASS: cactiroot
     ports:
-      - "${HOST_PORT:-8080}:80"
+      - "127.0.0.1:${HOST_PORT:-8080}:80"
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1/"]
       interval: 5s
