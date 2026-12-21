@@ -27,14 +27,19 @@ $pollerId = 0;
 $format   = 'openmetrics';
 
 foreach (getopt('', ['poller-id:', 'format:', 'help']) as $arg => $val) {
-	if ($arg === 'poller-id' && is_scalar($val)) {
+	if ($arg === 'poller-id') {
+		if (!is_string($val) || !ctype_digit($val)) {
+			fwrite(STDERR, "ERROR: --poller-id must be a poller ID, or 0 for all pollers.\n");
+			exit(1);
+		}
+
 		$pollerId = (int) $val;
 	} elseif ($arg === 'format') {
 		$format = is_string($val) ? $val : '';
 	}
 }
 
-// Checked before the database connects, so a typo fails fast.
+// Options are checked before the database connects, so a typo fails fast.
 if (!in_array($format, ['openmetrics', 'json'], true)) {
 	fwrite(STDERR, sprintf("ERROR: Unknown --format '%s'. Use openmetrics or json.\n", $format));
 	exit(1);
