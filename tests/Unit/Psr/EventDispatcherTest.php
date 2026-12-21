@@ -49,11 +49,69 @@ test('PSR-14 EventDispatcher and ListenerProvider respect priority and stoppable
 	expect($event->log)->toBe(['high']);
 });
 
-test('legacy hooks preserve event identity and respect stopped propagation', function () : void {
+test('listeners of equal priority run in the order they were added', function () : void {
+	$event    = new ArrayObject();
+	$provider = new ListenerProvider();
+
+	foreach (['first', 'second', 'third'] as $name) {
+		$provider->listen(ArrayObject::class, function (ArrayObject $e) use ($name) : void {
+			$e[] = $name;
+		});
+	}
+
+	$provider->listen(ArrayObject::class, function (ArrayObject $e) : void {
+		$e[] = 'urgent';
+	}, 5);
+
+	(new EventDispatcher($provider))->dispatch($event);
+
+	expect($event->getArrayCopy())->toBe(['urgent', 'first', 'second', 'third']);
+});
+
+test('listeners for a parent class or an interface receive the event', function () : void {
+	$event    = new ArrayIterator();
+	$provider = new ListenerProvider();
+
+	$provider->listen(ArrayIterator::class, fn (ArrayIterator $e) => $e->offsetSet(null, 'class'));
+	$provider->listen(Countable::class, fn (ArrayIterator $e) => $e->offsetSet(null, 'interface'));
+	$provider->listen(RecursiveArrayIterator::class, fn (ArrayIterator $e) => $e->offsetSet(null, 'child class'));
+
+	(new EventDispatcher($provider))->dispatch($event);
+
+	expect($event->getArrayCopy())->toBe(['class', 'interface']);
+
+	$child = new RecursiveArrayIterator();
+	(new EventDispatcher($provider))->dispatch($child);
+
+	expect($child->getArrayCopy())->toBe(['child class', 'class', 'interface']);
+});
+
+test('an exception from a listener reaches the caller and stops later listeners', function () : void {
+	$event    = new ArrayObject();
+	$provider = new ListenerProvider();
+
+	$provider->listen(ArrayObject::class, function () : void {
+		throw new RuntimeException('listener failed');
+	}, 10);
+	$provider->listen(ArrayObject::class, function (ArrayObject $e) : void {
+		$e[] = 'after';
+	});
+
+	expect(fn () => (new EventDispatcher($provider))->dispatch($event))->toThrow(RuntimeException::class, 'listener failed')
+		->and($event->getArrayCopy())->toBe([]);
+});
+
+test('legacy hooks keep the event identity, use the hook result and match parent types', function () : void {
 	// Keep the plugin hook stub out of the shared test process.
 	$fixture = dirname(__DIR__, 2) . '/fixtures/Psr/LegacyEventHook.php';
 	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($fixture), $output, $status);
 
 	expect($status)->toBe(0)
-		->and(json_decode(implode('', $output), true, 512, JSON_THROW_ON_ERROR))->toBe([true, ['legacy']]);
+		->and(json_decode(implode('', $output), true, 512, JSON_THROW_ON_ERROR))->toBe([
+			'identity'     => true,
+			'log'          => ['legacy'],
+			'replacement'  => ['same' => true, 'label' => 'from hook', 'secret' => 'from hook'],
+			'foreign'      => 'kept',
+			'parent hooks' => ['child', 'parent', 'interface'],
+		]);
 });
