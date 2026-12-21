@@ -82,7 +82,9 @@ echo "[setup] registering remote poller"
         ON DUPLICATE KEY UPDATE value=VALUES(value);
 "
 
-# Create a low-priv user with NO realm grants for test 04. Idempotent via ON DUPLICATE KEY.
+# Create a low-priv user for test 04 that can only view graphs (realm 7). With no
+# realm at all Cacti signs the user out again, so no page check would run as a
+# signed-in user. Idempotent via ON DUPLICATE KEY.
 echo "[setup] seeding low-priv user"
 LOWPRIV_HASH=$("${DC[@]}" exec -T cacti-master php -r 'echo password_hash("cacti-e2e-lowpriv", PASSWORD_DEFAULT);')
 "${DC[@]}" exec -T cacti-db mariadb -ucactiuser -pcactiuser cacti -e "
@@ -91,6 +93,7 @@ LOWPRIV_HASH=$("${DC[@]}" exec -T cacti-master php -r 'echo password_hash("cacti
         ON DUPLICATE KEY UPDATE password=VALUES(password), enabled='on';
     DELETE FROM user_auth_realm WHERE user_id=1000;
     DELETE FROM user_auth_perms WHERE user_id=1000;
+    INSERT INTO user_auth_realm (realm_id, user_id) VALUES (7, 1000);
 "
 
 # Domain auth (auth_method=4) plus one LDAP domain bound to the OpenLDAP
