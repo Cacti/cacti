@@ -48,6 +48,8 @@ jobs:
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         persist-credentials: false
+        # the base commit, so a pull request's changed scripts can be listed
+        fetch-depth: 2
 
     - name: Install Node.js
       uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -73,6 +75,19 @@ jobs:
           git --no-pager diff --stat -- include/js
           exit 1
         fi
+
+    # npm test lints every script against the recorded backlog; this step
+    # annotates the scripts a pull request changes.
+    - name: Lint the changed browser scripts
+      if: github.event_name == 'pull_request'
+      run: |
+        set -euo pipefail
+        mapfile -t changed < <(git diff --name-only --diff-filter=d HEAD^1 HEAD -- ':(glob)include/*.js' ':(glob)include/js/cacti/**/*.js')
+        if [ "${#changed[@]}" -eq 0 ]; then
+          echo 'No browser scripts changed.'
+          exit 0
+        fi
+        npx --no-install eslint --max-warnings=0 --pass-on-unpruned-suppressions "${changed[@]}"
 
 #  spelling:
 #    name: Spell Check
