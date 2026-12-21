@@ -22,98 +22,157 @@
  +-------------------------------------------------------------------------+
 */
 
+require_once dirname(__DIR__) . '/Helpers/FakeMySQLPDO.php';
+require_once CACTI_PATH_LIBRARY . '/auth.php';
 require_once CACTI_PATH_LIBRARY . '/plugin_api.php';
+
+/*
+ * cacti_device_dataset() lists Devices through get_allowed_devices(), so a
+ * plugin sees what the user could see on the Devices page. User 7 may see
+ * every Device. User 8 is denied Graphs, Graph Templates and Devices by
+ * default, with Device exceptions for Devices 1 and 3, under Device Based
+ * graph permissions.
+ */
+function plugin_api_seed_permissions() : FakeMySQLPDO {
+	global $config;
+
+	$conn = new FakeMySQLPDO();
+	$conn->exec('CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT)');
+	$conn->exec('CREATE TABLE user_auth (id INTEGER PRIMARY KEY, policy_graphs INTEGER, policy_hosts INTEGER, policy_graph_templates INTEGER, policy_trees INTEGER)');
+	$conn->exec('CREATE TABLE user_auth_perms (user_id INTEGER, item_id INTEGER, type INTEGER)');
+	$conn->exec('CREATE TABLE user_auth_group (id INTEGER PRIMARY KEY, name TEXT, enabled TEXT, policy_graphs INTEGER, policy_hosts INTEGER, policy_graph_templates INTEGER, policy_trees INTEGER)');
+	$conn->exec('CREATE TABLE user_auth_group_members (group_id INTEGER, user_id INTEGER)');
+	$conn->exec('CREATE TABLE user_auth_group_perms (group_id INTEGER, item_id INTEGER, type INTEGER)');
+	$conn->exec('CREATE TABLE host (id INTEGER PRIMARY KEY, description TEXT, hostname TEXT, site_id INTEGER, poller_id INTEGER, status INTEGER, disabled TEXT, deleted TEXT, host_template_id INTEGER)');
+	$conn->exec('CREATE TABLE host_template (id INTEGER PRIMARY KEY, name TEXT)');
+	$conn->exec('CREATE TABLE graph_local (id INTEGER PRIMARY KEY, host_id INTEGER, graph_template_id INTEGER)');
+	$conn->exec('CREATE TABLE graph_templates (id INTEGER PRIMARY KEY, name TEXT)');
+
+	$conn->exec('INSERT INTO user_auth VALUES (7, 1, 1, 1, 1), (8, 2, 2, 2, 1)');
+	$conn->exec('INSERT INTO user_auth_perms VALUES (8, 1, 3), (8, 3, 3)');
+	$conn->exec("INSERT INTO host VALUES
+		(1, 'alpha', 'alpha.example', 1, 1, 3, '', '', 0),
+		(2, 'bravo', 'bravo.example', 1, 1, 1, '', '', 0),
+		(3, 'charlie', 'charlie.example', 2, 2, 3, 'on', '', 0),
+		(4, 'delta', 'delta.example', 1, 1, 3, '', 'on', 0)");
+
+	$config[OPTIONS_CLI]['auth_method']       = AUTH_METHOD_CACTI;
+	$config[OPTIONS_CLI]['graph_auth_method'] = '3';
+
+	return $conn;
+}
 
 describe('core plugin decoupling APIs', function () {
 	beforeEach(function () {
-		cacti_plugin_event_reset();
-		cacti_registered_query_dirs(null, null, true);
+		global $config, $database_sessions, $database_hostname, $database_port, $database_default;
+
+		$this->previous_config  = $config;
+		$this->previous_session = $_SESSION ?? null;
+		$this->db_key           = "$database_hostname:$database_port:$database_default";
+		$this->previous_db      = $database_sessions[$this->db_key] ?? null;
+
+		$_SESSION[OPTIONS_USER]               = ['hide_disabled' => ''];
+		$database_sessions[$this->db_key]     = plugin_api_seed_permissions();
 	});
 
-	it('exposes core capability negotiation', function () {
+	afterEach(function () {
+		global $config, $database_sessions;
+
+		$config = $this->previous_config;
+
+		if ($this->previous_session === null) {
+			unset($_SESSION);
+		} else {
+			$_SESSION = $this->previous_session;
+		}
+
+		if ($this->previous_db === null) {
+			unset($database_sessions[$this->db_key]);
+		} else {
+			$database_sessions[$this->db_key] = $this->previous_db;
+		}
+	});
+
+	it('advertises only capabilities core implements', function () {
 		expect(cacti_supports('device_dataset'))->toBeTrue()
-			->and(cacti_supports('safe_process'))->toBeTrue()
-			->and(cacti_supports('event_bus'))->toBeTrue()
 			->and(cacti_supports('unknown_capability'))->toBeFalse();
+
+		foreach (['safe_process', 'event_bus', 'template_registry', 'theme_tokens', 'schema_helpers'] as $removed) {
+			expect(cacti_plugin_capabilities())->not->toHaveKey($removed);
+		}
 	});
 
-	it('builds parameterized device dataset queries without raw SQL concatenation', function () {
-		$q = cacti_device_dataset_query(5, [
-			'site_id'      => 3,
-			'poller_id'    => 2,
-			'status'       => 3,
-			'enabled_only' => true,
-			'host_ids'     => [10, 11],
-			'limit'        => 25,
-			'offset'       => 50,
-		]);
+	it('offers one entry point per helper and no unused registries', function () {
+		expect(class_exists('Cacti\\Plugin\\PluginApi'))->toBeFalse();
 
-		expect($q['user_id'])->toBe(5)
-			->and($q['sql'])->toContain('h.id IN (?, ?)')
-			->and($q['sql'])->toContain('h.site_id = ?')
-			->and($q['sql'])->toContain('h.poller_id = ?')
-			->and($q['sql'])->toContain('h.status = ?')
-			->and($q['sql'])->toContain('LIMIT 25 OFFSET 50')
-			->and($q['params'])->toBe([10, 11, 3, 2, 3]);
+		foreach ([
+			'cacti_plugin_process_command', 'cacti_theme_tokens', 'cacti_register_query_dir',
+			'cacti_registered_query_dirs', 'cacti_plugin_event_bus', 'cacti_plugin_event_subscribe',
+			'cacti_plugin_event_emit', 'cacti_plugin_event_reset', 'cacti_device_dataset_query',
+		] as $removed) {
+			expect(function_exists($removed))->toBeFalse();
+		}
+
+		expect(is_file(CACTI_PATH_INCLUDE . '/css/cacti-tokens.css'))->toBeFalse();
 	});
 
-	it('validates argv-only process commands and rejects NUL bytes and non-scalars', function () {
-		$ok = cacti_plugin_process_command('/usr/bin/php', ['-q', 'script.php']);
-		expect($ok['ok'])->toBeTrue()
-			->and($ok['args'])->toBe(['-q', 'script.php']);
-
-		expect(cacti_plugin_process_command('', ['-q'])['ok'])->toBeFalse()
-			->and(cacti_plugin_process_command('/usr/bin/php', ["bad\0arg"])['ok'])->toBeFalse()
-			->and(cacti_plugin_process_command('/usr/bin/php', [['nested']])['ok'])->toBeFalse();
+	it('lists only the Devices the user may see', function () {
+		expect(array_column(cacti_device_dataset(7), 'id'))->toBe([1, 2, 3])
+			->and(array_column(cacti_device_dataset(8), 'id'))->toBe([1, 3]);
 	});
 
-	it('validates sql_save results, theme tokens, and escaped status pills', function () {
+	it('applies filters inside the permission scope', function () {
+		expect(array_column(cacti_device_dataset(7, ['site_id' => 1, 'status' => 3]), 'id'))->toBe([1])
+			->and(array_column(cacti_device_dataset(7, ['poller_id' => 2]), 'id'))->toBe([3])
+			->and(array_column(cacti_device_dataset(7, ['enabled_only' => true]), 'id'))->toBe([1, 2])
+			->and(array_column(cacti_device_dataset(8, ['host_ids' => [2, 3]]), 'id'))->toBe([3])
+			->and(cacti_device_dataset(8, ['host_ids' => [0, -4]]))->toBe([])
+			->and(array_column(cacti_device_dataset(7, ['limit' => 1, 'offset' => 1]), 'id'))->toBe([2]);
+
+		expect(cacti_device_dataset(8, ['host_ids' => [1]]))->toBe([[
+			'id'          => 1,
+			'description' => 'alpha',
+			'hostname'    => 'alpha.example',
+			'site_id'     => 1,
+			'poller_id'   => 1,
+			'status'      => 3,
+			'disabled'    => '',
+		]]);
+	});
+
+	it('needs an explicit user and never falls back to the session', function () {
+		$_SESSION[SESS_USER_ID] = 7;
+
+		expect(cacti_device_dataset(0))->toBe([])
+			->and(cacti_device_dataset(-1))->toBe([])
+			->and(cacti_device_dataset(99))->toBe([]);
+	});
+
+	it('treats every sql_save() result except false as a save', function () {
 		expect(cacti_sql_save_ok(42))->toBeTrue()
 			->and(cacti_sql_save_ok(0))->toBeTrue()
-			->and(cacti_sql_save_ok(false))->toBeFalse()
-			->and(cacti_sql_save_ok(null))->toBeFalse();
+			->and(cacti_sql_save_ok('17'))->toBeTrue()
+			->and(cacti_sql_save_ok('poller_item_key'))->toBeTrue()
+			->and(cacti_sql_save_ok(''))->toBeTrue()
+			->and(cacti_sql_save_ok(false))->toBeFalse();
+	});
 
-		$tokens = cacti_theme_tokens();
-		expect($tokens)->toHaveKeys(['up', 'down', 'recovering', 'disabled']);
-
+	it('renders an escaped status pill', function () {
 		$pill = cacti_status_pill('<script>alert(1)</script>', 'down', 'bad "quote"');
+
 		expect($pill)->toContain('deviceDown')
 			->and($pill)->not->toContain('<script>')
-			->and($pill)->toContain('&lt;script&gt;');
+			->and($pill)->toContain('&lt;script&gt;')
+			->and(cacti_status_pill('x', 'bogus'))->toContain('deviceUnknown');
 	});
 
-	it('registers plugin query directories and dispatches inter-plugin events', function () {
-		expect(cacti_register_query_dir('bad', '/nonexistent/dir/xyz'))->toBeFalse()
-			->and(cacti_register_query_dir('bad_nul', "/tmp\0evil"))->toBeFalse()
-			->and(cacti_register_query_dir('core_tests', __DIR__))->toBeTrue()
-			->and(cacti_registered_query_dirs())->toHaveKey('core_tests');
-
-		cacti_plugin_event_subscribe('thold.breach', fn (array $p): string => 'seen:' . ($p['id'] ?? 0));
-		$res = cacti_plugin_event_emit('thold.breach', ['id' => 99]);
-
-		expect($res)->toBe(['seen:99']);
-	});
-
-	it('provides shared PluginTestStubs and canonical CSS tokens', function () {
+	it('provides shared PluginTestStubs', function () {
 		require_once dirname(__DIR__) . '/Helpers/PluginTestStubs.php';
 
 		Cacti\Tests\Helpers\PluginTestStubs::reset();
 		Cacti\Tests\Helpers\PluginTestStubs::willReturn('db_fetch_cell', 42);
 
 		expect(Cacti\Tests\Helpers\PluginTestStubs::record('db_fetch_cell', 'SELECT 1'))->toBe(42)
-			->and(Cacti\Tests\Helpers\PluginTestStubs::callsTo('db_fetch_cell'))->toHaveCount(1)
-			->and(is_file(dirname(__DIR__, 2) . '/include/css/cacti-tokens.css'))->toBeTrue();
-	});
-
-	it('exposes namespaced Cacti\Plugin\PluginApi entry points', function () {
-		expect(Cacti\Plugin\PluginApi::supports('device_dataset'))->toBeTrue()
-			->and(Cacti\Plugin\PluginApi::supports('unknown_capability'))->toBeFalse();
-
-		$pill = Cacti\Plugin\PluginApi::statusPill('<b>up</b>', 'up', 'ok');
-		expect($pill)->toContain('deviceUp')
-			->and($pill)->toContain('&lt;b&gt;up&lt;/b&gt;');
-
-		Cacti\Plugin\PluginApi::subscribe('ns.event', fn (array $p): string => 'ns:' . ($p['v'] ?? ''));
-		expect(Cacti\Plugin\PluginApi::emit('ns.event', ['v' => 'ok']))->toBe(['ns:ok']);
+			->and(Cacti\Tests\Helpers\PluginTestStubs::callsTo('db_fetch_cell'))->toHaveCount(1);
 	});
 });
