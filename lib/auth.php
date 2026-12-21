@@ -1450,7 +1450,11 @@ function auth_augment_roles_byname(string $role_name, string $auth_name) : void 
 }
 
 /**
- * Determines whether the current user is allowed to view a certain graph tree
+ * Determines whether the tree permissions of a user include a certain graph tree
+ *
+ * This is the permission only, and tree management relies on it for trees that
+ * are not published. Code that shows a tree must also check that it is enabled,
+ * as get_allowed_trees() does.
  *
  * @param int $tree_id The ID of the tree to check access for.
  * @param int $user_id The ID of the user to check access for.
@@ -1462,20 +1466,37 @@ function is_tree_allowed(int $tree_id, int $user_id = 0) : bool {
 		return true;
 	}
 
-	if (isset($_SESSION[SESS_TREE_PERMS][$tree_id])) {
-		return $_SESSION[SESS_TREE_PERMS][$tree_id];
+	$session_user = (int) ($_SESSION[SESS_USER_ID] ?? 0);
+
+	if ($user_id == 0) {
+		$user_id = $session_user;
 	}
 
 	if ($user_id == 0) {
-		if (isset($_SESSION[SESS_USER_ID])) {
-			$user_id = $_SESSION[SESS_USER_ID];
-		} else {
-			$_SESSION[SESS_TREE_PERMS][$tree_id] = false;
-
-			return false;
-		}
+		return false;
 	}
 
+	// the session remembers answers for the signed-in user only
+	if ($user_id === $session_user) {
+		if (!isset($_SESSION[SESS_TREE_PERMS][$tree_id])) {
+			$_SESSION[SESS_TREE_PERMS][$tree_id] = auth_tree_permitted($tree_id, $user_id);
+		}
+
+		return $_SESSION[SESS_TREE_PERMS][$tree_id];
+	}
+
+	return auth_tree_permitted($tree_id, $user_id);
+}
+
+/**
+ * Evaluates the tree policies of a user and of the user's groups for one tree
+ *
+ * @param int $tree_id The ID of the tree to check access for.
+ * @param int $user_id The ID of the user to check access for.
+ *
+ * @return bool True if the user or one of the user's groups grants the tree, false otherwise.
+ */
+function auth_tree_permitted(int $tree_id, int $user_id) : bool {
 	$policy = db_fetch_cell_prepared('SELECT policy_trees
 		FROM user_auth
 		WHERE id = ?',
@@ -1489,8 +1510,6 @@ function is_tree_allowed(int $tree_id, int $user_id = 0) : bool {
 		[$user_id, $tree_id]);
 
 	if (auth_check_perms($trees, $policy)) {
-		$_SESSION[SESS_TREE_PERMS][$tree_id] = true;
-
 		return true;
 	}
 
@@ -1511,13 +1530,9 @@ function is_tree_allowed(int $tree_id, int $user_id = 0) : bool {
 		$gtrees = $g['item_id'] === null ? [] : [$g['item_id']];
 
 		if (auth_check_perms($gtrees, $g['policy_trees'])) {
-			$_SESSION[SESS_TREE_PERMS][$tree_id] = true;
-
 			return true;
 		}
 	}
-
-	$_SESSION[SESS_TREE_PERMS][$tree_id] = false;
 
 	return false;
 }
@@ -2281,6 +2296,11 @@ function get_allowed_graphs(string $sql_where = '', mixed $sql_order = 'gtg.titl
 		return [];
 	}
 
+	// keep a filter with alternatives inside the conditions added below
+	if ($sql_where != '') {
+		$sql_where = "($sql_where)";
+	}
+
 	if ($user_id == -1) {
 		$auth_method = 0;
 	} else {
@@ -2437,6 +2457,11 @@ function get_allowed_graphs(string $sql_where = '', mixed $sql_order = 'gtg.titl
 function get_allowed_aggregate_graphs(string $sql_where = '', string $sql_order = 'gtg.title_cache', string $sql_limit = '', int &$total_rows = 0, int $user_id = 0, int $graph_id = 0, array $sql_params = []) : array {
 	if (!auth_valid_user($user_id)) {
 		return [];
+	}
+
+	// keep a filter with alternatives inside the conditions added below
+	if ($sql_where != '') {
+		$sql_where = "($sql_where)";
 	}
 
 	if ($user_id == -1) {
@@ -2792,6 +2817,11 @@ function get_simple_graph_template_perms(int $user_id) : bool {
 function get_allowed_graph_templates(string $sql_where = '', string $sql_order = 'gt.name', string $sql_limit = '', int|null &$total_rows = 0, int $user_id = 0, int $graph_template_id = 0, array $sql_params = []) : array {
 	if (!auth_valid_user($user_id)) {
 		return [];
+	}
+
+	// keep a filter with alternatives inside the conditions added below
+	if ($sql_where != '') {
+		$sql_where = "($sql_where)";
 	}
 
 	if ($user_id == -1) {
@@ -3608,7 +3638,7 @@ function get_allowed_branches(string $sql_where = '', string $sql_order = 'name'
 			INNER JOIN host AS h
 			ON gti.host_id = h.id
 			WHERE gti.host_id > 0' .
-			($sql_where !== '' ? " AND $sql_where" : ''), $sql_params, false);
+			($sql_where !== '' ? " AND ($sql_where)" : ''), $sql_params, false);
 
 		$tree_hosts = cacti_sizeof($tree_hosts) ? array_rekey($tree_hosts, 'id', 'description') : [];
 		$hosts      = array_intersect_key($hosts, $tree_hosts);
@@ -3705,6 +3735,36 @@ function get_allowed_branches(string $sql_where = '', string $sql_order = 'name'
 }
 
 /**
+ * Returns the WHERE clause that limits the devices of a query to those a user may view
+ *
+ * The clause reads host AS h, graph_local AS gl, graph_templates AS gt and
+ * host_template AS ht, joined as get_allowed_devices() joins them. It leaves out
+ * deleted devices, and disabled ones when the user hides them.
+ *
+ * @param int    $user_id   The user whose permissions apply.
+ * @param string $sql_where An extra condition, already in parentheses.
+ *
+ * @return string The clause, starting with WHERE.
+ */
+function get_allowed_devices_where(int $user_id, string $sql_where = '') : string {
+	if (read_user_setting('hide_disabled', false, false, $user_id) == 'on') {
+		$sql_where .= ($sql_where != '' ? ' AND ' : '') . '(h.disabled = "" OR h.disabled IS NULL)';
+	}
+
+	if ($sql_where != '') {
+		$sql_where = "WHERE ((h.id > 0 AND h.deleted = '') OR h.id IS NULL) AND $sql_where";
+	} else {
+		$sql_where = "WHERE ((h.id > 0 AND h.deleted = '') OR h.id IS NULL) ";
+	}
+
+	if (!get_simple_device_perms($user_id)) {
+		$sql_where = get_policy_where(read_config_option('graph_auth_method'), get_policies($user_id), $sql_where);
+	}
+
+	return $sql_where;
+}
+
+/**
  * Returns the list of devices that the user is allowed to access.
  * This function is generally intended for both listbox and table displays as well as other tasks.
  *
@@ -3723,6 +3783,11 @@ function get_allowed_devices(string $sql_where = '', string $sql_order = 'descri
 		return [];
 	}
 
+	// keep a filter with alternatives inside the conditions added below
+	if ($sql_where != '') {
+		$sql_where = "($sql_where)";
+	}
+
 	$auth_method = read_config_option('auth_method');
 
 	if ($user_id == 0) {
@@ -3732,8 +3797,6 @@ function get_allowed_devices(string $sql_where = '', string $sql_order = 'descri
 			return [];
 		}
 	}
-
-	$simple_perms = get_simple_device_perms($user_id);
 
 	$init_rows = $total_rows;
 
@@ -3749,28 +3812,11 @@ function get_allowed_devices(string $sql_where = '', string $sql_order = 'descri
 		$sql_order = "ORDER BY $sql_order";
 	}
 
-	if (read_user_setting('hide_disabled', false, false, $user_id) == 'on') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : '') . '(h.disabled = "" OR h.disabled IS NULL)';
-	}
-
-	if ($sql_where != '') {
-		$sql_where = "WHERE ((h.id > 0 AND h.deleted = '') OR h.id IS NULL) AND $sql_where";
-	} else {
-		$sql_where = "WHERE ((h.id > 0 AND h.deleted = '') OR h.id IS NULL) ";
-	}
+	$sql_where = get_allowed_devices_where($user_id, $sql_where);
 
 	if ($device_id > 0) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' h.id = ?';
+		$sql_where .= ' AND h.id = ?';
 		$sql_params[] = $device_id;
-	}
-
-	$graph_auth_method = read_config_option('graph_auth_method');
-
-	// get policies for all groups and user
-	$policies = get_policies($user_id);
-
-	if (!$simple_perms) {
-		$sql_where = get_policy_where($graph_auth_method, $policies, $sql_where);
 	}
 
 	if ($total_rows != -2) {
@@ -3849,7 +3895,7 @@ function get_allowed_sites(string $sql_where = '', string $sql_order = 'name', s
 	}
 
 	if ($sql_where !== '') {
-		$sql_where = "WHERE $sql_where";
+		$sql_where = "WHERE ($sql_where)";
 	}
 
 	if ($site_id > 0) {
@@ -3922,6 +3968,11 @@ function get_allowed_sites(string $sql_where = '', string $sql_order = 'name', s
 function get_allowed_site_devices(int $site_id, string $sql_where = '', string $sql_order = 'description', string $sql_limit = '', int &$total_rows = 0, int $user_id = 0, array $sql_params = []) : array {
 	if (!auth_valid_user($user_id)) {
 		return [];
+	}
+
+	// keep a filter with alternatives inside the conditions added below
+	if ($sql_where != '') {
+		$sql_where = "($sql_where)";
 	}
 
 	$auth_method = read_config_option('auth_method');
@@ -4459,7 +4510,32 @@ function get_allowed_graph_items(string $sql_where, string $sql_order = 'name', 
 	}
 
 	if ($sql_where !== '') {
-		$sql_where = 'WHERE ' . $sql_where;
+		$sql_where = 'WHERE (' . $sql_where . ')';
+	}
+
+	// the limit has to count permitted items only, so the query applies the device policy
+	if (!get_simple_device_perms($user_id)) {
+		$devices = 'SELECT h.id
+			FROM host AS h
+			LEFT JOIN graph_local AS gl
+			ON h.id=gl.host_id
+			LEFT JOIN graph_templates AS gt
+			ON gt.id=gl.graph_template_id
+			LEFT JOIN host_template AS ht
+			ON h.host_template_id=ht.id
+			' . get_allowed_devices_where($user_id);
+
+		// items without a device are open to a user who may view any device
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . "(dl.host_id IN ($devices) OR (dl.host_id = 0 AND EXISTS ($devices)))";
+	} else {
+		// a user who may view every device is still not shown these
+		$visible = "h.deleted = ''";
+
+		if (read_user_setting('hide_disabled', false, false, $user_id) == 'on') {
+			$visible .= " AND (h.disabled = '' OR h.disabled IS NULL)";
+		}
+
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . "(dl.host_id = 0 OR ($visible))";
 	}
 
 	if ($sql_limit != '' && $sql_limit != -1) {

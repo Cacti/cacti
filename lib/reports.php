@@ -1113,7 +1113,15 @@ function reports_generate_html(int $reports_id, int $output = REPORTS_OUTPUT_STD
 					$outstr .= reports_expand_device($report, $item, $item['host_id'], $output, $format_ok, $theme);
 				}
 			} elseif ($item['item_type'] == REPORTS_ITEM_TREE) {
-				if (is_tree_allowed($item['tree_id'], $report['user_id'])) {
+				// the permission alone says nothing about whether the tree is published
+				$tree_enabled = db_fetch_cell_prepared('SELECT enabled
+					FROM graph_tree
+					WHERE id = ?',
+					[$item['tree_id']]);
+
+				if ($tree_enabled !== false && $tree_enabled != 'on') {
+					cacti_log(sprintf("NOTE: Report %d leaves out Tree %d because the Tree is not published", $reports_id, $item['tree_id']), false, 'REPORTS');
+				} elseif ($tree_enabled == 'on' && is_tree_allowed($item['tree_id'], $report['user_id'])) {
 					if ($item['tree_cascade'] == 'on') {
 						$outstr .= expand_branch($report, $item, $item['branch_id'], $output, $format_ok, $theme);
 					} elseif (reports_tree_has_graphs($item['tree_id'], $item['branch_id'], $report['user_id'], $item['graph_name_regexp'])) {
