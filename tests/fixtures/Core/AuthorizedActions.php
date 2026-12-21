@@ -235,7 +235,7 @@ if (in_array($argv[1] ?? '', ['oauth-redirect', 'oauth-state', 'oauth-callback']
 		}
 	});
 	ob_start();
-	run_controller('oauth2.php', "/^(if \\(!isrv\\('code'\\)\\).*)\\z/sm", ['provider' => $provider, 'options' => \CactiOAuth::getDefaultOptions('azure')]);
+	run_controller('oauth2.php', "/^(if \\(!isrv\\('code'\\) && !isrv\\('error'\\)\\).*)\\z/sm", ['provider' => $provider, 'options' => \CactiOAuth::getDefaultOptions('azure')]);
 	check(str_contains((string) ob_get_clean(), 'refresh'), 'OAuth callback did not print the refresh token');
 	check($mode === 'oauth-callback', 'OAuth ' . $mode . ' did not end the response');
 	exit;
