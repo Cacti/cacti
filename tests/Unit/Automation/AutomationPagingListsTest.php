@@ -8,9 +8,11 @@
 */
 
 /*
- * The matching Graphs, new Graphs and Tree item lists must build an integer
- * LIMIT offset for a page near PHP_INT_MAX, and the new Graphs list must put a
- * page beyond its rows back on the first page.
+ * A page number close to PHP_INT_MAX must not make rows * (page - 1) a float:
+ * the LIMIT would read 2.767E+20, the query would fail and the list would be
+ * empty. The matching Devices, matching Graphs, new Graphs and Tree item lists
+ * must build an integer offset for every page the request can hold, and the
+ * new Graphs list must put a page beyond its rows back on the first page.
  */
 
 namespace AutomationPagingListsFixture;
@@ -29,34 +31,6 @@ class CactiSecureHeaders {
 	public static function getNonceAttribute() {
 		return '';
 	}
-}
-
-function __($text, ...$args) {
-	return $text;
-}
-
-function __esc($text, ...$args) {
-	return htmlspecialchars($text, ENT_QUOTES);
-}
-
-function html_escape($value) {
-	return htmlspecialchars((string) $value, ENT_QUOTES);
-}
-
-function html_escape_request_var($name) {
-	return html_escape(get_request_var($name));
-}
-
-function filter_value($value, $filter, $href = '') {
-	return html_escape($value);
-}
-
-function title_trim($text, $length) {
-	return $text;
-}
-
-function cacti_sizeof($value) {
-	return is_array($value) ? count($value) : 0;
 }
 
 function cacti_log(...$args) {
@@ -232,7 +206,12 @@ beforeAll(function () {
 
 	\cacti_fixture_source_function($root . '/lib/html_utility.php', 'html_limit_offset', __NAMESPACE__);
 
-	foreach (array('display_matching_graphs', 'display_new_graphs', 'display_matching_trees') as $function) {
+	/* the plain text helpers are the ones the matching list display probe defines */
+	foreach (array('__', '__esc', 'html_escape', 'html_escape_request_var', 'filter_value', 'title_trim', 'cacti_sizeof') as $function) {
+		\cacti_fixture_source_function($root . '/tests/fixtures/Core/AutomationMatchingDisplayProbe.php', $function, __NAMESPACE__);
+	}
+
+	foreach (array('display_matching_hosts', 'display_matching_graphs', 'display_new_graphs', 'display_matching_trees') as $function) {
 		\cacti_fixture_source_function($root . '/lib/api_automation.php', $function, __NAMESPACE__);
 	}
 });
@@ -254,7 +233,9 @@ function lists_run($function) {
 	ob_start();
 
 	try {
-		if ($function == 'graphs') {
+		if ($function == 'hosts') {
+			display_matching_hosts(array('id' => 4), 1, 'automation_graph_rules.php?action=edit&id=4');
+		} elseif ($function == 'graphs') {
 			display_matching_graphs(array('id' => 5), 2, 'automation_graph_rules.php?action=edit&id=5');
 		} elseif ($function == 'new') {
 			display_new_graphs(array('id' => 5, 'snmp_query_id' => 1), 'automation_graph_rules.php?action=edit&id=5');
@@ -271,23 +252,55 @@ $pages = array(
 	'PHP_INT_MAX'                   => array((string) PHP_INT_MAX),
 );
 
-it('builds an integer LIMIT in the matching Graphs list', function (string $page) {
+it('keeps the offset of every page an integer', function (int|string $page, int $rows, int $expected) {
+	$offset = html_limit_offset($page, $rows);
+
+	expect($offset)->toBeInt()->toBe($expected);
+})->with(array(
+	'the first page'                         => array(1, 30, 0),
+	'the third page'                         => array('3', 30, 60),
+	'zero'                                   => array(0, 30, 0),
+	'a negative page'                        => array(-7, 30, 0),
+	'text'                                   => array('abc', 30, 0),
+	'the last page that fits'                => array(intdiv(PHP_INT_MAX, 30) + 1, 30, 30 * intdiv(PHP_INT_MAX, 30)),
+	'one page beyond the last that fits'     => array(intdiv(PHP_INT_MAX, 30) + 2, 30, 0),
+	'PHP_INT_MAX'                            => array(PHP_INT_MAX, 30, 0),
+	'PHP_INT_MAX with one row per page'      => array(PHP_INT_MAX, 1, PHP_INT_MAX - 1),
+	'a page that overflows a row count of 2' => array(PHP_INT_MAX - 1, 2, 0),
+));
+
+it('keeps the offset an integer for a row count that is not usable', function (mixed $rows) {
+	expect(html_limit_offset(5, $rows))->toBe(0);
+})->with(array(0, -1, 'abc', ''));
+
+it('builds an integer LIMIT in the list', function (string $list, string $page) {
 	$GLOBALS['lists_req'] = array('page' => $page, 'rows' => '30');
-	lists_run('graphs');
+	lists_run($list);
 
 	list($offset, $count) = lists_last_limit();
 
 	expect((string) (int) $offset)->toBe($offset)->and($count)->toBe('30');
-})->with($pages);
+})->with(array('matching Graphs' => array('graphs'), 'Tree item matching' => array('trees')))->with($pages);
 
-it('builds an integer LIMIT in the Tree item matching list', function (string $page) {
-	$GLOBALS['lists_req'] = array('page' => $page, 'rows' => '30');
-	lists_run('trees');
+it('builds an integer LIMIT in the matching devices list for a huge page', function (string $page) {
+	$GLOBALS['lists_req'] = array('paged' => $page, 'rowsd' => '30');
+	lists_run('hosts');
 
 	list($offset, $count) = lists_last_limit();
 
-	expect((string) (int) $offset)->toBe($offset)->and($count)->toBe('30');
-})->with($pages);
+	expect($offset)->toMatch('/^\d+$/')->and($count)->toBe('30');
+	expect((string) (int) $offset)->toBe($offset);
+})->with($pages + array(
+	'zero'            => array('0'),
+	'a negative page' => array('-5'),
+));
+
+it('keeps the offset of an ordinary page in the matching devices list', function () {
+	$GLOBALS['lists_req'] = array('paged' => '3', 'rowsd' => '30');
+	lists_run('hosts');
+
+	expect(lists_last_limit())->toBe(array('60', '30'));
+});
 
 it('builds an integer LIMIT in the new Graphs list and returns to the first page', function (string $page) {
 	$GLOBALS['lists_req'] = array('page' => $page, 'rows' => '30');
