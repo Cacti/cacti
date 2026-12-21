@@ -136,7 +136,7 @@ function gpu_exporter_parse(string $text, string $profile): array {
 			($fields[$field]['max'] !== null && $number > $fields[$field]['max'])) {
 			continue;
 		}
-		$rows[$index][$field] = $value;
+		$rows[$index][$field] = $integer ? $value : cacti_exporter_decimal($value);
 	}
 
 	foreach (array_keys($conflicts) as $index) {

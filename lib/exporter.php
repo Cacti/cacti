@@ -237,9 +237,50 @@ function cacti_exporter_integer(string $value): bool {
 	return cacti_exporter_integer_string($value) !== null;
 }
 
+/**
+ * Write a sample as plain decimal digits, without floating-point rounding. Go
+ * exporters use an exponent from 1e+06, which discovery rules do not recognize.
+ */
+function cacti_exporter_decimal(string $value): string {
+	if (strlen($value) > 16384 || !preg_match('/^([+-]?)(?=[.]?[0-9])([0-9]*)(?:\.([0-9]*))?(?:[eE]([+-]?[0-9]+))?$/D', $value, $parts)) {
+		return 'U';
+	}
+	$whole    = $parts[2];
+	$fraction = $parts[3] ?? '';
+
+	if (trim($whole . $fraction, '0') === '') {
+		return '0';
+	}
+	$exponent = (int) ($parts[4] ?? '0');
+
+	// No collected quantity needs more range than this; keep the result short.
+	if ($exponent > 40) {
+		return 'U';
+	}
+
+	if ($exponent < -40) {
+		return '0';
+	}
+
+	if ($exponent > 0) {
+		$fraction = str_pad($fraction, $exponent, '0');
+		$whole .= substr($fraction, 0, $exponent);
+		$fraction = substr($fraction, $exponent);
+	} elseif ($exponent < 0) {
+		$whole    = str_pad($whole, -$exponent, '0', STR_PAD_LEFT);
+		$fraction = substr($whole, $exponent) . $fraction;
+		$whole    = substr($whole, 0, $exponent);
+	}
+	$whole = ltrim($whole, '0');
+
+	return ($parts[1] === '-' ? '-' : '') . ($whole === '' ? '0' : $whole) . ($fraction === '' ? '' : '.' . $fraction);
+}
+
 /** Do not cast large integer counters before returning them to RRDtool. */
 function cacti_exporter_nonnegative(string $value): string {
-	return preg_match('/^[+]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/D', $value) && is_finite((float) $value) ? $value : 'U';
+	$decimal = cacti_exporter_decimal($value);
+
+	return str_starts_with($value, '-') ? 'U' : $decimal;
 }
 
 /**
