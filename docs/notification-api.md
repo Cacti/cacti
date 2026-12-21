@@ -27,12 +27,17 @@ returns `true` when every selected channel accepts every recipient.
 
 Each channel is delivered on its own, so a failing channel does not stop the
 others. Each failure is logged to the `NOTIFIER` facility with its channel
-name, and the function returns `false`. To learn which channels delivered, pass
-a variable for the optional `$delivered` argument; it is set to an array of
-channel name to `true` or `false`:
+name, and the function returns `false`. To learn what each channel did, pass a
+variable for the optional `$delivered` argument. It is set to an array keyed by
+channel name; each entry has `delivered` (`true` or `false`) and any details the
+channel reported, such as the PagerDuty `dedup_key`:
 
 ```php
 $sent = api_notification_send($subject, $body, $to, ['email', 'webhook'], $options, delivered: $delivered);
+
+if ($delivered['webhook']['delivered']) {
+	$key = $delivered['webhook']['dedup_key'] ?? null;
+}
 ```
 
 Email-specific options preserve the capabilities of Cacti's mailer:
@@ -116,13 +121,10 @@ generic format, and `routing_key`, `event_action`, `dedup_key` and `source`
 for PagerDuty.
 
 PagerDuty `event_action` is `trigger` (the default), `acknowledge` or
-`resolve`. A trigger without a `dedup_key` gets
-`'cacti-' . hash('sha256', $source . "\0" . $subject)`, so the same alert from
-the same source updates one open PagerDuty alert instead of opening another.
-Pass your own `dedup_key`, for example built from the device and threshold IDs,
-when different alerts can share a subject. `acknowledge` and `resolve` must pass
-the `dedup_key` of the alert they act on. An empty `source` falls back to the
-host name.
+`resolve`. A trigger sends a `dedup_key` only when you pass one; otherwise
+PagerDuty opens a new alert and returns its key, which `$delivered['webhook']['dedup_key']`
+reports. Store that key: `acknowledge` and `resolve` must pass the `dedup_key` of
+the alert they act on. An empty `source` falls back to the host name.
 
 Requests go through `cacti_http()`, which refuses loopback, private,
 link-local and reserved addresses and does not follow redirects. Two settings
