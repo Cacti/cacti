@@ -44,7 +44,7 @@ define('CACTI_PATH_URL', '/');
 require $root . '/include/csrf.php';
 class_alias(\CactiCsrfGuard::class, __NAMESPACE__ . '\\CactiCsrfGuard');
 
-foreach (['include/csrf.php' => ['csrf_check', 'csrf_require_post'], 'lib/auth.php' => ['cacti_authorize_resource'],
+foreach (['include/csrf.php' => ['csrf_check', 'csrf_require_post'], 'lib/auth.php' => ['cacti_authorize_resource', 'tree_visible_branches_cache', 'reset_tree_visible_branches'],
 	'lib/functions.php'         => ['sanitize_uri', 'is_urlencoded', 'filter_value', 'array_rekey', 'cacti_js_encode'], 'lib/reports.php' => ['reports_remove_history'],
 	'graphs_new.php'            => ['create_graphs_new_filter'],
 	'tree.php'                  => ['tree_require_edit_permission', 'tree_require_item_edit_permission', 'tree_dnd', 'set_host_sort_type', 'set_branch_sort_type'],
@@ -216,7 +216,10 @@ if (($argv[1] ?? '') === 'denied' || ($argv[1] ?? '') === 'reorder') {
 		check(($GLOBALS['redirect'] ?? null) === 'Location: tree.php', 'Missing tree redirect');
 		check($GLOBALS['writes'] === ($denied ? [] : [[1, '10'], [2, '11']]), 'Unexpected tree ordering');
 		check($GLOBALS['messages'] === ($denied ? ['tree_idor'] : []), 'Unexpected tree edit status');
+		check(tree_visible_branches_cache() === ($denied ? ['5:10' => [1 => true]] : []), 'Unexpected visible tree branches after a reorder');
 	});
+	$visible  = &tree_visible_branches_cache();
+	$visible  = ['5:10' => [1 => true]];
 	$_REQUEST = ['tree_ids' => $denied ? ['line10', 'line12'] : ['line10', 'line11']];
 	tree_dnd();
 

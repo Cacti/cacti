@@ -115,10 +115,6 @@ switch (grv('action')) {
 		bottom_footer();
 
 		break;
-	case 'ajax_graph_items':
-		get_ajax_graph_items();
-
-		break;
 	case 'ajax_hosts':
 		$sql_where = '';
 
@@ -222,64 +218,6 @@ switch (grv('action')) {
 		bottom_footer();
 
 		break;
-}
-
-function get_ajax_graph_items() : void {
-	$rrd_id  = gfrv('rrd_id');
-	$host_id = gfrv('host_id');
-
-	$sql_where    = '';
-	$sql_params   = [];
-	$sql_params[] = $rrd_id;
-
-	if ($host_id > 0) {
-		$sql_where    = ' AND data_local.host_id = ?';
-		$sql_params[] = $host_id;
-	}
-
-	if (gnrv('term') != '') {
-		$sql_where .= ' HAVING name LIKE ?';
-		$sql_params[] = '%' . gnrv('term') . '%';
-	}
-
-	$items  = db_fetch_assoc_prepared("SELECT *
-		FROM (SELECT data_template_rrd.id AS id,
-			CONCAT_WS('',
-			CASE
-			WHEN host.description IS NULL THEN '" . __esc('No Device - ') . "'
-			WHEN host.description IS NOT NULL THEN ''
-			END,
-			data_template_data.name_cache,' (',data_template_rrd.data_source_name,')') AS name
-			FROM (data_template_data,data_template_rrd,data_local)
-			LEFT JOIN host ON (data_local.host_id=host.id)
-			WHERE data_template_rrd.local_data_id=data_local.id
-			AND data_template_data.local_data_id=data_local.id
-			AND data_template_rrd.id = ?
-		) AS a
-		UNION
-		SELECT *
-		FROM (SELECT data_template_rrd.id AS id,
-			CONCAT_WS('',
-			CASE
-			WHEN host.description IS NULL THEN '" . __esc('No Device - ') . "'
-			WHEN host.description IS NOT NULL THEN ''
-			END,
-			data_template_data.name_cache,' (',data_template_rrd.data_source_name,')') AS name
-			FROM (data_template_data,data_template_rrd,data_local)
-			LEFT JOIN host ON (data_local.host_id=host.id)
-			WHERE data_template_rrd.local_data_id=data_local.id
-			AND data_template_data.local_data_id=data_local.id
-			$sql_where
-			ORDER BY name
-		) AS b
-		LIMIT " . read_config_option('autocomplete_rows'),
-		$sql_params);
-
-	foreach ($items as $key => $item) {
-		$items[$key]['label'] = $item['name'];
-	}
-
-	print json_encode($items);
 }
 
 function add_tree_names_to_actions_array() : void {
