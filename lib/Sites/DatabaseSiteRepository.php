@@ -24,8 +24,6 @@
 
 namespace Cacti\Sites;
 
-require_once __DIR__ . '/SiteRepository.php';
-
 /**
  * Site repository backed by the sites table and its host associations.
  */

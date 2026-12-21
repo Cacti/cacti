@@ -136,6 +136,8 @@
             "Cacti\\Auth\\": "lib/Auth/",
             "Cacti\\HtmlSanitizer\\": "lib/HtmlSanitizer/",
             "Cacti\\RateLimiter\\": "lib/RateLimiter/",
+            "Cacti\\Vdef\\": "lib/Vdef/",
+            "Cacti\\Sites\\": "lib/Sites/",
             "Cacti\\Clock\\": "lib/Clock/"
         },
         "files": [

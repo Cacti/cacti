@@ -66,7 +66,7 @@ final class DatabaseCdefRepository implements CdefRepository {
 	public function itemName(int $cdef_item_id) : ?string {
 		global $cdef_functions, $cdef_operators;
 
-		$cdef_item          = db_fetch_row_prepared('SELECT type, value FROM cdef_items WHERE id = ?', [$cdef_item_id]);
+		$cdef_item = db_fetch_row_prepared('SELECT type, value FROM cdef_items WHERE id = ?', [$cdef_item_id]);
 
 		if (!is_array($cdef_item) || !array_key_exists('type', $cdef_item) || !array_key_exists('value', $cdef_item)) {
 			cacti_log(sprintf('ERROR: CDEF item %d is missing or corrupt.', $cdef_item_id), false, 'CDEF');
