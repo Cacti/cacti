@@ -1,4 +1,5 @@
 <?php
+declare(strict_types = 1);
 /*
  +-------------------------------------------------------------------------+
  | Copyright (C) 2004-2026 The Cacti Group                                 |
@@ -23,237 +24,431 @@
 */
 
 /**
- * Declarative planner and transactional applier for Cacti Automation Graph Rules.
- * Preserves equivalent rules, enforces linked Automation Template restrictions,
- * and aborts without partial writes on conflicts or errors.
+ * Where AutomationRuleApi reads and writes Automation Graph Rules.
+ *
+ * An item is a row of automation_match_rule_items or automation_graph_rule_items
+ * with the keys sequence, operation, field, operator and pattern, all as text.
  */
-class AutomationRuleApi {
+interface AutomationRuleStore {
+	/** @return list<int> The Graph Rules linked to the Automation Templates of a Device Template. */
+	public function linkedRuleIds(int $host_template_id) : array;
+
+	/** The Data Query with this hash, or 0. */
+	public function queryIdByHash(string $hash) : int;
+
+	/** The Graph Template variant of a Data Query with this hash, or 0. */
+	public function graphTypeIdByHash(int $query_id, string $hash) : int;
+
+	/** Whether the Device Template uses the Data Query. */
+	public function templateHasQuery(int $host_template_id, int $query_id) : bool;
+
 	/**
-	 * Plan automation graph rule additions without mutating the database.
+	 * The rules for this Data Query and variant, and the rules with this name.
 	 *
-	 * @param list<array<string, mixed>> $rules          Declarative rule specs.
-	 * @param int                        $hostTemplateId Target host_template.id.
-	 * @param array<string, callable>    $store          Repository callbacks.
-	 *
-	 * @return array{
-	 *     ok: bool,
-	 *     errors: list<string>,
-	 *     keep: list<array<string, mixed>>,
-	 *     add: list<array<string, mixed>>,
-	 *     conflicts: list<string>
-	 * }
+	 * @return list<array{id: int, snmp_query_id: int, graph_type_id: int, enabled: string}>
 	 */
-	public static function plan(array $rules, int $hostTemplateId, array $store) : array {
-		$result = [
-			'ok'        => false,
-			'errors'    => [],
-			'keep'      => [],
-			'add'       => [],
-			'conflicts' => [],
-		];
+	public function rules(int $query_id, int $graph_type_id, string $name) : array;
 
-		if ($hostTemplateId <= 0 || $rules === []) {
-			$result['errors'][] = 'Valid host_template_id and non-empty rules list are required.';
+	/** @return list<array<string, string>> The Device match items of a rule, by sequence. */
+	public function matchItems(int $rule_id) : array;
 
-			return $result;
+	/** @return list<array<string, string>> The criteria items of a rule, by sequence. */
+	public function criteriaItems(int $rule_id) : array;
+
+	/** Take the lock that serializes rule setup. */
+	public function lock() : bool;
+
+	public function unlock() : void;
+
+	/** Whether the rule tables can be written in one transaction. */
+	public function transactional() : bool;
+
+	public function begin() : bool;
+
+	public function commit() : bool;
+
+	public function rollback() : void;
+
+	/** @return int The new rule, or 0 when it was not saved. */
+	public function insertRule(string $name, int $query_id, int $graph_type_id) : int;
+
+	/** @param array<string, string> $item */
+	public function insertMatchItem(int $rule_id, array $item) : bool;
+
+	/** @param array<string, string> $item */
+	public function insertCriteriaItem(int $rule_id, array $item) : bool;
+}
+
+/** One requested rule, resolved to the IDs of this installation. */
+final readonly class AutomationRuleEntry {
+	/**
+	 * @param string                      $graph_type    The name the request gave the rule.
+	 * @param string                      $name          The rule name.
+	 * @param int                         $query_id      The Data Query.
+	 * @param int                         $graph_type_id The Graph Template variant of the Data Query.
+	 * @param array<string, string>       $device        The item that matches the Device Template.
+	 * @param list<array<string, string>> $criteria      The items that select the Data Query rows.
+	 */
+	public function __construct(
+		public string $graph_type,
+		public string $name,
+		public int $query_id,
+		public int $graph_type_id,
+		public array $device,
+		public array $criteria
+	) {
+	}
+}
+
+/** What apply() would do. Nothing is written unless $ok is true. */
+final readonly class AutomationRulePlan {
+	/**
+	 * @param bool                      $ok        Whether there are no errors and no conflicts.
+	 * @param list<string>              $errors    Requests that could not be resolved.
+	 * @param list<AutomationRuleEntry> $keep      Rules that exist as requested.
+	 * @param list<AutomationRuleEntry> $add       Rules that would be written.
+	 * @param list<string>              $conflicts Rules that exist in another form.
+	 */
+	public function __construct(
+		public bool $ok,
+		public array $errors = [],
+		public array $keep = [],
+		public array $add = [],
+		public array $conflicts = []
+	) {
+	}
+}
+
+/** What apply() did. A failed apply writes nothing. */
+final readonly class AutomationRuleApplyResult {
+	/**
+	 * @param bool         $ok        Whether the rules are in place.
+	 * @param int          $added     Rules written.
+	 * @param int          $kept      Rules that were already in place.
+	 * @param list<string> $errors    Why the rules were not written.
+	 * @param list<string> $conflicts Rules that exist in another form.
+	 */
+	public function __construct(
+		public bool $ok,
+		public int $added = 0,
+		public int $kept = 0,
+		public array $errors = [],
+		public array $conflicts = []
+	) {
+	}
+}
+
+/** The Cacti database as an AutomationRuleStore. */
+final class AutomationRuleDatabaseStore implements AutomationRuleStore {
+	private const ITEM_COLUMNS = ['sequence', 'operation', 'field', 'operator', 'pattern'];
+
+	public function linkedRuleIds(int $host_template_id) : array {
+		$ids = db_fetch_assoc_prepared('SELECT DISTINCT atr.rule_id
+			FROM automation_templates_rules AS atr
+			INNER JOIN automation_templates AS at
+			ON at.id = atr.template_id
+			WHERE at.host_template = ?
+			AND atr.rule_type = 1
+			ORDER BY atr.rule_id',
+			[$host_template_id]);
+
+		return array_map(intval(...), array_column(is_array($ids) ? $ids : [], 'rule_id'));
+	}
+
+	public function queryIdByHash(string $hash) : int {
+		return (int) db_fetch_cell_prepared('SELECT id FROM snmp_query WHERE hash = ?', [$hash]);
+	}
+
+	public function graphTypeIdByHash(int $query_id, string $hash) : int {
+		return (int) db_fetch_cell_prepared('SELECT id FROM snmp_query_graph WHERE snmp_query_id = ? AND hash = ?', [$query_id, $hash]);
+	}
+
+	public function templateHasQuery(int $host_template_id, int $query_id) : bool {
+		return (int) db_fetch_cell_prepared('SELECT COUNT(*)
+			FROM host_template_snmp_query
+			WHERE host_template_id = ?
+			AND snmp_query_id = ?',
+			[$host_template_id, $query_id]) > 0;
+	}
+
+	public function rules(int $query_id, int $graph_type_id, string $name) : array {
+		$rows = db_fetch_assoc_prepared('SELECT id, snmp_query_id, graph_type_id, enabled
+			FROM automation_graph_rules
+			WHERE (snmp_query_id = ? AND graph_type_id = ?)
+			OR name = ?
+			ORDER BY id',
+			[$query_id, $graph_type_id, $name]);
+
+		return array_values(array_map(static fn (array $row) : array => [
+			'id'            => (int) $row['id'],
+			'snmp_query_id' => (int) $row['snmp_query_id'],
+			'graph_type_id' => (int) $row['graph_type_id'],
+			'enabled'       => (string) $row['enabled'],
+		], is_array($rows) ? $rows : []));
+	}
+
+	public function matchItems(int $rule_id) : array {
+		return self::items(db_fetch_assoc_prepared('SELECT sequence, operation, field, operator, pattern
+			FROM automation_match_rule_items
+			WHERE rule_id = ?
+			AND rule_type = ?
+			ORDER BY sequence',
+			[$rule_id, AUTOMATION_RULE_TYPE_GRAPH_MATCH]));
+	}
+
+	public function criteriaItems(int $rule_id) : array {
+		return self::items(db_fetch_assoc_prepared('SELECT sequence, operation, field, operator, pattern
+			FROM automation_graph_rule_items
+			WHERE rule_id = ?
+			ORDER BY sequence',
+			[$rule_id]));
+	}
+
+	public function lock() : bool {
+		return (int) db_fetch_cell("SELECT GET_LOCK(CONCAT('cacti.automation.rules.', SHA1(DATABASE())), 10)") === 1;
+	}
+
+	public function unlock() : void {
+		db_fetch_cell("SELECT RELEASE_LOCK(CONCAT('cacti.automation.rules.', SHA1(DATABASE())))");
+	}
+
+	public function transactional() : bool {
+		return (int) db_fetch_cell("SELECT COUNT(*)
+			FROM information_schema.TABLES
+			WHERE TABLE_SCHEMA = DATABASE()
+			AND ENGINE = 'InnoDB'
+			AND TABLE_NAME IN ('automation_graph_rules', 'automation_graph_rule_items', 'automation_match_rule_items')", '', false) === 3;
+	}
+
+	public function begin() : bool {
+		return db_begin_transaction();
+	}
+
+	public function commit() : bool {
+		return db_commit_transaction();
+	}
+
+	public function rollback() : void {
+		db_rollback_transaction();
+	}
+
+	public function insertRule(string $name, int $query_id, int $graph_type_id) : int {
+		return (int) sql_save([
+			'id'            => 0,
+			'hash'          => get_hash_automation(0, 'automation_graph_rules'),
+			'name'          => $name,
+			'snmp_query_id' => $query_id,
+			'graph_type_id' => $graph_type_id,
+			'enabled'       => 'on',
+		], 'automation_graph_rules');
+	}
+
+	public function insertMatchItem(int $rule_id, array $item) : bool {
+		$save = ['id' => 0, 'hash' => get_hash_automation(0, 'automation_match_rule_items'), 'rule_id' => $rule_id, 'rule_type' => AUTOMATION_RULE_TYPE_GRAPH_MATCH];
+
+		return (int) sql_save($save + self::item($item), 'automation_match_rule_items') > 0;
+	}
+
+	public function insertCriteriaItem(int $rule_id, array $item) : bool {
+		$save = ['id' => 0, 'hash' => get_hash_automation(0, 'automation_graph_rule_items'), 'rule_id' => $rule_id];
+
+		return (int) sql_save($save + self::item($item), 'automation_graph_rule_items') > 0;
+	}
+
+	/**
+	 * @param array<string, string> $item
+	 *
+	 * @return array<string, string>
+	 */
+	private static function item(array $item) : array {
+		return array_intersect_key($item, array_flip(self::ITEM_COLUMNS));
+	}
+
+	/** @return list<array<string, string>> */
+	private static function items(mixed $rows) : array {
+		$items = [];
+
+		foreach (is_array($rows) ? $rows : [] as $row) {
+			$items[] = array_map(strval(...), array_intersect_key((array) $row, array_flip(self::ITEM_COLUMNS)));
 		}
 
-		$linkedIds  = isset($store['getLinkedRuleIds']) ? array_map('intval', (array) $store['getLinkedRuleIds']($hostTemplateId)) : [];
-		$restricted = $linkedIds !== [];
+		return $items;
+	}
+}
+
+/**
+ * Declarative planner and transactional applier for Cacti Automation Graph Rules.
+ * Keeps equivalent rules, enforces linked Automation Template restrictions,
+ * and writes nothing on a conflict or an error.
+ *
+ * A requested rule is an array with the keys graph_type, query_hash and
+ * variant_hash, and optionally name_prefix, field and matches.
+ */
+final class AutomationRuleApi {
+	public function __construct(private readonly AutomationRuleStore $store) {
+	}
+
+	/**
+	 * Plan the rules for a Device Template without writing anything.
+	 *
+	 * @param array<mixed> $rules            The requested rules.
+	 * @param int          $host_template_id The Device Template.
+	 */
+	public function plan(array $rules, int $host_template_id) : AutomationRulePlan {
+		if ($host_template_id <= 0 || $rules === []) {
+			return new AutomationRulePlan(false, ['Valid host_template_id and non-empty rules list are required.']);
+		}
+
+		$errors    = [];
+		$conflicts = [];
+		$keep      = [];
+		$add       = [];
+		$linked    = $this->store->linkedRuleIds($host_template_id);
 
 		foreach ($rules as $item) {
-			$graphType   = (string) ($item['graph_type'] ?? '');
-			$queryHash   = (string) ($item['query_hash'] ?? '');
-			$variantHash = (string) ($item['variant_hash'] ?? '');
+			$graph_type   = self::text($item, 'graph_type');
+			$query_hash   = self::text($item, 'query_hash');
+			$variant_hash = self::text($item, 'variant_hash');
 
-			if ($graphType === '' || $queryHash === '' || $variantHash === '') {
-				$result['errors'][] = 'Rule entry is missing graph_type, query_hash, or variant_hash.';
-
-				continue;
-			}
-
-			$qid = (int) ($store['findQueryByHash']($queryHash));
-			$gid = $qid > 0 ? (int) ($store['findVariantByHash']($qid, $variantHash)) : 0;
-
-			if ($qid <= 0 || $gid <= 0) {
-				$result['errors'][] = 'Missing imported query or variant for: ' . $graphType;
+			if ($graph_type === '' || $query_hash === '' || $variant_hash === '') {
+				$errors[] = 'Rule entry is missing graph_type, query_hash, or variant_hash.';
 
 				continue;
 			}
 
-			if (!(bool) $store['hasTemplateQuery']($hostTemplateId, $qid)) {
-				$result['errors'][] = 'Query is not associated with host template for: ' . $graphType;
+			$query_id      = $this->store->queryIdByHash($query_hash);
+			$graph_type_id = $query_id > 0 ? $this->store->graphTypeIdByHash($query_id, $variant_hash) : 0;
+
+			if ($query_id <= 0 || $graph_type_id <= 0) {
+				$errors[] = 'Missing imported query or variant for: ' . $graph_type;
 
 				continue;
 			}
 
-			$name     = (string) ($item['name_prefix'] ?? 'Rule: ') . $graphType;
-			$device   = [['sequence' => '1', 'operation' => '0', 'field' => 'h.host_template_id', 'operator' => (string) AUTOMATION_OP_MATCHES, 'pattern' => (string) $hostTemplateId]];
-			$criteria = !isset($item['field']) || $item['field'] === null
-				? []
-				: [['sequence' => '1', 'operation' => '0', 'field' => (string) $item['field'], 'operator' => (string) AUTOMATION_OP_MATCHES, 'pattern' => (string) ($item['matches'] ?? '')]];
+			if (!$this->store->templateHasQuery($host_template_id, $query_id)) {
+				$errors[] = 'Query is not associated with host template for: ' . $graph_type;
 
-			$existing   = (array) $store['findExistingRules']($qid, $gid, $name);
+				continue;
+			}
+
+			$field    = self::text($item, 'field');
+			$entry    = new AutomationRuleEntry(
+				$graph_type,
+				(is_array($item) && is_string($item['name_prefix'] ?? null) ? $item['name_prefix'] : 'Rule: ') . $graph_type,
+				$query_id,
+				$graph_type_id,
+				self::matching('h.host_template_id', (string) $host_template_id),
+				$field === '' ? [] : [self::matching($field, self::text($item, 'matches'))]
+			);
 			$found      = false;
-			$applicable = !$restricted;
+			$applicable = $linked === [];
 
-			foreach ($existing as $rule) {
-				$ruleId        = (int) ($rule['id'] ?? 0);
-				$matchItems    = (array) $store['getMatchItems']($ruleId);
-				$criteriaItems = (array) $store['getCriteriaItems']($ruleId);
+			foreach ($this->store->rules($query_id, $graph_type_id, $entry->name) as $rule) {
+				$same = $rule['snmp_query_id'] === $query_id && $rule['graph_type_id'] === $graph_type_id && $rule['enabled'] === 'on';
 
-				if ((int) ($rule['snmp_query_id'] ?? 0) === $qid
-					&& (int) ($rule['graph_type_id'] ?? 0) === $gid
-					&& ($rule['enabled'] ?? '')            === 'on'
-					&& $matchItems == $device
-					&& $criteriaItems == $criteria
-				) {
+				if ($same && $this->store->matchItems($rule['id']) === [$entry->device] && $this->store->criteriaItems($rule['id']) === $entry->criteria) {
 					$found      = true;
-					$applicable = $applicable || in_array($ruleId, $linkedIds, true);
+					$applicable = $applicable || in_array($rule['id'], $linked, true);
 				} else {
-					$result['conflicts'][] = 'Existing rule ' . $ruleId . ' conflicts with ' . $graphType;
+					$conflicts[] = 'Existing rule ' . $rule['id'] . ' conflicts with ' . $graph_type;
 				}
 			}
 
 			if (!$applicable) {
-				$result['conflicts'][] = 'Host template uses linked Automation Template rules; link ' . $graphType . ' first.';
+				$conflicts[] = 'Host template uses linked Automation Template rules; link ' . $graph_type . ' first.';
 
 				continue;
 			}
 
-			$entry = [
-				'graph_type' => $graphType,
-				'name'       => $name,
-				'qid'        => $qid,
-				'gid'        => $gid,
-				'device'     => $device[0],
-				'criteria'   => $criteria,
-			];
-
 			if ($found) {
-				$result['keep'][] = $entry;
+				$keep[] = $entry;
 			} else {
-				$result['add'][] = $entry;
+				$add[] = $entry;
 			}
 		}
 
-		$result['ok'] = ($result['errors'] === [] && $result['conflicts'] === []);
-
-		return $result;
+		return new AutomationRulePlan($errors === [] && $conflicts === [], $errors, $keep, $add, $conflicts);
 	}
 
 	/**
-	 * Plan and transactionally apply missing automation graph rules under a lock.
+	 * Plan under the setup lock, then write the missing rules in one transaction.
 	 *
-	 * @param list<array<string, mixed>> $rules          Declarative rule specs.
-	 * @param int                        $hostTemplateId Target host_template.id.
-	 * @param array<string, callable>    $store          Repository and transaction callbacks.
-	 *
-	 * @return array{
-	 *     ok: bool,
-	 *     added: int,
-	 *     kept: int,
-	 *     errors: list<string>,
-	 *     conflicts: list<string>
-	 * }
+	 * @param array<mixed> $rules            The requested rules.
+	 * @param int          $host_template_id The Device Template.
 	 */
-	public static function apply(array $rules, int $hostTemplateId, array $store) : array {
-		if (isset($store['acquireLock']) && !(bool) $store['acquireLock']()) {
-			return [
-				'ok'        => false,
-				'added'     => 0,
-				'kept'      => 0,
-				'errors'    => ['Unable to acquire automation setup lock.'],
-				'conflicts' => [],
-			];
+	public function apply(array $rules, int $host_template_id) : AutomationRuleApplyResult {
+		if (!$this->store->lock()) {
+			return new AutomationRuleApplyResult(false, errors: ['Unable to acquire automation setup lock.']);
 		}
 
-		$inTx = false;
-		$plan = ['keep' => []];
+		$kept        = 0;
+		$transaction = false;
 
 		try {
 			// Plan under the lock, so a rule that another run just added is kept
 			// rather than added again.
-			$plan = self::plan($rules, $hostTemplateId, $store);
+			$plan = $this->plan($rules, $host_template_id);
+			$kept = count($plan->keep);
 
-			if (!$plan['ok']) {
-				return [
-					'ok'        => false,
-					'added'     => 0,
-					'kept'      => count($plan['keep']),
-					'errors'    => $plan['errors'],
-					'conflicts' => $plan['conflicts'],
-				];
+			if (!$plan->ok) {
+				return new AutomationRuleApplyResult(false, 0, $kept, $plan->errors, $plan->conflicts);
 			}
 
-			if (isset($store['checkTransactional']) && !(bool) $store['checkTransactional']()) {
-				return [
-					'ok'        => false,
-					'added'     => 0,
-					'kept'      => count($plan['keep']),
-					'errors'    => ['Transactional InnoDB tables are required.'],
-					'conflicts' => [],
-				];
+			if (!$this->store->transactional()) {
+				return new AutomationRuleApplyResult(false, 0, $kept, ['Transactional InnoDB tables are required.']);
 			}
 
-			if (!(bool) $store['beginTransaction']()) {
-				return [
-					'ok'        => false,
-					'added'     => 0,
-					'kept'      => count($plan['keep']),
-					'errors'    => ['Failed to start transaction.'],
-					'conflicts' => [],
-				];
+			if (!$this->store->begin()) {
+				return new AutomationRuleApplyResult(false, 0, $kept, ['Failed to start transaction.']);
 			}
 
-			$inTx  = true;
-			$added = 0;
+			$transaction = true;
 
-			foreach ($plan['add'] as $entry) {
-				$ruleId = (int) $store['insertRule']($entry['name'], $entry['qid'], $entry['gid']);
+			foreach ($plan->add as $entry) {
+				$rule_id = $this->store->insertRule($entry->name, $entry->query_id, $entry->graph_type_id);
 
-				if ($ruleId <= 0 || !(bool) $store['insertMatchItem']($ruleId, $entry['device'])) {
-					throw new RuntimeException('Failed writing automation rule: ' . $entry['graph_type']);
+				if ($rule_id <= 0 || !$this->store->insertMatchItem($rule_id, $entry->device)) {
+					throw new RuntimeException('Failed writing automation rule: ' . $entry->graph_type);
 				}
 
-				foreach ($entry['criteria'] as $crit) {
-					if (!(bool) $store['insertCriteriaItem']($ruleId, $crit)) {
-						throw new RuntimeException('Failed writing automation criteria: ' . $entry['graph_type']);
+				foreach ($entry->criteria as $criteria) {
+					if (!$this->store->insertCriteriaItem($rule_id, $criteria)) {
+						throw new RuntimeException('Failed writing automation criteria: ' . $entry->graph_type);
 					}
 				}
-
-				$added++;
 			}
 
-			if (!(bool) $store['commit']()) {
+			if (!$this->store->commit()) {
 				throw new RuntimeException('Failed committing automation rule transaction.');
 			}
 
-			$inTx = false;
+			$transaction = false;
 
-			return [
-				'ok'        => true,
-				'added'     => $added,
-				'kept'      => count($plan['keep']),
-				'errors'    => [],
-				'conflicts' => [],
-			];
-		} catch (Throwable $e) {
-			if ($inTx && isset($store['rollback'])) {
-				$store['rollback']();
+			return new AutomationRuleApplyResult(true, count($plan->add), $kept);
+		} catch (Throwable $error) {
+			if ($transaction) {
+				$this->store->rollback();
 			}
 
-			return [
-				'ok'        => false,
-				'added'     => 0,
-				'kept'      => count($plan['keep']),
-				'errors'    => [$e->getMessage()],
-				'conflicts' => [],
-			];
+			return new AutomationRuleApplyResult(false, 0, $kept, [$error->getMessage()]);
 		} finally {
-			if (isset($store['releaseLock'])) {
-				$store['releaseLock']();
-			}
+			$this->store->unlock();
 		}
+	}
+
+	/** @return array<string, string> An item that matches one value exactly. */
+	private static function matching(string $field, string $pattern) : array {
+		return ['sequence' => '1', 'operation' => '0', 'field' => $field, 'operator' => (string) AUTOMATION_OP_MATCHES, 'pattern' => $pattern];
+	}
+
+	/** A text value of a requested rule, or '' when it is missing or not text. */
+	private static function text(mixed $item, string $key) : string {
+		if (!is_array($item)) {
+			return '';
+		}
+
+		$value = $item[$key] ?? '';
+
+		return is_string($value) || is_int($value) ? (string) $value : '';
 	}
 }
