@@ -22,16 +22,16 @@
  +-------------------------------------------------------------------------+
 */
 
-require_once __DIR__ . '/Gprint/DatabaseGprintPresetRepository.php';
-require_once __DIR__ . '/Gprint/GprintPresetService.php';
+use Cacti\Gprint\DatabaseGprintPresetRepository;
+use Cacti\Gprint\GprintPresetService;
 
 /**
  * Assemble the legacy database and notification dependencies.
  *
- * @return \Cacti\Gprint\GprintPresetService The service gprint_presets.php uses for every action.
+ * @return GprintPresetService The service gprint_presets.php uses for every action.
  */
-function gprint_preset_service() : \Cacti\Gprint\GprintPresetService {
-	return new \Cacti\Gprint\GprintPresetService(new \Cacti\Gprint\DatabaseGprintPresetRepository(), static function (int $id) : void {
+function gprint_preset_service() : GprintPresetService {
+	return new GprintPresetService(new DatabaseGprintPresetRepository(), static function (int $id) : void {
 		raise_message($id);
 	});
 }

@@ -26,8 +26,6 @@ namespace Cacti\Gprint;
 
 use Closure;
 
-require_once __DIR__ . '/GprintPresetRepository.php';
-
 /**
  * GPRINT preset actions behind gprint_presets.php: lookup, save and delete.
  */

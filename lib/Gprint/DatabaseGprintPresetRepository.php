@@ -24,8 +24,6 @@
 
 namespace Cacti\Gprint;
 
-require_once __DIR__ . '/GprintPresetRepository.php';
-
 /**
  * GPRINT preset repository backed by the graph_templates_gprint table.
  */
