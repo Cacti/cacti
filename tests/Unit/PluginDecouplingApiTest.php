@@ -64,21 +64,26 @@ function plugin_api_seed_permissions() : FakeMySQLPDO {
 
 describe('core plugin decoupling APIs', function () {
 	beforeEach(function () {
-		global $config, $database_sessions, $database_hostname, $database_port, $database_default;
+		global $config, $settings_user, $database_sessions, $database_hostname, $database_port, $database_default;
 
 		$this->previous_config  = $config;
 		$this->previous_session = $_SESSION ?? null;
+		$this->previous_setting = $settings_user ?? null;
 		$this->db_key           = "$database_hostname:$database_port:$database_default";
 		$this->previous_db      = $database_sessions[$this->db_key] ?? null;
 
+		// No user has a saved setting, so each one gets the default. Cacti ships hide_disabled as 'on';
+		// it is off here, except where a test sets it, so the lists show the permissions alone.
+		$settings_user                        = ['general' => ['hide_disabled' => ['default' => '']]];
 		$_SESSION[OPTIONS_USER]               = ['hide_disabled' => ''];
 		$database_sessions[$this->db_key]     = plugin_api_seed_permissions();
 	});
 
 	afterEach(function () {
-		global $config, $database_sessions;
+		global $config, $settings_user, $database_sessions;
 
-		$config = $this->previous_config;
+		$config        = $this->previous_config;
+		$settings_user = $this->previous_setting;
 
 		if ($this->previous_session === null) {
 			unset($_SESSION);
@@ -157,6 +162,28 @@ describe('core plugin decoupling APIs', function () {
 			->and(array_column(cacti_device_dataset(8), 'id'))->toBe([1])
 			->and($_SESSION[OPTIONS_USER])->toBe(['hide_disabled' => 'on']);
 	});
+
+	it('hides disabled Devices from a listed user who has the shipped default', function () {
+		global $settings_user;
+
+		// The signed-in user 8 shows disabled Devices; user 7 never saved the setting.
+		$settings_user['general']['hide_disabled']['default'] = 'on';
+
+		$_SESSION[SESS_USER_ID] = 8;
+		$_SESSION[OPTIONS_USER] = ['hide_disabled' => ''];
+
+		expect(array_column(cacti_device_dataset(7), 'id'))->toBe([1, 2])
+			->and(array_column(cacti_device_dataset(8), 'id'))->toBe([1, 3])
+			->and($_SESSION[OPTIONS_USER])->toBe(['hide_disabled' => '']);
+	});
+
+	it('reads the signed-in user when no user is given', function (mixed $user) {
+		global $settings_user;
+
+		$settings_user['general']['hide_disabled']['default'] = 'on';
+
+		expect(read_user_setting('hide_disabled', false, false, $user))->toBe('');
+	})->with(['zero' => [0], 'null' => [null], 'an absent request variable' => ['']]);
 
 	it('updates only the read key when a forced read refreshes the settings cache', function () {
 		global $config;
