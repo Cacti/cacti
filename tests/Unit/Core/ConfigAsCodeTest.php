@@ -295,3 +295,23 @@ test('cli/config_as_code.php refuses an option given more than once', function (
 	'format'       => ['--action=export --id=1 --format=json --format=json', 'format'],
 	'flag'         => ['--action=import --file=x.json --apply --apply', 'apply'],
 ]);
+
+test('cli/config_as_code.php names development, beta and release versions as Cacti does', function (string $stored, string $shown) {
+	$root = sys_get_temp_dir() . '/cacti-version-' . bin2hex(random_bytes(6));
+	mkdir($root . '/cli', 0700, true);
+	mkdir($root . '/include');
+
+	try {
+		copy(dirname(__DIR__, 3) . '/cli/config_as_code.php', $root . '/cli/config_as_code.php');
+		file_put_contents($root . '/include/cacti_version', $stored . "\n");
+		exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($root . '/cli/config_as_code.php') . ' --version', $output, $status);
+	} finally {
+		array_map(unlink(...), glob($root . '/*/*') ?: []);
+		rmdir($root . '/cli');
+		rmdir($root . '/include');
+		rmdir($root);
+	}
+
+	expect($status)->toBe(0)
+		->and($output)->toBe(['Cacti Config as Code Utility, Version ' . $shown]);
+})->with([['1.3.0.-1', '1.3.0 - Dev'], ['1.3.0.2', '1.3.0 - Beta 2'], ['1.3.0', '1.3.0']]);
