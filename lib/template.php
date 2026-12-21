@@ -22,6 +22,8 @@
  +-------------------------------------------------------------------------+
 */
 
+require_once __DIR__ . '/graph_creation_fields.php';
+
 /**
  * push_out_data_source_custom_data - pushes out the "custom data" associated with a data
  * template to all of its children. this includes all fields inherited from the host
@@ -2032,6 +2034,12 @@ function create_graph_from_template(int $graph_template_id, int $host_id, array 
 		return false;
 	}
 
+	if (!graph_creation_overrides_allowed($graph_template_id, $suggested_vals[$graph_template_id] ?? [])) {
+		raise_message(3);
+
+		return false;
+	}
+
 	// don't create a graph for a bad template
 	if (empty($graph_template_id)) {
 		raise_message('bad_template', __('Attempting to Create Graph from Non-Template'), MESSAGE_LEVEL_ERROR);
@@ -2103,7 +2111,7 @@ function create_graph_from_template(int $graph_template_id, int $host_id, array 
 	if (isset($suggested_vals[$graph_template_id]['graph_template'])) {
 		foreach ($suggested_vals[$graph_template_id]['graph_template'] as $field_name => $field_value) {
 			db_execute_prepared("UPDATE graph_templates_graph
-				SET $field_name = ?
+				SET `$field_name` = ?
 				WHERE local_graph_id = ?",
 				[$field_value, $cache_array['local_graph_id']]);
 		}
@@ -2120,7 +2128,7 @@ function create_graph_from_template(int $graph_template_id, int $host_id, array 
 					[$graph_template_item_id, $cache_array['local_graph_id']]);
 
 				db_execute_prepared("UPDATE graph_templates_item
-					SET $field_name = ?
+					SET `$field_name` = ?
 					WHERE id = ?",
 					[$field_value, $graph_item_id]);
 			}
@@ -2323,7 +2331,7 @@ function create_graph_from_template(int $graph_template_id, int $host_id, array 
 				if (isset($suggested_vals[$graph_template_id]['data_template'][$data_template['id']])) {
 					foreach ($suggested_vals[$graph_template_id]['data_template'][$data_template['id']] as $field_name => $field_value) {
 						db_execute_prepared("UPDATE data_template_data
-							SET $field_name = ?
+							SET `$field_name` = ?
 							WHERE local_data_id = ?",
 							[$field_value, $cache_array['local_data_id'][$data_template['id']]]);
 					}
@@ -2340,7 +2348,7 @@ function create_graph_from_template(int $graph_template_id, int $host_id, array 
 								[$data_template_item_id, $cache_array['local_data_id'][$data_template['id']]]);
 
 							db_execute_prepared("UPDATE data_template_rrd
-								SET $field_name = ?
+								SET `$field_name` = ?
 								WHERE id = ?",
 								[$field_value, $data_source_item_id]);
 						}
