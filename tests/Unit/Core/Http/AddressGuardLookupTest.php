@@ -109,8 +109,10 @@ test('an answer that arrives later on the loop is still used', function () : voi
 test('a failed query refuses the name, and a name without records has none', function (array $answers, string $host) : void {
 	expect(AddressGuard::lookupWithin($host, 1.0, address_guard_test_resolver($answers), new StreamSelectLoop()))->toBe([]);
 })->with([
-	'server failure' => [['failed.example.org' => [Message::TYPE_A => new RuntimeException('SERVFAIL'), Message::TYPE_AAAA => []]], 'failed.example.org.'],
-	'no such name'   => [['missing.example.org' => [Message::TYPE_A => new RecordNotFoundException('NXDOMAIN'), Message::TYPE_AAAA => new RecordNotFoundException('NXDOMAIN')]], 'missing.example.org.'],
+	'server failure' => [['failed.example.org' => [Message::TYPE_A => new RecordNotFoundException('SERVFAIL', Message::RCODE_SERVER_FAILURE), Message::TYPE_AAAA => []]], 'failed.example.org.'],
+	'refused'        => [['failed.example.org' => [Message::TYPE_A => new RecordNotFoundException('REFUSED', Message::RCODE_REFUSED), Message::TYPE_AAAA => []]], 'failed.example.org.'],
+	'other error'    => [['failed.example.org' => [Message::TYPE_A => new RuntimeException('timeout'), Message::TYPE_AAAA => []]], 'failed.example.org.'],
+	'no such name'   => [['missing.example.org' => [Message::TYPE_A => new RecordNotFoundException('NXDOMAIN', Message::RCODE_NAME_ERROR), Message::TYPE_AAAA => new RecordNotFoundException('NODATA')]], 'missing.example.org.'],
 ]);
 
 test('a lookup with no time left asks nothing', function () : void {
@@ -122,4 +124,17 @@ test('a lookup with no time left asks nothing', function () : void {
 
 test('the guard refuses a name whose lookup ran out of time', function () : void {
 	expect(AddressGuard::safeAddresses('stalled.example.org.', static fn (string $host) : array => AddressGuard::lookupWithin($host, 0.05, address_guard_test_resolver([]), new StreamSelectLoop())))->toBe([]);
+});
+
+test('a short name moves to the next search domain only when the first has no such name', function () : void {
+	$search   = ['domains' => ['lab.test'], 'ndots' => 1, 'hosts' => null];
+	$missing  = [Message::TYPE_A => new RecordNotFoundException('NXDOMAIN', Message::RCODE_NAME_ERROR), Message::TYPE_AAAA => new RecordNotFoundException('NXDOMAIN', Message::RCODE_NAME_ERROR)];
+	$failed   = [Message::TYPE_A => new RecordNotFoundException('SERVFAIL', Message::RCODE_SERVER_FAILURE), Message::TYPE_AAAA => []];
+	$answer   = [Message::TYPE_A => ['93.184.216.34'], Message::TYPE_AAAA => []];
+	$found    = address_guard_test_resolver(['switch1.lab.test' => $missing, 'switch1' => $answer]);
+	$refused  = address_guard_test_resolver(['switch1.lab.test' => $failed, 'switch1' => $answer]);
+
+	expect(AddressGuard::lookupWithin('switch1', 1.0, $found, new StreamSelectLoop(), $search))->toBe([['ip' => '93.184.216.34']])
+		->and(AddressGuard::lookupWithin('switch1', 1.0, $refused, new StreamSelectLoop(), $search))->toBe([])
+		->and($refused->asked)->toBe(['switch1.lab.test/' . Message::TYPE_A, 'switch1.lab.test/' . Message::TYPE_AAAA]);
 });

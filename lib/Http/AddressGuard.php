@@ -109,20 +109,23 @@ final class AddressGuard {
 	 * Look a name up through DNS, giving up after a number of seconds.
 	 *
 	 * The hosts file is read first, as in lookup(). DNS then follows the
-	 * resolver's search domains, as cacti_http_multi() does. Without a usable
-	 * resolver configuration only the system resolver is left, and that one
-	 * cannot be cut short.
+	 * resolver's search domains, as cacti_http_multi() does. A name that only
+	 * the system resolver knows (through NSS, for one) is not found, as in
+	 * cacti_http_multi(). Without a usable resolver configuration only the
+	 * system resolver is left, and that one cannot be cut short.
 	 *
-	 * @param string                 $host     A hostname without brackets. A trailing dot
-	 *                                         marks it as absolute.
-	 * @param float                  $timeout  Seconds the whole lookup may take.
-	 * @param ResolverInterface|null $resolver The DNS resolver. Defaults to the system configuration.
-	 * @param LoopInterface|null     $loop     The loop $resolver runs on.
+	 * @param string                                                               $host     A hostname without brackets. A trailing dot
+	 *                                                                                       marks it as absolute.
+	 * @param float                                                                $timeout  Seconds the whole lookup may take.
+	 * @param ResolverInterface|null                                               $resolver The DNS resolver. Defaults to the system configuration.
+	 * @param LoopInterface|null                                                   $loop     The loop $resolver runs on.
+	 * @param array{domains: list<string>, ndots: int, hosts: HostsFile|null}|null $search   The search rules, see cacti_http_dns_search_config().
+	 *                                                                                       Defaults to the resolver configuration.
 	 *
 	 * @return list<array<string, mixed>> The records, or [] when the name is unknown,
 	 *                                    the lookup failed or time ran out.
 	 */
-	public static function lookupWithin(string $host, float $timeout, ?ResolverInterface $resolver = null, ?LoopInterface $loop = null) : array {
+	public static function lookupWithin(string $host, float $timeout, ?ResolverInterface $resolver = null, ?LoopInterface $loop = null, ?array $search = null) : array {
 		$absolute = str_ends_with($host, '.');
 		$name     = $absolute ? substr($host, 0, -1) : $host;
 		$local    = self::hostsFileIps($name);
@@ -142,9 +145,15 @@ final class AddressGuard {
 			}
 		}
 
-		$candidates = $absolute || !function_exists('cacti_http_dns_candidates') ? [$name] : \cacti_http_dns_candidates($name, \cacti_http_dns_search_config());
+		$candidates = $absolute || !function_exists('cacti_http_dns_candidates') ? [$name] : \cacti_http_dns_candidates($name, $search ?? \cacti_http_dns_search_config());
 
 		foreach ($candidates as $candidate) {
+			$local = self::hostsFileIps($candidate);
+
+			if ($local !== []) {
+				return self::records($local);
+			}
+
 			$ips = self::resolveBoth($resolver, $loop, $candidate, $deadline - microtime(true));
 
 			// A failed or timed out query refuses the name rather than moving on
@@ -187,7 +196,10 @@ final class AddressGuard {
 					$loop->stop();
 				}
 			}, static function (\Throwable $error) use (&$failed, &$pending, $loop) : void {
-				$failed = $failed || !($error instanceof RecordNotFoundException);
+				// React reports every error response as RecordNotFoundException,
+				// with the response code as its code. Only NXDOMAIN (3) and an
+				// answer without records (0) mean the name has no addresses.
+				$failed = $failed || !($error instanceof RecordNotFoundException && in_array($error->getCode(), [Message::RCODE_OK, Message::RCODE_NAME_ERROR], true));
 
 				if (--$pending === 0) {
 					$loop->stop();

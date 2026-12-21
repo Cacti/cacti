@@ -78,7 +78,8 @@ final class SafeAddressMiddleware {
 			if ($timeout > 0) {
 				$remaining = $timeout - (microtime(true) - $started);
 
-				if ($remaining <= 0) {
+				// cURL counts in whole milliseconds and reads 0 as no limit.
+				if ($remaining < 0.001) {
 					return Create::rejectionFor(new ConnectException('Timed out', $request, null, ['error' => 'Timed out']));
 				}
 

@@ -526,3 +526,12 @@ test('a name lookup that uses up the timeout fails the request without a transfe
 		->toBe(['success' => false, 'status' => 0, 'body' => '', 'error' => 'Timed out'])
 		->and($mock->count())->toBe(1);
 });
+
+test('less than a millisecond left after the lookup fails the request rather than lifting the timeout', function () : void {
+	$mock   = new MockHandler([new Response(200)]);
+	$client = ClientFactory::create($mock, static fn () : array => ['93.184.216.34']);
+
+	// Half a millisecond would reach cURL as a timeout of 0.
+	expect(fn () => $client->request('GET', 'https://idp.example.org/', ['timeout' => 0.0005]))->toThrow(ConnectException::class, 'Timed out')
+		->and($mock->count())->toBe(1);
+});
