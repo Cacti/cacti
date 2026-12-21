@@ -13,6 +13,7 @@ require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 
 \cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/html_tree.php', 'html_tree_parse_host_group_data', __NAMESPACE__);
 \cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/html_tree.php', 'html_tree_get_content', __NAMESPACE__);
+\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/functions.php', 'parse_tree_node', __NAMESPACE__);
 
 /* tree 1 is published, and branch 5 belongs to it */
 const FIXTURE_BRANCH_TREES = [5 => 1];
@@ -32,6 +33,13 @@ function is_view_allowed(string $view) : bool {
 
 function is_tree_allowed(mixed $tree_id) : bool {
 	return true;
+}
+
+function is_tree_item_allowed(mixed $node_id) : bool {
+	return true;
+}
+
+function kill_session_var(string $name) : void {
 }
 
 function header(string $header) : void {
