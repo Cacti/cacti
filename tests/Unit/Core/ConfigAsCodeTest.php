@@ -315,3 +315,121 @@ test('cli/config_as_code.php names development, beta and release versions as Cac
 	expect($status)->toBe(0)
 		->and($output)->toBe(['Cacti Config as Code Utility, Version ' . $shown]);
 })->with([['1.3.0.-1', '1.3.0 - Dev'], ['1.3.0.2', '1.3.0 - Beta 2'], ['1.3.0', '1.3.0']]);
+
+/**
+ * Run cli/config_as_code.php through tests/fixtures/Core/ConfigAsCodeCli.php, which needs no database.
+ * The fixture gives the script a canned exporter and importer; the options, output and exit status are the script's own.
+ *
+ * @return array{0: int, 1: string, 2: string} exit status, output and error output
+ */
+function config_as_code_cli_fixture(string ...$words) : array {
+	// The request coverage run keeps Xdebug on, so the script's lines are credited to cli/config_as_code.php.
+	$xdebug  = getenv('CACTI_PR_RAW_COVERAGE') === false || getenv('CACTI_PR_RAW_COVERAGE') === '' ? ['-d', 'xdebug.mode=off'] : [];
+	$process = proc_open([PHP_BINARY, ...$xdebug, dirname(__DIR__, 2) . '/fixtures/Core/ConfigAsCodeCli.php', ...$words], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+	$output  = (string) stream_get_contents($pipes[1]);
+	$error   = (string) stream_get_contents($pipes[2]);
+
+	fclose($pipes[1]);
+	fclose($pipes[2]);
+
+	return [proc_close($process), $output, $error];
+}
+
+test('cli/config_as_code.php exports the template that it is asked for', function (array $words, string $deps, string $name) {
+	[$status, $output, $error] = config_as_code_cli_fixture('--action=export', ...$words);
+
+	expect($error)->toBe('')
+		->and($status)->toBe(0)
+		->and(json_decode($output, true, 512, JSON_THROW_ON_ERROR))->toBe(['hash_0001' => ['deps' => $deps, 'name' => $name]]);
+})->with([
+	'a graph template with its dependencies' => [['--id=3'], 'yes', 'graph_template 3'],
+	'another type'                           => [['--id=4', '--type=cdef'], 'yes', 'cdef 4'],
+	'without dependencies'                   => [['--id=5', '--no-deps'], 'no', 'graph_template 5'],
+	'a padded, capitalised format'           => [['--id=6', '--format= JSON'], 'yes', 'graph_template 6'],
+]);
+
+test('cli/config_as_code.php reports what it cannot export or read', function (array $words, string $message) {
+	[$status, $output, $error] = config_as_code_cli_fixture(...$words);
+
+	expect($status)->toBe(1)
+		->and($output)->toBe('')
+		->and($error)->toBe("ERROR: $message\n");
+})->with([
+	'no id to export'       => [['--action=export'], '--id must be a positive integer for export.'],
+	'an id that is no id'   => [['--action=export', '--id=abc'], '--id must be a positive integer for export.'],
+	'nothing exported'      => [['--action=export', '--id=3', '--type=nothing'], 'No XML exported for nothing #3.'],
+	'no id to diff'         => [['--action=diff', '--file=' . __FILE__], '--id must be a positive integer for diff.'],
+	'no file'               => [['--action=import'], '--file must point to an existing JSON file.'],
+	'a file that is absent' => [['--action=import', '--file=/nonexistent/config.json'], '--file must point to an existing JSON file.'],
+	'an unknown action'     => [['--action=restore', '--file=' . __FILE__], "Unknown action 'restore'."],
+]);
+
+test('cli/config_as_code.php diffs the file against the current export and imports it', function () {
+	$file = tempnam(sys_get_temp_dir(), 'config-as-code-');
+
+	try {
+		file_put_contents($file, '{"hash_0001": {"name": "edited"}}');
+
+		[$status, $output, $error] = config_as_code_cli_fixture('--action=diff', '--id=3', '--file=' . $file);
+
+		expect($error)->toBe('')
+			->and($status)->toBe(0)
+			->and($output)->toContain('-        "name": "graph_template 3"')
+			->and($output)->toContain('+        "name": "edited"');
+
+		[$status, $output, $error] = config_as_code_cli_fixture('--action=import', '--file=' . $file);
+		$preview                   = json_decode($output, true, 512, JSON_THROW_ON_ERROR);
+
+		expect($error)->toBe('')
+			->and($status)->toBe(0)
+			->and($preview['ok'])->toBeTrue()
+			->and($preview['dry_run'])->toBeTrue()
+			->and($preview['info']['cdef'])->toBe(['dry_run' => true, 'profile' => 1, 'bytes' => true]);
+
+		[$status, $output] = config_as_code_cli_fixture('--action=import', '--file=' . $file, '--apply', '--profile-id=2');
+		$applied           = json_decode($output, true, 512, JSON_THROW_ON_ERROR);
+
+		expect($status)->toBe(0)
+			->and($applied['dry_run'])->toBeFalse()
+			->and($applied['info']['cdef'])->toBe(['dry_run' => false, 'profile' => 2, 'bytes' => true]);
+
+		// the option that names the default
+		[, $output] = config_as_code_cli_fixture('--action=import', '--file=' . $file, '--dry-run');
+
+		expect(json_decode($output, true, 512, JSON_THROW_ON_ERROR)['dry_run'])->toBeTrue();
+
+		file_put_contents($file, '{"hash_0001": {"name": "refused"}}');
+
+		[$status, $output] = config_as_code_cli_fixture('--action=import', '--file=' . $file);
+
+		expect($status)->toBe(1)
+			->and(json_decode($output, true, 512, JSON_THROW_ON_ERROR))->toMatchArray(['ok' => false, 'info' => []]);
+	} finally {
+		unlink($file);
+	}
+});
+
+test('cli/config_as_code.php answers version and help, and refuses a bad option, as the script does', function (array $words, int $status, string $out, string $err) {
+	[$code, $output, $error] = config_as_code_cli_fixture(...$words);
+
+	expect($code)->toBe($status)
+		->and(str_starts_with($output, $out))->toBeTrue()
+		->and(str_starts_with($error, $err))->toBeTrue();
+})->with([
+	'version' => [['-v'], 0, 'Cacti Config as Code Utility, Version ', ''],
+	'help'    => [['--help'], 0, 'usage: config_as_code.php', ''],
+	'twice'   => [['--id=1', '--id=2'], 1, '', 'ERROR: Option --id was given more than once.'],
+	'format'  => [['--format=xml'], 1, '', "ERROR: Unsupported config-as-code format 'xml'; only json is supported."],
+]);
+
+test('the config-as-code library loads the parser, exporter and importer the first time they are needed', function (string $mode, string $message) {
+	[$status, $output, $error] = config_as_code_cli_fixture($mode);
+
+	expect($error)->toBe('')
+		->and($status)->toBe(0)
+		->and($output)->toBe($message . "\n");
+})->with([
+	'xml parser' => ['lazy-xml', 'Invalid or empty Cacti XML payload.'],
+	'exporter'   => ['lazy-export', 'Invalid or empty Cacti XML payload.'],
+	'importer'   => ['lazy-import', 'Config-as-code input is empty.'],
+]);
