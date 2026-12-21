@@ -60,6 +60,14 @@ function api_data_source_disable_multi(array $local_data_ids) : void {
 	$GLOBALS['device_remove']['disabled'] = array_values($local_data_ids);
 }
 
+function api_data_source_remove_multi(array $local_data_ids, bool $transaction = true) : void {
+	$GLOBALS['device_remove']['data_sources'] = array_values($local_data_ids);
+
+	foreach ($local_data_ids as $id) {
+		$GLOBALS['device_remove']['conn']->exec('DELETE FROM data_local WHERE id = ' . (int) $id);
+	}
+}
+
 function api_device_cache_crc_update(int $poller_id, string $variable = 'poller_replicate_device_cache_crc') : void {
 	$GLOBALS['device_remove']['crc'][] = $poller_id;
 }
@@ -76,7 +84,9 @@ function raise_message(string|int $message_id, string $message = '', int $messag
 }
 
 beforeAll(function () : void {
-	\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/api_device.php', 'api_device_remove_multi', __NAMESPACE__);
+	foreach (['api_device_remove_ungraphed_data_sources', 'api_device_remove_multi'] as $function) {
+		\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/api_device.php', $function, __NAMESPACE__);
+	}
 });
 
 beforeEach(function () : void {
@@ -85,14 +95,17 @@ beforeEach(function () : void {
 
 	$this->conn->exec('CREATE TABLE host (id INTEGER PRIMARY KEY, poller_id INTEGER, deleted TEXT DEFAULT \'\')');
 	$this->conn->exec('CREATE TABLE data_local (id INTEGER PRIMARY KEY, host_id INTEGER)');
+	$this->conn->exec('CREATE TABLE data_template_data (id INTEGER PRIMARY KEY, local_data_id INTEGER)');
+	$this->conn->exec('CREATE TABLE data_template_rrd (id INTEGER PRIMARY KEY, local_data_id INTEGER)');
 	$this->conn->exec('CREATE TABLE graph_local (id INTEGER PRIMARY KEY, host_id INTEGER)');
+	$this->conn->exec('CREATE TABLE graph_templates_item (id INTEGER PRIMARY KEY, task_item_id INTEGER)');
 	$this->conn->exec('CREATE TABLE poller_command (poller_id INTEGER, command TEXT)');
 
 	foreach (['poller_item', 'poller_reindex', 'host_graph', 'host_snmp_query', 'host_snmp_cache', 'host_value_cache', 'graph_tree_items', 'reports_items', 'automation_aggregate_graphs'] as $table) {
 		$this->conn->exec("CREATE TABLE $table (host_id INTEGER)");
 	}
 
-	$GLOBALS['device_remove'] = ['conn' => $this->conn, 'pollers' => [], 'csv' => null, 'totals' => [], 'graphs' => null, 'disabled' => null, 'crc' => [], 'purged' => [], 'messages' => []];
+	$GLOBALS['device_remove'] = ['conn' => $this->conn, 'pollers' => [], 'csv' => null, 'totals' => [], 'graphs' => null, 'data_sources' => null, 'disabled' => null, 'crc' => [], 'purged' => [], 'messages' => []];
 
 	$this->hosts = fn () : array => $this->conn->query('SELECT id FROM host ORDER BY id')->fetchAll(PDO::FETCH_COLUMN);
 	$this->rows  = fn (string $table) : array => $this->conn->query("SELECT host_id FROM $table ORDER BY host_id")->fetchAll(PDO::FETCH_COLUMN);
@@ -149,12 +162,17 @@ describe('api_device_remove_multi', function () : void {
 		expect($this->conn->query('SELECT command FROM poller_command ORDER BY command')->fetchAll(PDO::FETCH_COLUMN))->toBe(['50:reindex', '6:reindex']);
 	});
 
-	test('deletes the graphs of the devices when asked to delete them', function () : void {
+	test('deletes the graphs of the devices and the data sources left without one when asked to delete them', function () : void {
 		$this->conn->exec('INSERT INTO graph_local (id, host_id) VALUES (1, 5), (2, 12), (3, 6)');
+		// data source 11 still feeds a graph of another device
+		$this->conn->exec('INSERT INTO data_local (id, host_id) VALUES (10, 5), (11, 12), (12, 6)');
+		$this->conn->exec('INSERT INTO data_template_rrd (id, local_data_id) VALUES (110, 11)');
+		$this->conn->exec('INSERT INTO graph_templates_item (id, task_item_id) VALUES (1, 110)');
 
 		api_device_remove_multi([5, 12]);
 
 		expect($GLOBALS['device_remove']['graphs'])->toBe([1, 2])
+			->and($GLOBALS['device_remove']['data_sources'])->toBe([10])
 			->and($GLOBALS['device_remove']['totals'])->toBe(['device_delete'])
 			->and($this->conn->query('SELECT id FROM graph_local')->fetchAll(PDO::FETCH_COLUMN))->toBe([3])
 			->and(($this->hosts)())->toBe([6, 88, 90]);

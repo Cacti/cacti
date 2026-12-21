@@ -33,6 +33,7 @@ function auth_valid_user(int $user_id) : bool {
 }
 
 function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
+	$GLOBALS['tlgi_sql'][]      = $sql;
 	$GLOBALS['tlgi_prepared'][] = $params;
 
 	return $GLOBALS['tlgi_rows'];

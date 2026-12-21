@@ -213,6 +213,9 @@ describe('the DN built from the login username', function () : void {
 
 describe('the search filter built from the login username', function () : void {
 	test('keeps the username inside one assertion value', function (string $method, string $username, string $filter) : void {
+		// the search runs and finds nobody
+		$GLOBALS['lue_search_result'] = new Result(0);
+
 		$host       = lue_host($method, $username);
 		$host->mode = 1;
 
@@ -229,6 +232,8 @@ describe('the search filter built from the login username', function () : void {
 	]);
 
 	test('leaves the DN template alone while escaping the filter', function () : void {
+		$GLOBALS['lue_search_result'] = new Result(0);
+
 		$host       = lue_host('Search', 'a)b');
 		$host->mode = 1;
 

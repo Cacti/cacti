@@ -68,7 +68,9 @@ beforeEach(function () {
 
 	$database_sessions[$this->key] = $this->db;
 
-	foreach (['secpass_expireaccount' => '0', 'secpass_forceold' => '', 'secpass_lockfailed' => '3'] as $name => $value) {
+	// Without an unlock time here, a test that loaded include/global_settings.php
+	// earlier in the same process would supply its default and clear the lock.
+	foreach (['secpass_expireaccount' => '0', 'secpass_forceold' => '', 'secpass_lockfailed' => '3', 'secpass_unlocktime' => '0'] as $name => $value) {
 		$GLOBALS['config'][OPTIONS_CLI][$name] = $value;
 	}
 
