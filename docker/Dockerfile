@@ -75,12 +75,14 @@ RUN chmod +x /usr/local/bin/entrypoint.sh
 WORKDIR /var/www/html/cacti
 
 # Request a page: Apache and php-fpm can both be running while every page fails.
-# A 401 is a working page behind HTTP basic authentication. cron runs the
+# Cacti answers 200 with a FATAL message when it cannot reach its database, and
+# a 401 is a working page behind HTTP basic authentication. cron runs the
 # poller, and nothing else notices when it exits.
 HEALTHCHECK --interval=30s --timeout=10s --start-period=90s --retries=3 \
     CMD pgrep -x cron > /dev/null || exit 1; \
-        case "$(curl -s --max-time 8 -o /dev/null -w '%{http_code}' http://127.0.0.1/cacti/index.php)" in \
-            2??|3??|401) exit 0 ;; \
+        case "$(curl -s --max-time 8 -w '%{http_code}' http://127.0.0.1/cacti/index.php || echo 000)" in \
+            *'FATAL: '*) exit 1 ;; \
+            *2??|*3??|*401) exit 0 ;; \
             *) exit 1 ;; \
         esac
 
