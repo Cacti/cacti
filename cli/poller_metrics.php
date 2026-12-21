@@ -18,8 +18,15 @@
  +-------------------------------------------------------------------------+
  */
 
-if (in_array('--help', $argv ?? [], true) || in_array('-h', $argv ?? [], true)) {
+if (array_intersect(['--version', '-V', '-v'], $argv ?? [])) {
+	print 'Cacti Poller Metrics Utility, Version ' . str_replace('.-1', ' - Dev', trim((string) file_get_contents(__DIR__ . '/../include/cacti_version'))) . PHP_EOL;
+	exit(0);
+}
+
+if (array_intersect(['--help', '-H', '-h'], $argv ?? [])) {
 	print "usage: poller_metrics.php [--poller-id=ID] [--format=openmetrics|json]\n";
+	print "    --poller-id=ID    Report one poller; 0, the default, reports all of them\n";
+	print "    --format=FORMAT   openmetrics, the default, or json\n";
 	exit(0);
 }
 

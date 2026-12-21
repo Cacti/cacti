@@ -130,6 +130,18 @@ test('poller_metrics_render_openmetrics follows OpenMetrics family naming', func
 		->and($om)->toEndWith("# EOF\n");
 });
 
+test('cli/poller_metrics.php answers every spelling of version and help', function (string $flag, string $expected) : void {
+	$cli = dirname(__DIR__, 3) . '/cli/poller_metrics.php';
+
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($cli) . ' ' . $flag, $out, $rc);
+
+	expect($rc)->toBe(0)
+		->and($out[0])->toStartWith($expected);
+})->with([
+	['--version', 'Cacti Poller Metrics Utility, Version '], ['-v', 'Cacti Poller Metrics Utility, Version '], ['-V', 'Cacti Poller Metrics Utility, Version '],
+	['--help', 'usage: poller_metrics.php'], ['-h', 'usage: poller_metrics.php'], ['-H', 'usage: poller_metrics.php'],
+]);
+
 test('cli/poller_metrics.php --help exits cleanly', function () : void {
 	$cli = dirname(__DIR__, 3) . '/cli/poller_metrics.php';
 	$out = [];
