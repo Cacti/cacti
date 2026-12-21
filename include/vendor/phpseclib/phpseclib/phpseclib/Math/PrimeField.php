@@ -25,7 +25,6 @@ use phpseclib4\Math\PrimeField\Integer;
  * Prime Finite Fields
  *
  * @author  Jim Wigginton <terrafrost@php.net>
- * @psalm-api
  */
 class PrimeField extends FiniteField
 {
@@ -49,16 +48,23 @@ class PrimeField extends FiniteField
         }
 
         $this->instanceID = self::$instanceCounter++;
+        Integer::setField($this->instanceID, $this);
         Integer::setModulo($this->instanceID, $modulo);
         Integer::setRecurringModuloFunction($this->instanceID, $modulo->createRecurringModuloFunction());
     }
 
     /**
      * Use a custom defined modular reduction function
+     *
+     * $func has to be a static closure: it's stored in a static property, so a bound $this (this
+     * PrimeField, or whatever object the closure was created in) would never be freed.
      */
     public function setReduction(\Closure $func): void
     {
-        Integer::setRecurringModuloFunction($this->instanceID, $func->bindTo($this, $this));
+        if ((new \ReflectionFunction($func))->getClosureThis() !== null) {
+            throw new InvalidArgumentException('The reduction function must be a static closure');
+        }
+        Integer::setRecurringModuloFunction($this->instanceID, $func);
     }
 
     /**
@@ -75,9 +81,7 @@ class PrimeField extends FiniteField
     public function randomInteger(): Integer
     {
         static $one;
-        if (!isset($one)) {
-            $one = new BigInteger(1);
-        }
+        $one ??= new BigInteger(1);
 
         return new Integer($this->instanceID, BigInteger::randomRange($one, Integer::getModulo($this->instanceID)));
     }

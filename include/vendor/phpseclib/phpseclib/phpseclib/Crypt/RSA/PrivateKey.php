@@ -240,7 +240,7 @@ final class PrivateKey extends RSA implements Common\PrivateKey
         try {
             $em = $this->emsa_pkcs1_v1_5_encode($m, $this->k);
         } catch (LengthException $e) {
-            throw new LengthException('RSA modulus too short');
+            throw new LengthException('RSA modulus too short', previous: $e);
         }
 
         // RSA signature
@@ -259,7 +259,7 @@ final class PrivateKey extends RSA implements Common\PrivateKey
      *
      * @see self::verify()
      */
-    public function sign(string|Signable $source): string|array
+    public function sign(string|Signable $source): string|array // @phpstan-ignore return.unusedType (preserve the shared signing API return contract)
     {
         if ($source instanceof Signable) {
             $public = $this->getPublicKey();
@@ -312,16 +312,13 @@ final class PrivateKey extends RSA implements Common\PrivateKey
 
         // EME-PKCS1-v1_5 decoding
 
-        if ((ord($em[0]) != 0) | (ord($em[1]) > 2)) {
+        // PS starts at offset 2 and needs at least 8 octets, and (int) turns a missing separator into 0
+        $separator = (int) strpos($em, chr(0), 2);
+        if ((ord($em[0]) != 0) | (ord($em[1]) != 2) | ($separator < 10)) {
             throw new BadDecryptionException('Decryption error');
         }
 
-        $ps = substr($em, 2, strpos($em, chr(0), 2) - 2);
-        $m = substr($em, strlen($ps) + 3);
-
-        if (strlen($ps) < 8) {
-            throw new BadDecryptionException('Decryption error');
-        }
+        $m = substr($em, $separator + 1);
 
         // Output M
 
@@ -446,6 +443,6 @@ final class PrivateKey extends RSA implements Common\PrivateKey
             ->withLabel($this->label)
             ->withPadding($this->signaturePadding | $this->encryptionPadding);
         $key->format = $this->format;
-        return $key;
+        return $key; // @phpstan-ignore return.type (This fixed PKCS8 public-key encoding reloads as RSA\PublicKey.)
     }
 }

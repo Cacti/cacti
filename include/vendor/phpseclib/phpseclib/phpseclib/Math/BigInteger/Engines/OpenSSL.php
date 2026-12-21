@@ -23,7 +23,6 @@ use phpseclib4\Math\BigInteger;
  * OpenSSL Modular Exponentiation Engine
  *
  * @author  Jim Wigginton <terrafrost@php.net>
- * @psalm-api
  */
 abstract class OpenSSL
 {
@@ -32,7 +31,7 @@ abstract class OpenSSL
      */
     public static function isValidEngine(): bool
     {
-        return extension_loaded('openssl') && static::class != __CLASS__;
+        return extension_loaded('openssl') && static::class != self::class;
     }
 
     /**
@@ -40,7 +39,11 @@ abstract class OpenSSL
      */
     public static function powModHelper(Engine $x, Engine $e, Engine $n): Engine
     {
-        if ($n->getLengthInBytes() < 31 || $n->getLengthInBytes() > 16384) {
+        // OpenSSL doesn't support moduli larger than 16384 bits and below about 31 bits the overhead of calling OpenSSL makes it
+        // slower than the pure-PHP engines. outside of those bounds the pure-PHP engines are used instead
+        // https://github.com/openssl/openssl/blob/openssl-3.4.0/crypto/rsa/rsa_ossl.c#L107-L110
+        $length = $n->getLength();
+        if ($length < 31 || $length > 16384) {
             throw new ResourceLimitException('Only modulo between 31 and 16384 bits are accepted');
         }
 

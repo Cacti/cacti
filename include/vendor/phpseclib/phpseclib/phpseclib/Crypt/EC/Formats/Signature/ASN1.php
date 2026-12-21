@@ -18,6 +18,7 @@ declare(strict_types=1);
 
 namespace phpseclib4\Crypt\EC\Formats\Signature;
 
+use phpseclib4\Crypt\EC\BaseCurves\Base as BaseCurve;
 use phpseclib4\File\ASN1 as Encoder;
 use phpseclib4\File\ASN1\Maps\EcdsaSigValue;
 use phpseclib4\Math\BigInteger;
@@ -26,21 +27,23 @@ use phpseclib4\Math\BigInteger;
  * ASN1 Signature Handler
  *
  * @author  Jim Wigginton <terrafrost@php.net>
- * @psalm-api
  */
 abstract class ASN1
 {
     /**
      * Loads a signature
      *
-     * @return array
+     * @return array{
+     *     r?: \phpseclib4\File\ASN1\Types\Integer|\phpseclib4\File\ASN1\MalformedData,
+     *     s?: \phpseclib4\File\ASN1\Types\Integer|\phpseclib4\File\ASN1\MalformedData,
+     * }
      */
-    public static function load(string $sig): array
+    public static function load(string $sig, ?BaseCurve $curve = null): array
     {
         $decoded = Encoder::decodeBER($sig);
         $components = Encoder::map($decoded, EcdsaSigValue::MAP);
 
-        return $components->toArray();
+        return $components->toArray(); // @phpstan-ignore method.notFound
     }
 
     /**
@@ -48,6 +51,6 @@ abstract class ASN1
      */
     public static function save(BigInteger $r, BigInteger $s): string
     {
-        return Encoder::encodeDER(compact('r', 's'), EcdsaSigValue::MAP);
+        return Encoder::encodeDER(['r' => $r, 's' => $s], EcdsaSigValue::MAP);
     }
 }
