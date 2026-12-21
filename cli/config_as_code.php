@@ -18,7 +18,10 @@
  +-------------------------------------------------------------------------+
  */
 
-const CONFIG_AS_CODE_USAGE = "usage: config_as_code.php --action=export|diff|import [--type=TYPE --id=ID] [--format=json] [--file=PATH] [--no-deps] [--dry-run|--apply] [--profile-id=ID]\n";
+const CONFIG_AS_CODE_USAGE = "usage: config_as_code.php --action=export --id=ID [--type=TYPE] [--no-deps]\n" .
+	"       config_as_code.php --action=diff --id=ID --file=PATH [--type=TYPE] [--no-deps]\n" .
+	"       config_as_code.php --action=import --file=PATH [--dry-run|--apply] [--profile-id=ID]\n" .
+	"The format is JSON (--format=json).\n";
 
 $action     = 'export';
 $type       = 'graph_template';
@@ -30,7 +33,7 @@ $dryRun     = true;
 $profileId  = 1;
 
 // the options are read before cli_check.php so --help and bad options need no database
-foreach (getopt('h', ['action:', 'type:', 'id:', 'format:', 'file:', 'no-deps', 'apply', 'dry-run', 'profile-id:', 'help']) as $arg => $val) {
+foreach (getopt('hHvV', ['action:', 'type:', 'id:', 'format:', 'file:', 'no-deps', 'apply', 'dry-run', 'profile-id:', 'help', 'version']) as $arg => $val) {
 	// getopt() returns a list for a repeated option; refuse it rather than pick one
 	if (is_array($val)) {
 		fwrite(STDERR, sprintf("ERROR: Option --%s was given more than once.\n", $arg) . CONFIG_AS_CODE_USAGE);
@@ -39,7 +42,14 @@ foreach (getopt('h', ['action:', 'type:', 'id:', 'format:', 'file:', 'no-deps', 
 	}
 
 	switch ($arg) {
+		case 'v':
+		case 'V':
+		case 'version':
+			print 'Cacti Config as Code Utility, Version ' . str_replace('.-1', ' - Dev', trim((string) file_get_contents(__DIR__ . '/../include/cacti_version'))) . PHP_EOL;
+
+			exit(0);
 		case 'h':
+		case 'H':
 		case 'help':
 			print CONFIG_AS_CODE_USAGE;
 
