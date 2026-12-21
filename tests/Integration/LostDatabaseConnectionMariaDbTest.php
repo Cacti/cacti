@@ -23,7 +23,7 @@
  */
 
 test('a lost connection is replaced, and no other one', function () : void {
-	$process = proc_open([PHP_BINARY, '-d', 'xdebug.mode=off', dirname(__DIR__) . '/fixtures/Core/LostDatabaseConnection.php'], [1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes);
+	$process = proc_open([PHP_BINARY, '-d', 'xdebug.mode=off', dirname(__DIR__) . '/Fixtures/Core/LostDatabaseConnection.php'], [1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes);
 	$output  = (string) stream_get_contents($pipes[1]);
 	$ended   = static fn (mixed $end) : array => [true, true, false, false, $end, false, true, true, true];
 	$back    = [[false, false, false], true, 'default ', 'default ', 2];
