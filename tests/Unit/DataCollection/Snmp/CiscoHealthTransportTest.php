@@ -82,3 +82,21 @@ test('a hostname without a transport stays on the extension', function () {
 
 	expect($GLOBALS['cisco_health_binary_calls'])->toBe(array());
 })->skip(!function_exists('snmp2_get'), 'ext-snmp is not loaded');
+
+test('the binary read ends its options before the agent', function ($hostname, $target) {
+	global $config;
+
+	$config['php_snmp_support'] = false;
+
+	cisco_health_snmp_get_raw($hostname, 'public', '.1.3.6.1.2.1.1.3.0', 2, '', '', '', '', '', '', 161, 200, 1);
+
+	$command = $GLOBALS['cisco_health_binary_calls'][0] ?? array();
+	$agent   = array_search($target, $command, true);
+
+	expect($agent)->not->toBeFalse()
+		->and($command[$agent - 1])->toBe('--');
+})->with(array(
+	'IPv4'         => array('192.0.2.1', '192.0.2.1:161'),
+	'leading dash' => array('-device.example', '-device.example:161'),
+	'tcp'          => array('tcp:192.0.2.1', 'tcp:192.0.2.1:161'),
+));
