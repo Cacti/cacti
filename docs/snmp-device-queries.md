@@ -27,6 +27,9 @@ tables its agent exposes.
   5% lower. Do not mix the two in one graph.
 - F5 pool, member and virtual server rows whose names are too long for Cacti's index column get a short index that starts
   with `x`. The name shown on the graph is unchanged.
+- NetApp capacity needs clustered ONTAP. Filers that run 7-Mode do not report the columns it relies on, so they get no rows.
+- The Aruba controller query reads 5 GHz from radio 1 and 2.4 GHz from radio 2. An access point with a single 2.4 GHz radio
+  appears under 5 GHz.
 - Some vendors report PoE consumption in a unit other than Watts.
 - Pure bandwidth is a 32-bit gauge and stops at 2,147,483,647 bytes per second.
 
