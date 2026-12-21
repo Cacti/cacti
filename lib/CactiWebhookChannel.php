@@ -211,13 +211,10 @@ final class CactiWebhookChannel implements ChannelInterface {
 			throw new LogicException(sprintf("Unsupported PagerDuty event_action '%s'.", $action));
 		}
 
-		// PagerDuty rejects an empty source; fall back to this host's name.
+		// PagerDuty rejects an empty source; fall back to this host's name, and
+		// to the default when the system cannot report one.
 		$source = trim((string) ($options['source'] ?? 'cacti'));
-		$source = $source !== '' ? $source : trim((string) gethostname());
-
-		if ($source === '') {
-			throw new LogicException('The PagerDuty webhook format requires a source.');
-		}
+		$source = $source !== '' ? $source : (gethostname() ?: 'cacti');
 
 		// Without a caller key PagerDuty opens a new alert and returns its key,
 		// which notify() hands back to the caller. A key derived here would
