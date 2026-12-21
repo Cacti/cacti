@@ -45,3 +45,17 @@ test('invalid component indices cannot initiate a request', function () {
 	}
 	expect($session->requests)->toBe([]);
 });
+
+test('every script that reads a device table loads the table reader itself', function () {
+	$root    = dirname(__DIR__, 4);
+	$scripts = array_filter(glob($root . '/scripts/*.php') ?: [], static fn (string $file): bool => str_contains((string) file_get_contents($file), 'cacti_snmp_table_reader_from_host('));
+	expect($scripts)->not->toBeEmpty();
+
+	foreach ($scripts as $script) {
+		// a separate process, because this file has already loaded the library
+		$code    = 'define("CACTI_PHP_SNMP", false); $called_by_script_server = true; require $argv[1]; exit(function_exists("cacti_snmp_table_reader_from_host") ? 0 : 3);';
+		$process = proc_open([PHP_BINARY, '-r', $code, '--', $script], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+		$output  = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
+		expect(proc_close($process))->toBe(0, basename($script) . ' ' . $output);
+	}
+});
