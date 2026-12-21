@@ -258,3 +258,73 @@ test('a constraint with balanced braces that PCRE rejects is refused when it is 
 	expect(fn () => (new Router())->get('/v1/{x:a{2,1}}', fn () : Response => Response::text('x')))
 		->toThrow(InvalidArgumentException::class, "Route '/v1/{x:a{2,1}}' does not compile");
 });
+
+test('Request exposes the whole query, the normalised headers and the raw body', function () : void {
+	$req = Request::create('POST', '/v1/hosts?a=1&b=2', ['b' => 'kept'], [], ['X-Api-Key' => 'k', ' Content-Type ' => 'text/plain'], [], 'raw body');
+
+	// a query parameter given in the URI never replaces one passed explicitly
+	expect($req->allQuery())->toBe(['b' => 'kept', 'a' => '1'])
+		->and($req->headers())->toBe(['x-api-key' => 'k', 'content-type' => 'text/plain'])
+		->and($req->body())->toBe('raw body');
+});
+
+test('an empty JSON body is an empty array, and one that is not an array or object is refused', function (string $body, mixed $expected) : void {
+	$req = Request::create('POST', '/', [], [], [], [], $body);
+
+	if ($expected === null) {
+		expect(fn () => $req->json())->toThrow(InvalidArgumentException::class, 'must decode to an array or object');
+
+		return;
+	}
+
+	expect($req->json())->toBe($expected);
+})->with([
+	'empty'      => ['', []],
+	'blank'      => ["  \n", []],
+	'object'     => ['{"a":1}', ['a' => 1]],
+	'a string'   => ['"text"', null],
+	'a number'   => ['42', null],
+	'null'       => ['null', null],
+]);
+
+test('a route can be added for PUT, PATCH, DELETE or any method', function () : void {
+	$router = new Router();
+	$router->put('/item', fn () : Response => Response::text('put'));
+	$router->patch('/item', fn () : Response => Response::text('patch'));
+	$router->delete('/item', fn () : Response => Response::text('delete'));
+	$router->any('/anything', fn (Request $req) : Response => Response::text($req->method()));
+
+	expect($router->dispatch(Request::create('PUT', '/item'))->body())->toBe('put')
+		->and($router->dispatch(Request::create('PATCH', '/item'))->body())->toBe('patch')
+		->and($router->dispatch(Request::create('DELETE', '/item'))->body())->toBe('delete')
+		->and($router->dispatch(Request::create('GET', '/item'))->header('Allow'))->toBe('DELETE, PATCH, PUT')
+		->and($router->dispatch(Request::create('OPTIONS', '/anything'))->body())->toBe('OPTIONS');
+});
+
+test('Request::fromGlobals reads the method, path, query, form and headers of the current request', function () : void {
+	$saved = [$_SERVER, $_GET, $_POST];
+
+	try {
+		$_SERVER = [
+			'REQUEST_METHOD' => 'post',
+			'REQUEST_URI'    => '/v1/hosts?x=1',
+			'HTTP_X_TRACE'   => 'abc',
+			'CONTENT_TYPE'   => 'application/json',
+			'HTTP_LIST'      => ['not scalar'],
+			'SERVER_NAME'    => 'ignored',
+		];
+		$_GET  = ['x' => '1'];
+		$_POST = ['f' => '2'];
+
+		$req = Request::fromGlobals();
+	} finally {
+		[$_SERVER, $_GET, $_POST] = $saved;
+	}
+
+	expect($req->method())->toBe('POST')
+		->and($req->path())->toBe('/v1/hosts')
+		->and($req->query('x'))->toBe('1')
+		->and($req->post('f'))->toBe('2')
+		->and($req->headers())->toBe(['x-trace' => 'abc', 'content-type' => 'application/json'])
+		->and($req->body())->toBe('');
+});

@@ -23,6 +23,7 @@ on:
       - 'lib/Http/**'
       - 'tests/phpunit-http-rest.xml'
       - 'tests/Unit/Http/**'
+      - 'tests/fixtures/Http/**'
       - 'tests/integration/RestHttpRouterE2ETest.php'
       - 'tests/bootstrap-unit.php'
   pull_request:
@@ -38,6 +39,7 @@ on:
       - 'lib/Http/**'
       - 'tests/phpunit-http-rest.xml'
       - 'tests/Unit/Http/**'
+      - 'tests/fixtures/Http/**'
       - 'tests/integration/RestHttpRouterE2ETest.php'
       - 'tests/bootstrap-unit.php'
   workflow_dispatch:
