@@ -19,8 +19,26 @@ if (PHP_SAPI !== 'cli') {
 	exit(1);
 }
 
-if (count($_SERVER['argv']) !== 1) {
-	fwrite(STDERR, "Usage: php collect_infiniband.php > snapshot.prom\n");
+$usage   = "Usage: php collect_infiniband.php > snapshot.prom\n";
+$options = array_slice($_SERVER['argv'], 1);
+
+if (count($options) === 1 && in_array($options[0], ['--version', '-V', '-v'], true)) {
+	// A node that has only this helper has no Cacti version file.
+	$version_file = __DIR__ . '/../include/cacti_version';
+	$version      = is_readable($version_file) ? str_replace('.-1', ' - Dev', trim((string) file_get_contents($version_file))) : 'unknown';
+	print "Cacti InfiniBand Collector, Version {$version}\n";
+	exit(0);
+}
+
+if (count($options) === 1 && in_array($options[0], ['--help', '-H', '-h'], true)) {
+	print "Read the InfiniBand counters of this Linux node and print them as an OpenMetrics snapshot.\n";
+	print $usage;
+	print "The helper needs read access to /sys/class/infiniband, and no Cacti database.\n";
+	exit(0);
+}
+
+if ($options) {
+	fwrite(STDERR, $usage);
 	exit(1);
 }
 require_once __DIR__ . '/../lib/infiniband_sysfs.php';
