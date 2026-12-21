@@ -1,0 +1,1 @@
+Apply the output format, engine ID and SNMP retries of Data Query fields that are read with the get method, and log an OID rewrite pattern that does not compile
