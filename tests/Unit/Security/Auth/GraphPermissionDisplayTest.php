@@ -57,3 +57,28 @@ test('graph permission labels follow the configured access model', function (
 		$config = $original;
 	}
 })->with($permissionCases);
+
+test('a disabled Device is hidden by the setting of the User the permissions are shown for', function (
+	string $type, int $signedIn, bool $allowed
+) {
+	global $config, $settings_user;
+	$original = [$config, $_SESSION ?? null, $settings_user ?? null];
+
+	try {
+		// The signed-in User shows disabled Devices; every other User has the default, which hides them.
+		$settings_user = ['general' => ['hide_disabled' => ['default' => 'on']]];
+		$_SESSION      = [SESS_USER_ID => $signedIn, OPTIONS_USER => ['hide_disabled' => '']];
+
+		$config[OPTIONS_CLI]['graph_auth_method'] = '1';
+		$policies                                 = [['id' => 7, 'type' => $type, 'name' => 'Operators', 'policy_graphs' => 1, 'policy_hosts' => 1, 'policy_graph_templates' => 1]];
+		$graph                                    = ['disabled' => 'on', 'graph1' => null, 'device1' => null, 'template1' => null];
+
+		expect(get_permission_string($graph, $policies))->toContain($allowed ? "class='accessGranted'" : "class='accessRestricted'");
+	} finally {
+		[$config, $_SESSION, $settings_user] = $original;
+	}
+})->with([
+	'the signed-in User'                              => ['user', 7, true],
+	'another User'                                    => ['user', 8, false],
+	'a User Group, which has no such setting to read' => ['group', 8, true],
+]);

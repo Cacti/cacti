@@ -1256,7 +1256,8 @@ function read_user_setting(string $config_name, mixed $default = false, bool $fo
 	global $config;
 
 	// users must have cacti user auth turned on to use this, or the guest account must be active
-	if ($user == 0 && isset($_SESSION[SESS_USER_ID])) {
+	// An absent request variable arrives as '', which PHP 8 does not compare equal to 0.
+	if (empty($user) && isset($_SESSION[SESS_USER_ID])) {
 		$effective_uid = $_SESSION[SESS_USER_ID];
 	} else {
 		$effective_uid = $user;
@@ -1264,7 +1265,7 @@ function read_user_setting(string $config_name, mixed $default = false, bool $fo
 
 	// The session cache holds the signed-in user's settings only. Another
 	// user's setting is read from the database and never cached there.
-	$own_user = $user == 0 || (isset($_SESSION[SESS_USER_ID]) && $effective_uid == $_SESSION[SESS_USER_ID]);
+	$own_user = empty($user) || (isset($_SESSION[SESS_USER_ID]) && $effective_uid == $_SESSION[SESS_USER_ID]);
 
 	$user_config_array = [];
 
