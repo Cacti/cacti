@@ -308,3 +308,34 @@ it('gives up on a header that trickles in without a line end by the deadline', f
 	proc_terminate($child);
 	proc_close($child);
 });
+
+it('warns and returns U for a username without a password, sending nothing', function () {
+	global $config;
+
+	// cacti_log() writes to a temp file and reads its options from the CLI cache
+	$saved   = $config;
+	$logfile = tempnam(sys_get_temp_dir(), 'ss-redis-log-');
+
+	$config[OPTIONS_CLI]['path_cactilog']          = $logfile;
+	$config[OPTIONS_CLI]['log_destination']        = 1;
+	$config[OPTIONS_CLI]['selective_debug']        = '';
+	$config[OPTIONS_CLI]['selective_plugin_debug'] = '';
+	$config[OPTIONS_CLI]['log_verbosity']          = POLLER_VERBOSITY_LOW;
+
+	[$client, $server] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
+
+	try {
+		$out = ss_redis_collect($client, 'redis.example', '', 'clients', 'cacti');
+
+		stream_set_blocking($server, false);
+
+		expect($out)->toBe('U')
+			->and((string) stream_get_contents($server))->toBe('')
+			->and((string) file_get_contents($logfile))->toContain('WARNING: ss_redis - A username is set for redis.example but no password; set both for an ACL user, or neither');
+	} finally {
+		fclose($client);
+		fclose($server);
+		unlink($logfile);
+		$config = $saved;
+	}
+});

@@ -53,7 +53,7 @@ if (!isset($called_by_script_server)) {
  *                         replication, cpu_network, or all).
  * @param string $socket   Optional Unix socket path when $host is localhost.
  * @param string $tls      Use TLS ('1' or 'true') for TCP connections.
- * @param string $username Optional ACL user (Redis 6 and later); AUTH sends it with the password.
+ * @param string $username Optional ACL user (Redis 6 and later); AUTH sends it with the password, which it requires.
  *
  * @return string Space-separated key:value pairs, or 'U' on error.
  */
@@ -144,13 +144,20 @@ function ss_redis_connect(string $host, int $port, string $socket = '', bool $us
  * @param string   $host     Host label for logging.
  * @param string   $password Optional password.
  * @param string   $section  Metric section.
- * @param string   $username Optional ACL user, sent as AUTH <username> <password>.
+ * @param string   $username Optional ACL user, sent as AUTH <username> <password>; without a password it is an error.
  *
  * @return string Formatted metric output or 'U' on error.
  */
 function ss_redis_collect($stream, string $host, string $password, string $section, string $username = ''): string {
 	// one deadline for every read, so a slow server cannot hold the poller for long
 	$deadline = microtime(true) + SS_REDIS_TIMEOUT;
+
+	// AUTH needs a password; a username alone is a setup error, not an anonymous login
+	if ($username !== '' && $password === '') {
+		cacti_log('WARNING: ss_redis - A username is set for ' . $host . ' but no password; set both for an ACL user, or neither', false, 'POLLER');
+
+		return 'U';
+	}
 
 	if ($password !== '') {
 		ss_redis_write_command($stream, $username !== '' ? ['AUTH', $username, $password] : ['AUTH', $password]);
