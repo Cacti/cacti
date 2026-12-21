@@ -226,3 +226,18 @@ test('a truth sensor accepts only true and false in plain units', function () us
 		expect(ss_entity_sensor('h', 1, '', 'get', 'value', '1', _es_walker($fixture)))->toBe($expected);
 	}
 });
+
+test('a vendor script can add its own sensor type with a field name and unit', function () use ($FIXTURE, $OIDS) {
+	$fixture                      = $FIXTURE;
+	$fixture[$OIDS['type']]['1']  = '14';
+	$fixture[$OIDS['value']]['1'] = '-523';
+	$walker                       = _es_walker($fixture);
+	$extra                        = [14 => 'dbm|dBm'];
+	$value                        = ss_entity_sensor_field($walker, $OIDS, 'value', $extra)['1'];
+
+	expect($value)->not->toBe('U')
+		->and(ss_entity_sensor_field($walker, $OIDS, 'value_dbm', $extra)['1'])->toBe($value)
+		->and(ss_entity_sensor_field($walker, $OIDS, 'value_celsius', $extra)['1'])->toBe('U')
+		->and(ss_entity_sensor_field($walker, $OIDS, 'base_units', $extra)['1'])->toBe('dBm')
+		->and(ss_entity_sensor_field($walker, $OIDS, 'base_units')['1'])->toBe('');
+});
