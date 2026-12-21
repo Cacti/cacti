@@ -34,7 +34,7 @@ function library_access(int $graph, int $device, int $template, int $tree, int $
 
 				foreach ($allowed as $model => $masks) {
 					// Each case represents a fresh request after an administrator changes policy.
-					$_SESSION = [SESS_USER_ID => $user];
+					library_access_request($user);
 					auth_row_cache_purge($user);
 					set_config_option('graph_auth_method', (string) $model);
 					$expected = in_array($mask, $masks, true);
@@ -64,7 +64,7 @@ function library_access(int $graph, int $device, int $template, int $tree, int $
 
 			foreach ([true, false] as $enabled) {
 				db_execute_prepared('UPDATE user_auth_group SET enabled = ? WHERE id = ?', [$enabled ? 'on' : '', $group]);
-				$_SESSION = [SESS_USER_ID => $user];
+				library_access_request($user);
 				auth_row_cache_purge($user);
 				$expected = $kind === 'user' || $enabled;
 				$total    = 0;
@@ -79,7 +79,7 @@ function library_access(int $graph, int $device, int $template, int $tree, int $
 				library_expect($branches, [], 'A tree grant alone does not expose a branch without visible graphs');
 
 				library_expect(db_execute_prepared('INSERT INTO user_auth_perms (user_id, item_id, type) VALUES (?, ?, 1)', [$user, $graph]), true, 'Grant the graph in the branch');
-				$_SESSION = [SESS_USER_ID => $user];
+				library_access_request($user);
 				auth_row_cache_purge($user);
 				$branches = get_allowed_branches('gt.id = ' . $tree, 'name', '-1', $total, $user);
 				library_expect(array_map('intval', array_column($branches, 'id')), $expected ? [$branch] : [], 'The visible graph still requires a permitted tree');
@@ -89,11 +89,11 @@ function library_access(int $graph, int $device, int $template, int $tree, int $
 		}
 
 		db_execute_prepared('UPDATE user_auth_group SET enabled = ? WHERE id = ?', ['on', $group]);
-		$_SESSION = [SESS_USER_ID => $user];
+		library_access_request($user);
 		set_config_option('graph_auth_method', '1');
 		library_expect(is_tree_branch_empty($tree, $branch), true, 'A branch with only an inaccessible graph is empty for its viewer');
 		db_execute_prepared('INSERT INTO user_auth_perms (user_id, item_id, type) VALUES (?, ?, 1)', [$user, $graph]);
-		$_SESSION = [SESS_USER_ID => $user];
+		library_access_request($user);
 		library_expect(is_tree_branch_empty($tree, $branch), false, 'The same branch is populated after a graph grant');
 		library_expect(is_tree_branch_empty($tree), false, 'The visible graph makes its ancestor branch nonempty');
 		library_access_site_branch($user, $graph, $device, $tree);
@@ -139,6 +139,12 @@ function library_access(int $graph, int $device, int $template, int $tree, int $
 	}
 }
 
+/** Start a new request of the user, which keeps neither the session's nor the request's cached permissions. */
+function library_access_request(int $user): void {
+	$_SESSION = [SESS_USER_ID => $user];
+	reset_tree_visible_branches();
+}
+
 /** Render the user menu for each realm and password-change combination and check the offered links. */
 function library_user_menu(int $user): void {
 	foreach ([[0, 'on', true], [1, 'on', false], [0, '', false]] as [$realm, $change, $passwordLink]) {
@@ -153,7 +159,7 @@ function library_user_menu(int $user): void {
 
 			foreach (['1', (string) AUTH_METHOD_BASIC] as $auth) {
 				set_config_option('auth_method', $auth);
-				$_SESSION = [SESS_USER_ID => $user];
+				library_access_request($user);
 				$dom      = library_form_dom(static fn () => draw_login_status());
 				library_expect($dom->evaluate('string(//span[@id="user"])'), 'Access <fixture>', 'User menu displays the stored username as text');
 				library_expect($dom->query('//fixture')->length, 0, 'Username markup cannot become an element');
@@ -184,17 +190,17 @@ function library_access_site_branch(int $user, int $graph, int $device, int $tre
 	db_execute_prepared('UPDATE host SET site_id = ? WHERE id = ?', [$site, $device]);
 
 	try {
-		$_SESSION = [SESS_USER_ID => $user];
+		library_access_request($user);
 		auth_row_cache_purge($user);
 		library_expect(is_tree_branch_empty($tree, $siteBranch), false, 'A site leaf with a visible device populates its branch');
 		db_execute_prepared('DELETE FROM user_auth_perms WHERE user_id = ? AND item_id = ? AND type = 1', [$user, $graph]);
-		$_SESSION = [SESS_USER_ID => $user];
+		library_access_request($user);
 		auth_row_cache_purge($user);
 		library_expect(is_tree_branch_empty($tree, $siteBranch), true, 'A site leaf whose devices are all hidden leaves its branch empty');
 	} finally {
 		db_execute_prepared('INSERT IGNORE INTO user_auth_perms (user_id, item_id, type) VALUES (?, ?, 1)', [$user, $graph]);
 		auth_row_cache_purge($user);
-		$_SESSION = [SESS_USER_ID => $user];
+		library_access_request($user);
 		db_execute_prepared('UPDATE host SET site_id = ? WHERE id = ?', [$deviceSite, $device]);
 		db_execute_prepared('DELETE FROM graph_tree_items WHERE id IN (?, ?)', [$siteBranch, $siteLeaf]);
 		db_execute_prepared('DELETE FROM sites WHERE id = ?', [$site]);

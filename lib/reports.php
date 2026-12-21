@@ -1120,7 +1120,7 @@ function reports_generate_html(int $reports_id, int $output = REPORTS_OUTPUT_STD
 					[$item['tree_id']]);
 
 				if ($tree_enabled !== false && $tree_enabled != 'on') {
-					cacti_log(sprintf("NOTE: Report %d leaves out Tree %d because the Tree is not published", $reports_id, $item['tree_id']), false, 'REPORTS');
+					cacti_log(sprintf('NOTE: Report %d leaves out Tree %d because the Tree is not published', $reports_id, $item['tree_id']), false, 'REPORTS');
 				} elseif ($tree_enabled == 'on' && is_tree_allowed($item['tree_id'], $report['user_id'])) {
 					if ($item['tree_cascade'] == 'on') {
 						$outstr .= expand_branch($report, $item, $item['branch_id'], $output, $format_ok, $theme);
