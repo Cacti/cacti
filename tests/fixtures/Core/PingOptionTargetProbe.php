@@ -7,6 +7,8 @@
  * The resolver stub answers every name, so only the hostname check stops a run.
  */
 
+require_once dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';
+
 foreach (['PING_ICMP' => 1, 'PING_UDP' => 2, 'PING_TCP' => 3, 'PING_TCP_CLOSED' => 5] as $name => $value) {
 	define($name, $value);
 }
