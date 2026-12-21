@@ -139,15 +139,21 @@ if (cacti_sizeof($parms)) {
 
 	if ($verify_only) {
 		$package = CactiPackage::inspect($filename);
-		$files   = CactiPackage::compareWithInstalled($filename);
+		$files   = CactiPackage::compareInspected($package);
 
-		print 'Package: ' . ($package->name != '' ? $package->name : $filename) . PHP_EOL;
-		print 'Author:  ' . $package->author . PHP_EOL;
-		print 'Version: ' . $package->version . PHP_EOL;
+		// The text comes from the Package. Drop C0, DEL and C1 controls so it cannot
+		// move the cursor, retitle or clear the terminal. Text that is not UTF-8
+		// loses those bytes instead.
+		$plain = static fn (string $text) : string => preg_replace('/[\x00-\x1f\x7f\x{0080}-\x{009f}]/u', '', $text)
+			?? (string) preg_replace('/[\x00-\x1f\x7f-\x9f]/', '', $text);
+
+		print 'Package: ' . $plain($package->name != '' ? $package->name : $filename) . PHP_EOL;
+		print 'Author:  ' . $plain($package->author) . PHP_EOL;
+		print 'Version: ' . $plain($package->version) . PHP_EOL;
 
 		foreach (['identical', 'different', 'missing', 'refused'] as $state) {
 			foreach ($files->$state as $name) {
-				print sprintf('File:    %-9s %s', $state, $name) . PHP_EOL;
+				print sprintf('File:    %-9s %s', $state, $plain($name)) . PHP_EOL;
 			}
 		}
 

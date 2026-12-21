@@ -40,3 +40,5 @@ The Package is described for the last two codes as well. Treat that description 
 `compareWithInstalled()` returns a `CactiPackageCompareResult` that lists the scripts and resource files as `identical`, `different`, `missing` or `refused`. It uses the import's own rule, `import_package_file_destination()`, so `refused` lists the files an import would not write: names that lead outside the `scripts` and `resource` directories, and symbolic links. The type a file claims does not matter, except that a file elsewhere which does not claim to be a template is refused as well.
 
 A difference is not an error. The Packages shipped with Cacti can carry older copies of shared scripts, and the installer keeps the newer ones.
+
+A caller that needs both results passes the inspection to `compareInspected($package, $base)`, which compares the same files without reading the Package again. `cli/import_package.php --verify` does this, and removes control characters from the name, author, version and file names before it prints them, as they come from the Package.

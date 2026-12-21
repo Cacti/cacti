@@ -35,21 +35,38 @@ function import_package(string $xmlfile, mixed ...$arguments) : mixed {
 	return ['name' => 'Sample'];
 }
 
-/** Stand-in that returns the error the current mode sets. */
+/** Stand-in that returns the error the current mode sets, and counts the Package reads. */
 final class CactiPackage {
 	public static function inspect(string $path) : object {
-		return (object) ['error' => $GLOBALS['package_error'], 'name' => 'Sample', 'author' => 'Someone', 'version' => '1.3.0'];
+		$GLOBALS['inspections'] = ($GLOBALS['inspections'] ?? 0) + 1;
+
+		if ($GLOBALS['hostile'] ?? false) {
+			// A Package is untrusted input: its text can carry terminal control sequences.
+			$hostile = ['name' => "Sam\e[2J\e]0;owned\x07ple", 'author' => "Some\r\none\u{009b}31m", 'version' => "1.3.0\x7f"];
+
+			return (object) (['error' => $GLOBALS['package_error'], 'files' => []] + $hostile);
+		}
+
+		return (object) ['error' => $GLOBALS['package_error'], 'name' => 'Sample', 'author' => 'Someone', 'version' => '1.3.0', 'files' => []];
+	}
+
+	public static function compareInspected(object $package) : object {
+		if ($GLOBALS['hostile'] ?? false) {
+			return (object) ['identical' => ["scripts/same\e[8m.php"], 'different' => ["scripts/\u{009b}1Aold.php"], 'missing' => [], 'refused' => []];
+		}
+
+		return (object) ['identical' => ['scripts/same.php'], 'different' => ['scripts/old.php'], 'missing' => [], 'refused' => []];
 	}
 
 	public static function compareWithInstalled(string $path) : object {
-		return (object) ['identical' => ['scripts/same.php'], 'different' => ['scripts/old.php'], 'missing' => [], 'refused' => []];
+		return self::compareInspected(self::inspect($path));
 	}
 }
 
 $mode  = $argv[1] ?? '';
 $probe = ($argv[2] ?? '') === 'probe';
 
-check(in_array($mode, ['trusted', 'untrusted', 'flag', 'info-flag', 'help'], true), 'The mode is known');
+check(in_array($mode, ['trusted', 'untrusted', 'hostile', 'flag', 'info-flag', 'help'], true), 'The mode is known');
 
 define('CACTI_PATH_LIBRARY', $root . '/lib');
 \cacti_fixture_source_block($root . '/cli/import_package.php', __NAMESPACE__, '~^(require_once\(CACTI_PATH_LIBRARY \. ./CactiPackage\.php.\);)~m');
@@ -57,7 +74,7 @@ check(class_exists('\CactiPackage', false), 'The command loads the Package check
 
 if (in_array($mode, ['flag', 'info-flag'], true)) {
 	$GLOBALS['package_error'] = null;
-	$info_file = $mode === 'info-flag' ? tempnam(sys_get_temp_dir(), 'cacti-package-info-') : null;
+	$info_file                = $mode === 'info-flag' ? tempnam(sys_get_temp_dir(), 'cacti-package-info-') : null;
 	register_shutdown_function(static function () use ($mode, $info_file) : void {
 		$output = (string) ob_get_clean();
 
@@ -109,7 +126,8 @@ if ($mode === 'help') {
 	exit(0);
 }
 
-$GLOBALS['package_error'] = $mode === 'trusted' ? null : 'untrusted_key';
+$GLOBALS['package_error'] = $mode === 'untrusted' ? 'untrusted_key' : null;
+$GLOBALS['hostile']       = $mode === 'hostile';
 
 // the option ends the command, so the output is checked on the way out
 register_shutdown_function(static function () use ($mode, $probe) : void {
@@ -122,10 +140,21 @@ register_shutdown_function(static function () use ($mode, $probe) : void {
 		}
 	}
 
-	check(str_contains($output, 'Package: Sample') && str_contains($output, 'Author:  Someone'), 'The Package is described');
-	check(str_contains($output, 'identical scripts/same.php') && str_contains($output, 'different scripts/old.php'), 'The files are compared');
+	check(($GLOBALS['inspections'] ?? 0) === 1, 'The Package is read once');
+	check(preg_match('/[\x00-\x09\x0b-\x1f\x7f\x{0080}-\x{009f}]/u', $output) === 0,
+		'Text from the Package reaches the terminal without control characters');
+
+	if ($mode === 'hostile') {
+		check(str_contains($output, 'Package: Sam[2J]0;ownedple') && str_contains($output, 'Author:  Someone31m'), 'The Package is described without its controls');
+		check(str_contains($output, 'Version: 1.3.0' . PHP_EOL), 'The version is described without its controls');
+		check(str_contains($output, 'identical scripts/same[8m.php') && str_contains($output, 'different scripts/1Aold.php'), 'The file names are listed without their controls');
+	} else {
+		check(str_contains($output, 'Package: Sample') && str_contains($output, 'Author:  Someone'), 'The Package is described');
+		check(str_contains($output, 'identical scripts/same.php') && str_contains($output, 'different scripts/old.php'), 'The files are compared');
+	}
+
 	check(str_contains($output, 'ERROR: The Package can not be imported: untrusted_key') === ($mode === 'untrusted'), 'Only an untrusted Package is an error');
-	check(str_contains($output, 'signed with a trusted key') === ($mode === 'trusted'), 'Only a trusted Package is called trusted');
+	check(str_contains($output, 'signed with a trusted key') === ($mode !== 'untrusted'), 'Only a trusted Package is called trusted');
 
 	print "PASS: $mode\n";
 

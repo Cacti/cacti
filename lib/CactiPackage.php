@@ -129,8 +129,19 @@ final class CactiPackage {
 	 * @return CactiPackageCompareResult The result.
 	 */
 	public static function compareWithInstalled(string $path, string $base = CACTI_PATH_BASE) : CactiPackageCompareResult {
-		$package = self::inspect($path);
+		return self::compareInspected(self::inspect($path), $base);
+	}
 
+	/**
+	 * Compare the files of a Package that inspect() has already read, so a
+	 * caller that needs both results reads the Package once.
+	 *
+	 * @param CactiPackageInspectResult $package What inspect() returned.
+	 * @param string                    $base    The Cacti directory to compare with.
+	 *
+	 * @return CactiPackageCompareResult The result.
+	 */
+	public static function compareInspected(CactiPackageInspectResult $package, string $base = CACTI_PATH_BASE) : CactiPackageCompareResult {
 		if ($package->error !== null && $package->error !== 'untrusted_key') {
 			return new CactiPackageCompareResult($package->error);
 		}

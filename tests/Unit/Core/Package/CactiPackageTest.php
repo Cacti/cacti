@@ -139,7 +139,8 @@ test('a file that does not match its signature is named', function () : void {
 
 	expect($result->error)->toBe('bad_file_signature')
 		->and(array_column($result->files, 'signed'))->toBe([true, false])
-		->and(CactiPackage::compareWithInstalled($path, $this->dir . '/base'))->toEqual(new CactiPackageCompareResult('bad_file_signature'));
+		->and(CactiPackage::compareWithInstalled($path, $this->dir . '/base'))->toEqual(new CactiPackageCompareResult('bad_file_signature'))
+		->and(CactiPackage::compareInspected(CactiPackage::inspect($path), $this->dir . '/base'))->toEqual(new CactiPackageCompareResult('bad_file_signature'));
 });
 
 test('a key below the minimum is refused even when it was accepted before', function () : void {
@@ -226,7 +227,8 @@ test('the files are compared with the installed ones', function () : void {
 		->and($result->identical)->toBe(['scripts/same.php'])
 		->and($result->different)->toBe(['scripts/old.php', 'scripts/./same.php'])
 		->and($result->missing)->toBe(['scripts/new.php', 'resource/new/new.xml', 'scripts/claimed.php'])
-		->and($result->refused)->toBe(['scripts/link.php', 'scripts/../../escape.php', 'include/config.php']);
+		->and($result->refused)->toBe(['scripts/link.php', 'scripts/../../escape.php', 'include/config.php'])
+		->and(CactiPackage::compareInspected(CactiPackage::inspect($path), $base))->toEqual($result);
 });
 
 test('the command reports the result and ends with its status', function (string $mode) : void {
@@ -234,6 +236,6 @@ test('the command reports the result and ends with its status', function (string
 	$output  = stream_get_contents($pipes[1]);
 	$errors  = stream_get_contents($pipes[2]);
 
-	expect(proc_close($process))->toBe($mode === 'trusted' ? 0 : 1, $errors)
+	expect(proc_close($process))->toBe($mode === 'untrusted' ? 1 : 0, $errors)
 		->and($output)->toBe("PASS: $mode\n");
-})->with(['trusted', 'untrusted']);
+})->with(['trusted', 'untrusted', 'hostile']);
