@@ -314,14 +314,24 @@ if (str_starts_with($scenario, 'device-')) {
 	}
 	function api_tree_release_write_lock($tree_id) {
 	}
+	function db_begin_transaction() {
+		return $GLOBALS['db']->beginTransaction();
+	}
+	function db_commit_transaction() {
+		return $GLOBALS['db']->commit();
+	}
+	function db_rollback_transaction() {
+		return $GLOBALS['db']->rollBack();
+	}
+	$db->exec('CREATE TABLE reports_items (item_type INTEGER, tree_id INTEGER, branch_id INTEGER)');
 	$request = ['save_component_site' => 1, 'id' => 1, 'name' => 'New Site', 'address1' => '', 'address2' => '', 'city' => '', 'state' => '', 'postal_code' => '', 'country' => '', 'timezone' => 'UTC', 'latitude' => '', 'longitude' => '', 'zoom' => '12', 'alternate_id' => '', 'notes' => 'Updated'];
 	$db->exec('CREATE TABLE sites (
 		id INTEGER PRIMARY KEY, name TEXT, disabled TEXT, region TEXT, address1 TEXT, address2 TEXT, city TEXT,
 		state TEXT, postal_code TEXT, country TEXT, timezone TEXT, latitude TEXT,
 		longitude TEXT, zoom TEXT, alternate_id TEXT, notes TEXT)');
 	$db->exec("INSERT INTO sites (id,name) VALUES (1,'Old Site'),(2,'Other Site')");
-	$db->exec('CREATE TABLE graph_tree_items (id INTEGER PRIMARY KEY, graph_tree_id INTEGER, site_id INTEGER, parent INTEGER)');
-	$db->exec('INSERT INTO graph_tree_items VALUES (1,1,1,0),(2,2,1,0),(3,1,2,0),(4,1,0,0)');
+	$db->exec('CREATE TABLE graph_tree_items (id INTEGER PRIMARY KEY, graph_tree_id INTEGER, site_id INTEGER, parent INTEGER, host_id INTEGER DEFAULT 0, local_graph_id INTEGER DEFAULT 0)');
+	$db->exec('INSERT INTO graph_tree_items (id, graph_tree_id, site_id, parent) VALUES (1,1,1,0),(2,2,1,0),(3,1,2,0),(4,1,0,0)');
 	$db->exec('CREATE TABLE automation_networks (id INTEGER PRIMARY KEY, site_id TEXT)');
 	$db->exec("INSERT INTO automation_networks VALUES (1,'1'),(2,'2')");
 	$db->exec("INSERT INTO host (id, site_id, deleted) VALUES (8,'1','on')");

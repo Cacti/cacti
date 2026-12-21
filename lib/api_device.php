@@ -89,6 +89,17 @@ function api_device_remove_ungraphed_data_sources(array $device_ids) : bool {
 	return $remaining !== false && $remaining == 0;
 }
 
+/** A tree report can reference a device leaf by branch_id with no host_id of its own. */
+function api_device_tree_report_cleanup(string $placeholders) : string {
+	return "DELETE FROM reports_items
+		WHERE item_type = ? AND EXISTS (
+			SELECT 1 FROM graph_tree_items AS gti
+			WHERE gti.id = reports_items.branch_id
+			AND gti.graph_tree_id = reports_items.tree_id
+			AND gti.host_id IN ($placeholders)
+		)";
+}
+
 /**
  * Removes a device from the system.
  *
@@ -152,6 +163,7 @@ function api_device_remove(int $device_id) : void {
 		['DELETE FROM host_value_cache WHERE host_id = ?', [$device_id]],
 		['DELETE FROM poller_item      WHERE host_id = ?', [$device_id]],
 		['DELETE FROM poller_reindex   WHERE host_id = ?', [$device_id]],
+		[api_device_tree_report_cleanup('?'), [REPORTS_ITEM_TREE, $device_id]],
 		['DELETE FROM graph_tree_items WHERE host_id = ?', [$device_id]],
 		['DELETE FROM reports_items    WHERE host_id = ?', [$device_id]],
 		['DELETE FROM automation_aggregate_graphs WHERE host_id = ?', [$device_id]],
@@ -233,6 +245,7 @@ function api_device_purge_from_remote(array|int $device_ids, int $poller_id = 0)
 					db_execute_prepared("DELETE FROM host_value_cache WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
 					poller_item_delete_for_host($int_device_ids, $rcnn_id, false);
 					db_execute_prepared("DELETE FROM poller_reindex   WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
+					db_execute_prepared(api_device_tree_report_cleanup($device_in), [REPORTS_ITEM_TREE, ...$device_params], true, $rcnn_id);
 					db_execute_prepared("DELETE FROM graph_tree_items WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
 					db_execute_prepared("DELETE FROM reports_items    WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
 
@@ -277,6 +290,7 @@ function api_device_purge_deleted_devices() : void {
 			db_execute_prepared('DELETE FROM host_value_cache WHERE host_id = ?', [$d['id']]);
 			poller_item_delete_for_host($d['id']);
 			db_execute_prepared('DELETE FROM poller_reindex   WHERE host_id = ?', [$d['id']]);
+			db_execute_prepared(api_device_tree_report_cleanup('?'), [REPORTS_ITEM_TREE, $d['id']]);
 			db_execute_prepared('DELETE FROM graph_tree_items WHERE host_id = ?', [$d['id']]);
 			db_execute_prepared('DELETE FROM reports_items    WHERE host_id = ?', [$d['id']]);
 			db_execute_prepared('DELETE FROM poller_command   WHERE command LIKE ?', [$d['id'] . ':%']);
@@ -387,6 +401,7 @@ function api_device_remove_multi(array $device_ids, int $delete_type = 2) : void
 			["DELETE FROM host_snmp_query  WHERE host_id IN ($device_in)", $device_params],
 			["DELETE FROM host_snmp_cache  WHERE host_id IN ($device_in)", $device_params],
 			["DELETE FROM host_value_cache WHERE host_id IN ($device_in)", $device_params],
+			[api_device_tree_report_cleanup($device_in), [REPORTS_ITEM_TREE, ...$device_params]],
 			["DELETE FROM graph_tree_items WHERE host_id IN ($device_in)", $device_params],
 			["DELETE FROM reports_items    WHERE host_id IN ($device_in)", $device_params],
 			["DELETE FROM automation_aggregate_graphs WHERE host_id IN ($device_in)", $device_params]

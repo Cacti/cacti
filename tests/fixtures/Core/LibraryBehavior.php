@@ -76,6 +76,7 @@ $GLOBALS['cacti_fixture_contract'] = [
 		'tests/Helpers/SourceSlice.php',
 		'tests/Helpers/PhpSource.php',
 		'cli/fetch_plugins.php',
+		'cli/add_tree.php',
 		'tests/e2e/Dockerfile',
 		'tests/e2e/entrypoint.sh',
 		'tests/e2e/docker-compose.yml',
@@ -585,6 +586,14 @@ $branch = (int) substr($treeJson['id'], strlen('tbranch:'));
 library_expect((int) api_tree_branch_exists($tree, 0, 'Fixture branch'), $branch, 'Tree branch is persisted under the root');
 $treeGraph = api_tree_item_save(0, $tree, TREE_ITEM_TYPE_GRAPH, $branch, '', $graphId, 0, 0, 1, TREE_ORDERING_INHERIT, false);
 library_expect($treeGraph > 0, true, 'A graph can be added under the branch');
+require_once CACTI_PATH_LIBRARY . '/CactiProcess.php';
+$rejected = CactiProcess::run([
+	PHP_BINARY, CACTI_PATH_CLI . '/add_tree.php', '--type=node', '--node-type=header',
+	'--tree-id=' . $tree, '--parent-node=' . $treeGraph, '--name=Rejected',
+], env: getenv());
+library_expect($rejected->exit_code, 1, 'The tree CLI reports a rejected save');
+library_expect(str_contains($rejected->output, 'Unable to add node'), true, 'The tree CLI explains the failed save');
+library_expect(api_tree_branch_exists($tree, $treeGraph, 'Rejected'), false, 'A graph leaf cannot become a parent');
 library_expect(api_tree_item_save(0, $tree, TREE_ITEM_TYPE_GRAPH, $branch, '', $graphId, 0, 0, 1, TREE_ORDERING_INHERIT, false), $treeGraph, 'Saving a graph leaf again returns the existing one');
 library_expect((int) db_fetch_cell_prepared('SELECT COUNT(*) FROM graph_tree_items WHERE graph_tree_id = ? AND local_graph_id = ?', [$tree, $graphId]), 1, 'A graph leaf is stored once');
 library_report_tree($tree, $branch, $graphId);
@@ -593,7 +602,9 @@ library_access($graphId, $device, $templateId, $tree, $branch);
 api_tree_delete_node($tree, 'tbranch:' . $branch);
 library_expect((int) db_fetch_cell_prepared('SELECT COUNT(*) FROM graph_tree_items WHERE graph_tree_id = ?', [$tree]), 0, 'Deleting a branch removes its children');
 library_expect((int) db_fetch_cell_prepared('SELECT COUNT(*) FROM graph_local WHERE id = ?', [$graphId]), 1, 'Deleting a tree branch preserves its graph');
-db_execute_prepared('DELETE FROM graph_tree WHERE id = ?', [$tree]);
+$deviceLeaf = api_tree_item_save(0, $tree, TREE_ITEM_TYPE_HOST, 0, '', 0, $device, 0, HOST_GROUPING_GRAPH_TEMPLATE, TREE_ORDERING_INHERIT, false);
+library_expect($deviceLeaf > 0, true, 'A device leaf survives unrelated deletions');
+db_execute_prepared("INSERT INTO reports_items (item_type, tree_id, host_id, item_text, branch_id) VALUES (?, ?, 0, '', ?)", [REPORTS_ITEM_TREE, $tree, $deviceLeaf]);
 
 api_device_enable_devices([$device]);
 library_expect(db_fetch_cell_prepared('SELECT disabled FROM host WHERE id = ?', [$device]), '', 'Bulk enable persists');
@@ -697,8 +708,12 @@ foreach ([1, 2] as $deleteType) {
 		library_expect(db_execute_prepared('INSERT INTO host_value_cache (host_id, dimension, value) VALUES (?, ?, ?)', [$batchDevice, 'fixture', 'selected']), true, 'Selected cache row exists');
 	}
 	library_expect(count($batchData) > 0, true, 'Selected graphs have data sources');
-	$unselected = db_fetch_row_prepared('SELECT * FROM host WHERE id = ?', [$device]);
+	$unselected   = db_fetch_row_prepared('SELECT * FROM host WHERE id = ?', [$device]);
+	$selectedLeaf = api_tree_item_save(0, $tree, TREE_ITEM_TYPE_HOST, 0, '', 0, $batchDevices[0], 0, HOST_GROUPING_GRAPH_TEMPLATE, TREE_ORDERING_INHERIT, false);
+	library_expect($selectedLeaf > 0, true, 'The selected device has a tree leaf');
+	library_expect(db_execute_prepared("INSERT INTO reports_items (item_type, tree_id, host_id, item_text, branch_id) VALUES (?, ?, 0, '', ?)", [REPORTS_ITEM_TREE, $tree, $selectedLeaf]), true, 'A report references the selected leaf');
 	api_device_remove_multi($batchDevices, $deleteType);
+	library_expect(array_map('intval', array_column(db_fetch_assoc_prepared('SELECT branch_id FROM reports_items WHERE tree_id = ?', [$tree]), 'branch_id')), [$deviceLeaf], 'Only the unselected device report remains');
 
 	foreach ($batchDevices as $batchDevice) {
 		library_expect((int) db_fetch_cell_prepared('SELECT COUNT(*) FROM host WHERE id = ?', [$batchDevice]), 0, 'Bulk removal deletes selected device');
@@ -798,6 +813,8 @@ require __DIR__ . '/LibraryRrdStorage.php';
 require __DIR__ . '/LibraryWeb.php';
 library_web();
 api_device_remove($device);
+library_expect((int) db_fetch_cell_prepared('SELECT COUNT(*) FROM reports_items WHERE tree_id = ?', [$tree]), 0, 'Single removal cleans the last device report');
+library_expect(api_tree_delete_tree($tree), true, 'Remove the empty tree');
 
 foreach ($ownedRrdFiles as $rrdPath) {
 	if (is_file($rrdPath)) {
