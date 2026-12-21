@@ -131,11 +131,10 @@ final class VersionCommand implements Command {
 		];
 		$lines  = [];
 		$matrix = ['  ' . implode(' ', range('a', 'c')) . ' '];
-		$letter = 'a';
 
 		foreach ($versions as $from => $version) {
 			$formatted = format_cacti_version($version);
-			$row       = $letter++;
+			$row       = chr(ord('a') + count($matrix) - 1);
 			$lines[]   = sprintf(
 				'%15s (Rel %1s, Dev %1s) => %s (%s)',
 				$from,
