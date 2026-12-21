@@ -1427,8 +1427,8 @@ msgstr ""
 msgid "Poller"
 msgstr ""
 
-#: automation_devices.php host_templates.php include/global_arrays.php
-#: include/global_form.php lib/html_reports.php
+#: automation_devices.php cli/add_device.php host_templates.php
+#: include/global_arrays.php include/global_form.php lib/html_reports.php
 msgid "Device Template"
 msgstr ""
 
@@ -2423,7 +2423,7 @@ msgstr ""
 msgid "Version"
 msgstr ""
 
-#: automation_snmp.php include/global_settings.php
+#: automation_snmp.php cli/add_device.php include/global_settings.php
 msgid "Community"
 msgstr ""
 
@@ -3204,6 +3204,67 @@ msgstr ""
 #: changelog.php support.php
 #, php-format
 msgid "Version %s"
+msgstr ""
+
+#: cli/add_device.php managers.php
+msgid "Id"
+msgstr ""
+
+#: cli/add_device.php
+#, php-format
+msgid "Template %s, poller %s, site %s, availability %s, ping method %s, SNMP port %s, timeout %s ms, %s retries"
+msgstr ""
+
+#: cli/add_device.php
+msgid "show a list as a table instead of tab-separated text"
+msgstr ""
+
+#: cli/add_device.php
+msgid "Output Options:"
+msgstr ""
+
+#: cli/add_device.php
+msgid "write only errors and the result: the new device id, or the bare list values"
+msgstr ""
+
+#: cli/add_device.php
+msgid "also write the settings the device is added with; -vv and -vvv are accepted"
+msgstr ""
+
+#: cli/add_device.php cli/rebuild_poller_cache.php poller.php
+msgid "Exit status:"
+msgstr ""
+
+#: cli/add_device.php
+msgid "The device was added, or help, the version or a list was shown."
+msgstr ""
+
+#: cli/add_device.php
+msgid "An invalid argument or value, a duplicate device or address, or the device could not be saved."
+msgstr ""
+
+#: cli/rebuild_poller_cache.php
+msgid "Write only errors; no progress or summary lines"
+msgstr ""
+
+#: cli/rebuild_poller_cache.php
+msgid "Display the --debug messages as well"
+msgstr ""
+
+#: cli/rebuild_poller_cache.php
+msgid "Finished, or help or version shown, or another rebuild of the same scope is running."
+msgstr ""
+
+#: cli/rebuild_poller_cache.php
+msgid "An unknown parameter also exits with 0, after the help."
+msgstr ""
+
+#: cli/rebuild_poller_cache.php
+msgid "An invalid --host-id, --host-template-id, --data-template-id or --threads value,"
+msgstr ""
+
+#: cli/rebuild_poller_cache.php
+msgid "or the rebuild was interrupted by SIGTERM or SIGINT."
 msgstr ""
 
 #: color.php
@@ -15095,6 +15156,42 @@ msgstr ""
 msgid "Audit graph template input integrity without changing database state."
 msgstr ""
 
+#: lib/Console/Command/BatchGapFixCommand.php
+msgid "Fill gaps in RRDfiles across a time range using parallel workers."
+msgstr ""
+
+#: lib/Console/Command/BatchGapFixCommand.php
+msgid "Start datetime (YYYY-MM-DD HH:MM:SS)."
+msgstr ""
+
+#: lib/Console/Command/BatchGapFixCommand.php
+msgid "End datetime (YYYY-MM-DD HH:MM:SS)."
+msgstr ""
+
+#: lib/Console/Command/BatchGapFixCommand.php
+msgid "Number of parallel threads (1..40)."
+msgstr ""
+
+#: lib/Console/Command/BatchGapFixCommand.php
+msgid "Gap fill method: fill or float."
+msgstr ""
+
+#: lib/Console/Command/BatchGapFixCommand.php
+msgid "Replacement value: last or avg."
+msgstr ""
+
+#: lib/Console/Command/BatchGapFixCommand.php
+msgid "Comma-delimited list of Device IDs."
+msgstr ""
+
+#: lib/Console/Command/BatchGapFixCommand.php
+msgid "Child thread index (internal)."
+msgstr ""
+
+#: lib/Console/Command/BatchGapFixCommand.php
+msgid "Kill any running batch gap fill and restart."
+msgstr ""
+
 #: lib/Console/Command/ChangeDeviceCommand.php
 msgid "Modify properties of an existing Cacti device."
 msgstr ""
@@ -15117,6 +15214,7 @@ msgstr ""
 
 #: lib/Console/Command/CommandOptions.php
 #: lib/Console/Command/InstallCactiCommand.php
+#: lib/Console/Command/PollerOutputEmptyCommand.php
 #: lib/Console/Command/RefreshCsrfCommand.php
 #: lib/Console/Command/ShowPermsCommand.php
 #: lib/Console/Command/UpgradeDatabaseCommand.php
@@ -15154,6 +15252,10 @@ msgstr ""
 
 #: lib/Console/Command/CommandOptions.php
 msgid "Batch mode output."
+msgstr ""
+
+#: lib/Console/Command/CommandOptions.php
+msgid "Device ID, 'all', or comma-separated IDs."
 msgstr ""
 
 #: lib/Console/Command/ConvertTablesCommand.php
@@ -15364,6 +15466,14 @@ msgstr ""
 msgid "Device threads."
 msgstr ""
 
+#: lib/Console/Command/FetchPluginsCommand.php
+msgid "Fetch the latest official plugins from the Cacti GitHub organization."
+msgstr ""
+
+#: lib/Console/Command/FetchPluginsCommand.php
+msgid "Force running even if another fetch process is registered."
+msgstr ""
+
 #: lib/Console/Command/FixMediumintCommand.php
 msgid "Increase mediumint Cacti ID columns to unsigned int(10)."
 msgstr ""
@@ -15442,6 +15552,22 @@ msgstr ""
 
 #: lib/Console/Command/ImportTemplateCommand.php
 msgid "Preview the Template Import without importing."
+msgstr ""
+
+#: lib/Console/Command/InputWhitelistCommand.php
+msgid "Audit or update the Data Input whitelist file."
+msgstr ""
+
+#: lib/Console/Command/InputWhitelistCommand.php
+msgid "Audit but do not update the whitelist file."
+msgstr ""
+
+#: lib/Console/Command/InputWhitelistCommand.php
+msgid "Update the whitelist file with latest information."
+msgstr ""
+
+#: lib/Console/Command/InputWhitelistCommand.php
+msgid "Push out Data Input Methods when input strings change."
 msgstr ""
 
 #: lib/Console/Command/InstallCactiCommand.php
@@ -15528,6 +15654,66 @@ msgstr ""
 msgid "Enable installer debug logging."
 msgstr ""
 
+#: lib/Console/Command/Md5SumCommand.php
+msgid "Create or verify MD5 checksums of a Cacti installation."
+msgstr ""
+
+#: lib/Console/Command/Md5SumCommand.php
+msgid "Base directory to search from."
+msgstr ""
+
+#: lib/Console/Command/Md5SumCommand.php
+msgid "Create an MD5 checksum file instead of verifying."
+msgstr ""
+
+#: lib/Console/Command/Md5SumCommand.php
+msgid "Overwrite an existing checksum file when creating."
+msgstr ""
+
+#: lib/Console/Command/Md5SumCommand.php
+msgid "Log additional output to aid in diagnosing issues."
+msgstr ""
+
+#: lib/Console/Command/Md5SumCommand.php
+msgid "Return only the exit status."
+msgstr ""
+
+#: lib/Console/Command/Md5SumCommand.php
+msgid "Show both stored and computed hashes on mismatch."
+msgstr ""
+
+#: lib/Console/Command/Md5SumCommand.php
+msgid "Alias for --show."
+msgstr ""
+
+#: lib/Console/Command/Md5SumCommand.php
+msgid "Checksum file path (defaults to .md5sum in basedir)."
+msgstr ""
+
+#: lib/Console/Command/MigratePollerCommand.php
+msgid "Move Cacti devices from one data collector poller to another."
+msgstr ""
+
+#: lib/Console/Command/MigratePollerCommand.php
+msgid "Source Poller ID to move devices from."
+msgstr ""
+
+#: lib/Console/Command/MigratePollerCommand.php
+msgid "Destination Poller ID to move devices to."
+msgstr ""
+
+#: lib/Console/Command/MigratePollerCommand.php
+msgid "Comma-separated host IDs to migrate."
+msgstr ""
+
+#: lib/Console/Command/MigratePollerCommand.php
+msgid "Migrate all devices off the source poller."
+msgstr ""
+
+#: lib/Console/Command/MigratePollerCommand.php
+msgid "Suppress confirmation prompts and verbose output."
+msgstr ""
+
 #: lib/Console/Command/PermissionsHelper.php
 msgid "Item type: graph, tree, host, or graph_template."
 msgstr ""
@@ -15538,6 +15724,136 @@ msgstr ""
 
 #: lib/Console/Command/PermissionsHelper.php
 msgid "Host ID used with --list-graphs."
+msgstr ""
+
+#: lib/Console/Command/PluginManageCommand.php
+msgid "Install, enable, disable, or uninstall one or more Cacti plugins."
+msgstr ""
+
+#: lib/Console/Command/PluginManageCommand.php
+msgid "Plugin directory name (repeatable)."
+msgstr ""
+
+#: lib/Console/Command/PluginManageCommand.php
+msgid "Run a pending plugin upgrade."
+msgstr ""
+
+#: lib/Console/Command/PluginManageCommand.php
+msgid "Install the plugin(s)."
+msgstr ""
+
+#: lib/Console/Command/PluginManageCommand.php
+msgid "Enable the plugin(s)."
+msgstr ""
+
+#: lib/Console/Command/PluginManageCommand.php
+msgid "Disable the plugin(s)."
+msgstr ""
+
+#: lib/Console/Command/PluginManageCommand.php
+msgid "Uninstall the plugin(s)."
+msgstr ""
+
+#: lib/Console/Command/PluginManageCommand.php
+msgid "Grant all plugin realm permissions to admin accounts."
+msgstr ""
+
+#: lib/Console/Command/PollerDataSourcesReapplyNamesCommand.php
+msgid "Recalculate Data Source names for selected hosts and filters."
+msgstr ""
+
+#: lib/Console/Command/PollerDataSourcesReapplyNamesCommand.php
+msgid "Data Template name or Data Source title filter."
+msgstr ""
+
+#: lib/Console/Command/PollerGraphsReapplyNamesCommand.php
+msgid "Reapply Cacti graph naming rules to existing graphs in bulk."
+msgstr ""
+
+#: lib/Console/Command/PollerGraphsReapplyNamesCommand.php
+msgid "Graph Template name or Graph title filter."
+msgstr ""
+
+#: lib/Console/Command/PollerOutputEmptyCommand.php
+msgid "Process remaining entries in the poller_output table."
+msgstr ""
+
+#: lib/Console/Command/PollerReindexHostsCommand.php
+msgid "Reindex Cacti device data queries in parallel."
+msgstr ""
+
+#: lib/Console/Command/PollerReindexHostsCommand.php
+msgid "Host ID or 'all' to reindex all hosts."
+msgstr ""
+
+#: lib/Console/Command/PollerReindexHostsCommand.php
+msgid "Data Query ID or 'all'."
+msgstr ""
+
+#: lib/Console/Command/PollerReindexHostsCommand.php
+msgid "Filter hosts by description SQL LIKE pattern."
+msgstr ""
+
+#: lib/Console/Command/PollerReindexHostsCommand.php
+#: lib/Console/Command/PushOutHostsCommand.php
+msgid "Process role: rmaster or child."
+msgstr ""
+
+#: lib/Console/Command/PollerReindexHostsCommand.php
+#: lib/Console/Command/PushOutHostsCommand.php
+msgid "Number of worker threads."
+msgstr ""
+
+#: lib/Console/Command/PollerReindexHostsCommand.php
+msgid "Child thread ID."
+msgstr ""
+
+#: lib/Console/Command/PollerReindexHostsCommand.php
+msgid "Force Graph and Data Source Suggested Name re-mapping."
+msgstr ""
+
+#: lib/Console/Command/PollerReplicateCommand.php
+msgid "Synchronize Remote Data Collectors from the main poller."
+msgstr ""
+
+#: lib/Console/Command/PollerReplicateCommand.php
+msgid "Remote poller ID, or 0 for all enabled remote pollers."
+msgstr ""
+
+#: lib/Console/Command/PollerReplicateCommand.php
+msgid "Replication class: all, data, auth or settings."
+msgstr ""
+
+#: lib/Console/Command/PushOutHostsCommand.php
+msgid "Deprecated wrapper that delegates to poller:rebuild-cache."
+msgstr ""
+
+#: lib/Console/Command/PushOutHostsCommand.php
+msgid "Limit rebuild to a specific host ID or comma-separated IDs."
+msgstr ""
+
+#: lib/Console/Command/PushOutHostsCommand.php
+msgid "Limit rebuild to a device template ID."
+msgstr ""
+
+#: lib/Console/Command/PushOutHostsCommand.php
+msgid "Limit rebuild to a data template ID."
+msgstr ""
+
+#: lib/Console/Command/PushOutHostsCommand.php
+msgid "Child thread index."
+msgstr ""
+
+#: lib/Console/Command/PushOutHostsCommand.php
+msgid "Force rebuild execution."
+msgstr ""
+
+#: lib/Console/Command/PushOutHostsCommand.php
+msgid "Suppress non-error output."
+msgstr ""
+
+#: lib/Console/Command/ReapplyNameFilter.php
+msgid "Alias for --host-id."
 msgstr ""
 
 #: lib/Console/Command/RefreshCsrfCommand.php
@@ -15582,6 +15898,62 @@ msgstr ""
 
 #: lib/Console/Command/RemoveDeviceCommand.php
 msgid "Enable debug logging."
+msgstr ""
+
+#: lib/Console/Command/RemoveSpikesCommand.php
+msgid "Programmatically remove spikes from Cacti RRDfiles."
+msgstr ""
+
+#: lib/Console/Command/RemoveSpikesCommand.php
+msgid "Path to the RRDfile to de-spike."
+msgstr ""
+
+#: lib/Console/Command/RemoveSpikesCommand.php
+msgid "Spike removal method: stddev|fill|float|absolute."
+msgstr ""
+
+#: lib/Console/Command/RemoveSpikesCommand.php
+msgid "Spike replacement method: last|avg|nan."
+msgstr ""
+
+#: lib/Console/Command/RemoveSpikesCommand.php
+msgid "Allowed standard deviations +/-."
+msgstr ""
+
+#: lib/Console/Command/RemoveSpikesCommand.php
+msgid "Incident start timestamp or datetime."
+msgstr ""
+
+#: lib/Console/Command/RemoveSpikesCommand.php
+msgid "Incident end timestamp or datetime."
+msgstr ""
+
+#: lib/Console/Command/RemoveSpikesCommand.php
+msgid "Maximum number of spikes to remove."
+msgstr ""
+
+#: lib/Console/Command/RemoveSpikesCommand.php
+msgid "Absolute maximum value to remove."
+msgstr ""
+
+#: lib/Console/Command/RemoveSpikesCommand.php
+msgid "Filter Data Sources inside the RRDfile."
+msgstr ""
+
+#: lib/Console/Command/RemoveSpikesCommand.php
+msgid "Report changes without modifying the RRDfile."
+msgstr ""
+
+#: lib/Console/Command/RemoveSpikesCommand.php
+msgid "Format output for HTML."
+msgstr ""
+
+#: lib/Console/Command/RemoveSpikesCommand.php
+msgid "Back up the original RRDfile."
+msgstr ""
+
+#: lib/Console/Command/RemoveSpikesCommand.php
+msgid "Deprecated and ignored."
 msgstr ""
 
 #: lib/Console/Command/RepairTemplatesCommand.php
@@ -23070,10 +23442,6 @@ msgid "SNMP Notification Receivers"
 msgstr ""
 
 #: managers.php
-msgid "Id"
-msgstr ""
-
-#: managers.php
 msgid "No SNMP Notification Receivers"
 msgstr ""
 
@@ -24475,6 +24843,30 @@ msgstr ""
 
 #: poller.php
 msgid "NOTE: A second Cacti data collector has been added.  Therefore, enabling boost automatically!"
+msgstr ""
+
+#: poller.php
+msgid "Do not write the poller wait and timing lines."
+msgstr ""
+
+#: poller.php
+msgid "Write the wait lines at any logging level; -vv and -vvv add the timing lines."
+msgstr ""
+
+#: poller.php
+msgid "The poller ran, or did not need to: help, version, a run too soon after the last,"
+msgstr ""
+
+#: poller.php
+msgid "a database still to be upgraded, or a missing spine binary (logged as an error)."
+msgstr ""
+
+#: poller.php
+msgid "Stopped by SIGTERM or SIGINT, after it ends the polling processes still running."
+msgstr ""
+
+#: poller.php
+msgid "Invalid arguments, or polling is disabled for the system or this poller."
 msgstr ""
 
 #: poller_automation.php
