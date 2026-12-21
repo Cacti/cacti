@@ -24,6 +24,7 @@ test('import and export page scenario passes', function (string $mode): void {
 	'package key details before verification' => ['public-key-details'],
 	'template import result message'          => ['template-import-result'],
 	'template preview'                        => ['template-import-preview'],
+	'template preview with a damaged object'  => ['template-import-preview-damaged'],
 	'template preview dependencies'           => ['template-dependencies'],
 	'import column headings'                  => ['import-column-headers'],
 	'unreadable uploaded package preview'     => ['package-preview-failure'],

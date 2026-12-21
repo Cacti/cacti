@@ -114,7 +114,7 @@ function form_save() : void {
 			raise_message('import_success', __('The Template Import Succeeded.'), MESSAGE_LEVEL_INFO);
 
 			header('Location: templates_import.php');
-		} elseif ($result->error === 'object_failed') {
+		} elseif (!$preview_only && $result->error === 'object_failed') {
 			$names = implode(', ', array_column(array_filter($result->objects, static fn (array $object) : bool => $object['failed']), 'name'));
 
 			cacti_log(sprintf('ERROR: Import of XML file %s could not save: %s', $_FILES['import_file']['name'], $names), false, 'IMPORT');
@@ -122,7 +122,9 @@ function form_save() : void {
 			raise_message('import_failed', __('The Template Import is incomplete. These items were not saved: %s', $names), MESSAGE_LEVEL_ERROR);
 
 			header('Location: templates_import.php');
-		} elseif ($result->error === null && cacti_sizeof($result->details)) {
+		} elseif (in_array($result->error, [null, 'object_failed'], true) && cacti_sizeof($result->details)) {
+			// Only a preview gets here. It saves nothing, so an object the importer
+			// marks as failed, such as a damaged one, is shown in the preview.
 			$details   = $result->details;
 			$templates = prepare_template_display($details);
 

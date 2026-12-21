@@ -408,6 +408,41 @@ switch ($mode) {
 		check(false, 'A preview ends the request');
 
 		break;
+	case 'template-import-preview-damaged':
+		foreach (['form_save', 'prepare_template_display'] as $function) {
+			\cacti_fixture_source_function($root . '/templates_import.php', $function, __NAMESPACE__);
+		}
+
+		function display_template_data(array &$templates) : void {
+			$GLOBALS['fixture']['displayed'] = $templates;
+		}
+
+		$upload = tempnam(sys_get_temp_dir(), 'cacti-template-');
+		file_put_contents($upload, '<cacti/>');
+
+		// A preview saves nothing, so a damaged object is shown in the preview, not reported as unsaved.
+		register_shutdown_function(static function () use ($upload) : void {
+			unlink($upload);
+
+			check($GLOBALS['fixture']['calls'][0][0] === 'preview', 'A preview does not import');
+			check(($GLOBALS['fixture']['displayed']['abc']['name'] ?? null) === 'Damaged', 'The preview with the damaged object is shown');
+			check($GLOBALS['fixture']['messages'] === [], 'A preview does not say that objects were not saved');
+			check($GLOBALS['fixture']['headers'] === [], 'A preview does not return to the import page');
+
+			print "PASS: template-import-preview-damaged\n";
+		});
+
+		$_FILES                              = ['import_file' => ['tmp_name' => $upload, 'name' => 'template.xml']];
+		$GLOBALS['hash_type_names']          = ['cdef' => 'CDEF'];
+		$GLOBALS['fixture']['request']       = ['save_component_import' => '1', 'import_data_source_profile' => '1', 'preview_only' => 'true'];
+		$GLOBALS['fixture']['import_result'] = template_result('object_failed', [['name' => 'Damaged', 'failed' => true]],
+			details: ['cdef' => [['hash' => 'abc', 'type' => 'damaged', 'title' => 'Damaged', 'result' => 'fail']]]);
+
+		form_save();
+
+		check(false, 'A preview ends the request');
+
+		break;
 	case 'template-dependencies':
 		\cacti_fixture_source_function($root . '/templates_import.php', 'prepare_template_display', __NAMESPACE__);
 

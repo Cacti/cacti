@@ -180,3 +180,23 @@ test('dependencies that nothing provides are listed by object', function (): voi
 
 	expect($objects)->toHaveCount(1)->and($objects[0]['unmet'])->toBe([$missing]);
 });
+
+test('a preview reports a damaged object as failed, and saves nothing', function (): void {
+	$saved                            = [$GLOBALS['fields_cdef_edit'] ?? null, $GLOBALS['fields_cdef_item_edit'] ?? null];
+	$GLOBALS['fields_cdef_edit']      = ['name' => []];
+	$GLOBALS['fields_cdef_item_edit'] = ['sequence' => [], 'type' => [], 'value' => []];
+	$this->conn->exec('ALTER TABLE cdef_items ADD COLUMN cdef_id INTEGER');
+
+	try {
+		// An inherited CDEF item whose value is not a hash is damaged, in a preview as in an import.
+		$item   = 'hash_' . get_hash_version('cdef_item') . str_repeat('b', 32);
+		$result = CactiTemplate::previewImport(cacti_template_import_document('cdef', "<name>Cdef</name><items><$item><sequence>1</sequence><type>5</type><value>not a hash</value></$item></items>"));
+	} finally {
+		[$GLOBALS['fields_cdef_edit'], $GLOBALS['fields_cdef_item_edit']] = $saved;
+	}
+
+	expect($result->preview)->toBeTrue()
+		->and($result->error)->toBe('object_failed')
+		->and($result->objects[0]['failed'])->toBeTrue()
+		->and($this->conn->query('SELECT COUNT(*) FROM cdef')->fetchColumn())->toEqual(0);
+});
