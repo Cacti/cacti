@@ -170,3 +170,31 @@ test('a trailing slash is a different path, as it was under Slim', function () :
 		->and($router->dispatch(Request::create('GET', '/v1/hosts/7'))->status())->toBe(200)
 		->and($router->dispatch(Request::create('GET', '/v1/hosts/7/'))->status())->toBe(404);
 });
+
+test('an encoded line end after the path does not match the route', function () : void {
+	$router = new Router();
+	$router->get('/v1/hosts/{id:\d+}', fn (Request $req) : Response => Response::text((string) $req->param('id')));
+	$router->get('/v1/status', fn () : Response => Response::text('status'));
+
+	expect($router->dispatch(Request::create('GET', '/v1/hosts/7%0A'))->status())->toBe(404)
+		->and($router->dispatch(Request::create('GET', '/v1/status%0A'))->status())->toBe(404)
+		->and($router->dispatch(Request::create('GET', '/v1/hosts/7'))->body())->toBe('7');
+});
+
+test('a parameter constraint may contain braces', function () : void {
+	$router = new Router();
+	$router->get('/v1/zip/{code:\d{5}}', fn (Request $req) : Response => Response::text((string) $req->param('code')));
+	$router->get('/v1/tag/{t:[a-z#]+}', fn (Request $req) : Response => Response::text((string) $req->param('t')));
+	$router->get('/v1/pair/{a:[a-z]{2}}/{b:\d{1,3}}', fn (Request $req) : Response => Response::text($req->param('a') . '-' . $req->param('b')));
+
+	expect($router->dispatch(Request::create('GET', '/v1/zip/12345'))->body())->toBe('12345')
+		->and($router->dispatch(Request::create('GET', '/v1/zip/1234'))->status())->toBe(404)
+		->and($router->dispatch(Request::create('GET', '/v1/pair/ab/123'))->body())->toBe('ab-123')
+		->and($router->dispatch(Request::create('GET', '/v1/pair/abc/1'))->status())->toBe(404)
+		->and($router->dispatch(Request::create('GET', '/v1/tag/a%23b'))->body())->toBe('a#b');
+});
+
+test('a route with an unclosed placeholder is refused when it is added', function () : void {
+	expect(fn () => (new Router())->get('/v1/zip/{code:\d{5}', fn () : Response => Response::text('x')))
+		->toThrow(InvalidArgumentException::class, "Unclosed placeholder in route '/v1/zip/{code:\\d{5}'");
+});

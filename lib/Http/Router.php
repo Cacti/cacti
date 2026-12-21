@@ -22,6 +22,7 @@ declare(strict_types = 1);
 namespace Cacti\Http;
 
 use Closure;
+use InvalidArgumentException;
 use Throwable;
 
 /**
@@ -204,19 +205,55 @@ final class Router {
 	/**
 	 * Turn a route pattern into a regex.  Only the {name} and {name:regex}
 	 * placeholders are regex; every other character is matched literally.
+	 * Braces inside a constraint, as in {code:\d{5}}, are counted so the
+	 * placeholder ends at its own closing brace.
+	 *
+	 * @throws InvalidArgumentException When a placeholder is not closed or not named.
 	 */
 	private static function compilePattern(string $pattern) : string {
-		$parts = preg_split('/(\{[a-zA-Z_][a-zA-Z0-9_]*(?::[^}]+)?\})/', $pattern, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY);
-		$regex = '';
+		$regex  = '';
+		$length = strlen($pattern);
+		$i      = 0;
 
-		foreach ($parts === false ? [$pattern] : $parts as $part) {
-			if (preg_match('/^\{([a-zA-Z_][a-zA-Z0-9_]*)(?::([^}]+))?\}$/', $part, $m) === 1) {
-				$regex .= '(?P<' . $m[1] . '>' . ($m[2] ?? '[^/]+') . ')';
-			} else {
-				$regex .= preg_quote($part, '#');
+		while ($i < $length) {
+			$open = strpos($pattern, '{', $i);
+
+			if ($open === false) {
+				$regex .= preg_quote(substr($pattern, $i), '#');
+
+				break;
 			}
+
+			$regex .= preg_quote(substr($pattern, $i, $open - $i), '#');
+			$depth  = 0;
+			$close  = null;
+
+			for ($j = $open; $j < $length; $j++) {
+				if ($pattern[$j] === '{') {
+					$depth++;
+				} elseif ($pattern[$j] === '}' && --$depth === 0) {
+					$close = $j;
+
+					break;
+				}
+			}
+
+			if ($close === null) {
+				throw new InvalidArgumentException(sprintf("Unclosed placeholder in route '%s'.", $pattern));
+			}
+
+			$placeholder = substr($pattern, $open + 1, $close - $open - 1);
+
+			if (preg_match('/^([a-zA-Z_][a-zA-Z0-9_]*)(?::(.+))?$/s', $placeholder, $m) !== 1) {
+				throw new InvalidArgumentException(sprintf("Invalid placeholder '{%s}' in route '%s'.", $placeholder, $pattern));
+			}
+
+			// '#' is the delimiter, so it is escaped inside a constraint
+			$regex .= '(?P<' . $m[1] . '>' . (isset($m[2]) ? str_replace('#', '\\#', $m[2]) : '[^/]+') . ')';
+			$i      = $close + 1;
 		}
 
-		return '#^' . $regex . '$#';
+		// D: '$' must not match before a trailing line end, such as a decoded %0A
+		return '#^' . $regex . '$#D';
 	}
 }
