@@ -26,7 +26,14 @@ const SAVE_FILES = [
 	'color_templates.php', 'data_input.php', 'data_queries.php', 'data_source_profiles.php', 'data_sources.php',
 	'data_templates.php', 'gprint_presets.php', 'graph_templates.php', 'graphs.php', 'host.php',
 	'host_templates.php', 'login_providers.php', 'managers.php', 'package_repos.php', 'pollers.php', 'sites.php',
-	'tree.php', 'user_admin.php', 'user_group_admin.php',
+	'tree.php', 'user_admin.php', 'user_group_admin.php', 'vdef.php', 'aggregate_templates.php', 'lib/html_reports.php',
+];
+
+// A save function that is not named form_save().
+const SAVE_FUNCTIONS = [
+	'vdef.php'                => 'vdef_form_save',
+	'aggregate_templates.php' => 'aggregate_form_save',
+	'lib/html_reports.php'    => 'reports_form_save',
 ];
 
 const ACTION_FUNCTIONS = [
@@ -40,7 +47,7 @@ const ACTION_FUNCTIONS = [
 const DISPATCH_FILES = [
 	'auth_profile.php', 'automation_graph_rules.php', 'automation_snmp.php', 'automation_templates.php', 'cdef.php',
 	'color_templates.php', 'data_input.php', 'data_sources.php', 'data_templates.php', 'graph_templates.php',
-	'graphs.php', 'host_templates.php', 'links.php', 'tree.php', 'user_admin.php', 'user_group_admin.php', 'vdef.php',
+	'graphs.php', 'host_templates.php', 'links.php', 'tree.php', 'vdef.php',
 ];
 
 if (($argv[1] ?? '') === '--list') {
@@ -231,7 +238,7 @@ if ($kind === 'dispatch') {
 	}
 	$reached = true;
 } else {
-	$function = $kind === 'save' ? 'form_save' : ACTION_FUNCTIONS[$file];
+	$function = $kind === 'save' ? (SAVE_FUNCTIONS[$file] ?? 'form_save') : ACTION_FUNCTIONS[$file];
 	\cacti_fixture_source_function($root . '/' . $file, $function, __NAMESPACE__);
 
 	try {
