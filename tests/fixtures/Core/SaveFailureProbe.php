@@ -8,7 +8,9 @@
  *   php SaveFailureProbe.php <graphs|data_sources> '<json scenario>'
  *
  * Scenario keys: request (the form values), fail (tables whose sql_save()
- * returns false) and ids (table => id that sql_save() returns).
+ * returns false) and ids (table => id that sql_save() returns). The optional
+ * function key runs form_actions() instead, with items as the selected IDs
+ * and duplicate_fails making api_duplicate_graph() return false.
  */
 
 namespace Assert {
@@ -143,6 +145,27 @@ namespace {
 		return $text;
 	}
 
+	function snmpagent_graphs_action_bottom(array $args) : void {
+	}
+
+	function api_plugin_hook_function(string $hook, mixed $args = null) : mixed {
+		return $args;
+	}
+
+	function sanitize_unserialize_selected_items(mixed $items) : array|false {
+		return $GLOBALS['scenario']['items'] ?? false;
+	}
+
+	function cacti_count(mixed $value) : int {
+		return is_array($value) ? count($value) : 0;
+	}
+
+	function api_duplicate_graph(int $local_graph_id, int $graph_template_id, string $title, bool $map = true) : int|false {
+		$GLOBALS['verdict']['calls'][] = 'api_duplicate_graph ' . $local_graph_id . ' ' . $graph_template_id;
+
+		return empty($GLOBALS['scenario']['duplicate_fails']) ? 99 : false;
+	}
+
 	function cacti_redirect(string $path, array $params = []) : never {
 		exit;
 	}
@@ -158,9 +181,11 @@ namespace {
 		eval('function ' . $name . '(...$args) { $GLOBALS["verdict"]["calls"][] = "' . $name . '"; return true; }');
 	}
 
-	cacti_fixture_source_function($root . '/' . $argv[1] . '.php', 'form_save', '');
+	$function = $scenario['function'] ?? 'form_save';
+
+	cacti_fixture_source_function($root . '/' . $argv[1] . '.php', $function, '');
 
 	ob_start();
 
-	form_save();
+	$function();
 }

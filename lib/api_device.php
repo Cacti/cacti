@@ -3083,6 +3083,12 @@ function api_clone_device_template(int $template_id, string $template_name, stri
 
 						$new_gt = api_duplicate_graph(0, $gt_id, $new_name, false);
 
+						if ($new_gt === false) {
+							api_clone_message(sprintf('ERROR: Unable to duplicate Data Query Graph Template \'%s\'.', $old_name), true);
+
+							return false;
+						}
+
 						$duped_graph_templates[$gt_id] = $new_gt;
 					} else {
 						// skipping as we've already cloned
@@ -3177,6 +3183,12 @@ function api_clone_device_template(int $template_id, string $template_name, stri
 				api_clone_message(sprintf('NOTE: Cloning Graph Template \'%s\' to \'%s\'', $old_name, $new_name), true);
 
 				$new_gt = api_duplicate_graph(0, $id, $new_name, false);
+
+				if ($new_gt === false) {
+					api_clone_message(sprintf('ERROR: Unable to duplicate Graph Template \'%s\'.', $old_name), true);
+
+					return false;
+				}
 
 				$duped_graph_templates[$id] = $new_gt;
 			} else {
