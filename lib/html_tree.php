@@ -911,41 +911,15 @@ function create_data_query_branch(array $leaf, int $site_id = -1, int $ht = -1) 
 
 	if (cacti_sizeof($data_queries)) {
 		if ($leaf['host_id'] > 0) {
-			if (read_config_option('dsstats_enable') == 'on' && grv('graph_source') != '' && grv('graph_order') != '') {
-				$sql_order = [
-					'data_source'  => grv('graph_source'),
-					'order'        => grv('graph_order'),
-					'start_time'   => get_current_graph_start(),
-					'end_time'     => get_current_graph_end(),
-					'cf'           => grv('cf'),
-					'measure'      => grv('measure')
-				];
-			} else {
-				$sql_order = 'gtg.title_cache';
-			}
-
 			$ntg_where = 'gl.host_id=' . (int) $leaf['host_id'] . ' AND gl.snmp_query_id=0';
 		} else {
-			if (read_config_option('dsstats_enable') == 'on' && grv('graph_source') != '' && grv('graph_order') != '') {
-				$sql_order = [
-					'data_source'  => grv('graph_source'),
-					'order'        => grv('graph_order'),
-					'start_time'   => get_current_graph_start(),
-					'end_time'     => get_current_graph_end(),
-					'cf'           => grv('cf'),
-					'measure'      => grv('measure')
-				];
-			} else {
-				$sql_order = 'gtg.title_cache';
-			}
-
 			$ntg_where = 'gl.snmp_query_id=0';
 		}
 
 		// the non query based branch is drawn when any such graph or aggregate
-		// exists, so one row of either answers it
+		// exists, so one row of either answers it, in any order
 		$total_rows = 0;
-		$ntg        = get_allowed_graphs($ntg_where, $sql_order, '1', $total_rows);
+		$ntg        = get_allowed_graphs($ntg_where, '', '1', $total_rows);
 
 		if (!cacti_sizeof($ntg) && read_user_setting('show_aggregates', 'on') == 'on') {
 			$ntg = get_allowed_aggregate_graphs($ntg_where, '', '1', $total_rows);
@@ -965,11 +939,7 @@ function create_data_query_branch(array $leaf, int $site_id = -1, int $ht = -1) 
 			if (($data_query['id'] == 0 && cacti_sizeof($non_tg)) || ($data_query['id'] > 0 && cacti_sizeof($sfd))) {
 				$unique_id++;
 
-				if ($data_query['name'] != __('Non Query Based')) {
-					$dhtml_tree[] = "\t\t\t\t\t\t<li id='tbranch-" . $leaf['id'] . ($site_id > 0 ? '-site-' . $site_id . ($ht > 0 ? '-ht-' . $ht : '') . '-host-' . $leaf['host_id'] : '') . '-dq-' . $data_query['id'] . "-uid-$unique_id' data-jstree='{ \"type\" : \"data_query\" }'><a class='treepick' href=\"" . htmle(CACTI_PATH_URL . 'graph_view.php?action=tree&node=tbranch-' . $leaf['id'] . '&host_id=' . $leaf['host_id'] . '&site_id=' . $site_id . '&host_template_id=' . $ht . '&hgd=dq:' . $data_query['id']) . '">' . htmle($data_query['name']) . "</a>\n";
-				} else {
-					$dhtml_tree[] = "\t\t\t\t\t\t<li id='tbranch-" . $leaf['id'] . ($site_id > 0 ? '-site-' . $site_id . ($ht > 0 ? '-ht-' . $ht : '') . '-host-' . $leaf['host_id'] : '') . '-dq-' . $data_query['id'] . "-uid-$unique_id' data-jstree='{ \"type\" : \"data_query\" }'><a class='treepick' href=\"" . htmle(CACTI_PATH_URL . 'graph_view.php?action=tree&node=tbranch-' . $leaf['id'] . '&host_id=' . $leaf['host_id'] . '&site_id=' . $site_id . '&host_template_id=' . $ht . '&hgd=dq:' . $data_query['id']) . '">' . htmle($data_query['name']) . "</a>\n";
-				}
+				$dhtml_tree[] = "\t\t\t\t\t\t<li id='tbranch-" . $leaf['id'] . ($site_id > 0 ? '-site-' . $site_id . ($ht > 0 ? '-ht-' . $ht : '') . '-host-' . $leaf['host_id'] : '') . '-dq-' . $data_query['id'] . "-uid-$unique_id' data-jstree='{ \"type\" : \"data_query\" }'><a class='treepick' href=\"" . htmle(CACTI_PATH_URL . 'graph_view.php?action=tree&node=tbranch-' . $leaf['id'] . '&host_id=' . $leaf['host_id'] . '&site_id=' . $site_id . '&host_template_id=' . $ht . '&hgd=dq:' . $data_query['id']) . '">' . htmle($data_query['name']) . "</a>\n";
 
 				if ($data_query['id'] > 0) {
 					$dhtml_tree[] = "\t\t\t\t\t\t\t<ul>\n";

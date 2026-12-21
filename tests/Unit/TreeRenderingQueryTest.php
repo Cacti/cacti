@@ -80,6 +80,20 @@ test('a device with non-query graphs draws the node from a single row lookup', f
 		->and(lookups()[0])->toContain('LIMIT 1');
 });
 
+test('the existence check ignores a requested data source order', function () {
+	global $config;
+
+	// the order applies to the graphs drawn later, not to whether one exists
+	$config[OPTIONS_CLI]['dsstats_enable'] = 'on';
+	$_REQUEST['graph_source']              = 'traffic_in';
+	$_REQUEST['graph_order']               = 'desc';
+
+	expect(device_branch(5, 0))->toContain('Non Query Based')
+		->and(lookups())->toHaveCount(1)
+		->and(lookups()[0])->toContain('LIMIT 1')
+		->and(lookups()[0])->not->toContain('ORDER BY');
+});
+
 test('a device with only aggregates still draws the node', function () {
 	expect(device_branch(0, 3))->toContain('Non Query Based');
 
