@@ -87,10 +87,8 @@ class CactiValidator {
 	 * Specifically validate an RRD path to prevent traversal.
 	 *
 	 * When $rraRoot is supplied, the path is also checked against the real
-	 * resolved root to defeat symlink-based escapes. The path must already
-	 * exist on disk for this branch to succeed; callers validating a
-	 * not-yet-created file should pass $rraRoot = null and check
-	 * containment after creation.
+	 * resolved root. For a file that does not exist yet, containment is
+	 * checked against its deepest existing parent.
 	 *
 	 * @param string      $path    The relative RRD path to validate.
 	 * @param string|null $rraRoot Optional real RRA root to enforce containment against.
@@ -98,11 +96,7 @@ class CactiValidator {
 	 * @return bool True if the path is safe and (when $rraRoot is set) contained, false otherwise.
 	 */
 	public static function isValidRrdPath(string $path, ?string $rraRoot = null): bool {
-		if ($path === '' || str_contains($path, "\0")) {
-			return false;
-		}
-
-		if (!preg_match('/^[a-zA-Z0-9_\-\.\/]+$/', $path)) {
+		if (!preg_match('~\A[a-zA-Z0-9_./-]+\z~', $path)) {
 			return false;
 		}
 

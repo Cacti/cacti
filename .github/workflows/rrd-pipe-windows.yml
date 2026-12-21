@@ -59,11 +59,11 @@ jobs:
           coverage: none
           extensions: intl, mysqli, pdo_mysql, gd, ldap, gmp, xml, curl, json, mbstring, sockets, sqlite3
           # This focused suite uses proc_open, not the Unix-only pcntl/posix APIs.
-          install-args: --prefer-dist --no-progress --no-interaction --ignore-platform-req=ext-pcntl --ignore-platform-req=ext-posix
+          install-args: --prefer-dist --no-progress --no-interaction
 
       - name: Install native Windows RRDtool
         id: msys2
-        uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e # v2.33.0
+        uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
         with:
           msystem: UCRT64
           update: true

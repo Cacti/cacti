@@ -26,7 +26,7 @@ function db_fetch_cell(string $sql) : int {
 }
 
 function db_fetch_cell_prepared(string $sql, array $params) : int {
-	$GLOBALS['lock_queries'][] = $params[0];
+	$GLOBALS['lock_queries'][] = $sql . ' ' . $params[0];
 
 	return 1;
 }
@@ -82,8 +82,9 @@ try {
 		throw new \RuntimeException('Manual files and their proposed destinations must stay untouched');
 	}
 
-	if ($GLOBALS['lock_queries'] !== ["SELECT GET_LOCK('boost.single_ds.3', 1)", "SELECT RELEASE_LOCK('boost.single_ds.3')",
-		"SELECT GET_LOCK('boost.single_ds.4', 1)", 'boost.single_ds.4']) {
+	// the lock name is bound, so each entry is the statement followed by its lock name
+	if ($GLOBALS['lock_queries'] !== ['SELECT GET_LOCK(?, 1) boost.single_ds.3', 'SELECT RELEASE_LOCK(?) boost.single_ds.3',
+		'SELECT GET_LOCK(?, 1) boost.single_ds.4', 'SELECT RELEASE_LOCK(?) boost.single_ds.4']) {
 		throw new \RuntimeException('Only managed files should acquire and release a migration lock');
 	}
 } finally {

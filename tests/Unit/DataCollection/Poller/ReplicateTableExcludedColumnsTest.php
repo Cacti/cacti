@@ -59,6 +59,14 @@ function db_affected_rows($db_conn = false) {
 	return 1;
 }
 
+// the identifier checks are the real ones, taken from lib/database.php
+$database = file_get_contents(dirname($argv[1]) . '/database.php');
+
+foreach (['db_is_safe_identifier', 'db_schema_identifiers_valid'] as $function) {
+	preg_match('/^function ' . $function . '\(.*?^}\R/ms', $database, $matches);
+	eval($matches[0]);
+}
+
 require $argv[1];
 
 $data = [['host_id' => 1, 'data_query_id' => 2, 'assert_value' => 'main', 'arg1' => '.1.3']];

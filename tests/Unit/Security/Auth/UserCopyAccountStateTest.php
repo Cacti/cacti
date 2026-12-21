@@ -67,17 +67,9 @@ function db_execute_prepared($sql, $params = []) : bool {
 	if (preg_match('/^DELETE FROM (\w+) WHERE user_id = \?$/', trim($sql), $table)) {
 		$rows = &$GLOBALS['user_copy_state'][$table[1]];
 		$rows = array_values(array_filter($rows ?? [], static fn ($row) => $row['user_id'] !== $params[0]));
-	}
-
-	return true;
-}
-
-function db_execute($sql) : bool {
-	if (preg_match('/INSERT IGNORE INTO user_auth_group_members\s+\(user_id, group_id\) VALUES (.*)$/s', $sql, $values)) {
-		preg_match_all('/\((\d+), (\d+)\)/', $values[1], $pairs, PREG_SET_ORDER);
-
-		foreach ($pairs as $pair) {
-			$row = ['group_id' => (int) $pair[2], 'user_id' => (int) $pair[1]];
+	} elseif (preg_match('/INSERT IGNORE INTO user_auth_group_members\s+\(user_id, group_id\) VALUES/', $sql)) {
+		foreach (array_chunk($params, 2) as $pair) {
+			$row = ['group_id' => (int) $pair[1], 'user_id' => (int) $pair[0]];
 
 			if (!in_array($row, $GLOBALS['user_copy_state']['user_auth_group_members'], true)) {
 				$GLOBALS['user_copy_state']['user_auth_group_members'][] = $row;

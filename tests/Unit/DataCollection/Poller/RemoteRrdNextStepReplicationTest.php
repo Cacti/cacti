@@ -125,6 +125,10 @@ if (!function_exists(__NAMESPACE__ . '\\replicate_table_to_poller')) {
 
 	\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/utility.php', 'poller_update_poller_cache_from_buffer', __NAMESPACE__);
 	\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/api_device.php', 'api_device_replicate_out', __NAMESPACE__);
+
+	foreach (['db_is_safe_identifier', 'db_schema_identifiers_valid'] as $function) {
+		\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/database.php', $function, __NAMESPACE__);
+	}
 }
 
 function replicate_poller_item_sql(int $remote_rows, array $exclude) : string {

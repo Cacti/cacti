@@ -74,3 +74,12 @@ test('auth_login delegates remember-me issuance to RememberMePolicy', function (
 	expect($source)->toContain('use Cacti\Auth\RememberMePolicy;');
 	expect($source)->toContain('if (RememberMePolicy::canIssueToken(');
 });
+
+test('the first account is eligible only when it is not the configured guest', function () : void {
+	$user = ['id' => '1'];
+
+	expect(RememberMePolicy::canIssueToken($user, AUTH_METHOD_CACTI, 0, false, true, true, true))->toBeTrue()
+		->and(RememberMePolicy::canIssueToken($user, AUTH_METHOD_CACTI, 1, false, true, true, true))->toBeFalse()
+		->and(RememberMePolicy::canIssueToken(['id' => -1], AUTH_METHOD_CACTI, 0, false, true, true, true))->toBeFalse()
+		->and(RememberMePolicy::canIssueToken([], AUTH_METHOD_CACTI, 0, false, true, true, true))->toBeFalse();
+});

@@ -55,8 +55,8 @@ test('a percent sign in GPRINT text does not add a second conversion', function 
 	]);
 });
 
-test('a VDEF item without a data source uses the first DEF', function (): void {
-	expect(rrd_graph_item_regions()['vdef_none'])->toBe('a,MAXIMUM');
+test('a VDEF item without a data source reads an unknown value', function (): void {
+	expect(rrd_graph_item_regions()['vdef_none'])->toBe(['nodatae,MAXIMUM', "CDEF:nodatae=a,POP,UNKN \\\n"]);
 });
 
 test('least squares variables use the DEF of their own item', function (): void {
@@ -70,4 +70,13 @@ test('least squares variables use the DEF of their own item', function (): void 
 
 test('a CDEF can combine least squares variables', function (): void {
 	expect(rrd_graph_item_regions()['lsl_pair'])->toBe('vdefaslope,COUNT,*,vdefaint,+');
+});
+
+test('a MAX line does not reuse the CDEF or VDEF of a Max average GPRINT', function (): void {
+	expect(rrd_graph_item_regions()['peak'])->toBe([
+		'line_average' => ['a', 'a'],
+		'gprint_max'   => ['a', 'a'],
+		'line_max'     => ['b', 'b'],
+		'gprint_peak'  => ['b', 'b']
+	]);
 });

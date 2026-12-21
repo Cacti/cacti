@@ -14,6 +14,7 @@
 *.ttf   binary
 *.eot   binary
 *.gz    binary
+*.mo    binary
 *.zip   binary
 *.phar  binary
 

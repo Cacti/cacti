@@ -5306,9 +5306,11 @@ function get_graph_parent(int $graph_template_item_id, string $direction) : int 
 	}
 
 	if (empty($graph_item['local_graph_id'])) {
-		$sql_where = 'graph_template_id = ' . $graph_item['graph_template_id'] . ' AND local_graph_id = 0';
+		$sql_where  = 'graph_template_id = ? AND local_graph_id = 0';
+		$sql_params = [$graph_item['graph_template_id']];
 	} else {
-		$sql_where = 'local_graph_id = ' . $graph_item['local_graph_id'];
+		$sql_where  = 'local_graph_id = ?';
+		$sql_params = [$graph_item['local_graph_id']];
 	}
 
 	$sql_operator = '';
@@ -5323,13 +5325,13 @@ function get_graph_parent(int $graph_template_item_id, string $direction) : int 
 	}
 
 	if ($sql_operator !== '') {
-		$next_parent_id = db_fetch_cell("SELECT id
+		$next_parent_id = db_fetch_cell_prepared("SELECT id
 			FROM graph_templates_item
-			WHERE sequence $sql_operator " . $graph_item['sequence'] . "
+			WHERE sequence $sql_operator ?
 			AND graph_type_id IN (4, 5, 6, 7, 8, 20)
 			AND $sql_where
 			ORDER BY sequence $sql_order
-			LIMIT 1");
+			LIMIT 1", array_merge([$graph_item['sequence']], $sql_params));
 	} else {
 		$next_parent_id = 0;
 	}
@@ -9746,9 +9748,9 @@ function get_installed_rrdtool_version() : string|false {
 
 		if (!empty($rrdtool)) {
 			if (CACTI_SERVER_OS == 'win32') {
-				$shell = shell_exec(cacti_escapeshellcmd(read_config_option('path_rrdtool')) . ' -v');
+				$shell = shell_exec(cacti_escapeshellarg(read_config_option('path_rrdtool')) . ' -v');
 			} else {
-				$shell = shell_exec(cacti_escapeshellcmd(read_config_option('path_rrdtool')) . ' -v 2>&1');
+				$shell = shell_exec(cacti_escapeshellarg(read_config_option('path_rrdtool')) . ' -v 2>&1');
 			}
 
 			if (preg_match('/^RRDtool ([0-9.]+) /', (string) ($shell ?? ''), $matches)) {
@@ -10935,6 +10937,7 @@ function admin_notification_known() {
 		'plugin_disabled:*'           => ['Plugin Disabled Due to an Error', 0],
 		'mpf_*'                       => ['Plugin Hook Function Missing', 7200],
 		'ldap_search_account'         => ['LDAP Search Account Rejected or Not Configured', 3600],
+		'ldap_directory_error'        => ['LDAP Directory Unreachable or Misconfigured', 3600],
 	];
 }
 

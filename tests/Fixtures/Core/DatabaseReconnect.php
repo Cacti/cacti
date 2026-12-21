@@ -76,6 +76,14 @@ class Connection extends \PDO {
 
 		return $statement;
 	}
+
+	public function query(string $query, ?int $fetchMode = null, mixed ...$fetchModeArgs) : \PDOStatement|false {
+		if ($this->lost) {
+			throw new LostConnectionException();
+		}
+
+		return parent::query($query);
+	}
 }
 
 function cacti_object_hash(object $object) : string {
@@ -106,30 +114,46 @@ function syslog(int $priority, string $message) : bool {
 function sleep(int $seconds) : int {
 	$GLOBALS['fixture_sleeps']++;
 
-	if ($GLOBALS['fixture_sleeps'] > 3) {
+	if ($GLOBALS['fixture_sleeps'] > $GLOBALS['fixture_sleep_limit']) {
 		throw new \RuntimeException('reconnect did not end');
 	}
 
 	return 0;
 }
 
-// stands in for the server: hands out the next prepared connection, or none
+// stands in for the server: hands out the next prepared connection, a new one per call from a closure, or none
 function db_connect_real(string $device, string $user, string $pass, string $db_name, string $db_type, int $port, int $retries, bool $ssl, string $key, string $cert, string $ca, string $capath, bool $verify) : mixed {
 	global $database_sessions, $database_details;
 
 	$GLOBALS['fixture_connects'][] = "$device:$port:$db_name";
 
 	$connection = $GLOBALS['fixture_next_connection'];
+	$connection = $connection instanceof \Closure ? $connection() : $connection;
 
 	if ($connection !== false) {
-		$database_sessions["$device:$port:$db_name"]       = $connection;
-		$database_details[spl_object_hash($connection)]    = ['database_conn' => $connection, 'database_hostname' => $device];
+		$database_sessions["$device:$port:$db_name"]    = $connection;
+		$database_details[spl_object_hash($connection)] = [
+			'database_conn'                   => $connection,
+			'database_hostname'               => $device,
+			'database_username'               => $user,
+			'database_password'               => $pass,
+			'database_default'                => $db_name,
+			'database_type'                   => $db_type,
+			'database_port'                   => $port,
+			'database_retries'                => $retries,
+			'database_ssl'                    => $ssl,
+			'database_ssl_key'                => $key,
+			'database_ssl_cert'               => $cert,
+			'database_ssl_ca'                 => $ca,
+			'database_ssl_capath'             => $capath,
+			'database_ssl_verify_server_cert' => $verify,
+		];
 	}
 
 	return $connection;
 }
 
-foreach (['db_check_reconnect', 'db_close', 'db_execute', 'db_execute_prepared', 'db_fetch_cell', 'db_fetch_cell_prepared', 'db_strip_control_chars'] as $function) {
+foreach (['db_current_connection', 'db_config_server', 'db_check_reconnect', 'db_close', 'db_execute', 'db_execute_prepared', 'db_fetch_cell', 'db_fetch_cell_prepared', 'db_strip_control_chars'] as $function) {
 	\cacti_fixture_source_function($root . '/lib/database.php', $function, __NAMESPACE__);
 }
 
@@ -193,6 +217,8 @@ function scenario() : array {
 	Statement::$log                     = [];
 	$GLOBALS['fixture_logs']            = [];
 	$GLOBALS['fixture_sleeps']          = 0;
+	$GLOBALS['fixture_sleep_limit']     = 3;
+	$GLOBALS['database_replaced']       = null;
 	$GLOBALS['fixture_connects']        = [];
 	$GLOBALS['fixture_next_connection'] = false;
 
@@ -226,6 +252,12 @@ $results['the new connection takes the lost one\'s place']  = $database_sessions
 $results['the lost connection is forgotten']                = !isset($database_details[spl_object_hash($remote)]);
 $results['the main settings are not replaced']              = $database_hostname === 'main' && $database_username === 'cacti';
 
+// the caller still holds the lost connection, as it passes its handle by value
+db_execute_prepared('SELECT 10', [], true, $remote);
+
+$results['the next statement runs on the new connection']   = in_array(['remote2', 'SELECT 10'], Statement::$log, true);
+$results['the next statement does not reach the main one']  = !in_array(['main', 'SELECT 10'], Statement::$log, true) && $GLOBALS['fixture_connects'] === ['remote:3306:cacti'];
+
 // the lost connection is the default one
 [$main, $remote] = scenario();
 $main->lost      = true;
@@ -249,6 +281,31 @@ $results['without a new connection the statement fails']     = $value           
 $results['the failure is logged']                            = count($GLOBALS['fixture_logs'])                          === 1 && str_contains($GLOBALS['fixture_logs'][0], 'could not be replaced');
 $results['it waits once and does not try again']             = $GLOBALS['fixture_sleeps']                               === 1 && count($GLOBALS['fixture_connects']) === 1;
 $results['the main connection is open and not closed']       = !killed('main') && $database_sessions['main:3306:cacti'] === $main;
+
+// the collector is still down, and the caller goes on with its next statement
+$GLOBALS['fixture_next_connection'] = new Connection('main2');
+
+$value = db_execute_prepared('SELECT 11', [], true, $remote);
+
+$results['after a failed reconnect the next statement fails at once']   = $value === false && $GLOBALS['fixture_sleeps'] === 1;
+$results['after a failed reconnect no statement reaches the main one']  = !in_array('SELECT 11', array_column(Statement::$log, 1), true) && $GLOBALS['fixture_connects'] === ['remote:3306:cacti'];
+
+// every new connection is lost too
+[$main, $remote] = scenario();
+$remote->lost    = true;
+
+$GLOBALS['fixture_sleep_limit']     = 5;
+$GLOBALS['fixture_next_connection'] = static function () : Connection {
+	$connection       = new Connection('remote2');
+	$connection->lost = true;
+
+	return $connection;
+};
+
+$value = db_execute_prepared('SELECT 12', [], true, $remote);
+
+$results['it gives up after five losses']            = $value === false && $GLOBALS['fixture_sleeps'] === 5;
+$results['it does not log that replacing it failed'] = count($GLOBALS['fixture_logs']) === 1 && str_contains($GLOBALS['fixture_logs'][0], 'was lost 5 times');
 
 // a connection that is still up is left alone
 [$main, $remote] = scenario();

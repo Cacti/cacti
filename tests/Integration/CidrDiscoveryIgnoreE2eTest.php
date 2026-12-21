@@ -58,19 +58,19 @@ function cidr_e2e_pick_port() : int {
  * @return array{dir: string, db: string, log: string, sessions: string, cookies: string, stderr: string}
  */
 function cidr_e2e_setup_workspace() : array {
-	$root = dirname(__DIR__, 2);
-	$dir  = sys_get_temp_dir() . '/cacti-cidr-e2e-' . bin2hex(random_bytes(8));
+	$dir = sys_get_temp_dir() . '/cacti-cidr-e2e-' . bin2hex(random_bytes(8));
 
 	if (!mkdir($dir, 0700, true) || !mkdir($dir . '/sessions', 0700, true)) {
 		throw new RuntimeException('Unable to create temporary E2E workspace');
 	}
 
-	$dbPath      = $dir . '/cacti.sqlite';
-	$logPath     = $dir . '/cacti.log';
-	$cookiePath  = $dir . '/cookies.txt';
-	$stderrPath  = $dir . '/server-stderr.log';
-	$versionFile = $root . '/include/cacti_version';
-	$version     = trim((string) file_get_contents($versionFile));
+	$dbPath     = $dir . '/cacti.sqlite';
+	$logPath    = $dir . '/cacti.log';
+	$cookiePath = $dir . '/cookies.txt';
+	$stderrPath = $dir . '/server-stderr.log';
+
+	// The develop source timestamp can be zero in a linked worktree.
+	$version = is_cacti_develop() ? CACTI_DEV_VERSION : CACTI_VERSION_FULL;
 
 	touch($logPath);
 

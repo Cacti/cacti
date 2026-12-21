@@ -59,6 +59,10 @@ beforeEach(function () : void {
 test('each statement fits into the packet and every row is written once', function ($rows) {
 	if (!function_exists(__NAMESPACE__ . '\\replicate_table_to_poller')) {
 		\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/poller.php', 'replicate_table_to_poller', __NAMESPACE__);
+
+		foreach (['db_is_safe_identifier', 'db_schema_identifiers_valid'] as $function) {
+			\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/database.php', $function, __NAMESPACE__);
+		}
 	}
 
 	$GLOBALS['packet_statements'] = [];

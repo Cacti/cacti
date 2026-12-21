@@ -1161,6 +1161,36 @@ it('ignores a rollback when no claim transaction is open', function () {
 	expect($this->db->inTransaction())->toBeFalse();
 });
 
+it('ignores a rollback that fails for a reason other than a lost connection', function () {
+	$failing = new class($this->dsn, $this->username, $this->password, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]) extends PDO {
+		public function rollBack() : bool {
+			$error            = new PDOException('Lock wait timeout exceeded');
+			$error->errorInfo = ['HY000', 1205, 'Lock wait timeout exceeded'];
+
+			throw $error;
+		}
+
+		public function realRollBack() : bool {
+			return parent::rollBack();
+		}
+	};
+
+	$key = $GLOBALS['database_hostname'] . ':' . $GLOBALS['database_port'] . ':' . $GLOBALS['database_default'];
+
+	$GLOBALS['database_sessions'][$key] = $failing;
+	$failing->beginTransaction();
+
+	try {
+		// The claim failure is the error worth reporting, so this must not throw
+		api_queue_rollback();
+
+		expect($failing->inTransaction())->toBeTrue();
+	} finally {
+		$failing->realRollBack();
+		$GLOBALS['database_sessions'][$key] = $this->db;
+	}
+});
+
 /**
  * Make updates that set a status fail with a database error a number of
  * times. The countdown lives in a session variable of the test connection.

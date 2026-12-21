@@ -61,6 +61,7 @@ function db_is_safe_identifier(string $name) : bool {
 }
 
 \cacti_fixture_source_function($root . '/lib/database.php', 'db_close', __NAMESPACE__);
+\cacti_fixture_source_function($root . '/lib/database.php', 'db_current_connection', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/lib/database.php', 'db_insert_batch', __NAMESPACE__);
 
 global $database_sessions, $database_details, $database_hostname, $database_port, $database_default, $database_persist, $error_logged, $config;

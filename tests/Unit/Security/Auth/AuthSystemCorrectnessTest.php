@@ -30,7 +30,7 @@ test('2fa lifetime uses configured token lifetime in minutes', function () use (
 	$tfa = file_get_contents($root . '/auth_2fa.php');
 
 	expect($tfa)->toContain("read_config_option('secpass_2fatime')")
-		->and($tfa)->toContain('$tfaTime = time() - ($tfaMins * 60);')
+		->and($tfa)->toContain('auth_second_factor_expired()')
 		->and($tfa)->toContain("explode(':', \$_COOKIE[session_name() . '_otp'], 2)")
 		->and($tfa)->not->toContain('secpass_mfatime')
 		->and($tfa)->not->toContain('$tfaBase =');

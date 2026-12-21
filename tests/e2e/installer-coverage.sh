@@ -102,7 +102,7 @@ reset_database() {
 }
 
 docker run -d --name "$container" -p "127.0.0.1:$db_port:3306" -e MARIADB_ROOT_PASSWORD="$db_secret" \
-	mariadb:11.8 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci > /dev/null
+	mariadb:12.3 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci > /dev/null
 for _ in $(seq 1 60); do
 	docker exec "$container" healthcheck.sh --connect --innodb_initialized > /dev/null 2>&1 && break
 	sleep 2

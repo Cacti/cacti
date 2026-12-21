@@ -80,6 +80,21 @@ test('rrdcheck_valid_tune_spec rejects malformed or unsafe specifications', func
 	expect(rrdcheck_valid_tune_spec('DS:in:COUNTER:x:0:U'))->toBeFalse();
 });
 
+test('a tune specification takes every Data Source name RRDtool accepts and no other', function (string $name, bool $valid) {
+	expect(rrdtool_valid_ds_name($name))->toBe($valid)
+		->and(rrdcheck_valid_tune_spec("DS:$name:GAUGE:600:0:U"))->toBe($valid)
+		->and(rrdcheck_valid_tune_spec("DEL:$name"))->toBe($valid);
+})->with([
+	'a hyphen inside'        => ['traffic-in', true],
+	'a hyphen at the start'  => ['-traffic', true],
+	'the longest name'       => [str_repeat('a', 18) . '-', true],
+	'one character too many' => [str_repeat('a', 19) . '-', false],
+	'an empty name'          => ['', false],
+	'a dot'                  => ['traffic.in', false],
+	'a colon'                => ['traffic:in', false],
+	'a space'                => ['traffic in', false],
+]);
+
 test('rrdcheck_tune_rrdfile refuses a malformed tune specification', function () {
 	$pipes  = [];
 	$result = rrdcheck_tune_rrdfile(CACTI_PATH_RRA . '/x.rrd', 'DEL:in;rm', 1, false, $pipes);

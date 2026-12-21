@@ -1,0 +1,154 @@
+# +-------------------------------------------------------------------------+
+# | Copyright (C) 2004-2026 The Cacti Group                                 |
+# |                                                                         |
+# | This program is free software; you can redistribute it and/or           |
+# | modify it under the terms of the GNU General Public License             |
+# | as published by the Free Software Foundation; either version 2          |
+# | of the License, or (at your option) any later version.                  |
+# +-------------------------------------------------------------------------+
+
+name: Database Backend Tests
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - '.github/workflows/db-backend-tests.yml'
+      - '.github/actions/setup-php-composer/**'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'lib/database.php'
+      - 'tests/phpunit-db-backend.xml'
+      - 'tests/Integration/DatabaseBackendTest.php'
+      - 'tests/Pest.php'
+      - 'tests/bootstrap-unit.php'
+      - 'tests/Helpers/CactiStubs.php'
+      - 'tests/Helpers/UnitStubs.php'
+  pull_request:
+    branches: [develop]
+    paths:
+      - '.github/workflows/db-backend-tests.yml'
+      - '.github/actions/setup-php-composer/**'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'lib/database.php'
+      - 'tests/phpunit-db-backend.xml'
+      - 'tests/Integration/DatabaseBackendTest.php'
+      - 'tests/Pest.php'
+      - 'tests/bootstrap-unit.php'
+      - 'tests/Helpers/CactiStubs.php'
+      - 'tests/Helpers/UnitStubs.php'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backend-tests-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  COMPOSER_ALLOW_SUPERUSER: 1
+
+jobs:
+  mariadb:
+    name: Database backend on MariaDB 12.3
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+
+    services:
+      mariadb:
+        # Copied by ci-images.yml; services pull before any step can set a mirror.
+        image: ghcr.io/cacti/ci-images/mariadb:12.3@sha256:627879448e584e4483ca080e2278c504e222324a745185b4e313a4e9a5ae3bba
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: cacti_test
+          MARIADB_USER: cacti
+          MARIADB_PASSWORD: cacti
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup locked PHP 8.4
+        uses: ./.github/actions/setup-php-composer
+        with:
+          php-version: '8.4'
+          extensions: intl, mysql, pdo_mysql, gd, ldap, gmp, xml, curl, json, mbstring
+          dependency-mode: locked
+          install-args: --prefer-dist --no-progress --no-interaction
+
+      - name: Run database backend tests (MariaDB)
+        env:
+          CACTI_TEST_MYSQL_DSN: mysql:host=127.0.0.1;port=3306;dbname=cacti_test
+          CACTI_TEST_MYSQL_USER: cacti
+          CACTI_TEST_MYSQL_PASS: cacti
+        run: |
+          set -euo pipefail
+          include/vendor/bin/pest --configuration=tests/phpunit-db-backend.xml --colors=never
+
+  mysql:
+    name: Database backend on MySQL 8.4
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+
+    services:
+      mysql:
+        # Copied by ci-images.yml; services pull before any step can set a mirror.
+        image: ghcr.io/cacti/ci-images/mysql:8.4@sha256:6ea90827b1100f8f2ae306a539f86d2c264a26ed435a2a9f75551dd5c3aeb242
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: cacti_test
+          MYSQL_USER: cacti
+          MYSQL_PASSWORD: cacti
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -u cacti -pcacti"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup locked PHP 8.4
+        uses: ./.github/actions/setup-php-composer
+        with:
+          php-version: '8.4'
+          extensions: intl, mysql, pdo_mysql, gd, ldap, gmp, xml, curl, json, mbstring
+          dependency-mode: locked
+          install-args: --prefer-dist --no-progress --no-interaction
+
+      - name: Run database backend tests (MySQL)
+        env:
+          CACTI_TEST_MYSQL_DSN: mysql:host=127.0.0.1;port=3306;dbname=cacti_test
+          CACTI_TEST_MYSQL_USER: cacti
+          CACTI_TEST_MYSQL_PASS: cacti
+        run: |
+          set -euo pipefail
+          include/vendor/bin/pest --configuration=tests/phpunit-db-backend.xml --colors=never

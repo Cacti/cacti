@@ -50,8 +50,9 @@ function typed_settings_reserve_port() : int {
 	return (int) $matches[1];
 }
 
-function typed_settings_seed_database(string $dbPath, string $root, string $logPath, int $guestUserId = 3) : PDO {
-	$version = trim((string) file_get_contents($root . '/include/cacti_version'));
+function typed_settings_seed_database(string $dbPath, string $logPath, int $guestUserId = 3) : PDO {
+	// The develop source timestamp can be zero in a linked worktree.
+	$version = is_cacti_develop() ? CACTI_DEV_VERSION : CACTI_VERSION_FULL;
 
 	$pdo = new PDO('sqlite:' . $dbPath);
 	$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
@@ -372,7 +373,7 @@ function typed_settings_with_env(bool $extraSchema, int $guestUserId, callable $
 
 	touch($logPath);
 
-	$pdo    = typed_settings_seed_database($dbPath, $root, $logPath, $guestUserId);
+	$pdo    = typed_settings_seed_database($dbPath, $logPath, $guestUserId);
 	$server = null;
 
 	try {

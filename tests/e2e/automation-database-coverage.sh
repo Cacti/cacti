@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
 #
-# Run the database-backed automation and template propagation contracts against a
+# Run the database-backed automation, template propagation and RRD cleaner contracts against a
 # disposable MariaDB created from cacti.sql, and keep the request coverage that
 # every isolated probe process records for the changed-line gate.
 set -euo pipefail
@@ -16,7 +16,7 @@ cleanup() {
 trap cleanup EXIT
 docker run -d --name "$name" -p "127.0.0.1:$port:3306" \
     -e MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=1 -e MARIADB_DATABASE=cacti_automation_test \
-    mariadb:10.11 --max-allowed-packet=500M > /dev/null
+    mariadb:12.3 --max-allowed-packet=500M > /dev/null
 ready=0
 for _ in $(seq 1 60); do
     if docker exec "$name" mariadb-admin ping -h127.0.0.1 --silent > /dev/null 2>&1; then
@@ -37,6 +37,9 @@ if [[ -n "${CACTI_PR_XDEBUG_EXTENSION:-}" ]]; then
 fi
 CACTI_PR_RAW_COVERAGE="$CACTI_PR_COVERAGE_OUTPUT" XDEBUG_MODE=coverage \
     CACTI_AUTOMATION_TEST_DSN="mysql:host=127.0.0.1;port=$port;dbname=cacti_automation_test" \
+    CACTI_TEST_MYSQL_DSN="mysql:host=127.0.0.1;port=$port;dbname=cacti_automation_test" \
+    CACTI_TEST_MYSQL_USER=root CACTI_TEST_MYSQL_PASS='' \
     php "${php_args[@]}" include/vendor/bin/pest --configuration=tests/phpunit.xml \
     tests/Integration/AutomationCreationIntegrationTest.php \
-    tests/Integration/TemplatePropagationIntegrationTest.php
+    tests/Integration/TemplatePropagationIntegrationTest.php \
+    tests/Integration/RrdCleanerInventoryTest.php

@@ -18,7 +18,7 @@ require_once __DIR__ . '/Datasets/SecurityPayloads.php';
 
 // Pest loads this file through include/tests/Pest.php and resolves relative
 // paths from there, where they match nothing. Keep every path absolute.
-uses(Cacti\Tests\Helpers\CactiTestCase::class)->in(__DIR__ . '/Unit', __DIR__ . '/Integration');
+uses(Cacti\Tests\Helpers\CactiTestCase::class)->in(__DIR__ . '/Unit', __DIR__ . '/Integration', __DIR__ . '/Fuzz');
 
 // Pest binds plugin traits below include/, its project root, so bind this one
 // here. Do not move the root with --test-directory: Pest would then include

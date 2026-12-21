@@ -33,15 +33,10 @@ require_once(CACTI_PATH_LIBRARY . '/utility.php');
 // set default action
 set_default_action();
 
-switch (grv('action')) {
-	default:
-		if (!api_plugin_hook_function('changelog_action', grv('action'))) {
-			top_header();
-			changelog_view();
-			bottom_footer();
-		}
-
-		break;
+if (!api_plugin_hook_function('changelog_action', grv('action'))) {
+	top_header();
+	changelog_view();
+	bottom_footer();
 }
 
 function changelog_view() : void {

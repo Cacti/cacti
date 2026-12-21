@@ -22,8 +22,7 @@ foreach (['import', 'xml', 'utility', 'template', 'graph_template_input'] as $li
 }
 
 /**
- * The template exchange connection, plus the two MySQL behaviors the
- * importer relies on that sqlite does not share.
+ * The template exchange connection with SQLite translations for the importer.
  */
 class ImportCoveragePDO extends TemplateExchangePDO {
 	/**
@@ -36,6 +35,17 @@ class ImportCoveragePDO extends TemplateExchangePDO {
 	 * @return PDOStatement|false The prepared statement
 	 */
 	public function prepare(string $query, array $options = []) : PDOStatement|false {
+		// SQLite before 3.44 rejects ORDER BY inside GROUP_CONCAT. The imported
+		// template has a single data source, so there is no ordering ambiguity.
+		if (str_contains($query, 'REPLACE INTO poller_data_template_field_mappings')
+			&& version_compare($this->getAttribute(PDO::ATTR_SERVER_VERSION), '3.44.0', '<')) {
+			$query = str_replace(
+				'GROUP_CONCAT(DISTINCT dtr.data_source_name ORDER BY dtr.data_source_name)',
+				'GROUP_CONCAT(DISTINCT dtr.data_source_name)',
+				$query
+			);
+		}
+
 		$query = str_replace('NOW()', "datetime('now')", $query);
 		$query = preg_replace("/^(INSERT INTO \\w+ \\(`id`,.*?\\) VALUES \\()(?:'0'|0),/s", '$1NULL,', $query);
 

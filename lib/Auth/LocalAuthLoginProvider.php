@@ -96,9 +96,14 @@ final class LocalAuthLoginProvider implements CredentialLoginProviderInterface {
 	 * forced-password-change rules. Ported from the retired
 	 * secpass_login_process().
 	 *
+	 * @param string $username The submitted account name.
+	 * @param string $password The submitted password. On success it is reduced
+	 *                         to the form that the stored hash covers, so that
+	 *                         nothing later uses text that was not checked.
+	 *
 	 * @return array The partial user_auth row on success, or [] on any failure.
 	 */
-	private function verifyCredential(string $username, string $password) : array {
+	private function verifyCredential(string $username, string &$password) : array {
 		global $error, $error_msg;
 
 		if ($username == '') {
@@ -147,7 +152,9 @@ final class LocalAuthLoginProvider implements CredentialLoginProviderInterface {
 
 				$valid_pass = false;
 			} else {
-				$valid_pass = cacti_password_verify_login($password, $user['password']);
+				$matched    = cacti_password_matching_form($password, $user['password']);
+				$valid_pass = $matched !== null;
+				$password   = $matched ?? $password;
 			}
 
 			cacti_log('DEBUG: User \'' . $username . '\' valid password = ' . $valid_pass, false, 'AUTH', POLLER_VERBOSITY_DEBUG);
@@ -176,7 +183,7 @@ final class LocalAuthLoginProvider implements CredentialLoginProviderInterface {
 			// result is discarded; the decoy is tied to no account.
 			//
 			// Gate the dummy verify on the same non-empty condition the known-user
-			// path uses: that branch skips cacti_password_verify_login() when the password
+			// path uses: that branch skips the verification when the password
 			// is empty, so the dummy verify must skip it too. Otherwise an empty
 			// password would expose a reversed timing distinction (known user fast,
 			// unknown user slow) and still leak username validity.
@@ -267,7 +274,8 @@ final class LocalAuthLoginProvider implements CredentialLoginProviderInterface {
 	 * Rehashes the stored password if the algorithm/cost has moved on since
 	 * it was set. Ported from local_auth_login_process(); no longer
 	 * re-verifies the password independently before rehashing it (the
-	 * caller only reaches here after verifyCredential() already succeeded).
+	 * caller only reaches here after verifyCredential() already succeeded,
+	 * with the password reduced to the form that it verified).
 	 */
 	private function rehashIfNeeded(string $username, string $password, string $storedPass) : void {
 		if ($storedPass != '' && compat_password_needs_rehash($storedPass, PASSWORD_DEFAULT)) {

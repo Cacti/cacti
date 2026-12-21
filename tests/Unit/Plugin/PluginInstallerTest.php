@@ -370,6 +370,7 @@ test('the legacy api_plugin_* wrappers run through the service and report to the
 
 	mkdir(CACTI_PATH_PLUGINS . '/' . $name);
 	file_put_contents(CACTI_PATH_PLUGINS . '/' . $name . '/INFO', PluginServiceHarness::info($name, '1.0'));
+	file_put_contents(CACTI_PATH_PLUGINS . '/' . $name . '/setup.php', '<?php');
 
 	try {
 		api_plugin_archive($name, 'kept');
@@ -525,6 +526,47 @@ test('directory entries are created and local symbolic links are carried over', 
 	expect($result->ok)->toBeTrue($result->message)
 		->and(is_dir($h->plugins . '/fixture/empty'))->toBeTrue()
 		->and(readlink($h->plugins . '/fixture/alias.txt'))->toBe('target.txt');
+});
+
+test('archive refuses a plugin directory that restore could not load', function (array $files) {
+	$h = $this->harness;
+	$h->installed('fixture', $files);
+
+	if (!is_dir($h->plugins . '/fixture')) {
+		mkdir($h->plugins . '/fixture');
+	}
+
+	$result = $h->installer()->archive('fixture');
+
+	expect($result->ok)->toBeFalse()
+		->and($result->message)->toContain('cannot be archived')
+		->and((int) $h->db->query('SELECT COUNT(*) FROM plugin_archive')->fetchColumn())->toBe(0);
+})->with([
+	'empty directory'      => [[]],
+	'no setup.php'         => [['INFO' => PluginServiceHarness::info('fixture', '1.0')]],
+	'no INFO'              => [['setup.php' => '<?php']],
+	'INFO names another'   => [['INFO' => PluginServiceHarness::info('other', '1.0'), 'setup.php' => '<?php']],
+]);
+
+test('a valid plugin directory is archived and the archive restores', function () {
+	$h = $this->harness;
+	$h->installed('fixture', ['INFO' => PluginServiceHarness::info('fixture', '1.0'), 'setup.php' => '<?php']);
+
+	$archived = $h->installer()->archive('fixture');
+
+	expect($archived->ok)->toBeTrue($archived->message)
+		->and($h->installer()->restore('fixture', (int) $h->db->query('SELECT MAX(id) FROM plugin_archive')->fetchColumn())->ok)->toBeTrue();
+});
+
+test('replacing a broken plugin directory still archives it first so it can be repaired', function () {
+	$h = $this->harness;
+	$h->installed('fixture', ['payload.txt' => 'left behind']);
+	$release = PluginServiceHarness::repository(['INFO' => PluginServiceHarness::info('fixture', '2.0'), 'setup.php' => '<?php']);
+
+	$result = $h->installer()->deploy('fixture', $release, 'available:v2.0', true);
+
+	expect($result->ok)->toBeTrue($result->message)
+		->and((int) $h->db->query('SELECT COUNT(*) FROM plugin_archive')->fetchColumn())->toBe(1);
 });
 
 test('archive reports a database failure', function () {
@@ -798,3 +840,63 @@ test('a plugin with more files than an archive may hold is not replaced', functi
 	expect($result->ok)->toBeFalse()
 		->and($result->message)->toContain('too large to archive');
 });
+
+test('an archive records a checksum that does not depend on the order of its files', function () {
+	$h     = $this->harness;
+	$files = ['INFO' => PluginServiceHarness::info('fixture', '1.0'), 'setup.php' => '<?php', 'lib/b.php' => '<?php // b', 'a.php' => '<?php // a'];
+	$h->installed('fixture', $files);
+
+	expect($h->installer()->archive('fixture')->ok)->toBeTrue();
+
+	$lines = [];
+
+	foreach ($files as $path => $contents) {
+		$lines[] = '/' . $path . "\0" . hash('sha256', $contents);
+	}
+
+	sort($lines, SORT_STRING);
+
+	expect($h->db->query('SELECT dir_md5sum FROM plugin_archive')->fetchColumn())->toBe(substr(hash('sha256', implode("\n", $lines)), 0, 32))
+		// The plugin list compares an archive with the live directory.
+		->and(\Cacti\Plugin\PluginInstaller::directoryChecksum($h->plugins . '/fixture'))->toBe($h->db->query('SELECT dir_md5sum FROM plugin_archive')->fetchColumn());
+
+	file_put_contents($h->plugins . '/fixture/a.php', '<?php // changed');
+
+	expect(\Cacti\Plugin\PluginInstaller::directoryChecksum($h->plugins . '/fixture'))->not->toBe($h->db->query('SELECT dir_md5sum FROM plugin_archive')->fetchColumn())
+		->and(\Cacti\Plugin\PluginInstaller::directoryChecksum($h->plugins . '/missing'))->toBe('');
+});
+
+test('an archive that recorded the earlier kind of checksum still restores', function () {
+	$h = $this->harness;
+	$h->installed('fixture', ['INFO' => PluginServiceHarness::info('fixture', '1.0'), 'setup.php' => '<?php']);
+
+	expect($h->installer()->archive('fixture')->ok)->toBeTrue();
+
+	$h->db->prepare('UPDATE plugin_archive SET dir_md5sum = ?')->execute([md5sum_path($h->plugins . '/fixture')]);
+
+	expect($h->installer()->restore('fixture', 1)->ok)->toBeTrue();
+
+	$h->db->exec("UPDATE plugin_archive SET dir_md5sum = '' WHERE id = 1");
+
+	expect($h->installer()->restore('fixture', 1)->ok)->toBeFalse();
+});
+
+test('root does not replace the files of a plugin another user owns', function (string $operation) {
+	$h = $this->harness;
+	$h->installed('fixture', ['INFO' => PluginServiceHarness::info('fixture', '1.0'), 'setup.php' => '<?php // 1.0']);
+
+	if (posix_geteuid() === 0) {
+		chown($h->plugins . '/fixture', 33);
+	}
+
+	$owner     = posix_getpwuid((int) fileowner($h->plugins . '/fixture'));
+	$installer = new \Cacti\Plugin\PluginInstaller($h->plugins, fn (string $plugin) => $h->lock($plugin), $h->logger, effectiveUser: static fn () : int => 0);
+	$release   = PluginServiceHarness::repository(['INFO' => PluginServiceHarness::info('fixture', '2.0'), 'setup.php' => '<?php // 2.0']);
+
+	$result = $operation === 'upgrade' ? $installer->upgrade('fixture') : $installer->deploy('fixture', $release, 'test', true);
+
+	expect($result->ok)->toBeFalse()
+		->and($result->message)->toContain('belong to user ' . ($owner['name'] ?? fileowner($h->plugins . '/fixture')) . '.')
+		->and(file_get_contents($h->plugins . '/fixture/setup.php'))->toBe('<?php // 1.0')
+		->and((int) $h->db->query('SELECT status FROM plugin_config')->fetchColumn())->toBe(1);
+})->with(['deploy', 'upgrade']);

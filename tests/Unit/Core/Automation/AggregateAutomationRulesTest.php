@@ -73,7 +73,7 @@ it('drops automation ownership when its device is removed', function () {
 	$batch  = substr($source, strpos($source, 'function api_device_remove_multi('));
 
 	expect($single)->toContain("'DELETE FROM automation_aggregate_graphs WHERE host_id = ?', [\$device_id]")
-		->and($batch)->toContain("'DELETE FROM automation_aggregate_graphs WHERE ' . db_in_clause('host_id', \$int_device_ids)");
+		->and($batch)->toContain('"DELETE FROM automation_aggregate_graphs WHERE host_id IN ($device_in)", $device_params');
 });
 
 it('reconciles automated aggregates after every data query reindex', function () {

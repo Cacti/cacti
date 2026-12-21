@@ -16,7 +16,7 @@ cleanup() {
 trap cleanup EXIT
 export HOST_PORT="${HOST_PORT:-18275}"
 # CI provides Node 26 through actions/setup-node; local runs use mise when it is installed.
-node22() {
+run_node() {
     if command -v mise > /dev/null; then
         mise exec node@26 -- "$@"
     else
@@ -27,8 +27,8 @@ playwright_install=(install chromium)
 if [[ -n "${CI:-}" ]]; then
     playwright_install=(install --with-deps chromium)
 fi
-node22 npm ci --ignore-scripts
-node22 npm run postinstall
+run_node npm ci --ignore-scripts
+run_node npm run postinstall
 "${compose[@]}" up -d --build --wait --wait-timeout 180
 "${compose[@]}" exec -T -e CACTI_E2E_DISPOSABLE=1 cacti php tests/Fixtures/Ui/DevelopAccessibilitySetup.php
 "${compose[@]}" cp cacti:/tmp/cacti-accessibility-fixture.json "$fixture_file"
@@ -41,10 +41,10 @@ if (!is_writable($directory) || (file_exists($file) && !is_writable($file))) {
     exit(1);
 }
 '
-node22 npm ci --prefix tests/e2e --ignore-scripts
-node22 tests/e2e/node_modules/.bin/playwright "${playwright_install[@]}"
+run_node npm ci --prefix tests/e2e --ignore-scripts
+run_node tests/e2e/node_modules/.bin/playwright "${playwright_install[@]}"
 CACTI_ACCESSIBILITY_FIXTURE="$fixture_file" CACTI_BASE_URL="http://127.0.0.1:$HOST_PORT" \
-    node22 tests/e2e/node_modules/.bin/playwright test \
+    run_node tests/e2e/node_modules/.bin/playwright test \
     --config=tests/e2e/playwright.config.ts tests/develop-accessibility.spec.ts --project=chromium --workers=1 --max-failures=1
 if [[ "${CACTI_TEST_COVERAGE:-0}" == 1 ]]; then
     : "${CACTI_PR_COVERAGE_OUTPUT:?Coverage output directory is required}"

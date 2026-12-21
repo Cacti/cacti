@@ -1032,13 +1032,16 @@ function boost_graph_cache_check(int $local_graph_id, mixed $rra_id, mixed $rrdt
 
 		// first update the RRD files
 		if (cacti_sizeof($local_data_ids)) {
-			$updates = 0;
+			$updated = false;
 
 			foreach ($local_data_ids as $local_data_id) {
-				$updates += boost_process_poller_output($local_data_id['local_data_id'], $rrdtool_pipe);
+				// a failed update returns -1, which must not cancel a stored sample
+				if (boost_process_poller_output($local_data_id['local_data_id'], $rrdtool_pipe) !== 0) {
+					$updated = true;
+				}
 			}
 
-			if ($updates) {
+			if ($updated) {
 				// restore original error handler
 				restore_error_handler();
 				error_reporting($previous_error_reporting);

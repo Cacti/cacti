@@ -16,6 +16,8 @@
         </testsuite>
 		<testsuite name="Integration">
 			<directory>Integration</directory>
+			<!-- Exercises live MariaDB and MySQL backends and runs via phpunit-db-backend.xml. -->
+			<exclude>Integration/DatabaseBackendTest.php</exclude>
 		</testsuite>
     </testsuites>
     <source>

@@ -26,14 +26,19 @@ afterEach(function () {
 });
 
 it('expands only a bare home marker and never a user name', function () {
+	$original = getenv('HOME');
 	putenv('HOME=/home/example');
 
-	expect(CactiPath::tidy('~'))->toBe('/home/example')
-		->and(CactiPath::tidy('~/x'))->toBe('/home/example/x')
-		->and(CactiPath::tidy('~foo'))->toBe('~foo')
-		->and(CactiPath::tidy('~foo/bar'))->toBe('~foo/bar')
-		->and(CactiPath::tidy('~\\x', '\\'))->toBe('/home/example/x')
-		->and(CactiPath::tidy('~\\x', '/'))->toBe('~\\x');
+	try {
+		expect(CactiPath::tidy('~'))->toBe('/home/example')
+			->and(CactiPath::tidy('~/x'))->toBe('/home/example/x')
+			->and(CactiPath::tidy('~foo'))->toBe('~foo')
+			->and(CactiPath::tidy('~foo/bar'))->toBe('~foo/bar')
+			->and(CactiPath::tidy('~\\x', '\\'))->toBe('/home/example/x')
+			->and(CactiPath::tidy('~\\x', '/'))->toBe('~\\x');
+	} finally {
+		putenv($original === false ? 'HOME' : 'HOME=' . $original);
+	}
 });
 
 it('treats drive and UNC roots as roots that cannot be climbed out of', function () {
@@ -46,9 +51,18 @@ it('treats drive and UNC roots as roots that cannot be climbed out of', function
 		->and(CactiPath::startsAtRoot('\\\\server\\share\\x', '\\'))->toBeTrue()
 		->and(CactiPath::startsAtRoot('//server/share/x', '/'))->toBeTrue();
 
-	$rootOf = Closure::bind(fn (string $path) => self::parts($path, '\\')[0], null, CactiPath::class);
-	expect($rootOf('\\\\server\\share\\x'))->toBe('//server/share/')
-		->and($rootOf('D:\\x'))->toBe('D:/');
+	// A relative remainder lets the root and filename recombine without
+	// introducing an extra separator.
+	$parts = Closure::bind(fn (string $path, string $separator) => self::parts($path, $separator), null, CactiPath::class);
+	expect($parts('\\\\server\\share\\x', '\\'))->toBe(['//server/share/', 'x'])
+		->and($parts('D:\\x', '\\'))->toBe(['D:/', 'x']);
+
+	foreach ([['//server/share//logs/x', '\\'], ['D:/logs/x', '\\'], ['///logs/x', '/']] as [$path, $separator]) {
+		[$root, $relative] = $parts($path, $separator);
+		expect(CactiPath::startsAtRoot($relative, $separator))->toBeFalse()
+			->and($relative)->toBe('logs/x')
+			->and($root . $relative)->toBe(CactiPath::tidy($path, $separator));
+	}
 });
 
 it('refuses to remove a root however it is spelled', function () {
@@ -613,4 +627,56 @@ it('does not chmod a link swapped in after an executable file was created', func
 
 	expect(fn () => $check($h, $path))->toThrow(CactiFilesystemException::class, 'was replaced')
 		->and(fileperms($other) & 0777)->toBe(0600);
+});
+
+it('keeps the remaining components after redundant separators and dots', function () {
+	expect(CactiPath::tidy('/var//./cacti/log'))->toBe('/var/cacti/log')
+		->and(CactiPath::below('/var/', 'cacti', '', '/log'))->toBe('/var/cacti/log')
+		->and(CactiPath::below('', 'rra', '', '0', ''))->toBe('rra/0')
+		->and(CactiPath::below('file://', '', '/cache', ''))->toBe('file:///cache')
+		->and(CactiPath::isWithin("/var/ca\0cti", 'log'))->toBeFalse();
+});
+
+it('distinguishes a stream scheme from an absolute stream root', function () {
+	expect(CactiPath::rootOf('file://cache'))->toBe('')
+		->and(CactiPath::rootOf('file:///cache'))->toBe('file:///')
+		->and(CactiPath::below('file:', '/cache'))->toBe('file:/cache');
+
+	// On Windows a slash added after either prefix changes the stream root.
+	foreach (['file:\\', 'file:\\\\'] as $prefix) {
+		expect(CactiPath::below($prefix, ''))->toBe(CactiPath::below($prefix));
+	}
+});
+
+it('preserves the drive and first path component of a Windows stream', function () {
+	expect(CactiPath::tidy('file://D:/data/../logs', '\\'))->toBe('file://D:/logs')
+		->and(CactiPath::tidy('D:/logs/poller', '\\'))->toBe('D:/logs/poller');
+});
+
+it('rejects a Windows stream wrapper as the base for a relative file', function () {
+	expect(CactiPath::isWithin('file:\\\\', 'traffic.rrd', '\\'))->toBeFalse()
+		->and(CactiPath::isWithin('D:\\', 'traffic.rrd', '\\'))->toBeTrue();
+});
+
+it('prefers an explicit home to Windows drive and path fallbacks', function () {
+	$original = [];
+
+	foreach (['HOME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH'] as $key) {
+		$original[$key] = getenv($key);
+	}
+
+	try {
+		putenv('HOME=/srv/operator');
+		putenv('USERPROFILE=/srv/profile');
+		putenv('HOMEDRIVE=C:');
+		putenv('HOMEPATH=/Users/fallback');
+
+		expect(CactiPath::tidy('~/logs'))->toBe('/srv/operator/logs');
+		putenv('HOME');
+		expect(CactiPath::tidy('~/logs'))->toBe('/srv/profile/logs');
+	} finally {
+		foreach ($original as $key => $value) {
+			putenv($value === false ? $key : $key . '=' . $value);
+		}
+	}
 });
