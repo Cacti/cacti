@@ -89,3 +89,54 @@ test('short names use search domains while absolute and hosts-file names stay ex
 		->and(\cacti_http_dns_candidates('switch2.', $config))->toBe(['switch2.'])
 		->and(\cacti_http_dns_candidates('switch2.lab', $config))->toBe(['switch2.lab', 'switch2.lab.hospital.test']);
 });
+
+/**
+ * A resolver that answers switch1.lab.test with $first and switch1 with an address.
+ */
+function dns_search_resolver(\Throwable $first) : \React\Dns\Resolver\ResolverInterface {
+	return new class($first) implements \React\Dns\Resolver\ResolverInterface {
+		/** @var list<string> */
+		public array $asked = [];
+
+		public function __construct(private \Throwable $first) {
+		}
+
+		public function resolve($domain) {
+			return $this->resolveAll($domain, 1);
+		}
+
+		public function resolveAll($domain, $type) {
+			$this->asked[] = $domain . '/' . $type;
+
+			if ($domain === 'switch1.lab.test') {
+				return \React\Promise\reject($this->first);
+			}
+
+			return \React\Promise\resolve($type === 1 ? ['93.184.216.34'] : []);
+		}
+	};
+}
+
+test('a short name moves to the next search domain only when the first has no such name', function (\Throwable $first, ?array $ips) {
+	$resolver = dns_search_resolver($first);
+	$transfer = (object) [
+		'dnsCandidates' => ['switch1.lab.test', 'switch1'],
+		'dnsCandidate'  => 0,
+		'dns'           => (object) ['search' => ['domains' => ['lab.test'], 'ndots' => 1, 'hosts' => null], 'resolver' => $resolver],
+	];
+
+	cacti_http_resolve_async($transfer);
+
+	expect($transfer->dnsIps)->toBe($ips);
+
+	if ($ips === []) {
+		// a failing server refuses the name instead of trying the next candidate
+		expect($resolver->asked)->toBe(['switch1.lab.test/1', 'switch1.lab.test/28']);
+	}
+})->with([
+	'no such name'   => [new \React\Dns\RecordNotFoundException('NXDOMAIN', \React\Dns\Model\Message::RCODE_NAME_ERROR), ['93.184.216.34']],
+	'no records'     => [new \React\Dns\RecordNotFoundException('NODATA', \React\Dns\Model\Message::RCODE_OK), ['93.184.216.34']],
+	'server failure' => [new \React\Dns\RecordNotFoundException('SERVFAIL', \React\Dns\Model\Message::RCODE_SERVER_FAILURE), []],
+	'refused'        => [new \React\Dns\RecordNotFoundException('REFUSED', \React\Dns\Model\Message::RCODE_REFUSED), []],
+	'other error'    => [new \RuntimeException('timeout'), []],
+]);

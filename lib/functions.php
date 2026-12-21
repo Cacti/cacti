@@ -734,7 +734,12 @@ function cacti_http_resolve_async(stdClass $transfer) : void {
 			$query                  = $transfer->dns->resolver->resolveAll($host, $type);
 			$transfer->dnsQueries[] = $query;
 			$query->then($settle, static function (Throwable $error) use ($settle) {
-				$settle([], !($error instanceof \React\Dns\RecordNotFoundException));
+				/* React reports every DNS error response as RecordNotFoundException,
+				   with the response code as its code.  Only NXDOMAIN and an answer
+				   without records mean the name has no addresses and the next search
+				   domain may be tried; SERVFAIL, REFUSED and the rest refuse the name. */
+				$settle([], !($error instanceof \React\Dns\RecordNotFoundException
+					&& in_array($error->getCode(), [\React\Dns\Model\Message::RCODE_OK, \React\Dns\Model\Message::RCODE_NAME_ERROR], true)));
 			});
 		}
 	} catch (Throwable $error) {
