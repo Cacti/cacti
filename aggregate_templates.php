@@ -35,8 +35,6 @@ $actions = [
 set_default_action();
 
 if (grv('action') == 'save') {
-	csrf_require_post();
-
 	if (isrv('id') && gfrv('id') == 0 && isrv('graph_template_id_prev') && gfrv('graph_template_id_prev') == 0) {
 		srv('action', 'edit');
 	}
