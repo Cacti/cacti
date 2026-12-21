@@ -165,6 +165,9 @@ jobs:
           cache: npm
           cache-dependency-path: tests/e2e/package-lock.json
 
+      - name: Prepare apt
+        uses: ./.github/actions/prepare-apt
+
       - name: Prepare the locked browser test dependencies
         run: |
           set -euo pipefail

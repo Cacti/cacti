@@ -60,6 +60,9 @@ jobs:
           php-version: '8.4'
           cache: 'false'
 
+      - name: Prepare apt
+        uses: ./.github/actions/prepare-apt
+
       - name: Install ripgrep
         run: |
           set -euo pipefail

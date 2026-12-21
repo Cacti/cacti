@@ -50,6 +50,9 @@ jobs:
             package-lock.json
             tests/e2e/package-lock.json
 
+      - name: Prepare apt
+        uses: ./.github/actions/prepare-apt
+
       # The release gate tests the JavaScript assets committed at the selected SHA.
       # The installer upgrade suite drives Playwright from the host, so it needs
       # the locked e2e packages and a browser too.
