@@ -16,7 +16,8 @@
  * Graph creation, the Data Input page and the poller cache read the same
  * whitelist file, so they must agree on it.  Without $input_whitelist in config.php the feature
  * is off and every Data Input is allowed.  Once it is configured, a file that
- * is missing, empty or not a JSON object allows nothing.
+ * is missing, empty or not a JSON object allows no Data Input that runs a
+ * command.  Data Inputs without a command, such as SNMP, still collect.
  */
 
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
@@ -30,6 +31,7 @@ test('graph creation, the Data Input page and the poller agree on the whitelist 
 		'data_input'    => $allowed,
 		'repeat'        => $allowed,
 		'poller'        => [$allowed, $allowed],
+		'poller_snmp'   => true,
 		'parse_errors'  => $parse_errors,
 		'poller_errors' => $poller_errors,
 	]);
