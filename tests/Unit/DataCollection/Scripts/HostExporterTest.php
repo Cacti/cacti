@@ -262,3 +262,15 @@ test('actual RRDtool consecutive DERIVE updates preserve scientific integer coun
 		rmdir($directory);
 	}
 });
+
+test('fractional samples in scientific notation become plain decimals', function () {
+	// Go exporters switch to an exponent from 1e+06; discovery rules and pollers need plain digits.
+	$cases = ['1.23456789e+06' => '1234567.89', '1e+06' => '1000000', '7e-05' => '0.00007', '1.5E3' => '1500', '+2.50e0' => '2.50', '0e+10' => '0',
+		'2.5' => '2.5', '.5' => '0.5', '5.' => '5', '+7' => '7', '18446744073709551615' => '18446744073709551615', '1e-400' => '0', '1e+300' => 'U', '1e400' => 'U'];
+
+	foreach ($cases as $sample => $expected) {
+		expect(cacti_exporter_nonnegative((string) $sample), (string) $sample)->toBe($expected);
+	}
+	$row = array_values(host_exporter_parse(host_exporter_disk_fixture('nvme0n1', 'eui.0123456789abcdef', '1000', '1.23456789e+06'), 'node_disk'))[0];
+	expect($row['read_time'])->toBe('1234567.89');
+});

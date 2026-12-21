@@ -200,3 +200,10 @@ test('GPU endpoint lookup uses the existing collector-local settings namespace',
 	expect($config)->toBe(['url' => 'https://remote-node.example/metrics']);
 	expect($key)->toBe('path_gpu_exporter_42_nvidia');
 });
+
+test('GPU fractional readings in scientific notation become plain decimals', function () {
+	foreach (['7e-05' => '0.00007', '6.5e+02' => '650', '301.25' => '301.25'] as $sample => $expected) {
+		$row = array_values(gpu_exporter_parse(gpu_exporter_sample('DCGM_FI_DEV_POWER_USAGE', (string) $sample), 'nvidia'))[0];
+		expect($row['power'], (string) $sample)->toBe($expected);
+	}
+});
