@@ -26,6 +26,7 @@ if (PHP_SAPI !== 'cli') {
 	exit;
 }
 
+require_once dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';
 require_once dirname(__DIR__, 2) . '/Unit/Core/Templates/TemplateExchangeFixture.php';
 require_once dirname(__DIR__, 3) . '/lib/template.php';
 require_once dirname(__DIR__, 3) . '/lib/utility.php';
