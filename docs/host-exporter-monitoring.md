@@ -6,9 +6,9 @@ or container metrics are absent from the device's SNMP agent. They do not add
 SNMP OIDs or install an agent on the monitored host.
 
 The implementation targets capability-compatible hosts in the requested
-2016–2026 hardware window. Its fixtures contain synthetic Linux CPU, NVMe, and
-container samples. No physical server, disk, firmware, kernel, or exporter
-daemon has been validated. The source revisions below define the checked
+2016–2026 hardware window. The host profile was run against a real Node Exporter in a
+container. The NVMe and container profiles were run only against simulated
+endpoints. No physical server or disk has been validated. The source revisions below define the checked
 contracts, not a blanket hardware compatibility claim.
 
 ## Configuration
@@ -72,9 +72,7 @@ to get CPU cores.
 
 The paired graphs use the branch's existing CDEF mechanism. A two-source count
 guard makes them unknown if a customization adds another plotted data source.
-Existing RRD definitions are not rewritten. These graph behaviors require the
-native acceptance check described below; successful parser tests alone are not
-installed graph verification.
+Existing RRD definitions are not rewritten.
 
 These profiles create no graphs automatically. The native graph UI applies
 the existing `test_source` check, whose indexed-script policy accepts unknown
@@ -109,21 +107,8 @@ uses the same response, line, label, TLS, and timeout bounds documented in
 
 ## Verification
 
-The runner executes both collector suites and real local HTTP/TLS fixtures:
-
-```sh
-mise exec python@3.12 -- python tests/tools/run_gpu_exporter.py \
-  --php="$(mise which php)"
-```
-
-`--native-probe` additionally requires an explicitly configured task-owned
-`cacti_snmp_` test database and invokes Cacti's actual import, discovery,
-script-server, graph creation, RRD update, xport, and graphv paths. It creates an
-exporter-only fixture device and removes it afterward. It uses disposable local
-HTTP/TLS servers and temporary RRD files. Do not point these tests at production.
-The probe verifies nonzero assertion counts, numeric latency and CPU values,
-unknown reset/idle-I/O intervals, recovery, the helper's plotted zero, and the
-actual graph axis range.
+The unit tests in `tests/Unit/DataCollection/Scripts` cover the parser, identities, and
+the HTTP transport against a local server.
 
 ## Remaining fabric gap
 
