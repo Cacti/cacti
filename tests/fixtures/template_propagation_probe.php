@@ -176,6 +176,38 @@ if ($mode == 'binding') {
 	$result['legacy']         = create_graph_custom_data_compatible([1 => [1 => ['data_template' => ['rrd_step' => 300]], 2 => ['data_template' => ['rrd_step' => 60]]]], $candidate);
 	$result['wrong_item']     = create_graph_custom_data_compatible([1 => ['data_template_item' => [1 => ['data_source_name' => 'other_counter']]]], $candidate);
 	$result['right_item']     = create_graph_custom_data_compatible([1 => ['data_template_item' => [1 => ['data_source_name' => 'traffic']]]], $candidate);
+} elseif ($mode == 'creation-fields') {
+	seed_graph_template();
+	// The template leaves a graph title, one graph item text, the step and a maximum editable.
+	$pdo->exec("UPDATE graph_templates_graph SET t_title='on' WHERE local_graph_id=0");
+	$pdo->exec("UPDATE data_template_data SET t_rrd_step='on' WHERE local_data_id=0");
+	$pdo->exec("UPDATE data_template_rrd SET t_rrd_maximum='on' WHERE local_data_id=0");
+	$pdo->exec("INSERT INTO graph_template_input (id,graph_template_id,name,column_name) VALUES (1,1,'Label','text_format')");
+	$pdo->exec('INSERT INTO graph_template_input_defs VALUES (1,1)');
+	$counts = static fn () : array => [
+		(int)$GLOBALS['pdo']->query('SELECT COUNT(*) FROM graph_local')->fetchColumn(),
+		(int)$GLOBALS['pdo']->query('SELECT COUNT(*) FROM data_local')->fetchColumn(),
+	];
+
+	$refused                  = [1 => ['graph_template' => ['title' => 'Renamed', 'height' => '10']]];
+	$result['refused']        = create_complete_graph_from_template(1, 1, [], $refused);
+	$result['after_refusal']  = $counts();
+	$result['refusal_logged'] = count(array_filter($GLOBALS['review_logs'], static fn (string $line) : bool => str_contains($line, 'Graph not created from Graph Template 1')));
+
+	$values  = [1 => [
+		'graph_template'      => ['title' => 'Uplink'],
+		'graph_template_item' => [1 => ['text_format' => 'In']],
+		'data_template'       => [1 => ['rrd_step' => '60']],
+		'data_template_item'  => [1 => ['rrd_maximum' => '500']],
+	]];
+	$created = create_complete_graph_from_template(1, 1, [], $values);
+	check(is_array($created), 'the graph is created from accepted values');
+	$result['after_creation'] = $counts();
+	$result['title']          = $pdo->query('SELECT title FROM graph_templates_graph WHERE local_graph_id>0')->fetchColumn();
+	$result['height']         = (int)$pdo->query('SELECT height FROM graph_templates_graph WHERE local_graph_id>0')->fetchColumn();
+	$result['text']           = $pdo->query('SELECT text_format FROM graph_templates_item WHERE local_graph_id>0')->fetchColumn();
+	$result['step']           = (int)$pdo->query('SELECT rrd_step FROM data_template_data WHERE local_data_id>0')->fetchColumn();
+	$result['maximum']        = $pdo->query('SELECT rrd_maximum FROM data_template_rrd WHERE local_data_id>0')->fetchColumn();
 } elseif ($mode == 'scale') {
 	$pdo->exec("INSERT INTO data_template (id,hash,name) VALUES (1,'custom','Custom')");
 	$pdo->exec("INSERT INTO data_template_data (id,data_template_id,data_input_id,name) VALUES (1,1,1,'Custom')");
