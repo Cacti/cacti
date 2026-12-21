@@ -266,7 +266,8 @@ test('actual RRDtool consecutive DERIVE updates preserve scientific integer coun
 test('fractional samples in scientific notation become plain decimals', function () {
 	// Go exporters switch to an exponent from 1e+06; discovery rules and pollers need plain digits.
 	$cases = ['1.23456789e+06' => '1234567.89', '1e+06' => '1000000', '7e-05' => '0.00007', '1.5E3' => '1500', '+2.50e0' => '2.50', '0e+10' => '0',
-		'2.5' => '2.5', '.5' => '0.5', '5.' => '5', '+7' => '7', '18446744073709551615' => '18446744073709551615', '1e-400' => '0', '1e+300' => 'U', '1e400' => 'U'];
+		'2.5' => '2.5', '.5' => '0.5', '5.' => '5', '+7' => '7', '18446744073709551615' => '18446744073709551615', '1e-400' => '0', '1e+300' => 'U', '1e400' => 'U',
+		'1' . str_repeat('0', 60) . 'e-41' => '1' . str_repeat('0', 19) . '.' . str_repeat('0', 41), '.19E+41' => '19' . str_repeat('0', 39), '0.' . str_repeat('0', 50) . '1e45' => '0.000001', str_repeat('9', 340) => 'U', '1e99999999999999999999' => 'U'];
 
 	foreach ($cases as $sample => $expected) {
 		expect(cacti_exporter_nonnegative((string) $sample), (string) $sample)->toBe($expected);

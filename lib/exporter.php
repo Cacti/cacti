@@ -251,14 +251,23 @@ function cacti_exporter_decimal(string $value): string {
 	if (trim($whole . $fraction, '0') === '') {
 		return '0';
 	}
-	$exponent = (int) ($parts[4] ?? '0');
+	$written = ltrim($parts[4] ?? '0', '+');
 
-	// No collected quantity needs more range than this; keep the result short.
-	if ($exponent > 40) {
+	if (strlen(ltrim($written, '-0')) > 5) {
+		return str_starts_with($written, '-') ? '0' : 'U';
+	}
+	$exponent = (int) $written;
+
+	// Position of the first significant digit. No collected quantity needs a wider
+	// range, and the limit keeps the result short.
+	$digits    = $whole . $fraction;
+	$magnitude = strlen($whole) + $exponent - (strlen($digits) - strlen(ltrim($digits, '0'))) - 1;
+
+	if ($magnitude > 40) {
 		return 'U';
 	}
 
-	if ($exponent < -40) {
+	if ($magnitude < -40) {
 		return '0';
 	}
 
@@ -276,7 +285,7 @@ function cacti_exporter_decimal(string $value): string {
 	return ($parts[1] === '-' ? '-' : '') . ($whole === '' ? '0' : $whole) . ($fraction === '' ? '' : '.' . $fraction);
 }
 
-/** Do not cast large integer counters before returning them to RRDtool. */
+/** Return a plain decimal, or U for negative, malformed and out-of-range samples. */
 function cacti_exporter_nonnegative(string $value): string {
 	$decimal = cacti_exporter_decimal($value);
 
