@@ -258,6 +258,18 @@ test('cli/config_as_code.php prints its usage for --help', function () {
 		->and(implode("\n", $out))->toContain('--format=json');
 });
 
+test('cli/config_as_code.php answers every spelling of version and help', function (string $flag, string $expected) {
+	$cli = dirname(__DIR__, 3) . '/cli/config_as_code.php';
+
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($cli) . ' ' . $flag, $out, $rc);
+
+	expect($rc)->toBe(0)
+		->and($out[0])->toStartWith($expected);
+})->with([
+	['--version', 'Cacti Config as Code Utility, Version '], ['-v', 'Cacti Config as Code Utility, Version '], ['-V', 'Cacti Config as Code Utility, Version '],
+	['--help', 'usage: config_as_code.php'], ['-h', 'usage: config_as_code.php'], ['-H', 'usage: config_as_code.php'],
+]);
+
 test('cli/config_as_code.php refuses any format but json', function (string $format) {
 	$cli = dirname(__DIR__, 3) . '/cli/config_as_code.php';
 	$out = [];
