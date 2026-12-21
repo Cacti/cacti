@@ -4475,7 +4475,7 @@ function cacti_run_lock(string $name, ?string $directory = null, ?PDO $connectio
 		return null;
 	} catch (Throwable $e) {
 		$file = null;
-		cacti_run_lock_alert('unusable', $name, sprintf('WARNING: The run lock for %s cannot use the lock directory %s: %s. If the directory is at fault, fix it, for example with chown to the user running the poller, or remove it so that user recreates it.', $name, $directory, $e->getMessage()));
+		cacti_run_lock_alert('unusable', $name, sprintf('ERROR: The run lock for %s cannot use the lock directory %s: %s. Only the database lock guards this run, and it is lost if the database connection drops. If the directory is at fault, fix it, for example with chown to the user running the poller, or remove it so that user recreates it.', $name, $directory, $e->getMessage()), true);
 	}
 
 	try {
@@ -4494,6 +4494,40 @@ function cacti_run_lock(string $name, ?string $directory = null, ?PDO $connectio
 	}
 
 	return new \Cacti\Lock\HeldLocks(...array_filter([$file, $named]));
+}
+
+/**
+ * Whether a run may go on with the run locks it took. When the lock
+ * directory was unusable the database named lock is the only guard, and it
+ * ends with the database connection that took it: after the connection
+ * drops, another run can start. Check before each collection cycle.
+ *
+ * @param \Cacti\Lock\HeldLocks $locks The locks cacti_run_lock() returned.
+ * @param string                $name  The script's lock name, for example 'poller.1'.
+ *
+ * @return bool False when the run lost its only lock and must stop.
+ */
+function cacti_run_lock_kept(\Cacti\Lock\HeldLocks $locks, string $name) : bool {
+	try {
+		$held = $locks->isHeld();
+	} catch (Throwable $e) {
+		$held = false;
+	}
+
+	if ($held) {
+		return true;
+	}
+
+	// The file lock is kept by this process until it ends, so with it the run is still guarded.
+	if (count($locks) > 1) {
+		cacti_log(sprintf('WARNING: The database lock for %s was lost, probably with its database connection; the file lock still guards the run.', $name), false, 'POLLER');
+
+		return true;
+	}
+
+	cacti_log(sprintf('ERROR: The run lock for %s was lost, probably with its database connection, and the lock directory is unusable; stopping so that another run cannot overlap this one.', $name), true, 'POLLER');
+
+	return false;
 }
 
 /**

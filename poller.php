@@ -576,6 +576,11 @@ db_execute('REPLACE INTO poller_data_template_field_mappings
 	GROUP BY dtr.data_template_id, dif.data_name');
 
 while ($poller_runs_completed < $poller_runs) {
+	// a run that lost its only lock stops before another start joins it
+	if (!cacti_run_lock_kept($poller_run_lock, 'poller.' . $poller_id)) {
+		exit(1);
+	}
+
 	// record the start time for this loop
 	$loop_start = microtime(true);
 

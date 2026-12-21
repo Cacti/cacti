@@ -138,6 +138,16 @@ describe('with a usable lock directory', function () {
 		expect(cacti_run_lock_connection())->toBeNull();
 	});
 
+	test('a run that loses the named lock goes on while it holds the file lock', function () {
+		$held = run_lock($this, $this->dir, new NamedLockServer());
+
+		NamedLockServer::$owners = [];
+
+		expect($held->isHeld())->toBeFalse()
+			->and(cacti_run_lock_kept($held, $this->name))->toBeTrue()
+			->and(run_lock($this, $this->dir, new NamedLockServer()))->toBeFalse();
+	});
+
 	test('a named lock held by an install on another database does not refuse the run', function () {
 		$other = new NamedLockServer();
 		$other->getLock('cacti_other.cacti.run.' . $this->name, 0);
@@ -187,6 +197,22 @@ describe('with an unusable lock directory', function () {
 		'link'     => static fn (object $test) : bool => symlink($test->base . '/target', $test->path),
 		'writable' => static fn (object $test) : bool => chmod($test->dir, 0777),
 	]);
+
+	test('a run guarded by the named lock alone stops once the database drops that lock', function () {
+		file_put_contents($this->base . '/blocked', 'a file');
+		$held = run_lock($this, $this->base . '/blocked/locks', new NamedLockServer());
+
+		expect(cacti_run_lock_kept($held, $this->name))->toBeTrue();
+
+		// The server ends the connection, and with it the named lock.
+		NamedLockServer::$owners = [];
+
+		ob_start();
+		$kept = cacti_run_lock_kept($held, $this->name);
+		ob_end_clean();
+
+		expect($kept)->toBeFalse();
+	});
 
 	test('a run with neither a usable lock directory nor a database is refused', function () {
 		file_put_contents($this->base . '/blocked', 'a file');

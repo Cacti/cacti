@@ -248,7 +248,7 @@ describe('SQL dialects', function () {
 		'sqlite claim'        => [fn () => SqlDialect::Sqlite->claim('locks'), "INSERT INTO locks (key_id, key_token, key_expiration) VALUES (?, ?, CAST(strftime('%s', 'now') AS INTEGER) + ?)"
 			. ' ON CONFLICT (key_id) DO UPDATE SET key_token = excluded.key_token, key_expiration = excluded.key_expiration'
 			. " WHERE locks.key_token = excluded.key_token OR locks.key_expiration <= CAST(strftime('%s', 'now') AS INTEGER)"],
-		'mysql table'         => [fn () => SqlDialect::MySql->createTable('locks'), 'CREATE TABLE IF NOT EXISTS locks (key_id varchar(64) NOT NULL, key_token varchar(44) NOT NULL,'
+		'mysql table'         => [fn () => SqlDialect::MySql->createTable('locks'), 'CREATE TABLE IF NOT EXISTS locks (key_id varchar(64) NOT NULL, key_token varchar(44) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,'
 			. " key_expiration int(10) unsigned NOT NULL, PRIMARY KEY (key_id)) ENGINE=InnoDB COMMENT='Cacti locks'"],
 		'sqlite table'        => [fn () => SqlDialect::Sqlite->createTable('locks'), 'CREATE TABLE IF NOT EXISTS locks (key_id VARCHAR(64) NOT NULL PRIMARY KEY, key_token VARCHAR(44) NOT NULL, key_expiration INTEGER NOT NULL)'],
 	]);

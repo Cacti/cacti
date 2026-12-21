@@ -294,6 +294,11 @@ if ($run) {
 	}
 
 	while (true) {
+		// a run that lost its only lock stops; what it has not sent is sent by the next run
+		if (!cacti_run_lock_kept($recovery_lock, 'recovery')) {
+			exit(1);
+		}
+
 		cacti_log('RECOVERY: Getting max_time for ' . $record_limit . ' records.', false, 'POLLER');
 
 		$max_time = db_fetch_cell_prepared(sprintf('SELECT MAX(time)

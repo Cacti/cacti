@@ -403,6 +403,21 @@ describe('checking a path before it is used', function () {
 			->and(getcwd())->toBe($cwd);
 	});
 
+	test('a working directory that has gone is not swapped for a guessed one', function () {
+		mkdir($this->dir, 0700);
+		mkdir($this->base . '/gone', 0700);
+		$checked = lstat($this->dir);
+		chdir($this->base . '/gone');
+		rmdir($this->base . '/gone');
+
+		if (getcwd() !== false) {
+			$this->markTestSkipped('This system still reports a working directory that was removed.');
+		}
+
+		expect(FileBackend::inside($this->dir, $checked, static fn () : string => 'ran'))->toBe('ran')
+			->and(getcwd())->toBe(realpath($this->dir));
+	});
+
 	test('a handle matches a path only while the path names that regular file', function () {
 		mkdir($this->dir, 0700);
 		$path  = $this->dir . '/file';
@@ -448,5 +463,30 @@ describe('checking a path before it is used', function () {
 		expect(fn () => FileBackend::openRegular($pipe, 'shown'))->toThrow(LockTampered::class, 'The lock file "shown" changed while it was being opened.')
 			->and(count(get_resources('stream')))->toBe($streams)
 			->and(fn () => FileBackend::openRegular($this->dir . '/missing', 'shown'))->toThrow(LockBackendFailure::class, 'Cannot open the lock file "shown": ');
+	});
+
+	test('a lock file is opened for writing when it can be, and read-only otherwise', function () {
+		mkdir($this->dir, 0700);
+		$file = $this->dir . '/file';
+		file_put_contents($file, 'kept');
+
+		// NFS emulates flock() with fcntl() locks, and an exclusive one needs a writable descriptor.
+		$handle = FileBackend::openRegular($file, 'shown');
+
+		expect(stream_get_meta_data($handle)['mode'])->toContain('+')
+			->and(flock($handle, LOCK_EX | LOCK_NB))->toBeTrue()
+			->and(file_get_contents($file))->toBe('kept');
+		fclose($handle);
+
+		if (posix_geteuid() === 0) {
+			return;
+		}
+
+		chmod($file, 0400);
+		$handle = FileBackend::openRegular($file, 'shown');
+
+		expect(stream_get_meta_data($handle)['mode'])->not->toContain('+')
+			->and(flock($handle, LOCK_EX | LOCK_NB))->toBeTrue();
+		fclose($handle);
 	});
 })->skipOnWindows();

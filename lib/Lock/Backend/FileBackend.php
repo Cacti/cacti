@@ -31,7 +31,9 @@ use Cacti\Lock\Wait;
  *
  * The kernel lets go of a flock() when its process ends, however it ends, so
  * a crashed holder never leaves a stale lock; locks have no lease. Files are
- * opened read-only (enough for flock()) and close-on-exec, so programs the
+ * opened for reading and writing where the user may write them (NFS emulates
+ * flock() with fcntl() locks, and an exclusive one needs a writable file),
+ * read-only otherwise, never truncated, and close-on-exec, so programs the
  * holder starts do not keep the lock.
  *
  * Before using the directory the backend checks it, in this order:
@@ -175,7 +177,9 @@ final class FileBackend implements LockBackend {
 	/**
 	 * Runs $work with the current directory set to $directory, provided it is
 	 * the directory described by $checked (same device and inode), and comes
-	 * back to the previous directory afterwards.
+	 * back to the previous directory afterwards. When the previous directory
+	 * cannot be named (it was removed, say) the process stays where it is
+	 * rather than moving to a guessed directory.
 	 *
 	 * @template T
 	 *
@@ -186,7 +190,7 @@ final class FileBackend implements LockBackend {
 	 */
 	public static function inside(string $directory, array $checked, \Closure $work) : mixed {
 		$error    = '';
-		$previous = getcwd() ?: '/';
+		$previous = getcwd();
 
 		self::quietly(static fn () : bool => chdir($directory), $error) || throw new LockBackendFailure(sprintf('Cannot enter the lock directory "%s": %s', $directory, $error));
 
@@ -199,7 +203,7 @@ final class FileBackend implements LockBackend {
 
 			return $work();
 		} finally {
-			chdir($previous);
+			$previous === false || chdir($previous);
 		}
 	}
 
@@ -264,8 +268,13 @@ final class FileBackend implements LockBackend {
 	public static function openRegular(string $file, string $path) : mixed {
 		$error = '';
 
-		// Non-blocking, so a pipe swapped in cannot stall the open.
-		$handle = self::quietly(static fn () : mixed => fopen($file, self::posix() ? 'rne' : 'r'), $error) ?: throw new LockBackendFailure(sprintf('Cannot open the lock file "%s": %s', $path, $error));
+		$flags = self::posix() ? 'ne' : '';
+
+		// Non-blocking, so a pipe swapped in cannot stall the open. Writable
+		// where allowed, without creating or truncating; read-only otherwise.
+		$handle = self::quietly(static fn () : mixed => fopen($file, 'r+' . $flags), $error)
+			?: self::quietly(static fn () : mixed => fopen($file, 'r' . $flags), $error)
+			?: throw new LockBackendFailure(sprintf('Cannot open the lock file "%s": %s', $path, $error));
 
 		// $handle is closed as the exception unwinds this frame.
 		if (!self::sameFile($handle, $file)) {

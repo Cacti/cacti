@@ -200,7 +200,7 @@ test('a poller run after the lock directory became group-writable still collects
 	// Then it collects, says how to fix the directory and alerts the administrator
 	expect($status)->toBe(0)
 		->and((int) poller_overlap_lastrun($this->db))->toBeGreaterThanOrEqual($before)
-		->and(file_get_contents($this->root . '/log/cacti.log'))->toContain('WARNING: The run lock for poller.1 cannot use the lock directory ' . $this->cache . '/locks')
+		->and(file_get_contents($this->root . '/log/cacti.log'))->toContain('ERROR: The run lock for poller.1 cannot use the lock directory ' . $this->cache . '/locks')
 		->and(file_get_contents($this->root . '/log/cacti.log'))->toContain('chmod g-w')
 		->and($this->db->query("SELECT COUNT(*) FROM settings WHERE name = 'run_lock_alert_unusable_poller.1'")->fetchColumn())->toEqual(1);
 });

@@ -81,9 +81,14 @@ enum SqlDialect : string {
 		};
 	}
 
+	/**
+	 * The lock table. On MySQL/MariaDB tokens compare case-sensitively
+	 * (utf8mb4_bin), since two tokens may differ only in case. An existing
+	 * table keeps its collation; nothing is migrated.
+	 */
 	public function createTable(string $table) : string {
 		return match ($this) {
-			self::MySql => "CREATE TABLE IF NOT EXISTS $table (key_id varchar(64) NOT NULL, key_token varchar(44) NOT NULL,"
+			self::MySql => "CREATE TABLE IF NOT EXISTS $table (key_id varchar(64) NOT NULL, key_token varchar(44) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,"
 				. " key_expiration int(10) unsigned NOT NULL, PRIMARY KEY (key_id)) ENGINE=InnoDB COMMENT='Cacti locks'",
 			self::Sqlite => "CREATE TABLE IF NOT EXISTS $table (key_id VARCHAR(64) NOT NULL PRIMARY KEY, key_token VARCHAR(44) NOT NULL, key_expiration INTEGER NOT NULL)",
 		};
