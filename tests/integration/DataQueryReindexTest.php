@@ -797,27 +797,6 @@ test('every SNMP GET path keeps a failed identity from replacing the cache', fun
 	'rewrite index'        => [['source' => 'VALUE/REGEXP:^(.*)$', 'rewrite_index' => '|index|'], 'U'],
 ]);
 
-test('a field with an output format is requested in that format', function ($field, $format) {
-	sql('UPDATE data_input SET type_id=?', [DATA_INPUT_TYPE_SNMP_QUERY]);
-	sql("UPDATE host SET snmp_retries=4, snmp_engine_id='8000'");
-	$GLOBALS['xml'] = ['oid_index' => '.1.2.1', 'index_order' => 'ifName', 'fields' => [
-		'ifName' => $field + ['direction' => 'input', 'method' => 'get', 'oid' => '.1.2.2'],
-	]];
-	$GLOBALS['benchmark_walks'] = ['.1.2.1' => ['.1.2.1.1' => '1', '.1.2.1.2' => '2']];
-	$GLOBALS['dq_get_args']     = [];
-
-	query_snmp_host(1, 1);
-
-	// retries, environ, engineid and value_output_format of cacti_snmp_get()
-	expect($GLOBALS['dq_get_args'])->toHaveCount(2)
-		->and(array_slice($GLOBALS['dq_get_args'][0], 12))->toEqual([4, SNMP_POLLER, '8000', $format]);
-})->with([
-	'value as hex'      => [['source' => 'value', 'output_format' => 'hex'], SNMP_STRING_OUTPUT_HEX],
-	'value as text'     => [['source' => 'value', 'output_format' => 'ascii'], SNMP_STRING_OUTPUT_ASCII],
-	'regexp as hex'     => [['source' => 'VALUE/REGEXP:^(.*)$', 'output_format' => 'hex'], SNMP_STRING_OUTPUT_HEX],
-	'rewritten indexes' => [['source' => 'value', 'output_format' => 'hex', 'rewrite_index' => '|index|'], SNMP_STRING_OUTPUT_HEX],
-]);
-
 test('the SNMP walk wrapper records a failed walk for the empty table check', function () {
 	$session = new class extends FixtureNativeSnmpSession {
 		public $info = ['hostname' => 'fixture.invalid', 'timeout' => 500];

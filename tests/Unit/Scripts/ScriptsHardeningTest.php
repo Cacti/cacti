@@ -66,17 +66,16 @@ test('aruba scripts use snmp_retries not ping_retries', function () {
 	expect($file)->not->toContain('ping_retries');
 });
 
-test('scripts that read with a device row select its SNMP retries', function () {
-	$scripts = array_filter((array) glob(__DIR__ . '/../../../scripts/*.php'), fn ($script) => str_contains((string) file_get_contents((string) $script), 'cacti_snmp_get_from_host('));
+test('fortigate scripts use snmp_retries not ping_retries', function () {
+	$file = file_get_contents(__DIR__ . '/../../../scripts/ss_fortigate_ips.php');
+	expect($file)->toContain('snmp_retries');
+	expect($file)->not->toContain('ping_retries');
+});
 
-	expect($scripts)->not->toBeEmpty();
-
-	foreach ($scripts as $script) {
-		$file = (string) file_get_contents((string) $script);
-
-		expect($file)->toMatch('/SELECT \*\s+FROM host\b|SELECT [^;]*\bsnmp_retries\b[^;]*\sFROM host\b/', basename((string) $script))
-			->and($file)->not->toContain('ping_retries');
-	}
+test('nimble scripts use snmp_retries not ping_retries', function () {
+	$file = file_get_contents(__DIR__ . '/../../../scripts/ss_nimble_alletra_total.php');
+	expect($file)->toContain('snmp_retries');
+	expect($file)->not->toContain('ping_retries');
 });
 
 test('disk io scripts use snmp_retries not ping_retries', function () {

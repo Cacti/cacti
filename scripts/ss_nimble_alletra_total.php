@@ -62,7 +62,21 @@ function ss_nimble_alletra_total(int $host_id = 0) : mixed {
 	$result = '';
 
 	foreach ($oids as $name => $oid) {
-		$x = cacti_snmp_get_from_host($host, $oid);
+		$x = cacti_snmp_get($host['hostname'],
+			$host['snmp_community'],
+			$oid,
+			$host['snmp_version'],
+			$host['snmp_username'],
+			$host['snmp_password'],
+			$host['snmp_auth_protocol'],
+			$host['snmp_priv_passphrase'],
+			$host['snmp_priv_protocol'],
+			$host['snmp_context'],
+			$host['snmp_port'],
+			$host['snmp_timeout'],
+			$host['snmp_retries'],
+			SNMP_POLLER,
+			$host['snmp_engine_id']);
 
 		if (is_numeric($x)) {
 			$result .= $name . ':' . $x . ' ';
