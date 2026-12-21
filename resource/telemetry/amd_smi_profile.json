@@ -1,0 +1,210 @@
+{
+  "schema": "rocm-7.1.0",
+  "source_commit": "5df6c765439141347853c4d576dd1bfd5353d88c",
+  "source": "https://github.com/ROCm/amdsmi/blob/5df6c765439141347853c4d576dd1bfd5353d88c/amdsmi_cli/amdsmi_commands.py",
+  "fields": {
+    "utilization": {
+      "path": [
+        "usage",
+        "gfx_activity"
+      ],
+      "source_unit": "%",
+      "unit": "%",
+      "rrd_type": 1,
+      "min": 0,
+      "max": 100,
+      "integer": false
+    },
+    "memoryActivity": {
+      "path": [
+        "usage",
+        "umc_activity"
+      ],
+      "source_unit": "%",
+      "unit": "%",
+      "rrd_type": 1,
+      "min": 0,
+      "max": 100,
+      "integer": false
+    },
+    "temperatureEdge": {
+      "path": [
+        "temperature",
+        "edge"
+      ],
+      "source_unit": "C",
+      "unit": "C",
+      "rrd_type": 1,
+      "min": -273.15,
+      "max": null,
+      "integer": false
+    },
+    "temperatureHotspot": {
+      "path": [
+        "temperature",
+        "hotspot"
+      ],
+      "source_unit": "C",
+      "unit": "C",
+      "rrd_type": 1,
+      "min": -273.15,
+      "max": null,
+      "integer": false
+    },
+    "temperatureMemory": {
+      "path": [
+        "temperature",
+        "mem"
+      ],
+      "source_unit": "C",
+      "unit": "C",
+      "rrd_type": 1,
+      "min": -273.15,
+      "max": null,
+      "integer": false
+    },
+    "powerWatts": {
+      "path": [
+        "power",
+        "socket_power"
+      ],
+      "source_unit": "W",
+      "unit": "W",
+      "rrd_type": 1,
+      "min": 0,
+      "max": null,
+      "integer": false
+    },
+    "vramTotalMiB": {
+      "path": [
+        "mem_usage",
+        "total_vram"
+      ],
+      "source_unit": "MB",
+      "unit": "MiB",
+      "rrd_type": 1,
+      "min": 0,
+      "max": null,
+      "integer": true
+    },
+    "vramUsedMiB": {
+      "path": [
+        "mem_usage",
+        "used_vram"
+      ],
+      "source_unit": "MB",
+      "unit": "MiB",
+      "rrd_type": 1,
+      "min": 0,
+      "max": null,
+      "integer": true
+    },
+    "vramFreeMiB": {
+      "path": [
+        "mem_usage",
+        "free_vram"
+      ],
+      "source_unit": "MB",
+      "unit": "MiB",
+      "rrd_type": 1,
+      "min": 0,
+      "max": null,
+      "integer": true
+    },
+    "fanRpm": {
+      "path": [
+        "fan",
+        "rpm"
+      ],
+      "source_unit": null,
+      "unit": "RPM",
+      "rrd_type": 1,
+      "min": 0,
+      "max": null,
+      "integer": true
+    },
+    "pcieWidth": {
+      "path": [
+        "pcie",
+        "width"
+      ],
+      "source_unit": null,
+      "unit": "lanes",
+      "rrd_type": 1,
+      "min": 0,
+      "max": null,
+      "integer": true
+    },
+    "pcieSpeed": {
+      "path": [
+        "pcie",
+        "speed"
+      ],
+      "source_unit": "GT/s",
+      "unit": "GT/s",
+      "rrd_type": 1,
+      "min": 0,
+      "max": null,
+      "integer": false
+    },
+    "pcieReplay": {
+      "path": [
+        "pcie",
+        "replay_count"
+      ],
+      "source_unit": null,
+      "unit": "replays/second",
+      "rrd_type": 3,
+      "min": 0,
+      "max": null,
+      "integer": true
+    },
+    "eccCorrected": {
+      "path": [
+        "ecc",
+        "total_correctable_count"
+      ],
+      "source_unit": null,
+      "unit": "errors/second",
+      "rrd_type": 3,
+      "min": 0,
+      "max": null,
+      "integer": true
+    },
+    "eccUncorrected": {
+      "path": [
+        "ecc",
+        "total_uncorrectable_count"
+      ],
+      "source_unit": null,
+      "unit": "errors/second",
+      "rrd_type": 3,
+      "min": 0,
+      "max": null,
+      "integer": true
+    },
+    "throttled": {
+      "path": [
+        "power",
+        "throttle_status"
+      ],
+      "source_unit": null,
+      "unit": "throttled flag",
+      "rrd_type": 1,
+      "min": 0,
+      "max": 1,
+      "integer": true,
+      "enum": {
+        "THROTTLED": "1",
+        "UNTHROTTLED": "0"
+      }
+    }
+  },
+  "metadata_fields": [
+    "index",
+    "identity",
+    "uuid",
+    "name",
+    "bdf"
+  ]
+}
