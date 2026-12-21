@@ -1,0 +1,1 @@
+Move the develop test suite to one PascalCase layout on Pest 4.7 and PHPUnit 12, run the unit suite in parallel, run every test from a CI job, and use Pest matchers, datasets and skips throughout
