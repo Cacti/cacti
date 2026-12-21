@@ -1,1 +1,1 @@
-Apply the output format, engine ID and SNMP retries of Data Query fields that are read with the get method, and log an OID rewrite pattern that does not compile
+Apply the output format, engine ID and SNMP retries of Data Query fields that are read with the get method, use the Device's SNMP retries for Data Query walks as well, and log an OID rewrite pattern that does not compile

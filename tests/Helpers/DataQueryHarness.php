@@ -470,6 +470,13 @@ const SNMP_STRING_OUTPUT_GUESS = 1;
 const SNMP_STRING_OUTPUT_ASCII = 2;
 const SNMP_STRING_OUTPUT_HEX   = 3;
 
+// Records the arguments of a walk-method field, which walks without a session.
+function cacti_snmp_walk(...$args) {
+	$GLOBALS['dq_walk_args'][] = $args;
+
+	return [];
+}
+
 // Like the real cacti_snmp_get(), a failed request returns 'U'.
 function cacti_snmp_get(...$args) {
 	$GLOBALS['dq_gets'][]     = $args[2];

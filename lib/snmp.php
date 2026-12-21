@@ -854,7 +854,7 @@ function cacti_get_snmpv3_auth(mixed $auth_proto, mixed $auth_user, mixed $auth_
  * defaults cacti_snmp_session() already applies, so a partial row behaves as
  * the explicit-argument calls did.
  *
- * @param array $host           A device row with the snmp_* and ping_retries columns.
+ * @param array $host           A device row with the snmp_* columns, including snmp_retries.
  * @param mixed $bulk_walk_size Optional bulk walk size override.
  *
  * @return mixed The SNMP session object, or false on failure.
@@ -873,7 +873,8 @@ function cacti_snmp_session_from_host(array $host, mixed $bulk_walk_size = 10) :
 		$host['snmp_engine_id'] ?? '',
 		$host['snmp_port'] ?? 161,
 		$host['snmp_timeout'] ?? 500,
-		$host['ping_retries'] ?? 0,
+		// A row read before snmp_retries was selected keeps the ping retries it used.
+		$host['snmp_retries'] ?? $host['ping_retries'] ?? 0,
 		$host['max_oids'] ?? 10,
 		$bulk_walk_size
 	);
