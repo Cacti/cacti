@@ -89,17 +89,315 @@ msgstr ""
 msgid "This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details."
 msgstr ""
 
-#: aggregate_graphs.php aggregate_templates.php automation_graph_rules.php
-#: automation_networks.php automation_snmp.php automation_templates.php
-#: automation_tree_rules.php cdef.php color.php color_templates.php
-#: data_input.php data_queries.php data_source_profiles.php data_sources.php
-#: data_templates.php gprint_presets.php graph_templates.php graphs.php
-#: host.php host_templates.php include/global_arrays.php
+#: admin_notifications.php aggregate_graphs.php aggregate_templates.php
+#: automation_graph_rules.php automation_networks.php automation_snmp.php
+#: automation_templates.php automation_tree_rules.php cdef.php color.php
+#: color_templates.php data_input.php data_queries.php data_source_profiles.php
+#: data_sources.php data_templates.php gprint_presets.php graph_templates.php
+#: graphs.php host.php host_templates.php include/global_arrays.php
 #: include/global_settings.php layouts.php lib/api_automation.php lib/html.php
 #: lib/html_filter.php lib/html_form.php lib/html_reports.php links.php
 #: login_providers.php managers.php package_keys.php package_repos.php
 #: pollers.php sites.php tree.php user_admin.php user_group_admin.php vdef.php
 msgid "Delete"
+msgstr ""
+
+#: admin_notifications.php automation_graph_rules.php automation_networks.php
+#: automation_tree_rules.php data_sources.php host.php
+#: include/global_arrays.php links.php login_providers.php managers.php
+#: package_repos.php plugins.php pollers.php sites.php user_admin.php
+#: user_group_admin.php
+msgid "Enable"
+msgstr ""
+
+#: admin_notifications.php automation_graph_rules.php automation_networks.php
+#: automation_tree_rules.php data_sources.php host.php
+#: include/global_arrays.php links.php login_providers.php managers.php
+#: package_repos.php plugins.php pollers.php sites.php user_admin.php
+#: user_group_admin.php
+msgid "Disable"
+msgstr ""
+
+#: admin_notifications.php
+msgid "Change Debounce Interval"
+msgstr ""
+
+#: admin_notifications.php data_sources.php include/global_arrays.php
+#: include/global_settings.php lib/html_filter.php support.php
+#, php-format
+msgid "%d Seconds"
+msgstr ""
+
+#: admin_notifications.php
+msgid "The Admin Notifications were Reset.  The next occurrence of each will be sent."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Admin Notification not found."
+msgstr ""
+
+#: admin_notifications.php
+#, php-format
+msgid "Another Admin Notification already uses the Notification Pattern %s."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Core Admin Notifications can not be deleted.  They were skipped."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Core Admin Notifications can not be deleted."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Debounce Interval"
+msgstr ""
+
+#: admin_notifications.php
+msgid "Click 'Continue' to Delete the following Admin Notification.  It is registered again the next time it is raised."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Click 'Continue' to Delete the following Admin Notifications.  They are registered again the next time they are raised."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Delete Admin Notification"
+msgstr ""
+
+#: admin_notifications.php
+msgid "Delete Admin Notifications"
+msgstr ""
+
+#: admin_notifications.php
+msgid "Click 'Continue' to Enable the following Admin Notification."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Click 'Continue' to Enable the following Admin Notifications."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Enable Admin Notification"
+msgstr ""
+
+#: admin_notifications.php
+msgid "Enable Admin Notifications"
+msgstr ""
+
+#: admin_notifications.php
+msgid "Click 'Continue' to Disable the following Admin Notification.  It will no longer be sent."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Click 'Continue' to Disable the following Admin Notifications.  They will no longer be sent."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Disable Admin Notification"
+msgstr ""
+
+#: admin_notifications.php
+msgid "Disable Admin Notifications"
+msgstr ""
+
+#: admin_notifications.php
+msgid "Click 'Continue' to change the Debounce Interval of the following Admin Notification."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Click 'Continue' to change the Debounce Interval of the following Admin Notifications."
+msgstr ""
+
+#: admin_notifications.php
+msgid "The notification ids this Admin Notification applies to.  A pattern ending in '*' matches every id that begins with the text before the '*', for example 'thold_breach:*'.  Each matching id is debounced separately."
+msgstr ""
+
+#: admin_notifications.php automation_networks.php automation_snmp.php
+#: data_input.php data_queries.php data_source_profiles.php graph_templates.php
+#: include/global_form.php layouts.php lib/html_reports.php lib/installer.php
+#: lib/vdef.php login_providers.php managers.php package_import.php
+#: package_repos.php pollers.php sites.php support.php user_admin.php
+#: utilities.php
+msgid "Name"
+msgstr ""
+
+#: admin_notifications.php
+msgid "The name of this Admin Notification."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Notification Pattern"
+msgstr ""
+
+#: admin_notifications.php graphs.php lib/html.php
+msgid "Source"
+msgstr ""
+
+#: admin_notifications.php
+msgid "Whether Cacti, core, or the named Plugin raises this Admin Notification."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Core"
+msgstr ""
+
+#: admin_notifications.php aggregate_templates.php auth_profile.php
+#: automation_graph_rules.php automation_networks.php automation_tree_rules.php
+#: data_debug.php data_sources.php host.php include/global_arrays.php
+#: include/global_form.php include/global_settings.php lib/api_automation.php
+#: lib/html_reports.php links.php login_providers.php managers.php
+#: package_repos.php sites.php user_admin.php user_group_admin.php
+#: utilities.php
+msgid "Enabled"
+msgstr ""
+
+#: admin_notifications.php
+msgid "Send this Admin Notification.  A disabled Admin Notification is still counted, but never sent."
+msgstr ""
+
+#: admin_notifications.php
+msgid "After this Admin Notification is sent, how long to suppress it before it can be sent again.  'Always Notify' sends every occurrence."
+msgstr ""
+
+#: admin_notifications.php
+#, php-format
+msgid "Admin Notification [edit: %s]"
+msgstr ""
+
+#: admin_notifications.php data_debug.php data_sources.php data_templates.php
+#: graph_templates.php graphs.php graphs_new.php host.php host_templates.php
+#: lib/clog_webapi.php lib/html.php lib/html_graph.php lib/html_reports.php
+#: lib/html_tree.php managers.php package_import.php plugins.php rrdcheck.php
+#: support.php tree.php user_admin.php user_log.php utilities.php
+msgid "All"
+msgstr ""
+
+#: admin_notifications.php
+msgid "Reset Admin Notifications"
+msgstr ""
+
+#: admin_notifications.php
+msgid "Reset the Admin Notifications shown by the current filter?"
+msgstr ""
+
+#: admin_notifications.php
+msgid "When each of them, and each id their patterns matched, was last sent is cleared, so the next occurrence of each is sent immediately.  Their totals are kept."
+msgstr ""
+
+#: admin_notifications.php auth_profile.php automation_snmp.php
+#: automation_templates.php cdef.php color_templates.php data_input.php
+#: data_queries.php data_source_profiles.php host_templates.php
+#: lib/clog_webapi.php lib/html.php lib/html_filter.php lib/html_form.php
+#: lib/html_graph.php logout.php package_import.php package_keys.php
+#: package_repos.php plugins.php user_log.php vdef.php
+msgid "Cancel"
+msgstr ""
+
+#: admin_notifications.php auth_profile.php
+msgid "Reset"
+msgstr ""
+
+#: admin_notifications.php
+msgid "Clear when the Admin Notifications shown were last sent, so the next occurrence of each is sent"
+msgstr ""
+
+#: admin_notifications.php include/global_arrays.php lib/plugins.php
+msgid "Admin Notifications"
+msgstr ""
+
+#: admin_notifications.php
+msgid "The name of this Admin Notification.  Only the name of an Admin Notification from a Plugin can be changed."
+msgstr ""
+
+#: admin_notifications.php
+msgid "The notification ids this Admin Notification applies to.  A pattern ending in '*' matches every id that begins with the text before the '*'.  Each matching id is debounced separately."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Whether the Admin Notification is raised by Cacti, core, or by the named Plugin."
+msgstr ""
+
+#: admin_notifications.php automation_devices.php automation_graph_rules.php
+#: automation_networks.php automation_tree_rules.php data_debug.php
+#: data_sources.php data_templates.php host.php lib/api_automation.php
+#: lib/html_reports.php lib/installer.php managers.php package_import.php
+#: plugins.php pollers.php support.php templates_import.php user_admin.php
+#: user_group_admin.php utilities.php
+msgid "Status"
+msgstr ""
+
+#: admin_notifications.php
+msgid "Whether the Admin Notification is sent."
+msgstr ""
+
+#: admin_notifications.php
+msgid "After the Admin Notification is sent, how long it is suppressed before it can be sent again."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Instances"
+msgstr ""
+
+#: admin_notifications.php
+msgid "The number of different ids this Admin Notification Pattern has matched.  Each is debounced separately."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Last Sent"
+msgstr ""
+
+#: admin_notifications.php
+msgid "The last time the Admin Notification was sent."
+msgstr ""
+
+#: admin_notifications.php
+msgid "The number of times the Admin Notification was raised, including the times it was suppressed."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Total Logged"
+msgstr ""
+
+#: admin_notifications.php
+msgid "The number of times the Admin Notification was sent."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Total Sent"
+msgstr ""
+
+#: admin_notifications.php
+msgid "Next Send"
+msgstr ""
+
+#: admin_notifications.php
+msgid "The earliest time the Admin Notification is sent again for the id it was last sent for.  Another id that the pattern matches is debounced separately."
+msgstr ""
+
+#: admin_notifications.php aggregate_templates.php auth_profile.php
+#: automation_graph_rules.php automation_networks.php automation_tree_rules.php
+#: data_debug.php data_sources.php data_templates.php host.php
+#: include/global_arrays.php include/global_form.php
+#: include/global_settings.php lib/api_automation.php lib/html.php
+#: lib/html_reports.php lib/html_utility.php links.php login_providers.php
+#: managers.php pollers.php sites.php user_admin.php user_group_admin.php
+#: utilities.php
+msgid "Disabled"
+msgstr ""
+
+#: admin_notifications.php
+msgid "Immediately"
+msgstr ""
+
+#: admin_notifications.php automation_networks.php include/global_arrays.php
+#: include/global_settings.php lib/CactiHealth.php lib/html_reports.php
+#: support.php user_admin.php
+msgid "Never"
+msgstr ""
+
+#: admin_notifications.php
+msgid "No Admin Notifications Found"
 msgstr ""
 
 #: aggregate_graphs.php
@@ -330,7 +628,7 @@ msgid "Aggregate Graph does not Exist"
 msgstr ""
 
 #: aggregate_graphs.php lib/html.php lib/html_graph.php lib/html_reports.php
-#: utilities.php
+#: support.php utilities.php
 msgid "Details"
 msgstr ""
 
@@ -405,7 +703,7 @@ msgstr ""
 msgid "Graph Configuration"
 msgstr ""
 
-#: aggregate_graphs.php
+#: aggregate_graphs.php lib/html_form.php
 msgid "Show"
 msgstr ""
 
@@ -668,25 +966,6 @@ msgstr ""
 
 #: aggregate_templates.php include/global_form.php
 msgid "Aggregate Automation"
-msgstr ""
-
-#: aggregate_templates.php auth_profile.php automation_graph_rules.php
-#: automation_networks.php automation_tree_rules.php data_debug.php
-#: data_sources.php data_templates.php host.php include/global_arrays.php
-#: include/global_form.php include/global_settings.php lib/api_automation.php
-#: lib/html.php lib/html_reports.php lib/html_utility.php links.php
-#: login_providers.php managers.php pollers.php sites.php user_admin.php
-#: user_group_admin.php utilities.php
-msgid "Disabled"
-msgstr ""
-
-#: aggregate_templates.php auth_profile.php automation_graph_rules.php
-#: automation_networks.php automation_tree_rules.php data_debug.php
-#: data_sources.php host.php include/global_arrays.php include/global_form.php
-#: include/global_settings.php lib/api_automation.php lib/html_reports.php
-#: links.php login_providers.php managers.php package_repos.php sites.php
-#: user_admin.php user_group_admin.php utilities.php
-msgid "Enabled"
 msgstr ""
 
 #: aggregate_templates.php
@@ -1005,14 +1284,6 @@ msgstr ""
 msgid "Confirm"
 msgstr ""
 
-#: auth_profile.php automation_snmp.php automation_templates.php cdef.php
-#: color_templates.php data_input.php data_queries.php data_source_profiles.php
-#: host_templates.php lib/clog_webapi.php lib/html.php lib/html_filter.php
-#: lib/html_form.php lib/html_graph.php logout.php package_import.php
-#: package_keys.php package_repos.php plugins.php user_log.php vdef.php
-msgid "Cancel"
-msgstr ""
-
 #: auth_profile.php
 msgid "2FA Settings"
 msgstr ""
@@ -1067,10 +1338,6 @@ msgstr ""
 
 #: auth_profile.php
 msgid "User Sessions Cleared"
-msgstr ""
-
-#: auth_profile.php
-msgid "Reset"
 msgstr ""
 
 #: auth_resetpassword.php
@@ -1239,14 +1506,6 @@ msgstr ""
 msgid "SNMP"
 msgstr ""
 
-#: automation_devices.php automation_graph_rules.php automation_networks.php
-#: automation_tree_rules.php data_debug.php data_sources.php data_templates.php
-#: host.php lib/api_automation.php lib/html_reports.php lib/installer.php
-#: managers.php package_import.php plugins.php pollers.php templates_import.php
-#: user_admin.php user_group_admin.php utilities.php
-msgid "Status"
-msgstr ""
-
 #: automation_devices.php
 msgid "Last Check"
 msgstr ""
@@ -1309,20 +1568,6 @@ msgstr ""
 #: graph_templates.php graphs.php host_templates.php include/global_arrays.php
 #: sites.php vdef.php
 msgid "Duplicate"
-msgstr ""
-
-#: automation_graph_rules.php automation_networks.php automation_tree_rules.php
-#: data_sources.php host.php include/global_arrays.php links.php
-#: login_providers.php managers.php package_repos.php plugins.php pollers.php
-#: sites.php user_admin.php user_group_admin.php
-msgid "Enable"
-msgstr ""
-
-#: automation_graph_rules.php automation_networks.php automation_tree_rules.php
-#: data_sources.php host.php include/global_arrays.php links.php
-#: login_providers.php managers.php package_repos.php plugins.php pollers.php
-#: sites.php user_admin.php user_group_admin.php
-msgid "Disable"
 msgstr ""
 
 #: automation_graph_rules.php
@@ -1712,14 +1957,6 @@ msgstr ""
 msgid "General Settings"
 msgstr ""
 
-#: automation_networks.php automation_snmp.php data_input.php data_queries.php
-#: data_source_profiles.php graph_templates.php include/global_form.php
-#: layouts.php lib/html_reports.php lib/installer.php lib/vdef.php
-#: login_providers.php managers.php package_import.php package_repos.php
-#: pollers.php sites.php support.php user_admin.php utilities.php
-msgid "Name"
-msgstr ""
-
 #: automation_networks.php
 msgid "Give this Network a meaningful name."
 msgstr ""
@@ -1728,7 +1965,7 @@ msgstr ""
 msgid "New Network Discovery Range"
 msgstr ""
 
-#: automation_networks.php host.php
+#: automation_networks.php host.php support.php
 msgid "Data Collector"
 msgstr ""
 
@@ -1816,7 +2053,7 @@ msgid "%d Minute"
 msgstr ""
 
 #: automation_networks.php data_sources.php include/global_arrays.php
-#: include/global_settings.php lib/html_filter.php
+#: include/global_settings.php lib/functions.php lib/html_filter.php
 #, php-format
 msgid "%d Minutes"
 msgstr ""
@@ -1828,7 +2065,7 @@ msgid "%d Hour"
 msgstr ""
 
 #: automation_networks.php data_source_profiles.php include/global_arrays.php
-#: include/global_settings.php
+#: include/global_settings.php lib/functions.php
 #, php-format
 msgid "%d Hours"
 msgstr ""
@@ -2011,17 +2248,12 @@ msgstr ""
 msgid "Last Started"
 msgstr ""
 
-#: automation_networks.php pollers.php utilities.php
+#: automation_networks.php lib/CactiHealth.php pollers.php utilities.php
 msgid "Running"
 msgstr ""
 
 #: automation_networks.php pollers.php utilities.php
 msgid "Idle"
-msgstr ""
-
-#: automation_networks.php include/global_arrays.php
-#: include/global_settings.php lib/html_reports.php user_admin.php
-msgid "Never"
 msgstr ""
 
 #: automation_networks.php
@@ -2199,7 +2431,8 @@ msgstr ""
 msgid "Port"
 msgstr ""
 
-#: automation_snmp.php include/global_settings.php support.php
+#: automation_snmp.php include/global_settings.php lib/CactiHealth.php
+#: support.php
 msgid "Timeout"
 msgstr ""
 
@@ -2381,7 +2614,7 @@ msgstr ""
 msgid "Export Device Rules"
 msgstr ""
 
-#: automation_templates.php cdef.php data_input.php host.php
+#: automation_templates.php cdef.php data_input.php host.php lib/CactiUnits.php
 #: lib/Plugin/PluginInstaller.php lib/api_automation.php lib/auth.php
 #: lib/functions.php lib/html_utility.php lib/import.php lib/installer.php
 #: lib/plugins.php lib/rrd.php login_providers.php package_import.php
@@ -3496,7 +3729,7 @@ msgstr ""
 msgid "Rerun Analysis"
 msgstr ""
 
-#: data_debug.php
+#: data_debug.php support.php
 msgid "Check"
 msgstr ""
 
@@ -3542,20 +3775,12 @@ msgstr ""
 msgid "Command"
 msgstr ""
 
-#: data_debug.php data_sources.php data_templates.php graph_templates.php
-#: graphs.php graphs_new.php host.php host_templates.php lib/clog_webapi.php
-#: lib/html.php lib/html_graph.php lib/html_reports.php lib/html_tree.php
-#: managers.php package_import.php plugins.php rrdcheck.php support.php
-#: tree.php user_admin.php user_log.php utilities.php
-msgid "All"
-msgstr ""
-
 #: data_debug.php data_sources.php lib/clog_webapi.php user_log.php
 #: utilities.php
 msgid "Deleted/Invalid"
 msgstr ""
 
-#: data_debug.php user_log.php
+#: data_debug.php lib/CactiHealth.php user_log.php
 msgid "Failed"
 msgstr ""
 
@@ -4303,7 +4528,7 @@ msgid "%d Days"
 msgstr ""
 
 #: data_source_profiles.php include/global_arrays.php
-#: include/global_settings.php
+#: include/global_settings.php lib/functions.php
 msgid "1 Hour"
 msgstr ""
 
@@ -4660,12 +4885,6 @@ msgstr ""
 
 #: data_sources.php data_templates.php include/global_form.php
 msgid "External"
-msgstr ""
-
-#: data_sources.php include/global_arrays.php include/global_settings.php
-#: lib/html_filter.php support.php
-#, php-format
-msgid "%d Seconds"
 msgstr ""
 
 #: data_sources.php include/global_arrays.php include/global_settings.php
@@ -5782,10 +6001,6 @@ msgstr ""
 msgid "Non Templated"
 msgstr ""
 
-#: graphs.php lib/html.php
-msgid "Source"
-msgstr ""
-
 #: graphs.php
 msgid "Graph Management [ Custom Graphs List Applied - Clear to Reset ]"
 msgstr ""
@@ -5805,6 +6020,10 @@ msgstr ""
 
 #: graphs_new.php
 msgid "Default Settings Saved"
+msgstr ""
+
+#: graphs_new.php
+msgid "One or more values are not allowed by the Graph Template.  Check the values and try again."
 msgstr ""
 
 #: graphs_new.php include/global_settings.php
@@ -5922,26 +6141,16 @@ msgid "WARNING: Cacti Page:%s for User:%s Generated a Fatal Error %d!"
 msgstr ""
 
 #: help.php
-#, php-format
-msgid "The Document page '%s' count not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
+msgid "Help Not Found"
 msgstr ""
 
 #: help.php
-msgid "Cacti GitHub Site"
-msgstr ""
-
-#: help.php
-msgid "Open a ticket at "
+msgid "This page has no Help page."
 msgstr ""
 
 #: help.php
 #, php-format
-msgid "The Help File %s was not located on the Cacti Documentation Website."
-msgstr ""
-
-#: help.php
-#, php-format
-msgid "The Document page '%s' count not be reached locally."
+msgid "The Help page '%s' is not in the local documentation.  Download the documentation into the 'docs' folder, or uncheck 'Local Page Help Only' to use the Cacti website."
 msgstr ""
 
 #: host.php
@@ -6226,7 +6435,7 @@ msgstr ""
 msgid "Last Reindex"
 msgstr ""
 
-#: host.php include/global_arrays.php
+#: host.php include/global_arrays.php support.php
 msgid "Duration"
 msgstr ""
 
@@ -7918,7 +8127,7 @@ msgstr ""
 msgid "Disk I/O Stats"
 msgstr ""
 
-#: include/global_arrays.php
+#: include/global_arrays.php support.php
 msgid "Health Stats"
 msgstr ""
 
@@ -8914,7 +9123,7 @@ msgstr ""
 msgid "[Success]"
 msgstr ""
 
-#: include/global_arrays.php
+#: include/global_arrays.php lib/CactiHealth.php
 msgid "[Skipped]"
 msgstr ""
 
@@ -10732,7 +10941,7 @@ msgstr ""
 msgid "Device Defaults"
 msgstr ""
 
-#: include/global_settings.php
+#: include/global_settings.php lib/CactiHealth.php
 msgid "Queue"
 msgstr ""
 
@@ -11237,7 +11446,7 @@ msgid "Local Page Help Only"
 msgstr ""
 
 #: include/global_settings.php
-msgid "By default Cacti page help is located at docs.cacti.net.  However, if your system does not have access to the Internet, you may download the documentation locally in HTML format and host it in the 'docs' location of you Cacti server.  If you choose only to leverage the local location for page help documentation, check this checkbox."
+msgid "By default Cacti page help is located at www.cacti.net/docs.  However, if your system does not have access to the Internet, you may download the documentation locally in HTML format and host it in the 'docs' location of you Cacti server.  If you choose only to leverage the local location for page help documentation, check this checkbox."
 msgstr ""
 
 #: include/global_settings.php
@@ -12723,7 +12932,7 @@ msgstr ""
 msgid "An account will automatically be unlocked after this many minutes.  Even if the correct password is entered, the account will not unlock until this time limit has been met.  Max of 1440 minutes (1 Day)"
 msgstr ""
 
-#: include/global_settings.php
+#: include/global_settings.php lib/functions.php
 msgid "1 Day"
 msgstr ""
 
@@ -14185,7 +14394,7 @@ msgstr ""
 msgid "System Setting"
 msgstr ""
 
-#: include/global_settings.php
+#: include/global_settings.php lib/functions.php
 msgid "1 Week"
 msgstr ""
 
@@ -14494,6 +14703,42 @@ msgstr ""
 msgid "Access Denied!  You are not a member of the required group."
 msgstr ""
 
+#: lib/CactiCurlSmtpTransport.php
+#, php-format
+msgid "PHP cURL is unavailable in %s."
+msgstr ""
+
+#: lib/CactiCurlSmtpTransport.php
+#, php-format
+msgid "The cURL library in %s does not support %s."
+msgstr ""
+
+#: lib/CactiCurlSmtpTransport.php
+#, php-format
+msgid "PHP cURL does not support SMTP OAuth2 in %s."
+msgstr ""
+
+#: lib/CactiCurlSmtpTransport.php
+msgid "Invalid SMTP host."
+msgstr ""
+
+#: lib/CactiCurlSmtpTransport.php
+msgid "Unable to initialize SMTP with cURL."
+msgstr ""
+
+#: lib/CactiCurlSmtpTransport.php
+msgid "Unable to configure SMTP with cURL."
+msgstr ""
+
+#: lib/CactiCurlSmtpTransport.php
+#, php-format
+msgid "SMTP server rejected the submission (%d)."
+msgstr ""
+
+#: lib/CactiCurlSmtpTransport.php lib/functions.php
+msgid "SMTP error: "
+msgstr ""
+
 #: lib/CactiDate.php
 #, php-format
 msgid "%s ago"
@@ -14502,6 +14747,83 @@ msgstr ""
 #: lib/CactiDate.php
 #, php-format
 msgid "in %s"
+msgstr ""
+
+#: lib/CactiForm.php
+msgid "Enter a valid value."
+msgstr ""
+
+#: lib/CactiForm.php
+msgid "This field is required."
+msgstr ""
+
+#: lib/CactiForm.php
+#, php-format
+msgid "Enter at most %d characters."
+msgstr ""
+
+#: lib/CactiForm.php
+msgid "Select a valid option."
+msgstr ""
+
+#: lib/CactiForm.php
+msgid "Enter a decimal number."
+msgstr ""
+
+#: lib/CactiForm.php
+msgid "Enter a whole number."
+msgstr ""
+
+#: lib/CactiForm.php
+#, php-format
+msgid "Enter at most %d decimal places."
+msgstr ""
+
+#: lib/CactiForm.php
+#, php-format
+msgid "Enter a value of at least %s."
+msgstr ""
+
+#: lib/CactiForm.php
+#, php-format
+msgid "Enter a value of at most %s."
+msgstr ""
+
+#: lib/CactiHealth.php support.php
+msgid "Poller Stats"
+msgstr ""
+
+#: lib/CactiHealth.php lib/installer.php
+msgid "Warning"
+msgstr ""
+
+#: lib/CactiHealth.php managers.php utilities.php
+msgid "Time"
+msgstr ""
+
+#: lib/CactiHealth.php lib/html_filter.php
+msgid "OK"
+msgstr ""
+
+#: lib/CactiHealth.php lib/graphs.php
+msgid "Not Applicable"
+msgstr ""
+
+#: lib/CactiHealth.php user_admin.php user_group_admin.php
+msgid "Unavailable"
+msgstr ""
+
+#: lib/CactiMailer.php
+msgid "Mailer Error: No recipient address set!!<br>If using the <i>Test Mail</i> link, please set the <b>Alert e-mail</b> setting."
+msgstr ""
+
+#: lib/CactiMailer.php lib/functions.php
+#, php-format
+msgid "Error attaching file: %s"
+msgstr ""
+
+#: lib/CactiMailerTransport.php
+msgid "SMTP delivery is uncertain. Check the relay before resending."
 msgstr ""
 
 #: lib/CactiValidator.php
@@ -14614,22 +14936,17 @@ msgid "Plugin '%s' cannot be upgraded. %s"
 msgstr ""
 
 #: lib/Plugin/PluginInstaller.php
-#, php-format
-msgid "Plugin '%s' files are at version %s, but the plugin still records version %s. It finishes the upgrade itself when one of its pages is opened."
-msgstr ""
-
-#: lib/Plugin/PluginInstaller.php
 msgid "The new version was not recorded."
 msgstr ""
 
 #: lib/Plugin/PluginInstaller.php
 #, php-format
-msgid "Plugin '%s' was upgraded from %s to %s."
+msgid "Plugin '%s' files are at version %s, but the plugin still records version %s. It finishes the upgrade itself when one of its pages is opened."
 msgstr ""
 
 #: lib/Plugin/PluginInstaller.php
 #, php-format
-msgid "Plugin '%s' files belong to user %s. Run this command as that user, not as root."
+msgid "Plugin '%s' was upgraded from %s to %s."
 msgstr ""
 
 #: lib/Plugin/PluginInstaller.php
@@ -14691,6 +15008,11 @@ msgstr ""
 #: lib/Plugin/PluginInstaller.php
 #, php-format
 msgid "Plugin '%s' could not be switched off before its files changed."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' files belong to user %s. Run this command as that user, not as root."
 msgstr ""
 
 #: lib/Plugin/PluginInstaller.php
@@ -15531,11 +15853,11 @@ msgid "New Branch"
 msgstr ""
 
 #: lib/auth.php
-msgid "You must change your password to access this area of Cacti."
+msgid "Password Change Required"
 msgstr ""
 
 #: lib/auth.php
-msgid "Password Change Required"
+msgid "You must change your password to access this area of Cacti."
 msgstr ""
 
 #: lib/auth.php
@@ -16514,61 +16836,12 @@ msgstr ""
 
 #: lib/functions.php
 #, php-format
-msgid "OAuth2 token refresh failed: %s"
+msgid "Unsupported OAuth2 provider: %s"
 msgstr ""
 
 #: lib/functions.php
 #, php-format
-msgid "Unsupported OAuth2 provider: %s"
-msgstr ""
-
-#: lib/CactiMailer.php
-msgid "Mailer Error: No recipient address set!!<br>If using the <i>Test Mail</i> link, please set the <b>Alert e-mail</b> setting."
-msgstr ""
-
-#: lib/CactiMailer.php lib/functions.php
-#, php-format
-msgid "Error attaching file: %s"
-msgstr ""
-
-#: lib/CactiMailerTransport.php
-msgid "SMTP delivery is uncertain. Check the relay before resending."
-msgstr ""
-
-#: lib/CactiCurlSmtpTransport.php
-#, php-format
-msgid "PHP cURL is unavailable in %s."
-msgstr ""
-
-#: lib/CactiCurlSmtpTransport.php
-#, php-format
-msgid "The cURL library in %s does not support %s."
-msgstr ""
-
-#: lib/CactiCurlSmtpTransport.php
-#, php-format
-msgid "PHP cURL does not support SMTP OAuth2 in %s."
-msgstr ""
-
-#: lib/CactiCurlSmtpTransport.php
-msgid "Invalid SMTP host."
-msgstr ""
-
-#: lib/CactiCurlSmtpTransport.php
-msgid "Unable to initialize SMTP with cURL."
-msgstr ""
-
-#: lib/CactiCurlSmtpTransport.php
-msgid "Unable to configure SMTP with cURL."
-msgstr ""
-
-#: lib/CactiCurlSmtpTransport.php
-#, php-format
-msgid "SMTP server rejected the submission (%d)."
-msgstr ""
-
-#: lib/CactiCurlSmtpTransport.php lib/functions.php
-msgid "SMTP error: "
+msgid "OAuth2 token refresh failed: %s"
 msgstr ""
 
 #: lib/functions.php
@@ -16670,15 +16943,15 @@ msgid "WARNING: Key Cacti Include File \"%s\" missing.  Please locate and replac
 msgstr ""
 
 #: lib/functions.php
+msgid "Always Notify"
+msgstr ""
+
+#: lib/functions.php
 msgid "System Device"
 msgstr ""
 
 #: lib/graphs.php
 msgid "Aggregated Device"
-msgstr ""
-
-#: lib/graphs.php
-msgid "Not Applicable"
 msgstr ""
 
 #: lib/graphs.php
@@ -17391,51 +17664,7 @@ msgid "Rename Layout"
 msgstr ""
 
 #: lib/html_filter.php
-msgid "OK"
-msgstr ""
-
-#: lib/html_filter.php
 msgid "Delete the selected layout?"
-msgstr ""
-
-#: lib/CactiForm.php
-msgid "Enter a valid value."
-msgstr ""
-
-#: lib/CactiForm.php
-msgid "This field is required."
-msgstr ""
-
-#: lib/CactiForm.php
-#, php-format
-msgid "Enter at most %d characters."
-msgstr ""
-
-#: lib/CactiForm.php
-msgid "Select a valid option."
-msgstr ""
-
-#: lib/CactiForm.php
-msgid "Enter a whole number."
-msgstr ""
-
-#: lib/CactiForm.php
-msgid "Enter a decimal number."
-msgstr ""
-
-#: lib/CactiForm.php
-#, php-format
-msgid "Enter a value of at least %s."
-msgstr ""
-
-#: lib/CactiForm.php
-#, php-format
-msgid "Enter a value of at most %s."
-msgstr ""
-
-#: lib/CactiForm.php
-#, php-format
-msgid "Enter at most %d decimal places."
 msgstr ""
 
 #: lib/html_form.php
@@ -17487,7 +17716,7 @@ msgstr ""
 msgid "Certificate expired on %s"
 msgstr ""
 
-#: lib/html_form.php
+#: lib/html_form.php support.php
 #, php-format
 msgid "Expired: %s"
 msgstr ""
@@ -18669,10 +18898,6 @@ msgstr ""
 
 #: lib/installer.php
 msgid "Passed"
-msgstr ""
-
-#: lib/installer.php
-msgid "Warning"
 msgstr ""
 
 #: lib/installer.php
@@ -20040,6 +20265,11 @@ msgid "Not Stated"
 msgstr ""
 
 #: lib/plugins.php
+#, php-format
+msgid "Plugin '%s' %s was skipped because its archive could not be downloaded."
+msgstr ""
+
+#: lib/plugins.php
 msgid "Unable to retrieve Cacti Plugins due to the Base API Repository URL or User not being set in Configuration > Settings > General > GitHub/GitLab API Settings."
 msgstr ""
 
@@ -20054,11 +20284,6 @@ msgstr ""
 
 #: lib/plugins.php
 msgid "Unable to get archive from GitHub/GitLab location."
-msgstr ""
-
-#: lib/plugins.php
-#, php-format
-msgid "Plugin '%s' %s was skipped because its archive could not be downloaded."
 msgstr ""
 
 #: lib/plugins.php
@@ -22015,10 +22240,6 @@ msgid "Data"
 msgstr ""
 
 #: managers.php utilities.php
-msgid "Time"
-msgstr ""
-
-#: managers.php utilities.php
 msgid "Notification"
 msgstr ""
 
@@ -23805,7 +24026,7 @@ msgstr ""
 msgid "The last time this Data Collector completed."
 msgstr ""
 
-#: pollers.php
+#: pollers.php support.php
 msgid "Last Update"
 msgstr ""
 
@@ -24343,10 +24564,6 @@ msgstr ""
 
 #: support.php
 msgid "Background Processes"
-msgstr ""
-
-#: support.php
-msgid "Poller Stats"
 msgstr ""
 
 #: support.php
@@ -25579,10 +25796,6 @@ msgid "User Settings %s"
 msgstr ""
 
 #: user_admin.php user_group_admin.php
-msgid "Unavailable"
-msgstr ""
-
-#: user_admin.php user_group_admin.php
 msgid "Permissions"
 msgstr ""
 
@@ -25982,11 +26195,11 @@ msgid "Click 'Continue' to purge the User Log.<br><br><br>Note: If logging is se
 msgstr ""
 
 #: user_log.php
-msgid "Local Auth"
+msgid "Basic Auth"
 msgstr ""
 
 #: user_log.php
-msgid "Basic Auth"
+msgid "Local Auth"
 msgstr ""
 
 #: user_log.php
@@ -26560,256 +26773,4 @@ msgstr ""
 
 #: vdef.php
 msgid "No VDEFs"
-msgstr ""
-
-#: admin_notifications.php
-msgid "Change Debounce Interval"
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"The Admin Notifications were Reset.  The next occurrence of each will be "
-"sent."
-msgstr ""
-
-#: admin_notifications.php
-msgid "Admin Notification not found."
-msgstr ""
-
-#: admin_notifications.php
-#, php-format
-msgid "Another Admin Notification already uses the Notification Pattern %s."
-msgstr ""
-
-#: admin_notifications.php
-msgid "Core Admin Notifications can not be deleted.  They were skipped."
-msgstr ""
-
-#: admin_notifications.php
-msgid "Core Admin Notifications can not be deleted."
-msgstr ""
-
-#: admin_notifications.php
-msgid "Debounce Interval"
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"Click 'Continue' to Delete the following Admin Notification.  It is "
-"registered again the next time it is raised."
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"Click 'Continue' to Delete the following Admin Notifications.  They are "
-"registered again the next time they are raised."
-msgstr ""
-
-#: admin_notifications.php
-msgid "Delete Admin Notification"
-msgstr ""
-
-#: admin_notifications.php
-msgid "Delete Admin Notifications"
-msgstr ""
-
-#: admin_notifications.php
-msgid "Click 'Continue' to Enable the following Admin Notification."
-msgstr ""
-
-#: admin_notifications.php
-msgid "Click 'Continue' to Enable the following Admin Notifications."
-msgstr ""
-
-#: admin_notifications.php
-msgid "Enable Admin Notification"
-msgstr ""
-
-#: admin_notifications.php
-msgid "Enable Admin Notifications"
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"Click 'Continue' to Disable the following Admin Notification.  It will no "
-"longer be sent."
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"Click 'Continue' to Disable the following Admin Notifications.  They will no"
-" longer be sent."
-msgstr ""
-
-#: admin_notifications.php
-msgid "Disable Admin Notification"
-msgstr ""
-
-#: admin_notifications.php
-msgid "Disable Admin Notifications"
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"Click 'Continue' to change the Debounce Interval of the following Admin "
-"Notification."
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"Click 'Continue' to change the Debounce Interval of the following Admin "
-"Notifications."
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"The notification ids this Admin Notification applies to.  A pattern ending "
-"in '*' matches every id that begins with the text before the '*', for "
-"example 'thold_breach:*'.  Each matching id is debounced separately."
-msgstr ""
-
-#: admin_notifications.php
-msgid "The name of this Admin Notification."
-msgstr ""
-
-#: admin_notifications.php
-msgid "Notification Pattern"
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"Whether Cacti, core, or the named Plugin raises this Admin Notification."
-msgstr ""
-
-#: admin_notifications.php
-msgid "Core"
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"Send this Admin Notification.  A disabled Admin Notification is still "
-"counted, but never sent."
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"After this Admin Notification is sent, how long to suppress it before it can"
-" be sent again.  'Always Notify' sends every occurrence."
-msgstr ""
-
-#: admin_notifications.php
-#, php-format
-msgid "Admin Notification [edit: %s]"
-msgstr ""
-
-#: admin_notifications.php
-msgid "Reset Admin Notifications"
-msgstr ""
-
-#: admin_notifications.php
-msgid "Reset the Admin Notifications shown by the current filter?"
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"When each of them, and each id their patterns matched, was last sent is "
-"cleared, so the next occurrence of each is sent immediately.  Their totals "
-"are kept."
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"Clear when the Admin Notifications shown were last sent, so the next "
-"occurrence of each is sent"
-msgstr ""
-
-#: admin_notifications.php include/global_arrays.php lib/plugins.php
-msgid "Admin Notifications"
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"The name of this Admin Notification.  Only the name of an Admin Notification"
-" from a Plugin can be changed."
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"The notification ids this Admin Notification applies to.  A pattern ending "
-"in '*' matches every id that begins with the text before the '*'.  Each "
-"matching id is debounced separately."
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"Whether the Admin Notification is raised by Cacti, core, or by the named "
-"Plugin."
-msgstr ""
-
-#: admin_notifications.php
-msgid "Whether the Admin Notification is sent."
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"After the Admin Notification is sent, how long it is suppressed before it "
-"can be sent again."
-msgstr ""
-
-#: admin_notifications.php
-msgid "Instances"
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"The number of different ids this Admin Notification Pattern has matched.  "
-"Each is debounced separately."
-msgstr ""
-
-#: admin_notifications.php
-msgid "Last Sent"
-msgstr ""
-
-#: admin_notifications.php
-msgid "The last time the Admin Notification was sent."
-msgstr ""
-
-#: admin_notifications.php
-msgid "Total Logged"
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"The number of times the Admin Notification was raised, including the times "
-"it was suppressed."
-msgstr ""
-
-#: admin_notifications.php
-msgid "Total Sent"
-msgstr ""
-
-#: admin_notifications.php
-msgid "The number of times the Admin Notification was sent."
-msgstr ""
-
-#: admin_notifications.php
-msgid "Next Send"
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"The earliest time the Admin Notification is sent again for the id it was "
-"last sent for.  Another id that the pattern matches is debounced separately."
-msgstr ""
-
-#: admin_notifications.php
-msgid "Immediately"
-msgstr ""
-
-#: admin_notifications.php
-msgid "No Admin Notifications Found"
-msgstr ""
-
-#: lib/functions.php
-msgid "Always Notify"
 msgstr ""
