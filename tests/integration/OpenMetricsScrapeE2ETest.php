@@ -76,7 +76,7 @@ PHP);
 			'http://127.0.0.1:' . $port . '/metrics',
 			'cacti_poller_hosts_total',
 			['poller_id' => '1', 'name' => 'Main'],
-			['allow_private' => true]
+			['private_network_origins' => ['http://127.0.0.1:' . (int) $port]]
 		);
 
 		expect($val)->toBe('42');

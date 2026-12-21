@@ -152,6 +152,9 @@ class FakeMySQLPDO extends PDO {
 		$trim = preg_replace('/UNIX_TIMESTAMP\s*\(\s*\)/i', "CAST(strftime('%s','now') AS INTEGER)", $trim);
 		$trim = preg_replace('/UNIX_TIMESTAMP\s*\(([^)]+)\)/i', "CAST(strftime('%s', $1) AS INTEGER)", $trim);
 
+		// FROM_UNIXTIME(epoch) gives the UTC date and time of a Unix timestamp.
+		$trim = preg_replace('/FROM_UNIXTIME\s*\(([^)]+)\)/i', "datetime($1, 'unixepoch')", $trim);
+
 		return $trim;
 	}
 }
