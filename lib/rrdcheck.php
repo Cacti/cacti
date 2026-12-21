@@ -1071,6 +1071,11 @@ function rrdcheck_rrdtool_execute($command, &$pipes, $timeout = 60) {
  * @return int NULL.
  */
 function rrdcheck_rrdtool_close($process) {
+	/* nothing to close when RRDtool could not be started */
+	if (!is_resource($process)) {
+		return;
+	}
+
 	/* an RRDtool that stopped answering would block proc_close() until it ends */
 	proc_terminate($process);
 	proc_close($process);

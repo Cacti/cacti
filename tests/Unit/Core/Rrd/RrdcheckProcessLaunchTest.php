@@ -26,6 +26,7 @@ function read_config_option($name) {
 
 beforeAll(function () {
 	\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/rrdcheck.php', 'rrdcheck_rrdtool_init', __NAMESPACE__);
+	\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/rrdcheck.php', 'rrdcheck_rrdtool_close', __NAMESPACE__);
 });
 
 test('the configured RRDtool path is started as one program with only the pipe option', function () {
@@ -60,4 +61,8 @@ test('the configured RRDtool path is started as one program with only the pipe o
 		@rmdir($dir);
 		$config['cacti_server_os'] = $previous;
 	}
+});
+
+test('closing an RRDtool process that never started does nothing', function () {
+	expect(rrdcheck_rrdtool_close(false))->toBeNull();
 });
