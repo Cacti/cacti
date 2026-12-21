@@ -289,9 +289,41 @@ test('a tree write clears the per-request visibility cache', function () {
 test('the tree writers clear the per-request visibility cache', function () {
 	$sources = file_get_contents(dirname(__DIR__, 2) . '/lib/api_tree.php') . file_get_contents(dirname(__DIR__, 2) . '/tree.php');
 
-	// every place that records a tree change also drops the cached visibility
-	preg_match_all("/set_config_option\\('time_last_change_branch', time\\(\\)\\);\\s*reset_tree_visible_branches\\(\\);/", $sources, $paired);
+	// every place that records a tree change also drops the cached visibility,
+	// right after it or after the block that records it
+	preg_match_all("/set_config_option\\('time_last_change_branch', time\\(\\)\\);(?:\\s*\\}|\\s*\\/\\/[^\\n]*)*\\s*reset_tree_visible_branches\\(\\);/", $sources, $paired);
 
 	expect(substr_count($sources, "set_config_option('time_last_change_branch'"))->toBeGreaterThan(0)
 		->and(count($paired[0]))->toBe(substr_count($sources, "set_config_option('time_last_change_branch'"));
+});
+
+/**
+ * The body of function $name in $file, from its signature to its closing brace.
+ */
+function function_body(string $file, string $name) : string {
+	$source = (string) file_get_contents(dirname(__DIR__, 2) . '/' . $file);
+
+	expect(preg_match('/^function &?' . $name . '\(.*?^}$/ms', $source, $match))->toBe(1);
+
+	return $match[0];
+}
+
+test('the permission resets clear the per-request visibility cache', function (string $name) {
+	expect(function_body('lib/auth.php', $name))->toContain('reset_tree_visible_branches();');
+})->with(['reset_user_perms', 'reset_group_perms', 'auth_clear_session_caches']);
+
+test('moving an item to another parent records the change and clears the cache', function () {
+	$move = function_body('lib/api_tree.php', 'api_tree_move_node');
+
+	expect(preg_match("/if \\(\\\$data\\['parent'\\] != \\\$pdata\\['leaf_id'\\]\\) \\{(.*?)\\n\\t\\} elseif/s", $move, $reparent))->toBe(1)
+		->and($reparent[1])->toMatch("/set_config_option\\('time_last_change_branch', time\\(\\)\\);\\s*reset_tree_visible_branches\\(\\);/");
+});
+
+test('an edited tree item clears the cache as a new one does', function () {
+	$save = function_body('lib/api_tree.php', 'api_tree_item_save');
+
+	// an edit can change the parent, device, site or graph of the item
+	expect(preg_match("/if \\(empty\\(\\\$save\\['id'\\]\\)\\) \\{(.*?)\\n\\t\\t\\t\\}/s", $save, $new))->toBe(1)
+		->and($new[1])->not->toContain('reset_tree_visible_branches')
+		->and($save)->toContain('reset_tree_visible_branches();');
 });
