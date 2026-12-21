@@ -2197,9 +2197,9 @@ function html_tree_get_content() : void {
 
 		// a branch belongs to the tree that holds it
 		if ($node_id > 0) {
-			$tree_id = db_fetch_cell_prepared('SELECT graph_tree_id
-			FROM graph_tree_items
-			WHERE id = ?',
+			$tree_id = (int) db_fetch_cell_prepared('SELECT graph_tree_id
+				FROM graph_tree_items
+				WHERE id = ?',
 				[$node_id]);
 		}
 	}
