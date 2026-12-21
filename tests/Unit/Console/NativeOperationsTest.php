@@ -403,9 +403,15 @@ final class NativeOperationsTest extends TestCase {
 		// a device is one line of the rollback file, whatever its description holds
 		DB::$files                      = [];
 		DB::$rows['SELECT * FROM host'] = ['description' => "Core\r\nRouter\x7F", 'hostname' => "edge\n1"] + $device;
-		$this->tester->run($all, ['yes']);
+		DB::$rows['FROM host WHERE id'] = DB::$rows['SELECT * FROM host'];
+		$run                            = $this->tester->run($all, ['yes']);
+		self::assertStringContainsString('ID: 3 - edge 1 (Core Router ) [Current Poller: 1]', $run->output);
+		self::assertStringContainsString('Moved device: Core Router  (ID: 3) to Poller 2', $run->output);
 		self::assertSame(1, substr_count(DB::$files[0][1], "\n"));
 		self::assertStringContainsString('Hostname: edge 1, Description: Core Router , From Poller: 1', DB::$files[0][1]);
+		DB::$success = false;
+		self::assertStringContainsString('Failed to migrate device 3 (Core Router )', $this->tester->run($all, ['yes'])->errors);
+		DB::$success                    = true;
 		DB::$rows['SELECT * FROM host'] = $device;
 
 		// a device that moved without a rollback record is reported

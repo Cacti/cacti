@@ -223,7 +223,7 @@ final class MigratePollerCommand extends VersionedCommand {
 
 		if (is_array($pollers)) {
 			foreach ($pollers as $p) {
-				$out->line('  Poller ID: ' . $p['id'] . ' - Name: ' . $p['name']);
+				$out->line('  Poller ID: ' . $p['id'] . ' - Name: ' . self::oneLine($p['name']));
 			}
 		}
 
@@ -242,7 +242,8 @@ final class MigratePollerCommand extends VersionedCommand {
 			$device = db_fetch_row_prepared('SELECT id, hostname, description, poller_id FROM host WHERE id = ?', [(int) $hostId]);
 
 			if (is_array($device) && $device !== []) {
-				$out->line("  ID: {$device['id']} - {$device['hostname']} ({$device['description']}) [Current Poller: {$device['poller_id']}]");
+				[$hostname, $description] = [self::oneLine($device['hostname']), self::oneLine($device['description'])];
+				$out->line("  ID: {$device['id']} - $hostname ($description) [Current Poller: {$device['poller_id']}]");
 			} else {
 				$out->line("  ID: $hostId - ERROR: Device not found");
 			}
@@ -301,16 +302,17 @@ final class MigratePollerCommand extends VersionedCommand {
 				(int) $full['snmp_retries']
 			);
 
+			// each device is one line of the output, the log and the rollback file
+			[$hostname, $description] = [self::oneLine($full['hostname']), self::oneLine($full['description'])];
+
 			if (is_error_message() || (int) $hostId !== (int) $full['id']) {
 				$errorCount++;
-				$out->fail('ERROR: Failed to migrate device ' . $full['id'] . ' (' . $full['description'] . ')');
+				$out->fail('ERROR: Failed to migrate device ' . $full['id'] . ' (' . $description . ')');
 
 				continue;
 			}
 
 			$successCount++;
-			// each device is one line of the log and of the rollback file
-			[$hostname, $description] = [self::oneLine($full['hostname']), self::oneLine($full['description'])];
 			cacti_log("Moving device $description (ID: {$full['id']}) from Poller {$full['poller_id']} to Poller $destPoller", false, 'MIGRATE');
 			$written = file_put_contents($migrationLogFile, date('Y-m-d H:i:s') . " - Migrated device ID: {$full['id']}, Hostname: $hostname, Description: $description, From Poller: {$full['poller_id']} to Poller: $destPoller" . PHP_EOL, FILE_APPEND);
 
@@ -322,7 +324,7 @@ final class MigratePollerCommand extends VersionedCommand {
 			}
 
 			if (!$quietMode) {
-				$out->line("Moved device: {$full['description']} (ID: {$full['id']}) to Poller $destPoller");
+				$out->line("Moved device: $description (ID: {$full['id']}) to Poller $destPoller");
 			}
 		}
 
