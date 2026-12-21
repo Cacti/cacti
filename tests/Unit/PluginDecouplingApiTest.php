@@ -222,12 +222,23 @@ describe('core plugin decoupling APIs', function () {
 			->and(cacti_sql_save_ok(false))->toBeFalse();
 	});
 
-	it('keeps a main database connection that still answers', function () {
+	it('asks the main database connection for an answer and keeps it', function () {
 		global $database_sessions;
 
-		$connection = $database_sessions[$this->db_key];
+		$connection = new class extends FakeMySQLPDO {
+			/** @var list<string> */
+			public array $asked = [];
+
+			public function query(string $statement, ?int $fetchMode = null, mixed ...$fetchModeArgs): PDOStatement|false {
+				$this->asked[] = $statement;
+
+				return parent::query($statement, $fetchMode, ...$fetchModeArgs);
+			}
+		};
+		$database_sessions[$this->db_key] = $connection;
 
 		expect(cacti_db_reconnect(false))->toBeTrue()
+			->and($connection->asked)->toBe(['SELECT 1'])
 			->and($database_sessions[$this->db_key])->toBe($connection);
 	});
 
