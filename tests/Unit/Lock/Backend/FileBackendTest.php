@@ -465,7 +465,7 @@ describe('checking a path before it is used', function () {
 			->and(fn () => FileBackend::openRegular($this->dir . '/missing', 'shown'))->toThrow(LockBackendFailure::class, 'Cannot open the lock file "shown": ');
 	});
 
-	test('a lock file is opened for writing when it can be, and read-only otherwise', function () {
+	test('a lock file is opened for writing when the user may write it', function () {
 		mkdir($this->dir, 0700);
 		$file = $this->dir . '/file';
 		file_put_contents($file, 'kept');
@@ -477,11 +477,16 @@ describe('checking a path before it is used', function () {
 			->and(flock($handle, LOCK_EX | LOCK_NB))->toBeTrue()
 			->and(file_get_contents($file))->toBe('kept');
 		fclose($handle);
+	});
 
+	test('a lock file the user may not write is opened read-only', function () {
 		if (posix_geteuid() === 0) {
-			return;
+			$this->markTestSkipped('root may write any file, so the read-only fallback cannot be reached.');
 		}
 
+		mkdir($this->dir, 0700);
+		$file = $this->dir . '/file';
+		file_put_contents($file, '');
 		chmod($file, 0400);
 		$handle = FileBackend::openRegular($file, 'shown');
 

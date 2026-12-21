@@ -98,7 +98,7 @@ test('a user session cannot run a collector check or refresh the snapshot', func
 });
 
 test('a refresh gives way to one that already holds the collector lock', function (): void {
-	$other = (new Cacti\Lock\Locker(new Cacti\Lock\Backend\FileBackend(CACTI_PATH_CACHE . '/locks')))->lock('health_' . POLLER_ID, null);
+	$other = (new Cacti\Lock\Locker(new Cacti\Lock\Backend\FileBackend(CACTI_PATH_CACHE . '/' . CactiHealth::LOCK_DIRECTORY)))->lock('health_' . POLLER_ID, null);
 
 	expect($other->take())->toBe(Cacti\Lock\TakeOutcome::Taken);
 

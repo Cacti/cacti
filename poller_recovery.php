@@ -294,8 +294,11 @@ if ($run) {
 	}
 
 	while (true) {
-		// a run that lost its only lock stops; what it has not sent is sent by the next run
+		/* A run that lost its only lock stops; what it has not sent is sent by
+		   the next run. It removes its pid only if no newer run replaced it. */
 		if (!cacti_run_lock_kept($recovery_lock, 'recovery')) {
+			db_execute_prepared("DELETE FROM settings WHERE name = 'recovery_pid' AND value = ?", [$my_pid], false, $local_db_cnn_id);
+
 			exit(1);
 		}
 

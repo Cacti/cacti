@@ -4440,7 +4440,7 @@ function cacti_process_registry_lock(string $tasktype, string $taskname, int $ta
  *
  * - Signs of tampering with the lock directory or file refuse the run.
  * - A lock directory that is merely unusable (cannot be created, entered or
- *   opened) leaves the named lock to guard the run, with a warning.
+ *   opened) leaves the named lock to guard the run, with an error logged.
  * - If the named lock is unavailable, the run is refused.
  * Problems are logged and reported to the administrator at most once an
  * hour for each kind of problem.
@@ -4475,7 +4475,7 @@ function cacti_run_lock(string $name, ?string $directory = null, ?PDO $connectio
 		return null;
 	} catch (Throwable $e) {
 		$file = null;
-		cacti_run_lock_alert('unusable', $name, sprintf('ERROR: The run lock for %s cannot use the lock directory %s: %s. Only the database lock guards this run, and it is lost if the database connection drops. If the directory is at fault, fix it, for example with chown to the user running the poller, or remove it so that user recreates it.', $name, $directory, $e->getMessage()), true);
+		cacti_run_lock_alert('unusable', $name, sprintf('ERROR: The run lock for %s cannot use the lock directory %s: %s. Only the database lock guards this run, and it is lost if the database connection drops. If the directory is at fault, fix it, for example with chown to the user running the poller, or remove it so that user recreates it.', $name, $directory, $e->getMessage()));
 	}
 
 	try {
@@ -4508,24 +4508,29 @@ function cacti_run_lock(string $name, ?string $directory = null, ?PDO $connectio
  * @return bool False when the run lost its only lock and must stop.
  */
 function cacti_run_lock_kept(\Cacti\Lock\HeldLocks $locks, string $name) : bool {
+	$reason = '';
+
 	try {
 		$held = $locks->isHeld();
 	} catch (Throwable $e) {
-		$held = false;
+		$held   = false;
+		$reason = ': ' . $e->getMessage();
 	}
 
 	if ($held) {
 		return true;
 	}
 
-	// The file lock is kept by this process until it ends, so with it the run is still guarded.
+	// cacti_run_lock() returns the file lock and the named lock, or the named
+	// lock alone. A file lock lasts as long as this process, so with two
+	// locks only the named one can have been lost.
 	if (count($locks) > 1) {
-		cacti_log(sprintf('WARNING: The database lock for %s was lost, probably with its database connection; the file lock still guards the run.', $name), false, 'POLLER');
+		cacti_log(sprintf('WARNING: The database lock for %s was lost, probably with its database connection%s. The file lock still keeps out runs that can use the lock directory, but not a run that cannot.', $name, $reason), false, 'POLLER');
 
 		return true;
 	}
 
-	cacti_log(sprintf('ERROR: The run lock for %s was lost, probably with its database connection, and the lock directory is unusable; stopping so that another run cannot overlap this one.', $name), true, 'POLLER');
+	cacti_log(sprintf('ERROR: The run lock for %s was lost, probably with its database connection%s, and the lock directory is unusable; stopping so that another run cannot overlap this one.', $name, $reason), true, 'POLLER');
 
 	return false;
 }
