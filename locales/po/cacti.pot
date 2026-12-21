@@ -15701,6 +15701,11 @@ msgstr ""
 msgid "2FA has been enabled and verified"
 msgstr ""
 
+#: lib/boost.php
+#, php-format
+msgid "%s TBytes"
+msgstr ""
+
 #: lib/boost.php utilities.php
 #, php-format
 msgid "%s MBytes"

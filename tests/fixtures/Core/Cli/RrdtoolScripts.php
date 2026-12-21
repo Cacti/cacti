@@ -89,7 +89,7 @@ function db_execute_prepared(string $sql, array $params = []) : bool {
 	return true;
 }
 
-foreach (['cacti_sizeof', 'cacti_escapeshellarg', 'cacti_escapeshellcmd', 'cacti_rrdtool_read_answer', 'cacti_version_compare', 'version_to_bits', 'format_cacti_version', 'get_supported_rrdtool_version', 'is_resource_writable', 'array_rekey'] as $function) {
+foreach (['cacti_sizeof', 'cacti_escapeshellarg', 'cacti_escapeshellcmd', 'cacti_rrdtool_read_answer', 'cacti_version_compare', 'version_to_parts', 'format_cacti_version', 'get_supported_rrdtool_version', 'is_resource_writable', 'array_rekey'] as $function) {
 	cacti_fixture_source_function($fixture_root . '/lib/functions.php', $function, '');
 }
 

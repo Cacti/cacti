@@ -38,7 +38,7 @@ beforeEach(function () {
 		require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 		defined('CACTI_VERSION_FORMAT_FULL') || define('CACTI_VERSION_FORMAT_FULL', 1);
 
-		foreach (['cacti_sizeof', 'cacti_strtoupper', 'char_to_dec', 'format_cacti_version', 'version_to_bits', 'cacti_version_compare'] as $function) {
+		foreach (['cacti_sizeof', 'cacti_strtoupper', 'char_to_dec', 'format_cacti_version', 'version_to_parts', 'cacti_version_compare'] as $function) {
 			if (!function_exists($function)) {
 				cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/functions.php', $function, '');
 			}

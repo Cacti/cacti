@@ -266,7 +266,7 @@ require_once $root . '/lib/Installer/CommandRunner.php';
 require_once $root . '/lib/Installer/DependencyPreflight.php';
 
 // UpgradePlan compares versions with the functions that the upgrade itself uses.
-foreach (['cacti_sizeof', 'format_cacti_version', 'version_to_bits', 'cacti_version_compare'] as $function) {
+foreach (['cacti_sizeof', 'format_cacti_version', 'version_to_parts', 'cacti_version_compare'] as $function) {
 	cacti_fixture_source_function($root . '/lib/functions.php', $function, '');
 }
 
