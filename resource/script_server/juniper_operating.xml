@@ -12,7 +12,6 @@
 	<index_order>jnxOperatingDescr:jnxOperatingIndex</index_order>
 	<index_order_type>alphabetic</index_order_type>
 	<index_title_format>|chosen_order_field|</index_title_format>
-
 	<fields>
 		<jnxOperatingIndex>
 			<name>Operating Index</name>
@@ -29,7 +28,6 @@
 			<direction>input</direction>
 			<query_name>state</query_name>
 		</jnxOperatingState>
-
 		<jnxOperatingCPU>
 			<name>CPU Utilization</name>
 			<direction>output</direction>
@@ -45,5 +43,20 @@
 			<direction>output</direction>
 			<query_name>buffer</query_name>
 		</jnxOperatingBuffer>
+		<jnxOperatingCPUSample>
+			<name>jnxOperatingCPU sample</name>
+			<direction>input</direction>
+			<query_name>cpu</query_name>
+		</jnxOperatingCPUSample>
+		<jnxOperatingTempSample>
+			<name>jnxOperatingTemp sample</name>
+			<direction>input</direction>
+			<query_name>temp</query_name>
+		</jnxOperatingTempSample>
+		<jnxOperatingBufferSample>
+			<name>jnxOperatingBuffer sample</name>
+			<direction>input</direction>
+			<query_name>buffer</query_name>
+		</jnxOperatingBufferSample>
 	</fields>
 </interface>
