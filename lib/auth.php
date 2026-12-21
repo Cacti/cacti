@@ -1555,21 +1555,15 @@ function is_graph_template_allowed(int $graph_template_id, int $user = 0) : bool
 /**
  * Checks whether the current user may see an item of a tree, by the rules the tree navigation
  * uses to list it: the tree is published and allowed, a device is an allowed device and a branch
- * holds something the user may view. The answer is kept for the rest of the request.
+ * holds something the user may view. The branch check is answered from the visibility
+ * that get_tree_visible_branches() keeps for the request, so a tree write or a permission
+ * reset is seen by the next check.
  *
  * @param int $item_id The id of the tree item.
  *
  * @return bool True if the user may see the item, otherwise false.
  */
 function is_tree_item_allowed(int $item_id) : bool {
-	static $cache = [];
-
-	$key = (int) ($_SESSION[SESS_USER_ID] ?? 0) . ':' . $item_id;
-
-	if (isset($cache[$key])) {
-		return $cache[$key];
-	}
-
 	$item = db_fetch_row_prepared('SELECT gti.graph_tree_id, gti.parent, gti.host_id, gti.site_id
 		FROM graph_tree_items AS gti
 		INNER JOIN graph_tree AS gt
@@ -1588,8 +1582,6 @@ function is_tree_item_allowed(int $item_id) : bool {
 	} else {
 		$allowed = !is_tree_branch_empty($item['graph_tree_id'], $item_id);
 	}
-
-	$cache[$key] = $allowed;
 
 	return $allowed;
 }

@@ -45,6 +45,7 @@ $GLOBALS['probe'] = [
 	'headers'  => [],
 	'rendered' => [],
 	'checks'   => 0,
+	'reads'    => 0,
 	'result'   => null,
 ];
 $GLOBALS['names'] = [
@@ -164,6 +165,10 @@ function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
 		$row  = ['id' => $id, 'local_graph_id' => 0] + $item;
 
 		if (str_contains($sql, 'graph_tree_id IN (')) {
+			if ($id === array_key_first($GLOBALS['items'])) {
+				$GLOBALS['probe']['reads']++;
+			}
+
 			if (in_array($row['graph_tree_id'], $params, true)) {
 				$rows[] = $row;
 			}
@@ -302,6 +307,7 @@ register_shutdown_function(static function () : void {
 		'rendered' => $GLOBALS['probe']['rendered'],
 		'session'  => $_SESSION,
 		'checks'   => $GLOBALS['probe']['checks'],
+		'reads'    => $GLOBALS['probe']['reads'],
 	], JSON_THROW_ON_ERROR) . "\n";
 });
 
@@ -337,14 +343,14 @@ switch ($scenario['mode']) {
 
 		break;
 	case 'title':
-		$load('auth.php', 'get_tree_visible_branches', 'is_tree_branch_empty', 'is_tree_item_allowed');
+		$load('auth.php', 'get_tree_visible_branches', 'tree_visible_branches_cache', 'reset_tree_visible_branches', 'is_tree_branch_empty', 'is_tree_item_allowed');
 		$load('functions.php', 'draw_navigation_text');
 
 		$GLOBALS['probe']['result'] = draw_navigation_text('title');
 
 		break;
 	case 'item':
-		$load('auth.php', 'get_tree_visible_branches', 'is_tree_branch_empty', 'is_tree_item_allowed');
+		$load('auth.php', 'get_tree_visible_branches', 'tree_visible_branches_cache', 'reset_tree_visible_branches', 'is_tree_branch_empty', 'is_tree_item_allowed');
 
 		$GLOBALS['probe']['result'] = [];
 
@@ -355,6 +361,16 @@ switch ($scenario['mode']) {
 				$GLOBALS['probe']['result'][] = is_tree_item_allowed($id);
 			}
 		}
+
+		break;
+	case 'item_after_change':
+		$load('auth.php', 'get_tree_visible_branches', 'tree_visible_branches_cache', 'reset_tree_visible_branches', 'is_tree_branch_empty', 'is_tree_item_allowed');
+
+		// the empty branch receives the permitted device, as a tree write would add it
+		$GLOBALS['probe']['result'] = [is_tree_item_allowed(20)];
+		$GLOBALS['items'][60]       = ['graph_tree_id' => 4, 'parent' => 20, 'host_id' => 2, 'site_id' => 0, 'title' => ''];
+		reset_tree_visible_branches();
+		$GLOBALS['probe']['result'][] = is_tree_item_allowed(20);
 
 		break;
 	case 'pane_names':
@@ -375,7 +391,7 @@ switch ($scenario['mode']) {
 
 		break;
 	case 'content':
-		$load('auth.php', 'get_tree_visible_branches', 'is_tree_branch_empty', 'is_tree_item_allowed');
+		$load('auth.php', 'get_tree_visible_branches', 'tree_visible_branches_cache', 'reset_tree_visible_branches', 'is_tree_branch_empty', 'is_tree_item_allowed');
 		$load('html_tree.php', 'html_tree_get_content');
 
 		html_tree_get_content();

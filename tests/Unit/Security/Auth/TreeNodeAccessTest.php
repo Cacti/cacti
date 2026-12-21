@@ -76,11 +76,16 @@ test('a tree item is visible by the rules of the tree navigation', function () :
 		->toBe([false, false, false, true, true, false, true, false, true, false]);
 });
 
-test('a tree item is checked once per request and user', function () : void {
+test('a tree is read once per request and user to check its items', function () : void {
 	$result = tree_node_access_probe(['mode' => 'item', 'ids' => [21, 21, 20, 20], 'users' => [5, 6]]);
 
+	// user 6 may not view the tree, so only user 5 needs its branches
 	expect($result['result'])->toBe([true, true, false, false, false, false, false, false])
-		->and($result['checks'])->toBe(4);
+		->and($result['reads'])->toBe(1);
+});
+
+test('a tree item is checked again after the visibility cache is reset', function () : void {
+	expect(tree_node_access_probe(['mode' => 'item_after_change'])['result'])->toBe([false, true]);
 });
 
 test('the branches above a device are named once, also in a stored parent loop', function (int $id, array $names, array $path) : void {
