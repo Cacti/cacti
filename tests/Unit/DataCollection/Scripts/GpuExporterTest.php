@@ -69,13 +69,13 @@ test('GPU parser bounds response size line length and entity cardinality', funct
 });
 
 test('GPU endpoint configuration rejects redirects credentials and implicit cleartext', function () {
-	expect(gpu_exporter_validate_config(['url' => 'https://node-a:9400/metrics']))->toBeTrue();
-	expect(gpu_exporter_validate_config(['url' => 'http://127.0.0.1:9400/metrics', 'allow_http' => true]))->toBeTrue();
+	expect(cacti_exporter_validate_config(['url' => 'https://node-a:9400/metrics']))->toBeTrue();
+	expect(cacti_exporter_validate_config(['url' => 'http://127.0.0.1:9400/metrics', 'allow_http' => true]))->toBeTrue();
 
 	foreach (['http://node-a/metrics', 'file:///etc/passwd', 'https://user:pass@node-a/metrics', 'https://node-a/metrics?token=secret', "https://node-a/metrics\r\nX: bad"] as $url) {
-		expect(gpu_exporter_validate_config(['url' => $url]))->toBeFalse();
+		expect(cacti_exporter_validate_config(['url' => $url]))->toBeFalse();
 	}
-	expect(gpu_exporter_validate_config(['url' => 'http://node-a/metrics', 'allow_http' => true, 'bearer_env' => 'TOKEN']))->toBeFalse();
+	expect(cacti_exporter_validate_config(['url' => 'http://node-a/metrics', 'allow_http' => true, 'bearer_env' => 'TOKEN']))->toBeFalse();
 });
 
 test('GPU snapshots share bounded work refresh configuration and discard failed renewals', function () {

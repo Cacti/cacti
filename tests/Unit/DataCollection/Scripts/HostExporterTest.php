@@ -267,11 +267,22 @@ test('fractional samples in scientific notation become plain decimals', function
 	// Go exporters switch to an exponent from 1e+06; discovery rules and pollers need plain digits.
 	$cases = ['1.23456789e+06' => '1234567.89', '1e+06' => '1000000', '7e-05' => '0.00007', '1.5E3' => '1500', '+2.50e0' => '2.50', '0e+10' => '0',
 		'2.5' => '2.5', '.5' => '0.5', '5.' => '5', '+7' => '7', '18446744073709551615' => '18446744073709551615', '1e-400' => '0', '1e+300' => 'U', '1e400' => 'U',
-		'1' . str_repeat('0', 60) . 'e-41' => '1' . str_repeat('0', 19) . '.' . str_repeat('0', 41), '.19E+41' => '19' . str_repeat('0', 39), '0.' . str_repeat('0', 50) . '1e45' => '0.000001', str_repeat('9', 340) => 'U', '1e99999999999999999999' => 'U'];
+		'1' . str_repeat('0', 60) . 'e-41' => '1' . str_repeat('0', 19) . '.' . str_repeat('0', 41), '.19E+41' => '19' . str_repeat('0', 39), '0.' . str_repeat('0', 50) . '1e45' => '0.000001', str_repeat('9', 340) => 'U', '1e99999999999999999999' => 'U',
+		'-0' => '0', '-0.0e5' => '0', '-1' => 'U', '-0.5' => 'U'];
 
 	foreach ($cases as $sample => $expected) {
 		expect(cacti_exporter_nonnegative((string) $sample), (string) $sample)->toBe($expected);
 	}
 	$row = array_values(host_exporter_parse(host_exporter_disk_fixture('nvme0n1', 'eui.0123456789abcdef', '1000', '1.23456789e+06'), 'node_disk'))[0];
 	expect($row['read_time'])->toBe('1234567.89');
+});
+
+test('a label value up to the line limit does not void the snapshot', function () {
+	$value  = str_repeat('a', 16000);
+	$text   = 'node_x{first="' . $value . '"} 1' . "\n" . 'node_x{first="' . str_repeat('\\\\', 8000) . '"} 2' . "\n";
+	$sample = cacti_exporter_samples($text, ['node_x' => true]);
+
+	expect($sample)->toBeArray()->toHaveCount(2)
+		->and($sample[0]['labels']['first'])->toBe($value)
+		->and($sample[1]['labels']['first'])->toBe(str_repeat('\\', 8000));
 });

@@ -128,7 +128,7 @@ function cacti_exporter_labels(string $text): ?array {
 	$offset = 0;
 
 	while ($offset < strlen($text)) {
-		if (count($labels) >= 64 || !preg_match('/\G\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*"((?:[^"\\\\]|\\\\[\\\\"n])*)"\s*(?:,\s*|$)/', $text, $match, 0, $offset)) {
+		if (count($labels) >= 64 || !preg_match('/\G\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*"((?:[^"\\\\]++|\\\\[\\\\"n])*+)"\s*(?:,\s*|$)/', $text, $match, 0, $offset)) {
 			return null;
 		}
 
@@ -289,7 +289,7 @@ function cacti_exporter_decimal(string $value): string {
 function cacti_exporter_nonnegative(string $value): string {
 	$decimal = cacti_exporter_decimal($value);
 
-	return str_starts_with($value, '-') ? 'U' : $decimal;
+	return str_starts_with($decimal, '-') ? 'U' : $decimal;
 }
 
 /**

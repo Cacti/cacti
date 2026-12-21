@@ -28,16 +28,8 @@ function gpu_exporter_profiles(): array {
 }
 
 /** The GPU entry points retain their existing settings and provider contract. */
-function gpu_exporter_validate_config(array $config): bool {
-	return cacti_exporter_validate_config($config);
-}
-
 function gpu_exporter_fetch(array $config): ?string {
 	return cacti_exporter_fetch($config);
-}
-
-function gpu_exporter_labels(string $text): ?array {
-	return cacti_exporter_labels($text);
 }
 
 function gpu_exporter_configuration(int $host_id, string $profile, int $poller_id, ?callable $lookup = null): ?array {
@@ -132,7 +124,7 @@ function gpu_exporter_parse(string $text, string $profile): array {
 			? (!str_starts_with($value, '-') && (strlen($digits) > 19 || (strlen($digits) === 19 && strcmp($digits, '9223372036854775792') >= 0)))
 			: $number >= 140737488355328.0;
 
-		if ($blank || ($integer && !cacti_exporter_integer($value)) || $number < $fields[$field]['min'] ||
+		if ($blank || $number < $fields[$field]['min'] ||
 			($fields[$field]['max'] !== null && $number > $fields[$field]['max'])) {
 			continue;
 		}
