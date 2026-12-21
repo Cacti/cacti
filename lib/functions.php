@@ -1064,7 +1064,11 @@ function set_user_setting(string $config_name, mixed $value, mixed $user = null)
 			ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)',
 			[$user, $config_name, $value]);
 
-		$_SESSION[OPTIONS_USER][$config_name] = $value;
+		// The session cache holds the signed-in user's settings only.
+		if (isset($_SESSION[SESS_USER_ID]) && $user == $_SESSION[SESS_USER_ID]) {
+			$_SESSION[OPTIONS_USER][$config_name] = $value;
+		}
+
 		$settings_user[$config_name]['value'] = $value;
 	}
 }
