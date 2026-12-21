@@ -174,3 +174,30 @@ test('cli/poller_metrics.php rejects a --poller-id that is not a whole number', 
 			->and(implode("\n", $out))->toContain('ERROR: --poller-id must be');
 	}
 });
+
+test('cli/poller_metrics.php names development, beta and release versions as Cacti does', function (string $stored, string $shown) {
+	$root = sys_get_temp_dir() . '/cacti-version-' . bin2hex(random_bytes(6));
+	mkdir($root . '/cli', 0700, true);
+	mkdir($root . '/include');
+
+	try {
+		copy(dirname(__DIR__, 3) . '/cli/poller_metrics.php', $root . '/cli/poller_metrics.php');
+		file_put_contents($root . '/include/cacti_version', $stored . "\n");
+		exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($root . '/cli/poller_metrics.php') . ' --version', $output, $status);
+	} finally {
+		array_map(unlink(...), glob($root . '/*/*') ?: []);
+		rmdir($root . '/cli');
+		rmdir($root . '/include');
+		rmdir($root);
+	}
+
+	expect($status)->toBe(0)
+		->and($output)->toBe(['Cacti Poller Metrics Utility, Version ' . $shown]);
+})->with([['1.3.0.-1', '1.3.0 - Dev'], ['1.3.0.2', '1.3.0 - Beta 2'], ['1.3.0', '1.3.0']]);
+
+test('cli/poller_metrics.php reads a flag after --poller-id or --format as its value', function (string $arguments, string $error) {
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__, 3) . '/cli/poller_metrics.php') . ' ' . $arguments . ' 2>&1', $output, $status);
+
+	expect($status)->toBe(1)
+		->and(implode("\n", $output))->toContain($error);
+})->with([['--poller-id -v', 'ERROR: --poller-id must be'], ['--format -h', "ERROR: Unknown --format '-h'"]]);
