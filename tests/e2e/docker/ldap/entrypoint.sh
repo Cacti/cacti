@@ -53,7 +53,6 @@ if [ ! -e "$SEEDED" ]; then
 		-CAkey "$TLS_DIR/ca.key" -CAcreateserial -days 2 \
 		-extfile "$TLS_DIR/server.ext" -out "$TLS_DIR/server.crt" 2>/dev/null
 	rm -f "$TLS_DIR/ca.key" "$TLS_DIR/server.csr" "$TLS_DIR/server.ext" "$TLS_DIR/ca.srl"
-	chown -R openldap:openldap "$TLS_DIR"
 
 	base_dn="dc=$(printf '%s' "$LDAP_DOMAIN" | sed 's/\./,dc=/g')"
 	admin_dn="cn=admin,$base_dn"
@@ -163,9 +162,6 @@ if [ ! -e "$SEEDED" ]; then
 	done
 
 	touch "$SEEDED"
-	chown -R openldap:openldap "$CONFIG_DIR" "$DATA_DIR"
 fi
 
-chown openldap:openldap "$RUN_DIR"
-
-exec slapd -h 'ldap:/// ldaps:/// ldapi:///' -u openldap -g openldap -F "$CONFIG_DIR" -d "${LDAP_LOG_LEVEL:-stats}"
+exec slapd -h 'ldap:/// ldaps:/// ldapi:///' -F "$CONFIG_DIR" -d "${LDAP_LOG_LEVEL:-stats}"

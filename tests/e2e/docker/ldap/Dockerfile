@@ -20,10 +20,14 @@ RUN set -eux; \
 	echo 'slapd slapd/no_configuration boolean true' | debconf-set-selections; \
 	apt-get update; \
 	DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ldap-utils openssl slapd; \
-	rm -rf /var/lib/apt/lists/* /etc/ldap/slapd.d/* /var/lib/ldap/*
+	rm -rf /var/lib/apt/lists/* /etc/ldap/slapd.d/* /var/lib/ldap/*; \
+	install -d -o openldap -g openldap /etc/ldap/slapd.d /etc/ldap/tls /var/lib/ldap /var/run/slapd
 
 COPY entrypoint.sh /usr/local/bin/ldap-entrypoint
 
 EXPOSE 389 636
+
+# Docker lets an unprivileged user bind ports below 1024 inside the container.
+USER openldap
 
 ENTRYPOINT ["/usr/local/bin/ldap-entrypoint"]
