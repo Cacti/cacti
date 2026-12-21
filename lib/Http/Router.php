@@ -21,21 +21,31 @@ declare(strict_types = 1);
 
 namespace Cacti\Http;
 
-use Cacti\Http\Psr\Psr15MiddlewareAdapter;
 use Closure;
-use Psr\Http\Server\MiddlewareInterface;
 use Throwable;
 
 /**
  * Native Cacti REST router with nested route groups, parameter constraints,
  * and middleware support (replacing Slim).
+ *
+ * It matches the way the API behaved under Slim: the path is URL-decoded
+ * before matching, a trailing slash is a different path, and middleware
+ * added to a group, or to the router itself, wraps every route in it no
+ * matter whether the route was added before or after the middleware.
  */
 final class Router {
-	/** @var list<array{method: string, pattern: string, regex: string, handler: Closure, middleware: list<Closure>}> */
+	/** @var list<array{method: string, pattern: string, regex: string, handler: Closure, scopes: list<int>}> */
 	private array $routes = [];
 
-	/** @var list<Closure> */
-	private array $middleware = [];
+	/**
+	 * Middleware per scope.  Scope 0 is the router; each group() call opens a new one.
+	 *
+	 * @var array<int, list<Closure>>
+	 */
+	private array $middleware = [0 => []];
+
+	/** @var list<int> The scopes enclosing the routes being added, outermost first */
+	private array $scopes = [0];
 
 	private string $prefix = '';
 
@@ -70,37 +80,43 @@ final class Router {
 			'pattern'    => $fullPattern,
 			'regex'      => self::compilePattern($fullPattern),
 			'handler'    => Closure::fromCallable($handler),
-			'middleware' => $this->middleware,
+			'scopes'     => $this->scopes,
 		];
 
 		return $this;
 	}
 
-	public function use(callable|MiddlewareInterface $middleware) : self {
-		$this->middleware[] = $middleware instanceof MiddlewareInterface
-			? Psr15MiddlewareAdapter::wrap($middleware)
-			: Closure::fromCallable($middleware);
+	/**
+	 * Add middleware to the current group, or to the router outside any group.
+	 * It receives the request and the next handler and returns a Response.
+	 */
+	public function use(callable $middleware) : self {
+		$this->middleware[end($this->scopes)][] = Closure::fromCallable($middleware);
 
 		return $this;
 	}
 
 	public function group(string $prefix, callable $callback) : self {
-		$prevPrefix     = $this->prefix;
-		$prevMiddleware = $this->middleware;
-		$this->prefix   = self::joinPaths($prevPrefix, $prefix);
+		$prevPrefix   = $this->prefix;
+		$scope        = count($this->middleware);
+		$this->prefix = self::joinPaths($prevPrefix, $prefix);
+
+		$this->middleware[$scope] = [];
+		$this->scopes[]           = $scope;
 
 		try {
 			$callback($this);
 		} finally {
-			$this->prefix     = $prevPrefix;
-			$this->middleware = $prevMiddleware;
+			$this->prefix = $prevPrefix;
+			array_pop($this->scopes);
 		}
 
 		return $this;
 	}
 
 	public function dispatch(Request $request, bool $developerMode = false) : Response {
-		$path         = $request->path();
+		// Slim matched against the decoded path too
+		$path         = rawurldecode($request->path());
 		$method       = $request->method();
 		$allowed      = [];
 
@@ -125,8 +141,13 @@ final class Router {
 
 			$boundRequest = $request->withParams($params);
 			$pipeline     = $route['handler'];
+			$middleware   = [];
 
-			foreach (array_reverse($route['middleware']) as $mw) {
+			foreach ($route['scopes'] as $scope) {
+				array_push($middleware, ...$this->middleware[$scope]);
+			}
+
+			foreach (array_reverse($middleware) as $mw) {
 				$next     = $pipeline;
 				$pipeline = static fn (Request $req) : Response => $mw($req, $next);
 			}
@@ -180,18 +201,22 @@ final class Router {
 		return $trimmed === '' ? '/' : $trimmed;
 	}
 
+	/**
+	 * Turn a route pattern into a regex.  Only the {name} and {name:regex}
+	 * placeholders are regex; every other character is matched literally.
+	 */
 	private static function compilePattern(string $pattern) : string {
-		$regex = preg_replace_callback(
-			'/\{([a-zA-Z_][a-zA-Z0-9_]*)(?::([^}]+))?\}/',
-			static function (array $m) : string {
-				$name       = $m[1];
-				$constraint = $m[2] ?? '[^/]+';
+		$parts = preg_split('/(\{[a-zA-Z_][a-zA-Z0-9_]*(?::[^}]+)?\})/', $pattern, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY);
+		$regex = '';
 
-				return '(?P<' . $name . '>' . $constraint . ')';
-			},
-			$pattern
-		);
+		foreach ($parts === false ? [$pattern] : $parts as $part) {
+			if (preg_match('/^\{([a-zA-Z_][a-zA-Z0-9_]*)(?::([^}]+))?\}$/', $part, $m) === 1) {
+				$regex .= '(?P<' . $m[1] . '>' . ($m[2] ?? '[^/]+') . ')';
+			} else {
+				$regex .= preg_quote($part, '#');
+			}
+		}
 
-		return '#^' . ($regex ?? preg_quote($pattern, '#')) . '$#';
+		return '#^' . $regex . '$#';
 	}
 }

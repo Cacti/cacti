@@ -223,10 +223,12 @@ final class Request {
 		return (string) ($this->server['REMOTE_ADDR'] ?? '127.0.0.1');
 	}
 
+	/**
+	 * Make the path absolute.  A trailing slash is kept: under Slim '/v1/hosts/'
+	 * and '/v1/hosts' were different paths, and the router keeps them apart.
+	 */
 	private static function normalizePath(string $path) : string {
-		$trimmed = '/' . trim($path, '/');
-
-		return $trimmed === '' ? '/' : $trimmed;
+		return '/' . ltrim($path, '/');
 	}
 
 	/**

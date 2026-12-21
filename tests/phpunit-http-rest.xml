@@ -7,6 +7,7 @@
 	<testsuites>
 		<testsuite name="Cacti HTTP and REST">
 			<file>Unit/Http/CactiHttpRouterTest.php</file>
+			<file>Unit/ApiDenyByDefaultTest.php</file>
 			<file>integration/RestHttpRouterE2ETest.php</file>
 		</testsuite>
 	</testsuites>

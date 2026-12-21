@@ -19,14 +19,9 @@
 
 declare(strict_types = 1);
 
-use Cacti\Http\Psr\Psr7Bridge;
 use Cacti\Http\Request;
 use Cacti\Http\Response;
 use Cacti\Http\Router;
-use Psr\Http\Message\ResponseInterface;
-use Psr\Http\Message\ServerRequestInterface;
-use Psr\Http\Server\MiddlewareInterface;
-use Psr\Http\Server\RequestHandlerInterface;
 
 test('Request parses URI query, headers, JSON bodies, and route parameters', function () : void {
 	$req = Request::create(
@@ -120,37 +115,58 @@ test('Router supports nested groups, typed path parameters, middleware, 404, 405
 		->and($devErr->body())->toContain('db secret leaked');
 });
 
-test('Psr7Bridge and Router::use() support PSR-7 messages and PSR-15 middleware', function () : void {
-	$cactiReq = Request::create('POST', '/v1/ping?a=1', [], [], ['X-Test' => 'yes'], [], '{"ok":true}');
-	$psrReq   = Psr7Bridge::toPsrRequest($cactiReq);
-
-	expect($psrReq)->toBeInstanceOf(ServerRequestInterface::class)
-		->and($psrReq->getMethod())->toBe('POST')
-		->and($psrReq->getQueryParams())->toBe(['a' => '1'])
-		->and($psrReq->getHeaderLine('X-Test'))->toBe('yes');
-
-	$roundReq = Psr7Bridge::fromPsrRequest($psrReq);
-	expect($roundReq->method())->toBe('POST')
-		->and($roundReq->query('a'))->toBe('1')
-		->and($roundReq->json())->toBe(['ok' => true]);
-
-	$psrResp = Psr7Bridge::toPsrResponse(Response::json(['pong' => true], 202, ['X-Cacti' => '1']));
-	expect($psrResp)->toBeInstanceOf(ResponseInterface::class)
-		->and($psrResp->getStatusCode())->toBe(202);
-
+test('literal route segments are matched literally, not as a regex', function () : void {
 	$router = new Router();
-	$router->use(new class implements MiddlewareInterface {
-		public function process(ServerRequestInterface $request, RequestHandlerInterface $handler) : ResponseInterface {
-			$response = $handler->handle($request->withHeader('X-Psr15', 'injected'));
+	$router->get('/v1/report.json', fn () : Response => Response::text('report'));
+	$router->get('/v1/a+b', fn () : Response => Response::text('plus'));
 
-			return $response->withHeader('X-Middleware', 'psr15');
-		}
+	expect($router->dispatch(Request::create('GET', '/v1/report.json'))->status())->toBe(200)
+		->and($router->dispatch(Request::create('GET', '/v1/reportXjson'))->status())->toBe(404)
+		->and($router->dispatch(Request::create('GET', '/v1/a+b'))->body())->toBe('plus')
+		->and($router->dispatch(Request::create('GET', '/v1/aab'))->status())->toBe(404);
+});
+
+test('the path is URL-decoded before matching, so parameters arrive decoded', function () : void {
+	$router = new Router();
+	$router->get('/hosts/{name}', fn (Request $req) : Response => Response::text((string) $req->param('name')));
+	$router->get("/caf\u{e9}", fn () : Response => Response::text('literal'));
+
+	expect($router->dispatch(Request::create('GET', '/hosts/core%20one'))->body())->toBe('core one')
+		->and($router->dispatch(Request::create('GET', '/hosts/a%2Bb'))->body())->toBe('a+b')
+		->and($router->dispatch(Request::create('GET', '/caf%C3%A9'))->body())->toBe('literal');
+});
+
+test('middleware added to a group or the router applies to every route in it, whenever it is added', function () : void {
+	$router = new Router();
+
+	$router->group('/v1', function (Router $v1) : void {
+		$v1->get('/early', fn () : Response => Response::text('early'));
+
+		$v1->use(fn (Request $req, callable $next) : Response => $next($req)->withHeader('X-Group', 'v1'));
+
+		$v1->get('/late', fn () : Response => Response::text('late'));
 	});
 
-	$router->get('/check', fn (Request $req) : Response => Response::json(['hdr' => $req->header('x-psr15')]));
+	$router->get('/outside', fn () : Response => Response::text('outside'));
+	$router->use(fn (Request $req, callable $next) : Response => $next($req)->withHeader('X-Root', '1'));
 
-	$res = $router->dispatch(Request::create('GET', '/check'));
-	expect($res->status())->toBe(200)
-		->and($res->header('X-Middleware'))->toBe('psr15')
-		->and($res->body())->toBe('{"hdr":"injected"}');
+	$early   = $router->dispatch(Request::create('GET', '/v1/early'));
+	$late    = $router->dispatch(Request::create('GET', '/v1/late'));
+	$outside = $router->dispatch(Request::create('GET', '/outside'));
+
+	expect($early->header('X-Group'))->toBe('v1')
+		->and($late->header('X-Group'))->toBe('v1')
+		->and($early->header('X-Root'))->toBe('1')
+		->and($outside->header('X-Root'))->toBe('1')
+		->and($outside->header('X-Group'))->toBeNull();
+});
+
+test('a trailing slash is a different path, as it was under Slim', function () : void {
+	$router = new Router();
+	$router->get('/', fn () : Response => Response::text('root'));
+	$router->get('/v1/hosts/{id:\d+}', fn () : Response => Response::text('host'));
+
+	expect($router->dispatch(Request::create('GET', '/'))->body())->toBe('root')
+		->and($router->dispatch(Request::create('GET', '/v1/hosts/7'))->status())->toBe(200)
+		->and($router->dispatch(Request::create('GET', '/v1/hosts/7/'))->status())->toBe(404);
 });

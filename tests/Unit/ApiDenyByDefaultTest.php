@@ -13,10 +13,14 @@
 */
 
 /*
- * issue#7715. The API scaffold has no route-level authorization.
- * The entry point must refuse requests before constructing the router
- * unless the operator explicitly enabled the API.
+ * issue#7715. The API scaffold has no route-level authorization, so it must
+ * refuse every request unless the operator explicitly enabled the API.  The
+ * requests below go through the real routes in api/include/router.php.
  */
+
+use Cacti\Http\Request;
+
+require_once CACTI_PATH_BASE . '/api/include/router.php';
 
 $api = file_get_contents(CACTI_PATH_BASE . '/api/public/index.php');
 
@@ -24,39 +28,67 @@ test('the entry point reads', function () use ($api) {
 	expect($api)->toBeString()->not->toBeEmpty();
 });
 
-test('no route consults a realm, a session or a token', function () use ($api) {
-	$db = file_get_contents(CACTI_PATH_BASE . '/api/include/db_functions.php');
+test('no route consults a realm, a session or a token', function () {
+	$db     = file_get_contents(CACTI_PATH_BASE . '/api/include/db_functions.php');
+	$routes = file_get_contents(CACTI_PATH_BASE . '/api/include/router.php');
 
 	/* If this ever stops being true the gate below can be reconsidered; while it
 	   holds, serving without the gate means serving to anyone. */
 	foreach (['is_realm_allowed', 'sess_user_id', 'Bearer'] as $needle) {
-		expect($api)->not->toContain($needle)
+		expect($routes)->not->toContain($needle)
 			->and($db)->not->toContain($needle);
 	}
 });
 
-test('it refuses unless the setting says otherwise', function () use ($api) {
-	expect($api)->toContain("if (read_config_option('api_enabled') !== 'on') {")
-		->and($api)->toContain('http_response_code(404);');
+test('a disabled API answers every request with an empty 404', function (string $method, string $path) {
+	$response = api_respond(api_router(), Request::create($method, $path), false, true);
 
-	/* an empty 404 reads like any other missing path; a JSON error body would
-	   confirm an API is behind it */
-	expect($api)->not->toContain("print json_encode(['error' => 'Not found']);")
-		->and($api)->not->toContain("header('Content-Type: application/json');");
+	/* an empty 404 reads like any other missing path; a JSON error body or a
+	   405 would confirm an API is behind it */
+	expect($response->status())->toBe(404)
+		->and($response->body())->toBe('')
+		->and($response->headers())->toBe([]);
+})->with([
+	'welcome route'    => ['GET', '/'],
+	'data route'       => ['GET', '/v1/status/cacti_status'],
+	'unknown path'     => ['GET', '/v1/nope'],
+	'unallowed method' => ['DELETE', '/v1/info/hosts'],
+]);
 
-	// the refusal must come before the router is created
-	$gate = strpos($api, "read_config_option('api_enabled')");
-	$app  = strpos($api, 'new Router()');
+test('an enabled API routes the request', function () {
+	$router = api_router();
 
-	expect($gate)->not->toBeFalse()
-		->and($app)->not->toBeFalse()
-		->and($gate)->toBeLessThan($app);
+	expect(api_respond($router, Request::create('GET', '/'), true, false)->body())->toBe('Welcome to the Cacti API!')
+		->and(api_respond($router, Request::create('GET', '/v1/nope'), true, false)->status())->toBe(404)
+		->and(api_respond($router, Request::create('DELETE', '/v1/info/hosts'), true, false)->status())->toBe(405);
 });
 
-test('error details are a development choice, not the default', function () use ($api) {
-	expect($api)->toContain("\$api_developer_mode = (read_config_option('api_developer_mode') === 'on');")
-		->and($api)->toContain('$app->run($api_developer_mode);')
-		->and($api)->not->toContain('$app->run(true);');
+test('only the exact setting value enables the API', function (mixed $value, bool $enabled) {
+	expect(api_enabled($value))->toBe($enabled);
+})->with([
+	'on'      => ['on', true],
+	'empty'   => ['', false],
+	'off'     => ['off', false],
+	'one'     => ['1', false],
+	'On'      => ['On', false],
+	'missing' => [null, false],
+]);
+
+test('error details are a development choice, not the default', function () {
+	/* the status routes call lib functions that are not loaded here, so the
+	   handler fails the way a broken query would */
+	$router = api_router();
+	$prod   = api_respond($router, Request::create('GET', '/v1/status/cacti_status'), true, false);
+	$dev    = api_respond($router, Request::create('GET', '/v1/status/cacti_status'), true, true);
+
+	expect($prod->status())->toBe(500)
+		->and($prod->body())->toBe('{"error":"Internal Server Error"}')
+		->and($dev->status())->toBe(500)
+		->and($dev->body())->toContain('get_cacti_status');
+});
+
+test('the entry point passes both settings through', function () use ($api) {
+	expect($api)->toContain("api_respond(api_router(), Request::fromGlobals(), api_enabled(read_config_option('api_enabled')), read_config_option('api_developer_mode') === 'on')->send();");
 });
 
 test('the bootstrap include is anchored to the file', function () use ($api) {
@@ -66,17 +98,4 @@ test('the bootstrap include is anchored to the file', function () use ($api) {
 	   itself, so it does not exist yet at the point of this include. */
 	expect($api)->not->toContain("include  '../../include/global.php';")
 		->and($api)->toContain("include __DIR__ . '/../../include/global.php';");
-});
-
-test('the gate behaves as written for every setting value', function () {
-	$refuses = function (string $value) : bool {
-		return $value !== 'on';
-	};
-
-	// only the exact string opens it; absent, empty or anything else refuses
-	expect($refuses(''))->toBeTrue()
-		->and($refuses('off'))->toBeTrue()
-		->and($refuses('1'))->toBeTrue()
-		->and($refuses('On'))->toBeTrue()
-		->and($refuses('on'))->toBeFalse();
 });
