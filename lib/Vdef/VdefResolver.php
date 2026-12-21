@@ -110,7 +110,15 @@ final class VdefResolver {
 				}
 
 				if ($vdef_item['type'] == 5) {
-					$nested = $this->resolveNested($vdef_item['value'], $display, $visited, $expansion);
+					$child = filter_var($vdef_item['value'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+
+					if ($child === false) {
+						($this->log)(sprintf('ERROR: VDEF %d contains an invalid reference.', $vdef_id));
+
+						return null;
+					}
+
+					$nested = $this->resolveNested($child, $display, $visited, $expansion);
 
 					if ($nested === null) {
 						return null;

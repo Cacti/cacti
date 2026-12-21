@@ -35,6 +35,9 @@ final class CdefResolutionState {
 	/** @var array<int, string> Resolved CDEFs keyed by id. */
 	public array $cache = [];
 
+	/** @var array<int, int> Subtree heights kept separately from the legacy string cache. */
+	public array $heights = [];
+
 	/** Bytes held in $cache, bounded by the resolver's cache budget. */
 	public int $cache_bytes = 0;
 }
