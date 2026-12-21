@@ -1,0 +1,1 @@
+Notify the administrator, without counting toward lockout, when an LDAP DN search fails because of the directory server or its configuration
