@@ -1452,7 +1452,9 @@ function form_actions() : void {
 				}
 			} elseif (grv('drp_action') == '3') { // duplicate
 				for ($i = 0; ($i < cacti_count($selected_items)); $i++) {
-					api_duplicate_graph($selected_items[$i], 0, gnrv('title_format'));
+					if (api_duplicate_graph($selected_items[$i], 0, gnrv('title_format')) === false) {
+						raise_message('graph_duplicate_failed_' . $selected_items[$i], __('Graph %d could not be duplicated.', $selected_items[$i]), MESSAGE_LEVEL_ERROR);
+					}
 				}
 			} elseif (grv('drp_action') == '4') { // graph -> graph template
 				for ($i = 0; ($i < cacti_count($selected_items)); $i++) {

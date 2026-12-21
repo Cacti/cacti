@@ -88,3 +88,31 @@ test('saving an existing data source records the time of the change', function (
 	expect($verdict['saves'])->toContain('data_template_data')
 		->and($verdict['config'])->toContain('time_last_change_data_source');
 });
+
+function form_actions_probe(string $script, array $request, array $items, bool $duplicate_fails) : array {
+	return cacti_test_isolated_probe(
+		dirname(__DIR__, 2) . '/fixtures/Core/SaveFailureProbe.php',
+		[$script, json_encode(['function' => 'form_actions', 'request' => $request, 'items' => $items, 'duplicate_fails' => $duplicate_fails])]
+	);
+}
+
+test('duplicating graphs reports each graph that could not be duplicated', function () {
+	$verdict = form_actions_probe('graphs', ['selected_items' => 'x', 'drp_action' => '3', 'title_format' => '<graph_title> (1)'], [5, 6], true);
+
+	expect($verdict['calls'])->toBe(['api_duplicate_graph 5 0', 'api_duplicate_graph 6 0'])
+		->and($verdict['messages'])->toBe(['graph_duplicate_failed_5', 'graph_duplicate_failed_6']);
+});
+
+test('duplicating graphs that succeed raises no error', function () {
+	$verdict = form_actions_probe('graphs', ['selected_items' => 'x', 'drp_action' => '3', 'title_format' => '<graph_title> (1)'], [5], false);
+
+	expect($verdict['calls'])->toBe(['api_duplicate_graph 5 0'])
+		->and($verdict['messages'])->toBe([]);
+});
+
+test('duplicating graph templates reports each template that could not be duplicated', function () {
+	$verdict = form_actions_probe('graph_templates', ['selected_items' => 'x', 'drp_action' => '2', 'title_format' => '<template_title> (1)'], [2, 3], true);
+
+	expect($verdict['calls'])->toBe(['api_duplicate_graph 0 2', 'api_duplicate_graph 0 3'])
+		->and($verdict['messages'])->toBe(['graph_template_duplicate_failed_2', 'graph_template_duplicate_failed_3']);
+});
