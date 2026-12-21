@@ -20,7 +20,12 @@ $options = [];
 
 foreach (array_slice($_SERVER['argv'],1) as $argument) {
 	if (!preg_match('/^--(host-id|binary|node|schema|max-devices|timeout-ms)=(.+)$/D',$argument,$match)) {
-		if ($argument === '--help') {
+		if (in_array($argument, ['--version', '-V', '-v'], true)) {
+			print 'Cacti AMD-SMI Configuration Utility, Version ' . get_cacti_cli_version() . ', ' . COPYRIGHT_YEARS . PHP_EOL;
+			exit(0);
+		}
+
+		if (in_array($argument, ['--help', '-H', '-h'], true)) {
 			print "Configure read-only AMD-SMI on this collector node only.\nUsage: configure_amd_smi.php --host-id=ID --binary=/absolute/amd-smi --node=LOCAL_HOSTNAME --schema=rocm-7.1.0 [--max-devices=8] [--timeout-ms=750]\nRemove: configure_amd_smi.php --host-id=ID --remove\n";
 			exit(0);
 		}

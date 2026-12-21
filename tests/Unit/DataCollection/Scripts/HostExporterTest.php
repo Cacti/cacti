@@ -286,3 +286,16 @@ test('a label value up to the line limit does not void the snapshot', function (
 		->and($sample[0]['labels']['first'])->toBe($value)
 		->and($sample[1]['labels']['first'])->toBe(str_repeat('\\', 8000));
 });
+
+test('exporter CLI answers every spelling of version and help before it needs a collector', function (string $flag, string $expected) {
+	$code = 'const COPYRIGHT_YEARS = "Copyright"; function get_cacti_cli_version() { return "1.3.0"; }' .
+		'require ' . var_export(dirname(__DIR__, 4) . '/lib/exporter_cli.php', true) . ';' .
+		'exit(cacti_exporter_configuration_cli(["fixture", ' . var_export($flag, true) . '], [], "path_gpu_exporter_"));';
+	exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code), $output, $status);
+
+	expect($status)->toBe(0)
+		->and($output[0])->toStartWith($expected);
+})->with([
+	['--version', 'Cacti Exporter Configuration Utility, Version 1.3.0'], ['-v', 'Cacti Exporter'], ['-V', 'Cacti Exporter'],
+	['--help', 'Configure an exporter'], ['-h', 'Configure an exporter'], ['-H', 'Configure an exporter'],
+]);

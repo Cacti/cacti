@@ -19,7 +19,13 @@ function cacti_exporter_configuration_cli(array $argv, array $profiles, string $
 	$script    = basename($argv[0] ?? 'configure_exporter.php');
 	$arguments = array_slice($argv, 1);
 
-	if (!$arguments || in_array('--help', $arguments, true)) {
+	if (count($arguments) === 1 && in_array($arguments[0], ['--version', '-V', '-v'], true)) {
+		print 'Cacti Exporter Configuration Utility, Version ' . get_cacti_cli_version() . ', ' . COPYRIGHT_YEARS . PHP_EOL;
+
+		return 0;
+	}
+
+	if (!$arguments || array_intersect($arguments, ['--help', '-H', '-h'])) {
 		print "Configure an exporter on the data collector assigned to the device.\n";
 		print "Usage: {$script} --host-id=ID --profile=PROFILE --url=https://HOST:PORT/metrics [--bearer-env=ENV_NAME] [--allow-http]\n";
 		print "       {$script} --host-id=ID --profile=PROFILE --remove\n";

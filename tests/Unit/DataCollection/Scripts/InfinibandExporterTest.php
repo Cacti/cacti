@@ -201,3 +201,13 @@ test('InfiniBand endpoint setup polling and native acceptance use collector-loca
 	expect($keys)->toBe([['path_ib_exporter_42_local_ib', 42]]);
 	expect(cacti_exporter_configuration(42, 'local_ib', 2, 'path_ib_exporter_', $lookup))->toBeNull();
 });
+
+test('the InfiniBand collector answers every spelling of version and help without Cacti', function (string $flag, string $expected) {
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__, 4) . '/cli/collect_infiniband.php') . ' ' . $flag, $output, $status);
+
+	expect($status)->toBe(0)
+		->and($output[0])->toStartWith($expected);
+})->with([
+	['--version', 'Cacti InfiniBand Collector, Version '], ['-v', 'Cacti InfiniBand Collector, Version '], ['-V', 'Cacti InfiniBand Collector, Version '],
+	['--help', 'Read the InfiniBand counters'], ['-h', 'Read the InfiniBand counters'], ['-H', 'Read the InfiniBand counters'],
+]);
