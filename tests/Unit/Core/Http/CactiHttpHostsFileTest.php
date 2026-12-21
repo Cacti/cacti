@@ -64,3 +64,40 @@ test('a name is read from the hosts file, and still resolves when PHP cannot rea
 		->and($result['closed'])->toBeTrue()
 		->and($result['refused'])->toContain('127.0.0.1');
 });
+
+test('without a usable resolver configuration the lookup falls back to the system resolver', function () : void {
+	// this child process cannot read resolv.conf or the hosts file (see above)
+	$script = <<<'PHP'
+	require $argv[1] . '/tests/Helpers/RequestCoverage.php';
+	require $argv[1] . '/include/vendor/autoload.php';
+
+	$paths = [$argv[1], dirname((string) realpath($argv[1] . '/include/vendor/autoload.php')), sys_get_temp_dir()];
+	$raw   = (string) getenv('CACTI_PR_RAW_COVERAGE');
+
+	ini_set('open_basedir', implode(PATH_SEPARATOR, $raw === '' ? $paths : [...$paths, $raw]));
+
+	$result = [
+		'resolv_closed' => @file_get_contents('/etc/resolv.conf') === false,
+		'hosts_closed'  => @file_get_contents('/etc/hosts') === false,
+		'records'       => Cacti\Http\AddressGuard::lookupWithin('localhost', 1.0),
+	];
+	print json_encode($result, JSON_THROW_ON_ERROR);
+	PHP;
+
+	$pipes   = [];
+	$process = proc_open([PHP_BINARY, '-r', $script, dirname(__DIR__, 4)], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+
+	expect($process)->toBeResource();
+
+	$output = (string) stream_get_contents($pipes[1]);
+	$errors = (string) stream_get_contents($pipes[2]);
+
+	expect(proc_close($process))->toBe(0, $output . $errors);
+
+	$result = json_decode($output, true, 512, JSON_THROW_ON_ERROR);
+
+	// neither file can be read, so only the system resolver can have found the name
+	expect($result['resolv_closed'])->toBeTrue()
+		->and($result['hosts_closed'])->toBeTrue()
+		->and(array_column($result['records'], 'ip'))->toContain('127.0.0.1');
+});

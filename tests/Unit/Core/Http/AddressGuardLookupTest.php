@@ -138,3 +138,114 @@ test('a short name moves to the next search domain only when the first has no su
 		->and(AddressGuard::lookupWithin('switch1', 1.0, $refused, new StreamSelectLoop(), $search))->toBe([])
 		->and($refused->asked)->toBe(['switch1.lab.test/' . Message::TYPE_A, 'switch1.lab.test/' . Message::TYPE_AAAA]);
 });
+
+/**
+ * Serve a fixed hosts file to the code under test.
+ *
+ * The hosts file path is fixed, so a test cannot point the guard at its own
+ * file. This wrapper answers reads of that one path from memory and passes
+ * every other path through to the real filesystem. It is installed only for the
+ * duration of the callback.
+ *
+ * @template T
+ *
+ * @param callable(): T $callback
+ *
+ * @return T
+ */
+function address_guard_with_hosts_file(string $contents, callable $callback) : mixed {
+	$wrapper = new class() {
+		public static string $contents = '';
+
+		/** @var resource|null */
+		public $context;
+
+		/** @var resource|false|null */
+		private $handle;
+
+		private function native(callable $operation) : mixed {
+			stream_wrapper_restore('file');
+
+			try {
+				return $operation();
+			} finally {
+				stream_wrapper_unregister('file');
+				stream_wrapper_register('file', static::class);
+			}
+		}
+
+		public function stream_open(string $path, string $mode, int $options, ?string &$opened) : bool {
+			if ($path === '/etc/hosts') {
+				$this->handle = fopen('php://memory', 'w+');
+				fwrite($this->handle, self::$contents);
+				rewind($this->handle);
+
+				return true;
+			}
+
+			$this->handle = $this->native(fn () => @fopen($path, $mode));
+
+			return $this->handle !== false;
+		}
+
+		public function stream_read(int $count) : string|false {
+			return fread($this->handle, $count);
+		}
+
+		public function stream_eof() : bool {
+			return feof($this->handle);
+		}
+
+		public function stream_stat() : array|false {
+			return fstat($this->handle);
+		}
+
+		public function stream_set_option(int $option, int $arg1, ?int $arg2) : bool {
+			return false;
+		}
+
+		public function stream_close() : void {
+			fclose($this->handle);
+		}
+
+		public function url_stat(string $path, int $flags) : array|false {
+			return $this->native(fn () => $flags & STREAM_URL_STAT_QUIET ? @stat($path) : stat($path));
+		}
+	};
+
+	$class            = $wrapper::class;
+	$class::$contents = $contents;
+
+	stream_wrapper_unregister('file');
+	stream_wrapper_register('file', $class);
+
+	try {
+		return $callback();
+	} finally {
+		stream_wrapper_restore('file');
+	}
+}
+
+test('a name the hosts file lists is answered from it without asking DNS', function () : void {
+	$resolver = address_guard_test_resolver([]);
+	$loop     = new StreamSelectLoop();
+	// load every class the lookup needs before the filesystem is wrapped
+	AddressGuard::lookupWithin('warm.example.org.', 0.0, $resolver, $loop);
+
+	$records = address_guard_with_hosts_file("10.1.2.3 intranet.lab.test\n", static fn () : array => AddressGuard::lookupWithin('intranet.lab.test.', 1.0, $resolver, $loop));
+
+	expect($records)->toBe([['ip' => '10.1.2.3']])
+		->and($resolver->asked)->toBe([]);
+});
+
+test('a search domain that the hosts file lists is answered from it without asking DNS', function () : void {
+	$search   = ['domains' => ['lab.test'], 'ndots' => 1, 'hosts' => null];
+	$resolver = address_guard_test_resolver([]);
+	$loop     = new StreamSelectLoop();
+	AddressGuard::lookupWithin('warm.example.org.', 0.0, $resolver, $loop);
+
+	$records = address_guard_with_hosts_file("10.1.2.4 switch1.lab.test\n", static fn () : array => AddressGuard::lookupWithin('switch1', 1.0, $resolver, $loop, $search));
+
+	expect($records)->toBe([['ip' => '10.1.2.4']])
+		->and($resolver->asked)->toBe([]);
+});

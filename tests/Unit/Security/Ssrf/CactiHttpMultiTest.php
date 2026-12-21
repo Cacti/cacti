@@ -45,6 +45,15 @@ test('the default policy still refuses loopback and does not follow redirects', 
 		->and($result['error'])->toBe('HTTP 302');
 });
 
+test('a request without a usable URL is refused by the poller transport before any lookup', function () {
+	$opts = ['blocked_subnets' => CACTI_HTTP_TEST_METADATA, 'max_redirects' => 1];
+
+	foreach (['http://', 'nothing', 'http:///path', 'https://:443/'] as $url) {
+		expect(cacti_http_multi([['method' => 'GET', 'url' => $url, 'options' => $opts]])[0])
+			->toBe(['success' => false, 'status' => 0, 'body' => '', 'error' => 'Invalid URL']);
+	}
+});
+
 test('redirects are followed only when asked and each hop is checked again', function () {
 	$base = cacti_http_test_server()['url'];
 	$opts = ['blocked_subnets' => CACTI_HTTP_TEST_METADATA, 'max_redirects' => 3];

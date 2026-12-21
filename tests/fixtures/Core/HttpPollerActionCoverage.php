@@ -671,6 +671,39 @@ foreach (["21, 'value', CURRENT_TIMESTAMP(), 'U'", "22, 'value', CURRENT_TIMESTA
 check(!str_contains($writes, '(14, ') && $host_count === 3 && $tot_errors === 1, 'wrong host or error totals');
 check($GLOBALS['pinged'] === [21, 14, 23], 'availability checks repeated or missing');
 
+// A poller that is already past its interval stops the ordinary work and logs
+// it, never starts the script item, and still drains the HTTP items.
+$poller_items = [
+	http_row(31, "$base/stats", '/in'),
+	$script + ['rrd_name' => 'script'],
+	http_row(32, "$base/stats", '/out'),
+];
+$poller_interval            = 300;
+$start                      = microtime(true) - $poller_interval - 1;
+$host_count                 = 0;
+$tot_errors                 = 0;
+$GLOBALS['walk_rows']       = [];
+$GLOBALS['fixture_logs']    = [];
+$GLOBALS['pinged']          = [];
+$GLOBALS['expire_on_fetch'] = true; // the stub then records the walk's UPDATE statements
+$walk                       = source_blocks($root . '/cmd.php', [
+	['~^// one request per device and endpoint~', '~^// Try to check device status~'],
+]);
+
+try {
+	require $walk;
+} finally {
+	unlink($walk);
+	$GLOBALS['expire_on_fetch'] = false;
+}
+
+$writes   = implode("\n", $GLOBALS['walk_rows']);
+$overruns = array_filter($GLOBALS['fixture_logs'], static fn (string $message) : bool => str_contains($message, 'cmd.php poller has run over its polling interval and therefore is ending'));
+
+check(count($overruns) === 1, 'overrun was logged ' . count($overruns) . ' times');
+check(!str_contains($writes, "8, 'script'"), 'script item ran after the interval had passed: ' . $writes);
+check(substr_count($writes, "31, 'value'") === 1 && substr_count($writes, "32, 'value'") === 1, 'HTTP items were not drained: ' . $writes);
+
 // cmd_realtime.php fetches a device's HTTP rows once, then each item's action
 // picks its output: the HTTP item reads the prefetched value, the script server
 // item keeps its own path, and an HTTP item without a fetched value is U.
