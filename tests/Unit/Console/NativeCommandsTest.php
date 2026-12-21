@@ -25,17 +25,30 @@ use Cacti\Console\Command\AddTreeCommand;
 use Cacti\Console\Command\AnalyzeDatabaseCommand;
 use Cacti\Console\Command\ApplyAutomationRulesCommand;
 use Cacti\Console\Command\AuditGraphTemplateInputsCommand;
+use Cacti\Console\Command\BatchGapFixCommand;
 use Cacti\Console\Command\ChangeDeviceCommand;
 use Cacti\Console\Command\ConvertTablesCommand;
 use Cacti\Console\Command\CopyUserCommand;
+use Cacti\Console\Command\FetchPluginsCommand;
 use Cacti\Console\Command\FixMediumintCommand;
 use Cacti\Console\Command\HostUpdateTemplateCommand;
 use Cacti\Console\Command\ImportPackageCommand;
 use Cacti\Console\Command\ImportTemplateCommand;
+use Cacti\Console\Command\InputWhitelistCommand;
 use Cacti\Console\Command\InstallCactiCommand;
+use Cacti\Console\Command\Md5SumCommand;
+use Cacti\Console\Command\MigratePollerCommand;
+use Cacti\Console\Command\PluginManageCommand;
+use Cacti\Console\Command\PollerDataSourcesReapplyNamesCommand;
+use Cacti\Console\Command\PollerGraphsReapplyNamesCommand;
+use Cacti\Console\Command\PollerOutputEmptyCommand;
+use Cacti\Console\Command\PollerReindexHostsCommand;
+use Cacti\Console\Command\PollerReplicateCommand;
+use Cacti\Console\Command\PushOutHostsCommand;
 use Cacti\Console\Command\RefreshCsrfCommand;
 use Cacti\Console\Command\RemoveBrokenGraphsCommand;
 use Cacti\Console\Command\RemoveDeviceCommand;
+use Cacti\Console\Command\RemoveSpikesCommand;
 use Cacti\Console\Command\RepairTemplatesCommand;
 use Cacti\Console\Command\ShowPermsCommand;
 use Cacti\Console\Command\SqlTableToPhpCommand;
@@ -125,6 +138,73 @@ describe('native VersionCommand', function (): void {
 	});
 });
 
+describe('native Md5SumCommand', function (): void {
+	it('is registered by name and script under integrity:md5 and md5sum', function (): void {
+		$root = dirname(__DIR__, 3);
+		$app  = native_console_tester($root);
+
+		expect($app->find('integrity:md5'))->toBeInstanceOf(Md5SumCommand::class)
+			->and($app->find('md5sum'))->toBe($app->find('integrity:md5'));
+	});
+
+	it('creates and verifies checksums on a temp Cacti tree and detects mismatches', function (): void {
+		$root   = dirname(__DIR__, 3);
+		$tmpDir = sys_get_temp_dir() . '/cacti-md5-' . uniqid();
+		mkdir($tmpDir . '/include', 0755, true);
+		file_put_contents($tmpDir . '/include/config.php.dist', "<?php\n");
+		file_put_contents($tmpDir . '/sample.php', "<?php echo 1;\n");
+
+		$app = new ConsoleTester();
+		$app->add(new Md5SumCommand($root));
+		$tester = $app;
+
+		try {
+			$badRoot = $tester->run(['integrity:md5', '--basedir=' . $tmpDir . '/include']);
+			expect($badRoot->status)->toBe(2);
+
+			$created = $tester->run(['integrity:md5', '--create', '--basedir=' . $tmpDir]);
+			expect($created->status)->toBe(0)
+				->and(is_file($tmpDir . '/.md5sum'))->toBeTrue();
+
+			$verified = $tester->run(['integrity:md5', '--basedir=' . $tmpDir]);
+			expect($verified->status)->toBe(0)
+				->and($verified->output)->toBe('');
+
+			file_put_contents($tmpDir . '/sample.php', "<?php echo 2;\n");
+
+			$mismatch = $tester->run(['integrity:md5', '--show', '--basedir=' . $tmpDir]);
+			expect($mismatch->status)->toBe(0)
+				->and($mismatch->output)->toContain('sample.php: FAILED')
+				->and($mismatch->output)->toContain('Read:');
+
+			$quietMismatch = $tester->run(['integrity:md5', '-q', '--basedir=' . $tmpDir]);
+			expect($quietMismatch->status)->toBe(8);
+		} finally {
+			@unlink($tmpDir . '/.md5sum');
+			@unlink($tmpDir . '/sample.php');
+			@unlink($tmpDir . '/include/config.php.dist');
+			@rmdir($tmpDir . '/include');
+			@rmdir($tmpDir);
+		}
+	});
+});
+
+describe('native PollerOutputEmptyCommand', function (): void {
+	it('is registered by name and script and prints processed RRD count', function (): void {
+		$root = dirname(__DIR__, 3);
+		$app  = native_console_tester($root);
+		expect($app->find('poller:clear-empty-output'))->toBeInstanceOf(PollerOutputEmptyCommand::class)
+			->and($app->find('poller_output_empty'))->toBe($app->find('poller:clear-empty-output'));
+
+		$testApp = new ConsoleTester();
+		$testApp->add(new PollerOutputEmptyCommand($root, static fn (): int => 42));
+		$run = $testApp->run(['poller:clear-empty-output']);
+
+		expect($run->status)->toBe(0)
+			->and(trim($run->output))->toBe('There were 42 RRD updates made this pass');
+	});
+});
+
 describe('native ShowPermsCommand', function (): void {
 	it('is registered by name and script and renders text, grants, and JSON', function (): void {
 		$root = dirname(__DIR__, 3);
@@ -167,6 +247,19 @@ describe('native SqlTableToPhpCommand', function (): void {
 	});
 });
 
+describe('native InputWhitelistCommand', function (): void {
+	it('is registered by name and script and prints its version', function (): void {
+		$root = dirname(__DIR__, 3);
+		$app  = native_console_tester($root);
+		expect($app->find('security:input-whitelist'))->toBeInstanceOf(InputWhitelistCommand::class)
+			->and($app->find('input_whitelist'))->toBe($app->find('security:input-whitelist'));
+
+		$ver = $app->run(['security:input-whitelist', '-v']);
+		expect($ver->status)->toBe(0)
+			->and($ver->output)->toContain('Cacti Data Input Whitelist Utility, Version');
+	});
+});
+
 describe('native AnalyzeDatabaseCommand', function (): void {
 	it('is registered by name and script and prints its version', function (): void {
 		$root = dirname(__DIR__, 3);
@@ -197,6 +290,19 @@ describe('native ApplyAutomationRulesCommand', function (): void {
 	});
 });
 
+describe('native PollerReplicateCommand', function (): void {
+	it('is registered by name and script and prints its version', function (): void {
+		$root = dirname(__DIR__, 3);
+		$app  = native_console_tester($root);
+		expect($app->find('poller:replicate'))->toBeInstanceOf(PollerReplicateCommand::class)
+			->and($app->find('poller_replicate'))->toBe($app->find('poller:replicate'));
+
+		$ver = $app->run(['poller:replicate', '-v']);
+		expect($ver->status)->toBe(0)
+			->and($ver->output)->toContain('Cacti Poller Full Sync Utility, Version');
+	});
+});
+
 describe('native CopyUserCommand', function (): void {
 	it('is registered by name and script and prints its version', function (): void {
 		$root = dirname(__DIR__, 3);
@@ -223,18 +329,96 @@ describe('native AddGroupCommand', function (): void {
 	});
 });
 
+describe('native Batch 7 commands', function (): void {
+	it('registers audit_graph_template_inputs, add_group_perms, add_perms, remove_device, and push_out_hosts', function (): void {
+		$root = dirname(__DIR__, 3);
+		$app  = native_console_tester($root);
+
+		expect($app->find('graph-template:audit-inputs'))->toBeInstanceOf(AuditGraphTemplateInputsCommand::class)
+			->and($app->find('audit_graph_template_inputs'))->toBe($app->find('graph-template:audit-inputs'))
+			->and($app->find('group:permissions:add'))->toBeInstanceOf(AddGroupPermsCommand::class)
+			->and($app->find('add_group_perms'))->toBe($app->find('group:permissions:add'))
+			->and($app->find('permissions:add'))->toBeInstanceOf(AddPermsCommand::class)
+			->and($app->find('add_perms'))->toBe($app->find('permissions:add'))
+			->and($app->find('device:remove'))->toBeInstanceOf(RemoveDeviceCommand::class)
+			->and($app->find('remove_device'))->toBe($app->find('device:remove'))
+			->and($app->find('poller:push-hosts'))->toBeInstanceOf(PushOutHostsCommand::class)
+			->and($app->find('push_out_hosts'))->toBe($app->find('poller:push-hosts'));
+
+		$tester = $app;
+		expect($tester->run(['graph-template:audit-inputs', '-v'])->output)->toContain('Cacti Graph Template Input Audit, Version')
+			->and($tester->run(['group:permissions:add', '-v'])->output)->toContain('Cacti Add Group Permissions Utility, Version')
+			->and($tester->run(['permissions:add', '-v'])->output)->toContain('Cacti Add Permissions Utility, Version')
+			->and($tester->run(['device:remove', '-v'])->output)->toContain('Cacti Remove Device Utility, Version')
+			->and($tester->run(['poller:push-hosts', '-v'])->output)->toContain('Cacti Repopulate poller cache Tool, Version');
+	});
+});
+
+describe('native Batch 8 commands', function (): void {
+	it('registers host_update_template, plugin_manage, add_data_query, and add_graph_template', function (): void {
+		$root = dirname(__DIR__, 3);
+		$app  = native_console_tester($root);
+
+		expect($app->find('device:update-template'))->toBeInstanceOf(HostUpdateTemplateCommand::class)
+			->and($app->find('host_update_template'))->toBe($app->find('device:update-template'))
+			->and($app->find('plugin:manage'))->toBeInstanceOf(PluginManageCommand::class)
+			->and($app->find('plugin_manage'))->toBe($app->find('plugin:manage'))
+			->and($app->find('data-query:add'))->toBeInstanceOf(AddDataQueryCommand::class)
+			->and($app->find('add_data_query'))->toBe($app->find('data-query:add'))
+			->and($app->find('graph-template:add'))->toBeInstanceOf(AddGraphTemplateCommand::class)
+			->and($app->find('add_graph_template'))->toBe($app->find('graph-template:add'));
+
+		$tester = $app;
+		expect($tester->run(['device:update-template', '-v'])->output)->toContain('Cacti Retemplate Host Utility, Version')
+			->and($tester->run(['plugin:manage', '-v'])->output)->toContain('Cacti Install Utility, Version')
+			->and($tester->run(['plugin:manage', '--enable', '--disable'])->status)->toBe(1)
+			->and($tester->run(['data-query:add', '-v'])->output)->toContain('Cacti Add Data Query Utility, Version')
+			->and($tester->run(['graph-template:add', '-v'])->output)->toContain('Cacti Add Graph Template Utility, Version');
+	});
+});
+
+describe('native Batch 9 commands', function (): void {
+	it('registers poller_data_sources_reapply_names, poller_graphs_reapply_names, remove_broken_graphs, repair_templates, and fix_mediumint', function (): void {
+		$root = dirname(__DIR__, 3);
+		$app  = native_console_tester($root);
+
+		expect($app->find('poller:data-sources:reapply-names'))->toBeInstanceOf(PollerDataSourcesReapplyNamesCommand::class)
+			->and($app->find('poller_data_sources_reapply_names'))->toBe($app->find('poller:data-sources:reapply-names'))
+			->and($app->find('poller:graphs:reapply-names'))->toBeInstanceOf(PollerGraphsReapplyNamesCommand::class)
+			->and($app->find('poller_graphs_reapply_names'))->toBe($app->find('poller:graphs:reapply-names'))
+			->and($app->find('graph:remove-broken'))->toBeInstanceOf(RemoveBrokenGraphsCommand::class)
+			->and($app->find('remove_broken_graphs'))->toBe($app->find('graph:remove-broken'))
+			->and($app->find('template:repair'))->toBeInstanceOf(RepairTemplatesCommand::class)
+			->and($app->find('repair_templates'))->toBe($app->find('template:repair'))
+			->and($app->find('database:fix-mediumint'))->toBeInstanceOf(FixMediumintCommand::class)
+			->and($app->find('fix_mediumint'))->toBe($app->find('database:fix-mediumint'));
+
+		$tester = $app;
+		expect($tester->run(['poller:data-sources:reapply-names', '-v'])->output)->toContain('Cacti Reapply Data Source Names Utility, Version')
+			->and($tester->run(['poller:graphs:reapply-names', '-v'])->output)->toContain('Cacti Reapply graph Names Utility, Version')
+			->and($tester->run(['graph:remove-broken', '-v'])->output)->toContain('Cacti Remove Broken Graphs Utility, Version')
+			->and($tester->run(['graph:remove-broken', '--report', '--remove'])->status)->toBe(1)
+			->and($tester->run(['template:repair', '-v'])->output)->toContain('Cacti Database Template Repair Utility, Version')
+			->and($tester->run(['database:fix-mediumint', '-v'])->output)->toContain('Cacti Fix Database Range Issue, Version');
+	});
+});
+
 describe('native Batches 10-12 commands', function (): void {
 	it('registers the commands and prints their versions', function (): void {
 		$root = dirname(__DIR__, 3);
 		$app  = native_console_tester($root);
 
 		$expected = [
+			['plugin:fetch', 'fetch_plugins', FetchPluginsCommand::class, 'Cacti Fetch Latest Plugins Utility, Version'],
 			['package:import', 'import_package', ImportPackageCommand::class, 'Cacti Import Template Utility, Version'],
 			['template:import', 'import_template', ImportTemplateCommand::class, 'Cacti Import Template Utility, Version'],
 			['database:convert-tables', 'convert_tables', ConvertTablesCommand::class, 'Cacti Database Conversion Utility, Version'],
 			['database:upgrade', 'upgrade_database', UpgradeDatabaseCommand::class, 'Cacti Database Upgrade Utility, Version'],
 			['tree:add', 'add_tree', AddTreeCommand::class, 'Cacti Add Tree Utility, Version'],
+			['rrd:remove-spikes', 'removespikes', RemoveSpikesCommand::class, 'Cacti Spike Remover Utility, Version'],
 			['data-source:add', 'add_datasource', AddDatasourceCommand::class, 'Cacti Add Data Source, Version'],
+			['poller:migrate', 'migrate_poller', MigratePollerCommand::class, 'Cacti Add Permissions Utility, Version'],
+			['poller:reindex', 'poller_reindex_hosts', PollerReindexHostsCommand::class, 'Cacti Reindex hosts Tool, Version'],
 			['site:add', 'add_site', AddSiteCommand::class, 'Cacti Add Site Utility, Version'],
 			['device:change', 'change_device', ChangeDeviceCommand::class, 'Cacti Change Device Utility, Version'],
 		];
@@ -250,6 +434,39 @@ describe('native Batches 10-12 commands', function (): void {
 				->and($ver->output)->toContain($versionText);
 		}
 	});
+});
+
+describe('native Batch 13 commands', function (): void {
+	it('registers batchgapfix and install_cacti', function (): void {
+		$root = dirname(__DIR__, 3);
+		$app  = native_console_tester($root);
+
+		$expected = [
+			['rrd:batch-gap-fix', 'batchgapfix', BatchGapFixCommand::class, 'Cacti Batch Graph Gap Fill Utility, Version'],
+			['system:install', 'install_cacti', InstallCactiCommand::class, 'Cacti Install Utility, Version'],
+		];
+
+		$tester = $app;
+
+		foreach ($expected as [$name, $alias, $class, $versionText]) {
+			expect($app->find($name))->toBeInstanceOf($class)
+				->and($app->find($alias))->toBe($app->find($name));
+
+			$ver = $tester->run([$name, '-v']);
+			expect($ver->status)->toBe(0)
+				->and($ver->output)->toContain($versionText);
+		}
+	});
+});
+
+it('passes only active filters to reindex workers and keeps descriptions in one argument', function (): void {
+	$command = new PollerReindexHostsCommand();
+	$filters = new ReflectionMethod($command, 'childFilters');
+
+	expect($filters->invoke($command, -1, -1, '', false, false))->toBe([])
+		->and($filters->invoke($command, 0, 0, '', false, false))->toBe([])
+		->and($filters->invoke($command, 3, 8, 'North Campus', true, true))
+		->toBe(['--debug', '--id=3', '--qid=8', '--host-descr=North Campus', '--force']);
 });
 
 it('preserves nullable mediumint columns and numeric zero defaults', function (): void {
@@ -268,6 +485,22 @@ it('preserves nullable mediumint columns and numeric zero defaults', function ()
 		->toBe('MODIFY COLUMN `local_data_id` int(10) unsigned NOT NULL DEFAULT ?')
 		->and($values)->toBe(['0']);
 });
+
+it('selects the same hosts for both name reapplication commands', function (array $words, ?array $expected): void {
+	foreach ([new PollerGraphsReapplyNamesCommand(), new PollerDataSourcesReapplyNamesCommand()] as $command) {
+		$in = \Cacti\Console\Input\ArgumentParser::parse($command->spec(), $words);
+
+		expect(\Cacti\Console\Command\ReapplyNameFilter::hosts($in))->toBe($expected);
+	}
+})->with([
+	'all'        => [['--host-id=ALL'], []],
+	'alias'      => [['--id=7'], [7]],
+	'hostless'   => [['--host-id=0'], [0]],
+	'precedence' => [['--host-id=3,4', '--id=8'], [3, 4]],
+	'mixed'      => [['--host-id=1,bad,0,-1,5'], [1, 5]],
+	'invalid'    => [['--host-id=bad,0'], null],
+	'missing'    => [[], null],
+]);
 
 it('runs each native command from its cli/ script under the name bin/cacti gives it', function (string $script, string $class): void {
 	$root    = dirname(__DIR__, 3);
@@ -294,33 +527,4 @@ it('shows the site:add help when given no options, as add_site.php did', functio
 
 	expect($run->status)->toBe(0)
 		->and($run->output)->toStartWith('usage: cacti site:add ');
-});
-
-it('registers the template, data query and database commands under their names and scripts', function (): void {
-	$app = native_console_tester(dirname(__DIR__, 3));
-
-	$expected = [
-		['graph-template:audit-inputs', 'audit_graph_template_inputs', AuditGraphTemplateInputsCommand::class, 'Cacti Graph Template Input Audit, Version'],
-		['group:permissions:add', 'add_group_perms', AddGroupPermsCommand::class, 'Cacti Add Group Permissions Utility, Version'],
-		['permissions:add', 'add_perms', AddPermsCommand::class, 'Cacti Add Permissions Utility, Version'],
-		['device:remove', 'remove_device', RemoveDeviceCommand::class, 'Cacti Remove Device Utility, Version'],
-		['device:update-template', 'host_update_template', HostUpdateTemplateCommand::class, 'Cacti Retemplate Host Utility, Version'],
-		['data-query:add', 'add_data_query', AddDataQueryCommand::class, 'Cacti Add Data Query Utility, Version'],
-		['graph-template:add', 'add_graph_template', AddGraphTemplateCommand::class, 'Cacti Add Graph Template Utility, Version'],
-		['graph:remove-broken', 'remove_broken_graphs', RemoveBrokenGraphsCommand::class, 'Cacti Remove Broken Graphs Utility, Version'],
-		['template:repair', 'repair_templates', RepairTemplatesCommand::class, 'Cacti Database Template Repair Utility, Version'],
-		['database:fix-mediumint', 'fix_mediumint', FixMediumintCommand::class, 'Cacti Fix Database Range Issue, Version'],
-		['system:install', 'install_cacti', InstallCactiCommand::class, 'Cacti Install Utility, Version'],
-	];
-
-	foreach ($expected as [$name, $alias, $class, $versionText]) {
-		$ver = $app->run([$name, '-v']);
-
-		expect($app->find($name))->toBeInstanceOf($class)
-			->and($app->find($alias))->toBe($app->find($name))
-			->and($ver->status)->toBe(0)
-			->and($ver->output)->toContain($versionText);
-	}
-
-	expect($app->run(['graph:remove-broken', '--report', '--remove'])->status)->toBe(1);
 });

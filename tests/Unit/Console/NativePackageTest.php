@@ -42,11 +42,122 @@ final class NativePackageTest extends TestCase {
 		return $run;
 	}
 
-	public function testRemotePollerCannotImport(): void {
+	public function testRemotePollerCannotFetchImportOrChangeInputMethods(): void {
 		define('Cacti\Console\Command\POLLER_ID', 2);
-		self::assertStringContainsString('main Data Collector only', $this->command(1, 'package:import')->errors);
+
+		foreach (['security:input-whitelist', 'plugin:fetch', 'package:import'] as $name) {
+			self::assertStringContainsString('main Data Collector only', $this->command(1, $name)->errors);
+		}
+
 		self::assertSame([], State::$imports);
 		self::assertSame([], State::$actions);
+	}
+
+	public function testWhitelistUpdatePushesOnlyChangedMethodsAndAuditDoesNotWrite(): void {
+		define('Cacti\Console\Command\POLLER_ID', 1);
+		$cmd = 'security:input-whitelist';
+		unset($GLOBALS['config']['input_whitelist']);
+		self::assertStringContainsString('not defined', $this->command(0, $cmd)->output);
+		$file = $GLOBALS['config']['input_whitelist'] = $this->root . '/inputs.json';
+		self::assertStringContainsString('--audit', $this->command(0, $cmd)->output);
+		self::assertStringContainsString('does not exist', $this->command(1, $cmd, '--audit')->errors);
+		self::assertStringContainsString('No Data Input records', $this->command(1, $cmd, '--update')->errors);
+		State::$inputs = [
+			['id' => 7, 'name' => 'Traffic', 'hash' => 'a', 'input_string' => 'read traffic'],
+			['id' => 8, 'name' => 'Storage', 'hash' => 'b', 'input_string' => 'read storage'],
+		];
+		file_put_contents($file, 'invalid json');
+		$this->command(0, $cmd, '--update', '--push');
+		self::assertSame([], State::$pushes);
+		self::assertStringContainsString('Audits successful for total of 2', $this->command(0, $cmd, '--audit')->output);
+		$before                           = file_get_contents($file);
+		State::$inputs[0]['input_string'] = 'read bytes';
+		$audit                            = $this->command(0, $cmd, '--audit');
+		self::assertStringContainsString('1 audits failed out of a total of 2', $audit->errors);
+		self::assertStringContainsString("Command:   read bytes\nWhitelist: read traffic", $audit->output);
+		self::assertSame($before, file_get_contents($file));
+		self::assertStringContainsString('Traffic (7)', $this->command(0, $cmd, '-U', '-P')->output);
+		self::assertSame([7], State::$pushes);
+		self::assertSame(['a' => 'read bytes', 'b' => 'read storage'], json_decode(file_get_contents($file), true));
+	}
+
+	public function testWhitelistWriteFailuresDoNotPushChanges(): void {
+		define('Cacti\Console\Command\POLLER_ID', 1);
+		$cmd                                  = 'security:input-whitelist';
+		$GLOBALS['config']['input_whitelist'] = $this->root . '/missing/list';
+		self::assertStringContainsString('not writeable', $this->command(1, $cmd, '--update')->errors);
+		State::$inputs                        = [['id' => 7, 'name' => 'Traffic', 'hash' => 'a', 'input_string' => 'read bytes']];
+		$GLOBALS['config']['input_whitelist'] = $this->root . '/list';
+		symlink('list', $this->root . '/list');
+		self::assertStringContainsString('could not be updated', $this->command(1, $cmd, '--update', '--push')->errors);
+		self::assertSame([], State::$pushes);
+	}
+
+	public function testInstallAndEnablePluginsWithAdminPermissions(): void {
+		$cmd = 'plugin:manage';
+		mkdir($this->root . '/stats');
+		mkdir($this->root . '/charts');
+		State::$realms['stats']   = [['id' => 6], ['id' => 8]];
+		$_SESSION['sess_user_id'] = 12;
+		$run                      = $this->command(0, $cmd, '--install', '--enable', '--allperms', '--plugin=stats', '--plugin=charts');
+		self::assertStringContainsString('Plugin stats enabled', $run->output);
+		self::assertSame([[5, 106], [5, 108], [12, 106], [12, 108]], State::$grants);
+		self::assertSame(['stats' => 1, 'charts' => 1], State::$plugins);
+		State::$actions = [];
+		self::assertStringContainsString('already installed', $this->command(0, $cmd, '--install', '--plugin=stats')->errors);
+		$this->command(0, $cmd, '--plugin=stats', '--enable');
+		$this->command(0, $cmd, '--plugin=stats', '--disable', '--uninstall');
+		self::assertSame([['enable', 'stats'], ['disable', 'stats'], ['uninstall', 'stats']], State::$actions);
+		self::assertSame(['charts' => 1], State::$plugins);
+		self::assertStringContainsString('Awaiting Upgrade', $this->command(1, $cmd, '--plugin=pending', '--enable')->errors);
+		self::assertStringContainsString('can not be combined', $this->command(1, $cmd, '--plugin=pending', '--upgrade', '--disable')->errors);
+		self::assertStringContainsString('upgrade requested', $this->command(0, $cmd, '--plugin=pending', '--upgrade')->output);
+		self::assertSame(['upgrade', 'pending'], end(State::$actions));
+	}
+
+	public function testFailedPluginInstallsAreReportedAndNeverGrantRealms(): void {
+		foreach (['broken', 'configure', 'blocked', 'disabled'] as $name) {
+			mkdir($this->root . '/' . $name);
+			State::$realms[$name] = [['id' => 1]];
+		}
+
+		$run = $this->command(1, 'plugin:manage', '--install', '--enable', '--allperms', '--plugin=absent', '--plugin=broken', '--plugin=configure', '--plugin=blocked', '--plugin=disabled');
+
+		foreach (['missing plugin directory', 'installation failed', 'needs configuration', 'dependency missing', 'could not be enabled'] as $reason) {
+			self::assertStringContainsString($reason, $run->errors);
+		}
+
+		self::assertStringContainsString('needs configuration', $this->command(1, 'plugin:manage', '--install', '--plugin=configure')->errors);
+		self::assertSame([], State::$grants);
+	}
+
+	public function testRealmFailuresChangeExitStatus(): void {
+		mkdir($this->root . '/stats');
+		State::$realms['stats'] = [['id' => 6]];
+		State::$userExists      = false;
+		self::assertStringContainsString('administrative account not found', $this->command(1, 'plugin:manage', '--plugin=stats', '--install', '--allperms')->errors);
+		self::assertSame([], State::$grants);
+		State::$userExists = true;
+		State::$failure    = 'grant';
+		self::assertStringContainsString('permissions could not be granted', $this->command(1, 'plugin:manage', '--plugin=stats', '--install', '--allperms')->errors);
+		self::assertSame([[5, 106]], State::$grants);
+	}
+
+	public function testFetchHonorsLockAndForceBypassesRegistration(): void {
+		define('Cacti\Console\Command\POLLER_ID', 1);
+		State::$lock = false;
+		self::assertStringContainsString('Another plugin fetch', $this->command(0, 'plugin:fetch')->errors);
+		$start = ['start', 'pfetch', 'master', 0, 900];
+		self::assertSame([$start], State::$actions);
+		State::$lock = true;
+		$output      = $this->command(0, 'plugin:fetch', '--debug')->output;
+		self::assertStringContainsString("DEBUG: Queueing Plugin cacti/plugin_fixture\n", $output);
+		self::assertStringContainsString('Completed in', $output);
+		self::assertSame([$start, $start, ['fetch'], ['stop', 'pfetch', 'master', 0]], State::$actions);
+		State::$actions = [];
+		self::assertStringContainsString('being forced', $this->command(0, 'plugin:fetch', '-f', '--debug')->output);
+		self::assertSame([['fetch']], State::$actions);
+		self::assertSame('', $this->command(0, 'plugin:fetch', '--force')->output);
 	}
 
 	public function testImportOptionsAndFailedPackages(): void {
@@ -72,6 +183,22 @@ final class NativePackageTest extends TestCase {
 		self::assertStringContainsString('import process failed', $this->command(1, $cmd, $file)->errors);
 		self::assertSame([$path, 9, false, false, false, false], State::$imports[3]);
 		self::assertCount(1, State::$display);
+	}
+
+	public function testPluginLifecycleFailuresSetTheExitStatus(): void {
+		State::$plugins = ['locked' => 1, 'disabled' => 4];
+
+		foreach ([
+			['--upgrade', 'locked', 'upgrade requested'],
+			['--uninstall', 'locked', 'uninstall failed'],
+			['--enable', 'disabled', 'could not be enabled'],
+			['--disable', 'locked', 'could not be disabled'],
+		] as [$action, $plugin, $message]) {
+			$run = $this->command(1, 'plugin:manage', $action, '--plugin=' . $plugin);
+			self::assertStringContainsString($message, $run->errors);
+		}
+
+		self::assertSame(['locked' => 1, 'disabled' => 4], State::$plugins);
 	}
 
 }

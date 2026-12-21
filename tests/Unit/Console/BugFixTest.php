@@ -21,6 +21,7 @@ declare(strict_types = 1);
 
 use Cacti\Console\Exception\UsageError;
 use Cacti\Console\Input\ArgumentParser;
+use Cacti\Console\ScriptArgs;
 use Cacti\Console\Spec\CommandSpec;
 use Cacti\Console\Spec\Flag;
 use Cacti\Console\Text;
@@ -34,3 +35,12 @@ it('names the whole character of an unknown one-character option', function (): 
 		->toThrow(UsageError::class, "invalid option -- 'é'");
 });
 
+it('ends the poller console lines with "\n", not PHP_EOL', function (): void {
+	$poller = (string) file_get_contents(dirname(__DIR__, 3) . '/poller.php');
+
+	ob_start();
+	ScriptArgs::console(false, 0)->line(['Loop  Time is: 1', 'Sleep Time is: 2']);
+
+	expect(ob_get_clean())->toBe("Loop  Time is: 1\nSleep Time is: 2\n")
+		->and($poller)->toContain('$poller_output = ScriptArgs::console($quiet, $verbose);');
+});

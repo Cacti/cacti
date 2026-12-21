@@ -64,4 +64,8 @@ final class CommandOptions {
 	public static function quietOutput(): Flag {
 		return new Flag('quiet', Text::__('Batch mode output.'), ['q']);
 	}
+
+	public static function hostSelection(): Setting {
+		return new Setting('host-id', Text::__("Device ID, 'all', or comma-separated IDs."), 'ID|all', '');
+	}
 }

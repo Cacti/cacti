@@ -61,7 +61,7 @@ describe('migrated native DB commands via bin/cacti and cli/', function (): void
 		});
 	}
 
-	foreach (array_diff_key(array_intersect_key(LegacyCommandMap::commands(), native_command_classes()), array_flip($separate)) as $script => $command) {
+	foreach (array_diff_key(LegacyCommandMap::commands(), array_flip([...$separate, ...$legacy])) as $script => $command) {
 		it("routes $script.php -H to the help for $command", function () use ($script, $command): void {
 			$result = ConsoleCliFixture::run("cli/$script.php", ['-H']);
 
@@ -76,6 +76,83 @@ describe('migrated native DB commands via bin/cacti and cli/', function (): void
 
 		expect($result['status'])->toBe(0, $result['stderr'])
 			->and($result['stdout'])->toContain('usage: change_device.php ', '--snmp-version');
+	});
+
+	it('passes legacy reindex selectors through to query validation', function (): void {
+		$result = ConsoleCliFixture::run('cli/poller_reindex_hosts.php', ['-id=all', '-qid=invalid', '-host-descr=Edge Router', '--debug']);
+
+		expect($result['status'])->toBe(1)
+			->and($result['stderr'])->toContain('valid Query ID');
+	});
+
+	it('forwards the device ID and exit status through the deprecated cache wrapper', function (): void {
+		$result = ConsoleCliFixture::run('cli/push_out_hosts.php', ['--host-id=0']);
+
+		expect($result['status'])->toBe(1)
+			->and($result['stdout'])->toContain('Deprecated script push_out_hosts.php', 'valid Device Id');
+	});
+
+	it('retains the requested original RRD after repairs and skips backup on dry runs', function (): void {
+		$tool = null;
+
+		foreach (explode(PATH_SEPARATOR, (string) getenv('PATH')) as $directory) {
+			if ($directory !== '' && is_executable($directory . '/rrdtool')) {
+				$tool = $directory . '/rrdtool';
+
+				break;
+			}
+		}
+
+		if ($tool === null) {
+			$this->markTestSkipped('Requires RRDtool.');
+		}
+
+		$dir = sys_get_temp_dir() . '/cacti-spikes-' . bin2hex(random_bytes(8));
+		mkdir($dir, 0700);
+		$file = $dir . '/load.rrd';
+		$db   = ConsoleCliFixture::pdo();
+		$old  = $db->query("SELECT name, value FROM settings WHERE name IN ('path_rrdtool', 'spikekill_backupdir')")->fetchAll(PDO::FETCH_KEY_PAIR);
+
+		try {
+			ConsoleCliFixture::setting('path_rrdtool', $tool);
+			ConsoleCliFixture::setting('spikekill_backupdir', $dir);
+			require_once ConsoleCliFixture::root() . '/lib/CactiProcess.php';
+
+			foreach ([
+				[$tool, 'create', $file, '--start', '1700000000', '--step', '60', 'DS:load:GAUGE:120:0:U', 'RRA:AVERAGE:0.5:1:20'],
+				[$tool, 'update', $file, '1700000060:2', '1700000120:2', '1700000180:2', '1700000240:2', '1700000300:2', '1700000360:1500', '1700000420:2', '1700000480:2'],
+			] as $command) {
+				$made = CactiProcess::run($command);
+				expect($made->exit_code)->toBe(0, $made->errors);
+			}
+
+			$original = file_get_contents($file);
+			$args     = ['rrd:remove-spikes', "--rrdfile=$file", '--method=absolute', '--avgnan=last', '--stddev=3', '-n=2', '--absmax=100', '--outlier-start=1700000000', '--outlier-end=1700000500', '--backup'];
+			$preview  = ConsoleCliFixture::run('bin/cacti', [...$args, '--dryrun']);
+
+			expect($preview['status'])->toBe(0, $preview['stderr'] . $preview['stdout'])
+				->and(file_get_contents($file))->toBe($original)
+				->and(glob($dir . '/*'))->toBe([$file]);
+
+			$repair  = ConsoleCliFixture::run('bin/cacti', $args);
+			$backups = glob($dir . '/load.backup.*.rrd');
+			expect($repair['status'])->toBe(0, $repair['stderr'] . $repair['stdout'])
+				->and($backups)->toHaveCount(1)
+				->and(file_get_contents($backups[0]))->toBe($original)
+				->and(file_get_contents($file))->not->toBe($original);
+		} finally {
+			$db->exec("DELETE FROM settings WHERE name IN ('path_rrdtool', 'spikekill_backupdir')");
+
+			foreach ($old as $name => $value) {
+				ConsoleCliFixture::setting($name, $value);
+			}
+
+			foreach (glob($dir . '/*') as $path) {
+				unlink($path);
+			}
+
+			rmdir($dir);
+		}
 	});
 
 	it('limits graph removal to the requested graph IDs on one host', function (): void {
@@ -96,6 +173,35 @@ describe('migrated native DB commands via bin/cacti and cli/', function (): void
 
 		expect($remove['status'])->toBe(0)
 			->and($db->query('SELECT id FROM graph_local WHERE id BETWEEN 901 AND 904 ORDER BY id')->fetchAll(PDO::FETCH_COLUMN))->toEqual([903, 904]);
+	});
+
+	it('preserves device options across the add script and native updates', function (): void {
+		$db    = ConsoleCliFixture::pdo();
+		$added = ConsoleCliFixture::run('bin/cacti', [
+			'device:add', '--description=console-router', '--ip=192.0.2.47', '--template=0',
+			'--version=2', '--community=', '--notes=initial', '--avail=none', '-d', '-q',
+		]);
+
+		expect($added['status'])->toBe(0)
+			->and($added['stdout'])->toMatch('/^Success - new device-id: \(\d+\)\n$/');
+
+		$id = (int) $db->query("SELECT id FROM host WHERE description = 'console-router'")->fetchColumn();
+		expect($id)->toBeGreaterThan(0)
+			->and($db->query("SELECT snmp_community FROM host WHERE id = $id")->fetchColumn())->toBe('');
+
+		$changed = ConsoleCliFixture::run('bin/cacti', ['device:change', "--id=$id", '--notes=', '--disable=1']);
+
+		expect($changed['status'])->toBe(0)
+			->and($db->query("SELECT disabled, notes FROM host WHERE id = $id")->fetch(PDO::FETCH_ASSOC))->toBe(['disabled' => 'on', 'notes' => '']);
+
+		foreach (['--snmp-version=unknown', '--site=invalid', '--poller=-1', '--disable=invalid', "--id={$id}invalid"] as $invalid) {
+			$bad = ConsoleCliFixture::run('bin/cacti', ['device:change', "--id=$id", '--notes=wrong', $invalid]);
+			expect($bad['status'])->toBe(1);
+		}
+
+		$enabled = ConsoleCliFixture::run('cli/change_device.php', ["--id=$id", '--disable=0']);
+		expect($enabled['status'])->toBe(0)
+			->and($db->query("SELECT disabled, notes FROM host WHERE id = $id")->fetch(PDO::FETCH_ASSOC))->toBe(['disabled' => '', 'notes' => '']);
 	});
 
 	it('loads the same heartbeat choices through both CLI entry points', function (): void {
@@ -217,16 +323,6 @@ describe('migrated native DB commands via bin/cacti and cli/', function (): void
 			->and($res['stdout'])->toContain('No devices found for this automation pass.');
 	});
 
-	it('runs template:repair and graph:remove-broken against MariaDB', function (): void {
-		$tplRepair = ConsoleCliFixture::run('bin/cacti', ['template:repair']);
-		$broken    = ConsoleCliFixture::run('cli/remove_broken_graphs.php', ['--report']);
-
-		expect($tplRepair['status'])->toBe(0)
-			->and($tplRepair['stdout'])->toContain('Performing Check of Templates')
-			->and($broken['status'])->toBe(0)
-			->and($broken['stdout'])->toContain('Running Query to find Broken Graphs');
-	});
-
 	it('runs permissions:show against MariaDB in text and JSON modes', function (): void {
 		$res = ConsoleCliFixture::run('bin/cacti', ['permissions:show', '--json']);
 
@@ -255,6 +351,13 @@ describe('migrated native DB commands via bin/cacti and cli/', function (): void
 			->and($copy['stdout'])->toContain('native_copy_user');
 	});
 
+	it('runs poller:replicate against MariaDB for a missing poller', function (): void {
+		$res = ConsoleCliFixture::run('cli/poller_replicate.php', ['--poller=99']);
+
+		expect($res['status'])->toBe(1)
+			->and($res['stderr'] . $res['stdout'])->toContain('is either disabled, or does not exist');
+	});
+
 	it('runs graph-template:audit-inputs and device:remove validation against MariaDB', function (): void {
 		$audit  = ConsoleCliFixture::run('bin/cacti', ['graph-template:audit-inputs']);
 		$remove = ConsoleCliFixture::run('cli/remove_device.php', ['--ip=nonexistent-host-xyz']);
@@ -276,4 +379,48 @@ describe('migrated native DB commands via bin/cacti and cli/', function (): void
 			->and($badHost['stderr'] . $badHost['stdout'])->toContain('does not exist');
 	});
 
+	it('runs Batch 9 template:repair, graph:remove-broken, and poller reapply commands against MariaDB', function (): void {
+		$tplRepair   = ConsoleCliFixture::run('bin/cacti', ['template:repair']);
+		$broken      = ConsoleCliFixture::run('cli/remove_broken_graphs.php', ['--report']);
+		$dsReapply   = ConsoleCliFixture::run('cli/poller_data_sources_reapply_names.php', ['--host-id=all']);
+		$grReapply   = ConsoleCliFixture::run('bin/cacti', ['poller:graphs:reapply-names', '--host-id=all']);
+
+		expect($tplRepair['status'])->toBe(0)
+			->and($tplRepair['stdout'])->toContain('Performing Check of Templates')
+			->and($broken['status'])->toBe(0)
+			->and($broken['stdout'])->toContain('Running Query to find Broken Graphs')
+			->and($dsReapply['status'])->toBe(0)
+			->and($grReapply['status'])->toBe(0);
+	});
+
+	it('runs Batches 10-12 commands against MariaDB', function (): void {
+		$siteAdd   = ConsoleCliFixture::run('bin/cacti', ['site:add', '--name=Native Test Site', '--city=Austin']);
+		$siteList  = ConsoleCliFixture::run('cli/add_site.php', ['--list-sites']);
+		$treeAdd   = ConsoleCliFixture::run('bin/cacti', ['tree:add', '--type=tree', '--name=Native Test Tree']);
+		$hbList    = ConsoleCliFixture::run('cli/update_heartbeat.php', ['--list-heartbeats']);
+		$chgErr    = ConsoleCliFixture::run('cli/change_device.php', ['--id=999999', '--version=2']);
+		$migErr    = ConsoleCliFixture::run('bin/cacti', ['poller:migrate', '--source-poller=1', '--dest-poller=1', '--all']);
+
+		expect($siteAdd['status'])->toBe(0)
+			->and($siteList['status'])->toBe(0)
+			->and($siteList['stdout'])->toContain('Native Test Site')
+			->and($treeAdd['status'])->toBe(0)
+			->and($treeAdd['stdout'])->toContain('Tree Created - tree-id:')
+			->and($hbList['status'])->toBe(0)
+			->and($hbList['stdout'])->toContain('Heartbeat')
+			->and($chgErr['status'])->toBe(1)
+			->and($chgErr['stderr'] . $chgErr['stdout'])->toContain('not found')
+			->and($migErr['status'])->toBe(1)
+			->and($migErr['stderr'] . $migErr['stdout'])->toContain('cannot be the same');
+	});
+
+	it('runs Batch 13 listing and validation against MariaDB', function (): void {
+		$tplList = ConsoleCliFixture::run('bin/cacti', ['device-template:clone', '--list-all']);
+		$gapErr  = ConsoleCliFixture::run('cli/batchgapfix.php', ['--start=2020-01-01']);
+
+		expect($tplList['status'])->toBe(0)
+			->and($tplList['stdout'])->toContain('Device Templates')
+			->and($gapErr['status'])->toBe(1)
+			->and($gapErr['stderr'] . $gapErr['stdout'])->toContain('must provide both --start and an --end');
+	});
 });
