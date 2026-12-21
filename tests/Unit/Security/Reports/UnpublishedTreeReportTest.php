@@ -60,6 +60,10 @@ function reports_expand_tree(array &$report, array $item, int $parent, int $outp
 function reports_log(mixed ...$arguments) : void {
 }
 
+function cacti_log(string $message, bool $output = false, string $environ = 'CMDPHP') : void {
+	$GLOBALS['tree_report_log'][] = [$environ, $message];
+}
+
 function read_user_setting(string $name) : int {
 	return 0;
 }
@@ -113,8 +117,9 @@ function tree_report_parts(string $cascade, int $output) : array {
 }
 
 beforeEach(function () : void {
-	$this->alignment      = $GLOBALS['alignment'] ?? null;
-	$GLOBALS['alignment'] = [0 => 'left'];
+	$this->alignment            = $GLOBALS['alignment'] ?? null;
+	$GLOBALS['alignment']       = [0 => 'left'];
+	$GLOBALS['tree_report_log'] = [];
 });
 
 afterEach(function () : void {
@@ -126,3 +131,13 @@ test('a report shows the published trees its owner may view', function (int $out
 	expect(tree_report_parts('', $output))->toBe(['[tree 1 branch 0]'])
 		->and(tree_report_parts('on', $output))->toBe(['[tree 1 branch 0]', '[tree 1 branch 10]']);
 })->with(['preview' => [REPORTS_OUTPUT_STDOUT], 'email' => [REPORTS_OUTPUT_EMAIL]]);
+
+test('a tree left out because it is not published is logged', function () : void {
+	tree_report_parts('', REPORTS_OUTPUT_EMAIL);
+
+	// tree 2 is not published; tree 3 is withheld by permission, which is not logged
+	expect($GLOBALS['tree_report_log'])->toHaveCount(1)
+		->and($GLOBALS['tree_report_log'][0][0])->toBe('REPORTS')
+		->and($GLOBALS['tree_report_log'][0][1])->toContain('Report 1 ')
+		->and($GLOBALS['tree_report_log'][0][1])->toContain('Tree 2');
+});
