@@ -222,6 +222,15 @@ describe('core plugin decoupling APIs', function () {
 			->and(cacti_sql_save_ok(false))->toBeFalse();
 	});
 
+	it('keeps a main database connection that still answers', function () {
+		global $database_sessions;
+
+		$connection = $database_sessions[$this->db_key];
+
+		expect(cacti_db_reconnect(false))->toBeTrue()
+			->and($database_sessions[$this->db_key])->toBe($connection);
+	});
+
 	it('renders an escaped status pill', function () {
 		$pill = cacti_status_pill('<script>alert(1)</script>', 'down', 'bad "quote"');
 
