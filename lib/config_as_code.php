@@ -18,26 +18,26 @@
  */
 
 use Jfcherng\Diff\DiffHelper;
-use Symfony\Component\Yaml\Exception\ParseException;
-use Symfony\Component\Yaml\Yaml;
 
 /**
  * Recursively sort associative array keys for deterministic Git diffs.
+ *
+ * The top level is left in export order: import_xml_data() imports objects
+ * of one type in file order, and an inherited CDEF has to come before the
+ * CDEF that uses it.
  *
  * @param array<mixed, mixed> $data
  *
  * @return array<mixed, mixed>
  */
-function config_as_code_normalize_array(array $data) : array {
-	$isList = array_is_list($data);
-
+function config_as_code_normalize_array(array $data, bool $sortKeys = false) : array {
 	foreach ($data as $key => $value) {
 		if (is_array($value)) {
-			$data[$key] = config_as_code_normalize_array($value);
+			$data[$key] = config_as_code_normalize_array($value, true);
 		}
 	}
 
-	if (!$isList) {
+	if ($sortKeys && !array_is_list($data)) {
 		ksort($data, SORT_STRING);
 	}
 
@@ -104,61 +104,41 @@ function config_as_code_encode_xml_nodes(array $nodes, int $depth) : string {
 }
 
 /**
- * Encode a normalized config array as canonical YAML or JSON.
- *
- * @param array<string, mixed> $data
+ * Reject any format but JSON, the only one config-as-code reads and writes.
  */
-function config_as_code_encode(array $data, string $format = 'yaml') : string {
-	$normalized = config_as_code_normalize_array($data);
-	$fmt        = strtolower(trim($format));
-
-	if ($fmt === 'json') {
-		return json_encode($normalized, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
+function config_as_code_check_format(string $format) : void {
+	if (strtolower(trim($format)) !== 'json') {
+		throw new InvalidArgumentException(sprintf("Unsupported config-as-code format '%s'; only json is supported.", $format));
 	}
-
-	if ($fmt === 'yaml' || $fmt === 'yml') {
-		return Yaml::dump($normalized, 12, 2, Yaml::DUMP_MULTI_LINE_LITERAL_BLOCK);
-	}
-
-	throw new InvalidArgumentException(sprintf("Unsupported config-as-code format '%s'.", $format));
 }
 
 /**
- * Decode YAML or JSON config content into a normalized array.
+ * Encode a normalized config array as canonical JSON.
+ *
+ * @param array<string, mixed> $data
+ */
+function config_as_code_encode(array $data) : string {
+	return json_encode(config_as_code_normalize_array($data), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
+}
+
+/**
+ * Decode JSON config content into a normalized array.
  *
  * @return array<string, mixed>
  */
-function config_as_code_decode(string $content, string $format = 'auto') : array {
-	$trimmed = ltrim($content);
-
-	if ($trimmed === '') {
+function config_as_code_decode(string $content) : array {
+	if (trim($content) === '') {
 		throw new InvalidArgumentException('Config-as-code input is empty.');
 	}
 
-	$fmt = strtolower(trim($format));
-
-	if ($fmt === 'auto') {
-		$fmt = (str_starts_with($trimmed, '{') || str_starts_with($trimmed, '[')) ? 'json' : 'yaml';
+	try {
+		$decoded = json_decode($content, true, 512, JSON_THROW_ON_ERROR);
+	} catch (JsonException $e) {
+		throw new InvalidArgumentException('Invalid JSON config: ' . $e->getMessage(), 0, $e);
 	}
 
-	if ($fmt === 'json') {
-		try {
-			$decoded = json_decode($content, true, 512, JSON_THROW_ON_ERROR);
-		} catch (JsonException $e) {
-			throw new InvalidArgumentException('Invalid JSON config: ' . $e->getMessage(), 0, $e);
-		}
-	} elseif ($fmt === 'yaml' || $fmt === 'yml') {
-		try {
-			$decoded = Yaml::parse($content, Yaml::PARSE_EXCEPTION_ON_INVALID_TYPE);
-		} catch (ParseException $e) {
-			throw new InvalidArgumentException('Invalid YAML config: ' . $e->getMessage(), 0, $e);
-		}
-	} else {
-		throw new InvalidArgumentException(sprintf("Unsupported config-as-code format '%s'.", $format));
-	}
-
-	if (!is_array($decoded) || $decoded === []) {
-		throw new InvalidArgumentException('Decoded config-as-code payload must be a non-empty object/map.');
+	if (!is_array($decoded) || $decoded === [] || array_is_list($decoded)) {
+		throw new InvalidArgumentException('Decoded config-as-code payload must be a non-empty JSON object.');
 	}
 
 	return config_as_code_normalize_array($decoded);
@@ -174,9 +154,9 @@ function config_as_code_diff(string $before, string $after) : string {
 }
 
 /**
- * Export a Cacti template or automation-supported object as YAML or JSON.
+ * Export a Cacti template or other exportable object as JSON.
  */
-function config_as_code_export_template(string $type, int $id, bool $followDeps = true, string $format = 'yaml') : string {
+function config_as_code_export_template(string $type, int $id, bool $followDeps = true) : string {
 	if (!function_exists('get_item_xml')) {
 		require_once __DIR__ . '/export.php';
 	}
@@ -187,23 +167,25 @@ function config_as_code_export_template(string $type, int $id, bool $followDeps 
 		throw new RuntimeException(sprintf('No XML exported for %s #%d.', $type, $id));
 	}
 
-	return config_as_code_encode(config_as_code_xml_to_array($xml), $format);
+	return config_as_code_encode(config_as_code_xml_to_array($xml));
 }
 
 /**
- * Import YAML or JSON config via Cacti's import engine, defaulting to dry-run preview.
+ * Import JSON config through Cacti's import engine, defaulting to a dry-run preview.
  *
- * @return array{ok: bool, dry_run: bool, info: mixed, messages: mixed}
+ * info holds the per-object results import_xml_data() returns, dependencies
+ * the dependency check it records.
+ *
+ * @return array{ok: bool, dry_run: bool, info: array<mixed, mixed>, dependencies: mixed, messages: mixed}
  */
-function config_as_code_import(string $content, string $format = 'auto', bool $dryRun = true,
-	int $profileId = 1, bool $removeOrphans = false) : array {
+function config_as_code_import(string $content, bool $dryRun = true, int $profileId = 1, bool $removeOrphans = false) : array {
 	global $preview_only, $import_debug_info, $import_messages;
 
 	if (!function_exists('import_xml_data')) {
 		require_once __DIR__ . '/import.php';
 	}
 
-	$data = config_as_code_decode($content, $format);
+	$data = config_as_code_decode($content);
 	$xml  = config_as_code_array_to_xml($data);
 
 	$prevPreview       = $preview_only ?? false;
@@ -218,9 +200,10 @@ function config_as_code_import(string $content, string $format = 'auto', bool $d
 	}
 
 	return [
-		'ok'       => $result !== false,
-		'dry_run'  => $dryRun,
-		'info'     => $import_debug_info,
-		'messages' => $import_messages,
+		'ok'           => $result !== false,
+		'dry_run'      => $dryRun,
+		'info'         => is_array($result) ? $result : [],
+		'dependencies' => $import_debug_info,
+		'messages'     => $import_messages,
 	];
 }
