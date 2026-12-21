@@ -1,1 +1,1 @@
-Report failed Composer platform checks, list upgrades from lettered releases correctly, keep the structured log events of concurrent processes, and reject unusable rate limiter waits
+Report failed Composer platform checks, list upgrades from lettered releases correctly, keep the structured log events of concurrent processes, which now wait up to 100 ms for a contended log file lock (1 ms for the next 10 seconds after a wait runs out), and reject unusable rate limiter waits: DatabaseStorage now throws for lockWaitSeconds below 1
