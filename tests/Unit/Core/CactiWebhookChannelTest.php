@@ -227,6 +227,20 @@ test('slack section text stays within the 3000 characters slack accepts', functi
 		->and($text)->not->toMatch('/&(?!amp;|lt;|gt;)/');
 });
 
+test('a slack subject that fills the section leaves no room for the content', function () : void {
+	$requests = [];
+	$channel  = new CactiWebhookChannel(webhook_recording_sender($requests, 200));
+
+	// The asterisks and the newline take the other three characters.
+	$channel->notify(new CactiNotification(str_repeat('s', 2997), 'Body', ['webhook'], [
+		'webhook' => ['url' => 'https://hooks.example.org/slack', 'format' => 'slack'],
+	]), new NoRecipient());
+
+	$text = json_decode($requests[0]['options']['body'], true, 512, JSON_THROW_ON_ERROR)['blocks'][0]['text']['text'];
+
+	expect($text)->toBe('*' . str_repeat('s', 2997) . "*\n");
+});
+
 test('pagerduty summaries are cut to the 1024 characters the Events API accepts', function () : void {
 	$requests = [];
 	$channel  = new CactiWebhookChannel(webhook_recording_sender($requests, 202));
