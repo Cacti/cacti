@@ -1,8 +1,5 @@
 # Cacti E2E stack. Three services on a private network; nginx exposes
 # localhost:8080 so Playwright's default baseURL works unchanged.
-#
-# Tags are unpinned here for readability. CI pins via --pull=always plus a
-# digest-pinned override in the workflow if reproducibility is required.
 
 x-fixture-build: &fixture-build
   context: ../..
@@ -65,7 +62,7 @@ services:
     depends_on:
       - php
     ports:
-      - "${HOST_PORT:-8080}:80"
+      - "127.0.0.1:${HOST_PORT:-8080}:80"
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1/"]
       interval: 5s
