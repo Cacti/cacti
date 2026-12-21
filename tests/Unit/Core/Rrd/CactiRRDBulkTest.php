@@ -108,18 +108,23 @@ test('an engine error is logged and the RRDtool process is closed before the nex
 		$log = dirname($path) . '/cacti.log';
 
 		$config[OPTIONS_CLI] = array_replace($config[OPTIONS_CLI], ['log_destination' => 1, 'path_cactilog' => $log, 'log_verbosity' => POLLER_VERBOSITY_LOW]);
-		CactiFilesystem::dumpFile($path, '');
+		// A stand-in command, so that a process runs on a host without RRDtool too.
+		cacti_rrd_command_fixture($path, 'while (($line = fgets(STDIN)) !== false && trim($line) !== "quit") {}');
 		$db->exec("UPDATE data_source_profiles SET step = 'sixty'");
 
 		// A process left by an earlier read is in an unknown state after the error.
 		$results = CactiRRDBulk::fetchMany([$id], null, 1704067200, 1704067260);
 		$reader  = (new ReflectionGenerator($results))->getThis();
 		$pipe    = new ReflectionProperty($reader, 'pipe');
-		$pipe->setValue($reader, rrd_init(false));
+		$process = rrd_init(false);
+		$pipe->setValue($reader, $process);
 
-		expect($pipe->getValue($reader))->not->toBeNull()
+		expect(rrdtool_is_process($process))->toBeTrue()
+			->and($process->alive)->toBeTrue()
 			->and($results->current()->error)->toBe('read_failed')
 			->and($pipe->getValue($reader))->toBeNull()
+			->and($process->alive)->toBeFalse()
+			->and(is_resource($process->process))->toBeFalse()
 			->and((string) file_get_contents($log))->toContain('ERROR: RRD bulk read of Data Source ' . $id . ' failed: ');
 	});
 });
