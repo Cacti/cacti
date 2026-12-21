@@ -57,6 +57,7 @@ final class InstallerDouble {
 	public static array $found        = [];
 	public static ?string $started    = null;
 	public static bool $success       = true;
+	public static int $mode           = self::MODE_UPGRADE;
 	public static int $end            = self::STEP_COMPLETE;
 	private int $step;
 
@@ -70,7 +71,7 @@ final class InstallerDouble {
 	}
 
 	public function getMode(): int {
-		return self::MODE_UPGRADE;
+		return self::$mode;
 	}
 
 	public function getStep(): int {

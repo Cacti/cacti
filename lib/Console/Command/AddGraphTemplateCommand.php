@@ -143,7 +143,8 @@ final class AddGraphTemplateCommand extends VersionedCommand {
 		}
 
 		$failure = "ERROR: Failed to add this graph template for host: ($hostId: $hostName) - graph-template: ($graphTemplateId: $graphTemplateName)";
-		$saved   = db_execute_prepared(
+
+		$saved = db_execute_prepared(
 			'REPLACE INTO host_graph (host_id, graph_template_id) VALUES (?, ?)',
 			[$hostId, $graphTemplateId]
 		);

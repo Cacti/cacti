@@ -330,6 +330,15 @@ final class NativeOperationsTest extends TestCase {
 		}
 		// nothing follows an association that was not written
 		self::assertNotContains(['template', 7, 4], DB::$actions);
+
+		// saved, but a hook reported a problem
+		DB::$success = true;
+		DB::$flagged = true;
+
+		foreach ([$graph, $query] as $words) {
+			self::assertStringContainsString('Failed', $this->command(1, ...$words)->errors);
+		}
+		DB::$flagged = false;
 	}
 
 	public function testAutomationTargets(): void {

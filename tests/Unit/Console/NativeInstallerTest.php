@@ -149,6 +149,17 @@ final class NativeInstallerTest extends TestCase {
 		$this->assertStringContainsString('Install not performed as --install not specified', implode("\n", array_column($GLOBALS['installerLog'], 1)));
 	}
 
+	public function testPreviewLogsThePreparedAction(): void {
+		$tester = $this->installer();
+
+		foreach ([1 => 'INSTALL CORE', 2 => 'INSTALL POLLER', 4 => 'DOWNGRADE', 0 => 'no'] as $mode => $action) {
+			InstallerDouble::$mode   = $mode;
+			$GLOBALS['installerLog'] = [];
+			$this->assertSame(0, $tester->run(['system:install'])->status);
+			$this->assertContains(['cli', "Installer prepared for $action action"], $GLOBALS['installerLog']);
+		}
+	}
+
 	public function testInvalidOptionsFailBeforeAcquiringTheLock(): void {
 		$tester = $this->installer();
 		$file   = $this->root . '/install/bad';
