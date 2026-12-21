@@ -111,6 +111,7 @@ dynamic_include	./cli/upgrade_database.php					include($upgrade_file);
 dynamic_include	./include/global.php		require_once($vendor_autoload);
 dynamic_include	./include/global_languages.php				require_once($providerFull);
 dynamic_include	./index.php							require_once($file);
+dynamic_include	./lib/Console/CactiBootstrap.php			require $root . '/include/cli_check.php';
 dynamic_include	./lib/Installer/DependencyPreflight.php						require $this->root . '/include/vendor/composer/platform_check.php';
 dynamic_include	./lib/Installer/DependencyPreflight.php					require_once $this->root . '/include/vendor/autoload.php';
 dynamic_include	./lib/Plugin/PluginInstaller.php			require_once $setup;
@@ -167,6 +168,7 @@ fs_write	./lib/CactiFilesystem.php			$in           = @fopen($originFile, 'rb');
 fs_write	./lib/CactiFilesystem.php			if (@file_put_contents($filename, $content, FILE_APPEND | ($lock ? LOCK_EX : 0)) === false) {
 fs_write	./lib/CactiFilesystem.php			self::default()->writeFile($filename, $content, $fsync);
 fs_write	./lib/CactiProcess.php					$reader  = fopen($file, 'rb');
+fs_write	./lib/Console/Output/Stream.php			$resource = fopen('php://memory', 'w+') ?: throw new \RuntimeException('Cannot open a memory stream.');
 fs_write	./lib/Logging/JsonFile.php					$stream = fopen($path, 'x+b');
 fs_write	./lib/Logging/JsonFile.php				$stream = fopen($path, 'r+b');
 fs_write	./lib/SnmpStateStore.php			$written = file_put_contents($temp, $data, LOCK_EX);
