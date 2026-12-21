@@ -142,36 +142,99 @@ it('handles RESP2 socket protocol replies including AUTH and error branches', fu
 	expect(ss_redis('127.0.0.1', '0', '', '', '', '1'))->toBe('U');
 });
 
-it('ships a valid Redis_Valkey device package matching script DS keys and manifest', function () {
-	$root    = dirname(__DIR__, 2);
-	$pkgFile = $root . '/install/templates/Redis_Valkey.xml.gz';
-	expect($pkgFile)->toBeFile();
+it('refuses a bulk reply longer than the INFO cap without reading it', function () {
+	[$client, $server] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
+	fwrite($server, '$' . (SS_REDIS_MAX_REPLY_BYTES + 1) . "\r\n");
 
-	$raw = gzdecode((string) file_get_contents($pkgFile));
-	expect($raw)->toBeString();
-	$pkg = simplexml_load_string($raw);
-	expect($pkg)->toBeInstanceOf(SimpleXMLElement::class);
-	expect((string) $pkg->info->name)->toBe('Redis / Valkey Server');
+	expect(ss_redis_read_reply($client, microtime(true) + 5))->toBeNull();
 
-	$embeddedScript = null;
-	$embeddedXml    = null;
+	fclose($client);
+	fclose($server);
+});
 
-	foreach ($pkg->files->file as $file) {
-		$name = (string) $file->name;
-		$data = base64_decode((string) $file->data, true);
-		expect($data)->toBeString();
+it('gives up on a reply that does not arrive by the deadline', function () {
+	[$client, $server] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
 
-		if ($name === 'scripts/ss_redis.php') {
-			$embeddedScript = $data;
-		} elseif ($name === 'Redis_Valkey.xml') {
-			$embeddedXml = $data;
-		}
+	// the length arrives, the body trickles in and never completes
+	fwrite($server, "\$10\r\nab");
+
+	$start = microtime(true);
+
+	expect(ss_redis_read_reply($client, microtime(true) + 0.3))->toBeNull()
+		->and(microtime(true) - $start)->toBeLessThan(2.0);
+
+	fclose($client);
+	fclose($server);
+});
+
+it('refuses a reply header with no line end within the line limit', function () {
+	[$client, $server] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
+	fwrite($server, '+' . str_repeat('a', SS_REDIS_MAX_LINE_BYTES + 10) . "\r\n");
+
+	expect(ss_redis_read_reply($client, microtime(true) + 5))->toBeNull();
+
+	fclose($client);
+	fclose($server);
+});
+
+it('sends AUTH with a username for Redis 6 ACLs and without one otherwise', function (string $username, string $expected) {
+	[$client, $server] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
+
+	$infoBody = "connected_clients:7\r\n";
+	fwrite($server, "+OK\r\n$" . strlen($infoBody) . "\r\n" . $infoBody . "\r\n");
+
+	expect(ss_redis_collect($client, 'redis.example', 's3cr3t', 'clients', $username))->toContain('connected_clients:7');
+
+	stream_set_blocking($server, false);
+	$sent = (string) stream_get_contents($server);
+
+	expect($sent)->toStartWith($expected)
+		->and($sent)->toEndWith("*2\r\n\$4\r\nINFO\r\n\$3\r\nALL\r\n");
+
+	fclose($client);
+	fclose($server);
+})->with([
+	'username' => ['cacti', "*3\r\n\$4\r\nAUTH\r\n\$5\r\ncacti\r\n\$6\r\ns3cr3t\r\n"],
+	'password' => ['', "*2\r\n\$4\r\nAUTH\r\n\$6\r\ns3cr3t\r\n"],
+]);
+
+it('keeps the all output under the Script Server response limit', function () {
+	$info = [];
+
+	foreach (explode(' ', ss_redis_format([], 'all')) as $pair) {
+		[$k] = explode(':', $pair, 2);
+
+		// longer than any counter Redis reports, so it is refused
+		$info[$k] = str_repeat('9', 100);
 	}
 
-	expect($embeddedScript)->toBe(file_get_contents($root . '/scripts/ss_redis.php'));
-	expect($embeddedXml)->toBeString();
+	$info += array_fill_keys(['connected_clients', 'blocked_clients', 'tracking_clients', 'rejected_connections',
+		'total_connections_received', 'used_memory', 'used_memory_rss', 'used_memory_peak', 'mem_fragmentation_ratio',
+		'maxmemory', 'instantaneous_ops_per_sec', 'keyspace_hits', 'keyspace_misses', 'expired_keys', 'evicted_keys',
+		'total_commands_processed', 'rdb_changes_since_last_save', 'rdb_last_bgsave_time_sec', 'aof_current_size',
+		'aof_base_size', 'connected_slaves', 'master_repl_offset', 'repl_backlog_size', 'sync_full', 'sync_partial_ok',
+		'used_cpu_sys', 'used_cpu_user', 'total_net_input_bytes', 'total_net_output_bytes', '_total_keys'], str_repeat('9', 100));
 
-	$cacti = simplexml_load_string($embeddedXml);
+	$long = ss_redis_format($info, 'all');
+	$max  = ss_redis_format(array_map(fn () => str_repeat('9', SS_REDIS_MAX_VALUE_BYTES), $info), 'all');
+
+	expect($long)->not->toContain(str_repeat('9', 100))
+		->and(strlen($max))->toBeLessThan(SCRIPT_SERVER_MAX_RESPONSE_LENGTH)
+		->and($max)->toContain(str_repeat('9', SS_REDIS_MAX_VALUE_BYTES));
+});
+
+it('ships the template source that matches the script, unpackaged', function () {
+	$root = dirname(__DIR__, 2);
+
+	// a shipped package has to be signed with the Cacti Group key, so only the source is here
+	expect($root . '/install/templates/Redis_Valkey.xml.gz')->not->toBeFile();
+
+	$manifest = json_decode((string) file_get_contents($root . '/install/templates/package.manifest'), true, 512, JSON_THROW_ON_ERROR);
+	$found    = array_filter($manifest['manifest'], static fn (array $m) : bool => ($m['filename'] ?? '') === 'Redis_Valkey.xml.gz');
+
+	expect($found)->toBe([]);
+
+	$cacti = simplexml_load_file($root . '/install/templates/source/Redis_Valkey.xml');
 	expect($cacti)->toBeInstanceOf(SimpleXMLElement::class);
 
 	$emitted = [];
@@ -181,6 +244,10 @@ it('ships a valid Redis_Valkey device package matching script DS keys and manife
 		$emitted[$k] = true;
 	}
 
+	$params  = array_map(fn (ReflectionParameter $p) : string => $p->getName(), (new ReflectionFunction('ss_redis'))->getParameters());
+	$methods = 0;
+	$fed     = [];
+
 	foreach ($cacti->children() as $node) {
 		if (str_starts_with($node->getName(), 'hash_01')) {
 			foreach ($node->items->children() as $dsItem) {
@@ -188,10 +255,32 @@ it('ships a valid Redis_Valkey device package matching script DS keys and manife
 				expect(strlen($dsName))->toBeLessThanOrEqual(19)
 					->and($emitted)->toHaveKey($dsName);
 			}
+
+			foreach ($node->data->children() as $item) {
+				$fed[(string) $item->data_input_field_id] = true;
+			}
+		}
+
+		if (str_starts_with($node->getName(), 'hash_03')) {
+			$methods++;
+
+			// the method passes the script's arguments in the order ss_redis() takes them
+			preg_match_all('/<(\w+)>/', (string) $node->input_string, $args);
+			$args = array_values(array_diff($args[1], ['path_cacti']));
+
+			// the section is a literal, not a field
+			array_splice($args, 3, 0, ['section']);
+
+			expect($args)->toBe($params);
+
+			foreach ($node->fields->children() as $hash => $field) {
+				if ((string) $field->input_output === 'in') {
+					// every input has a value in the data template that uses the method
+					expect($fed)->toHaveKey($hash);
+				}
+			}
 		}
 	}
 
-	$manifest = json_decode((string) file_get_contents($root . '/install/templates/package.manifest'), true, 512, JSON_THROW_ON_ERROR);
-	$found    = array_values(array_filter($manifest['manifest'], static fn (array $m): bool => ($m['filename'] ?? '') === 'Redis_Valkey.xml.gz'));
-	expect($found)->toHaveCount(1);
+	expect($methods)->toBe(6);
 });

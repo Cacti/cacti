@@ -22,6 +22,18 @@
  +-------------------------------------------------------------------------+
 */
 
+// An INFO ALL reply is a few kilobytes; a larger one is refused unread.
+const SS_REDIS_MAX_REPLY_BYTES = 4194304;
+
+// A reply header is a type byte and a length or a short status line.
+const SS_REDIS_MAX_LINE_BYTES = 1024;
+
+// No counter Redis reports is this long; a longer value is reported as U.
+const SS_REDIS_MAX_VALUE_BYTES = 32;
+
+// Seconds allowed for the whole exchange, connect excluded.
+const SS_REDIS_TIMEOUT = 5.0;
+
 if (!isset($called_by_script_server)) {
 	include_once(__DIR__ . '/../include/cli_check.php');
 	include_once(__DIR__ . '/../lib/snmp.php');
@@ -41,6 +53,7 @@ if (!isset($called_by_script_server)) {
  *                         replication, cpu_network, or all).
  * @param string $socket   Optional Unix socket path when $host is localhost.
  * @param string $tls      Use TLS ('1' or 'true') for TCP connections.
+ * @param string $username Optional ACL user (Redis 6 and later); AUTH sends it with the password.
  *
  * @return string Space-separated key:value pairs, or 'U' on error.
  */
@@ -50,7 +63,8 @@ function ss_redis(
 	string $password = '',
 	string $section = 'all',
 	string $socket = '',
-	string $tls = '0'
+	string $tls = '0',
+	string $username = ''
 ): string {
 	$host = trim($host);
 
@@ -81,7 +95,7 @@ function ss_redis(
 	}
 
 	try {
-		return ss_redis_collect($stream, $host, $password, $section);
+		return ss_redis_collect($stream, $host, $password, $section, trim($username));
 	} finally {
 		fclose($stream);
 	}
@@ -120,8 +134,6 @@ function ss_redis_connect(string $host, int $port, string $socket = '', bool $us
 		return null;
 	}
 
-	stream_set_timeout($stream, 5);
-
 	return $stream;
 }
 
@@ -132,13 +144,17 @@ function ss_redis_connect(string $host, int $port, string $socket = '', bool $us
  * @param string   $host     Host label for logging.
  * @param string   $password Optional password.
  * @param string   $section  Metric section.
+ * @param string   $username Optional ACL user, sent as AUTH <username> <password>.
  *
  * @return string Formatted metric output or 'U' on error.
  */
-function ss_redis_collect($stream, string $host, string $password, string $section): string {
+function ss_redis_collect($stream, string $host, string $password, string $section, string $username = ''): string {
+	// one deadline for every read, so a slow server cannot hold the poller for long
+	$deadline = microtime(true) + SS_REDIS_TIMEOUT;
+
 	if ($password !== '') {
-		ss_redis_write_command($stream, ['AUTH', $password]);
-		$authReply = ss_redis_read_reply($stream);
+		ss_redis_write_command($stream, $username !== '' ? ['AUTH', $username, $password] : ['AUTH', $password]);
+		$authReply = ss_redis_read_reply($stream, $deadline);
 
 		if ($authReply === null || str_starts_with($authReply, '-')) {
 			cacti_log('ERROR: ss_redis - Authentication failed for ' . $host, false, 'POLLER');
@@ -148,7 +164,7 @@ function ss_redis_collect($stream, string $host, string $password, string $secti
 	}
 
 	ss_redis_write_command($stream, ['INFO', 'ALL']);
-	$infoRaw = ss_redis_read_reply($stream);
+	$infoRaw = ss_redis_read_reply($stream, $deadline);
 
 	if ($infoRaw === null || str_starts_with($infoRaw, '-')) {
 		cacti_log('ERROR: ss_redis - INFO command failed for ' . $host, false, 'POLLER');
@@ -180,14 +196,24 @@ function ss_redis_write_command($stream, array $args): void {
 /**
  * Read one RESP2 simple string, error, or bulk string reply.
  *
- * @param resource $stream Stream handle.
+ * A header longer than SS_REDIS_MAX_LINE_BYTES, a bulk string longer than
+ * SS_REDIS_MAX_REPLY_BYTES, or a reply not complete by $deadline is refused.
  *
- * @return string|null Reply string (or '-ERR ...' on error), or null on EOF/timeout.
+ * @param resource   $stream   Stream handle.
+ * @param float|null $deadline microtime(true) by which the reply must have arrived; null for SS_REDIS_TIMEOUT from now.
+ *
+ * @return string|null Reply string (or '-ERR ...' on error), or null on EOF, timeout or a refused reply.
  */
-function ss_redis_read_reply($stream): ?string {
-	$line = fgets($stream);
+function ss_redis_read_reply($stream, ?float $deadline = null): ?string {
+	$deadline ??= microtime(true) + SS_REDIS_TIMEOUT;
 
-	if ($line === false || $line === '') {
+	if (!ss_redis_wait($stream, $deadline)) {
+		return null;
+	}
+
+	$line = fgets($stream, SS_REDIS_MAX_LINE_BYTES + 1);
+
+	if ($line === false || $line === '' || !str_ends_with($line, "\n")) {
 		return null;
 	}
 
@@ -198,7 +224,7 @@ function ss_redis_read_reply($stream): ?string {
 		return $prefix === '-' ? '-' . $payload : $payload;
 	}
 
-	if ($prefix !== '$') {
+	if ($prefix !== '$' || !preg_match('/^-?\d+$/', $payload)) {
 		return null;
 	}
 
@@ -208,11 +234,18 @@ function ss_redis_read_reply($stream): ?string {
 		return '';
 	}
 
+	if ($len > SS_REDIS_MAX_REPLY_BYTES) {
+		return null;
+	}
+
 	$buf = '';
 
 	while (strlen($buf) < $len + 2) {
-		$remaining = max(1, ($len + 2) - strlen($buf));
-		$chunk     = fread($stream, $remaining);
+		if (!ss_redis_wait($stream, $deadline)) {
+			return null;
+		}
+
+		$chunk = fread($stream, max(1, ($len + 2) - strlen($buf)));
 
 		if ($chunk === false || $chunk === '') {
 			return null;
@@ -222,6 +255,26 @@ function ss_redis_read_reply($stream): ?string {
 	}
 
 	return substr($buf, 0, $len);
+}
+
+/**
+ * Point the stream's read timeout at what is left before $deadline.
+ *
+ * @param resource $stream   Stream handle.
+ * @param float    $deadline microtime(true) the exchange must finish by.
+ *
+ * @return bool False once the deadline has passed or a read timed out.
+ */
+function ss_redis_wait($stream, float $deadline): bool {
+	$left = $deadline - microtime(true);
+
+	if ($left <= 0 || stream_get_meta_data($stream)['timed_out']) {
+		return false;
+	}
+
+	stream_set_timeout($stream, (int) $left, (int) (($left - floor($left)) * 1000000));
+
+	return true;
 }
 
 /**
@@ -287,7 +340,7 @@ function ss_redis_format(array $info, string $section = 'all'): string {
 	$num = static function (string $key) use ($info): string {
 		$val = $info[$key] ?? null;
 
-		return is_numeric($val) ? (string) $val : 'U';
+		return is_numeric($val) && strlen((string) $val) <= SS_REDIS_MAX_VALUE_BYTES ? (string) $val : 'U';
 	};
 
 	$sections = [
