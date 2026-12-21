@@ -28,6 +28,7 @@ rra/*.rrd
 **/.aws
 **/.gnupg
 include/config.php
+include/.config.*.backup.php
 include/config_local.php
 # Keep shipped runtime libraries; omit locally installed Composer packages.
 include/vendor/*

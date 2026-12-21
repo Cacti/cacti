@@ -29,9 +29,11 @@ CONFIG_BACKUP=""
 
 if [ -f "$REPO_DIR/include/config.php" ]; then
 	CONFIG_EXISTED=1
-	CONFIG_BACKUP="$(mktemp "${TMPDIR:-/tmp}/cacti-config.XXXXXX")"
-	cp "$REPO_DIR/include/config.php" "$CONFIG_BACKUP"
-	rm -f "$REPO_DIR/include/config.php"
+	# Rename instead of copying: the owner and mode must survive for the
+	# web server, and the host user may not be able to read the file.
+	# The .php name keeps a leftover backup from being served as text.
+	CONFIG_BACKUP="$REPO_DIR/include/.config.$$.backup.php"
+	mv "$REPO_DIR/include/config.php" "$CONFIG_BACKUP"
 fi
 
 cleanup() {
@@ -43,8 +45,7 @@ cleanup() {
 		# The entrypoint may have created a container-owned config.php that cp
 		# cannot open for writing; the host user can still unlink it.
 		rm -f "$REPO_DIR/include/config.php"
-		cp "$CONFIG_BACKUP" "$REPO_DIR/include/config.php"
-		rm -f "$CONFIG_BACKUP"
+		mv "$CONFIG_BACKUP" "$REPO_DIR/include/config.php"
 	elif [ "$CONFIG_EXISTED" -eq 0 ]; then
 		rm -f "$REPO_DIR/include/config.php"
 	fi
