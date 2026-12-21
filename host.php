@@ -373,8 +373,9 @@ function form_actions() {
 		if ($selected_items != false) {
 			$allowed_items = array();
 
+			/* "Hide Disabled Devices" is a display choice; a disabled device can still be managed */
 			foreach ($selected_items as $device_id) {
-				if (is_device_allowed((int) $device_id)) {
+				if (is_device_allowed((int) $device_id, 0, false)) {
 					$allowed_items[] = (int) $device_id;
 				} else {
 					$denied_items++;
