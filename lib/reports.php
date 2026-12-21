@@ -1438,6 +1438,24 @@ function reports_expand_tree(array &$report, array $item, int $parent, int $outp
 	$nested_graphs = [];
 	$nested_title  = '';
 
+	// the graphs on these leaves that the report owner may view, checked together
+	$allowed_graphs = [];
+	$leaf_graphs    = [];
+
+	foreach ($leaves as $leaf) {
+		if ($leaf['host_id'] == 0 && $leaf['local_graph_id'] > 0) {
+			$leaf_graphs[(int) $leaf['local_graph_id']] = (int) $leaf['local_graph_id'];
+		}
+	}
+
+	foreach (array_chunk($leaf_graphs, 1000) as $chunk) {
+		$total_rows = -1;
+
+		foreach (get_allowed_graphs('gl.id IN (' . implode(',', $chunk) . ')', '', '', $total_rows, $user) as $graph) {
+			$allowed_graphs[(int) $graph['local_graph_id']] = true;
+		}
+	}
+
 	if (cacti_sizeof($leaves)) {
 		foreach ($leaves as $leaf) {
 			$sql_where       = '';
@@ -1530,8 +1548,19 @@ function reports_expand_tree(array &$report, array $item, int $parent, int $outp
 					$sql_where
 					ORDER BY gti.position", [$tree_id, $parent]);
 
+				// the graphs below the branch are checked together, as the leaves above
+				$permitted = [];
+
+				foreach (array_chunk(array_map('intval', array_column($graphs, 'local_graph_id')), 1000) as $chunk) {
+					$total_rows = -1;
+
+					foreach (get_allowed_graphs('gl.id IN (' . implode(',', $chunk) . ')', '', '', $total_rows, $user) as $allowed) {
+						$permitted[(int) $allowed['local_graph_id']] = true;
+					}
+				}
+
 				foreach ($graphs as $graph) {
-					if (is_graph_allowed($graph['local_graph_id'], $user)) {
+					if (isset($permitted[(int) $graph['local_graph_id']])) {
 						$mygraphs[$graph['local_graph_id']] = $graph;
 					}
 				}
@@ -1565,12 +1594,12 @@ function reports_expand_tree(array &$report, array $item, int $parent, int $outp
 					WHERE local_graph_id = ?' . $gr_where, [$leaf['local_graph_id']]);
 
 				if (cacti_sizeof($graph)) {
-					if (is_graph_allowed($graph['local_graph_id'], $user)) {
+					if (isset($allowed_graphs[(int) $graph['local_graph_id']])) {
 						$nested_graphs[$graph['local_graph_id']] = $graph;
 						$nested_title                            = $title;
 					}
 				}
-			} elseif ($leaf_type == 'graph') {
+			} elseif ($leaf_type == 'graph' && isset($allowed_graphs[(int) $leaf['local_graph_id']])) {
 				$gr_where = '';
 
 				if ($item['graph_name_regexp'] != '') {

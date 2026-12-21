@@ -130,6 +130,10 @@ function db_fetch_assoc(string $sql, bool $log = true, array $params = []) : arr
 	return $GLOBALS['fixture_rows'];
 }
 
+function get_simple_graph_perms(int $user_id) : bool {
+	return $GLOBALS['fixture_simple_perms'];
+}
+
 function get_total_row_data(int $user_id, string $sql, array $params, string $class) : int {
 	return 5;
 }
@@ -157,6 +161,12 @@ function is_tree_allowed(mixed $tree_id) : bool {
 }
 
 function db_fetch_assoc_prepared(string $sql, array $params = [], bool $log = true) : array {
+	if (str_contains($sql, 'SELECT DISTINCT gt.id')) {
+		$GLOBALS['fixture_filtered_trees'][] = $sql;
+
+		return [['id' => 1]];
+	}
+
 	if (str_contains($sql, 'FROM user_auth_group_members')) {
 		return [['user_id' => 3], ['user_id' => 4]];
 	}
@@ -284,6 +294,7 @@ check(get_allowed_branches('', 'name', '', $total, 6) === $GLOBALS['fixture_rows
 check($GLOBALS['fixture_device_users'] === [6], 'The requested user\'s devices were not checked');
 check(str_ends_with(trim($GLOBALS['fixture_sql'][0]), 'WHERE gti.host_id > 0'), 'The tree device query gained a dangling condition');
 check(str_contains($GLOBALS['fixture_sql'][1], 'AND h.id IN (2)'), 'Branch devices were not limited to permitted devices on a tree');
+check($GLOBALS['fixture_filled_users'] === [6] && str_contains($GLOBALS['fixture_sql'][1], 'IN (0,20)'), 'The branches were not limited to those the requested user can use');
 
 $GLOBALS['fixture_sql']        = [];
 $GLOBALS['fixture_params']     = [];
@@ -291,6 +302,8 @@ $GLOBALS['fixture_tree_hosts'] = [['id' => 3, 'description' => 'three']];
 get_allowed_branches('gti.title != ""', 'name', '', $total, 6);
 check(str_contains($GLOBALS['fixture_sql'][0], 'WHERE gti.host_id > 0 AND gti.title != ""'), 'The tree device query lost its filter');
 check(str_contains($GLOBALS['fixture_sql'][1], 'AND 1 = 0'), 'Branch devices were listed when no permitted device is on a tree');
+
+check(str_contains($GLOBALS['fixture_filtered_trees'][0], 'gti.title != ""'), 'The tree lookup lost its branch filter');
 
 // 4. Sites are only listed for a signed in user, and only those holding a permitted device.
 $GLOBALS['fixture_sql']          = [];

@@ -76,7 +76,14 @@ function library_access(int $graph, int $device, int $template, int $tree, int $
 				$sql = get_allowed_trees(false, true, 'gt.id = ' . $tree, 'name', '0,1', $total, $user);
 				library_expect(db_fetch_assoc($sql), $trees, 'Returned tree SQL has the same visibility as the public query');
 				$branches = get_allowed_branches('gt.id = ' . $tree, 'name', '-1', $total, $user);
-				library_expect(array_map('intval', array_column($branches, 'id')), $expected ? [$branch] : [], 'Branch list preserves the permitted tree header');
+				library_expect($branches, [], 'A tree grant alone does not expose a branch without visible graphs');
+
+				library_expect(db_execute_prepared('INSERT INTO user_auth_perms (user_id, item_id, type) VALUES (?, ?, 1)', [$user, $graph]), true, 'Grant the graph in the branch');
+				$_SESSION = [SESS_USER_ID => $user];
+				auth_row_cache_purge($user);
+				$branches = get_allowed_branches('gt.id = ' . $tree, 'name', '-1', $total, $user);
+				library_expect(array_map('intval', array_column($branches, 'id')), $expected ? [$branch] : [], 'The visible graph still requires a permitted tree');
+				db_execute_prepared('DELETE FROM user_auth_perms WHERE user_id = ? AND item_id = ? AND type = 1', [$user, $graph]);
 			}
 			db_execute_prepared("DELETE FROM $table WHERE $column = ?", [$actor]);
 		}
