@@ -100,10 +100,8 @@ try {
 
 			break;
 		case 'login':
-			// initiate() never returns; break satisfies static analysis.
+			// initiate() never returns.
 			$provider->initiate();
-
-			break;
 
 		case 'sls':
 			if (!$provider instanceof SamlLoginProvider) {
