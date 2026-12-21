@@ -91,6 +91,10 @@ PHP);
 
 		expect($ready)->toBeTrue();
 
+		// A local receiver needs both administrator settings.
+		$GLOBALS['config'][OPTIONS_CLI]['notification_webhook_allow_http']      = 'on';
+		$GLOBALS['config'][OPTIONS_CLI]['notification_webhook_private_network'] = 'on';
+
 		$baseUrl = 'http://127.0.0.1:' . $port;
 		$secret  = 'e2e-hmac-secret';
 
@@ -98,7 +102,6 @@ PHP);
 			'importance' => Notification::IMPORTANCE_URGENT,
 			'webhook'    => [
 				'url'           => $baseUrl . '/generic',
-				'allow_private' => true,
 				'secret'        => $secret,
 				'event'         => 'device.down',
 				'metadata'      => ['host_id' => 11],
@@ -110,7 +113,6 @@ PHP);
 			'importance' => Notification::IMPORTANCE_HIGH,
 			'webhook'    => [
 				'url'           => $baseUrl . '/slack',
-				'allow_private' => true,
 				'format'        => 'slack',
 			],
 		]);
@@ -119,7 +121,6 @@ PHP);
 		$okFail = api_notification_send('Failure Probe', 'Should return false on HTTP 500', new NoRecipient(), ['webhook'], [
 			'webhook' => [
 				'url'           => $baseUrl . '/fail',
-				'allow_private' => true,
 			],
 		]);
 		expect($okFail)->toBeFalse();
@@ -138,6 +139,7 @@ PHP);
 		expect($r1['uri'])->toBe('/slack')
 			->and($b1['text'])->toBe('[HIGH] Poller Overrun');
 	} finally {
+		unset($GLOBALS['config'][OPTIONS_CLI]['notification_webhook_allow_http'], $GLOBALS['config'][OPTIONS_CLI]['notification_webhook_private_network']);
 		proc_terminate($proc);
 		proc_close($proc);
 		@unlink($logFile);

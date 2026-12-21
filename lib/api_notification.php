@@ -149,11 +149,24 @@ function api_notification_recipients(array|string|RecipientInterface $recipients
  * expand_ids. A webhook uses one endpoint per send, regardless of the number
  * of recipients for the other channels.
  *
- * @param list<string>         $channels
- * @param array<string, mixed> $options
+ * Each channel is delivered on its own, so a failing channel neither stops
+ * nor hides delivery through the others. Every failure is logged with its
+ * channel name.
+ *
+ * @param list<string>             $channels
+ * @param array<string, mixed>     $options
+ * @param null|array<string, bool> $delivered Set to the outcome of each channel,
+ *                                            true when it delivered.
+ *
+ * @param-out array<string, bool> $delivered
+ *
+ * @return bool True only when every requested channel delivered.
  */
 function api_notification_send(string $subject, string $content, array|string|RecipientInterface $recipients,
-	array $channels = ['email'], array $options = [], ?NotifierInterface $notifier = null) : bool {
+	array $channels = ['email'], array $options = [], ?NotifierInterface $notifier = null, ?array &$delivered = null) : bool {
+	$delivered  = [];
+	$logSubject = str_replace(["\r", "\n"], ' ', $subject);
+
 	try {
 		api_notification_assert_dependencies();
 
@@ -164,26 +177,30 @@ function api_notification_send(string $subject, string $content, array|string|Re
 		}
 
 		$notifier ??= new Notifier(api_notification_channels());
-
-		// Symfony calls each channel once per recipient. Include the fixed
-		// webhook endpoint only on the first pass, preserving channel order.
-		if (count($normalized) > 1 && in_array('webhook', $channels, true)) {
-			$notifier->send(new CactiNotification($subject, $content, $channels, $options), array_shift($normalized));
-			$channels = array_values(array_diff($channels, ['webhook']));
-
-			if ($channels === []) {
-				return true;
-			}
-		}
-
-		$notifier->send(new CactiNotification($subject, $content, $channels, $options), ...$normalized);
-
-		return true;
 	} catch (Throwable $e) {
-		$logSubject = str_replace(["\r", "\n"], ' ', $subject);
-		$logError   = str_replace(["\r", "\n"], ' ', $e->getMessage());
+		$logError = str_replace(["\r", "\n"], ' ', $e->getMessage());
 		cacti_log(sprintf("ERROR: Notification '%s' failed: %s", $logSubject, $logError), false, 'NOTIFIER');
 
 		return false;
 	}
+
+	foreach (array_values(array_unique($channels)) as $channel) {
+		// Symfony calls a channel once per recipient. A webhook has one fixed
+		// endpoint, so it gets a single recipient.
+		$targets = $channel === 'webhook' ? [$normalized[0]] : $normalized;
+
+		try {
+			$notifier->send(new CactiNotification($subject, $content, [$channel], $options), ...$targets);
+
+			$delivered[$channel] = true;
+		} catch (Throwable $e) {
+			$delivered[$channel] = false;
+
+			$logChannel = str_replace(["\r", "\n"], ' ', $channel);
+			$logError   = str_replace(["\r", "\n"], ' ', $e->getMessage());
+			cacti_log(sprintf("ERROR: Notification '%s' failed on channel '%s': %s", $logSubject, $logChannel, $logError), false, 'NOTIFIER');
+		}
+	}
+
+	return $delivered !== [] && !in_array(false, $delivered, true);
 }
