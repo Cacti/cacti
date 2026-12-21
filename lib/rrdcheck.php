@@ -796,11 +796,13 @@ function rrdcheck_error_handler(int $errno, string $errmsg, string $filename, in
 			E_USER_ERROR        => 'User Error',
 			E_USER_WARNING      => 'User Warning',
 			E_USER_NOTICE       => 'User Notice',
-			E_RECOVERABLE_ERROR => 'Catchable Fatal Error'
+			E_RECOVERABLE_ERROR => 'Catchable Fatal Error',
+			E_DEPRECATED        => 'Deprecated',
+			E_USER_DEPRECATED   => 'User Deprecated'
 		];
 
 		// create an error string for the log
-		$err = "ERRNO:'" . $errno . "' TYPE:'" . $errortype[$errno] .
+		$err = "ERRNO:'" . $errno . "' TYPE:'" . ($errortype[$errno] ?? 'Unknown') .
 			"' MESSAGE:'" . $errmsg . "' IN FILE:'" . $filename .
 			"' LINE NO:'" . $linenum . "'";
 
