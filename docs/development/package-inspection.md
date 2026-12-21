@@ -41,4 +41,4 @@ The Package is described for the last two codes as well. Treat that description 
 
 A difference is not an error. The Packages shipped with Cacti can carry older copies of shared scripts, and the installer keeps the newer ones.
 
-A caller that needs both results passes the inspection to `compareInspected($package, $base)`, which compares the same files without reading the Package again. `cli/import_package.php --verify` does this, and removes control characters from the name, author, version and file names before it prints them, as they come from the Package.
+A caller that needs both results passes the inspection to `compareInspected($package, $base)`, which compares the same files without reading the Package again. `cli/import_package.php --verify` does this, and removes control, bidi and zero-width characters from the name, author, version and file names before it prints them, as they come from the Package.

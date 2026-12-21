@@ -142,9 +142,10 @@ if (cacti_sizeof($parms)) {
 		$files   = CactiPackage::compareInspected($package);
 
 		// The text comes from the Package. Drop C0, DEL and C1 controls so it cannot
-		// move the cursor, retitle or clear the terminal. Text that is not UTF-8
-		// loses those bytes instead.
-		$plain = static fn (string $text) : string => preg_replace('/[\x00-\x1f\x7f\x{0080}-\x{009f}]/u', '', $text)
+		// move the cursor, retitle or clear the terminal, and bidi and zero-width
+		// characters so one file name cannot look like another. Text that is not
+		// UTF-8 loses the control bytes instead.
+		$plain = static fn (string $text) : string => preg_replace('/[\x00-\x1f\x7f\x{0080}-\x{009f}\x{200b}-\x{200f}\x{202a}-\x{202e}\x{2066}-\x{2069}\x{feff}]/u', '', $text)
 			?? (string) preg_replace('/[\x00-\x1f\x7f-\x9f]/', '', $text);
 
 		print 'Package: ' . $plain($package->name != '' ? $package->name : $filename) . PHP_EOL;

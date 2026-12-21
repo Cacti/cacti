@@ -41,8 +41,9 @@ final class CactiPackage {
 		$GLOBALS['inspections'] = ($GLOBALS['inspections'] ?? 0) + 1;
 
 		if ($GLOBALS['hostile'] ?? false) {
-			// A Package is untrusted input: its text can carry terminal control sequences.
-			$hostile = ['name' => "Sam\e[2J\e]0;owned\x07ple", 'author' => "Some\r\none\u{009b}31m", 'version' => "1.3.0\x7f"];
+			// A Package is untrusted input: its text can carry terminal control sequences,
+			// and bidi or zero-width characters that make one name look like another.
+			$hostile = ['name' => "Sam\e[2J\e]0;owned\x07ple\u{200b}", 'author' => "Some\r\none\u{009b}31m\u{feff}", 'version' => "1.3.0\x7f\u{2066}"];
 
 			return (object) (['error' => $GLOBALS['package_error'], 'files' => []] + $hostile);
 		}
@@ -52,7 +53,7 @@ final class CactiPackage {
 
 	public static function compareInspected(object $package) : object {
 		if ($GLOBALS['hostile'] ?? false) {
-			return (object) ['identical' => ["scripts/same\e[8m.php"], 'different' => ["scripts/\u{009b}1Aold.php"], 'missing' => [], 'refused' => []];
+			return (object) ['identical' => ["scripts/same\e[8m.php"], 'different' => ["scripts/\u{009b}1Aold\u{202e}php.txt", "scripts/\u{200f}a\u{2069}b.php"], 'missing' => [], 'refused' => []];
 		}
 
 		return (object) ['identical' => ['scripts/same.php'], 'different' => ['scripts/old.php'], 'missing' => [], 'refused' => []];
@@ -141,13 +142,14 @@ register_shutdown_function(static function () use ($mode, $probe) : void {
 	}
 
 	check(($GLOBALS['inspections'] ?? 0) === 1, 'The Package is read once');
-	check(preg_match('/[\x00-\x09\x0b-\x1f\x7f\x{0080}-\x{009f}]/u', $output) === 0,
-		'Text from the Package reaches the terminal without control characters');
+	check(preg_match('/[\x00-\x09\x0b-\x1f\x7f\x{0080}-\x{009f}\x{200b}-\x{200f}\x{202a}-\x{202e}\x{2066}-\x{2069}\x{feff}]/u', $output) === 0,
+		'Text from the Package reaches the terminal without control, bidi or zero-width characters');
 
 	if ($mode === 'hostile') {
 		check(str_contains($output, 'Package: Sam[2J]0;ownedple') && str_contains($output, 'Author:  Someone31m'), 'The Package is described without its controls');
 		check(str_contains($output, 'Version: 1.3.0' . PHP_EOL), 'The version is described without its controls');
-		check(str_contains($output, 'identical scripts/same[8m.php') && str_contains($output, 'different scripts/1Aold.php'), 'The file names are listed without their controls');
+		check(str_contains($output, 'identical scripts/same[8m.php') && str_contains($output, 'different scripts/1Aoldphp.txt')
+		&& str_contains($output, 'different scripts/ab.php'), 'The file names are listed without their controls');
 	} else {
 		check(str_contains($output, 'Package: Sample') && str_contains($output, 'Author:  Someone'), 'The Package is described');
 		check(str_contains($output, 'identical scripts/same.php') && str_contains($output, 'different scripts/old.php'), 'The files are compared');
