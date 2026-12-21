@@ -122,6 +122,8 @@ final class CactiRRDBulk {
 						continue;
 					}
 
+					$failed = false;
+
 					try {
 						if ($sources === null) {
 							// A failed metadata lookup must not be retried for every ID.
@@ -130,8 +132,16 @@ final class CactiRRDBulk {
 						}
 
 						$result = $this->read($request, $sources, $this->user, $flush, $this->pipe);
-					} catch (Throwable) {
+					} catch (Throwable $e) {
+						$failed = true;
 						$result = new CactiRRDFetchResult(...$request, error: 'read_failed');
+
+						cacti_log(sprintf('ERROR: RRD bulk read of Data Source %d failed: %s', $id, $e->getMessage()), false, 'RRD');
+					} finally {
+						// After an error the RRDtool process may be mid-reply, so the next read starts a new one.
+						if ($failed) {
+							$this->close();
+						}
 					}
 
 					// A read that finished is kept. Only a read that failed once the
