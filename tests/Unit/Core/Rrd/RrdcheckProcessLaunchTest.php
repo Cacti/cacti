@@ -41,7 +41,7 @@ test('the configured RRDtool path is started as one program with only the pipe o
 
 	mkdir($dir);
 	file_put_contents($tool, "#!/bin/sh\nprintf '%s\\n' \"\$#\" \"\$@\" > " . escapeshellarg($record) . "\n");
-	chmod($tool, 0755);
+	chmod($tool, 0700);
 
 	$GLOBALS['rrdcheck_launch_rrdtool'] = $tool;
 
