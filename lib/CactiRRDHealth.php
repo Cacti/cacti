@@ -53,7 +53,7 @@ final class CactiRRDHealth {
 			return false;
 		}
 
-		$user = self::sessionUser();
+		$user = CactiRRD::sessionUser();
 
 		if ($user !== null && ($user < 1 || ($source['host_id'] && !is_device_allowed((int) $source['host_id'], $user)))) {
 			return false;
@@ -79,17 +79,6 @@ final class CactiRRDHealth {
 				'clock_skew'               => ['unknown', __('Time')],
 				'read_failed'              => ['unknown', __('Failed')],
 			]);
-	}
-
-	/** Only a command without a session identity may read as the collector. */
-	private static function sessionUser(): ?int {
-		if (!array_key_exists(SESS_USER_ID, $_SESSION ?? [])) {
-			return CACTI_CLI ? null : 0;
-		}
-
-		$id = $_SESSION[SESS_USER_ID];
-
-		return is_int($id) || is_string($id) ? (int) filter_var($id, FILTER_VALIDATE_INT) : 0;
 	}
 
 	/**
@@ -123,7 +112,7 @@ final class CactiRRDHealth {
 			}
 		}
 
-		$session = self::sessionUser();
+		$session = CactiRRD::sessionUser();
 
 		if ($session !== null && $session !== $user_id) {
 			$report['reason'] = 'access_denied';

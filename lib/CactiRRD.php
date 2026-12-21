@@ -290,6 +290,23 @@ trait CactiRRDReader {
 final class CactiRRD {
 	use CactiRRDReader;
 
+	/**
+	 * The user of the current session for the RRD readers and checks. Only a
+	 * command without a session identity may read as the collector (null); a
+	 * web request without one, or with an identity that is not an integer, is 0.
+	 *
+	 * @internal Shared by CactiRRDBulk and CactiRRDHealth.
+	 */
+	public static function sessionUser(): ?int {
+		if (!array_key_exists(SESS_USER_ID, $_SESSION ?? [])) {
+			return CACTI_CLI ? null : 0;
+		}
+
+		$id = $_SESSION[SESS_USER_ID];
+
+		return is_int($id) || is_string($id) ? (int) filter_var($id, FILTER_VALIDATE_INT) : 0;
+	}
+
 	private function deviceAllowed(int $host, int $user): bool {
 		return is_device_allowed($host, $user);
 	}
