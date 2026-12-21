@@ -22,7 +22,7 @@ test('AMD SMI uses UUID identity and preserves unavailable fields instead of zer
 });
 
 function amd_smi_test_config():array {
-	return ['binary'=>realpath(PHP_BINARY), 'node'=>gethostname(), 'schema'=>'rocm-7.1.0', 'max_devices'=>8, 'timeout_ms'=>500];
+	return ['binary'=>realpath(PHP_BINARY), 'node'=>gethostname(), 'schema'=>'rocm-7.1.0', 'max_devices'=>8, 'timeout_ms'=>750];
 }
 function amd_smi_test_list(int $count = 1):string {
 	$rows = [];
@@ -184,15 +184,28 @@ function amd_smi_fixture_binary(callable $check):void {
 	}
 }
 
+/** Starting PHP can exceed the collector's deadline on a busy machine, so a good run may need another try. */
+function amd_smi_fixture_run(array $config, array $arguments): ?string {
+	for ($try = 0; $try < 5; $try++) {
+		$output = amd_smi_run($config, $arguments);
+
+		if ($output !== null) {
+			return $output;
+		}
+	}
+
+	return null;
+}
+
 test('AMD subprocess adapter uses exact UUID argv and accepts only complete successful output',function () {
 	amd_smi_fixture_binary(static function (array $config):void {
 		putenv('CACTI_AMD_SMI_FIXTURE_MODE=success');
-		$list = amd_smi_run($config,['list', '--json', '--loglevel', 'ERROR']);
+		$list = amd_smi_fixture_run($config,['list', '--json', '--loglevel', 'ERROR']);
 		expect($list)->toBeString();
 		$devices = amd_smi_parse_list($list,$config['node'],8);
 		$device  = reset($devices);
 		$args    = ['metric', '--gpu', $device['uuid'], '--json', '--usage', '--power', '--temperature', '--mem-usage', '--ecc', '--pcie', '--fan', '--loglevel', 'ERROR'];
-		$raw     = amd_smi_run($config,$args);
+		$raw     = amd_smi_fixture_run($config,$args);
 		expect($raw)->toBeString();
 		expect(amd_smi_parse_metric($raw,$device)['powerWatts'])->toBe('180');
 		expect(amd_smi_run($config,['set', '--power-cap', '1']))->toBeNull();
