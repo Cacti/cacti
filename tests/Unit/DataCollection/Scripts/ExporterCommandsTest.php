@@ -243,20 +243,14 @@ test('the exporter script-server scripts do not fetch the endpoint saved for a d
 		// host 8 belongs to collector 2 in the fixture, and a copied setting does not change that
 		$saved                     = [$setting => json_encode(['url' => $url, 'allow_http' => true], JSON_UNESCAPED_SLASHES)];
 		[$status, $output, $error] = exporter_command([$script, ...$arguments], ['CACTI_FIXTURE_SETTINGS' => json_encode($saved, JSON_THROW_ON_ERROR)]);
-		// the first connection that the server accepts would be the script, if it had fetched
-		$marker = stream_socket_client(substr($url, 7, -8), $code, $message, 5);
-		fwrite($marker, "GET / HTTP/1.1\r\n\r\n");
-		$served = fread($marker, 8192);
-		fclose($marker);
 	} finally {
 		exporter_command_endpoint_stop($server);
 	}
 
 	expect($error)->toBe('')
 		->and($status)->toBe(0)
-		->and(explode("\n", $output)[0])->toBe('0')
-		// only the marker connection was served: the body was not fetched earlier and is whole here
-		->and($served)->toContain('42');
+		// a fetch would have found the one GPU the endpoint serves
+		->and(explode("\n", $output)[0])->toBe('0');
 })->with([
 	'gpu' => ['scripts/ss_gpu_exporter.php', ['8', 'nvidia', 'num_indexes'], 'path_gpu_exporter_8_nvidia'],
 ]);

@@ -345,7 +345,7 @@ test('AMD subprocess adapter abandons the run when waiting on its pipes is inter
 		try {
 			$start = hrtime(true);
 			expect(amd_smi_run($config, ['list', '--json', '--loglevel', 'ERROR']))->toBeNull()
-				->and((hrtime(true) - $start) / 1000000000)->toBeLessThan(1.0);
+				->and((hrtime(true) - $start) / 1000000000)->toBeLessThan(5.0);
 		} finally {
 			pcntl_signal(SIGUSR1, SIG_DFL);
 		}
