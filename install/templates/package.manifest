@@ -479,17 +479,6 @@
                 "version": "1.3.0",
                 "copyright": "GNU General Public License"
             }
-        },
-        {
-            "name": "MariaDB \/ MySQL Server",
-            "filename": "MariaDB_MySQL.xml.gz",
-            "description": "Operational monitoring templates for MariaDB and MySQL servers (Connections, Thread Pool, Queries, InnoDB Buffer Pool\/I\/O\/Locks, Temp Tables, Replication, Galera, Network Traffic).",
-            "author": "The Cacti Group",
-            "email": "developers@cacti.net",
-            "homepage": "https:\/\/www.cacti.net",
-            "copyright": "GNU General Public License",
-            "version": "1.0",
-            "license": "GPL"
         }
     ],
     "keys": [
