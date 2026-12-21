@@ -316,10 +316,78 @@ test('the private network setting still leaves link-local and reserved targets b
 });
 
 test('a send with no channels fails and is logged', function () : void {
+	global $config;
+
+	$logfile   = tempnam(sys_get_temp_dir(), 'webhook-log-');
+	$saved     = $config[OPTIONS_CLI] ?? [];
 	$delivered = ['stale' => true];
 
-	expect(api_notification_send('Alert', 'Body', new CactiRecipient('ops@example.org'), [], [], new Notifier([]), $delivered))->toBeFalse()
-		->and($delivered)->toBe([]);
+	$config[OPTIONS_CLI]['path_cactilog']          = $logfile;
+	$config[OPTIONS_CLI]['log_destination']        = 1;
+	$config[OPTIONS_CLI]['selective_debug']        = '';
+	$config[OPTIONS_CLI]['selective_plugin_debug'] = '';
+	$config[OPTIONS_CLI]['log_verbosity']          = POLLER_VERBOSITY_LOW;
+
+	try {
+		$result = api_notification_send('No Channel Alert', 'Body', new CactiRecipient('ops@example.org'), [], [], new Notifier([]), $delivered);
+		$log    = (string) file_get_contents($logfile);
+	} finally {
+		$config[OPTIONS_CLI] = $saved;
+		unlink($logfile);
+	}
+
+	expect($result)->toBeFalse()
+		->and($delivered)->toBe([])
+		->and($log)->toContain("Notification 'No Channel Alert' failed: At least one notification channel is required.");
+});
+
+test('pagerduty events carry a stable dedup_key and a non-empty source', function () : void {
+	$requests = [];
+	$channel  = new CactiWebhookChannel(webhook_recording_sender($requests, 202));
+	$send     = function (array $webhook, string $subject = 'Device core1 down') use ($channel) : void {
+		$channel->notify(new CactiNotification($subject, 'Body', ['webhook'], [
+			'webhook' => $webhook + ['url' => 'https://events.example.org/v2/enqueue', 'format' => 'pagerduty', 'routing_key' => 'rk'],
+		]), new NoRecipient());
+	};
+
+	$send([]);
+	$send([]);
+	$send(['source' => '  ']);
+	$send([], 'Device edge2 down');
+	$send(['dedup_key' => 'thold-42', 'event_action' => 'resolve']);
+	$send(['dedup_key' => 'thold-42', 'event_action' => 'acknowledge']);
+
+	$payloads = array_map(fn (array $r) : array => json_decode($r['options']['body'], true, 512, JSON_THROW_ON_ERROR), $requests);
+
+	expect($payloads[0]['dedup_key'])->toBeString()->not->toBe('')
+		->and(strlen($payloads[0]['dedup_key']))->toBeLessThanOrEqual(255)
+		->and($payloads[1]['dedup_key'])->toBe($payloads[0]['dedup_key'])
+		->and($payloads[3]['dedup_key'])->not->toBe($payloads[0]['dedup_key'])
+		->and($payloads[0]['payload']['source'])->toBe('cacti')
+		->and($payloads[2]['payload']['source'])->toBe((string) gethostname())
+		->and($payloads[4]['event_action'])->toBe('resolve')
+		->and($payloads[4]['dedup_key'])->toBe('thold-42')
+		->and($payloads[5]['event_action'])->toBe('acknowledge');
+
+	expect(fn () => $send(['event_action' => 'resolve']))->toThrow(LogicException::class, 'dedup_key')
+		->and(fn () => $send(['event_action' => 'snooze', 'dedup_key' => 'x']))->toThrow(LogicException::class, 'event_action')
+		->and(fn () => $send(['dedup_key' => str_repeat('k', 256)]))->toThrow(LogicException::class, 'dedup_key');
+});
+
+test('a long slack subject is cut without splitting an entity', function () : void {
+	$requests = [];
+	$channel  = new CactiWebhookChannel(webhook_recording_sender($requests, 200));
+
+	$channel->notify(new CactiNotification(str_repeat('a&', 2000), 'Body', ['webhook'], [
+		'webhook' => ['url' => 'https://hooks.example.org/slack', 'format' => 'slack'],
+	]), new NoRecipient());
+
+	$text = json_decode($requests[0]['options']['body'], true, 512, JSON_THROW_ON_ERROR)['blocks'][0]['text']['text'];
+
+	expect(mb_strlen($text))->toBeLessThanOrEqual(3000)
+		->and($text)->toStartWith('*a&amp;')
+		->and($text)->toMatch('/^\\*(?:a&amp;)+a?…\\*\\n/u')
+		->and($text)->not->toMatch('/&(?!amp;|lt;|gt;)/');
 });
 
 test('the webhook channel rejects invalid transport, URLs, and bad options', function () : void {

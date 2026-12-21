@@ -41,6 +41,9 @@ final class CactiWebhookChannel implements ChannelInterface {
 	/** PagerDuty Events API v2 rejects a summary longer than this. */
 	private const PAGERDUTY_SUMMARY_MAX = 1024;
 
+	/** PagerDuty Events API v2 rejects a dedup_key longer than this. */
+	private const PAGERDUTY_DEDUP_KEY_MAX = 255;
+
 	private Closure $sender;
 
 	/**
@@ -198,13 +201,44 @@ final class CactiWebhookChannel implements ChannelInterface {
 			throw new LogicException('The PagerDuty webhook format requires a routing_key.');
 		}
 
+		$action = (string) ($options['event_action'] ?? 'trigger');
+
+		if (!in_array($action, ['trigger', 'acknowledge', 'resolve'], true)) {
+			throw new LogicException(sprintf("Unsupported PagerDuty event_action '%s'.", $action));
+		}
+
+		// PagerDuty rejects an empty source; fall back to this host's name.
+		$source = trim((string) ($options['source'] ?? 'cacti'));
+		$source = $source !== '' ? $source : trim((string) gethostname());
+
+		if ($source === '') {
+			throw new LogicException('The PagerDuty webhook format requires a source.');
+		}
+
+		$dedupKey = trim((string) ($options['dedup_key'] ?? ''));
+
+		if ($dedupKey === '') {
+			// acknowledge and resolve must name the alert they act on.
+			if ($action !== 'trigger') {
+				throw new LogicException('The PagerDuty acknowledge and resolve actions require a dedup_key.');
+			}
+
+			// The same alert from the same source maps to one PagerDuty alert.
+			$dedupKey = 'cacti-' . hash('sha256', $source . "\0" . $subject);
+		}
+
+		if (strlen($dedupKey) > self::PAGERDUTY_DEDUP_KEY_MAX) {
+			throw new LogicException('The PagerDuty dedup_key must be at most 255 characters.');
+		}
+
 		return [
 			'routing_key'  => $routingKey,
-			'event_action' => (string) ($options['event_action'] ?? 'trigger'),
+			'event_action' => $action,
+			'dedup_key'    => $dedupKey,
 			'payload'      => [
 				'summary'        => mb_substr($subject, 0, self::PAGERDUTY_SUMMARY_MAX),
 				'severity'       => $this->pagerDutySeverity($importance),
-				'source'         => (string) ($options['source'] ?? 'cacti'),
+				'source'         => $source,
 				'custom_details' => ['content' => $content] + $metadata,
 			],
 		];
@@ -228,25 +262,38 @@ final class CactiWebhookChannel implements ChannelInterface {
 	}
 
 	/**
-	 * Builds the escaped section text, shortening the content so the result
-	 * stays within Slack's limit without splitting an escaped entity.
+	 * Builds the section text: the subject in bold, then the content, both
+	 * escaped and cut so the whole stays within Slack's limit.
 	 */
 	private function slackSection(string $subject, string $content) : string {
-		$head = sprintf("*%s*\n", $this->slackEscape($subject));
-		$body = $this->slackEscape($content);
-		$room = self::SLACK_SECTION_MAX - mb_strlen($head);
+		// Three characters for the asterisks and the newline.
+		$head = '*' . $this->slackFit($subject, self::SLACK_SECTION_MAX - 3) . "*\n";
 
-		if (mb_strlen($body) <= $room) {
-			return $head . $body;
+		return $head . $this->slackFit($content, self::SLACK_SECTION_MAX - mb_strlen($head));
+	}
+
+	/**
+	 * Escapes $text and cuts it to at most $max characters, ending a cut text
+	 * with an ellipsis and never splitting an escaped entity.
+	 */
+	private function slackFit(string $text, int $max) : string {
+		$escaped = $this->slackEscape($text);
+
+		if (mb_strlen($escaped) <= $max) {
+			return $escaped;
 		}
 
-		$body = mb_substr($body, 0, max(0, $room - 1));
-		$amp  = mb_strrpos($body, '&');
-
-		if ($amp !== false && mb_strpos($body, ';', $amp) === false) {
-			$body = mb_substr($body, 0, $amp);
+		if ($max < 1) {
+			return '';
 		}
 
-		return mb_substr($head . $body . '…', 0, self::SLACK_SECTION_MAX);
+		$cut = mb_substr($escaped, 0, $max - 1);
+		$amp = mb_strrpos($cut, '&');
+
+		if ($amp !== false && mb_strpos($cut, ';', $amp) === false) {
+			$cut = mb_substr($cut, 0, $amp);
+		}
+
+		return $cut . '…';
 	}
 }
