@@ -72,12 +72,13 @@ function db_fetch_assoc_prepared(string $sql, array $args) : array {
 		return [['id' => 2, 'type_code' => 'hostname', 'value' => '', 't_value' => '']];
 	}
 
-	return [];
-}
+	// the data sources push_out_host() refreshes
+	if (str_contains($sql, 'FROM data_local AS dl')) {
+		return [['id'                  => 15, 'local_data_id' => 3, 'host_id' => 1, 'data_input_id' => 2,
+			'local_data_template_data_id' => 16, 'data_template_id' => 4]];
+	}
 
-function db_fetch_assoc(string $sql) : array {
-	return [['id'                  => 15, 'local_data_id' => 3, 'host_id' => 1, 'data_input_id' => 2,
-		'local_data_template_data_id' => 16, 'data_template_id' => 4]];
+	return [];
 }
 
 function db_fetch_row_prepared(string $sql, array $args) : array {
