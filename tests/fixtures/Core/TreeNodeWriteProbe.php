@@ -62,6 +62,22 @@ function db_execute_prepared(string $sql, array $params = []) : bool {
 	return $GLOBALS['db']->prepare($sql)->execute($params);
 }
 
+function db_current_connection(mixed $db_conn = false) : mixed {
+	return $GLOBALS['db'];
+}
+
+function db_begin_transaction(mixed $db_conn = false) : bool {
+	return $GLOBALS['db']->beginTransaction();
+}
+
+function db_commit_transaction(mixed $db_conn = false) : bool {
+	return $GLOBALS['db']->commit();
+}
+
+function db_rollback_transaction(mixed $db_conn = false) : bool {
+	return $GLOBALS['db']->rollBack();
+}
+
 function cacti_sizeof(mixed $value) : int {
 	return is_array($value) ? count($value) : 0;
 }
@@ -96,6 +112,9 @@ function sql_save(array $save, string $table) : int|false {
 function cacti_log(mixed ...$arguments) : void {
 }
 
+function reset_tree_visible_branches() : void {
+}
+
 function set_config_option(string $name, mixed $value) : void {
 }
 
@@ -117,6 +136,7 @@ $GLOBALS['db']->exec('INSERT INTO graph_tree (id) VALUES (1), (2)');
 $GLOBALS['db']->exec('CREATE TABLE graph_tree_items (id INTEGER PRIMARY KEY, parent INTEGER NOT NULL DEFAULT 0,
 	position INTEGER NOT NULL DEFAULT 0, graph_tree_id INTEGER NOT NULL, local_graph_id INTEGER NOT NULL DEFAULT 0,
 	title TEXT NOT NULL DEFAULT \'\', host_id INTEGER NOT NULL DEFAULT 0, site_id INTEGER NOT NULL DEFAULT 0)');
+$GLOBALS['db']->exec('CREATE TABLE reports_items (item_type INTEGER, tree_id INTEGER, branch_id INTEGER)');
 $GLOBALS['db']->exec("INSERT INTO graph_tree_items (id, parent, graph_tree_id, host_id, title) VALUES
 	(1, 0, 1, 0, 'A'), (2, 1, 1, 0, 'B'), (3, 2, 1, 0, 'C'), (4, 0, 1, 0, 'D'), (30, 4, 1, 5, ''), (10, 0, 2, 0, 'E')");
 
