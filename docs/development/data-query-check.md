@@ -1,4 +1,4 @@
-# Data Query check and SNMP reads
+# Data Query check
 
 ## Checking a Data Query
 
@@ -27,13 +27,3 @@ For a file that is not installed, pass `xml2array(file_get_contents($file))`.
 `messages` gives each reason, translated and not escaped for HTML.
 
 The check does not compare the Data Query with its Graph Templates, and it cannot tell whether a Device answers an OID. It does not know whether a script is run by the script server, so it does not ask for `script_function`.
-
-## Reading one SNMP value
-
-`cacti_snmp_get_from_host()` (`lib/snmp.php`) reads one value with the settings of a device row:
-
-```php
-$value = cacti_snmp_get_from_host($host, '.1.3.6.1.2.1.1.3.0');
-```
-
-It returns `U` when the request fails, as `cacti_snmp_get()` does. Select `hostname` and all `snmp_*` columns. Without the hostname, community or version the request fails; any other missing column falls back to the default of `cacti_snmp_get()`. For several reads from one Device, open a session with `cacti_snmp_session_from_host()` instead.

@@ -2707,6 +2707,12 @@ parameters:
 			path: lib/data_query.php
 
 		-
+			message: '#^Parameter \#3 \$oid of function cacti_snmp_get expects string, string\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/data_query.php
+
+		-
 			message: '#^Parameter \#7 \$oid of function data_query_format_record expects string, string\|null given\.$#'
 			identifier: argument.type
 			count: 1

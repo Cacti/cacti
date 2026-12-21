@@ -97,7 +97,6 @@ function load_functions(string $file, array $names) : void {
 	}
 }
 
-load_functions($root . '/lib/snmp.php', ['cacti_snmp_get_from_host']);
 load_functions($root . '/lib/data_query.php', [
 	'run_data_query', 'query_script_host', 'query_snmp_host', 'data_query_format_record',
 	'data_query_update_host_cache_from_buffer', 'query_check_suitable',
@@ -472,8 +471,7 @@ const SNMP_STRING_OUTPUT_HEX   = 3;
 
 // Like the real cacti_snmp_get(), a failed request returns 'U'.
 function cacti_snmp_get(...$args) {
-	$GLOBALS['dq_gets'][]     = $args[2];
-	$GLOBALS['dq_get_args'][] = $args;
+	$GLOBALS['dq_gets'][] = $args[2];
 
 	return $GLOBALS['dq_get_values'][$args[2]] ?? '2';
 }

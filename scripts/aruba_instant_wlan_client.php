@@ -159,11 +159,39 @@ if ($cmd == 'index') {
 	}
 } elseif ($cmd == 'get' && isset($query_field)) {
 	if ($query_field == 'name') {
-		$pom = cacti_snmp_get_from_host($host, $oids['wlan'] . '.' . $query_index);
+		$pom = cacti_snmp_get($host['hostname'],
+			$host['snmp_community'],
+			$oids['wlan'] . '.' . $query_index,
+			$host['snmp_version'],
+			$host['snmp_username'],
+			$host['snmp_password'],
+			$host['snmp_auth_protocol'],
+			$host['snmp_priv_passphrase'],
+			$host['snmp_priv_protocol'],
+			$host['snmp_context'],
+			$host['snmp_port'],
+			$host['snmp_timeout'],
+			$host['snmp_retries'],
+			SNMP_POLLER,
+			$host['snmp_engine_id']);
 
 		print $pom;
 	} elseif ($query_field == 'count') {
-		$pom = cacti_snmp_get_from_host($host, $oids['count'] . '.' . $query_index);
+		$pom = cacti_snmp_get($host['hostname'],
+			$host['snmp_community'],
+			$oids['count'] . '.' . $query_index,
+			$host['snmp_version'],
+			$host['snmp_username'],
+			$host['snmp_password'],
+			$host['snmp_auth_protocol'],
+			$host['snmp_priv_passphrase'],
+			$host['snmp_priv_protocol'],
+			$host['snmp_context'],
+			$host['snmp_port'],
+			$host['snmp_timeout'],
+			$host['snmp_retries'],
+			SNMP_POLLER,
+			$host['snmp_engine_id']);
 
 		print $pom;
 	}

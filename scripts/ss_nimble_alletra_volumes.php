@@ -186,15 +186,57 @@ function ss_nimble_alletra_volumes(int $host_id = 0, string $cmd = 'index', stri
 		}
 	} elseif ($cmd === 'get') {
 		if ($what === 'index' || $what === 'name') {
-			return cacti_snmp_get_from_host($host, $oids[$what] . '.' . $index);
+			return cacti_snmp_get($host['hostname'],
+				$host['snmp_community'],
+				$oids[$what] . '.' . $index,
+				$host['snmp_version'],
+				$host['snmp_username'],
+				$host['snmp_password'],
+				$host['snmp_auth_protocol'],
+				$host['snmp_priv_passphrase'],
+				$host['snmp_priv_protocol'],
+				$host['snmp_context'],
+				$host['snmp_port'],
+				$host['snmp_timeout'],
+				$host['snmp_retries'],
+				SNMP_POLLER,
+				$host['snmp_engine_id']);
 		} else {
 			if (!isset($oids[$what]) || !is_array($oids[$what])) {
 				return 'U';
 			}
 
-			$return_val_low = cacti_snmp_get_from_host($host, $oids[$what]['low'] . '.' . $index);
+			$return_val_low = cacti_snmp_get($host['hostname'],
+				$host['snmp_community'],
+				$oids[$what]['low'] . '.' . $index,
+				$host['snmp_version'],
+				$host['snmp_username'],
+				$host['snmp_password'],
+				$host['snmp_auth_protocol'],
+				$host['snmp_priv_passphrase'],
+				$host['snmp_priv_protocol'],
+				$host['snmp_context'],
+				$host['snmp_port'],
+				$host['snmp_timeout'],
+				$host['snmp_retries'],
+				SNMP_POLLER,
+				$host['snmp_engine_id']);
 
-			$return_val_high = cacti_snmp_get_from_host($host, $oids[$what]['high'] . '.' . $index);
+			$return_val_high = cacti_snmp_get($host['hostname'],
+				$host['snmp_community'],
+				$oids[$what]['high'] . '.' . $index,
+				$host['snmp_version'],
+				$host['snmp_username'],
+				$host['snmp_password'],
+				$host['snmp_auth_protocol'],
+				$host['snmp_priv_passphrase'],
+				$host['snmp_priv_protocol'],
+				$host['snmp_context'],
+				$host['snmp_port'],
+				$host['snmp_timeout'],
+				$host['snmp_retries'],
+				SNMP_POLLER,
+				$host['snmp_engine_id']);
 
 			$low  = str_pad(decbin(intval($return_val_low)), 32, '0', STR_PAD_LEFT);
 			$high = str_pad(decbin(intval($return_val_high)), 32, '0', STR_PAD_LEFT);
