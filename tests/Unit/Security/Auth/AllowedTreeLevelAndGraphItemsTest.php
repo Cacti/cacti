@@ -55,6 +55,18 @@ function is_graph_allowed(int $local_graph_id, int $user_id = 0) : bool {
 	return in_array($local_graph_id, $GLOBALS['tlgi_graphs'], true);
 }
 
+// get_allowed_graph_items() applies the device policy in its query for a user
+// who may not view every device. These tests run the user who may view every
+// device, so the policy helpers need no permission tables; the per-device
+// check that follows the query is the one under test.
+function get_simple_device_perms(int $user_id) : bool {
+	return true;
+}
+
+function read_user_setting(string $name, mixed $default = false, bool $force = false, int $user = 0) : string {
+	return $name === 'hide_disabled' ? $GLOBALS['tlgi_hide_disabled'] : '';
+}
+
 foreach (['get_allowed_tree_level', 'get_allowed_graph_items'] as $function) {
 	cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/auth.php', $function, __NAMESPACE__);
 }
@@ -66,13 +78,14 @@ function tlgi_item(int $id, int $host = 0, int $graph = 0) : array {
 
 // Globals these tests write that CactiTestCase does not restore by itself.
 beforeEach(function () : void {
-	$this->saveGlobals('tlgi_device_checks', 'tlgi_devices', 'tlgi_graphs', 'tlgi_prepared', 'tlgi_rows', 'tlgi_sql', 'tlgi_valid');
+	$this->saveGlobals('tlgi_device_checks', 'tlgi_devices', 'tlgi_graphs', 'tlgi_prepared', 'tlgi_rows', 'tlgi_sql', 'tlgi_valid', 'tlgi_hide_disabled');
 });
 
 beforeEach(function () : void {
 	$this->session = $_SESSION ?? [];
 
 	$GLOBALS['tlgi_valid']         = true;
+	$GLOBALS['tlgi_hide_disabled'] = '';
 	$GLOBALS['tlgi_rows']          = [];
 	$GLOBALS['tlgi_prepared']      = [];
 	$GLOBALS['tlgi_sql']           = [];
@@ -84,7 +97,7 @@ beforeEach(function () : void {
 afterEach(function () : void {
 	$_SESSION = $this->session;
 
-	foreach (['valid', 'rows', 'prepared', 'sql', 'device_checks', 'devices', 'graphs'] as $name) {
+	foreach (['valid', 'hide_disabled', 'rows', 'prepared', 'sql', 'device_checks', 'devices', 'graphs'] as $name) {
 		unset($GLOBALS['tlgi_' . $name]);
 	}
 });
@@ -160,6 +173,7 @@ describe('get_allowed_graph_items', function () : void {
 		expect($GLOBALS['tlgi_device_checks'])->toBe([[10, 42]]);
 	});
 
+	// the device policy is always part of the query, so the caller's filter is the optional WHERE part
 	test('the where, order and limit parts are added only when given', function (string $where, string $order, int|string $limit, array $present, array $absent) : void {
 		get_allowed_graph_items($where, $order, $limit, 1);
 
@@ -173,11 +187,25 @@ describe('get_allowed_graph_items', function () : void {
 			expect($sql)->not->toContain($fragment);
 		}
 	})->with([
-		'all three'          => ['dl.host_id = 5', 'dtd.name_cache', 20, ['WHERE dl.host_id = 5', 'ORDER BY dtd.name_cache', 'LIMIT 20'], []],
-		'no clauses'         => ['', '', 20, ['LIMIT 20'], ['WHERE', 'ORDER BY']],
+		'all three'          => ['dl.host_id = 5', 'dtd.name_cache', 20, ['WHERE (dl.host_id = 5) AND (dl.host_id = 0 OR', 'ORDER BY dtd.name_cache', 'LIMIT 20'], []],
+		'no clauses'         => ['', '', 20, ['WHERE (dl.host_id = 0 OR', 'LIMIT 20'], ['ORDER BY', 'dl.host_id = 5']],
 		'limit of minus one' => ['', 'name', -1, ['ORDER BY name'], ['LIMIT']],
 		'empty limit'        => ['', 'name', '', [], ['LIMIT']],
 		'range limit'        => ['', 'name', '10,5', ['LIMIT 10,5'], []],
+	]);
+
+	test('a user who may view every device is still not shown deleted devices, nor disabled ones when they hide them', function (string $hide, bool $disabledFiltered) : void {
+		$GLOBALS['tlgi_hide_disabled'] = $hide;
+
+		get_allowed_graph_items('', 'name', 20, 1);
+
+		$sql = $GLOBALS['tlgi_sql'][0];
+
+		expect($sql)->toContain("h.deleted = ''")
+			->and(str_contains($sql, 'h.disabled'))->toBe($disabledFiltered);
+	})->with([
+		'disabled devices shown'  => ['', false],
+		'disabled devices hidden' => ['on', true],
 	]);
 });
 

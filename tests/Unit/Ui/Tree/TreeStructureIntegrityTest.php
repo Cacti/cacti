@@ -25,7 +25,7 @@ use TreeSqliteFixture;
  * failure.
  */
 
-require_once dirname(__DIR__) . '/Helpers/TreeSqliteFixture.php';
+require_once dirname(__DIR__, 3) . '/Helpers/TreeSqliteFixture.php';
 
 beforeEach(function () {
 	$_SESSION = [SESS_USER_ID => 1];

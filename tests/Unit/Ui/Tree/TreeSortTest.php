@@ -24,7 +24,7 @@ use TreeSqliteFixture;
  * must order the root level and every inheriting branch below it.
  */
 
-require_once dirname(__DIR__) . '/Helpers/TreeSqliteFixture.php';
+require_once dirname(__DIR__, 3) . '/Helpers/TreeSqliteFixture.php';
 
 beforeEach(function () {
 	$GLOBALS['settings_user'] = [];
@@ -188,7 +188,7 @@ test('each sort type orders branch titles as before', function (int $sort_type, 
 ]);
 
 test('tree.php sorts the whole tree through api_tree_sort_branch when the sort type changes', function () {
-	$source = (string) file_get_contents(dirname(__DIR__, 2) . '/tree.php');
+	$source = (string) file_get_contents(dirname(__DIR__, 4) . '/tree.php');
 
 	expect($source)->toContain('api_tree_sort_branch(0, $tree_id);')
 		->not->toContain('function sort_recursive(');

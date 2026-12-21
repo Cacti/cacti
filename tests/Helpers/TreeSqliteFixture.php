@@ -138,19 +138,24 @@ if (!class_exists('TreeSqliteFixture')) {
 			$pdo->exec('CREATE TABLE aggregate_graphs_items (aggregate_graph_id INTEGER NOT NULL, local_graph_id INTEGER NOT NULL)');
 			$pdo->exec('CREATE TABLE user_auth (id INTEGER PRIMARY KEY, policy_graphs INTEGER NOT NULL DEFAULT 1,
 				policy_trees INTEGER NOT NULL DEFAULT 1, policy_hosts INTEGER NOT NULL DEFAULT 1,
-				policy_graph_templates INTEGER NOT NULL DEFAULT 1)');
+				policy_graph_templates INTEGER NOT NULL DEFAULT 1, graph_settings TEXT NOT NULL DEFAULT \'\')');
 			$pdo->exec('CREATE TABLE user_auth_perms (user_id INTEGER NOT NULL, item_id INTEGER NOT NULL, type INTEGER NOT NULL,
 				PRIMARY KEY (user_id, item_id, type))');
 			$pdo->exec("CREATE TABLE user_auth_group (id INTEGER PRIMARY KEY, name TEXT NOT NULL DEFAULT '',
 				enabled TEXT NOT NULL DEFAULT 'on', policy_graphs INTEGER NOT NULL DEFAULT 1,
 				policy_trees INTEGER NOT NULL DEFAULT 1, policy_hosts INTEGER NOT NULL DEFAULT 1,
-				policy_graph_templates INTEGER NOT NULL DEFAULT 1)");
+				policy_graph_templates INTEGER NOT NULL DEFAULT 1, graph_settings TEXT NOT NULL DEFAULT '')");
 			$pdo->exec('CREATE TABLE user_auth_group_members (group_id INTEGER NOT NULL, user_id INTEGER NOT NULL)');
 			$pdo->exec('CREATE TABLE user_auth_group_perms (group_id INTEGER NOT NULL, item_id INTEGER NOT NULL, type INTEGER NOT NULL,
 				PRIMARY KEY (group_id, item_id, type))');
 			$pdo->exec('CREATE TABLE user_auth_row_cache (user_id INTEGER NOT NULL, class TEXT NOT NULL, hash TEXT NOT NULL,
 				total_rows INTEGER NOT NULL DEFAULT 0, time TEXT, PRIMARY KEY (user_id, class, hash))');
 			$pdo->exec('CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT)');
+
+			// db_table_exists() remembers its answer for the default connection across
+			// tests, so a test that created this table earlier in the run makes the
+			// user setting reads query it here; it stays empty
+			$pdo->exec('CREATE TABLE settings_user_group (group_id INTEGER NOT NULL, name TEXT NOT NULL, value TEXT)');
 
 			$pdo->counting = true;
 

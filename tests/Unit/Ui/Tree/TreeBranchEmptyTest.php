@@ -23,7 +23,7 @@ use TreeSqliteFixture;
  * number of queries.
  */
 
-require_once dirname(__DIR__) . '/Helpers/TreeSqliteFixture.php';
+require_once dirname(__DIR__, 3) . '/Helpers/TreeSqliteFixture.php';
 
 const USER = 3;
 
@@ -287,7 +287,7 @@ test('a tree write clears the per-request visibility cache', function () {
 });
 
 test('the tree writers clear the per-request visibility cache', function () {
-	$sources = file_get_contents(dirname(__DIR__, 2) . '/lib/api_tree.php') . file_get_contents(dirname(__DIR__, 2) . '/tree.php');
+	$sources = file_get_contents(dirname(__DIR__, 4) . '/lib/api_tree.php') . file_get_contents(dirname(__DIR__, 4) . '/tree.php');
 
 	// every place that records a tree change also drops the cached visibility,
 	// right after it or after the block that records it
@@ -301,7 +301,7 @@ test('the tree writers clear the per-request visibility cache', function () {
  * The body of function $name in $file, from its signature to its closing brace.
  */
 function function_body(string $file, string $name) : string {
-	$source = (string) file_get_contents(dirname(__DIR__, 2) . '/' . $file);
+	$source = (string) file_get_contents(dirname(__DIR__, 4) . '/' . $file);
 
 	expect(preg_match('/^function &?' . $name . '\(.*?^}$/ms', $source, $match))->toBe(1);
 

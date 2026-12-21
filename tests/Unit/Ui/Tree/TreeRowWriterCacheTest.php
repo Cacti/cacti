@@ -22,8 +22,8 @@ use TreeSqliteFixture;
  * visibility check later in the same request sees the change.
  */
 
-require_once dirname(__DIR__) . '/Helpers/TreeSqliteFixture.php';
-require_once dirname(__DIR__) . '/Helpers/SourceSlice.php';
+require_once dirname(__DIR__, 3) . '/Helpers/TreeSqliteFixture.php';
+require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 
 const USER = 3;
 
@@ -41,7 +41,7 @@ function api_graph_remove_aggregate_items(mixed $local_graph_ids) : void {
 function set_config_option(string $name, mixed $value) : void {
 }
 
-cacti_fixture_source_function(dirname(__DIR__, 2) . '/lib/api_graph.php', 'api_graph_remove_multi', __NAMESPACE__);
+cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/api_graph.php', 'api_graph_remove_multi', __NAMESPACE__);
 
 beforeEach(function () {
 	$GLOBALS['settings_user'] = [];
@@ -80,7 +80,7 @@ test('a graph removed later in the request empties its branch', function () {
  * The body of function $name in $file, from its signature to its closing brace.
  */
 function function_body(string $file, string $name) : string {
-	$source = (string) file_get_contents(dirname(__DIR__, 2) . '/' . $file);
+	$source = (string) file_get_contents(dirname(__DIR__, 4) . '/' . $file);
 
 	expect(preg_match('/^function ' . $name . '\(.*?^}$/ms', $source, $match))->toBe(1);
 

@@ -22,7 +22,7 @@ use TreeSqliteFixture;
  * before and record the tree change once.
  */
 
-require_once dirname(__DIR__) . '/Helpers/TreeSqliteFixture.php';
+require_once dirname(__DIR__, 3) . '/Helpers/TreeSqliteFixture.php';
 
 /**
  * The tree change is recorded as one write to the settings table.
@@ -145,7 +145,7 @@ test('a removed or empty branch reports success', function () {
 });
 
 test('a branch whose content could not be removed is kept', function () {
-	$source = (string) file_get_contents(dirname(__DIR__, 2) . '/lib/api_tree.php');
+	$source = (string) file_get_contents(dirname(__DIR__, 4) . '/lib/api_tree.php');
 
 	expect(preg_match('/^function api_tree_delete_node\(.*?^}$/ms', $source, $delete))->toBe(1)
 		->and($delete[0])->toMatch('/if \(!api_tree_delete_node_content\(\$tree_id, \$data\[\'leaf_id\'\], false\)\) \{\s*return;/');

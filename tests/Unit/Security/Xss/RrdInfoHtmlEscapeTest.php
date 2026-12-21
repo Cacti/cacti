@@ -11,6 +11,26 @@ require_once dirname(__DIR__, 3) . '/Helpers/UnitStubs.php';
 require_once CACTI_PATH_LIBRARY . '/rrd.php';
 require_once CACTI_PATH_LIBRARY . '/html.php';
 
+/*
+ * Every table cell reads the user's visible-column setting, which looks its
+ * default up in the user settings schema. A test that ran earlier may have left
+ * the schema undefined, and the resulting warning is printed into the output
+ * these tests inspect, so each test gets an empty schema of its own.
+ */
+beforeEach(function () : void {
+	$this->settings_user = array_key_exists('settings_user', $GLOBALS) ? [$GLOBALS['settings_user']] : [];
+
+	$GLOBALS['settings_user'] = [];
+});
+
+afterEach(function () : void {
+	if ($this->settings_user === []) {
+		unset($GLOBALS['settings_user']);
+	} else {
+		$GLOBALS['settings_user'] = $this->settings_user[0];
+	}
+});
+
 /**
  * Capture what a rendering function prints.
  */

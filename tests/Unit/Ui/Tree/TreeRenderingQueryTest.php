@@ -24,7 +24,7 @@ use TreeSqliteFixture;
  * device check only needs to know whether one row exists.
  */
 
-require_once dirname(__DIR__) . '/Helpers/TreeSqliteFixture.php';
+require_once dirname(__DIR__, 3) . '/Helpers/TreeSqliteFixture.php';
 
 const USER = 8;
 

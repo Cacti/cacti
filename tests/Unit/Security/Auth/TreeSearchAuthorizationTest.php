@@ -24,7 +24,7 @@ use TreeSqliteFixture;
  * client, and must stop on a parent cycle.
  */
 
-require_once dirname(__DIR__) . '/Helpers/TreeSqliteFixture.php';
+require_once dirname(__DIR__, 3) . '/Helpers/TreeSqliteFixture.php';
 
 const USER = 4;
 

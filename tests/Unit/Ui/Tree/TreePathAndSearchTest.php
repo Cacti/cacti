@@ -20,38 +20,32 @@ declare(strict_types = 1);
  * every match (get_matching_nodes). Both walk graph_tree_items upward.
  */
 
-require_once dirname(__DIR__, 3) . '/Fixtures/Core/TemplateExchangeFixture.php';
-require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
-require_once dirname(__DIR__, 4) . '/lib/html_tree.php';
+require_once dirname(__DIR__, 3) . '/Helpers/TreeSqliteFixture.php';
 
+/*
+ * get_matching_nodes() runs the real tree and device permission checks. User 4
+ * keeps the default policies, which allow every tree, device and graph, so
+ * these tests cover what the search matches and opens; which trees and items a
+ * user may see is covered by tests/Unit/Security/Auth/TreeSearchAuthorizationTest.php.
+ */
 beforeEach(function (): void {
-	$this->conn  = new TemplateExchangePDO();
-	$this->prior = template_exchange_wire($this->conn);
+	TreeSqliteFixture::reset();
+	TreeSqliteFixture::user(4);
 
-	$this->conn->exec('CREATE TABLE graph_tree_items (id INTEGER PRIMARY KEY, parent INTEGER, graph_tree_id INTEGER, title TEXT, host_id INTEGER DEFAULT 0, site_id INTEGER DEFAULT 0, local_graph_id INTEGER DEFAULT 0)');
-	$this->conn->exec('CREATE TABLE host (id INTEGER PRIMARY KEY, description TEXT, hostname TEXT, site_id INTEGER DEFAULT 0)');
-	$this->conn->exec('CREATE TABLE sites (id INTEGER PRIMARY KEY, name TEXT)');
-	$this->conn->exec('CREATE TABLE graph_templates_graph (id INTEGER PRIMARY KEY, local_graph_id INTEGER, title_cache TEXT)');
+	$this->conn = TreeSqliteFixture::$pdo;
 
 	// tree 3: root branch 1 > branch 2 > branch 4 (a device leaf lives in 4)
+	$this->conn->exec("INSERT INTO graph_tree (id, name) VALUES (3, 'three'), (9, 'nine')");
 	$this->conn->exec("INSERT INTO graph_tree_items (id, parent, graph_tree_id, title) VALUES (1, 0, 3, 'Europe'), (2, 1, 3, 'Germany'), (4, 2, 3, 'Berlin')");
 
-	$this->request = ['_REQUEST' => $_REQUEST, '_CACTI_REQUEST' => $GLOBALS['_CACTI_REQUEST'] ?? null];
-	$_REQUEST      = [];
+	$_SESSION = [SESS_USER_ID => 4];
+	$_REQUEST = [];
 
 	unset($GLOBALS['_CACTI_REQUEST']);
 });
 
 afterEach(function (): void {
-	template_exchange_restore($this->prior);
-
-	$_REQUEST = $this->request['_REQUEST'];
-
-	if ($this->request['_CACTI_REQUEST'] === null) {
-		unset($GLOBALS['_CACTI_REQUEST']);
-	} else {
-		$GLOBALS['_CACTI_REQUEST'] = $this->request['_CACTI_REQUEST'];
-	}
+	TreeSqliteFixture::restore();
 });
 
 /**
@@ -128,18 +122,30 @@ describe('get_matching_nodes', function () {
 	});
 
 	test('matches a graph by its title', function () {
-		$this->conn->exec("INSERT INTO graph_templates_graph (id, local_graph_id, title_cache) VALUES (1, 55, 'Core - Traffic')");
+		$this->conn->exec("INSERT INTO graph_templates_graph (local_graph_id, title_cache) VALUES (55, 'Core - Traffic')");
 		$this->conn->exec("INSERT INTO graph_tree_items (id, parent, graph_tree_id, title, local_graph_id) VALUES (31, 2, 3, '', 55)");
 
 		expect(json_decode(tree_search_output('Traffic'), true))->toBe(['tree_anchor-3', 'tbranch-1', 'tbranch-2']);
 	});
 
-	test('prints nothing when no branch matches', function () {
-		expect(tree_search_output('no-such-thing'))->toBe('');
+	test('lists no branch when none matches', function () {
+		expect(json_decode(tree_search_output('no-such-thing'), true))->toBe([]);
 	});
 
-	test('treats an empty search as every branch', function () {
-		expect(json_decode(tree_search_output(''), true))->toBe(['tree_anchor-3', 'tbranch-1', 'tbranch-2']);
+	// the tree filter of the page searches from three characters on, and the server holds to it
+	test('lists no branch for a search of fewer than three characters', function (string $needle) {
+		expect(json_decode(tree_search_output($needle), true))->toBe([]);
+	})->with(['empty' => [''], 'one character' => ['E'], 'two characters' => ['Eu']]);
+
+	test('a matched site opens its branch only when the user may view a device at the site', function () {
+		$this->conn->exec("INSERT INTO sites (id, name) VALUES (7, 'Frankfurt')");
+		$this->conn->exec("INSERT INTO graph_tree_items (id, parent, graph_tree_id, title, site_id) VALUES (30, 4, 3, '', 7)");
+
+		expect(json_decode(tree_search_output('Frankf'), true))->toBe([]);
+
+		$this->conn->exec("INSERT INTO host (id, description, hostname, site_id) VALUES (20, 'edge', 'a.example', 7)");
+
+		expect(json_decode(tree_search_output('Frankf'), true))->toBe(['tree_anchor-3', 'tbranch-1', 'tbranch-2', 'tbranch-4']);
 	});
 
 	// Each case matches one thing in branch 4 only, and has an item in branch 5 that the search must not open
@@ -164,11 +170,12 @@ describe('get_matching_nodes', function () {
 			"INSERT INTO graph_tree_items (id, parent, graph_tree_id, title, host_id) VALUES (30, 4, 3, '', 20), (31, 5, 3, '', 21)",
 		], '10.0.0'],
 		'graph title' => [[
-			"INSERT INTO graph_templates_graph (id, local_graph_id, title_cache) VALUES (1, 55, 'Core - Traffic'), (2, 56, 'Other graph')",
+			"INSERT INTO graph_templates_graph (local_graph_id, title_cache) VALUES (55, 'Core - Traffic'), (56, 'Other graph')",
 			"INSERT INTO graph_tree_items (id, parent, graph_tree_id, title, local_graph_id) VALUES (30, 4, 3, '', 55), (31, 5, 3, '', 56)",
 		], 'Traffic'],
 		'site name' => [[
 			"INSERT INTO sites (id, name) VALUES (7, 'Frankfurt'), (8, 'Paris')",
+			"INSERT INTO host (id, description, hostname, site_id) VALUES (20, 'one', 'a.example', 7), (21, 'two', 'b.example', 8)",
 			"INSERT INTO graph_tree_items (id, parent, graph_tree_id, title, site_id) VALUES (30, 4, 3, '', 7), (31, 5, 3, '', 8)",
 		], 'Frankf'],
 		'description of a device at the site' => [[
