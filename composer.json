@@ -69,8 +69,7 @@
         "symfony/process": "^7.4",
         "symfony/security-core": "^7.4",
         "symfony/security-csrf": "^7.4",
-        "symfony/validator": "^7.4",
-        "symfony/yaml": "^7.4"
+        "symfony/validator": "^7.4"
     },
     "require-dev": {
         "composer/xdebug-handler": "^3.0",

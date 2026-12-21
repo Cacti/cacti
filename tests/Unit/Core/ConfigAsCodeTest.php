@@ -17,86 +17,205 @@
  +-------------------------------------------------------------------------+
  */
 
-declare(strict_types = 1);
+/*
+ * JSON config-as-code on top of the template exporter and importer.
+ *
+ * The round-trip tests run the real get_item_xml() and import_xml_data()
+ * against the sqlite copy of the template tables that the template exchange
+ * tests use, so they pin what an export, edit and re-import actually does.
+ */
 
+require_once __DIR__ . '/Templates/TemplateExchangeFixture.php';
+require_once dirname(__DIR__, 3) . '/lib/export.php';
+require_once dirname(__DIR__, 3) . '/lib/import.php';
+require_once dirname(__DIR__, 3) . '/lib/xml.php';
+require_once dirname(__DIR__, 3) . '/lib/utility.php';
 require_once dirname(__DIR__, 3) . '/lib/config_as_code.php';
 
-test('config_as_code normalizes keys deterministically across YAML and JSON', function () : void {
-	$a = [
-		'hash_000101abc' => [
-			'z_field' => 'last',
-			'a_field' => 'first',
-			'nested'  => ['b' => '2', 'a' => '1'],
-		],
-	];
+/**
+ * Creates the tables get_item_xml() and import_xml_data() use for CDEFs.
+ * Run after template_exchange_wire(), which loads the form arrays.
+ */
+function config_as_code_test_seed(PDO $conn) : void {
+	global $fields_cdef_edit, $fields_data_query_edit, $fields_data_query_item_edit;
+	global $fields_grprint_presets_edit, $fields_host_template_edit, $fields_profile_edit;
 
-	$b = [
-		'hash_000101abc' => [
-			'nested'  => ['a' => '1', 'b' => '2'],
-			'a_field' => 'first',
-			'z_field' => 'last',
-		],
-	];
+	// every table that import_xml_data() unions into its hash cache
+	foreach (['graph_templates', 'graph_templates_item', 'graph_template_input', 'data_template',
+		'data_template_rrd', 'data_input', 'data_input_fields', 'snmp_query_graph_sv',
+		'snmp_query_graph_rrd_sv', 'vdef', 'vdef_items'] as $table) {
+		$conn->exec("CREATE TABLE $table (id INTEGER PRIMARY KEY, hash TEXT, name TEXT)");
+	}
 
-	expect(config_as_code_encode($a, 'yaml'))->toBe(config_as_code_encode($b, 'yaml'))
-		->and(config_as_code_encode($a, 'json'))->toBe(config_as_code_encode($b, 'json'));
+	$conn->exec('CREATE TABLE data_source_profiles_rra (id INTEGER PRIMARY KEY, data_source_profile_id INTEGER, name TEXT, steps INTEGER)');
+	$conn->exec('CREATE TABLE cdef_items (id INTEGER PRIMARY KEY, hash TEXT, cdef_id INTEGER, sequence INTEGER, type INTEGER, value TEXT)');
 
-	$yaml = config_as_code_encode($a, 'yaml');
-	$json = config_as_code_encode($a, 'json');
+	template_exchange_table($conn, 'cdef', ['id INTEGER PRIMARY KEY', 'hash TEXT'], $fields_cdef_edit);
+	template_exchange_table($conn, 'snmp_query', ['id INTEGER PRIMARY KEY', 'hash TEXT'], $fields_data_query_edit);
+	template_exchange_table($conn, 'snmp_query_graph', ['id INTEGER PRIMARY KEY', 'hash TEXT', 'snmp_query_id INTEGER'], $fields_data_query_item_edit);
+	template_exchange_table($conn, 'graph_templates_gprint', ['id INTEGER PRIMARY KEY', 'hash TEXT'], $fields_grprint_presets_edit);
+	template_exchange_table($conn, 'host_template', ['id INTEGER PRIMARY KEY', 'hash TEXT'], $fields_host_template_edit);
+	template_exchange_table($conn, 'data_source_profiles', ['id INTEGER PRIMARY KEY', 'hash TEXT'], $fields_profile_edit);
+}
 
-	expect(config_as_code_decode($yaml, 'auto'))->toBe(config_as_code_decode($json, 'auto'));
+/**
+ * Two CDEFs where 'Total Bits' inherits 'Bits & Bytes'.  An inherited CDEF
+ * is written as the hash of the CDEF it names, so an import has to resolve it.
+ */
+function config_as_code_test_cdefs(PDO $conn) : void {
+	$conn->exec("INSERT INTO cdef (id, hash, name) VALUES (1, 'ffffffffffffffffffffffffffffffff', 'Bits & Bytes')");
+	$conn->exec("INSERT INTO cdef (id, hash, name) VALUES (2, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'Total Bits')");
+	$conn->exec("INSERT INTO cdef_items (id, hash, cdef_id, sequence, type, value) VALUES
+		(11, 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee', 1, 1, 4, 'CURRENT_DATA_SOURCE'),
+		(12, 'dddddddddddddddddddddddddddddddd', 1, 2, 6, '8'),
+		(13, 'cccccccccccccccccccccccccccccccc', 1, 3, 2, '3'),
+		(21, 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 2, 1, 5, '1'),
+		(22, '99999999999999999999999999999999', 2, 2, 6, '2'),
+		(23, '88888888888888888888888888888888', 2, 3, 2, '3')");
+}
+
+/**
+ * @return int The id of the CDEF with $hash
+ */
+function config_as_code_test_cdef_id(PDO $conn, string $hash) : int {
+	$stmt = $conn->prepare('SELECT id FROM cdef WHERE hash = ?');
+	$stmt->execute([$hash]);
+
+	return (int) $stmt->fetchColumn();
+}
+
+/**
+ * @return array<int,array<string,mixed>> The CDEF rows keyed by nothing but their content
+ */
+function config_as_code_test_dump(PDO $conn) : array {
+	return $conn->query('SELECT c.hash, c.name, i.hash AS item_hash, i.sequence, i.type,
+			CASE WHEN i.type = 5 THEN (SELECT p.hash FROM cdef p WHERE p.id = i.value) ELSE i.value END AS value
+		FROM cdef c
+		JOIN cdef_items i ON i.cdef_id = c.id
+		ORDER BY c.hash, i.sequence')->fetchAll(PDO::FETCH_ASSOC);
+}
+
+beforeEach(function () {
+	$this->conn    = new TemplateExchangePDO();
+	$this->globals = template_exchange_wire($this->conn, ['preview_only', 'import_messages', 'import_debug_info', 'ignorable_hashes', 'export_errors']);
+
+	config_as_code_test_seed($this->conn);
+
+	$GLOBALS['preview_only']      = false;
+	$GLOBALS['import_messages']   = [];
+	$GLOBALS['import_debug_info'] = [];
+	$GLOBALS['export_errors']     = 0;
+
+	config_as_code_test_cdefs($this->conn);
 });
 
-test('config_as_code round-trips Cacti XML through YAML and JSON', function () : void {
-	$xml = "<cacti>\n"
-		. "\t<hash_050101deadbeef>\n"
-		. "\t\t<name>Sample CDEF</name>\n"
-		. "\t\t<items>\n"
-		. "\t\t\t<hash_140101cafebabe>\n"
-		. "\t\t\t\t<sequence>1</sequence>\n"
-		. "\t\t\t\t<type>4</type>\n"
-		. "\t\t\t\t<value>CURRENT_DATA_SOURCE</value>\n"
-		. "\t\t\t</hash_140101cafebabe>\n"
-		. "\t\t</items>\n"
-		. "\t</hash_050101deadbeef>\n"
-		. "</cacti>\n";
-
-	$arr   = config_as_code_xml_to_array($xml);
-	$yaml  = config_as_code_encode($arr, 'yaml');
-	$json  = config_as_code_encode($arr, 'json');
-	$xml2  = config_as_code_array_to_xml(config_as_code_decode($yaml, 'yaml'));
-	$xml3  = config_as_code_array_to_xml(config_as_code_decode($json, 'json'));
-
-	expect(config_as_code_xml_to_array($xml2))->toBe($arr)
-		->and(config_as_code_xml_to_array($xml3))->toBe($arr);
+afterEach(function () {
+	template_exchange_restore($this->globals);
 });
 
-test('config_as_code_diff produces unified diffs for changed configs and empty diff when identical', function () : void {
-	$before = config_as_code_encode(['hash_050101deadbeef' => ['name' => 'Old Name']], 'yaml');
-	$after  = config_as_code_encode(['hash_050101deadbeef' => ['name' => 'New Name']], 'yaml');
+test('nested keys are sorted so key order in the source does not change the output', function () {
+	$a = ['hash_050101abc' => ['z_field' => 'last', 'a_field' => 'first', 'nested' => ['b' => '2', 'a' => '1']]];
+	$b = ['hash_050101abc' => ['nested' => ['a' => '1', 'b' => '2'], 'a_field' => 'first', 'z_field' => 'last']];
 
-	expect(config_as_code_diff($before, $before))->toBe('')
-		->and(config_as_code_diff($before, $after))->toContain('-  name: \'Old Name\'')
-		->and(config_as_code_diff($before, $after))->toContain('+  name: \'New Name\'');
+	expect(config_as_code_encode($a))->toBe(config_as_code_encode($b))
+		->and(config_as_code_decode(config_as_code_encode($a)))->toBe(config_as_code_decode(config_as_code_encode($b)));
 });
 
-test('config_as_code rejects invalid inputs and formats', function () : void {
-	expect(fn () => config_as_code_xml_to_array(''))->toThrow(InvalidArgumentException::class, 'empty')
-		->and(fn () => config_as_code_encode(['a' => '1'], 'toml'))->toThrow(InvalidArgumentException::class, 'Unsupported')
-		->and(fn () => config_as_code_decode('   '))->toThrow(InvalidArgumentException::class, 'empty')
-		->and(fn () => config_as_code_decode('{bad', 'json'))->toThrow(InvalidArgumentException::class, 'Invalid JSON')
-		->and(fn () => config_as_code_decode('a: [1, 2', 'yaml'))->toThrow(InvalidArgumentException::class, 'Invalid YAML')
-		->and(fn () => config_as_code_decode('scalar', 'yaml'))->toThrow(InvalidArgumentException::class, 'non-empty')
-		->and(fn () => config_as_code_decode('{"a":1}', 'xml'))->toThrow(InvalidArgumentException::class, 'Unsupported')
-		->and(fn () => config_as_code_array_to_xml(['bad tag' => '1']))->toThrow(InvalidArgumentException::class, 'Invalid XML');
+test('the top-level objects keep the export order the importer depends on', function () {
+	$data = ['hash_05b' => ['name' => 'first'], 'hash_05a' => ['name' => 'second']];
+
+	expect(array_keys(config_as_code_decode(config_as_code_encode($data))))->toBe(['hash_05b', 'hash_05a']);
 });
 
-test('cli/config_as_code.php --help exits cleanly', function () : void {
+test('an export holds the same objects as the XML export it was made from', function () {
+	$xml  = get_item_xml('cdef', 1, true);
+	$json = config_as_code_export_template('cdef', 1, true);
+
+	expect($GLOBALS['export_errors'])->toBe(0)
+		->and(json_decode($json, true, 512, JSON_THROW_ON_ERROR))->toBe(config_as_code_xml_to_array($xml))
+		->and(config_as_code_xml_to_array(config_as_code_array_to_xml(config_as_code_decode($json))))->toBe(config_as_code_xml_to_array($xml))
+		->and($json)->toContain('"name": "Bits & Bytes"')
+		->and($json)->toContain('"value": "CURRENT_DATA_SOURCE"');
+});
+
+test('a dry-run import previews the object and writes nothing', function () {
+	$json = config_as_code_export_template('cdef', 1, true);
+
+	$this->conn->exec('DELETE FROM cdef_items');
+	$this->conn->exec('DELETE FROM cdef');
+
+	$result = config_as_code_import($json);
+
+	expect($result['ok'])->toBeTrue()
+		->and($result['dry_run'])->toBeTrue()
+		->and($result['info']['cdef'][0])->toMatchArray(['title' => 'Bits & Bytes', 'type' => 'new', 'result' => 'preview'])
+		->and((int) $this->conn->query('SELECT COUNT(*) FROM cdef')->fetchColumn())->toBe(0)
+		->and($GLOBALS['preview_only'])->toBeFalse();
+});
+
+test('exporting, deleting and applying the imports restores the same CDEFs', function () {
+	$before = config_as_code_test_dump($this->conn);
+	$bits   = config_as_code_export_template('cdef', 1, true);
+	$total  = config_as_code_export_template('cdef', 2, true);
+
+	$this->conn->exec('DELETE FROM cdef_items');
+	$this->conn->exec('DELETE FROM cdef');
+
+	// the inherited CDEF first, as a full XML export would order them
+	$first  = config_as_code_import($bits, false);
+	$second = config_as_code_import($total, false);
+
+	expect($first['ok'])->toBeTrue()
+		->and($second['ok'])->toBeTrue()
+		->and($second['dry_run'])->toBeFalse()
+		->and(config_as_code_test_dump($this->conn))->toBe($before)
+		->and(config_as_code_export_template('cdef', config_as_code_test_cdef_id($this->conn, 'ffffffffffffffffffffffffffffffff'), true))->toBe($bits)
+		->and(config_as_code_export_template('cdef', config_as_code_test_cdef_id($this->conn, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'), true))->toBe($total);
+});
+
+test('an edited export shows up in the diff and is applied by the import', function () {
+	$json   = config_as_code_export_template('cdef', 2, true);
+	$edited = str_replace('"name": "Total Bits"', '"name": "Total Bits (edited)"', $json);
+	$diff   = config_as_code_diff($json, $edited);
+
+	expect(config_as_code_diff($json, $json))->toBe('')
+		->and($diff)->toContain('-        "name": "Total Bits"')
+		->and($diff)->toContain('+        "name": "Total Bits (edited)"');
+
+	expect(config_as_code_import($edited, false)['ok'])->toBeTrue()
+		->and($this->conn->query("SELECT name FROM cdef WHERE hash = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'")->fetchColumn())->toBe('Total Bits (edited)');
+});
+
+test('invalid input is rejected', function (callable $call, string $message) {
+	expect($call)->toThrow(InvalidArgumentException::class, $message);
+})->with([
+	'empty xml'      => [fn () => config_as_code_xml_to_array(''), 'empty'],
+	'empty json'     => [fn () => config_as_code_decode('   '), 'empty'],
+	'broken json'    => [fn () => config_as_code_decode('{bad'), 'Invalid JSON'],
+	'scalar json'    => [fn () => config_as_code_decode('"scalar"'), 'non-empty'],
+	'bad element'    => [fn () => config_as_code_array_to_xml(['bad tag' => '1']), 'Invalid XML'],
+	'unknown format' => [fn () => config_as_code_check_format('yaml'), "Unsupported config-as-code format 'yaml'"],
+]);
+
+test('cli/config_as_code.php prints its usage for --help', function () {
 	$cli = dirname(__DIR__, 3) . '/cli/config_as_code.php';
 	$out = [];
 	$rc  = 0;
+
 	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($cli) . ' --help', $out, $rc);
 
 	expect($rc)->toBe(0)
-		->and(implode("\n", $out))->toContain('usage: config_as_code.php');
+		->and(implode("\n", $out))->toContain('usage: config_as_code.php')
+		->and(implode("\n", $out))->toContain('--format=json');
 });
+
+test('cli/config_as_code.php refuses any format but json', function (string $format) {
+	$cli = dirname(__DIR__, 3) . '/cli/config_as_code.php';
+	$out = [];
+	$rc  = 0;
+
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($cli) . ' --action=export --id=1 --format=' . escapeshellarg($format) . ' 2>&1', $out, $rc);
+
+	expect($rc)->toBe(1)
+		->and(implode("\n", $out))->toContain("ERROR: Unsupported config-as-code format '$format'; only json is supported.");
+})->with(['yaml', 'xml']);

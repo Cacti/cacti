@@ -18,25 +18,25 @@
  +-------------------------------------------------------------------------+
  */
 
-if (in_array('--help', $argv ?? [], true) || in_array('-h', $argv ?? [], true)) {
-	print "usage: config_as_code.php --action=export|diff|import [--type=TYPE --id=ID] [--format=yaml|json] [--file=PATH] [--no-deps] [--dry-run|--apply]\n";
-	exit(0);
-}
-
-require(__DIR__ . '/../include/cli_check.php');
-require_once(CACTI_PATH_LIBRARY . '/config_as_code.php');
+const CONFIG_AS_CODE_USAGE = "usage: config_as_code.php --action=export|diff|import [--type=TYPE --id=ID] [--format=json] [--file=PATH] [--no-deps] [--dry-run|--apply] [--profile-id=ID]\n";
 
 $action     = 'export';
 $type       = 'graph_template';
 $id         = 0;
-$format     = 'yaml';
+$format     = 'json';
 $file       = '';
 $followDeps = true;
 $dryRun     = true;
 $profileId  = 1;
 
-foreach (getopt('', ['action:', 'type:', 'id:', 'format:', 'file:', 'no-deps', 'apply', 'dry-run', 'profile-id:', 'help']) as $arg => $val) {
+// the options are read before cli_check.php so --help and bad options need no database
+foreach (getopt('h', ['action:', 'type:', 'id:', 'format:', 'file:', 'no-deps', 'apply', 'dry-run', 'profile-id:', 'help']) as $arg => $val) {
 	switch ($arg) {
+		case 'h':
+		case 'help':
+			print CONFIG_AS_CODE_USAGE;
+
+			exit(0);
 		case 'action':
 			$action = is_string($val) ? $val : $action;
 
@@ -73,11 +73,17 @@ foreach (getopt('', ['action:', 'type:', 'id:', 'format:', 'file:', 'no-deps', '
 			$profileId = is_scalar($val) ? (int) $val : 1;
 
 			break;
-		case 'help':
-			print "usage: config_as_code.php --action=export|diff|import [--type=TYPE --id=ID] [--format=yaml|json] [--file=PATH] [--no-deps] [--dry-run|--apply]\n";
-			exit(0);
 	}
 }
+
+if (strtolower(trim($format)) !== 'json') {
+	fwrite(STDERR, sprintf("ERROR: Unsupported config-as-code format '%s'; only json is supported.\n", $format));
+
+	exit(1);
+}
+
+require(__DIR__ . '/../include/cli_check.php');
+require_once(CACTI_PATH_LIBRARY . '/config_as_code.php');
 
 try {
 	if ($action === 'export') {
@@ -85,12 +91,12 @@ try {
 			throw new InvalidArgumentException('--id must be a positive integer for export.');
 		}
 
-		print config_as_code_export_template($type, $id, $followDeps, $format);
+		print config_as_code_export_template($type, $id, $followDeps);
 		exit(0);
 	}
 
 	if ($file === '' || !is_file($file)) {
-		throw new InvalidArgumentException('--file must point to an existing YAML or JSON file.');
+		throw new InvalidArgumentException('--file must point to an existing JSON file.');
 	}
 
 	$content = (string) file_get_contents($file);
@@ -100,14 +106,14 @@ try {
 			throw new InvalidArgumentException('--id must be a positive integer for diff.');
 		}
 
-		$current   = config_as_code_export_template($type, $id, $followDeps, $format);
-		$candidate = config_as_code_encode(config_as_code_decode($content, 'auto'), $format);
+		$current   = config_as_code_export_template($type, $id, $followDeps);
+		$candidate = config_as_code_encode(config_as_code_decode($content));
 		print config_as_code_diff($current, $candidate);
 		exit(0);
 	}
 
 	if ($action === 'import') {
-		$res = config_as_code_import($content, 'auto', $dryRun, $profileId);
+		$res = config_as_code_import($content, $dryRun, $profileId);
 		print json_encode($res, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
 		exit($res['ok'] ? 0 : 1);
 	}
