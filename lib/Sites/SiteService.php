@@ -26,8 +26,6 @@ namespace Cacti\Sites;
 
 use Closure;
 
-require_once __DIR__ . '/SiteRepository.php';
-
 /**
  * Site management actions behind sites.php: save, enable, disable,
  * duplicate and delete, with the legacy messages and change timestamps.

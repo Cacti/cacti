@@ -22,16 +22,20 @@
  +-------------------------------------------------------------------------+
 */
 
-require_once __DIR__ . '/Sites/DatabaseSiteRepository.php';
-require_once __DIR__ . '/Sites/SiteService.php';
-
 /**
  * Assemble the legacy database, notification, and timestamp dependencies.
+ *
+ * The service and its repository hold no state, so one instance serves the
+ * whole request. The classes load through Composer's PSR-4 map; names stay
+ * fully qualified because test fixtures copy this function into their own
+ * namespace.
  *
  * @return \Cacti\Sites\SiteService The service sites.php uses for every action.
  */
 function site_service() : \Cacti\Sites\SiteService {
-	return new \Cacti\Sites\SiteService(new \Cacti\Sites\DatabaseSiteRepository(), static function () : void {
+	static $service = null;
+
+	return $service ??= new \Cacti\Sites\SiteService(new \Cacti\Sites\DatabaseSiteRepository(), static function () : void {
 		set_config_option('time_last_change_site', time());
 		set_config_option('time_last_change_site_device', time());
 	}, static function (int $id) : void {

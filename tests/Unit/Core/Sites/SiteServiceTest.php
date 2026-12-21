@@ -249,3 +249,8 @@ test('the production service removes site branches and refreshes device titles w
 		->and((int) $conn->query('SELECT site_id FROM host WHERE id=13')->fetchColumn())->toBe(0)
 		->and(array_map('intval', $conn->query('SELECT id FROM graph_tree_items ORDER BY id')->fetchAll(PDO::FETCH_COLUMN)))->toBe([34]);
 });
+
+test('site_service() reuses one stateless service per request', function () : void {
+	expect(site_service())->toBeInstanceOf(SiteService::class)
+		->and(site_service())->toBe(site_service());
+});
