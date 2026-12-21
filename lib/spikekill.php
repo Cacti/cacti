@@ -403,15 +403,9 @@ class spikekill {
 			return false;
 		}
 
-		if (CACTI_SERVER_OS == 'win32') {
-			$this->tempdir  = read_config_option('spikekill_backupdir');
-			$xmlfile        = $this->tempdir . '/' . str_replace('.rrd', '', basename($this->rrdfile)) . '.dump.' . $this->seed;
-			$bakfile        = $this->tempdir . '/' . str_replace('.rrd', '', basename($this->rrdfile)) . '.backup.' . $this->seed . '.rrd';
-		} else {
-			$this->tempdir = read_config_option('spikekill_backupdir');
-			$xmlfile       = $this->tempdir . '/' . str_replace('.rrd', '', basename($this->rrdfile)) . '.dump.' . $this->seed;
-			$bakfile       = $this->tempdir . '/' . str_replace('.rrd', '', basename($this->rrdfile)) . '.backup.' . $this->seed . '.rrd';
-		}
+		$this->tempdir = read_config_option('spikekill_backupdir');
+		$xmlfile       = $this->tempdir . '/' . str_replace('.rrd', '', basename($this->rrdfile)) . '.dump.' . $this->seed;
+		$bakfile       = $this->tempdir . '/' . str_replace('.rrd', '', basename($this->rrdfile)) . '.backup.' . $this->seed . '.rrd';
 
 		// The dump goes to the same folder first, and its failure would be blamed on the RRDtool path.
 		if ($this->backup && !$this->dryrun && (!is_dir($this->tempdir) || !is_writable($this->tempdir))) {
