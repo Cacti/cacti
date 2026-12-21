@@ -261,7 +261,8 @@ final class InstallCactiCommand implements Command {
 
 		foreach ($sections as $section => $errors) {
 			foreach ($errors as $key => $message) {
-				$out->fail(sprintf('%s %s: %s', $section, $key, $message));
+				// some errors are recorded without a section
+				$out->fail($section === '' ? $message : sprintf('%s %s: %s', $section, $key, $message));
 				$count++;
 			}
 		}
