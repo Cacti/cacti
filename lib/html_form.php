@@ -2294,7 +2294,7 @@ function form_end(bool $ajax = true) : void {
 			var changed = false;
 
 			function warningMessage(href, type, scroll_or_id) {
-				var title = '<?php print __esc('Warning Unsaved Form Data'); ?>';
+				var title = <?php print json_encode(__esc('Warning Unsaved Form Data')); ?>;
 				var returnStr = '<div id="messageContainer" style="display:none">' +
 					'<h4>' + <?php print json_encode(__esc('Unsaved Changes Detected')); ?> + '</h4>' +
 					'<p style="display:table-cell;overflow:auto">' + <?php print json_encode(__esc("You have unsaved changes on this form.  If you press 'Continue' these changes will be discarded.  Press 'Cancel' to continue editing the form.")); ?> + '</p>' +
