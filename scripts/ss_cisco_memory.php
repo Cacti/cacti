@@ -92,6 +92,11 @@ function ss_cisco_memory(int $host_id = 0, string $cmd = 'index', string $field 
 		}
 	}
 
+	if ($field === 'name') {
+		// a line break or "!" in a device's text would read as another row
+		$rows = array_map(static fn ($name): string => is_scalar($name) ? trim(preg_replace('/[!\x00-\x1f\x7f]/', ' ', (string) $name) ?? '') : '', $rows);
+	}
+
 	if ($cmd === 'get') {
 		return $rows[$index] ?? 'U';
 	}

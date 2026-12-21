@@ -1,7 +1,7 @@
 # SNMP device queries
 
 These data queries read vendor and standard MIB tables through Cacti's existing SNMP settings, poller and script server.
-The XML files are in `resource/snmp_queries/` and `resource/script_server/`. A device needs only the queries for the
+The XML files are in `resource/snmp_queries/`, `resource/script_server/` and `resource/script_queries/`. A device needs only the queries for the
 tables its agent exposes.
 
 | Devices | Queries |
@@ -19,8 +19,9 @@ tables its agent exposes.
 
 ## Reading the values
 
-- A missing, malformed or out-of-range reading is stored as unknown, not as zero.
-- Sensor queries return a value only while the device reports the sensor as working.
+- The script queries store a missing, malformed or out-of-range reading as unknown, not as zero.
+- `entity_sensor` and `cisco_sensor` return a value only while the device reports the sensor as working. The HPE and Dell
+  queries return the temperature whatever the sensor's status, and report the status separately.
 - HPE sensors without a location name are called `Sensor <chassis>.<index>`.
 - Nimble capacity is always in bytes. Arrays report configured size and logical usage in MiB, and the script converts them.
   The older `ss_nimble_alletra_volumes.php` multiplies those two values by 1,000,000 instead, so its graphs read about

@@ -205,3 +205,24 @@ test('RFC 3433 sensors still refuse type 14 and have no dBm field', function () 
 	expect(ss_entity_sensor('h', 1, '', 'get', 'value_dbm', '1', _es_walker($fixture)))->toBe('U');
 	expect(ss_entity_sensor('h', 1, '', 'get', 'eligible', '1', _es_walker($fixture)))->toBe('0');
 });
+
+test('sensor text from a device cannot add or split rows', function () use ($FIXTURE, $OIDS) {
+	foreach (['name', 'descr'] as $field) {
+		$fixture                       = $FIXTURE;
+		$fixture[$OIDS[$field]]        = ['1' => "Inlet\r\n8!forged\x00", '2' => 'Fan 1'];
+		ob_start();
+		ss_entity_sensor('h', 1, '', 'query', $field, '', _es_walker($fixture));
+		expect(ob_get_clean())->toBe("1!Inlet  8 forged\n2!Fan 1\n");
+	}
+});
+
+test('a truth sensor accepts only true and false in plain units', function () use ($FIXTURE, $OIDS) {
+	foreach ([['1', '9', '0', '1'], ['2', '9', '0', '2'], ['0', '9', '0', 'U'], ['3', '9', '0', 'U'], ['1', '10', '0', 'U'], ['1', '9', '1', 'U']] as [$raw, $scale, $precision, $expected]) {
+		$fixture = $FIXTURE;
+
+		foreach (['type' => '12', 'value' => $raw, 'scale' => $scale, 'precision' => $precision, 'status' => '1'] as $column => $value) {
+			$fixture[$OIDS[$column]]['1'] = $value;
+		}
+		expect(ss_entity_sensor('h', 1, '', 'get', 'value', '1', _es_walker($fixture)))->toBe($expected);
+	}
+});

@@ -108,3 +108,9 @@ test('Cisco type 14 optical power is dBm, may be negative, and is eligible when 
 	// specialEnum stays unknown
 	expect(ss_cisco_sensor(0, 'get', 'value_dbm', '7', cisco_sensor_fixture('1', '9', '0', '1', '13')))->toBe('U');
 });
+
+test('a Cisco sensor name cannot add or split rows', function () {
+	ob_start();
+	ss_cisco_sensor(0, 'query', 'name', '', static fn (): array => ['7' => "Inlet\n8!forged"]);
+	expect(ob_get_clean())->toBe("7!Inlet 8 forged\n");
+});

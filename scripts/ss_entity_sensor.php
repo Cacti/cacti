@@ -321,7 +321,8 @@ function ss_entity_sensor_field(callable $walker, array $oids, string $field, ar
 	}
 
 	if (isset($oids[$field])) {
-		return $walker($oids[$field]);
+		// a line break or "!" in a device's text would read as another row
+		return array_map(static fn ($text): string => is_scalar($text) ? trim(preg_replace('/[!\x00-\x1f\x7f]/', ' ', (string) $text) ?? '') : '', $walker($oids[$field]));
 	}
 
 	return [];

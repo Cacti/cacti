@@ -59,3 +59,9 @@ test('indexed Cisco pools batch usage and validity without walking', function ()
 	expect(count($session->requested))->toBe(1);
 	expect(count($session->requested[0]))->toBe(3);
 });
+
+test('a Cisco pool name cannot add or split rows', function () {
+	ob_start();
+	ss_cisco_memory(1, 'query', 'name', '', static fn (): array => ['1.1' => "Processor\n1.99!forged", '1.2' => 'I/O']);
+	expect(ob_get_clean())->toBe("1.1!Processor 1.99 forged\n1.2!I/O\n");
+});
