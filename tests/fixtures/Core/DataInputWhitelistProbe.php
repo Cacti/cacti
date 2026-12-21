@@ -64,6 +64,8 @@ $conn->exec('INSERT INTO graph_templates_item VALUES (1, 1, 0, 1)');
 $conn->exec('INSERT INTO data_template_rrd VALUES (1, 1)');
 $conn->exec('INSERT INTO data_template_data VALUES (1, 1, 1)');
 $conn->exec("INSERT INTO data_input VALUES (1, '" . PROBE_HASH . "', 'Ping', '" . PROBE_COMMAND . "')");
+// Data Input 2 runs no command, as SNMP and internal Data Inputs do
+$conn->exec("INSERT INTO data_input VALUES (2, 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'Get SNMP Data', '')");
 template_exchange_wire($conn);
 
 $log = template_exchange_capture_log(function () use (&$verdict) : void {
@@ -72,6 +74,7 @@ $log = template_exchange_capture_log(function () use (&$verdict) : void {
 		'data_input' => verify_data_input_whitelist(PROBE_HASH, PROBE_COMMAND),
 		'repeat'     => graph_template_whitelist_check(1),
 		'poller'     => [data_input_whitelist_check(1), data_input_whitelist_check(1)],
+		'poller_snmp' => data_input_whitelist_check(2),
 	];
 });
 

@@ -1156,15 +1156,15 @@ function data_input_whitelist_check(int $data_input_id) : bool {
 	if ($data_input_whitelist === null) {
 		include_once(CACTI_PATH_LIBRARY . '/template.php');
 
-		/* a missing, empty or corrupt whitelist allows nothing, as for graph
-		 * creation.  The poller cache checks every Data Source, so the failure
-		 * is cached and logged once per process */
+		/* a missing, empty or corrupt whitelist allows no Data Input that runs
+		 * a command, as for graph creation.  Data Inputs without a command, such
+		 * as SNMP, are still allowed.  The poller cache checks every Data
+		 * Source, so the verdicts are cached and the failure is logged once per
+		 * process */
 		$data_input_whitelist = data_input_whitelist_read(CACTI_WHITELIST);
 
 		if ($data_input_whitelist === false) {
-			cacti_log('ERROR: Input whitelist file ' . CACTI_WHITELIST . ' is missing or not valid.  Data Collection will not run.  Run CLI command php cli/input_whitelist.php --update to remediate.');
-
-			return false;
+			cacti_log('ERROR: Input whitelist file ' . CACTI_WHITELIST . ' is missing or cannot be read.  Script and command Data Inputs will not run.  Run CLI command php cli/input_whitelist.php --update to remediate.');
 		}
 
 		$data_input_ids = array_rekey(
@@ -1175,7 +1175,9 @@ function data_input_whitelist_check(int $data_input_id) : bool {
 		if (cacti_sizeof($data_input_ids)) {
 			foreach ($data_input_ids as $hash => $id) {
 				if ($id['input_string'] != '') {
-					if (isset($data_input_whitelist[$hash])) {
+					if ($data_input_whitelist === false) {
+						$validated_input_ids[$id['id']] = false;
+					} elseif (isset($data_input_whitelist[$hash])) {
 						if ($data_input_whitelist[$hash] == $id['input_string']) {
 							$validated_input_ids[$id['id']] = true;
 						} else {
@@ -1191,10 +1193,6 @@ function data_input_whitelist_check(int $data_input_id) : bool {
 				}
 			}
 		}
-	}
-
-	if ($data_input_whitelist === false) {
-		return false;
 	}
 
 	if (isset($validated_input_ids[$data_input_id])) {
