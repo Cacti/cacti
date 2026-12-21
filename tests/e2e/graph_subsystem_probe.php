@@ -56,7 +56,7 @@ graph_probe_assert(
 );
 
 graph_probe_assert(
-	graph_probe_file_contains($root . '/lib/rrd.php', '$last_graph_cf[$graph_item[\'data_source_name\']][$graph_item[\'data_template_rrd_id\']]'),
+	graph_probe_file_contains($root . '/lib/rrd.php', '$last_graph_cf[$graph_item[\'data_source_name\'] ?? \'\'][$graph_item[\'data_template_rrd_id\'] ?? \'\']'),
 	'GPRINT consolidation-function cache must be keyed by data source and template RRD id'
 );
 
