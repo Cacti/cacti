@@ -85,7 +85,7 @@ if (cacti_sizeof($parms)) {
 				print "ERROR: Invalid Argument: ($arg)" . PHP_EOL . PHP_EOL;
 				display_help();
 
-			exit(1);
+				exit(1);
 		}
 	}
 }
