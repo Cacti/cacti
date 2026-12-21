@@ -26,6 +26,9 @@ final class CactiNotification extends Notification {
 	/** @var array<string, mixed> */
 	private array $options;
 
+	/** @var array<string, string> */
+	private array $deliveryDetails = [];
+
 	/**
 	 * @param list<string>         $channels
 	 * @param array<string, mixed> $options
@@ -80,6 +83,21 @@ final class CactiNotification extends Notification {
 		$options = $this->options[$channel] ?? [];
 
 		return is_array($options) ? $options : [];
+	}
+
+	/**
+	 * Records a value a channel learned while delivering, such as the
+	 * dedup_key PagerDuty returns. The content stays immutable.
+	 */
+	public function recordDeliveryDetail(string $key, string $value) : void {
+		$this->deliveryDetails[$key] = $value;
+	}
+
+	/**
+	 * @return array<string, string>
+	 */
+	public function getDeliveryDetails() : array {
+		return $this->deliveryDetails;
 	}
 
 	private function immutable() : never {

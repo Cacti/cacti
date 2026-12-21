@@ -153,12 +153,14 @@ function api_notification_recipients(array|string|RecipientInterface $recipients
  * nor hides delivery through the others. Every failure is logged with its
  * channel name.
  *
- * @param list<string>             $channels
- * @param array<string, mixed>     $options
- * @param null|array<string, bool> $delivered Set to the outcome of each channel,
- *                                            true when it delivered.
+ * @param list<string>                                   $channels
+ * @param array<string, mixed>                           $options
+ * @param null|array<string, array<string, bool|string>> $delivered Set to the outcome of each
+ *                                                                  channel: 'delivered' (bool) and
+ *                                                                  any details the channel reported,
+ *                                                                  such as a PagerDuty 'dedup_key'.
  *
- * @param-out array<string, bool> $delivered
+ * @param-out array<string, array<string, bool|string>> $delivered
  *
  * @return bool True only when every requested channel delivered.
  */
@@ -193,12 +195,14 @@ function api_notification_send(string $subject, string $content, array|string|Re
 		// endpoint, so it gets a single recipient.
 		$targets = $channel === 'webhook' ? [$normalized[0]] : $normalized;
 
-		try {
-			$notifier->send(new CactiNotification($subject, $content, [$channel], $options), ...$targets);
+		$notification = new CactiNotification($subject, $content, [$channel], $options);
 
-			$delivered[$channel] = true;
+		try {
+			$notifier->send($notification, ...$targets);
+
+			$delivered[$channel] = ['delivered' => true] + $notification->getDeliveryDetails();
 		} catch (Throwable $e) {
-			$delivered[$channel] = false;
+			$delivered[$channel] = ['delivered' => false];
 
 			$logChannel = str_replace(["\r", "\n"], ' ', $channel);
 			$logError   = str_replace(["\r", "\n"], ' ', $e->getMessage());
@@ -206,5 +210,5 @@ function api_notification_send(string $subject, string $content, array|string|Re
 		}
 	}
 
-	return $delivered !== [] && !in_array(false, $delivered, true);
+	return $delivered !== [] && !in_array(false, array_column($delivered, 'delivered'), true);
 }

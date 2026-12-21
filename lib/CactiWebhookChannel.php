@@ -111,6 +111,10 @@ final class CactiWebhookChannel implements ChannelInterface {
 		$error  = trim((string) ($result['error'] ?? ''));
 
 		if ($status >= 200 && $status < 300 && $error === '') {
+			if ($format === 'pagerduty' && $notification instanceof CactiNotification) {
+				$this->recordPagerDutyKey($notification, (string) ($result['body'] ?? ''), (string) ($payload['dedup_key'] ?? ''));
+			}
+
 			return;
 		}
 
@@ -215,26 +219,29 @@ final class CactiWebhookChannel implements ChannelInterface {
 			throw new LogicException('The PagerDuty webhook format requires a source.');
 		}
 
+		// Without a caller key PagerDuty opens a new alert and returns its key,
+		// which notify() hands back to the caller. A key derived here would
+		// merge unrelated alerts that share a subject.
 		$dedupKey = trim((string) ($options['dedup_key'] ?? ''));
 
-		if ($dedupKey === '') {
-			// acknowledge and resolve must name the alert they act on.
-			if ($action !== 'trigger') {
-				throw new LogicException('The PagerDuty acknowledge and resolve actions require a dedup_key.');
-			}
-
-			// The same alert from the same source maps to one PagerDuty alert.
-			$dedupKey = 'cacti-' . hash('sha256', $source . "\0" . $subject);
+		if ($dedupKey === '' && $action !== 'trigger') {
+			throw new LogicException('The PagerDuty acknowledge and resolve actions require a dedup_key.');
 		}
 
 		if (strlen($dedupKey) > self::PAGERDUTY_DEDUP_KEY_MAX) {
 			throw new LogicException('The PagerDuty dedup_key must be at most 255 characters.');
 		}
 
-		return [
+		$event = [
 			'routing_key'  => $routingKey,
 			'event_action' => $action,
-			'dedup_key'    => $dedupKey,
+		];
+
+		if ($dedupKey !== '') {
+			$event['dedup_key'] = $dedupKey;
+		}
+
+		return $event + [
 			'payload'      => [
 				'summary'        => mb_substr($subject, 0, self::PAGERDUTY_SUMMARY_MAX),
 				'severity'       => $this->pagerDutySeverity($importance),
@@ -242,6 +249,19 @@ final class CactiWebhookChannel implements ChannelInterface {
 				'custom_details' => ['content' => $content] + $metadata,
 			],
 		];
+	}
+
+	/**
+	 * Records the dedup_key PagerDuty answered with, or the caller's own key,
+	 * so the caller can acknowledge or resolve the alert later.
+	 */
+	private function recordPagerDutyKey(CactiNotification $notification, string $body, string $sentKey) : void {
+		$response = json_decode($body, true);
+		$key      = is_array($response) && is_string($response['dedup_key'] ?? null) ? $response['dedup_key'] : $sentKey;
+
+		if ($key !== '') {
+			$notification->recordDeliveryDetail('dedup_key', $key);
+		}
 	}
 
 	private function pagerDutySeverity(string $importance) : string {

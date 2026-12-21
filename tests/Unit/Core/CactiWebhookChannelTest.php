@@ -34,15 +34,15 @@ function webhook_test_settings(bool $allowHttp = false, bool $privateNetwork = f
 }
 
 /**
- * A sender that records each request and answers with $status.
+ * A sender that records each request and answers with $status and $body.
  *
  * @param list<array{url: string, options: array<string, mixed>}> $requests
  */
-function webhook_recording_sender(array &$requests, int $status = 202) : Closure {
-	return function (string $url, array $options) use (&$requests, $status) : array {
+function webhook_recording_sender(array &$requests, int $status = 202, string $body = '') : Closure {
+	return function (string $url, array $options) use (&$requests, $status, $body) : array {
 		$requests[] = ['url' => $url, 'options' => $options];
 
-		return ['success' => $status >= 200 && $status < 300, 'status' => $status, 'body' => '', 'error' => $status >= 300 ? 'HTTP ' . $status : ''];
+		return ['success' => $status >= 200 && $status < 300, 'status' => $status, 'body' => $body, 'error' => $status >= 300 ? 'HTTP ' . $status : ''];
 	};
 }
 
@@ -104,7 +104,7 @@ test('a failing webhook does not stop email delivery and the result reports the 
 	$result = api_notification_send('Alert', 'Body', $recipients, ['webhook', 'email'], $options, $notifier, $delivered);
 
 	expect($result)->toBeFalse()
-		->and($delivered)->toBe(['webhook' => false, 'email' => true])
+		->and($delivered)->toBe(['webhook' => ['delivered' => false], 'email' => ['delivered' => true]])
 		->and($posts)->toHaveCount(1)
 		->and($emails)->toBe(['one@example.org', 'two@example.org']);
 });
@@ -122,7 +122,7 @@ test('an unknown channel fails on its own while the other channels deliver', fun
 	$result = api_notification_send('Alert', 'Body', new CactiRecipient('ops@example.org'), ['missing', 'email'], [], $notifier, $delivered);
 
 	expect($result)->toBeFalse()
-		->and($delivered)->toBe(['missing' => false, 'email' => true])
+		->and($delivered)->toBe(['missing' => ['delivered' => false], 'email' => ['delivered' => true]])
 		->and($emails)->toBe(['ops@example.org']);
 });
 
@@ -341,7 +341,7 @@ test('a send with no channels fails and is logged', function () : void {
 		->and($log)->toContain("Notification 'No Channel Alert' failed: At least one notification channel is required.");
 });
 
-test('pagerduty events carry a stable dedup_key and a non-empty source', function () : void {
+test('pagerduty triggers send only a caller dedup_key and every event needs a non-empty source', function () : void {
 	$requests = [];
 	$channel  = new CactiWebhookChannel(webhook_recording_sender($requests, 202));
 	$send     = function (array $webhook, string $subject = 'Device core1 down') use ($channel) : void {
@@ -351,27 +351,47 @@ test('pagerduty events carry a stable dedup_key and a non-empty source', functio
 	};
 
 	$send([]);
-	$send([]);
 	$send(['source' => '  ']);
-	$send([], 'Device edge2 down');
+	$send(['dedup_key' => 'thold-42']);
 	$send(['dedup_key' => 'thold-42', 'event_action' => 'resolve']);
 	$send(['dedup_key' => 'thold-42', 'event_action' => 'acknowledge']);
 
 	$payloads = array_map(fn (array $r) : array => json_decode($r['options']['body'], true, 512, JSON_THROW_ON_ERROR), $requests);
 
-	expect($payloads[0]['dedup_key'])->toBeString()->not->toBe('')
-		->and(strlen($payloads[0]['dedup_key']))->toBeLessThanOrEqual(255)
-		->and($payloads[1]['dedup_key'])->toBe($payloads[0]['dedup_key'])
-		->and($payloads[3]['dedup_key'])->not->toBe($payloads[0]['dedup_key'])
+	expect($payloads[0])->not->toHaveKey('dedup_key')
 		->and($payloads[0]['payload']['source'])->toBe('cacti')
-		->and($payloads[2]['payload']['source'])->toBe((string) gethostname())
-		->and($payloads[4]['event_action'])->toBe('resolve')
-		->and($payloads[4]['dedup_key'])->toBe('thold-42')
-		->and($payloads[5]['event_action'])->toBe('acknowledge');
+		->and($payloads[1]['payload']['source'])->toBe((string) gethostname())
+		->and($payloads[2]['dedup_key'])->toBe('thold-42')
+		->and($payloads[3]['event_action'])->toBe('resolve')
+		->and($payloads[3]['dedup_key'])->toBe('thold-42')
+		->and($payloads[4]['event_action'])->toBe('acknowledge');
 
 	expect(fn () => $send(['event_action' => 'resolve']))->toThrow(LogicException::class, 'dedup_key')
 		->and(fn () => $send(['event_action' => 'snooze', 'dedup_key' => 'x']))->toThrow(LogicException::class, 'event_action')
 		->and(fn () => $send(['dedup_key' => str_repeat('k', 256)]))->toThrow(LogicException::class, 'dedup_key');
+});
+
+test('the dedup_key PagerDuty returns reaches the caller through $delivered', function () : void {
+	$requests = [];
+	$response = '{"status":"success","message":"Event processed","dedup_key":"pd-generated-1"}';
+	$notifier = new Notifier(['webhook' => new CactiWebhookChannel(webhook_recording_sender($requests, 202, $response))]);
+	$options  = ['webhook' => ['url' => 'https://events.example.org/v2/enqueue', 'format' => 'pagerduty', 'routing_key' => 'rk']];
+
+	expect(api_notification_send('Device core1 down', 'Body', new NoRecipient(), ['webhook'], $options, $notifier, $delivered))->toBeTrue()
+		->and($delivered)->toBe(['webhook' => ['delivered' => true, 'dedup_key' => 'pd-generated-1']]);
+
+	// A response without a key leaves the caller's own key in the result.
+	$notifier                        = new Notifier(['webhook' => new CactiWebhookChannel(webhook_recording_sender($requests, 202, 'not json'))]);
+	$options['webhook']['dedup_key'] = 'thold-42';
+
+	expect(api_notification_send('Device core1 down', 'Body', new NoRecipient(), ['webhook'], $options, $notifier, $delivered))->toBeTrue()
+		->and($delivered)->toBe(['webhook' => ['delivered' => true, 'dedup_key' => 'thold-42']]);
+
+	// Other formats report no key.
+	$notifier = new Notifier(['webhook' => new CactiWebhookChannel(webhook_recording_sender($requests, 202, $response))]);
+
+	expect(api_notification_send('Alert', 'Body', new NoRecipient(), ['webhook'], ['webhook' => ['url' => 'https://hooks.example.org/x']], $notifier, $delivered))->toBeTrue()
+		->and($delivered)->toBe(['webhook' => ['delivered' => true]]);
 });
 
 test('a long slack subject is cut without splitting an entity', function () : void {
