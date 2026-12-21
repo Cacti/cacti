@@ -284,3 +284,27 @@ it('ships the template source that matches the script, unpackaged', function () 
 
 	expect($methods)->toBe(6);
 });
+
+it('gives up on a header that trickles in without a line end by the deadline', function () {
+	$server = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
+	expect($server)->not->toBeFalse();
+
+	// a separate process sends one header byte every 50 ms and never a line end
+	$address = stream_socket_get_name($server, false);
+	$child   = proc_open([PHP_BINARY, '-r', '$s = stream_socket_client("tcp://' . $address . '"); fwrite($s, "+"); for ($i = 0; $i < 60; $i++) { usleep(50000); fwrite($s, "a"); } sleep(1);'],
+		[['pipe', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w']], $pipes);
+
+	$client = stream_socket_accept($server, 5);
+	expect($client)->not->toBeFalse();
+
+	$start = microtime(true);
+	$reply = ss_redis_read_reply($client, microtime(true) + 0.3);
+
+	expect($reply)->toBeNull()
+		->and(microtime(true) - $start)->toBeLessThan(1.0);
+
+	fclose($client);
+	fclose($server);
+	proc_terminate($child);
+	proc_close($child);
+});

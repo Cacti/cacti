@@ -198,6 +198,8 @@ function ss_redis_write_command($stream, array $args): void {
  *
  * A header longer than SS_REDIS_MAX_LINE_BYTES, a bulk string longer than
  * SS_REDIS_MAX_REPLY_BYTES, or a reply not complete by $deadline is refused.
+ * The stream is read without blocking, so a server that sends a few bytes
+ * at a time cannot keep a read going past the deadline.
  *
  * @param resource   $stream   Stream handle.
  * @param float|null $deadline microtime(true) by which the reply must have arrived; null for SS_REDIS_TIMEOUT from now.
@@ -207,74 +209,127 @@ function ss_redis_write_command($stream, array $args): void {
 function ss_redis_read_reply($stream, ?float $deadline = null): ?string {
 	$deadline ??= microtime(true) + SS_REDIS_TIMEOUT;
 
-	if (!ss_redis_wait($stream, $deadline)) {
-		return null;
-	}
+	stream_set_blocking($stream, false);
 
-	$line = fgets($stream, SS_REDIS_MAX_LINE_BYTES + 1);
+	try {
+		$line = ss_redis_read_line($stream, $deadline);
 
-	if ($line === false || $line === '' || !str_ends_with($line, "\n")) {
-		return null;
-	}
-
-	$prefix  = $line[0];
-	$payload = rtrim(substr($line, 1), "\r\n");
-
-	if ($prefix === '+' || $prefix === '-' || $prefix === ':') {
-		return $prefix === '-' ? '-' . $payload : $payload;
-	}
-
-	if ($prefix !== '$' || !preg_match('/^-?\d+$/', $payload)) {
-		return null;
-	}
-
-	$len = (int) $payload;
-
-	if ($len < 0) {
-		return '';
-	}
-
-	if ($len > SS_REDIS_MAX_REPLY_BYTES) {
-		return null;
-	}
-
-	$buf = '';
-
-	while (strlen($buf) < $len + 2) {
-		if (!ss_redis_wait($stream, $deadline)) {
+		if ($line === null) {
 			return null;
 		}
 
-		$chunk = fread($stream, max(1, ($len + 2) - strlen($buf)));
+		$prefix  = $line[0];
+		$payload = rtrim(substr($line, 1), "\r\n");
 
-		if ($chunk === false || $chunk === '') {
+		if ($prefix === '+' || $prefix === '-' || $prefix === ':') {
+			return $prefix === '-' ? '-' . $payload : $payload;
+		}
+
+		if ($prefix !== '$' || !preg_match('/^-?\d+$/', $payload)) {
 			return null;
 		}
 
-		$buf .= $chunk;
-	}
+		$len = (int) $payload;
 
-	return substr($buf, 0, $len);
+		if ($len < 0) {
+			return '';
+		}
+
+		if ($len > SS_REDIS_MAX_REPLY_BYTES) {
+			return null;
+		}
+
+		$body = ss_redis_read_bytes($stream, $len + 2, $deadline);
+
+		return $body === null ? null : substr($body, 0, $len);
+	} finally {
+		stream_set_blocking($stream, true);
+	}
 }
 
 /**
- * Point the stream's read timeout at what is left before $deadline.
+ * Read a reply header, up to and including its line end.
+ *
+ * @param resource $stream   Stream handle, in non-blocking mode.
+ * @param float    $deadline microtime(true) the line must have arrived by.
+ *
+ * @return string|null The line, or null on EOF, timeout or no line end within SS_REDIS_MAX_LINE_BYTES.
+ */
+function ss_redis_read_line($stream, float $deadline): ?string {
+	$line = '';
+
+	// a byte at a time, so nothing after the line end is taken from the stream
+	while (strlen($line) < SS_REDIS_MAX_LINE_BYTES) {
+		$byte = ss_redis_read_bytes($stream, 1, $deadline);
+
+		if ($byte === null) {
+			return null;
+		}
+
+		$line .= $byte;
+
+		if ($byte === "\n") {
+			return $line;
+		}
+	}
+
+	return null;
+}
+
+/**
+ * Read exactly $length bytes.
+ *
+ * @param resource $stream   Stream handle, in non-blocking mode.
+ * @param int      $length   Bytes to read, at least 1.
+ * @param float    $deadline microtime(true) the bytes must have arrived by.
+ *
+ * @return string|null The bytes, or null on EOF or timeout.
+ */
+function ss_redis_read_bytes($stream, int $length, float $deadline): ?string {
+	$buf = '';
+
+	while (strlen($buf) < $length) {
+		// data PHP or TLS has already buffered is not visible to stream_select()
+		$chunk = fread($stream, max(1, $length - strlen($buf)));
+
+		if ($chunk === false) {
+			return null;
+		}
+
+		if ($chunk !== '') {
+			$buf .= $chunk;
+
+			continue;
+		}
+
+		if (feof($stream) || !ss_redis_wait($stream, $deadline)) {
+			return null;
+		}
+	}
+
+	return $buf;
+}
+
+/**
+ * Wait until the stream has data to read or $deadline passes.
  *
  * @param resource $stream   Stream handle.
- * @param float    $deadline microtime(true) the exchange must finish by.
+ * @param float    $deadline microtime(true) to wait until.
  *
- * @return bool False once the deadline has passed or a read timed out.
+ * @return bool True when there is data (or EOF) to read, false at the deadline.
  */
 function ss_redis_wait($stream, float $deadline): bool {
 	$left = $deadline - microtime(true);
 
-	if ($left <= 0 || stream_get_meta_data($stream)['timed_out']) {
+	if ($left <= 0) {
 		return false;
 	}
 
-	stream_set_timeout($stream, (int) $left, (int) (($left - floor($left)) * 1000000));
+	$read   = [$stream];
+	$write  = null;
+	$except = null;
 
-	return true;
+	return @stream_select($read, $write, $except, (int) $left, (int) (($left - floor($left)) * 1000000)) > 0;
 }
 
 /**
