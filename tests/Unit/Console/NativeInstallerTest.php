@@ -200,10 +200,11 @@ final class NativeInstallerTest extends TestCase {
 		$this->assertStringContainsString('Installation failed', $run->errors);
 
 		// errors the installer records while it runs are shown, not only logged
-		InstallerDouble::$found = ['Install' => ['Exception' => 'disk full']];
+		InstallerDouble::$found = ['Install' => ['Exception' => 'disk full'], '' => ['already started']];
 		$run                    = $tester->run($args);
 		$this->assertSame(1, $run->status);
 		$this->assertStringContainsString('Install Exception: disk full', $run->errors);
+		$this->assertStringContainsString('ERROR: already started', $run->errors);
 		InstallerDouble::$found  = [];
 		InstallerDouble::$errors = [];
 

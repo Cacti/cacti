@@ -97,6 +97,7 @@ describe('native VersionCommand', function (): void {
 			'copyright'      => 'Copyright (C) 2004-2026 The Cacti Group',
 			'version'        => '1.3.0',
 			'full'           => '1.3.0-dev',
+			'text'           => 'Version 1.3.0',
 			'text_full'      => 'Version 1.3.0-dev',
 			'db_version'     => '1.3.0',
 			'install_needed' => false,
@@ -134,7 +135,7 @@ describe('native VersionCommand', function (): void {
 			->and($ver->status)->toBe(0)
 			->and(trim($ver->output))->toBe('Cacti Version Utility, Version 1.3.0, Copyright (C) 2004-2026 The Cacti Group')
 			->and($debug->status)->toBe(0)
-			->and($debug->output)->toContain('CACTI_VERSION_TEXT_FULL', 'CACTI_VERSION_TEXT_CLI')
+			->and($debug->output)->toContain('CACTI_VERSION_TEXT = Version 1.3.0', 'CACTI_VERSION_TEXT_FULL', 'CACTI_VERSION_TEXT_CLI')
 			->and($debug->output)->toMatch('/=>\s+Fresh = Not Required/')
 			->and($debug->output)->toMatch('/0\.8\.8h \(Rel 1, Dev  ?\) => .*\n(?:.*\n)*?\s+=>\s+1\.3 Dev 328 = Upgrade/')
 			->and($debug->output)->toMatch('/^  a b c $/m')

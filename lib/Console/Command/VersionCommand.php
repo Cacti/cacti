@@ -27,11 +27,11 @@ use Cacti\Console\Text;
  * Native replacement for cli/version.php (system:version).
  */
 final class VersionCommand implements Command {
-	/** @var (\Closure(): array{cli: string, copyright: string, version: string, full: string, text_full: string, db_version: string, install_needed: bool, text_false: string, text_true: string})|null */
+	/** @var (\Closure(): array{cli: string, copyright: string, version: string, full: string, text: string, text_full: string, db_version: string, install_needed: bool, text_false: string, text_true: string})|null */
 	private readonly ?\Closure $runtime_info;
 
 	/**
-	 * @param (\Closure(): array{cli: string, copyright: string, version: string, full: string, text_full: string, db_version: string, install_needed: bool, text_false: string, text_true: string})|null $runtime_info
+	 * @param (\Closure(): array{cli: string, copyright: string, version: string, full: string, text: string, text_full: string, db_version: string, install_needed: bool, text_false: string, text_true: string})|null $runtime_info
 	 */
 	public function __construct(
 		private readonly string $root = '',
@@ -82,7 +82,7 @@ final class VersionCommand implements Command {
 			}
 
 			$lines[] = '';
-			$lines[] = sprintf('%35s = %s', 'CACTI_VERSION_TEXT', $info['text_false']);
+			$lines[] = sprintf('%35s = %s', 'CACTI_VERSION_TEXT', $info['text']);
 			$lines[] = sprintf('%35s = %s', 'CACTI_VERSION_TEXT_FULL', $info['text_full']);
 			$lines[] = sprintf('%35s = %s', 'CACTI_VERSION_TEXT_CLI', defined('CACTI_VERSION_TEXT_CLI') ? CACTI_VERSION_TEXT_CLI : '');
 			$lines[] = sprintf('%35s = %s', 'get_cacti_version_text(false)', $info['text_false']);
@@ -158,7 +158,7 @@ final class VersionCommand implements Command {
 	}
 
 	/**
-	 * @return array{cli: string, copyright: string, version: string, full: string, text_full: string, db_version: string, install_needed: bool, text_false: string, text_true: string}
+	 * @return array{cli: string, copyright: string, version: string, full: string, text: string, text_full: string, db_version: string, install_needed: bool, text_false: string, text_true: string}
 	 */
 	private function loadRuntimeInfo(): array {
 		if ($this->runtime_info !== null) {
@@ -176,6 +176,7 @@ final class VersionCommand implements Command {
 			'copyright'      => (string) COPYRIGHT_YEARS,
 			'version'        => (string) CACTI_VERSION,
 			'full'           => (string) CACTI_VERSION_FULL,
+			'text'           => (string) CACTI_VERSION_TEXT,
 			'text_full'      => (string) CACTI_VERSION_TEXT_FULL,
 			'db_version'     => (string) get_cacti_db_version(),
 			'install_needed' => (bool) is_install_needed(),
