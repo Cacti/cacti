@@ -58,11 +58,12 @@ final class AutomationRuleMemoryStore implements AutomationRuleStore {
 	}
 
 	public function queryIdByHash(string $hash) : int {
-		return $this->answer(__FUNCTION__, 10, $hash);
+		// Like the real table, each hash names its own row: q1 is 10, q2 is 11.
+		return $this->answer(__FUNCTION__, 9 + (int) substr($hash, 1), $hash);
 	}
 
 	public function graphTypeIdByHash(int $query_id, string $hash) : int {
-		return $this->answer(__FUNCTION__, 20, $query_id, $hash);
+		return $this->answer(__FUNCTION__, 19 + (int) substr($hash, 1), $query_id, $hash);
 	}
 
 	public function templateHasQuery(int $host_template_id, int $query_id) : bool {
@@ -147,7 +148,7 @@ function automation_rule_writes(AutomationRuleMemoryStore $store) : array {
 const AUTOMATION_RULE_CPU = ['graph_type' => 'CPU', 'query_hash' => 'q1', 'variant_hash' => 'v1', 'field' => 'hrProcessorLoad', 'matches' => '1'];
 
 test('a plan keeps an equivalent rule, adds a missing one and reports a typed entry', function () : void {
-	$store                  = new AutomationRuleMemoryStore(['queryIdByHash' => static fn ($store, string $hash) : int => $hash === 'q1' ? 10 : 11]);
+	$store                  = new AutomationRuleMemoryStore();
 	$store->rules[5]        = ['name' => 'Rule: CPU', 'snmp_query_id' => 10, 'graph_type_id' => 20, 'enabled' => 'on'];
 	$store->match[5]        = [automation_rule_item('h.host_template_id', '7')];
 	$store->criteria[5]     = [automation_rule_item('hrProcessorLoad', '1')];
@@ -157,7 +158,7 @@ test('a plan keeps an equivalent rule, adds a missing one and reports a typed en
 	expect($plan)->toBeInstanceOf(AutomationRulePlan::class)
 		->and($plan->ok)->toBeTrue()
 		->and($plan->keep)->toEqual([new AutomationRuleEntry('CPU', 'Rule: CPU', 10, 20, automation_rule_item('h.host_template_id', '7'), [automation_rule_item('hrProcessorLoad', '1')])])
-		->and($plan->add)->toEqual([new AutomationRuleEntry('Mem', 'Rule: Mem', 11, 20, automation_rule_item('h.host_template_id', '7'), [])])
+		->and($plan->add)->toEqual([new AutomationRuleEntry('Mem', 'Rule: Mem', 11, 21, automation_rule_item('h.host_template_id', '7'), [])])
 		->and(automation_rule_writes($store))->toBe([]);
 });
 
@@ -173,6 +174,19 @@ test('a plan reports invalid input as errors, not as a TypeError', function (arr
 	'missing keys'           => [[['graph_type' => '']], 7],
 	'values that are arrays' => [[['graph_type' => ['CPU'], 'query_hash' => 'q1', 'variant_hash' => 'v1']], 7],
 	'an entry that is text'  => [['CPU'], 7],
+	'a list as the field'    => [[['field' => ['hrProcessorLoad']] + AUTOMATION_RULE_CPU], 7],
+	'a list as the pattern'  => [[['matches' => ['1']] + AUTOMATION_RULE_CPU], 7],
+]);
+
+test('a plan refuses two requests for the same rule', function (array $second) : void {
+	$plan = (new AutomationRuleApi(new AutomationRuleMemoryStore()))->plan([AUTOMATION_RULE_CPU, $second], 7);
+
+	expect($plan->ok)->toBeFalse()
+		->and($plan->conflicts)->toBe(['Rule CPU is requested more than once.'])
+		->and($plan->add)->toHaveCount(1);
+})->with([
+	'same query and variant' => [['graph_type' => 'CPU', 'query_hash' => 'q1', 'variant_hash' => 'v1', 'name_prefix' => 'Other: ']],
+	'same name'              => [['graph_type' => 'CPU', 'query_hash' => 'q1', 'variant_hash' => 'v2']],
 ]);
 
 test('a plan reports a missing query or variant and a query the template does not use', function (array $answers) : void {

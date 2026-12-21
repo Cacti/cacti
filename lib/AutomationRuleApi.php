@@ -304,6 +304,7 @@ final class AutomationRuleApi {
 		$keep      = [];
 		$add       = [];
 		$linked    = $this->store->linkedRuleIds($host_template_id);
+		$requested = [];
 
 		foreach ($rules as $item) {
 			$graph_type   = self::text($item, 'graph_type');
@@ -314,6 +315,15 @@ final class AutomationRuleApi {
 				$errors[] = 'Rule entry is missing graph_type, query_hash, or variant_hash.';
 
 				continue;
+			}
+
+			// An optional value that is not text would silently widen the rule.
+			foreach (['name_prefix', 'field', 'matches'] as $key) {
+				if (!self::optionalText($item, $key)) {
+					$errors[] = 'Rule entry has a ' . $key . ' that is not text for: ' . $graph_type;
+
+					continue 2;
+				}
 			}
 
 			$query_id      = $this->store->queryIdByHash($query_hash);
@@ -334,12 +344,23 @@ final class AutomationRuleApi {
 			$field    = self::text($item, 'field');
 			$entry    = new AutomationRuleEntry(
 				$graph_type,
-				(is_array($item) && is_string($item['name_prefix'] ?? null) ? $item['name_prefix'] : 'Rule: ') . $graph_type,
+				(isset($item['name_prefix']) ? self::text($item, 'name_prefix') : 'Rule: ') . $graph_type,
 				$query_id,
 				$graph_type_id,
 				self::matching('h.host_template_id', (string) $host_template_id),
 				$field === '' ? [] : [self::matching($field, self::text($item, 'matches'))]
 			);
+
+			// Two requests for one rule would both be added, as neither exists yet.
+			$keys = [$query_id . ':' . $graph_type_id, 'name:' . $entry->name];
+
+			if (array_intersect_key($requested, array_flip($keys)) !== []) {
+				$conflicts[] = 'Rule ' . $graph_type . ' is requested more than once.';
+
+				continue;
+			}
+
+			$requested += array_fill_keys($keys, true);
 			$found      = false;
 			$applicable = $linked === [];
 
@@ -439,6 +460,13 @@ final class AutomationRuleApi {
 	/** @return array<string, string> An item that matches one value exactly. */
 	private static function matching(string $field, string $pattern) : array {
 		return ['sequence' => '1', 'operation' => '0', 'field' => $field, 'operator' => (string) AUTOMATION_OP_MATCHES, 'pattern' => $pattern];
+	}
+
+	/** Whether an optional value of a requested rule is absent, null or text. */
+	private static function optionalText(array $item, string $key) : bool {
+		$value = $item[$key] ?? null;
+
+		return $value === null || is_string($value) || is_int($value);
 	}
 
 	/** A text value of a requested rule, or '' when it is missing or not text. */
