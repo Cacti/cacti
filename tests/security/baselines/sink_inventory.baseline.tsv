@@ -171,7 +171,7 @@ fs_write	./lib/Console/Command/ImportPackageCommand.php			$fp   = fopen($filenam
 fs_write	./lib/Console/Command/ImportTemplateCommand.php			$fp      = fopen($filename, 'r');
 fs_write	./lib/Console/Command/InputWhitelistCommand.php					$filesystem->writeFile($whitelist, (string) json_encode($input));
 fs_write	./lib/Console/Command/Md5SumCommand.php					$filesystem->writeFile($md5_file, $payload);
-fs_write	./lib/Console/Command/MigratePollerCommand.php				$written = file_put_contents($migrationLogFile, date('Y-m-d H:i:s') . " - Migrated device ID: {$full['id']}, Hostname: {$full['hostname']}, Description: {$full['description']}, From Poller: {$full['poller_id']} to Poller: $destPoller" . PHP_EOL, FILE_APPEND);
+fs_write	./lib/Console/Command/MigratePollerCommand.php				$written = file_put_contents($migrationLogFile, date('Y-m-d H:i:s') . " - Migrated device ID: {$full['id']}, Hostname: $hostname, Description: $description, From Poller: {$full['poller_id']} to Poller: $destPoller" . PHP_EOL, FILE_APPEND);
 fs_write	./lib/Console/Output/Stream.php			$resource = fopen('php://memory', 'w+') ?: throw new \RuntimeException('Cannot open a memory stream.');
 fs_write	./lib/Console/ScriptArgs.php			$out   = new Stream(fopen('php://output', 'w') ?: throw new \RuntimeException('Cannot open php://output.'));
 fs_write	./lib/Logging/JsonFile.php					$stream = fopen($path, 'x+b');

@@ -50,14 +50,16 @@ final readonly class CommandSpec {
 	private array $behind;
 
 	/**
-	 * @param string          $name       the command name, such as 'device:add'
-	 * @param string          $summary    one line for the command list
-	 * @param list<string>    $usage      lines after "usage: cacti", or [] to derive one from the parameters
-	 * @param list<Parameter> $parameters options and positional parameters, in help order
-	 * @param list<string>    $aliases    other names that run the command
-	 * @param list<int>       $stopOn     signals that stop the command, such as SIGTERM and SIGINT
+	 * @param string                      $name       the command name, such as 'device:add'
+	 * @param string                      $summary    one line for the command list
+	 * @param list<string>                $usage      lines after "usage: cacti", or [] to derive one from the parameters
+	 * @param list<Parameter>             $parameters options and positional parameters, in help order
+	 * @param list<string>                $aliases    other names that run the command
+	 * @param list<int>                   $stopOn     signals that stop the command, such as SIGTERM and SIGINT
+	 * @param array<string, list<string>> $sections   help headings and the options listed under each instead of under "Optional:"
+	 * @param list<string>                $notes      help lines after the options, such as examples
 	 */
-	public function __construct(public string $name, public string $summary, array $usage = [], array $parameters = [], array $aliases = [], public array $stopOn = [], public bool $automaticHelp = true) {
+	public function __construct(public string $name, public string $summary, array $usage = [], array $parameters = [], array $aliases = [], public array $stopOn = [], public bool $automaticHelp = true, public array $sections = [], public array $notes = []) {
 		Names::command($name);
 		$this->aliases = array_map(Names::command(...), $aliases);
 		$this->usage   = $usage;

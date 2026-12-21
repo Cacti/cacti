@@ -40,14 +40,16 @@ abstract class VersionedCommand implements Command {
 	}
 
 	/**
-	 * @param list<Parameter> $parameters
-	 * @param string          $versionFor the setting that receives VALUE of --version=VALUE
-	 * @param list<int>       $stopOn     signals that stop the command
+	 * @param list<Parameter>             $parameters
+	 * @param string                      $versionFor the setting that receives VALUE of --version=VALUE
+	 * @param list<int>                   $stopOn     signals that stop the command
+	 * @param array<string, list<string>> $sections   help headings and the options under each
+	 * @param list<string>                $notes      help lines after the options
 	 */
-	final protected static function commandSpec(string $name, string $summary, string $script, array $parameters, string $versionFor = '', array $stopOn = []): CommandSpec {
+	final protected static function commandSpec(string $name, string $summary, string $script, array $parameters, string $versionFor = '', array $stopOn = [], array $sections = [], array $notes = []): CommandSpec {
 		$parameters[] = CommandOptions::version($versionFor);
 
-		return new CommandSpec($name, $summary, aliases: [$script], parameters: $parameters, stopOn: $stopOn);
+		return new CommandSpec($name, $summary, aliases: [$script], parameters: $parameters, stopOn: $stopOn, sections: $sections, notes: $notes);
 	}
 
 	#[\Override]

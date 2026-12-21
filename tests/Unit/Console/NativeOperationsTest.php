@@ -387,13 +387,26 @@ final class NativeOperationsTest extends TestCase {
 		self::assertSame(FILE_APPEND, DB::$files[0][2]);
 		self::assertStringContainsString('Rollback data recorded in: ' . DB::$files[0][0], $run->output);
 
+		self::assertStringContainsString('Migration log written to: ' . DB::$files[0][0], $run->output);
+		self::assertStringContainsString('Migration completed!', $run->output);
+
 		// the script took its answer from a pipe as well as from a terminal
-		foreach (["y\n" => 'Successfully migrated: 1', "n\n" => 'cancelled', '' => 'cancelled'] as $piped => $expected) {
-			$stdout  = \Cacti\Console\Output\Stream::memory();
-			$console = new \Cacti\Console\Output\CommandConsole($stdout, \Cacti\Console\Output\Stream::memory(), \Cacti\Console\Output\Stream::memory($piped, false));
-			(new \Cacti\Console\CommandRunner($this->tester->find($cmd)))->run($all, $console);
-			self::assertStringContainsString($expected, $stdout->contents());
+		foreach ([$all, $specific] as $words) {
+			foreach (["y\n" => 'Successfully migrated: 1', "yes\n" => 'Successfully migrated: 1', "n\n" => 'cancelled', '' => 'cancelled'] as $piped => $expected) {
+				$stdout  = \Cacti\Console\Output\Stream::memory();
+				$console = new \Cacti\Console\Output\CommandConsole($stdout, \Cacti\Console\Output\Stream::memory(), \Cacti\Console\Output\Stream::memory($piped, false));
+				(new \Cacti\Console\CommandRunner($this->tester->find($cmd)))->run($words, $console);
+				self::assertStringContainsString($expected, $stdout->contents());
+			}
 		}
+
+		// a device is one line of the rollback file, whatever its description holds
+		DB::$files                      = [];
+		DB::$rows['SELECT * FROM host'] = ['description' => "Core\r\nRouter\x7F", 'hostname' => "edge\n1"] + $device;
+		$this->tester->run($all, ['yes']);
+		self::assertSame(1, substr_count(DB::$files[0][1], "\n"));
+		self::assertStringContainsString('Hostname: edge 1, Description: Core Router , From Poller: 1', DB::$files[0][1]);
+		DB::$rows['SELECT * FROM host'] = $device;
 
 		// a device that moved without a rollback record is reported
 		DB::$unwritable = true;
@@ -409,6 +422,18 @@ final class NativeOperationsTest extends TestCase {
 		$run                            = $this->command(0, ...[...$args, '--host-ids=9,3', '--quiet']);
 		self::assertStringContainsString('Could not find device 9', $run->errors);
 		self::assertCount(1, DB::$actions);
+	}
+
+	public function testMigrationHelpNamesWhatIsRequiredAndGivesExamples(): void {
+		foreach ([[], ['--help']] as $words) {
+			$help = $this->command(0, 'poller:migrate', ...$words)->output;
+			self::assertMatchesRegularExpression('/^Required Arguments:\n    --source-poller=ID .+\n    --dest-poller=ID .+\n\nMigration Mode \(choose exactly one\):\n    --host-ids=IDS .+\n    --all .+\n\nOptional:\n    -q, --quiet /m', $help);
+			self::assertStringContainsString("Examples:\n    # Migrate all devices from poller 1 to poller 2:\n    php migrate_poller.php --source-poller=1 --dest-poller=2 --all\n", $help);
+			self::assertStringContainsString('--host-ids=123,124,125', $help);
+			self::assertStringContainsString('Output Files:', $help);
+			self::assertStringContainsString('exactly one migration option: --all or --host-ids', $help);
+			self::assertSame(1, substr_count($help, '    --source-poller=ID'));
+		}
 	}
 
 	public function testSiteFiltersAndDms(): void {

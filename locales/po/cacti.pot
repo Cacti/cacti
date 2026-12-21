@@ -15654,6 +15654,11 @@ msgstr ""
 msgid "Enable installer debug logging."
 msgstr ""
 
+#: lib/Console/Command/InstallCactiCommand.php
+#: lib/Console/Command/UpgradeDatabaseCommand.php lib/installer.php
+msgid "Before upgrading, stop polling and other writes, and back up the database, configuration, plugins and RRD files. Verify that the backup can be restored. Schema changes cannot generally be rolled back as one transaction. Restore the matching database and files together if recovery is required. See docs/INSTALLER_RECOVERY.md."
+msgstr ""
+
 #: lib/Console/Command/Md5SumCommand.php
 msgid "Create or verify MD5 checksums of a Cacti installation."
 msgstr ""
@@ -15712,6 +15717,42 @@ msgstr ""
 
 #: lib/Console/Command/MigratePollerCommand.php
 msgid "Suppress confirmation prompts and verbose output."
+msgstr ""
+
+#: lib/Console/Command/MigratePollerCommand.php
+msgid "Required Arguments:"
+msgstr ""
+
+#: lib/Console/Command/MigratePollerCommand.php
+msgid "Migration Mode (choose exactly one):"
+msgstr ""
+
+#: lib/Console/Command/MigratePollerCommand.php
+msgid "Output Files:"
+msgstr ""
+
+#: lib/Console/Command/MigratePollerCommand.php
+msgid "Timestamped log of the devices moved, with their original poller, for a rollback."
+msgstr ""
+
+#: lib/Console/Command/MigratePollerCommand.php
+msgid "Examples:"
+msgstr ""
+
+#: lib/Console/Command/MigratePollerCommand.php
+msgid "Migrate all devices from poller 1 to poller 2:"
+msgstr ""
+
+#: lib/Console/Command/MigratePollerCommand.php
+msgid "Migrate a single device by host ID:"
+msgstr ""
+
+#: lib/Console/Command/MigratePollerCommand.php
+msgid "Migrate multiple devices by host IDs:"
+msgstr ""
+
+#: lib/Console/Command/MigratePollerCommand.php
+msgid "Note: You must specify exactly one migration option: --all or --host-ids"
 msgstr ""
 
 #: lib/Console/Command/PermissionsHelper.php
@@ -16006,10 +16047,6 @@ msgstr ""
 
 #: lib/Console/Command/UpgradeDatabaseCommand.php
 msgid "Perform action on the local remote collector database."
-msgstr ""
-
-#: lib/Console/Command/UpgradeDatabaseCommand.php lib/installer.php
-msgid "Before upgrading, stop polling and other writes, and back up the database, configuration, plugins and RRD files. Verify that the backup can be restored. Schema changes cannot generally be rolled back as one transaction. Restore the matching database and files together if recovery is required. See docs/INSTALLER_RECOVERY.md."
 msgstr ""
 
 #: lib/Console/Command/UpgradeDatabaseCommand.php

@@ -48,12 +48,32 @@ final class MigratePollerCommand extends VersionedCommand {
 			Text::__('Move Cacti devices from one data collector poller to another.'),
 			'migrate_poller',
 			[
-				new Setting('source-poller', Text::__('Source Poller ID to move devices from.'), 'ID', '0'),
-				new Setting('dest-poller', Text::__('Destination Poller ID to move devices to.'), 'ID', '0'),
-				new Setting('host-ids', Text::__('Comma-separated host IDs to migrate.'), 'IDS', ''),
+				new Setting('source-poller', Text::__('Source Poller ID to move devices from.'), 'ID'),
+				new Setting('dest-poller', Text::__('Destination Poller ID to move devices to.'), 'ID'),
+				new Setting('host-ids', Text::__('Comma-separated host IDs to migrate.'), 'IDS'),
 				new Flag('all', Text::__('Migrate all devices off the source poller.')),
 				new Flag('quiet', Text::__('Suppress confirmation prompts and verbose output.'), ['q']),
 				CommandOptions::debug(),
+			],
+			sections: [
+				Text::__('Required Arguments:')                  => ['source-poller', 'dest-poller'],
+				Text::__('Migration Mode (choose exactly one):') => ['host-ids', 'all'],
+			],
+			notes: [
+				Text::__('Output Files:'),
+				'    log/migration_log_DATE.txt  ' . Text::__('Timestamped log of the devices moved, with their original poller, for a rollback.'),
+				'',
+				Text::__('Examples:'),
+				'    # ' . Text::__('Migrate all devices from poller 1 to poller 2:'),
+				'    php migrate_poller.php --source-poller=1 --dest-poller=2 --all',
+				'',
+				'    # ' . Text::__('Migrate a single device by host ID:'),
+				'    php migrate_poller.php --source-poller=1 --dest-poller=2 --host-ids=123',
+				'',
+				'    # ' . Text::__('Migrate multiple devices by host IDs:'),
+				'    php migrate_poller.php --source-poller=1 --dest-poller=2 --host-ids=123,124,125',
+				'',
+				Text::__('Note: You must specify exactly one migration option: --all or --host-ids'),
 			]
 		);
 	}
@@ -289,8 +309,10 @@ final class MigratePollerCommand extends VersionedCommand {
 			}
 
 			$successCount++;
-			cacti_log("Moving device {$full['description']} (ID: {$full['id']}) from Poller {$full['poller_id']} to Poller $destPoller", false, 'MIGRATE');
-			$written = file_put_contents($migrationLogFile, date('Y-m-d H:i:s') . " - Migrated device ID: {$full['id']}, Hostname: {$full['hostname']}, Description: {$full['description']}, From Poller: {$full['poller_id']} to Poller: $destPoller" . PHP_EOL, FILE_APPEND);
+			// each device is one line of the log and of the rollback file
+			[$hostname, $description] = [self::oneLine($full['hostname']), self::oneLine($full['description'])];
+			cacti_log("Moving device $description (ID: {$full['id']}) from Poller {$full['poller_id']} to Poller $destPoller", false, 'MIGRATE');
+			$written = file_put_contents($migrationLogFile, date('Y-m-d H:i:s') . " - Migrated device ID: {$full['id']}, Hostname: $hostname, Description: $description, From Poller: {$full['poller_id']} to Poller: $destPoller" . PHP_EOL, FILE_APPEND);
 
 			if ($written === false) {
 				cacti_log("ERROR: Failed to write to migration log file: $migrationLogFile", false, 'MIGRATE');
@@ -305,12 +327,21 @@ final class MigratePollerCommand extends VersionedCommand {
 		}
 
 		if (!$quietMode) {
+			$out->line('Migration completed!');
 			$out->line("Successfully migrated: $successCount device(s)");
 			$out->line("Failed migrations: $errorCount device(s)");
 
 			if ($recorded) {
+				$out->line("Migration log written to: $migrationLogFile");
 				$out->line("Rollback data recorded in: $migrationLogFile");
 			}
 		}
+	}
+
+	/**
+	 * Replace control characters with a space, so a value cannot start a new line.
+	 */
+	private static function oneLine(mixed $value): string {
+		return (string) preg_replace('/[\x00-\x1F\x7F]+/', ' ', is_scalar($value) ? (string) $value : '');
 	}
 }

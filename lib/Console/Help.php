@@ -50,18 +50,31 @@ final class Help {
 	}
 
 	/**
-	 * The "Optional:" block: the options, then the optional arguments.
+	 * The command's own sections, then the "Optional:" block with the other options
+	 * and the optional arguments, then the command's notes.
 	 * Without a command, show the common options of the application.
 	 * An option without a description changes nothing and is left out.
 	 *
 	 * @return list<string>
 	 */
 	public static function options(?CommandSpec $spec = null): array {
-		$rows = [];
+		$rows     = [];
+		$sections = [];
+		$headings = [];
+
+		foreach ($spec->sections ?? [] as $heading => $names) {
+			$headings += array_fill_keys($names, $heading);
+		}
 
 		foreach ($spec->parameters ?? BuiltIn::common() as $parameter) {
 			if ($parameter instanceof Option && $parameter->summary() !== '') {
-				$rows[self::label($parameter)] = self::describe($parameter);
+				$heading = $headings[$parameter->name()] ?? '';
+
+				if ($heading === '') {
+					$rows[self::label($parameter)] = self::describe($parameter);
+				} else {
+					$sections[$heading][self::label($parameter)] = self::describe($parameter);
+				}
 			}
 		}
 
@@ -69,7 +82,19 @@ final class Help {
 			$rows[strtoupper($positional->name)] = $positional->summary;
 		}
 
-		return ['Optional:', ...self::rows($rows)];
+		$lines = [];
+
+		foreach ($sections as $heading => $section) {
+			array_push($lines, $heading, ...[...self::rows($section), '']);
+		}
+
+		array_push($lines, 'Optional:', ...self::rows($rows));
+
+		if ($spec !== null && $spec->notes !== []) {
+			array_push($lines, '', ...$spec->notes);
+		}
+
+		return $lines;
 	}
 
 	/**
