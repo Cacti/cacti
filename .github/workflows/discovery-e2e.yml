@@ -179,6 +179,8 @@ jobs:
           node-version: '26'
       - name: SNMP form regression tests
         run: node --test tests/js/snmp_controls.test.js
+      - name: Prepare apt
+        uses: ./.github/actions/prepare-apt
       - name: Install Chromium system dependencies
         working-directory: tests/e2e
         run: |

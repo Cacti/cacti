@@ -256,6 +256,9 @@ jobs:
           docker compose logs --no-color
           exit 1
 
+      - name: Prepare apt
+        uses: ./.github/actions/prepare-apt
+
       - name: Install Playwright
         working-directory: tests/e2e
         run: |

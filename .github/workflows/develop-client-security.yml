@@ -25,6 +25,8 @@ jobs:
           node-version: '26'
           cache: npm
           cache-dependency-path: tests/e2e/package-lock.json
+      - name: Prepare apt
+        uses: ./.github/actions/prepare-apt
       - name: Install locked browser tooling
         working-directory: tests/e2e
         run: |

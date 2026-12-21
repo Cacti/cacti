@@ -76,6 +76,9 @@ jobs:
           coverage: xdebug
           install-args: '--no-interaction --prefer-dist'
 
+      - name: Prepare apt
+        uses: ./.github/actions/prepare-apt
+
       - name: Install RRDtool
         run: |
           set -euo pipefail
