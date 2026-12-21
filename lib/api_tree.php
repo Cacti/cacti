@@ -173,6 +173,7 @@ function api_tree_copy_node(int $tree_id, int|string $node_id, int|string $new_p
 	 * for Caching.
 	 */
 	set_config_option('time_last_change_branch', time());
+	reset_tree_visible_branches();
 
 	header('Content-Type: application/json; charset=utf-8');
 	print json_encode(['id' => 'tbranch:' . $id]);
@@ -295,6 +296,7 @@ function api_tree_create_node(int $tree_id, mixed $node_id, int $position, strin
 	 * for Caching.
 	 */
 	set_config_option('time_last_change_branch', time());
+	reset_tree_visible_branches();
 
 	header('Content-Type: application/json; charset=utf-8');
 	print json_encode(['id' => 'tbranch:' . $id, 'text' => $title]);
@@ -433,6 +435,7 @@ function api_tree_delete_node(int $tree_id, int|string $node_id) : void {
 			 * for Caching.
 			 */
 			set_config_option('time_last_change_branch', time());
+			reset_tree_visible_branches();
 		}
 	} finally {
 		api_tree_release_write_lock($tree_id);
@@ -471,6 +474,7 @@ function api_tree_delete_node_content(int $tree_id, int $leaf_id, bool $update_c
 			 * for Caching.
 			 */
 			set_config_option('time_last_change_branch', time());
+			reset_tree_visible_branches();
 		}
 	}
 }
@@ -607,6 +611,7 @@ function api_tree_move_node(int $tree_id, int|string $node_id, int|string $new_p
 		 * for Caching.
 		 */
 		set_config_option('time_last_change_branch', time());
+		reset_tree_visible_branches();
 
 		api_tree_sort_branch($data['leaf_id'], $tree_id, true, false);
 	} else {
@@ -1029,6 +1034,7 @@ int $host_id, int $site_id, int $host_grouping_type, int $sort_children_type, bo
 				 * for Caching.
 				 */
 				set_config_option('time_last_change_branch', time());
+				reset_tree_visible_branches();
 			}
 		}
 	} finally {

@@ -1673,8 +1673,8 @@ function is_tree_branch_empty(int $tree_id, int $parent = 0) : bool {
  * checked in batches against the user's permissions; every ancestor of a
  * visible leaf is then marked in memory. Only branches (items with neither a
  * graph nor a device) pass visibility on to their parent, as the per-branch
- * walk did. A caller that checks many branches of a tree should keep the result
- * for that listing; it is not cached here, as permissions can change.
+ * walk did. The result is kept for the rest of the request per user and set of
+ * trees; reset_tree_visible_branches() drops it after a tree or permission change.
  *
  * @param int|int[] $tree_id One tree or the IDs in a report.
  * @param int       $user_id The selected user, defaulting to the session user.
@@ -1683,8 +1683,17 @@ function is_tree_branch_empty(int $tree_id, int $parent = 0) : bool {
  */
 function get_tree_visible_branches(int|array $tree_id, int $user_id = 0) : array {
 	$user_id  = $user_id ?: (int) ($_SESSION[SESS_USER_ID] ?? 0);
-	$tree_ids = (array) $tree_id;
+	$tree_ids = array_values(array_unique(array_map(intval(...), (array) $tree_id)));
 	$items    = [];
+
+	sort($tree_ids);
+
+	$cache = &tree_visible_branches_cache();
+	$key   = $user_id . ':' . implode(',', $tree_ids);
+
+	if (isset($cache[$key])) {
+		return $cache[$key];
+	}
 
 	foreach (array_chunk($tree_ids, 1000) as $chunk) {
 		$rows = db_fetch_assoc_prepared('SELECT id, graph_tree_id, parent, local_graph_id, host_id, site_id
@@ -1802,7 +1811,30 @@ function get_tree_visible_branches(int|array $tree_id, int $user_id = 0) : array
 		}
 	}
 
+	$cache[$key] = $visible;
+
 	return $visible;
+}
+
+/**
+ * Holds the visible branches that get_tree_visible_branches() worked out in
+ * this request, keyed by user and set of trees
+ *
+ * @return array<string, array<int, true>>
+ */
+function &tree_visible_branches_cache() : array {
+	static $cache = [];
+
+	return $cache;
+}
+
+/**
+ * Drops the visible branches kept for this request, so the next lookup reads
+ * the tree and the permissions again. Tree writes and permission resets call it.
+ */
+function reset_tree_visible_branches() : void {
+	$cache = &tree_visible_branches_cache();
+	$cache = [];
 }
 
 /**
@@ -1811,6 +1843,7 @@ function get_tree_visible_branches(int|array $tree_id, int $user_id = 0) : array
  * and language are included because a User Group can supply them.
  */
 function auth_clear_session_caches() : void {
+	reset_tree_visible_branches();
 	kill_session_var(SESS_USER_REALMS);
 	kill_session_var(OPTIONS_USER);
 	kill_session_var(OPTIONS_WEB);
@@ -5911,6 +5944,8 @@ function auth_update_permission_associations(int $permission_type, bool $group =
  * @param int $group_id The ID of the group whose users' permissions need to be reset.
  */
 function reset_group_perms(int $group_id) : void {
+	reset_tree_visible_branches();
+
 	$users = array_rekey(db_fetch_assoc_prepared('SELECT user_id
 		FROM user_auth_group_members
 		WHERE group_id = ?',
@@ -5942,6 +5977,8 @@ function reset_group_perms(int $group_id) : void {
  * @param int $user_id The ID of the user whose permissions are to be reset.
  */
 function reset_user_perms(int $user_id) : void {
+	reset_tree_visible_branches();
+
 	db_execute_prepared('DELETE FROM user_auth_cache WHERE user_id = ?', [$user_id]);
 
 	db_execute_prepared('DELETE FROM user_auth_row_cache WHERE user_id = ?', [$user_id]);
