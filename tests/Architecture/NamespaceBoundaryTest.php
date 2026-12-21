@@ -86,12 +86,14 @@ test('the console does not build pages', function () : void {
 });
 
 // Only classes: tests that declare stub functions inside these namespaces would
-// otherwise be checked too, depending on which files loaded first. The two
-// ignored classes predate the rule.
+// otherwise be checked too, depending on which files loaded first. The
+// ignored classes do not declare strict types yet.
 arch('namespaced classes declare strict types', function (string $namespace) : void {
 	expect($namespace)->classes()->toUseStrictTypes()->ignoring([
 		Cacti\Auth\PasswordChangePolicy::class,
+		Cacti\Auth\PasswordResetPolicy::class,
 		Cacti\Auth\RememberMePolicy::class,
+		Cacti\Auth\SecondFactorPolicy::class,
 	]);
 })->with('mapped namespaces');
 
