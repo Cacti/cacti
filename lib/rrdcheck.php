@@ -147,6 +147,11 @@ function do_rrdcheck($thread_id = 1) {
 		$process_pipes = rrdcheck_rrdtool_init();
 		$process = $process_pipes[0];
 		$pipes   = $process_pipes[1];
+
+		/* rrdcheck_rrdtool_init() logs the failure and returns false for both */
+		if ($process === false) {
+			return;
+		}
 	}
 
 	if (cacti_sizeof($rrdfiles)) {
@@ -977,14 +982,16 @@ function rrdcheck_rrdtool_init() {
 		putenv('RRD_DEFAULT_FONT=' . read_config_option('path_rrdtool_default_font'));
 	}
 
-	$command = read_config_option('path_rrdtool') . ' - ';
+	/* an argument list starts RRDtool without a shell, so rrdcheck_rrdtool_close() ends RRDtool itself */
+	$command = array((string) read_config_option('path_rrdtool'), '-');
 
-	/* replace the shell, so that rrdcheck_rrdtool_close() ends RRDtool itself */
-	if ($config['cacti_server_os'] == 'unix') {
-		$command = 'exec ' . $command;
+	$process = proc_open($command, $fds, $pipes, null, null, array('bypass_shell' => true));
+
+	if (!is_resource($process)) {
+		cacti_log('ERROR: Unable to start the RRDtool process for RRDcheck', false, 'RRDCHECK');
+
+		return array(false, false);
 	}
-
-	$process = proc_open($command, $fds, $pipes);
 
 	/* make stdin/stdout/stderr non-blocking */
 	stream_set_blocking($pipes[0], 0);
