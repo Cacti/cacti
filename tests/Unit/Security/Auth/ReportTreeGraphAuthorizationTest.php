@@ -65,7 +65,17 @@ function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
 
 // The owner may view graph 801 only. The signed in user may view every graph.
 function is_graph_allowed(mixed $local_graph_id, int $user_id = 0) : bool {
+	$GLOBALS['report_tree_single_checks'][] = (int) $local_graph_id;
+
 	return $user_id === OWNER ? (int) $local_graph_id === 801 : true;
+}
+
+function get_allowed_graphs(string $sql_where = '', mixed $sql_order = '', mixed $sql_limit = '', int &$total_rows = 0, int $user_id = 0, int $graph_id = 0) : array {
+	$GLOBALS['report_tree_batch_checks'][] = $sql_where;
+
+	preg_match_all('/\d+/', $sql_where, $ids);
+
+	return array_map(fn (string $id) : array => ['local_graph_id' => $id], array_values(array_filter($ids[0], fn (string $id) : bool => $user_id !== OWNER || $id === '801')));
 }
 
 function is_device_allowed(mixed $device_id, int $user_id = 0) : bool {
@@ -120,8 +130,10 @@ function report_tree_html(int $parent, string $cascade, bool $format_ok = false)
 }
 
 beforeEach(function () : void {
-	$_SESSION             = ['sess_user_id' => VIEWER];
-	$GLOBALS['alignment'] = [1 => 'left'];
+	$_SESSION                             = ['sess_user_id' => VIEWER];
+	$GLOBALS['alignment']                 = [1 => 'left'];
+	$GLOBALS['report_tree_single_checks'] = [];
+	$GLOBALS['report_tree_batch_checks']  = [];
 
 	$db = new \PDO('sqlite::memory:');
 	$db->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
@@ -161,3 +173,11 @@ test('a tree item names and draws only the graphs of the report owner', function
 test('a permitted graph keeps its title', function () : void {
 	expect(report_tree_html(3, ''))->toContain('Branch >  Permitted graph');
 });
+
+test('the graphs of a branch are checked together', function (string $cascade) : void {
+	expect(report_tree_html(3, $cascade))->toContain('<img id="801">')
+		->and($GLOBALS['report_tree_single_checks'])->toBe([])
+		->and($GLOBALS['report_tree_batch_checks'])->toHaveCount(1)
+		->and($GLOBALS['report_tree_batch_checks'][0])->toContain('801')
+		->and($GLOBALS['report_tree_batch_checks'][0])->toContain('802');
+})->with(['one level' => '', 'cascading' => 'on']);
