@@ -112,7 +112,14 @@ api_notification_send(
 Supported webhook options are `url`, `format` (`generic`, `slack` or
 `pagerduty`), `timeout` (1 to 30 seconds), `secret` (adds an
 `X-Cacti-Signature-256` HMAC-SHA256 header), `event` and `metadata` for the
-generic format, and `routing_key`, `event_action` and `source` for PagerDuty.
+generic format, and `routing_key`, `event_action`, `dedup_key` and `source`
+for PagerDuty.
+
+PagerDuty `event_action` is `trigger` (the default), `acknowledge` or
+`resolve`. A trigger without a `dedup_key` gets one derived from the source and
+subject, so repeating the same alert updates one PagerDuty alert.
+`acknowledge` and `resolve` must pass the `dedup_key` of the alert they act on.
+An empty `source` falls back to the host name.
 
 Requests go through `cacti_http()`, which refuses loopback, private,
 link-local and reserved addresses and does not follow redirects. Two settings
