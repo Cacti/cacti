@@ -7,6 +7,10 @@ memory_limit = ${PHP_MEMORY_LIMIT:-512M}
 max_execution_time = 60
 INI
 
+# The cache volume starts empty, hiding the directories in the source tree that
+# the installer requires.
+mkdir -p /var/www/html/cacti/cache/{boost,mibcache,realtime,spikekill}
+
 for dir in /var/www/html/cacti/cache \
            /var/www/html/cacti/rra \
            /var/www/html/cacti/log; do
@@ -97,4 +101,14 @@ cron
 
 php-fpm -D
 
-exec apachectl -D FOREGROUND
+# apachectl stays PID 1 as a shell and ignores the stop signal, so set up its
+# environment here and run Apache itself.
+set +u
+# shellcheck source=/dev/null
+. /etc/apache2/envvars
+set -u
+mkdir -p "$APACHE_RUN_DIR" "$APACHE_LOCK_DIR"
+# As apachectl does; a very high inherited limit slows Apache down.
+ulimit -n 8192 || true
+
+exec apache2 -D FOREGROUND
