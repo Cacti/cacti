@@ -77,12 +77,6 @@ assert_denied() {
 
     # Only Cacti's own refusal counts. A login page would mean the session was
     # lost, not that the realm check ran.
-    if [ "$status" = "403" ]; then
-        echo "[04] $path -> 403 OK"
-        rm -f "$body"
-        return 0
-    fi
-
     if grep -q '<title>Permission Denied</title>' "$body"; then
         echo "[04] $path -> permission denied page OK (status=$status)"
         rm -f "$body"
