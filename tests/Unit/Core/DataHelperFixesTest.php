@@ -102,6 +102,20 @@ test('rrd_delete_rra matches an RRA whose dumped values are padded', function (s
 	expect($dom->getElementsByTagName('rra')->length)->toBe(0);
 })->with($rraValues);
 
+test('rrd_delete_rra keeps an RRA whose padded values do not match', function (string $cf, string $pdp, string $xff) use ($rraParm) {
+	$dom = rra_document($cf, $pdp, $xff);
+
+	ob_start();
+	rrd_delete_rra($dom, $rraParm);
+	ob_end_clean();
+
+	expect($dom->getElementsByTagName('rra')->length)->toBe(1);
+})->with([
+	'other function'      => [' MAX ', ' 1 ', ' 5.0000000000e-01 '],
+	'other steps per row' => [' AVERAGE ', ' 2 ', ' 5.0000000000e-01 '],
+	'other xff'           => [' AVERAGE ', ' 1 ', ' 1.0000000000e-01 '],
+]);
+
 test('rrd_copy_rra matches an RRA whose dumped values are padded', function (string $cf, string $pdp, string $xff) use ($rraParm) {
 	$dom = rra_document($cf, $pdp, $xff);
 
@@ -125,7 +139,7 @@ test('boost_file_size_display scales at exact unit boundaries', function (float|
 	'two terabytes'     => [2 * 1024 ** 4, '2 TBytes'],
 ]);
 
-test('rrdcheck_error_handler names deprecations and unknown error codes', function (int $code) {
+test('rrdcheck_error_handler names the error type, and logs a number it does not list as Unknown', function (int $code, string $type) {
 	$GLOBALS['data_helper_config']['log_verbosity'] = POLLER_VERBOSITY_DEBUG;
 
 	set_error_handler(static function (int $number, string $message) : bool {
@@ -142,16 +156,13 @@ test('rrdcheck_error_handler names deprecations and unknown error codes', functi
 
 	expect($handled)->toBeTrue()
 		->and($GLOBALS['data_helper_log'])->toHaveCount(1)
-		->and($GLOBALS['data_helper_log'][0])->toStartWith('PROGERR: ERRNO:\'' . $code . '\'');
-})->with([E_DEPRECATED, E_USER_DEPRECATED, 12345]);
-
-test('rrdcheck_error_handler labels a deprecation', function () {
-	$GLOBALS['data_helper_config']['log_verbosity'] = POLLER_VERBOSITY_DEBUG;
-
-	rrdcheck_error_handler(E_DEPRECATED, 'old call', '/f.php', 3);
-
-	expect($GLOBALS['data_helper_log'][0])->toContain("TYPE:'Deprecated'");
-});
+		->and($GLOBALS['data_helper_log'][0])->toStartWith('PROGERR: ERRNO:\'' . $code . '\' TYPE:\'' . $type . '\' MESSAGE:\'something happened\'');
+})->with([
+	'recoverable'     => [E_RECOVERABLE_ERROR, 'Catchable Fatal Error'],
+	'deprecated'      => [E_DEPRECATED, 'Deprecated'],
+	'user deprecated' => [E_USER_DEPRECATED, 'User Deprecated'],
+	'not listed'      => [12345, 'Unknown'],
+]);
 
 test('add_unknown_data counts the extra column only when the CDEF is added', function () {
 	$GLOBALS['data_helper_config']['graph_unknown_data'] = 'on';
@@ -174,7 +185,7 @@ test('add_unknown_data counts the extra column only when the CDEF is added', fun
 });
 
 test('the Windows rrdtool_trim_output removes only the trailing OK status', function () {
-	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Core/RrdtoolTrimOutputWindowsProbe.php');
+	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Core/RrdtoolTrimOutputWindowsProbe.php', [], true);
 
 	foreach ($verdict as [$data, $status, $output]) {
 		expect($output)->toBe($data, 'status ' . json_encode($status) . ' after ' . $data);

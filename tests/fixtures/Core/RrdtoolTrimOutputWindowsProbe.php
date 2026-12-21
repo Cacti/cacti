@@ -15,6 +15,7 @@
 
 define('CACTI_SERVER_OS', 'win32');
 
+require dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';
 require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 
 cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/rrd.php', 'rrdtool_trim_output', '');
