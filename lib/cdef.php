@@ -64,7 +64,7 @@ function get_cdef(int $cdef_id) : ?string {
  * @param int               $cdef_id     The ID of the CDEF to retrieve.
  * @param array<int,true>   $visited     IDs active in the current recursion path.
  * @param int               $expansion   Number of definitions expanded by this call.
- * @param array<int,string> $cache       Successfully resolved definitions.
+ * @param array<int,string> $cache       Complete cache from this operation, including all nested definitions.
  * @param int               $cache_bytes Total bytes retained by the resolver cache.
  *
  * @return string|null The CDEF string, or null when recursion is unsafe.

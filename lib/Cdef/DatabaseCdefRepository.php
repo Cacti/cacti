@@ -96,7 +96,8 @@ final class DatabaseCdefRepository implements CdefRepository {
 			case '4':
 				return (string) $current_cdef_value;
 			case '5':
-				$cdef_name = db_fetch_cell_prepared('SELECT name FROM cdef WHERE id = ?', [$current_cdef_value]);
+				$child     = filter_var($current_cdef_value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+				$cdef_name = $child === false ? false : db_fetch_cell_prepared('SELECT name FROM cdef WHERE id = ?', [$child]);
 
 				if ($cdef_name === false || $cdef_name === null || $cdef_name === '') {
 					cacti_log(sprintf('ERROR: CDEF item %d references a missing definition.', $cdef_item_id), false, 'CDEF');

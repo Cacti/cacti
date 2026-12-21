@@ -58,23 +58,35 @@ final class CdefResolver {
 	 * @return string|null The RPN string, or null when the CDEF is missing or rejected.
 	 */
 	public function resolveWithState(int $cdef_id, CdefResolutionState $state) : ?string {
+		return $this->resolveNested($cdef_id, $state, true);
+	}
+
+	private function resolveNested(int $cdef_id, CdefResolutionState $state, bool $root) : ?string {
 		if (isset($state->visited[$cdef_id])) {
 			($this->log)(sprintf('ERROR: CDEF %d contains a recursive cycle.', $cdef_id));
 
 			return null;
 		}
 
-		if (array_key_exists($cdef_id, $state->cache)) {
-			return $state->cache[$cdef_id];
-		}
+		// Shared subexpressions must fit at every use, even on a cache hit.
+		$remaining = 64 - count($state->visited);
 
-		if (count($state->visited) >= 64) {
+		if (($state->heights[$cdef_id] ?? 1) > $remaining) {
 			($this->log)(sprintf('ERROR: CDEF %d exceeds the resolver nesting depth.', $cdef_id));
 
 			return null;
 		}
 
-		if (++$state->expansion > 4096) {
+		// Legacy calls carry strings without heights. Children are cached before
+		// parents, so the cache size bounds the root's depth. Nested callers
+		// need an exact height to record the path through their own parent.
+		$cached = array_key_exists($cdef_id, $state->cache);
+
+		if ($cached && (isset($state->heights[$cdef_id]) || ($root && count($state->cache) <= $remaining))) {
+			return $state->cache[$cdef_id];
+		}
+
+		if (!$cached && ++$state->expansion > 4096) {
 			($this->log)(sprintf('ERROR: CDEF %d exceeds the resolver expansion budget.', $cdef_id));
 
 			return null;
@@ -112,13 +124,22 @@ final class CdefResolver {
 			return $state->cache[$cdef_id];
 		}
 
+		$height = 1;
 		$parts  = [];
 		$length = 0;
 
 		foreach ($cdef_items as $cdef_item) {
 			if ($cdef_item['type'] == 5) {
-				$current_cdef_id = $cdef_item['value'];
-				$nested          = $this->resolveWithState((int) $current_cdef_id, $state);
+				$current_cdef_id = filter_var($cdef_item['value'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+
+				if ($current_cdef_id === false) {
+					($this->log)(sprintf('ERROR: CDEF %d contains an invalid reference.', $cdef_id));
+					unset($state->visited[$cdef_id]);
+
+					return null;
+				}
+
+				$nested = $this->resolveNested($current_cdef_id, $state, false);
 
 				if ($nested === null) {
 					unset($state->visited[$cdef_id]);
@@ -133,6 +154,7 @@ final class CdefResolver {
 					return null;
 				}
 
+				$height  = max($height, 1 + ($state->heights[$current_cdef_id] ?? 1));
 				$length += strlen($nested) + ($parts === [] ? 0 : 1);
 
 				if ($length > 1048576) {
@@ -174,9 +196,10 @@ final class CdefResolver {
 
 		unset($state->visited[$cdef_id]);
 
-		$resolved = implode(',', $parts);
+		$state->heights[$cdef_id] = $height;
+		$resolved                 = implode(',', $parts);
 
-		if ($state->cache_bytes + strlen($resolved) <= 8388608) {
+		if (!$cached && $state->cache_bytes + strlen($resolved) <= 8388608) {
 			$state->cache_bytes    += strlen($resolved);
 			$state->cache[$cdef_id] = $resolved;
 		}
