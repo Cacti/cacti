@@ -107,9 +107,10 @@ function cacti_device_dataset(int $user_id, array $filters = []) : array {
 	$limit  = max(1, min(5000, (int) ($filters['limit'] ?? 500)));
 	$offset = max(0, (int) ($filters['offset'] ?? 0));
 
-	// -1 skips the row count, which the caller does not need.
+	// -1 skips the row count, which the caller does not need. The id breaks
+	// ties between equal descriptions, so pages neither repeat nor skip rows.
 	$total_rows = -1;
-	$rows       = get_allowed_devices(implode(' AND ', $where), 'description', $limit . ' OFFSET ' . $offset, $total_rows, $user_id, 0, $params);
+	$rows       = get_allowed_devices(implode(' AND ', $where), 'description, id', $limit . ' OFFSET ' . $offset, $total_rows, $user_id, 0, $params);
 
 	return array_values(array_map(static fn (array $row) : array => [
 		'id'          => (int) $row['id'],
