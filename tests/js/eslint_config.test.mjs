@@ -55,6 +55,15 @@ test('jQuery, the vendored libraries and the globals Cacti pages define are know
 	assert.deepEqual(await problems(code), []);
 });
 
+test('a string or setting a page defines cannot be overwritten, but page state can', async () => {
+	const found = await problems('/* exported reset */\nfunction reset() {\n\tcsrfMagicToken = \'\';\n\trefreshPage = previousPage;\n}\n');
+
+	assert.deepEqual(found, [
+		"no-global-assign: Read-only global 'csrfMagicToken' should not be modified.",
+		'no-implicit-globals: Unexpected assignment to read-only global variable.',
+	]);
+});
+
 test('a script may use the functions the other Cacti scripts define', async () => {
 	const code = '/* exported stop */\nfunction stop() {\n\tstopRealtime();\n\treturn tuneFilter;\n}\n';
 

@@ -1,5 +1,6 @@
 /* Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later. */
-// ESLint for Cacti's own browser scripts. Run with `npm run lint:js`.
+// ESLint for Cacti's own browser scripts. Run with `npm run lint:js`, after
+// `npm ci --ignore-scripts`: outside CI the install script removes node_modules.
 //
 // The scripts share one global scope with the inline scripts PHP writes into
 // each page, so every global they rely on is listed here. A new top-level
@@ -15,25 +16,29 @@ const libraries = Object.fromEntries([
 	'PopupError', 'PopupNotice', 'PopupUnknown', 'PopupWarning',
 ].map(name => [name, 'readonly']));
 
-// Variables and functions that PHP pages and themes define with var or function.
-const pageGlobals = Object.fromEntries([
+// Strings, settings and functions that PHP pages and themes define with var or
+// function. Cacti's scripts only read them.
+const pageConstants = Object.fromEntries([
 	'allSelectedText', 'allText', 'applyFilter', 'clearFilterTitle', 'clipboard',
 	'clipboardCopyFailed', 'clipboardID', 'clipboardNotAvailable', 'clipboardNotUpdated',
-	'clipboardUpdated', 'created_graphs', 'csrfMagicToken', 'currentTab', 'date1Open',
-	'date2Open', 'defaultSNMPAuthProtocol', 'defaultSNMPPrivProtocol',
-	'defaultSNMPSecurityLevel', 'errorNumberPrefix', 'errorOnPage', 'errorReasonPrefix',
-	'errorReasonTitle', 'errorReasonUnexpected', 'filterSettingsSaved', 'graph_end',
-	'graph_start', 'gt_created_graphs', 'hScroll', 'keyup_delay', 'mixedOnPage',
-	'mixedReasonTitle', 'multiSelectAllText', 'multiSelectCountText', 'noneText',
-	'passwordMatch', 'passwordMatchTooShort', 'passwordMinChars', 'passwordNotMatch',
-	'passwordNotMatchTooShort', 'passwordPass', 'passwordTooShort', 'passwordValid',
-	'preparePopOver', 'previousPage', 'realtimeLabel', 'realtimeStopLabel',
-	'refreshFunction', 'refreshIsLogout', 'refreshMSeconds', 'refreshPage',
-	'searchEnterKeyword', 'searchPlaceholder', 'select2SearchRows', 'sessionMessageOk',
-	'sessionMessagePause', 'sessionMessageSave', 'sessionMessageTitle', 'sessionNotices',
-	'showHideFilter', 'spikeKillAnchor', 'spikeKillClose', 'spikeKillResults',
-	'tableConstraints', 'templatesSelected', 'themeReady', 'timeOffset', 'urlPath',
-	'userSettings', 'warningMessage',
+	'clipboardUpdated', 'created_graphs', 'csrfMagicToken', 'currentTab',
+	'defaultSNMPAuthProtocol', 'defaultSNMPPrivProtocol', 'defaultSNMPSecurityLevel',
+	'errorNumberPrefix', 'errorReasonPrefix', 'errorReasonUnexpected', 'filterSettingsSaved',
+	'gt_created_graphs', 'keyup_delay', 'multiSelectAllText', 'multiSelectCountText',
+	'noneText', 'passwordMatch', 'passwordMatchTooShort', 'passwordMinChars',
+	'passwordNotMatch', 'passwordNotMatchTooShort', 'passwordPass', 'passwordTooShort',
+	'passwordValid', 'preparePopOver', 'previousPage', 'realtimeLabel', 'realtimeStopLabel',
+	'refreshFunction', 'refreshIsLogout', 'searchEnterKeyword', 'searchPlaceholder',
+	'select2SearchRows', 'sessionMessageOk', 'sessionMessagePause', 'showHideFilter',
+	'spikeKillAnchor', 'spikeKillClose', 'spikeKillResults', 'tableConstraints',
+	'templatesSelected', 'themeReady', 'userSettings', 'warningMessage',
+].map(name => [name, 'readonly']));
+
+// Page state that PHP pages define and Cacti's scripts update or declare again.
+const pageState = Object.fromEntries([
+	'date1Open', 'date2Open', 'errorOnPage', 'errorReasonTitle', 'graph_end', 'graph_start',
+	'hScroll', 'mixedOnPage', 'mixedReasonTitle', 'refreshMSeconds', 'refreshPage',
+	'sessionMessageSave', 'sessionMessageTitle', 'sessionNotices', 'timeOffset', 'urlPath',
 ].map(name => [name, 'writable']));
 
 // Top-level names that include/layout.js and include/realtime.js use from each other.
@@ -45,10 +50,11 @@ const scriptGlobals = Object.fromEntries([
 
 const languageOptions = {
 	ecmaVersion: 'latest',
-	globals: { ...globals.browser, ...globals.jquery, ...libraries, ...pageGlobals, ...scriptGlobals },
+	globals: { ...globals.browser, ...globals.jquery, ...libraries, ...pageConstants, ...pageState, ...scriptGlobals },
 };
 
 const rules = {
+	'no-global-assign': 'error',
 	'no-implicit-globals': 'error',
 	'no-undef': 'error',
 	'no-unused-vars': ['error', { vars: 'local' }],
