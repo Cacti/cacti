@@ -130,7 +130,7 @@ final class VersionCommand implements Command {
 			'0.8.8h'      => '0.8.8h',
 		];
 		$lines  = [];
-		$matrix = ['  ' . implode(' ', range('a', 'c')) . ' '];
+		$matrix = ['  ' . implode(' ', range('a', chr(ord('a') + count($versions) - 1))) . ' '];
 
 		foreach ($versions as $from => $version) {
 			$formatted = format_cacti_version($version);
