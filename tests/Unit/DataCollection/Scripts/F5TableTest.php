@@ -18,7 +18,7 @@ test('F5 table getters preserve counter64 strings and legitimate zero and reject
 		expect(ss_f5_table(0, 'f5_member', 'get', 'bytesIn', '1.2.3', static fn (): array => ['1.2.3' => $value]))->toBe($value);
 	}
 
-	foreach (['', 'U', '-1', 'NaN', '18446744073709551616'] as $value) {
+	foreach (['', 'U', '-1', 'NaN', '18446744073709551616', '100000000000000000000'] as $value) {
 		expect(ss_f5_table(0, 'f5_member', 'get', 'bytesIn', '1.2.3', static fn (): array => ['1.2.3' => $value]))->toBe('U');
 	}
 });
