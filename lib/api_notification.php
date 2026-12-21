@@ -176,6 +176,10 @@ function api_notification_send(string $subject, string $content, array|string|Re
 			throw new InvalidArgumentException('At least one notification recipient is required.');
 		}
 
+		if ($channels === []) {
+			throw new InvalidArgumentException('At least one notification channel is required.');
+		}
+
 		$notifier ??= new Notifier(api_notification_channels());
 	} catch (Throwable $e) {
 		$logError = str_replace(["\r", "\n"], ' ', $e->getMessage());
