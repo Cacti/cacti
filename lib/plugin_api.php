@@ -58,6 +58,10 @@ function cacti_supports(string $capability) : bool {
  * permission method apply as on the Devices page. The user is never read
  * from the session; a $user_id below 1 or an unknown user returns [].
  *
+ * Known limitation: get_allowed_devices() applies the hide_disabled user
+ * setting through read_user_setting(), which reads the signed-in user's
+ * cached settings, so that user's preference can hide disabled Devices.
+ *
  * @param int                  $user_id The Cacti user the list is for.
  * @param array<string, mixed> $filters Optional keys: site_id, poller_id, status,
  *                                      enabled_only, host_ids, limit (1-5000,
