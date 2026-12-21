@@ -17,14 +17,15 @@
  +-------------------------------------------------------------------------+
 */
 
-it('ships consistent template packages matching package.manifest and RRD limits', function () {
-	$dir      = dirname(__DIR__, 2) . '/install/templates';
-	$manifest = json_decode((string) file_get_contents($dir . '/package.manifest'), true, 512, JSON_THROW_ON_ERROR);
+const TEMPLATE_PACKAGE_DIR = __DIR__ . '/../../install/templates';
+
+it('lists exactly the shipped template archives in package.manifest', function () {
+	$manifest = json_decode((string) file_get_contents(TEMPLATE_PACKAGE_DIR . '/package.manifest'), true, 512, JSON_THROW_ON_ERROR);
 
 	expect($manifest)->toBeArray()->toHaveKey('manifest');
 
 	$manifestFiles = array_column($manifest['manifest'], 'filename');
-	$archives      = glob($dir . '/*.xml.gz') ?: [];
+	$archives      = glob(TEMPLATE_PACKAGE_DIR . '/*.xml.gz') ?: [];
 
 	expect($archives)->not->toBeEmpty();
 
@@ -33,33 +34,45 @@ it('ships consistent template packages matching package.manifest and RRD limits'
 	sort($archiveNames);
 
 	expect($archiveNames)->toBe($manifestFiles);
+});
 
-	foreach ($archives as $archive) {
-		$raw = gzdecode((string) file_get_contents($archive));
-		expect($raw)->toBeString();
+it('ships a well-formed template package whose data source names fit the RRD limit', function (string $archive) {
+	$raw = gzdecode((string) file_get_contents(TEMPLATE_PACKAGE_DIR . '/' . $archive));
+	expect($raw)->toBeString();
 
-		$pkg = simplexml_load_string($raw);
-		expect($pkg)->toBeInstanceOf(SimpleXMLElement::class);
-		expect((string) $pkg->info->name)->not->toBe('');
+	$pkg = simplexml_load_string($raw);
+	expect($pkg)->toBeInstanceOf(SimpleXMLElement::class);
+	expect((string) $pkg->info->name)->not->toBe('');
 
-		foreach ($pkg->files->file as $file) {
-			$name = (string) $file->name;
-			$data = base64_decode((string) $file->data, true);
-			expect($data)->toBeString();
+	// Collect every offender so a failure names the file, hash and data source.
+	$tooLong = [];
 
-			if (!str_contains($name, '/') && str_ends_with($name, '.xml')) {
-				$cacti = simplexml_load_string($data);
-				expect($cacti)->toBeInstanceOf(SimpleXMLElement::class);
+	foreach ($pkg->files->file as $file) {
+		$name = (string) $file->name;
+		$data = base64_decode((string) $file->data, true);
+		expect($data)->toBeString("$archive: $name is not valid base64");
 
-				foreach ($cacti->children() as $node) {
-					if (str_starts_with($node->getName(), 'hash_01')) {
-						foreach ($node->items->children() as $dsItem) {
-							$dsName = (string) $dsItem->data_source_name;
-							expect(strlen($dsName))->toBeLessThanOrEqual(19);
+		if (!str_contains($name, '/') && str_ends_with($name, '.xml')) {
+			$cacti = simplexml_load_string($data);
+			expect($cacti)->toBeInstanceOf(SimpleXMLElement::class, "$archive: $name is not valid XML");
+
+			foreach ($cacti->children() as $node) {
+				if (str_starts_with($node->getName(), 'hash_01')) {
+					foreach ($node->items->children() as $dsItem) {
+						$dsName = (string) $dsItem->data_source_name;
+
+						if (strlen($dsName) > 19) {
+							$tooLong[] = "$name {$node->getName()}: '$dsName' is " . strlen($dsName) . ' characters, RRDtool allows 19';
 						}
 					}
 				}
 			}
 		}
+	}
+
+	expect($tooLong)->toBe([]);
+})->with(function () {
+	foreach (glob(TEMPLATE_PACKAGE_DIR . '/*.xml.gz') ?: [] as $path) {
+		yield basename($path) => [basename($path)];
 	}
 });
