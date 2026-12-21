@@ -31,7 +31,10 @@
  *
  * The environment selects the scenario:
  *   CACTI_FIXTURE_POLLER      collector identity; "none" leaves it undefined
- *   CACTI_FIXTURE_DB          "none" has no connection, "broken" has no settings table
+ *   CACTI_FIXTURE_DB          "none" has no connection, "broken" has no settings table,
+ *                             "failing" refuses to commit and cannot roll back
+ *   CACTI_FIXTURE_SETTINGS    a JSON object of settings that already exist, name => value
+ *   CACTI_FIXTURE_SAPI        "web" runs the script as a web server would, to see it refuse
  *   CACTI_FIXTURE_DST         "old" lacks the DDERIVE data source type
  *   CACTI_FIXTURE_INFINIBAND  "ok" or "fail" replaces the sysfs collector
  *   CACTI_FIXTURE_DUMP        after the script ends, print the settings table as JSON on a last line
@@ -69,12 +72,28 @@ class ExporterCommandsPDO extends PDO {
 
 		return parent::query($query);
 	}
+
+	public function commit() : bool {
+		return getenv('CACTI_FIXTURE_DB') === 'failing' ? false : parent::commit();
+	}
+
+	public function rollBack() : bool {
+		if (getenv('CACTI_FIXTURE_DB') === 'failing') {
+			throw new PDOException('connection lost');
+		}
+
+		return parent::rollBack();
+	}
 }
 
 $database = new ExporterCommandsPDO();
 $database->exec('CREATE TABLE host (id INTEGER PRIMARY KEY, hostname TEXT, poller_id INTEGER)');
 $database->exec('CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT)');
 $database->exec("INSERT INTO host VALUES (7, '" . gethostname() . "', 1), (8, 'elsewhere', 2)");
+
+foreach (json_decode(getenv('CACTI_FIXTURE_SETTINGS') ?: '{}', true, 512, JSON_THROW_ON_ERROR) as $name => $value) {
+	$database->prepare('INSERT INTO settings VALUES (?, ?)')->execute([$name, $value]);
+}
 
 if (getenv('CACTI_FIXTURE_DB') === 'broken') {
 	$database->exec('DROP TABLE settings');
@@ -126,6 +145,20 @@ foreach (file($root . '/' . $script, FILE_IGNORE_NEW_LINES) as $number => $line)
 	} elseif (str_contains($line, "__DIR__ . '/../")) {
 		// a copy of the script has nothing beside it
 		$swap[$number + 1] = str_replace("__DIR__ . '/../", var_export($root, true) . " . '/", $line);
+	}
+}
+
+if (getenv('CACTI_FIXTURE_SAPI') === 'web') {
+	// the script sees a web SAPI and answers with its own refusal; the status it sets is printed
+	require $root . '/tests/fixtures/Core/ExporterWebSapi.php';
+
+	// a namespace may follow only a declare statement, which the command line scripts open with
+	foreach (file($root . '/' . $script, FILE_IGNORE_NEW_LINES) as $number => $line) {
+		if (str_starts_with($line, 'declare(strict_types')) {
+			$swap[$number + 1] = $line . ' namespace CactiExporterWebSapi;';
+
+			break;
+		}
 	}
 }
 

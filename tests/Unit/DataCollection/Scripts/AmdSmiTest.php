@@ -254,3 +254,100 @@ test('AMD eight GPU resident polling shares one UUID process across sixteen fiel
 		}
 	});
 });
+
+test('AMD SMI inventory that is oversized, over the device limit or malformed in any entry is refused whole', function (string $text, int $maximum) {
+	expect(amd_smi_parse_list($text, 'node', $maximum))->toBe([]);
+})->with([
+	'text over 1 MiB'               => [str_repeat(' ', 1048577), 8],
+	'a limit of zero'               => [amd_smi_test_list(1), 0],
+	'a limit above eight'           => [amd_smi_test_list(1), 9],
+	'a device that is not an array' => ['["x"]', 8],
+	'no gpu number'                 => ['[{"uuid":"a0000000-1111-1111-1111-111111111111","bdf":"0000:01:00.0"}]', 8],
+	'a negative gpu number'         => ['[{"gpu":-1,"uuid":"a0000000-1111-1111-1111-111111111111","bdf":"0000:01:00.0"}]', 8],
+	'a gpu number that is a string' => ['[{"gpu":"0","uuid":"a0000000-1111-1111-1111-111111111111","bdf":"0000:01:00.0"}]', 8],
+	'a UUID that is not a string'   => ['[{"gpu":0,"uuid":5,"bdf":"0000:01:00.0"}]', 8],
+	'a BDF that is not a string'    => ['[{"gpu":0,"uuid":"a0000000-1111-1111-1111-111111111111","bdf":5}]', 8],
+	'a UUID of zeros'               => ['[{"gpu":0,"uuid":"00000000-0000-0000-0000-000000000000","bdf":"0000:01:00.0"}]', 8],
+	'a malformed BDF'               => ['[{"gpu":0,"uuid":"a0000000-1111-1111-1111-111111111111","bdf":"01:00.0"}]', 8],
+]);
+
+test('AMD SMI memory readings that contradict each other are all unknown', function (int $total, int $used, int $free) {
+	$devices = amd_smi_parse_list(amd_smi_test_list(), 'node', 8);
+	$device  = reset($devices);
+	$memory  = static fn (int $value) : array => ['value' => $value, 'unit' => 'MB'];
+	$raw     = json_encode(['gpu_data' => [['gpu' => 0, 'mem_usage' => ['total_vram' => $memory($total), 'used_vram' => $memory($used), 'free_vram' => $memory($free)]]]], JSON_THROW_ON_ERROR);
+	$row     = amd_smi_parse_metric($raw, $device);
+
+	expect([$row['vramTotalMiB'], $row['vramUsedMiB'], $row['vramFreeMiB']])->toBe(['U', 'U', 'U']);
+})->with([
+	'more used than total'   => [1000, 2000, 0],
+	'free that does not add' => [1000, 400, 700],
+]);
+
+test('AMD SMI consistent memory readings are kept', function () {
+	$devices = amd_smi_parse_list(amd_smi_test_list(), 'node', 8);
+	$device  = reset($devices);
+	$memory  = static fn (int $value) : array => ['value' => $value, 'unit' => 'MB'];
+	$raw     = json_encode(['gpu_data' => [['gpu' => 0, 'mem_usage' => ['total_vram' => $memory(1000), 'used_vram' => $memory(400), 'free_vram' => $memory(600)]]]], JSON_THROW_ON_ERROR);
+	$row     = amd_smi_parse_metric($raw, $device);
+
+	expect([$row['vramTotalMiB'], $row['vramUsedMiB'], $row['vramFreeMiB']])->toBe(['1000', '400', '600']);
+});
+
+test('AMD resident cache returns nothing for a host that cannot exist or an index that is not a SHA-256 hash, without reading configuration', function (int $host, string $index) {
+	$calls     = 0;
+	$snapshots = new CactiAmdSmiSnapshots(static function (int $id) use (&$calls) : array {
+		$calls++;
+
+		return amd_smi_test_config();
+	}, static fn (array $configuration, array $arguments) : string => amd_smi_test_list());
+
+	expect($snapshots->read($host, $index, false, 0))->toBe([])
+		->and($calls)->toBe(0);
+})->with([
+	'host zero'          => [0, ''],
+	'a negative host'    => [-1, ''],
+	'an index too short' => [1, 'abc'],
+	'an index in caps'   => [1, str_repeat('A', 64)],
+]);
+
+test('AMD subprocess adapter returns nothing when the executable cannot be started', function () {
+	$directory = sys_get_temp_dir() . '/cacti-amd-smi-test-' . bin2hex(random_bytes(8));
+	mkdir($directory, 0700);
+	$binary = $directory . '/amd-smi';
+	// executable by mode, but not a program the system can load
+	file_put_contents($binary, "this is not a program\n");
+	chmod($binary, 0700);
+
+	try {
+		$config           = amd_smi_test_config();
+		$config['binary'] = realpath($binary);
+		expect(amd_smi_validate_config($config))->toBeTrue()
+			->and(amd_smi_run($config, ['list', '--json', '--loglevel', 'ERROR']))->toBeNull();
+	} finally {
+		unlink($binary);
+		rmdir($directory);
+	}
+});
+
+test('AMD subprocess adapter abandons the run when waiting on its pipes is interrupted', function () {
+	if (!function_exists('pcntl_signal') || !function_exists('posix_kill')) {
+		$this->markTestSkipped('Interrupting the wait needs the pcntl and posix extensions.');
+	}
+
+	amd_smi_fixture_binary(static function (array $config) : void {
+		putenv('CACTI_AMD_SMI_FIXTURE_MODE=interrupt');
+		$signals = 0;
+		pcntl_signal(SIGUSR1, static function () use (&$signals) : void {
+			$signals++;
+		});
+
+		try {
+			$start = hrtime(true);
+			expect(amd_smi_run($config, ['list', '--json', '--loglevel', 'ERROR']))->toBeNull()
+				->and((hrtime(true) - $start) / 1000000000)->toBeLessThan(1.0);
+		} finally {
+			pcntl_signal(SIGUSR1, SIG_DFL);
+		}
+	});
+});

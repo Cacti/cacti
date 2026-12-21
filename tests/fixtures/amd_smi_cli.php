@@ -13,6 +13,14 @@ if ($mode === 'timeout') {
 	usleep(1000000);
 }
 
+if ($mode === 'interrupt') {
+	// Signal the collector repeatedly, so that one lands while it waits on the pipes.
+	for ($i = 0; $i < 40; $i++) {
+		posix_kill(posix_getppid(), SIGUSR1);
+		usleep(5000);
+	}
+}
+
 if ($mode === 'stderr') {
 	fwrite(STDERR,str_repeat('diagnostic',8192));
 }

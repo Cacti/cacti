@@ -231,3 +231,94 @@ test('cli/collect_infiniband.php names development, beta and release versions as
 	expect($status)->toBe(0)
 		->and($output)->toBe(['Cacti InfiniBand Collector, Version ' . $shown]);
 })->with([['1.3.0.-1', '1.3.0 - Dev'], ['1.3.0.2', '1.3.0 - Beta 2'], ['1.3.0', '1.3.0']]);
+
+/** One adapter port of the snapshot that infiniband_exporter_parse() reads. */
+function ib_snapshot_lines(string $guid, string $port, int $now, string $labels = 'device="mlx5_0",link_layer="InfiniBand",node_type="CA"') : string {
+	return 'cacti_infiniband_port_info{guid="' . $guid . '",port="' . $port . '",' . $labels . "} 1\n"
+		. 'cacti_infiniband_collected_seconds{guid="' . $guid . '",port="' . $port . '"} ' . $now . "\n"
+		. 'cacti_infiniband_tx_packets_total{guid="' . $guid . '",port="' . $port . '"} 7' . "\n";
+}
+
+test('an InfiniBand snapshot is read only for a known profile and only when it is complete and carries no timestamps', function () {
+	$good = ib_snapshot_lines('0011223344556677', '1', 2000);
+
+	expect(infiniband_exporter_parse($good, 'no_such_profile', 2000.0))->toBe([])
+		->and(infiniband_exporter_parse($good, 'local_ib', 2000.0))->toHaveCount(1)
+		// the second line is cut off
+		->and(infiniband_exporter_parse(rtrim($good, "\n"), 'local_ib', 2000.0))->toBe([])
+		// an explicit timestamp could make an old reading look current
+		->and(infiniband_exporter_parse($good . 'cacti_infiniband_tx_packets_total{guid="0011223344556677",port="1"} 8 1999' . "\n", 'local_ib', 2000.0))->toBe([])
+		->and(infiniband_exporter_parse($good . "cacti_infiniband_tx_packets_total{guid=\n", 'local_ib', 2000.0))->toBe([]);
+});
+
+test('an InfiniBand sample that names an unusable port is ignored', function (string $guid, string $port, string $labels) {
+	expect(infiniband_exporter_parse(ib_snapshot_lines($guid, $port, 2000, $labels), 'local_ib', 2000.0))->toBe([]);
+})->with([
+	'a short GUID'               => ['00112233', '1', 'device="mlx5_0",link_layer="InfiniBand",node_type="CA"'],
+	'a GUID of zeros'            => ['0000000000000000', '1', 'device="mlx5_0",link_layer="InfiniBand",node_type="CA"'],
+	'a GUID in upper case'       => ['AABBCCDDEEFF0011', '1', 'device="mlx5_0",link_layer="InfiniBand",node_type="CA"'],
+	'port zero'                  => ['0011223344556677', '0', 'device="mlx5_0",link_layer="InfiniBand",node_type="CA"'],
+	'a port above 255'           => ['0011223344556677', '256', 'device="mlx5_0",link_layer="InfiniBand",node_type="CA"'],
+	'an Ethernet link layer'     => ['0011223344556677', '1', 'device="mlx5_0",link_layer="Ethernet",node_type="CA"'],
+	'a switch'                   => ['0011223344556677', '1', 'device="mlx5_0",link_layer="InfiniBand",node_type="SWITCH"'],
+	'no link layer'              => ['0011223344556677', '1', 'device="mlx5_0",node_type="CA"'],
+	'a device name with a space' => ['0011223344556677', '1', 'device="mlx 5",link_layer="InfiniBand",node_type="CA"'],
+	'no device name'             => ['0011223344556677', '1', 'link_layer="InfiniBand",node_type="CA"'],
+]);
+
+test('an InfiniBand snapshot of more than 256 ports is refused rather than truncated', function () {
+	$text = '';
+
+	for ($i = 1; $i <= 257; $i++) {
+		$text .= ib_snapshot_lines(sprintf('%016x', $i), '1', 2000, 'device="mlx5_' . $i . '",link_layer="InfiniBand",node_type="CA"');
+	}
+	$cut = implode("\n", array_slice(explode("\n", $text), 0, 256 * 3)) . "\n";
+
+	expect(infiniband_exporter_parse($cut, 'local_ib', 2000.0))->toHaveCount(256)
+		->and(infiniband_exporter_parse($text, 'local_ib', 2000.0))->toBe([]);
+});
+
+test('InfiniBand sysfs collection refuses a missing directory and more entries or ports than it supports', function () {
+	$root = sys_get_temp_dir() . '/cacti-ib-limits-' . bin2hex(random_bytes(8));
+	mkdir($root, 0700);
+
+	try {
+		expect(fn () => infiniband_sysfs_collect($root . '/absent', 2000))->toThrow(RuntimeException::class, 'InfiniBand sysfs directory unavailable');
+
+		// 1024 directory entries are read, counting "." and "..", and one more is refused even if it is not a directory
+		for ($i = 0; $i < 1022; $i++) {
+			touch($root . '/f' . $i);
+		}
+		expect(infiniband_sysfs_collect($root, 2000))->toBe('');
+		touch($root . '/f1022');
+		expect(fn () => infiniband_sysfs_collect($root, 2000))->toThrow(RuntimeException::class, 'InfiniBand directory limit exceeded');
+	} finally {
+		ib_fixture_remove($root);
+	}
+
+	$root = sys_get_temp_dir() . '/cacti-ib-ports-' . bin2hex(random_bytes(8));
+	// three adapters of 100 ports each; the 257th port is refused, whichever adapter it is on
+	$read = static fn (string $path) : ?string => match (true) {
+		str_ends_with($path, '/node_guid') => '0011:2233:4455:6677',
+		str_ends_with($path, '/node_type') => '1: CA',
+		default                            => null,
+	};
+
+	foreach (['mlx5_0', 'mlx5_1', 'mlx5_2'] as $device) {
+		for ($port = 1; $port <= 100; $port++) {
+			mkdir($root . '/' . $device . '/ports/' . $port, 0700, true);
+		}
+	}
+	// names that are not ports are skipped without counting toward the limit
+	mkdir($root . '/mlx5_0/ports/0');
+	mkdir($root . '/mlx5_0/ports/256');
+	mkdir($root . '/mlx5_0/ports/x1');
+
+	try {
+		expect(fn () => infiniband_sysfs_collect($root, 2000, $read))->toThrow(RuntimeException::class, 'InfiniBand port limit exceeded');
+		ib_fixture_remove($root . '/mlx5_2');
+		expect(infiniband_sysfs_collect($root, 2000, $read))->toBe('');
+	} finally {
+		ib_fixture_remove($root);
+	}
+});
