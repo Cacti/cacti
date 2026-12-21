@@ -831,7 +831,9 @@ test('an OID rewrite pattern that does not compile fails the read and is logged'
 	expect(query_snmp_host(1, 1))->toBeFalse()
 		->and($GLOBALS['dq_gets'])->not->toContain('')
 		->and(cache_snapshot())->toBe($before)
-		->and(implode("\n", $GLOBALS['dq_logs']))->toContain('WARNING: Device[1] DQ[1] field [ifName] OID rewrite pattern');
+		->and(array_values(array_filter($GLOBALS['dq_logs'], static fn ($line) => str_contains($line, 'OID rewrite pattern'))))
+		->toHaveCount(1)
+		->each->toContain('WARNING: Device[1] DQ[1] field [ifName] OID rewrite pattern \'/(/\' failed for OID .1.2.2.1: ');
 })->with([
 	'session get'   => [[]],
 	'output format' => [['output_format' => 'hex']],
