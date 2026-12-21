@@ -181,3 +181,12 @@ test('the graphs of a branch are checked together', function (string $cascade) :
 		->and($GLOBALS['report_tree_batch_checks'][0])->toContain('801')
 		->and($GLOBALS['report_tree_batch_checks'][0])->toContain('802');
 })->with(['one level' => '', 'cascading' => 'on']);
+
+test('the graphs below a nested branch are checked together', function () : void {
+	// the device leaf checks its graphs on its own
+	$GLOBALS['report_tree_db']->exec('DELETE FROM graph_tree_items WHERE id = 6');
+
+	expect(report_tree_html(0, 'on'))->toContain('<img id="801">')
+		->not->toContain('<img id="802">')
+		->and($GLOBALS['report_tree_single_checks'])->toBe([]);
+});

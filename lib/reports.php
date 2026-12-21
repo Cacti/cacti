@@ -1548,8 +1548,19 @@ function reports_expand_tree(array &$report, array $item, int $parent, int $outp
 					$sql_where
 					ORDER BY gti.position", [$tree_id, $parent]);
 
+				// the graphs below the branch are checked together, as the leaves above
+				$permitted = [];
+
+				foreach (array_chunk(array_map('intval', array_column($graphs, 'local_graph_id')), 1000) as $chunk) {
+					$total_rows = -1;
+
+					foreach (get_allowed_graphs('gl.id IN (' . implode(',', $chunk) . ')', '', '', $total_rows, $user) as $allowed) {
+						$permitted[(int) $allowed['local_graph_id']] = true;
+					}
+				}
+
 				foreach ($graphs as $graph) {
-					if (is_graph_allowed($graph['local_graph_id'], $user)) {
+					if (isset($permitted[(int) $graph['local_graph_id']])) {
 						$mygraphs[$graph['local_graph_id']] = $graph;
 					}
 				}
