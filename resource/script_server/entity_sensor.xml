@@ -12,7 +12,6 @@
 	<index_order>entPhysicalName:entPhysicalIndex</index_order>
 	<index_order_type>numeric</index_order_type>
 	<index_title_format>|chosen_order_field|</index_title_format>
-
 	<fields>
 		<entPhysicalIndex>
 			<name>Sensor Index</name>
@@ -39,7 +38,16 @@
 			<direction>input</direction>
 			<query_name>units</query_name>
 		</entPhySensorUnitsDisplay>
-
+		<entPhySensorBaseUnits>
+			<name>Base Units</name>
+			<direction>input</direction>
+			<query_name>base_units</query_name>
+		</entPhySensorBaseUnits>
+		<entPhySensorEligible>
+			<name>Valid Reading Available</name>
+			<direction>input</direction>
+			<query_name>eligible</query_name>
+		</entPhySensorEligible>
 		<entPhySensorValue>
 			<name>Sensor Value</name>
 			<direction>output</direction>
@@ -50,5 +58,55 @@
 			<direction>output</direction>
 			<query_name>status</query_name>
 		</entPhySensorOperStatus>
+		<entPhySensorValue_volts_ac>
+			<name>Volts AC</name>
+			<direction>output</direction>
+			<query_name>value_volts_ac</query_name>
+		</entPhySensorValue_volts_ac>
+		<entPhySensorValue_volts_dc>
+			<name>Volts DC</name>
+			<direction>output</direction>
+			<query_name>value_volts_dc</query_name>
+		</entPhySensorValue_volts_dc>
+		<entPhySensorValue_amperes>
+			<name>Amperes</name>
+			<direction>output</direction>
+			<query_name>value_amperes</query_name>
+		</entPhySensorValue_amperes>
+		<entPhySensorValue_watts>
+			<name>Watts</name>
+			<direction>output</direction>
+			<query_name>value_watts</query_name>
+		</entPhySensorValue_watts>
+		<entPhySensorValue_hertz>
+			<name>Hertz</name>
+			<direction>output</direction>
+			<query_name>value_hertz</query_name>
+		</entPhySensorValue_hertz>
+		<entPhySensorValue_celsius>
+			<name>Celsius</name>
+			<direction>output</direction>
+			<query_name>value_celsius</query_name>
+		</entPhySensorValue_celsius>
+		<entPhySensorValue_humidity>
+			<name>percent RH</name>
+			<direction>output</direction>
+			<query_name>value_humidity</query_name>
+		</entPhySensorValue_humidity>
+		<entPhySensorValue_rpm>
+			<name>RPM</name>
+			<direction>output</direction>
+			<query_name>value_rpm</query_name>
+		</entPhySensorValue_rpm>
+		<entPhySensorValue_flow>
+			<name>cubic metres/minute</name>
+			<direction>output</direction>
+			<query_name>value_flow</query_name>
+		</entPhySensorValue_flow>
+		<entPhySensorValue_truth>
+			<name>TruthValue</name>
+			<direction>output</direction>
+			<query_name>value_truth</query_name>
+		</entPhySensorValue_truth>
 	</fields>
 </interface>

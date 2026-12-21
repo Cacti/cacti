@@ -1,0 +1,52 @@
+<interface>
+	<name>F5 BIG-IP - Pool Health</name>
+	<script_path>|path_cacti|/scripts/ss_f5_table.php</script_path>
+	<script_function>ss_f5_table</script_function>
+	<script_server>php</script_server>
+	<arg_prepend>|host_id| f5_pool_health</arg_prepend>
+	<arg_index>index</arg_index>
+	<arg_query>query</arg_query>
+	<arg_get>get</arg_get>
+	<arg_num_indexes>num_indexes</arg_num_indexes>
+	<output_delimiter>!</output_delimiter>
+	<index_order>name:index</index_order>
+	<index_order_type>alphabetic</index_order_type>
+	<index_title_format>|chosen_order_field|</index_title_format>
+	<fields>
+		<index>
+			<name>index</name>
+			<direction>input</direction>
+			<query_name>index</query_name>
+		</index>
+		<name>
+			<name>name</name>
+			<direction>input</direction>
+			<query_name>name</query_name>
+		</name>
+		<reason>
+			<name>reason</name>
+			<direction>input</direction>
+			<query_name>reason</query_name>
+		</reason>
+		<availabilitySample>
+			<name>availabilitySample</name>
+			<direction>input</direction>
+			<query_name>availability</query_name>
+		</availabilitySample>
+		<enabledSample>
+			<name>enabledSample</name>
+			<direction>input</direction>
+			<query_name>enabled</query_name>
+		</enabledSample>
+		<availability>
+			<name>availability</name>
+			<direction>output</direction>
+			<query_name>availability</query_name>
+		</availability>
+		<enabled>
+			<name>enabled</name>
+			<direction>output</direction>
+			<query_name>enabled</query_name>
+		</enabled>
+	</fields>
+</interface>

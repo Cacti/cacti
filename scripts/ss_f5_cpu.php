@@ -1,5 +1,6 @@
 #!/usr/bin/env php
 <?php
+declare(strict_types = 1);
 /*
  +-------------------------------------------------------------------------+
  | Copyright (C) 2004-2026 The Cacti Group                                 |
@@ -18,7 +19,7 @@
  +-------------------------------------------------------------------------+
 */
 
-error_reporting(0);
+global $config;
 
 // @codeCoverageIgnoreStart
 // Entry-point glue: CLI invocation versus in-process script-server dispatch.
@@ -27,6 +28,7 @@ if (!isset($called_by_script_server)) {
 	include_once(__DIR__ . '/../lib/snmp.php');
 
 	array_shift($_SERVER['argv']);
+	$_SERVER['argv'][1] = isset($_SERVER['argv'][1]) && ctype_digit($_SERVER['argv'][1]) ? (int) $_SERVER['argv'][1] : 0;
 
 	print call_user_func_array(ss_f5_cpu(...), $_SERVER['argv']);
 } else {
@@ -129,7 +131,7 @@ function ss_f5_cpu_snmp_walker(string $hostname, array $snmp) : callable {
 			$oid,
 			$version,
 			$snmp[6] ?? '', $snmp[7] ?? '', $snmp[8] ?? '', $snmp[9] ?? '', $snmp[10] ?? '', $snmp[11] ?? '',
-			$snmp[1] ?? 161, $snmp[2] ?? 500, $snmp[3] ?? 0, $snmp[4] ?? 10, SNMP_POLLER
+			$snmp[1] ?? 161, $snmp[2] ?? 500, $snmp[3] ?? 0, $snmp[4] ?? 10, SNMP_POLLER, $snmp[12] ?? ''
 		);
 
 		return ss_f5_cpu_flatten($oid, $results);

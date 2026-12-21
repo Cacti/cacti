@@ -12,7 +12,6 @@
 	<index_order>sysMultiHostCpuId:sysMultiHostCpuIndex</index_order>
 	<index_order_type>alphabetic</index_order_type>
 	<index_title_format>|chosen_order_field|</index_title_format>
-
 	<fields>
 		<sysMultiHostCpuIndex>
 			<name>CPU Index</name>
@@ -24,7 +23,6 @@
 			<direction>input</direction>
 			<query_name>name</query_name>
 		</sysMultiHostCpuId>
-
 		<sysMultiHostCpuUsageRatio5s>
 			<name>Utilization (5s)</name>
 			<direction>output</direction>
@@ -40,5 +38,10 @@
 			<direction>output</direction>
 			<query_name>avg5m</query_name>
 		</sysMultiHostCpuUsageRatio5m>
+		<sysMultiHostCpuUsageRatio1mSample>
+			<name>sysMultiHostCpuUsageRatio1m sample</name>
+			<direction>input</direction>
+			<query_name>avg1m</query_name>
+		</sysMultiHostCpuUsageRatio1mSample>
 	</fields>
 </interface>
