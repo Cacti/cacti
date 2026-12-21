@@ -360,6 +360,13 @@ if (cacti_sizeof($parms)) {
 		exit(1);
 	}
 
+	// the hostname becomes the SNMP and ping target, and the update below does not go through api_device_save()
+	if ($ip != '' && !cacti_hostname_is_command_safe($ip)) {
+		print "ERROR: Invalid IP or hostname ($ip)" . PHP_EOL;
+
+		exit(1);
+	}
+
 	// process host description
 	if (isset($hosts[$description])) {
 		db_execute_prepared('UPDATE host SET hostname = ? WHERE deleted = "" AND id = ?', [$ip, $hosts[$description]]);

@@ -223,6 +223,26 @@ if (str_starts_with($scenario, 'device-')) {
 		check(api_device_count_stream([7, '7', 999, 'x']) === 1 && api_device_count_stream([]) === 0, 'Stream Devices were miscounted');
 	}
 
+	// the hostname reaches the SNMP and ping commands as their target, so one those commands could read as
+	// an option, or that carries whitespace or a control character, is refused; an ordinary one still saves
+	if ($scenario === 'device-hostname-option') {
+		foreach (['-router.example' => false, ' -router.example' => false, 'tcp:-router.example' => false, 'UDP6:[-router.example]:161' => false, '[-router.example]' => false, '[[-router.example]' => false, 'udp6:[2001:db8::1]:161' => true, "router\texample" => false, "router.example\x01" => false, 'router-1.example' => true, 'tcp:router.example' => true] as $hostname => $valid) {
+			$_SESSION = [];
+			$result   = api_device_save(7, 0, 'Device', $hostname, '', 2, '', '', 161, 500, '', 1, 3, 23, 500, 1, '', '', '', '', '', '', 5, 1, 1);
+			$errors   = array_keys($_SESSION[SESS_ERROR_FIELDS] ?? []);
+			$stored   = db_fetch_cell_prepared('SELECT hostname FROM host WHERE id = 7');
+
+			if ($valid) {
+				check($result === 7 && $errors === [] && $stored === $hostname, "An ordinary hostname was refused: '$hostname'");
+			} else {
+				check($result === 0 && $errors === ['hostname'] && $stored !== trim($hostname), 'A hostname the commands could read as an option was saved: ' . json_encode($hostname));
+			}
+		}
+
+		echo json_encode(['scenario' => $scenario, 'ok' => true], JSON_THROW_ON_ERROR), "\n";
+		exit;
+	}
+
 	// net-snmp cannot make a key from an SNMPv3 privacy pass phrase under 8 characters, so the save refuses it;
 	// 8 characters, an empty pass phrase (no privacy) or the [None] protocol still save
 	if (str_starts_with($scenario, 'device-v3-')) {

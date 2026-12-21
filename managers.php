@@ -706,6 +706,14 @@ function form_save() : void {
 			$save['id']             = grv('id');
 			$save['description']    = CactiValidator::validateInput(trim(gnrv('description')), 'description', [new Assert\NotBlank()], 3);
 			$save['hostname']       = CactiValidator::validateInput(trim(gnrv('hostname')), 'hostname', [new Assert\NotBlank()], 3);
+
+			// the hostname reaches snmptrap as its target; refuse one it could read as an
+			// option, or one with whitespace or a control character
+			if ($save['hostname'] !== '' && !cacti_hostname_is_command_safe($save['hostname'])) {
+				raise_message(3);
+				$_SESSION[SESS_ERROR_FIELDS]['hostname'] = 'hostname';
+			}
+
 			$save['disabled']       = CactiValidator::validateInput(gnrv('disabled'), 'disabled', [new Assert\Regex('/^(on)?$/')], 3);
 			$save['max_log_size']   = gnrv('max_log_size');
 			$save['snmp_version']   = CactiValidator::validateInput(gnrv('snmp_version'), 'snmp_version', [new Assert\NotBlank(), new Assert\Regex('/^[1-3]$/')], 3);
