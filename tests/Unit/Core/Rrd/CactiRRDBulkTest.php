@@ -85,3 +85,16 @@ test('a failed metadata chunk is isolated and the next request can recover', fun
 		expect($result->error)->toBe(POLLER_ID > 1 ? 'wrong_collector' : 'missing_file');
 	});
 });
+
+test('an engine error in one read yields read_failed and the next ID is still read', function (): void {
+	require_once dirname(__DIR__, 3) . '/fixtures/Core/Rrd/ReadSeries.php';
+
+	cacti_rrd_read_fixture(function ($id, $path, $db): void {
+		CactiFilesystem::dumpFile($path, '');
+		// A non-numeric step makes the resolution lookup throw a TypeError, which is not an Exception.
+		$db->exec("UPDATE data_source_profiles SET step = 'sixty'");
+		$results = iterator_to_array(CactiRRDBulk::fetchMany([$id, $id + 1], null, 1704067200, 1704067260));
+
+		expect(array_column($results, 'error'))->toBe(['read_failed', 'not_found']);
+	});
+});

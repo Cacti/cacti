@@ -130,13 +130,18 @@ final class CactiRRDBulk {
 						}
 
 						$result = $this->read($request, $sources, $this->user, $flush, $this->pipe);
-					} catch (Exception) {
+					} catch (Throwable) {
 						$result = new CactiRRDFetchResult(...$request, error: 'read_failed');
 					}
 
+					// A read that finished is kept. Only a read that failed once the
+					// budget ran out is reported as a timeout, and the rest are skipped.
 					if (hrtime(true) / 1e9 >= $this->deadline) {
-						$result = new CactiRRDFetchResult(...$request, error: 'timeout');
-						$stop   = 'deadline_exceeded';
+						if ($result->error === 'read_failed') {
+							$result = new CactiRRDFetchResult(...$request, error: 'timeout');
+						}
+
+						$stop = 'deadline_exceeded';
 						$this->close();
 					}
 

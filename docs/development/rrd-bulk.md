@@ -96,7 +96,7 @@ valid. Additional per-source errors are
 
 | Code | Meaning |
 | --- | --- |
-| `timeout` | The current operation ran past the budget |
+| `timeout` | The current read failed after the budget ran out. A read that finishes late keeps its result |
 | `deadline_exceeded` | The budget expired before this ID could start |
 | `cancelled` | The caller cancelled the batch |
 | `context_changed` | The session user changed |

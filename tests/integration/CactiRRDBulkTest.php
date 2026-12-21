@@ -246,3 +246,51 @@ test('two proxy reads use one connection and release it after the final result',
 		expect($status)->toBe(0);
 	}, native: false);
 });
+
+test('a read that completes after the deadline is kept and only the remaining IDs are skipped', function (): void {
+	cacti_bulk_rrd_fixture(2, function ($ids, $paths, $db, $start, $end): void {
+		global $config, $encryption;
+
+		$original = $encryption;
+		$key      = phpseclib3\Crypt\RSA::createKey(2048);
+		$public   = $key->getPublicKey();
+		// The proxy is not bounded by the read budget, so its reply arrives after the deadline.
+		$server = proc_open([PHP_BINARY, dirname(__DIR__) . '/fixtures/Core/Rrd/BulkProxy.php', '500'],
+			[['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']], $pipes);
+		expect($server)->toBeResource();
+
+		try {
+			$port = (int) fgets($pipes[1]);
+			expect($port)->toBeGreaterThan(0);
+
+			$encryption = true;
+			$reply      = encrypt("in out\n1704067260: 0 nan\n1704067320: 1 2\nOK u:0.0 s:0.0 r:0.0\n", (string) $public);
+			fwrite($pipes[0], base64_encode((string) $public) . "\n" . base64_encode($reply) . "\n");
+
+			$config[OPTIONS_CLI] = array_replace($config[OPTIONS_CLI], [
+				'rrdp_load_balancing' => '',
+				'rrdp_server'         => '127.0.0.1',
+				'rrdp_server_backup'  => '127.0.0.1',
+				'rrdp_port'           => $port,
+				'rrdp_port_backup'    => $port,
+				'rrdp_fingerprint'    => $public->getFingerprint('md5'),
+				'rsa_public_key'      => (string) $public,
+				'rsa_private_key'     => (string) $key,
+				'storage_location'    => '1',
+			]);
+
+			$results = iterator_to_array(CactiRRDBulk::fetchMany($ids, null, $start, $end, 60, timeout_ms: 200));
+
+			expect(array_column($results, 'error'))->toBe([null, 'deadline_exceeded'])
+				->and($results[$ids[0]]->series['out'])->toBe([1704067260 => null, 1704067320 => 2.0]);
+		} finally {
+			$encryption = $original;
+
+			foreach ($pipes as $pipe) {
+				fclose($pipe);
+			}
+
+			proc_close($server);
+		}
+	}, native: false);
+});

@@ -8,6 +8,8 @@ if (PHP_SAPI !== 'cli') {
 }
 
 // A single connection must carry the handshake, two reads and the disconnect.
+// An optional first argument delays each read reply by that many milliseconds.
+$delay  = (int) ($argv[1] ?? 0);
 $server = stream_socket_server('tcp://127.0.0.1:0');
 
 if (!$server) {
@@ -29,7 +31,7 @@ if (!$client) {
 stream_set_timeout($client, 4);
 $end = "_EOT_\r\n";
 
-foreach ([$public, $reply, $reply, null] as $response) {
+foreach ([$public, $reply, $reply, null] as $index => $response) {
 	do {
 		$line = fgets($client, 65536);
 
@@ -39,6 +41,10 @@ foreach ([$public, $reply, $reply, null] as $response) {
 	} while (!str_ends_with($line, $end));
 
 	if ($response !== null) {
+		if ($index > 0 && $delay > 0) {
+			usleep($delay * 1000);
+		}
+
 		fwrite($client, $response . $end);
 	}
 }
