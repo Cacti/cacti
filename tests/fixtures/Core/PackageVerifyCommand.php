@@ -44,6 +44,8 @@ final class CactiPackage {
 			// A Package is untrusted input: its text can carry terminal control sequences,
 			// and bidi or zero-width characters that make one name look like another.
 			$hostile = ['name' => "Sam\e[2J\e]0;owned\x07ple\u{200b}", 'author' => "Some\r\none\u{009b}31m\u{feff}", 'version' => "1.3.0\x7f\u{2066}"];
+			// Text that is not UTF-8 must not become a bidi override or a CSI once a control byte is gone.
+			$hostile['author'] .= "\xe2\x01\x80\xae\xc2\x01\x9b";
 
 			return (object) (['error' => $GLOBALS['package_error'], 'files' => []] + $hostile);
 		}
