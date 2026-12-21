@@ -159,11 +159,86 @@ describe('migrated native DB commands via bin/cacti and cli/', function (): void
 		expect((int) $db->query("SELECT COUNT(*) FROM graph_tree_items WHERE host_id = $host")->fetchColumn())->toBe(1);
 	});
 
+	it('requires a valid template and host before writing a data source', function (): void {
+		$db = ConsoleCliFixture::pdo();
+		$db->exec("INSERT INTO data_template (name) VALUES ('Console data template')");
+		$template = (int) $db->lastInsertId();
+		$db->exec("INSERT INTO data_template_data (data_template_id, name, rrd_step) VALUES ($template, 'Console source', 300)");
+		$before = (int) $db->query('SELECT COUNT(*) FROM data_local')->fetchColumn();
+
+		foreach (['--host-id=999999', '--data-template-id=999999', '--host-id=0.5'] as $invalid) {
+			$result = ConsoleCliFixture::run('bin/cacti', ['data-source:add', '--host-id=0', "--data-template-id=$template", $invalid]);
+			expect($result['status'])->toBe(1)
+				->and($result['stdout'])->not->toContain('DS Added');
+		}
+
+		expect((int) $db->query('SELECT COUNT(*) FROM data_local')->fetchColumn())->toBe($before);
+
+		$added = ConsoleCliFixture::run('bin/cacti', ['data-source:add', '--host-id=0', "--data-template-id=$template"]);
+		expect($added['status'])->toBe(0)
+			->and($db->query("SELECT name FROM data_template_data WHERE local_data_id > 0 AND data_template_id = $template")->fetchColumn())->toBe('Console source');
+	});
+
+	it('runs database:analyze end-to-end against MariaDB', function (): void {
+		$viaBin = ConsoleCliFixture::run('bin/cacti', ['database:analyze', '--local']);
+		$viaCli = ConsoleCliFixture::run('cli/analyze_database.php', ['--local']);
+
+		expect($viaBin['status'])->toBe(0)
+			->and($viaBin['stdout'])->toContain('Analyzing All Cacti Database Tables')
+			->and($viaBin['stdout'])->toContain('Successful')
+			->and($viaCli['status'])->toBe(0)
+			->and($viaCli['stdout'])->toContain('Successful');
+	});
+
+	it('keeps analyze script flag order and ignores attached values', function (): void {
+		foreach ([
+			[['-d', '--local', '--local'], 0, 'Successful'],
+			[['--debug=1', '--local=0'], 0, 'Successful'],
+			[['-H', '--invalid'], 0, 'usage: analyze_database.php'],
+			[['--tables', '--help'], 1, 'ERROR: Invalid Parameter --tables'],
+			[['--mistake=a=b', '-v'], 1, 'ERROR: Invalid Parameter --mistake=a=b'],
+			[['-v', '--invalid'], 0, 'Analyze Database Utility, Version'],
+			[['--version', '--help'], 0, 'Analyze Database Utility, Version'],
+		] as [$arguments, $status, $expected]) {
+			$result = ConsoleCliFixture::run('cli/analyze_database.php', $arguments);
+			expect($result['status'])->toBe($status)
+				->and($result['stdout'])->toContain($expected);
+
+			if ($expected !== 'Successful') {
+				expect($result['stdout'])->not->toContain('Analyzing All Cacti Database Tables');
+			}
+		}
+	});
+
+	it('runs automation:apply-rules against MariaDB', function (): void {
+		$res = ConsoleCliFixture::run('bin/cacti', ['automation:apply-rules', '--hostname=nonexistent-host', '--debug']);
+
+		expect($res['status'])->toBe(0)
+			->and($res['stdout'])->toContain('No devices found for this automation pass.');
+	});
+
+	it('runs template:repair and graph:remove-broken against MariaDB', function (): void {
+		$tplRepair = ConsoleCliFixture::run('bin/cacti', ['template:repair']);
+		$broken    = ConsoleCliFixture::run('cli/remove_broken_graphs.php', ['--report']);
+
+		expect($tplRepair['status'])->toBe(0)
+			->and($tplRepair['stdout'])->toContain('Performing Check of Templates')
+			->and($broken['status'])->toBe(0)
+			->and($broken['stdout'])->toContain('Running Query to find Broken Graphs');
+	});
+
 	it('runs permissions:show against MariaDB in text and JSON modes', function (): void {
 		$res = ConsoleCliFixture::run('bin/cacti', ['permissions:show', '--json']);
 
 		expect($res['status'])->toBe(0)
 			->and(json_decode($res['stdout'], true))->toBeArray();
+	});
+
+	it('runs developer:sql-table-to-php against MariaDB for the host table', function (): void {
+		$res = ConsoleCliFixture::run('bin/cacti', ['developer:sql-table-to-php', '--table=host']);
+
+		expect($res['status'])->toBe(0)
+			->and($res['stdout'])->toContain("\$data['charset'] = 'utf8mb4';", "\$data['row_format'] = 'Dynamic';", "db_table_create ('host', \$data);");
 	});
 
 	it('runs group:add and user:copy against MariaDB', function (): void {
@@ -178,6 +253,27 @@ describe('migrated native DB commands via bin/cacti and cli/', function (): void
 			->and($copy['status'])->toBe(0)
 			->and($copy['stdout'])->toContain('User copied successfully')
 			->and($copy['stdout'])->toContain('native_copy_user');
+	});
+
+	it('runs graph-template:audit-inputs and device:remove validation against MariaDB', function (): void {
+		$audit  = ConsoleCliFixture::run('bin/cacti', ['graph-template:audit-inputs']);
+		$remove = ConsoleCliFixture::run('cli/remove_device.php', ['--ip=nonexistent-host-xyz']);
+
+		expect($audit['status'])->toBeIn([0, 2])
+			->and($audit['stdout'])->toContain('disallowed column names:')
+			->and($remove['status'])->toBe(1)
+			->and($remove['stderr'] . $remove['stdout'])->toContain('Unable to find host');
+	});
+
+	it('runs Batch 8 listing and validation against MariaDB', function (): void {
+		$hosts   = ConsoleCliFixture::run('bin/cacti', ['data-query:add', '--list-hosts']);
+		$tpls    = ConsoleCliFixture::run('cli/add_graph_template.php', ['--list-graph-templates']);
+		$badHost = ConsoleCliFixture::run('cli/host_update_template.php', ['--host-id=all', '--host-template=999999']);
+
+		expect($hosts['status'])->toBe(0)
+			->and($tpls['status'])->toBe(0)
+			->and($badHost['status'])->toBe(1)
+			->and($badHost['stderr'] . $badHost['stdout'])->toContain('does not exist');
 	});
 
 });

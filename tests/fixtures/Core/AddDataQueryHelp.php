@@ -31,22 +31,17 @@ if (PHP_SAPI !== 'cli') {
 }
 
 require_once dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';
-require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
+require_once dirname(__DIR__, 3) . '/include/vendor/autoload.php';
 
-// The version banner normally queries the configured installation.
-function display_version() : void {
+$source = file_get_contents(dirname(__DIR__, 3) . '/lib/Console/Command/AddDataQueryCommand.php');
+$run    = \Cacti\Console\Testing\ConsoleTester::of(new \Cacti\Console\Command\AddDataQueryCommand())
+	->run(['add_data_query', '--help']);
+
+if ($run->status !== 0) {
+	throw new \RuntimeException($run->errors);
 }
 
-$source = file_get_contents(dirname(__DIR__, 3) . '/cli/add_data_query.php');
-
-if ($source === false) {
-	throw new \RuntimeException('Unable to read add_data_query.php');
-}
-
-\cacti_fixture_source_function(dirname(__DIR__, 3) . '/cli/add_data_query.php', 'display_help', __NAMESPACE__);
-ob_start();
-display_help();
-$help = ob_get_clean();
+$help = $run->output;
 
 // The help must describe the behavior the script has: an error for the same
 // reindex method, an update and reindex for a different one.
@@ -61,6 +56,6 @@ if (str_contains($help, 'it will be reindexed.')) {
 }
 
 // The script must still stop with an error for the same reindex method.
-if (!preg_match('/ERROR: Data Query is already associated.*?exit\(1\);/s', $source)) {
+if (!preg_match('/ERROR: Data Query is already associated.*?return 1;/s', $source)) {
 	throw new \RuntimeException('add_data_query no longer exits with an error for an existing association');
 }

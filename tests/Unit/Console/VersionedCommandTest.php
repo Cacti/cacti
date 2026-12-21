@@ -2,6 +2,7 @@
 declare(strict_types = 1);
 // Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
 
+use Cacti\Console\Command\AddDataQueryCommand;
 use Cacti\Console\Command\VersionedCommand;
 use Cacti\Console\Input\Invocation;
 use Cacti\Console\Output\CommandConsole;
@@ -65,3 +66,9 @@ it('reads the requested installation before boot and falls back when the file is
 	}
 });
 
+it('prefers the loaded runtime version over a missing installation file', function (): void {
+	$run = ConsoleTester::of(new AddDataQueryCommand(__DIR__))->run(['add_data_query', '--version']);
+
+	expect($run->status)->toBe(0)
+		->and($run->output)->toBe('Cacti Add Data Query Utility, Version ' . get_cacti_cli_version() . ', ' . COPYRIGHT_YEARS . "\n");
+});

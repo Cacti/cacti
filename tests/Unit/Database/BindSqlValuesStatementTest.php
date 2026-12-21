@@ -166,36 +166,36 @@ beforeEach(function () : void {
 
 test('add_data_query binds the host, data query and reindex method', function () : void {
 	$GLOBALS['bind_sql_unit']['results'] = ['h7'];
-	expect(run_statement('cli/add_data_query.php', '$host_name = db_fetch_cell_prepared', ['host_id' => 7])['host_name'])->toBe('h7');
+	expect(run_statement('lib/Console/Command/AddDataQueryCommand.php', '$hostName = db_fetch_cell_prepared', ['hostId' => 7])['hostName'])->toBe('h7');
 	expect(only_query()[1])->toBe([7]);
 
 	$GLOBALS['bind_sql_unit']['queries'] = [];
-	run_statement('cli/add_data_query.php', '$data_query_name = db_fetch_cell_prepared', ['data_query_id' => 4]);
+	run_statement('lib/Console/Command/AddDataQueryCommand.php', '$dataQueryName = db_fetch_cell_prepared', ['dataQueryId' => 4]);
 	expect(only_query()[1])->toBe([4]);
 
-	$link = ['host_id' => 7, 'data_query_id' => 4, 'reindex_method' => 1];
+	$link = ['hostId' => 7, 'dataQueryId' => 4, 'reindexMethod' => 1];
 
-	foreach (['$exists_already = db_fetch_cell_prepared', "db_execute_prepared('REPLACE INTO host_snmp_query"] as $start) {
+	foreach (['$existsAlready = db_fetch_cell_prepared', 'db_execute_prepared('] as $start) {
 		$GLOBALS['bind_sql_unit']['queries'] = [];
-		run_statement('cli/add_data_query.php', $start, $link);
+		run_statement('lib/Console/Command/AddDataQueryCommand.php', $start, $link);
 		expect(only_query()[1])->toBe([7, 4, 1]);
 	}
 });
 
 test('add_graph_template binds the host and graph template', function () : void {
-	run_statement('cli/add_graph_template.php', '$host_name = db_fetch_cell_prepared', ['host_id' => 8]);
+	run_statement('lib/Console/Command/AddGraphTemplateCommand.php', '$hostName = db_fetch_cell_prepared', ['hostId' => 8]);
 	expect(only_query()[1])->toBe([8]);
 
 	$GLOBALS['bind_sql_unit']['queries'] = [];
-	run_statement('cli/add_graph_template.php', '$graph_template_name = db_fetch_cell_prepared', ['graph_template_id' => 2]);
+	run_statement('lib/Console/Command/AddGraphTemplateCommand.php', '$graphTemplateName = db_fetch_cell_prepared', ['graphTemplateId' => 2]);
 	expect(only_query()[1])->toBe([2]);
 
 	$GLOBALS['bind_sql_unit']['queries'] = [];
-	run_statement('cli/add_graph_template.php', '$exists_already = db_fetch_cell_prepared', ['host_id' => 8, 'graph_template_id' => 2]);
+	run_statement('lib/Console/Command/AddGraphTemplateCommand.php', '$existsAlready = db_fetch_cell_prepared', ['hostId' => 8, 'graphTemplateId' => 2]);
 	expect(only_query()[1])->toBe([2, 8]);
 
 	$GLOBALS['bind_sql_unit']['queries'] = [];
-	run_statement('cli/add_graph_template.php', "db_execute_prepared('replace into host_graph", ['host_id' => 8, 'graph_template_id' => 2]);
+	run_statement('lib/Console/Command/AddGraphTemplateCommand.php', 'db_execute_prepared(', ['hostId' => 8, 'graphTemplateId' => 2]);
 	expect(only_query()[1])->toBe([8, 2]);
 });
 
@@ -232,19 +232,19 @@ test('repair_graphs binds the optional host filter in order', function () : void
 });
 
 test('repair_templates binds template ids and hashes', function () : void {
-	run_statement('cli/repair_templates.php', "\$template_name = db_fetch_cell_prepared('SELECT name FROM data_template", ['id' => ['data_template_id' => 5]]);
+	run_statement('lib/Console/Command/RepairTemplatesCommand.php', "\$name = (string) db_fetch_cell_prepared('SELECT name FROM data_template", ['id' => ['data_template_id' => 5]]);
 	expect(only_query()[1])->toBe([5]);
 
 	$GLOBALS['bind_sql_unit']['queries'] = [];
-	run_statement('cli/repair_templates.php', "\$template_name = db_fetch_cell_prepared('SELECT name FROM graph_templates", ['id' => ['graph_template_id' => 3]]);
+	run_statement('lib/Console/Command/RepairTemplatesCommand.php', "\$name = (string) db_fetch_cell_prepared('SELECT name FROM graph_templates", ['id' => ['graph_template_id' => 3]]);
 	expect(only_query()[1])->toBe([3]);
 
 	$GLOBALS['bind_sql_unit']['queries'] = [];
-	run_statement('cli/repair_templates.php', "db_execute_prepared('UPDATE data_template_rrd", ['hash' => 'abc', 'template' => ['id' => 20]]);
+	run_statement('lib/Console/Command/RepairTemplatesCommand.php', "db_execute_prepared('UPDATE data_template_rrd", ['hash' => 'abc', 'template' => ['id' => 20]]);
 	expect(only_query()[1])->toBe(['abc', 20]);
 
 	$GLOBALS['bind_sql_unit']['queries'] = [];
-	run_statement('cli/repair_templates.php', "db_execute_prepared('UPDATE graph_template_input", ['hash' => 'def', 'template' => ['id' => 41]]);
+	run_statement('lib/Console/Command/RepairTemplatesCommand.php', "db_execute_prepared('UPDATE graph_template_input", ['hash' => 'def', 'template' => ['id' => 41]]);
 	expect(only_query()[1])->toBe(['def', 41]);
 });
 

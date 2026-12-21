@@ -27,16 +27,33 @@ use Cacti\Console\Testing\ConsoleTester;
  */
 function native_command_classes(): array {
 	return [
+		'add_data_query'                    => Cacti\Console\Command\AddDataQueryCommand::class,
+		'add_datasource'                    => Cacti\Console\Command\AddDatasourceCommand::class,
+		'add_graph_template'                => Cacti\Console\Command\AddGraphTemplateCommand::class,
 		'add_group'                         => Cacti\Console\Command\AddGroupCommand::class,
 		'add_group_perms'                   => Cacti\Console\Command\AddGroupPermsCommand::class,
 		'add_perms'                         => Cacti\Console\Command\AddPermsCommand::class,
 		'add_site'                          => Cacti\Console\Command\AddSiteCommand::class,
 		'add_tree'                          => Cacti\Console\Command\AddTreeCommand::class,
+		'analyze_database'                  => Cacti\Console\Command\AnalyzeDatabaseCommand::class,
+		'apply_automation_rules'            => Cacti\Console\Command\ApplyAutomationRulesCommand::class,
+		'audit_graph_template_inputs'       => Cacti\Console\Command\AuditGraphTemplateInputsCommand::class,
 		'change_device'                     => Cacti\Console\Command\ChangeDeviceCommand::class,
+		'convert_tables'                    => Cacti\Console\Command\ConvertTablesCommand::class,
 		'copy_user'                         => Cacti\Console\Command\CopyUserCommand::class,
+		'fix_mediumint'                     => Cacti\Console\Command\FixMediumintCommand::class,
 		'host_update_template'              => Cacti\Console\Command\HostUpdateTemplateCommand::class,
+		'import_package'                    => Cacti\Console\Command\ImportPackageCommand::class,
+		'import_template'                   => Cacti\Console\Command\ImportTemplateCommand::class,
+		'install_cacti'                     => Cacti\Console\Command\InstallCactiCommand::class,
+		'refresh_csrf'                      => Cacti\Console\Command\RefreshCsrfCommand::class,
+		'remove_broken_graphs'              => Cacti\Console\Command\RemoveBrokenGraphsCommand::class,
 		'remove_device'                     => Cacti\Console\Command\RemoveDeviceCommand::class,
+		'repair_templates'                  => Cacti\Console\Command\RepairTemplatesCommand::class,
 		'show_perms'                        => Cacti\Console\Command\ShowPermsCommand::class,
+		'sqltable_to_php'                   => Cacti\Console\Command\SqlTableToPhpCommand::class,
+		'upgrade_database'                  => Cacti\Console\Command\UpgradeDatabaseCommand::class,
+		'version'                           => Cacti\Console\Command\VersionCommand::class,
 	];
 }
 

@@ -101,21 +101,23 @@ test('table conversion loads schema metadata once instead of once per table', fu
 test('installer command-line adapters propagate failures and release locks', function () {
 	$cli        = file_get_contents(CACTI_PATH_BASE . '/cli/install_cacti.php');
 	$background = file_get_contents(CACTI_PATH_BASE . '/install/background.php');
-	$conversion = file_get_contents(CACTI_PATH_BASE . '/cli/convert_tables.php');
+	$conversion = file_get_contents(CACTI_PATH_LIBRARY . '/Console/Command/ConvertTablesCommand.php');
 	$installer  = file_get_contents(CACTI_PATH_LIBRARY . '/installer.php');
 	$import     = file_get_contents(CACTI_PATH_LIBRARY . '/import.php');
 	$utility    = file_get_contents(CACTI_PATH_LIBRARY . '/utility.php');
 
-	expect($cli)->toContain('exit($exitCode);')
-		->and($cli)->toContain('if (!isset($options[$key])) {')
-		->and($cli)->toContain('$options[$key] = [];')
-		->and($cli)->toContain("set_install_multioption(\$options, 'Tables', 'Table', \$value, 'chk_table_');")
+	$command = file_get_contents(CACTI_PATH_LIBRARY . '/Console/Command/InstallCactiCommand.php');
+
+	expect($cli)->toContain('exit(CommandRunner::launch(new InstallCactiCommand(')
+		->and($command)->toContain('if (!\Installer::beginInstall(')
+		->and($command)->toContain('finally {')
+		->and($command)->toContain("unregister_process('install', 'master', 0)")
 		->and($background)->toContain('$installerProcessTimeout = 86400;')
 		->and($background)->toContain("register_process_start('install', 'master', 0, \$installerProcessTimeout)")
 		->and($background)->not->toContain("register_process_start('install', 'master', 0, 600)")
 		->and($background)->toContain('finally {')
 		->and($background)->toContain('exit($completed ? 0 : 1);')
-		->and($conversion)->toContain('exit($conversion_failed ? 1 : 0);')
+		->and($conversion)->toContain('return $conversionFailed ? 1 : 0;')
 		->and($installer)->toContain('new \\Cacti\\Installer\\CommandRunner()')
 		->and($import)->toContain('if (file_exists($filename) && !unlink($filename)) {')
 		->and($utility)->toContain('is_file($config_file) && is_readable($config_file)')

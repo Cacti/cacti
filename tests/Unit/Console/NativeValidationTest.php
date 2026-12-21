@@ -41,6 +41,15 @@ describe('native command validation', function (): void {
 			->and($run->errors)->toContain($reason)
 			->and($run->output)->toBe('');
 	})->with([
+		'empty host'                       => [['data-query:add'], 'valid host-id'],
+		'missing query'                    => [['data-query:add', '--host-id=7'], 'valid data-query-id'],
+		'missing reindex strategy'         => [['data-query:add', '--host-id=7', '--data-query-id=4'], 'valid reindex method'],
+		'unknown strategy'                 => [['data-query:add', '--host-id=7', '--data-query-id=4', '--reindex-method=invalid'], 'valid reindex method'],
+		'strategy outside range'           => [['data-query:add', '--host-id=7', '--data-query-id=4', '--reindex-method=4'], 'valid reindex method'],
+		'graph template host'              => [['graph-template:add', '--host-id=bad'], 'valid host-id'],
+		'graph template id'                => [['graph-template:add', '--host-id=1'], 'valid graph-template-id'],
+		'negative host'                    => [['data-source:add', '--host-id=-1'], 'valid host-id'],
+		'hostless data source'             => [['data-source:add', '--host-id=0'], 'valid data-template-id'],
 		'group type'                       => [['group:add'], "--type='add_group'"],
 		'group name'                       => [['group:add', '--type=add_group', '--name=  '], 'supply a name'],
 		'group description'                => [['group:add', '--type=add_group', '--name=test'], 'supply a description'],
@@ -59,6 +68,8 @@ describe('native command validation', function (): void {
 		'unknown node type'                => [['tree:add', '--type=node', '--node-type=bad'], 'Invalid node-type'],
 		'node without tree'                => [['tree:add', '--type=node', '--node-type=graph'], 'Invalid tree ID'],
 		'unknown tree action'              => [['tree:add', '--type=invalid'], 'Unknown type'],
+		'no automation target'             => [['automation:apply-rules'], 'specify either ids'],
+		'invalid automation target'        => [['automation:apply-rules', '--ids=1 2 bad'], 'Device id bad'],
 		'tree id'                          => [['tree:add', '--tree-id=-1'], 'non-negative integers'],
 		'list tree nodes'                  => [['tree:add', '--list-nodes'], 'supply a tree_id'],
 		'template user'                    => [['user:copy'], 'provide both'],
@@ -105,4 +116,35 @@ describe('native command validation', function (): void {
 			->and($group->errors)->toContain('Invalid Groupid: (5)');
 	});
 
+	it('checks both ends of a graph template association and detects duplicates', function (): void {
+		$this->db->exec('CREATE TABLE host (id INTEGER, hostname TEXT)');
+		$this->db->exec('CREATE TABLE graph_templates (id INTEGER, name TEXT)');
+		$this->db->exec('CREATE TABLE host_graph (host_id INTEGER, graph_template_id INTEGER)');
+		$args = ['graph-template:add', '--host-id=7', '--graph-template-id=4'];
+		expect($this->tester->run($args)->errors)->toContain('Unknown Host Id (7)');
+		$this->db->exec("INSERT INTO host VALUES (7, 'router')");
+		expect($this->tester->run($args)->errors)->toContain('Unknown Graph Template Id (4)');
+		$this->db->exec("INSERT INTO graph_templates VALUES (4, 'traffic')");
+		$this->db->exec('INSERT INTO host_graph VALUES (7, 4)');
+		$duplicate = $this->tester->run($args);
+		expect($duplicate->status)->toBe(1)
+			->and($duplicate->errors)->toContain('already associated', 'router', 'traffic')
+			->and($this->db->query('SELECT COUNT(*) FROM host_graph')->fetchColumn())->toBe(1);
+	});
+
+	it('recognizes an existing query association by strategy', function (string $strategy, int $id): void {
+		$this->db->exec('CREATE TABLE host (id INTEGER, hostname TEXT)');
+		$this->db->exec('CREATE TABLE snmp_query (id INTEGER, name TEXT)');
+		$this->db->exec('CREATE TABLE host_snmp_query (host_id INTEGER, snmp_query_id INTEGER, reindex_method INTEGER)');
+		$args = ['data-query:add', '--host-id=7', '--data-query-id=4', '--reindex-method=' . $strategy];
+		expect($this->tester->run($args)->errors)->toContain('Unknown Host Id (7)');
+		$this->db->exec("INSERT INTO host VALUES (7, 'router')");
+		expect($this->tester->run($args)->errors)->toContain('Unknown Data Query Id (4)');
+		$this->db->exec("INSERT INTO snmp_query VALUES (4, 'interfaces')");
+		$this->db->prepare('INSERT INTO host_snmp_query VALUES (7, 4, ?)')->execute([$id]);
+		$duplicate = $this->tester->run($args);
+		expect($duplicate->status)->toBe(1)
+			->and($duplicate->errors)->toContain('already associated', 'router', 'interfaces')
+			->and($this->db->query('SELECT reindex_method FROM host_snmp_query')->fetchColumn())->toBe($id);
+	})->with([['NONE', 0], ['uptime', 1], ['index', 2], ['fields', 3], ['0', 0], ['3', 3]]);
 });

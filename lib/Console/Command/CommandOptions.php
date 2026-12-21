@@ -27,6 +27,7 @@ declare(strict_types = 1);
 namespace Cacti\Console\Command;
 
 use Cacti\Console\Spec\Flag;
+use Cacti\Console\Spec\Setting;
 use Cacti\Console\Text;
 
 /** Shared option definitions used by more than one command. */
@@ -40,11 +41,27 @@ final class CommandOptions {
 		return new Flag('debug', Text::__('Display verbose output during execution.'), ['d']);
 	}
 
+	public static function debugOutput(): Flag {
+		return new Flag('debug', Text::__('Enable debug output.'), ['d']);
+	}
+
 	public static function listHosts(): Flag {
 		return new Flag('list-hosts', Text::__('List existing hosts.'));
 	}
 
 	public static function quiet(): Flag {
 		return new Flag('quiet', Text::__('Suppress headers when listing.'), ['q']);
+	}
+
+	public static function listGraphTemplates(): Flag {
+		return new Flag('list-graph-templates', Text::__('List existing graph templates.'));
+	}
+
+	public static function hostId(): Setting {
+		return new Setting('host-id', Text::__('Numerical ID of the host.'), 'ID', '');
+	}
+
+	public static function quietOutput(): Flag {
+		return new Flag('quiet', Text::__('Batch mode output.'), ['q']);
 	}
 }

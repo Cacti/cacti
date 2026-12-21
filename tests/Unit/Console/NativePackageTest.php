@@ -42,4 +42,36 @@ final class NativePackageTest extends TestCase {
 		return $run;
 	}
 
+	public function testRemotePollerCannotImport(): void {
+		define('Cacti\Console\Command\POLLER_ID', 2);
+		self::assertStringContainsString('main Data Collector only', $this->command(1, 'package:import')->errors);
+		self::assertSame([], State::$imports);
+		self::assertSame([], State::$actions);
+	}
+
+	public function testImportOptionsAndFailedPackages(): void {
+		define('Cacti\Console\Command\POLLER_ID', 1);
+		$cmd  = 'package:import';
+		$path = $this->root . '/data.xml.gz';
+		$file = '--filename=' . $path;
+		self::assertStringContainsString('in conjunction', $this->command(1, $cmd, '--with-profile', '--profile-id=3')->errors);
+		self::assertStringContainsString('does not exist', $this->command(1, $cmd, '--info', $file)->errors);
+		self::assertStringContainsString('Profile ID 4', $this->command(1, $cmd, '--profile-id=4')->errors);
+		self::assertStringContainsString('no filename', $this->command(1, $cmd)->errors);
+		self::assertStringContainsString('not readable', $this->command(1, $cmd, $file)->errors);
+		self::assertSame([], State::$imports);
+		file_put_contents($path, gzencode('<package/>'));
+		self::assertSame(['name' => 'Example'], json_decode($this->command(0, $cmd, '--info', $file)->output, true));
+		self::assertSame([], State::$display);
+		$run = $this->command(0, $cmd, $file, '--profile-id=3', '--remove-orphans', '--replace-svalues', '--preview');
+		self::assertStringContainsString('Read ' . filesize($path) . ' bytes', $run->output);
+		self::assertSame([[['result'], ['files'], false, true]], State::$display);
+		self::assertSame([$path, 3, true, true, true, false], State::$imports[1]);
+		State::$importSuccess = false;
+		self::assertStringContainsString('Info not returned', $this->command(1, $cmd, $file, '--info')->errors);
+		self::assertStringContainsString('import process failed', $this->command(1, $cmd, $file)->errors);
+		self::assertSame([$path, 9, false, false, false, false], State::$imports[3]);
+		self::assertCount(1, State::$display);
+	}
+
 }

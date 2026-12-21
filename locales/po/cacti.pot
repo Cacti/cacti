@@ -3206,19 +3206,6 @@ msgstr ""
 msgid "Version %s"
 msgstr ""
 
-#: cli/install_cacti.php cli/upgrade_database.php lib/installer.php
-msgid "Before upgrading, stop polling and other writes, and back up the database, configuration, plugins and RRD files. Verify that the backup can be restored. Schema changes cannot generally be rolled back as one transaction. Restore the matching database and files together if recovery is required. See docs/INSTALLER_RECOVERY.md."
-msgstr ""
-
-#: cli/upgrade_database.php install/functions.php
-#, php-format
-msgid "Columns missing since before this upgrade, which no migration adds: %s"
-msgstr ""
-
-#: cli/upgrade_database.php
-msgid "Unexpected upgrade failure. Preserve the installer report and follow docs/INSTALLER_RECOVERY.md before retrying."
-msgstr ""
-
 #: color.php
 msgid "Named Colors are read only and cannot be changed."
 msgstr ""
@@ -14476,6 +14463,11 @@ msgstr ""
 msgid "Unable to read database column metadata after migration."
 msgstr ""
 
+#: install/functions.php lib/Console/Command/UpgradeDatabaseCommand.php
+#, php-format
+msgid "Columns missing since before this upgrade, which no migration adds: %s"
+msgstr ""
+
 #: install/functions.php
 #, php-format
 msgid "The Cacti database schema is incomplete. Missing required columns: %s"
@@ -14818,6 +14810,42 @@ msgstr ""
 msgid "Invalid RRDtool axis option."
 msgstr ""
 
+#: lib/Console/Command/AddDataQueryCommand.php
+msgid "Associate a Data Query with a Cacti host. If already associated using the same reindex method, the command reports an error and changes nothing. Otherwise the method is updated and the data query is reindexed."
+msgstr ""
+
+#: lib/Console/Command/AddDataQueryCommand.php
+msgid "Numerical ID of the Data Query to add."
+msgstr ""
+
+#: lib/Console/Command/AddDataQueryCommand.php
+msgid "Reindex method: 0|none, 1|uptime, 2|index, or 3|fields."
+msgstr ""
+
+#: lib/Console/Command/AddDataQueryCommand.php
+msgid "List existing Data Queries."
+msgstr ""
+
+#: lib/Console/Command/AddDatasourceCommand.php
+msgid "Add a Cacti data source for a host and data template."
+msgstr ""
+
+#: lib/Console/Command/AddDatasourceCommand.php
+msgid "The numerical ID of the host."
+msgstr ""
+
+#: lib/Console/Command/AddDatasourceCommand.php
+msgid "The numerical ID of the data template."
+msgstr ""
+
+#: lib/Console/Command/AddGraphTemplateCommand.php
+msgid "Associate a Graph Template with a Cacti host."
+msgstr ""
+
+#: lib/Console/Command/AddGraphTemplateCommand.php
+msgid "Numerical ID of the graph template to add."
+msgstr ""
+
 #: lib/Console/Command/AddGroupCommand.php
 msgid "Add a Cacti user group or list existing groups, users, or hosts."
 msgstr ""
@@ -15035,6 +15063,38 @@ msgstr ""
 msgid "List graphs for --host-id."
 msgstr ""
 
+#: lib/Console/Command/AnalyzeDatabaseCommand.php
+msgid "Force an analyze of all Cacti database tables."
+msgstr ""
+
+#: lib/Console/Command/AnalyzeDatabaseCommand.php
+msgid "Perform the action on the local Data Collector only."
+msgstr ""
+
+#: lib/Console/Command/ApplyAutomationRulesCommand.php
+msgid "Execute Cacti automation rules for matching devices."
+msgstr ""
+
+#: lib/Console/Command/ApplyAutomationRulesCommand.php
+msgid "Space-delimited list of device IDs."
+msgstr ""
+
+#: lib/Console/Command/ApplyAutomationRulesCommand.php
+msgid "SQL LIKE or regex pattern of device hostnames."
+msgstr ""
+
+#: lib/Console/Command/ApplyAutomationRulesCommand.php
+msgid "SQL LIKE or regex pattern of device descriptions."
+msgstr ""
+
+#: lib/Console/Command/ApplyAutomationRulesCommand.php
+msgid "Provide verbose output during automation."
+msgstr ""
+
+#: lib/Console/Command/AuditGraphTemplateInputsCommand.php
+msgid "Audit graph template input integrity without changing database state."
+msgstr ""
+
 #: lib/Console/Command/ChangeDeviceCommand.php
 msgid "Modify properties of an existing Cacti device."
 msgstr ""
@@ -15056,12 +15116,21 @@ msgid "Enable debug mode."
 msgstr ""
 
 #: lib/Console/Command/CommandOptions.php
+#: lib/Console/Command/InstallCactiCommand.php
+#: lib/Console/Command/RefreshCsrfCommand.php
 #: lib/Console/Command/ShowPermsCommand.php
+#: lib/Console/Command/UpgradeDatabaseCommand.php
+#: lib/Console/Command/VersionCommand.php
 msgid "Show the command version."
 msgstr ""
 
 #: lib/Console/Command/CommandOptions.php
+#: lib/Console/Command/UpgradeDatabaseCommand.php
 msgid "Display verbose output during execution."
+msgstr ""
+
+#: lib/Console/Command/CommandOptions.php
+msgid "Enable debug output."
 msgstr ""
 
 #: lib/Console/Command/CommandOptions.php
@@ -15072,6 +15141,67 @@ msgstr ""
 #: lib/Console/Command/CommandOptions.php
 #: lib/Console/Command/PermissionsHelper.php
 msgid "Suppress headers when listing."
+msgstr ""
+
+#: lib/Console/Command/CommandOptions.php
+#: lib/Console/Command/PermissionsHelper.php
+msgid "List existing graph templates."
+msgstr ""
+
+#: lib/Console/Command/CommandOptions.php
+msgid "Numerical ID of the host."
+msgstr ""
+
+#: lib/Console/Command/CommandOptions.php
+msgid "Batch mode output."
+msgstr ""
+
+#: lib/Console/Command/ConvertTablesCommand.php
+msgid "Convert Cacti database tables to InnoDB, UTF8, or Dynamic row format."
+msgstr ""
+
+#: lib/Console/Command/ConvertTablesCommand.php
+msgid "The name of a single table to change."
+msgstr ""
+
+#: lib/Console/Command/ConvertTablesCommand.php
+msgid "Space-separated tables to skip converting to InnoDB."
+msgstr ""
+
+#: lib/Console/Command/ConvertTablesCommand.php
+msgid "Maximum table row count to convert."
+msgstr ""
+
+#: lib/Console/Command/ConvertTablesCommand.php
+msgid "Convert MyISAM/Aria tables to InnoDB."
+msgstr ""
+
+#: lib/Console/Command/ConvertTablesCommand.php
+msgid "Convert non-UTF8 tables to utf8mb4_unicode_ci."
+msgstr ""
+
+#: lib/Console/Command/ConvertTablesCommand.php
+msgid "Convert non-latin1 tables to latin1."
+msgstr ""
+
+#: lib/Console/Command/ConvertTablesCommand.php
+msgid "Compress/optimize existing InnoDB tables."
+msgstr ""
+
+#: lib/Console/Command/ConvertTablesCommand.php
+msgid "Convert tables to Dynamic row format."
+msgstr ""
+
+#: lib/Console/Command/ConvertTablesCommand.php
+msgid "Perform action on local remote collector database."
+msgstr ""
+
+#: lib/Console/Command/ConvertTablesCommand.php
+msgid "Proceed regardless of table size."
+msgstr ""
+
+#: lib/Console/Command/ConvertTablesCommand.php
+msgid "Log output via installer logging."
 msgstr ""
 
 #: lib/Console/Command/CopyUserCommand.php
@@ -15234,6 +15364,14 @@ msgstr ""
 msgid "Device threads."
 msgstr ""
 
+#: lib/Console/Command/FixMediumintCommand.php
+msgid "Increase mediumint Cacti ID columns to unsigned int(10)."
+msgstr ""
+
+#: lib/Console/Command/FixMediumintCommand.php
+msgid "Perform the action on the local remote collector database."
+msgstr ""
+
 #: lib/Console/Command/HostUpdateTemplateCommand.php
 msgid "Update Cacti devices with the latest Device Template."
 msgstr ""
@@ -15254,6 +15392,142 @@ msgstr ""
 msgid "List all available Device Templates."
 msgstr ""
 
+#: lib/Console/Command/ImportPackageCommand.php
+msgid "Import a signed Cacti Package (.xml.gz) from the command line."
+msgstr ""
+
+#: lib/Console/Command/ImportPackageCommand.php
+msgid "The name of the gzipped package file to import."
+msgstr ""
+
+#: lib/Console/Command/ImportPackageCommand.php
+#: lib/Console/Command/ImportTemplateCommand.php
+msgid "Use a specific Data Source Profile ID when importing."
+msgstr ""
+
+#: lib/Console/Command/ImportPackageCommand.php
+msgid "Output the info section of the package without importing."
+msgstr ""
+
+#: lib/Console/Command/ImportPackageCommand.php
+msgid "Preview the package import without making changes."
+msgstr ""
+
+#: lib/Console/Command/ImportPackageCommand.php
+#: lib/Console/Command/ImportTemplateCommand.php
+msgid "Use the default system Data Source Profile."
+msgstr ""
+
+#: lib/Console/Command/ImportPackageCommand.php
+msgid "Use the package Data Source Profile."
+msgstr ""
+
+#: lib/Console/Command/ImportPackageCommand.php
+#: lib/Console/Command/ImportTemplateCommand.php
+msgid "Remove orphaned elements not in the new template version."
+msgstr ""
+
+#: lib/Console/Command/ImportPackageCommand.php
+#: lib/Console/Command/ImportTemplateCommand.php
+msgid "Replace Data Query Suggested Value Patterns."
+msgstr ""
+
+#: lib/Console/Command/ImportTemplateCommand.php
+msgid "Import a Cacti XML template from the command line."
+msgstr ""
+
+#: lib/Console/Command/ImportTemplateCommand.php
+msgid "The name of the XML file to import."
+msgstr ""
+
+#: lib/Console/Command/ImportTemplateCommand.php
+msgid "Preview the Template Import without importing."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "Run the Cacti CLI installer or upgrader."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "Load install options from an INI file."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "Load install options from a JSON file."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "Default installer language."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "Install mode."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "Collection profile ID."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "RRDtool version."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "Default UI theme."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "Cron interval."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "Automation enabled setting."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "Automation IP range."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "Notify admin (true/false)."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "Admin email address."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "Path option (key:value)."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "SNMP option (key:value)."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "Table check option."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "Template option."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "Accept the End User License Agreement."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "Execute the installation or upgrade."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "Force installation even if checks warn."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "Enable installer debug logging."
+msgstr ""
+
 #: lib/Console/Command/PermissionsHelper.php
 msgid "Item type: graph, tree, host, or graph_template."
 msgstr ""
@@ -15266,8 +15540,20 @@ msgstr ""
 msgid "Host ID used with --list-graphs."
 msgstr ""
 
-#: lib/Console/Command/PermissionsHelper.php
-msgid "List existing graph templates."
+#: lib/Console/Command/RefreshCsrfCommand.php
+msgid "Display CSRF secret deprecation notice."
+msgstr ""
+
+#: lib/Console/Command/RemoveBrokenGraphsCommand.php
+msgid "Report or remove broken graphs that lack data sources."
+msgstr ""
+
+#: lib/Console/Command/RemoveBrokenGraphsCommand.php
+msgid "Display Graph Templates and counts of broken graphs."
+msgstr ""
+
+#: lib/Console/Command/RemoveBrokenGraphsCommand.php
+msgid "Remove broken graphs reported by --report."
 msgstr ""
 
 #: lib/Console/Command/RemoveDeviceCommand.php
@@ -15298,6 +15584,14 @@ msgstr ""
 msgid "Enable debug logging."
 msgstr ""
 
+#: lib/Console/Command/RepairTemplatesCommand.php
+msgid "Check or repair damaged Data and Graph Templates missing hashes."
+msgstr ""
+
+#: lib/Console/Command/RepairTemplatesCommand.php
+msgid "Perform the repair instead of checking only."
+msgstr ""
+
 #: lib/Console/Command/ShowPermsCommand.php
 msgid "Audit and display Cacti database permissions."
 msgstr ""
@@ -15312,6 +15606,58 @@ msgstr ""
 
 #: lib/Console/Command/ShowPermsCommand.php
 msgid "Alias for --grant."
+msgstr ""
+
+#: lib/Console/Command/SqlTableToPhpCommand.php
+msgid "Generate Cacti PHP table-creation schema arrays from an existing SQL table."
+msgstr ""
+
+#: lib/Console/Command/SqlTableToPhpCommand.php
+msgid "The table to export."
+msgstr ""
+
+#: lib/Console/Command/SqlTableToPhpCommand.php
+msgid "Plugin name if generating plugin_db_changes_execute() code."
+msgstr ""
+
+#: lib/Console/Command/SqlTableToPhpCommand.php
+msgid "Generate db_update_table() format instead of db_table_create()."
+msgstr ""
+
+#: lib/Console/Command/UpgradeDatabaseCommand.php
+msgid "Upgrade the Cacti database schema to the current version."
+msgstr ""
+
+#: lib/Console/Command/UpgradeDatabaseCommand.php
+msgid "Force the starting Cacti version."
+msgstr ""
+
+#: lib/Console/Command/UpgradeDatabaseCommand.php
+msgid "Perform action on the local remote collector database."
+msgstr ""
+
+#: lib/Console/Command/UpgradeDatabaseCommand.php lib/installer.php
+msgid "Before upgrading, stop polling and other writes, and back up the database, configuration, plugins and RRD files. Verify that the backup can be restored. Schema changes cannot generally be rolled back as one transaction. Restore the matching database and files together if recovery is required. See docs/INSTALLER_RECOVERY.md."
+msgstr ""
+
+#: lib/Console/Command/UpgradeDatabaseCommand.php
+msgid "Unexpected upgrade failure. Preserve the installer report and follow docs/INSTALLER_RECOVERY.md before retrying."
+msgstr ""
+
+#: lib/Console/Command/VersionCommand.php
+msgid "Display Cacti version and upgrade diagnostics."
+msgstr ""
+
+#: lib/Console/Command/VersionCommand.php
+msgid "Show development upgrade version (generated)."
+msgstr ""
+
+#: lib/Console/Command/VersionCommand.php
+msgid "No headers."
+msgstr ""
+
+#: lib/Console/Command/VersionCommand.php
+msgid "Show debug testing and matrix."
 msgstr ""
 
 #: lib/Console/CommandRunner.php
