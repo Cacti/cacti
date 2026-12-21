@@ -8,6 +8,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         apache2 \
         cron \
         default-mysql-client \
+        fping \
         libfreetype6-dev \
         libgmp-dev \
         libicu-dev \
@@ -73,9 +74,20 @@ RUN chmod +x /usr/local/bin/entrypoint.sh
 # App code comes from the docker-compose bind mount, not from this image.
 WORKDIR /var/www/html/cacti
 
+# Request a page: Apache and php-fpm can both be running while every page fails.
+# A 401 is a working page behind HTTP basic authentication. cron runs the
+# poller, and nothing else notices when it exits.
 HEALTHCHECK --interval=30s --timeout=10s --start-period=90s --retries=3 \
-    CMD pgrep -x apache2 > /dev/null && pgrep -x php-fpm > /dev/null
+    CMD pgrep -x cron > /dev/null || exit 1; \
+        case "$(curl -s --max-time 8 -o /dev/null -w '%{http_code}' http://127.0.0.1/cacti/index.php)" in \
+            2??|3??|401) exit 0 ;; \
+            *) exit 1 ;; \
+        esac
 
 EXPOSE 80
+
+# The php-fpm base image sets SIGQUIT, which Apache does not handle. SIGWINCH
+# is its graceful stop.
+STOPSIGNAL SIGWINCH
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
