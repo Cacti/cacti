@@ -3,20 +3,16 @@
 
 services:
   openldap:
-    image: osixia/openldap:1.5.0@sha256:18742e9c449c9c1afe129d3f2f3ee15fb34cc43e5f940a20f3399728f41d7c28
+    # Debian slapd; ldap/entrypoint.sh seeds the directory on first start.
+    build:
+      context: ldap
     container_name: cacti-e2e-openldap
-    command: --copy-service
     environment:
       LDAP_ORGANISATION: Cacti E2E
       LDAP_DOMAIN: example.org
       LDAP_ADMIN_PASSWORD: adminpassword
-      # TLS serves ldaps:// on 636 and StartTLS on 389; plain binds on 389
-      # stay allowed. tests/09-ldap-server-forms.sh installs a fresh
-      # certificate for the openldap service name.
-      LDAP_TLS: "true"
-      LDAP_TLS_VERIFY_CLIENT: "never"
     volumes:
-      - ./ldap/50-e2e.ldif:/container/service/slapd/assets/config/bootstrap/ldif/custom/50-e2e.ldif:ro
+      - ./ldap/50-e2e.ldif:/ldap/seed/50-e2e.ldif:ro
     healthcheck:
       test: ["CMD", "ldapsearch", "-x", "-H", "ldap://127.0.0.1:389", "-b", "dc=example,dc=org", "-D", "cn=admin,dc=example,dc=org", "-w", "adminpassword", "-LLL", "cn=ldapuser"]
       interval: 5s
@@ -66,10 +62,8 @@ services:
       openldap:
         condition: service_healthy
     volumes:
-      # The harness directory is .dockerignore'd from the COPY layer to keep
-      # the image small. Bind-mount only the probes/ subtree onto its
-      # canonical absolute path so probe_remote_fetch.php is reachable
-      # without leaking the rest of the harness into the container.
+      # Mount the probes over the copies in the image so edits apply without
+      # a rebuild.
       - ./probes:/var/www/html/tests/e2e/docker/probes:ro
       - cacti-master-state:/var/cacti-state
     ports:
