@@ -83,7 +83,9 @@ final class NativeDeviceTest extends TestCase {
 		$run = $this->command(0, 'device:change', '--id=42', '--template=9', '--ip=sw.example.org', '--description= Switch ',
 			'--disable=on', '--avail=pingorsnmp', '--ping_method=TCP', '--ping_port=443', '--ping_retries=4',
 			'--ping_timeout=350', '--max_oids=12', '--threads=3', '--site=7', '--poller=2', '--bulk_walk=10');
-		self::assertStringContainsString('Changing device-id: 42 to Switch (sw.example.org) as "Switch" using SNMP v2 with community "test"', $run->output);
+		// the community is a credential, so the message only says that one is set
+		self::assertStringContainsString('Changing device-id: 42 to Switch (sw.example.org) as "Switch" using SNMP v2 with a community string set', $run->output);
+		self::assertStringNotContainsString('"test"', $run->output . $run->errors);
 		self::assertStringContainsString('Success', $run->output);
 		self::assertSame([42, 9, 'Switch', 'sw.example.org', 'test', 2, 'monitor', 'sample', 161, 500, 'on',
 			AVAIL_SNMP_OR_PING, PING_TCP, 443, 350, 4, 'original', 'SHA', 'fixture', 'AES', '', '', 12, 3, 2, 7,

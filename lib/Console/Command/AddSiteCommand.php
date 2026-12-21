@@ -316,10 +316,14 @@ final class AddSiteCommand extends VersionedCommand {
 			return null;
 		}
 
-		$url = sprintf('https://maps.googleapis.com/maps/api/geocode/json?address=%s&key=%s', implode(',', array_map('urlencode', $address)), $key);
+		$query = 'https://maps.googleapis.com/maps/api/geocode/json?address=%s&key=%s';
+		$place = implode(',', array_map('urlencode', $address));
+		$url   = sprintf($query, $place, $key);
+		// the key is a credential; messages show the request without it
+		$shown = sprintf($query, $place, 'REDACTED');
 
 		if ($show) {
-			$say("Geocode URL: $url");
+			$say("Geocode URL: $shown");
 		}
 
 		$answer = $this->fetch($url, $proxy, $show, $say);
@@ -337,7 +341,7 @@ final class AddSiteCommand extends VersionedCommand {
 
 		if (!is_array($location) || !is_numeric($location['lat'] ?? null) || !is_numeric($location['lng'] ?? null)) {
 			if (!$quiet) {
-				$say("Error: Query to URL: $url failed.");
+				$say("Error: Query to URL: $shown failed.");
 			}
 
 			return ['', ''];
@@ -368,7 +372,8 @@ final class AddSiteCommand extends VersionedCommand {
 
 		if ($proxy !== '') {
 			if ($show) {
-				$say("Using HTTPS proxy: $proxy");
+				// a proxy URL may carry user:password@; show only where it points
+				$say('Using HTTPS proxy: ' . preg_replace('~^([a-z][a-z0-9+.-]*://)?[^/@]*@~i', '$1', $proxy));
 			}
 
 			curl_setopt($curl, CURLOPT_PROXY, $proxy);

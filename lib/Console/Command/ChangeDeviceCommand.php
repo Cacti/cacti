@@ -261,7 +261,7 @@ final class ChangeDeviceCommand extends VersionedCommand {
 	 */
 	private static function credentials(array $host): string {
 		if ((int) $host['snmp_version'] !== 3) {
-			return "with community \"{$host['snmp_community']}\"";
+			return 'with a community string set';
 		}
 
 		if ($host['snmp_auth_protocol'] === '[None]') {

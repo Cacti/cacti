@@ -61,6 +61,9 @@ final class NativeOperationsTest extends TestCase {
 
 	private const GEOCODE_URL = 'https://maps.googleapis.com/maps/api/geocode/json?address=1+High+St,,Le+Mans,France&key=k3y';
 
+	// what the operator sees: the key is never printed
+	private const SHOWN_URL = 'https://maps.googleapis.com/maps/api/geocode/json?address=1+High+St,,Le+Mans,France&key=REDACTED';
+
 	public function testGeocodingSetsTheCoordinates(): void {
 		DB::$rows = ['FROM sites' => [], 'geocode' => '{"results":[{"geometry":{"location":{"lat":48.5,"lng":-0.25}}}]}'];
 		$run      = $this->command(0, ...[...self::GEOCODE, '--notes=%GOOGLE_MAPS_URL%']);
@@ -78,19 +81,23 @@ final class NativeOperationsTest extends TestCase {
 
 	public function testVerboseAndDebugShowTheGeocodingRequest(): void {
 		DB::$rows = ['FROM sites' => [], 'geocode' => '{"results":[{"geometry":{"location":{"lat":48.5,"lng":-0.25}}}]}'];
-		$verbose  = $this->command(0, ...[...self::GEOCODE, '--verbose', '--proxy=http://192.0.2.8:3128']);
-		self::assertStringContainsString('Geocode URL: ' . self::GEOCODE_URL, $verbose->output);
+		$verbose  = $this->command(0, ...[...self::GEOCODE, '--verbose', '--proxy=http://ops:pr0xy@192.0.2.8:3128']);
+		self::assertStringContainsString('Geocode URL: ' . self::SHOWN_URL, $verbose->output);
 		self::assertStringContainsString('Using HTTPS proxy: http://192.0.2.8:3128', $verbose->output);
 		self::assertStringNotContainsString('Result was:', $verbose->output);
-		self::assertSame('http://192.0.2.8:3128', DB::$requests[0][CURLOPT_PROXY]);
-		$debug = $this->command(0, ...[...self::GEOCODE, '--debug']);
-		self::assertStringContainsString('Geocode URL: ' . self::GEOCODE_URL, $debug->output);
+		self::assertStringNotContainsString('k3y', $verbose->output . $verbose->errors);
+		self::assertStringNotContainsString('pr0xy', $verbose->output . $verbose->errors);
+		self::assertSame('http://ops:pr0xy@192.0.2.8:3128', DB::$requests[0][CURLOPT_PROXY]);
+		$debug = $this->command(0, ...[...self::GEOCODE, '--debug', '--proxy=[bad']);
+		self::assertStringContainsString('Geocode URL: ' . self::SHOWN_URL, $debug->output);
+		self::assertStringContainsString('Using HTTPS proxy: [bad', $debug->output);
 		self::assertStringContainsString('Result was: stdClass Object', $debug->output);
+		self::assertStringNotContainsString('k3y', $debug->output . $debug->errors);
 	}
 
 	public function testGeocodingWithoutAnAnswerStillSavesTheSite(): void {
 		DB::$rows = ['FROM sites' => [], 'geocode' => '{"results":[]}'];
-		self::assertStringContainsString('Error: Query to URL: ' . self::GEOCODE_URL . ' failed.', $this->command(0, ...self::GEOCODE)->output);
+		self::assertStringContainsString('Error: Query to URL: ' . self::SHOWN_URL . ' failed.', $this->command(0, ...self::GEOCODE)->output);
 		DB::$rows['geocode'] = false;
 		self::assertStringContainsString('Error: cURL request failed: no route', $this->command(0, ...self::GEOCODE)->output);
 		self::assertSame([['', ''], ['', '']], array_map(static fn (array $write): array => array_slice($write[1], 8, 2), DB::$writes));

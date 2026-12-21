@@ -87,6 +87,17 @@ final class NativePermissionsTest extends TestCase {
 		self::assertStringContainsString('Operators', $run->output);
 		self::assertStringContainsString('13 - edge', $run->output);
 		self::assertSame(6, DB::$switches);
+		// members of the group get their cached permissions rebuilt
+		self::assertSame([9], DB::$groupsReset);
+	}
+
+	public function testGroupGrantReportsAFailedSave(): void {
+		DB::$saveFails = true;
+		$run           = $this->command(1, 'group:permissions:add', '--group-id=9', '--item-type=host', '--item-id=13');
+		DB::$saveFails = false;
+		self::assertStringContainsString('Failed to save group permissions', $run->errors);
+		self::assertStringNotContainsString('Created', $run->output);
+		self::assertSame([], DB::$groupsReset);
 	}
 
 	public function testGroupCreationRejectsInvalidInputAndHandlesSaveFailure(): void {
@@ -130,18 +141,33 @@ final class NativePermissionsTest extends TestCase {
 
 	public function testCopyDefaultsAndOverrides(): void {
 		$run = $this->command(0, 'user:copy', 'reader', 'new');
-		self::assertStringContainsString('set a password before the user signs in', $run->output);
+		self::assertStringContainsString('Initial password: not set, set a password before the user signs in', $run->output);
 		self::assertSame(['reader', 'new', 0, 0, false, ['tfa_enabled' => '', 'tfa_secret' => '']], DB::$copied[0]);
 		$prefix = bin2hex(random_bytes(6));
 		$token  = bin2hex(random_bytes(8));
 		$run    = $this->command(0, 'user:copy', 'reader', 'analyst', '--full-name=Ops Analyst', '--email=ops@example.org', '--locked=ON', '--require-change=No', "--tfa-secret=$token", "--salt=$prefix");
 		self::assertStringContainsString('4 extra option(s)', $run->output);
 		self::assertStringContainsString('User copied successfully', $run->output);
+		// the prefix makes the initial password, so it is never echoed
+		self::assertStringContainsString('Initial password: set', $run->output);
+		self::assertStringNotContainsString($prefix, $run->output . $run->errors);
 		$data = DB::$copied[1][5];
 		self::assertTrue(password_verify($prefix . '_analyst', $data['password']));
 		unset($data['password']);
-		self::assertSame(['tfa_enabled' => 'on', 'tfa_secret' => $token, 'full_name' => 'Ops Analyst', 'email_address' => 'ops@example.org', 'locked' => 'on', 'must_change_password' => 'no'], $data);
+		self::assertSame(['tfa_enabled' => 'on', 'tfa_secret' => $token, 'full_name' => 'Ops Analyst', 'email_address' => 'ops@example.org', 'locked' => 'on', 'must_change_password' => ''], $data);
 		self::assertSame(2, DB::$switches);
+	}
+
+	/**
+	 * user_auth stores a checkbox as 'on' or ''; yes/no and on/off are both accepted.
+	 */
+	public function testCopyStoresBooleansAsTheyAreKeptInUserAuth(): void {
+		foreach (['yes' => 'on', 'ON' => 'on', 'No' => '', 'off' => ''] as $given => $stored) {
+			DB::$copied = [];
+			$this->command(0, 'user:copy', 'reader', 'new', "--locked=$given", "--require-change=$given");
+			self::assertSame($stored, DB::$copied[0][5]['locked'], $given);
+			self::assertSame($stored, DB::$copied[0][5]['must_change_password'], $given);
+		}
 	}
 
 	public function testPermissionReportsSeparateJsonGrantsAndTabularOutput(): void {

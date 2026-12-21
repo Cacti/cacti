@@ -13,6 +13,7 @@ final class PermissionsFixture {
 	public static PDO $db;
 	public static array $listed      = [];
 	public static array $invalidated = [];
+	public static array $groupsReset = [];
 	public static array $saved       = [];
 	public static array $copied      = [];
 	public static int $switches      = 0;
@@ -68,6 +69,10 @@ function db_execute_prepared(string $sql, array $params): bool {
 
 function reset_user_perms(int $id): void {
 	PermissionsFixture::$invalidated[] = $id;
+}
+
+function reset_group_perms(int $id): void {
+	PermissionsFixture::$groupsReset[] = $id;
 }
 
 function sql_save(array $record, string $table): int|false {

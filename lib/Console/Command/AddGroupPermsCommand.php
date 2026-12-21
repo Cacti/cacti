@@ -85,7 +85,7 @@ final class AddGroupPermsCommand extends VersionedCommand {
 			return 1;
 		}
 
-		sql_save(
+		$saved = sql_save(
 			[
 				'group_id' => $groupId,
 				'item_id'  => $itemId,
@@ -93,6 +93,15 @@ final class AddGroupPermsCommand extends VersionedCommand {
 			],
 			'user_auth_group_perms'
 		);
+
+		if ($saved === false) {
+			$out->fail('ERROR: Failed to save group permissions');
+
+			return 1;
+		}
+
+		// the members' cached permissions are rebuilt on their next request
+		reset_group_perms($groupId);
 
 		$groupName = (string) db_fetch_cell_prepared('SELECT name FROM user_auth_group WHERE id = ?', [$groupId]);
 		$idName    = (string) db_fetch_cell_prepared('SELECT hostname FROM host WHERE id = ?', [$itemId]);

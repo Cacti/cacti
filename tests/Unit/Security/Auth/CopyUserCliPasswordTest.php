@@ -82,7 +82,8 @@ it('sets the initial password from an explicit -p value', function () {
 	[$output, $hash] = copy_with_cli('chosen-prefix', 'explicit-user');
 
 	expect(compat_password_verify('chosen-prefix_explicit-user', $hash))->toBeTrue()
-		->and($output)->toContain('chosen-prefix')
+		->and($output)->not->toContain('chosen-prefix')
+		->and($output)->toContain('Initial password: set')
 		->and($output)->toContain('Copying User...: 0 extra option(s)');
 });
 

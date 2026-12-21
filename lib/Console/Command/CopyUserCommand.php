@@ -153,7 +153,8 @@ final class CopyUserCommand extends VersionedCommand {
 
 		$extraCount = count($data) - (isset($data['password']) ? 3 : 2);
 		$out->line('Copying User...: ' . $extraCount . ' extra option(s)');
-		$out->line('        Salt...: ' . ($salt !== '' ? $salt : 'none, set a password before the user signs in'));
+		// the prefix makes up the initial password, so say only whether one was set
+		$out->line('Initial password: ' . ($salt !== '' ? 'set' : 'not set, set a password before the user signs in'));
 
 		if (user_copy($template_user, $new_user, 0, 0, false, $data) === false) {
 			$out->fail('User not copied!');
@@ -174,9 +175,14 @@ final class CopyUserCommand extends VersionedCommand {
 		return 0;
 	}
 
+	/**
+	 * A user_auth checkbox column holds 'on' or ''.
+	 */
 	private static function parseBoolean(string $value): ?string {
-		$lower = strtolower($value);
-
-		return in_array($lower, ['on', 'yes', 'off', 'no'], true) ? $lower : null;
+		return match (strtolower($value)) {
+			'on', 'yes' => 'on',
+			'off', 'no' => '',
+			default     => null,
+		};
 	}
 }
