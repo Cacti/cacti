@@ -44,6 +44,7 @@ require $root . '/lib/database.php';
 require $root . '/lib/functions.php';
 require $root . '/lib/auth.php';
 require $root . '/lib/html_utility.php';
+require $root . '/tests/Helpers/LifecycleDatabase.php';
 require $root . '/tests/Helpers/SourceSlice.php';
 
 /* host.php runs its page when included, so load only the function */
@@ -72,31 +73,16 @@ function api_device_remove_multi($device_ids, $delete_type = 2) {
 	$GLOBALS['applied'][] = array('delete', $device_ids);
 }
 
-$database_hostname = getenv('FILTER_DB_HOST') ?: '127.0.0.1';
-$database_port     = getenv('FILTER_DB_PORT') ?: '3306';
-$database_default  = 'cacti_bulk_' . bin2hex(random_bytes(8));
-$database_username = getenv('FILTER_DB_USER') ?: 'root';
-$database_password = getenv('FILTER_DB_PASSWORD') ?: '';
-$database_type     = 'mysql';
-$database_ssl      = false;
+$db = lifecycle_db_open($root, array());
+$db->exec(file_get_contents($root . '/cacti.sql'));
 
-$db = new PDO("mysql:host=$database_hostname;port=$database_port;charset=utf8mb4", $database_username, $database_password, array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION));
-$db->exec("CREATE DATABASE `$database_default`");
-
-/* form_actions() ends with exit, so report and clean up on shutdown */
-register_shutdown_function(static function () use ($db, $database_default) {
-	$db->exec("DROP DATABASE `$database_default`");
-
+/* form_actions() ends with exit, so report on shutdown */
+register_shutdown_function(static function () {
 	print json_encode(array('applied' => $GLOBALS['applied']));
 });
 
-$db->exec("USE `$database_default`");
-$db->exec(file_get_contents($root . '/cacti.sql'));
-
-$database_sessions      = array("$database_hostname:$database_port:$database_default" => $db);
-$database_total_queries = 0;
-$config                 = array('is_web' => false, 'poller_id' => 1, 'base_path' => $root, 'url_path' => '/');
-$settings_user          = array();
+$config        = array('is_web' => false, 'poller_id' => 1, 'base_path' => $root, 'url_path' => '/');
+$settings_user = array();
 
 $db->exec("REPLACE INTO settings (name, value) VALUES ('auth_method', '1'), ('graph_auth_method', '1')");
 $db->exec("INSERT INTO host (id, poller_id, site_id, host_template_id, description, hostname, disabled, deleted) VALUES
