@@ -54,8 +54,7 @@ require_once __DIR__ . '/CactiDate.php';
  *                        (array restricting the request to those hostnames only),
  *                        'private_network_origins' (array of cacti_http_origin() values
  *                        whose host may resolve to a private or loopback address; an
- *                        administrator must have opted in for each one), 'max_bytes'
- *                        (int, abandon a response body larger than this).
+ *                        administrator must have opted in for each one).
  *
  * @return array{success: bool, status: int, body: string, error: string}
  */
@@ -128,40 +127,11 @@ function cacti_http(string $method, string $url, array $options = []) : array {
 		curl_setopt($ch, CURLOPT_HTTPHEADER, $options['headers']);
 	}
 
-	// with a cap, the body is collected here and the transfer stops at the first byte over it
-	$capped   = isset($options['max_bytes']);
-	$received = '';
-	$exceeded = false;
-
-	if ($capped) {
-		$maxBytes = (int) $options['max_bytes'];
-
-		curl_setopt($ch, CURLOPT_WRITEFUNCTION, static function ($handle, string $data) use (&$received, &$exceeded, $maxBytes) : int {
-			if (strlen($received) + strlen($data) > $maxBytes) {
-				$exceeded = true;
-
-				return 0;
-			}
-
-			$received .= $data;
-
-			return strlen($data);
-		});
-	}
-
 	$body   = curl_exec($ch);
 	$status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
 	$error  = curl_error($ch);
 
 	curl_close($ch);
-
-	if ($exceeded) {
-		return ['success' => false, 'status' => $status, 'body' => '', 'error' => 'Response exceeds ' . $maxBytes . ' bytes'];
-	}
-
-	if ($capped && $body === true) {
-		$body = $received;
-	}
 
 	if (!is_string($body)) {
 		return ['success' => false, 'status' => $status, 'body' => '', 'error' => $error !== '' ? $error : 'Request failed'];

@@ -257,7 +257,7 @@ function telemetry_scrape_openmetrics(string $url, string $metricName, array $la
 	$body  = (string) ($response['body'] ?? '');
 	$error = (string) ($response['error'] ?? '');
 
-	// the fetcher may not honour max_bytes, so the cap is checked again before parsing
+	// cacti_http() ignores max_bytes until it supports a streaming cap, so the cap is checked on the received body before parsing
 	if (strlen($body) > TELEMETRY_OPENMETRICS_MAX_BYTES) {
 		$error = 'Response exceeds ' . TELEMETRY_OPENMETRICS_MAX_BYTES . ' bytes';
 	} elseif (empty($response['success']) && $error === '') {
