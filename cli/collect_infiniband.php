@@ -25,7 +25,7 @@ $options = array_slice($_SERVER['argv'], 1);
 if (count($options) === 1 && in_array($options[0], ['--version', '-V', '-v'], true)) {
 	// A node that has only this helper has no Cacti version file.
 	$version_file = __DIR__ . '/../include/cacti_version';
-	$version      = is_readable($version_file) ? str_replace('.-1', ' - Dev', trim((string) file_get_contents($version_file))) : 'unknown';
+	$version      = is_readable($version_file) ? preg_replace(['/\.-1$/D', '/^(\d+\.\d+\.\d+)\.(\d+)$/D'], [' - Dev', '$1 - Beta $2'], trim((string) file_get_contents($version_file))) : 'unknown';
 	print "Cacti InfiniBand Collector, Version {$version}\n";
 	exit(0);
 }
