@@ -208,3 +208,57 @@ test('the default VDEF guard logger is silent when cacti_log is not loaded', fun
 	$process->run();
 	expect($process->getExitCode())->toBe(0, $process->getErrorOutput());
 });
+
+test('generated VDEF cycles reject the whole expression and leave the resolver reusable', function () : void {
+	$random = new Random\Randomizer(new Random\Engine\Mt19937(458));
+
+	for ($length = 1; $length <= 64; $length++) {
+		$back = $random->getInt(1, $length);
+		$rows = [65 => [['id' => 65, 'type' => 6, 'value' => '7']]];
+
+		for ($id = 1; $id <= $length; $id++) {
+			$rows[$id] = [
+				['id' => $id, 'type' => 6, 'value' => '1'],
+				['id' => 100 + $id, 'type' => 5, 'value' => $id === $length ? $back : $id + 1],
+			];
+		}
+
+		$errors   = [];
+		$resolver = vdef_guard_resolver($rows, $errors);
+		expect($resolver->resolve(1))->toBe('')
+			->and($resolver->resolve(1, true))->toBe('')
+			->and($resolver->resolve(65))->toBe('item65')
+			->and($errors)->toBe(array_fill(0, 2, "ERROR: VDEF $back contains a recursive cycle."));
+	}
+});
+
+test('shared VDEF paths respect the same depth in either traversal order', function () : void {
+	$rows = [65 => [['id' => 65, 'type' => 6, 'value' => '7']]];
+
+	for ($id = 2; $id < 65; $id++) {
+		$rows[$id] = [['id' => $id, 'type' => 5, 'value' => $id + 1]];
+	}
+
+	foreach ([2, 3] as $chain) {
+		foreach ([[64, $chain], [$chain, 64]] as [$first, $second]) {
+			$rows[1] = [['id' => 66, 'type' => 5, 'value' => $first], ['id' => 67, 'type' => 5, 'value' => $second]];
+			$errors  = [];
+			$resolve = vdef_guard_resolver($rows, $errors);
+			expect($resolve->resolve(1))->toBe($chain === 2 ? '' : 'item65,item65')
+				->and($resolve->resolve(1, true))->toBe($chain === 2 ? '' : 'item65, item65');
+		}
+	}
+});
+
+test('malformed nested VDEF ids reject the entire expression', function () : void {
+	foreach (['2x', '2.5', '0', '-1', ''] as $value) {
+		$errors = [];
+		$rows   = [
+			1 => [['id' => 1, 'type' => 6, 'value' => '7'], ['id' => 2, 'type' => 5, 'value' => $value]],
+			2 => [['id' => 3, 'type' => 6, 'value' => '1']],
+		];
+
+		expect(vdef_guard_resolver($rows, $errors)->resolve(1))->toBe('')
+			->and($errors)->toBe(['ERROR: VDEF 1 contains an invalid reference.']);
+	}
+});
