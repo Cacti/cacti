@@ -44,6 +44,14 @@ test('the allowed private origin is fetched', function () {
 		->and($result['body'])->toBe("line one\nline two\n");
 });
 
+test('a body over max_bytes is abandoned and a body at the cap is returned', function () {
+	$url     = 'http://' . $this->server['address'] . '/plain';
+	$options = ['private_network_origins' => [$this->origin]];
+
+	expect(cacti_http('GET', $url, $options + ['max_bytes' => 17]))->toMatchArray(['success' => false, 'body' => '', 'error' => 'Response exceeds 17 bytes'])
+		->and(cacti_http('GET', $url, $options + ['max_bytes' => 18]))->toMatchArray(['success' => true, 'body' => "line one\nline two\n"]);
+});
+
 test('a redirect from the allowed private origin is not followed', function (string $path) {
 	$result = cacti_http('GET', 'http://' . $this->server['address'] . $path, ['private_network_origins' => [$this->origin]]);
 
