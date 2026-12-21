@@ -84,10 +84,11 @@ final class VersionCommand implements Command {
 			$lines[] = '';
 			$lines[] = sprintf('%35s = %s', 'CACTI_VERSION_TEXT', $info['text_false']);
 			$lines[] = sprintf('%35s = %s', 'CACTI_VERSION_TEXT_FULL', $info['text_full']);
+			$lines[] = sprintf('%35s = %s', 'CACTI_VERSION_TEXT_CLI', defined('CACTI_VERSION_TEXT_CLI') ? CACTI_VERSION_TEXT_CLI : '');
 			$lines[] = sprintf('%35s = %s', 'get_cacti_version_text(false)', $info['text_false']);
 			$lines[] = sprintf('%35s = %s', 'get_cacti_version_text(true)', $info['text_true']);
 
-			$out->result(implode("\n", $lines));
+			$out->result(implode("\n", [...$lines, '', ...$this->upgradeMatrix()]));
 
 			return 0;
 		}
@@ -115,6 +116,45 @@ final class VersionCommand implements Command {
 		]));
 
 		return 0;
+	}
+
+	/**
+	 * Show which of some known versions the comparison code would upgrade.
+	 *
+	 * @return list<string>
+	 */
+	private function upgradeMatrix(): array {
+		$versions = [
+			'Fresh'       => 'new_install',
+			'1.3 Dev 328' => '1.3.0.99.1553092328.12f20874',
+			'0.8.8h'      => '0.8.8h',
+		];
+		$lines  = [];
+		$matrix = ['  ' . implode(' ', range('a', 'c')) . ' '];
+		$letter = 'a';
+
+		foreach ($versions as $from => $version) {
+			$formatted = format_cacti_version($version);
+			$row       = $letter++;
+			$lines[]   = sprintf(
+				'%15s (Rel %1s, Dev %1s) => %s (%s)',
+				$from,
+				(string) is_cacti_release($formatted),
+				(string) is_cacti_develop($formatted),
+				$formatted,
+				(string) version_to_bits($formatted, false)
+			);
+
+			foreach ($versions as $to => $target) {
+				$upgrade = cacti_version_compare($formatted, $target, '<');
+				$row .= $upgrade ? ' +' : ' .';
+				$lines[] = sprintf('  =>  %15s = %-15s (%20s)', $to, $upgrade ? 'Upgrade' : 'Not Required', (string) version_to_bits($target, false));
+			}
+			$lines[]  = '';
+			$matrix[] = $row . ' ' . $from;
+		}
+
+		return [...$lines, ...$matrix];
 	}
 
 	/**

@@ -195,27 +195,30 @@ final class InstallCactiCommand implements Command {
 			$options['Step'] = \Installer::STEP_INSTALL_CONFIRM;
 			$installer       = new \Installer($options);
 
-			$sections = array_filter($installer->getErrors());
-
-			if ($sections) {
-				foreach ($sections as $section => $errors) {
-					foreach ($errors as $key => $message) {
-						$out->fail(sprintf('%s %s: %s', $section, $key, $message));
-					}
-				}
-
+			if ($this->reportErrors($installer->getErrors(), $out)) {
 				return 1;
 			}
+
+			log_install_always('cli', 'Installer prepared for ' . match ($installer->getMode()) {
+				\Installer::MODE_INSTALL   => 'INSTALL CORE',
+				\Installer::MODE_POLLER    => 'INSTALL POLLER',
+				\Installer::MODE_UPGRADE   => 'UPGRADE',
+				\Installer::MODE_DOWNGRADE => 'DOWNGRADE',
+				default                    => 'no',
+			} . ' action');
 
 			if ($installer->getStep() === \Installer::STEP_INSTALL_CONFIRM && $shouldInstall) {
 				$time = $forceInstall ? '-b' : '';
 
 				if ($installer->getMode() === \Installer::MODE_UPGRADE) {
 					$out->line($installer->getUpgradePlan()->encode());
+					log_install_always('cli', __('Before upgrading, stop polling and other writes, and back up the database, configuration, plugins and RRD files. Verify that the backup can be restored. Schema changes cannot generally be rolled back as one transaction. Restore the matching database and files together if recovery is required. See docs/INSTALLER_RECOVERY.md.'));
 				}
+				log_install_always('cli', 'Starting installation...');
 
 				if (!\Installer::beginInstall($time, $installer)) {
 					$out->fail('Installation failed. Check the installer log.');
+					$this->reportErrors($installer->getErrors(), $out);
 
 					return 1;
 				}
@@ -227,20 +230,53 @@ final class InstallCactiCommand implements Command {
 				foreach (\Installer::getCompletionWarnings() as $warning) {
 					$out->warn($warning);
 				}
+				log_install_always('cli', 'Installation has now completed, you may launch the web console');
 
 				return 0;
 			}
 
 			if (!$shouldInstall && $step === \Installer::STEP_INSTALL_CONFIRM) {
+				log_install_always('cli', 'No errors were detected.  Install not performed as --install not specified');
+
 				return 0;
 			}
 
 			$out->fail(sprintf('Installation stopped at step %d.', $step));
+			$this->reportErrors($installer->getErrors(), $out);
 
 			return 1;
 		} finally {
 			unregister_process('install', 'master', 0);
 		}
+	}
+
+	/**
+	 * Print the errors the installer recorded and return whether there were any.
+	 *
+	 * @param array<string, array<int|string, string>> $sections
+	 */
+	private function reportErrors(array $sections, CommandConsole $out): bool {
+		$sections = array_filter($sections);
+		$count    = 0;
+
+		foreach ($sections as $section => $errors) {
+			foreach ($errors as $key => $message) {
+				$out->fail(sprintf('%s %s: %s', $section, $key, $message));
+				$count++;
+			}
+		}
+
+		if ($count > 0) {
+			$out->fail(sprintf(
+				'Unable to continue as %d issue%s in %d section%s were found.',
+				$count,
+				$count === 1 ? '' : 's',
+				count($sections),
+				count($sections) === 1 ? '' : 's'
+			));
+		}
+
+		return $count > 0;
 	}
 
 	/**
@@ -342,8 +378,8 @@ final class InstallCactiCommand implements Command {
 	}
 
 	private function readVersion(string $root): string {
-		if (defined('CACTI_VERSION_FULL')) {
-			return (string) CACTI_VERSION_FULL;
+		if (function_exists('get_cacti_cli_version')) {
+			return (string) get_cacti_cli_version();
 		}
 
 		$versionFile = $root . '/include/cacti_version';

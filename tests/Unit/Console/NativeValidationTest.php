@@ -41,7 +41,7 @@ describe('native command validation', function (): void {
 			->and($run->errors)->toContain($reason)
 			->and($run->output)->toBe('');
 	})->with([
-		'empty host'                       => [['data-query:add'], 'valid host-id'],
+		'empty host'                       => [['data-query:add', '--data-query-id=4'], 'valid host-id'],
 		'missing query'                    => [['data-query:add', '--host-id=7'], 'valid data-query-id'],
 		'missing reindex strategy'         => [['data-query:add', '--host-id=7', '--data-query-id=4'], 'valid reindex method'],
 		'unknown strategy'                 => [['data-query:add', '--host-id=7', '--data-query-id=4', '--reindex-method=invalid'], 'valid reindex method'],
