@@ -2036,6 +2036,7 @@ function create_graph_from_template(int $graph_template_id, int $host_id, array 
 
 	if (!graph_creation_overrides_allowed($graph_template_id, $suggested_vals[$graph_template_id] ?? [])) {
 		raise_message(3);
+		cacti_log('WARNING: Graph not created from Graph Template ' . (int) $graph_template_id . ', a suggested value is not editable in the template or not valid for its field', false, 'TEMPLATE');
 
 		return false;
 	}

@@ -157,6 +157,8 @@ if ($mode == 'binding') {
 	$pdo->exec("INSERT INTO data_template_data (id,data_template_id,data_input_id,name,active,rrd_step) VALUES (2,2,1,'Second','on',60)");
 	$pdo->exec("INSERT INTO data_template_rrd (id,hash,data_template_id,data_source_name,data_source_type_id,rrd_heartbeat) VALUES (2,'second-item',2,'other_counter',2,120)");
 	$pdo->exec("INSERT INTO graph_templates_item (id,hash,graph_template_id,task_item_id,graph_type_id,consolidation_function_id,sequence) VALUES (2,'second-graph-item',1,2,4,1,2)");
+	// Graph creation applies a step only where the data template leaves it editable.
+	$pdo->exec("UPDATE data_template_data SET t_rrd_step='on' WHERE local_data_id=0");
 	$values = [1 => ['data_template' => [1 => ['rrd_step' => 300], 2 => ['rrd_step' => 60]]]];
 	$first  = create_complete_graph_from_template(1, 1, [], $values);
 	check(is_array($first), 'first multi-template graph completes');

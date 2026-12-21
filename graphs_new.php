@@ -319,12 +319,16 @@ function host_new_graphs_save(int $host_id) : bool {
 		$groups[] = $query_templates;
 	}
 
-	foreach ($groups as $templates) {
-		foreach ($templates as $template_id => $overrides) {
-			if (!graph_creation_overrides_allowed((int) $template_id, $overrides)) {
-				http_response_code(400);
+	// A field that failed its own check above already sends the form back.
+	if (!is_error_message()) {
+		foreach ($groups as $templates) {
+			foreach ($templates as $template_id => $overrides) {
+				if (!graph_creation_overrides_allowed((int) $template_id, $overrides)) {
+					raise_message('graph_creation_fields', __('One or more values are not allowed by the Graph Template.  Check the values and try again.'), MESSAGE_LEVEL_ERROR);
+					$_SESSION[SESS_ERROR_FIELDS]['graph_template_id'] = 'graph_template_id';
 
-				return false;
+					break 2;
+				}
 			}
 		}
 	}
@@ -341,6 +345,13 @@ function host_new_graphs_save(int $host_id) : bool {
 			}
 		}
 	} else {
+		// Only the form keeps a copy to send back.
+		if (!isset($_SESSION['sess_graphs_new_form'])) {
+			http_response_code(400);
+
+			return false;
+		}
+
 		$form_data = $_SESSION['sess_graphs_new_form'];
 		kill_session_var('sess_graphs_new_form');
 
