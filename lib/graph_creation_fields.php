@@ -42,7 +42,9 @@ function graph_creation_field_value_allowed($name, $value, $field) : bool {
 	}
 
 	$value = (string) $value;
-	if (strpos($value, chr(0)) !== false || (isset($field['max_length']) && strlen($value) > (int) $field['max_length'])) {
+	// The form and the column limit characters, not bytes.
+	$length = function_exists('mb_strlen') ? mb_strlen($value, 'UTF-8') : strlen($value);
+	if (strpos($value, chr(0)) !== false || (isset($field['max_length']) && $length > (int) $field['max_length'])) {
 		return false;
 	}
 
@@ -76,17 +78,40 @@ function graph_creation_field_value_allowed($name, $value, $field) : bool {
 				return preg_match('/^[A-Za-z0-9_]{1,19}$/D', $value) === 1;
 			}
 			if ($name === 'height' || $name === 'width') {
-				return ctype_digit($value) && (int) $value > 0 && (int) $value < 3000;
+				// The same rule as the graph template editor.
+				return preg_match('/^[1-9][0-9]{0,4}$/D', $value) === 1;
 			}
 			if (in_array($name, array('base_value', 'unit_length', 'tab_width'), true)) {
 				return $value === '' || (ctype_digit($value) && (float) $value <= 2147483647);
 			}
-			if (in_array($name, array('rrd_minimum', 'rrd_maximum', 'upper_limit', 'lower_limit', 'line_width', 'unit_value', 'unit_exponent_value', 'dash_offset'), true)) {
-				return $value === '' || (in_array($name, array('rrd_minimum', 'rrd_maximum'), true) && $value === 'U') || (is_numeric($value) && is_finite((float) $value));
+			if ($name === 'unit_value') {
+				// RRDtool takes 'none' or a grid step and label factor, as in '10:2'.
+				$parts = explode(':', $value);
+				return $value === '' || $value === 'none'
+						|| (preg_match('/^[0-9]*\.?[0-9]+(?:[eE][+-]?[0-9]+)?:[0-9]+$/D', $value) === 1
+						&& is_finite((float) $parts[0]) && (float) $parts[0] > 0 && (int) $parts[1] > 0);
+			}
+			if (in_array($name, array('rrd_minimum', 'rrd_maximum', 'upper_limit', 'lower_limit', 'line_width', 'unit_exponent_value', 'dash_offset'), true)) {
+				return $value === '' || (in_array($name, array('rrd_minimum', 'rrd_maximum', 'upper_limit', 'lower_limit'), true) && $value === 'U') || (is_numeric($value) && is_finite((float) $value));
 			}
 			return true;
 	}
 	return false;
+}
+
+/**
+ * Tells if a submitted value is the template's own default for the field.
+ * The form offers that default, and automation and cli/add_graphs.php pass
+ * it on unchanged, so it is accepted even where it holds replacement
+ * variables or a value the stricter checks would refuse.
+ *
+ * @param mixed $value   The submitted value.
+ * @param mixed $default The value stored in the template.
+ *
+ * @return bool True when the value equals the stored default.
+ */
+function graph_creation_field_default($value, $default) : bool {
+	return is_scalar($value) && is_scalar($default) && (string) $value === (string) $default;
 }
 
 /**
@@ -104,8 +129,11 @@ function graph_creation_fields_allowed($fields, $schema, $template) : bool {
 	}
 
 	foreach ($fields as $name => $value) {
-		if (!isset($schema[$name]) || !isset($template['t_' . $name]) || $template['t_' . $name] !== 'on'
-			|| !graph_creation_field_value_allowed($name, $value, $schema[$name])) {
+		if (!isset($schema[$name]) || !isset($template['t_' . $name]) || $template['t_' . $name] !== 'on') {
+			return false;
+		}
+		if (!graph_creation_field_default($value, $template[$name] ?? null)
+			&& !graph_creation_field_value_allowed($name, $value, $schema[$name])) {
 			return false;
 		}
 	}
@@ -151,9 +179,13 @@ function graph_creation_overrides_allowed($graph_id, $overrides) : bool {
 					INNER JOIN graph_templates_item AS g ON g.id = d.graph_template_item_id
 					WHERE i.graph_template_id = ? AND g.graph_template_id = i.graph_template_id AND g.local_graph_id = 0 AND g.id = ?', array($graph_id, $id));
 				$editable = array_fill_keys(array_column($rows ?: array(), 'column_name'), true);
+				$item     = db_fetch_row_prepared('SELECT * FROM graph_templates_item WHERE id = ? AND local_graph_id = 0', array($id));
 				foreach ($fields as $name => $value) {
-					if (!isset($editable[$name], $struct_graph_item[$name]) || in_array($name, array('task_item_id', 'sequence'), true)
-						|| !graph_creation_field_value_allowed($name, $value, $struct_graph_item[$name])) {
+					if (!isset($editable[$name], $struct_graph_item[$name]) || in_array($name, array('task_item_id', 'sequence'), true)) {
+						return false;
+					}
+					if (!graph_creation_field_default($value, $item[$name] ?? null)
+						&& !graph_creation_field_value_allowed($name, $value, $struct_graph_item[$name])) {
 						return false;
 					}
 				}
@@ -189,6 +221,9 @@ function graph_creation_overrides_allowed($graph_id, $overrides) : bool {
 				}
 			} else {
 				foreach ($fields as $field_id => $value) {
+					if (!is_int($field_id) || $field_id <= 0) {
+						return false;
+					}
 					// Input fields are 'in' or 'inout', as getInputFields() offers them.
 					$field = db_fetch_row_prepared('SELECT f.regexp_match, f.allow_nulls, d.value FROM data_input_fields AS f
 						INNER JOIN data_input_data AS d ON d.data_input_field_id = f.id
@@ -199,7 +234,7 @@ function graph_creation_overrides_allowed($graph_id, $overrides) : bool {
 					}
 					// The template's own default is always acceptable; automation submits
 					// it unchanged, and it may hold replacement variables resolved later.
-					if ((string) $value === (string) $field['value']) {
+					if (graph_creation_field_default($value, $field['value'])) {
 						continue;
 					}
 					if (((string) $value === '' && $field['allow_nulls'] !== 'on')
