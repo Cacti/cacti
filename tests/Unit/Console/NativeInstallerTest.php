@@ -31,6 +31,7 @@ final class NativeInstallerTest extends TestCase {
 		$this->db->exec("INSERT INTO version VALUES ('1.2.31')");
 		$GLOBALS['installerLocked']     = false;
 		$GLOBALS['installerReleased']   = [];
+		$GLOBALS['installerLog']        = [];
 		$GLOBALS['cacti_version_codes'] = ['1.2.31' => true, CACTI_VERSION => true];
 
 		$this->root = sys_get_temp_dir() . '/cacti-console-install-' . bin2hex(random_bytes(8));
@@ -72,7 +73,7 @@ final class NativeInstallerTest extends TestCase {
 	public function testVersionUsesLoadedRuntimeOrFallsBackToTheInstallationFile(): void {
 		$installer = ConsoleTester::of(new InstallCactiCommand($this->root));
 		$upgrade   = ConsoleTester::of(new UpgradeDatabaseCommand($this->root));
-		$this->assertStringContainsString('Version ' . CACTI_VERSION_FULL, $installer->run(['system:install', '-V'])->output);
+		$this->assertStringContainsString('Version ' . get_cacti_cli_version(), $installer->run(['system:install', '-V'])->output);
 		$this->assertStringContainsString('(DB: v1.2.31)', $upgrade->run(['database:upgrade', '--version'])->output);
 
 		$GLOBALS['installerColdStart'] = true;
@@ -115,6 +116,10 @@ final class NativeInstallerTest extends TestCase {
 			$this->db->query('SELECT name, value FROM settings ORDER BY name')->fetchAll(PDO::FETCH_KEY_PAIR));
 		$this->assertStringContainsString('1.2.31', $run->output);
 		$this->assertStringContainsString('Collector synchronization needs attention', $run->errors);
+		$messages = implode("\n", array_column($GLOBALS['installerLog'], 1));
+		$this->assertStringContainsString('prepared for UPGRADE', $messages);
+		$this->assertStringContainsString('back up the database', $messages);
+		$this->assertStringContainsString('Installation has now completed', $messages);
 		$this->assertSame([['install', 'master', 0]], $GLOBALS['installerReleased']);
 	}
 
@@ -141,6 +146,18 @@ final class NativeInstallerTest extends TestCase {
 		$this->assertSame('', InstallerDouble::$options['notify_admin']);
 		$this->assertNull(InstallerDouble::$started);
 		$this->assertSame('', $run->output . $run->errors);
+		$this->assertStringContainsString('Install not performed as --install not specified', implode("\n", array_column($GLOBALS['installerLog'], 1)));
+	}
+
+	public function testPreviewLogsThePreparedAction(): void {
+		$tester = $this->installer();
+
+		foreach ([1 => 'INSTALL CORE', 2 => 'INSTALL POLLER', 4 => 'DOWNGRADE', 0 => 'no'] as $mode => $action) {
+			InstallerDouble::$mode   = $mode;
+			$GLOBALS['installerLog'] = [];
+			$this->assertSame(0, $tester->run(['system:install'])->status);
+			$this->assertContains(['cli', "Installer prepared for $action action"], $GLOBALS['installerLog']);
+		}
 	}
 
 	public function testInvalidOptionsFailBeforeAcquiringTheLock(): void {
@@ -172,6 +189,7 @@ final class NativeInstallerTest extends TestCase {
 		$run                     = $tester->run($args);
 		$this->assertSame(1, $run->status);
 		$this->assertStringContainsString('Database connection: unavailable', $run->errors);
+		$this->assertStringContainsString('Unable to continue as 1 issue in 1 section', $run->errors);
 		$this->assertNull(InstallerDouble::$started);
 
 		InstallerDouble::$errors  = ['Paths' => []];
@@ -181,12 +199,20 @@ final class NativeInstallerTest extends TestCase {
 		$this->assertSame('', InstallerDouble::$started);
 		$this->assertStringContainsString('Installation failed', $run->errors);
 
+		// errors the installer records while it runs are shown, not only logged
+		InstallerDouble::$found = ['Install' => ['Exception' => 'disk full']];
+		$run                    = $tester->run($args);
+		$this->assertSame(1, $run->status);
+		$this->assertStringContainsString('Install Exception: disk full', $run->errors);
+		InstallerDouble::$found  = [];
+		InstallerDouble::$errors = [];
+
 		InstallerDouble::$success = true;
 		InstallerDouble::$end     = 97;
 		$run                      = $tester->run($args);
 		$this->assertSame(1, $run->status);
 		$this->assertStringContainsString('Installation stopped at step 97', $run->errors);
-		$this->assertSame(array_fill(0, 3, ['install', 'master', 0]), $GLOBALS['installerReleased']);
+		$this->assertSame(array_fill(0, 4, ['install', 'master', 0]), $GLOBALS['installerReleased']);
 	}
 
 	public function testNeitherCommandDisturbsAnActiveInstaller(): void {

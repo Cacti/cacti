@@ -175,7 +175,7 @@ test('add_data_query binds the host, data query and reindex method', function ()
 
 	$link = ['hostId' => 7, 'dataQueryId' => 4, 'reindexMethod' => 1];
 
-	foreach (['$existsAlready = db_fetch_cell_prepared', 'db_execute_prepared('] as $start) {
+	foreach (['$existsAlready = db_fetch_cell_prepared', '$saved = db_execute_prepared('] as $start) {
 		$GLOBALS['bind_sql_unit']['queries'] = [];
 		run_statement('lib/Console/Command/AddDataQueryCommand.php', $start, $link);
 		expect(only_query()[1])->toBe([7, 4, 1]);
@@ -195,7 +195,7 @@ test('add_graph_template binds the host and graph template', function () : void 
 	expect(only_query()[1])->toBe([2, 8]);
 
 	$GLOBALS['bind_sql_unit']['queries'] = [];
-	run_statement('lib/Console/Command/AddGraphTemplateCommand.php', 'db_execute_prepared(', ['hostId' => 8, 'graphTemplateId' => 2]);
+	run_statement('lib/Console/Command/AddGraphTemplateCommand.php', '$saved = db_execute_prepared(', ['hostId' => 8, 'graphTemplateId' => 2]);
 	expect(only_query()[1])->toBe([8, 2]);
 });
 

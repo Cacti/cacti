@@ -146,7 +146,7 @@ check(statement($command, '$hostName = db_fetch_cell_prepared', ['hostId' => 7])
 check(statement($command, '$dataQueryName = db_fetch_cell_prepared', ['dataQueryId' => 4])['dataQueryName'] === 'Interfaces', 'add_data_query query lookup');
 $link = ['hostId' => 7, 'dataQueryId' => 4, 'reindexMethod' => 1];
 check(empty(statement($command, '$existsAlready = db_fetch_cell_prepared', $link)['existsAlready']), 'add_data_query found a missing association');
-statement($command, 'db_execute_prepared(', $link);
+statement($command, '$saved = db_execute_prepared(', $link);
 check(statement($command, '$existsAlready = db_fetch_cell_prepared', $link)['existsAlready'] == 7, 'add_data_query association was not stored');
 
 // graph-template:add (cli/add_graph_template.php): lookups and the association insert.
@@ -155,7 +155,7 @@ check(statement($command, '$hostName = db_fetch_cell_prepared', ['hostId' => 8])
 check(statement($command, '$graphTemplateName = db_fetch_cell_prepared', ['graphTemplateId' => 2])['graphTemplateName'] === 'gt2', 'add_graph_template template lookup');
 $link = ['hostId' => 8, 'graphTemplateId' => 2];
 check(empty(statement($command, '$existsAlready = db_fetch_cell_prepared', $link)['existsAlready']), 'add_graph_template found a missing association');
-statement($command, 'db_execute_prepared(', $link);
+statement($command, '$saved = db_execute_prepared(', $link);
 check(statement($command, '$existsAlready = db_fetch_cell_prepared', $link)['existsAlready'] == 8, 'add_graph_template association was not stored');
 
 // tree:add (cli/add_tree.php): a tree name carrying a quote is matched as a value.

@@ -1,0 +1,1 @@
+Run the graph, template, import, database and installer scripts in cli/ on Cacti's console component, make add_graph_template.php finish instead of stopping after it saves, and make sqltable_to_php.php fail for an unknown table

@@ -134,7 +134,11 @@ describe('native VersionCommand', function (): void {
 			->and($ver->status)->toBe(0)
 			->and(trim($ver->output))->toBe('Cacti Version Utility, Version 1.3.0, Copyright (C) 2004-2026 The Cacti Group')
 			->and($debug->status)->toBe(0)
-			->and($debug->output)->toContain('CACTI_VERSION_TEXT_FULL');
+			->and($debug->output)->toContain('CACTI_VERSION_TEXT_FULL', 'CACTI_VERSION_TEXT_CLI')
+			->and($debug->output)->toMatch('/=>\s+Fresh = Not Required/')
+			->and($debug->output)->toMatch('/0\.8\.8h \(Rel 1, Dev  ?\) => .*\n(?:.*\n)*?\s+=>\s+1\.3 Dev 328 = Upgrade/')
+			->and($debug->output)->toMatch('/^  a b c $/m')
+			->and($debug->output)->toMatch('/^c \S \+ \. 0\.8\.8h$/m');
 	});
 });
 
@@ -535,7 +539,9 @@ it('shows the help when given no options, as the old scripts did', function (str
 		->and($run->output)->toStartWith("usage: cacti $name ")
 		->and($run->errors)->toBe('');
 })->with([
-	'add_tree.php'      => [AddTreeCommand::class, 'tree:add'],
-	'change_device.php' => [ChangeDeviceCommand::class, 'device:change'],
-	'remove_device.php' => [RemoveDeviceCommand::class, 'device:remove'],
+	'add_tree.php'           => [AddTreeCommand::class, 'tree:add'],
+	'change_device.php'      => [ChangeDeviceCommand::class, 'device:change'],
+	'remove_device.php'      => [RemoveDeviceCommand::class, 'device:remove'],
+	'add_graph_template.php' => [AddGraphTemplateCommand::class, 'graph-template:add'],
+	'add_data_query.php'     => [AddDataQueryCommand::class, 'data-query:add'],
 ]);

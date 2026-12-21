@@ -485,7 +485,9 @@ final class NativeOperationsTest extends TestCase {
 		DB::$rows = ['SHOW tables' => []];
 		self::assertStringContainsString('Obtaining list of tables', $this->command(1, ...$args)->errors);
 		DB::$rows = ['SHOW tables' => [['table' => 'host']], 'SHOW FULL' => []];
-		self::assertStringContainsString('was not found', $this->command(0, $cmd, '--table=absent')->output);
+		$absent = $this->command(1, $cmd, '--table=absent');
+		self::assertStringContainsString('was not found', $absent->errors);
+		self::assertSame('', $absent->output);
 		self::assertStringContainsString('Obtaining list of columns', $this->command(1, ...$args)->errors);
 		$column                = ['Type' => 'varchar(50)', 'Null' => 'NO', 'Default' => '', 'Extra' => '', 'Comment' => ''];
 		DB::$rows['SHOW FULL'] = [
@@ -587,10 +589,22 @@ final class NativeOperationsTest extends TestCase {
 		self::assertStringContainsString('DS[12]', $this->command(0, ...$data)->output);
 		self::assertSame(['push', 7, 12], end(DB::$actions));
 		DB::$success = false;
+		DB::$actions = [];
 
 		foreach ([$graph, $query, $data] as $words) {
 			self::assertStringContainsString('Failed', $this->command(1, ...$words)->errors);
 		}
+		// nothing follows an association that was not written
+		self::assertNotContains(['template', 7, 4], DB::$actions);
+
+		// saved, but a hook reported a problem
+		DB::$success = true;
+		DB::$flagged = true;
+
+		foreach ([$graph, $query] as $words) {
+			self::assertStringContainsString('Failed', $this->command(1, ...$words)->errors);
+		}
+		DB::$flagged = false;
 	}
 
 	public function testAutomationTargets(): void {

@@ -27,6 +27,7 @@ declare(strict_types = 1);
 namespace Cacti\Console\Command;
 
 use Cacti\Console\CactiBootstrap;
+use Cacti\Console\Help;
 use Cacti\Console\Input\Invocation;
 use Cacti\Console\Output\CommandConsole;
 use Cacti\Console\Spec\CommandSpec;
@@ -58,8 +59,25 @@ final class AddGraphTemplateCommand extends VersionedCommand {
 
 	#[\Override]
 	protected function execute(Invocation $in, CommandConsole $out, string $root): int {
+		// add_graph_template.php printed its help when it was given nothing
+		if (InvocationArgv::toArgv($in) === []) {
+			$out->result(implode("\n", Help::command('cacti', $this->spec())));
+
+			return 0;
+		}
+
 		CactiBootstrap::bootCli($root);
 		require_once CACTI_PATH_LIBRARY . '/api_automation_tools.php';
+		require_once CACTI_PATH_LIBRARY . '/api_automation.php';
+		require_once CACTI_PATH_LIBRARY . '/api_data_source.php';
+		require_once CACTI_PATH_LIBRARY . '/api_graph.php';
+		require_once CACTI_PATH_LIBRARY . '/api_device.php';
+		require_once CACTI_PATH_LIBRARY . '/data_query.php';
+		require_once CACTI_PATH_LIBRARY . '/poller.php';
+		require_once CACTI_PATH_LIBRARY . '/snmp.php';
+		require_once CACTI_PATH_LIBRARY . '/sort.php';
+		require_once CACTI_PATH_LIBRARY . '/template.php';
+		require_once CACTI_PATH_LIBRARY . '/utility.php';
 
 		if (POLLER_ID > 1) {
 			db_switch_remote_to_main();
@@ -124,10 +142,18 @@ final class AddGraphTemplateCommand extends VersionedCommand {
 			return 1;
 		}
 
-		db_execute_prepared(
+		$failure = "ERROR: Failed to add this graph template for host: ($hostId: $hostName) - graph-template: ($graphTemplateId: $graphTemplateName)";
+
+		$saved = db_execute_prepared(
 			'REPLACE INTO host_graph (host_id, graph_template_id) VALUES (?, ?)',
 			[$hostId, $graphTemplateId]
 		);
+
+		if ($saved === false) {
+			$out->fail($failure);
+
+			return 1;
+		}
 
 		if ($hostId > 0) {
 			object_cache_get_totals('device_state', $hostId);
@@ -149,7 +175,7 @@ final class AddGraphTemplateCommand extends VersionedCommand {
 		);
 
 		if (is_error_message()) {
-			$out->fail("ERROR: Failed to add this graph template for host: ($hostId: $hostName) - graph-template: ($graphTemplateId: $graphTemplateName)");
+			$out->fail($failure);
 
 			return 1;
 		}

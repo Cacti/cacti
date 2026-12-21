@@ -37,6 +37,10 @@ function log_install_high(string $section, string $text, bool $background = fals
 	$GLOBALS['installerLog'][] = [$section, $text];
 }
 
+function log_install_always(string $section, string $text, bool $background = false): void {
+	$GLOBALS['installerLog'][] = [$section, $text];
+}
+
 function log_install_debug(string $section, string $text, bool $background = false): void {
 	$GLOBALS['installerLog'][] = [$section, $text];
 }
@@ -44,11 +48,16 @@ function log_install_debug(string $section, string $text, bool $background = fal
 final class InstallerDouble {
 	public const STEP_INSTALL_CONFIRM = 10;
 	public const STEP_COMPLETE        = 98;
+	public const MODE_INSTALL         = 1;
+	public const MODE_POLLER          = 2;
 	public const MODE_UPGRADE         = 3;
+	public const MODE_DOWNGRADE       = 4;
 	public static array $options      = [];
 	public static array $errors       = [];
+	public static array $found        = [];
 	public static ?string $started    = null;
 	public static bool $success       = true;
+	public static int $mode           = self::MODE_UPGRADE;
 	public static int $end            = self::STEP_COMPLETE;
 	private int $step;
 
@@ -62,7 +71,7 @@ final class InstallerDouble {
 	}
 
 	public function getMode(): int {
-		return self::MODE_UPGRADE;
+		return self::$mode;
 	}
 
 	public function getStep(): int {
@@ -75,6 +84,7 @@ final class InstallerDouble {
 
 	public static function beginInstall(string $time, self $installer): bool {
 		self::$started   = $time;
+		self::$errors    = [...self::$errors, ...self::$found];
 		$installer->step = self::$end;
 
 		return self::$success;

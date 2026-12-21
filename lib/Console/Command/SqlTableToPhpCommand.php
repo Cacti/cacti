@@ -89,7 +89,7 @@ final class SqlTableToPhpCommand extends VersionedCommand {
 		}
 
 		if (!in_array($table, $tables, true)) {
-			return "ERROR: Table '$table' was not found in database $database_default" . PHP_EOL;
+			throw new \RuntimeException("Table '$table' was not found in database $database_default");
 		}
 
 		$result = db_fetch_assoc("SHOW FULL columns FROM $table");

@@ -36,6 +36,13 @@ $args = array_values(array_map(
 			return '--debug-level=' . explode('=', $arg, 2)[1];
 		}
 
+		// These two short options are longer than one letter.
+		foreach (['-am' => '--automationmode', '-ar' => '--automationrange'] as $short => $long) {
+			if ($arg === $short || str_starts_with($arg, $short . '=')) {
+				return $long . substr($arg, 3);
+			}
+		}
+
 		return $arg === '-H' ? '-h' : $arg;
 	},
 	array_slice($_SERVER['argv'], 1)

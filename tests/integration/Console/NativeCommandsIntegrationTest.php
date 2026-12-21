@@ -337,6 +337,32 @@ describe('migrated native DB commands via bin/cacti and cli/', function (): void
 			->and($res['stdout'])->toContain("\$data['charset'] = 'utf8mb4';", "\$data['row_format'] = 'Dynamic';", "db_table_create ('host', \$data);");
 	});
 
+	it('associates a graph template with a device against MariaDB', function (): void {
+		$pdo = ConsoleCliFixture::pdo();
+		$pdo->exec("INSERT INTO host (description, hostname) VALUES ('template target', '192.0.2.44')");
+		$hostId     = (int) $pdo->lastInsertId();
+		$templateId = (int) $pdo->query('SELECT id FROM graph_templates ORDER BY id LIMIT 1')->fetchColumn();
+
+		if ($templateId === 0) {
+			$pdo->exec("INSERT INTO graph_templates (hash, name) VALUES (MD5('native'), 'Native template')");
+			$templateId = (int) $pdo->lastInsertId();
+		}
+		$run = ConsoleCliFixture::run('cli/add_graph_template.php', ["--host-id=$hostId", "--graph-template-id=$templateId"]);
+
+		expect($run['status'])->toBe(0, $run['stderr'])
+			->and($run['stdout'])->toContain('Success')
+			->and((int) $pdo->query("SELECT COUNT(*) FROM host_graph WHERE host_id = $hostId AND graph_template_id = $templateId")->fetchColumn())->toBe(1);
+	});
+
+	it('still accepts the two-letter short options of install_cacti.php', function (): void {
+		foreach (['-am=1', '-ar=192.0.2.0/24'] as $option) {
+			$run = ConsoleCliFixture::run('cli/install_cacti.php', [$option, '--version']);
+
+			expect($run['status'])->toBe(0, $run['stderr'])
+				->and($run['stdout'])->toContain('Cacti Install Utility');
+		}
+	});
+
 	it('grants a group a tree and refreshes its members against MariaDB', function (): void {
 		$pdo = ConsoleCliFixture::pdo();
 		$pdo->exec("INSERT INTO user_auth_group (name, description) VALUES ('native_perm_group', 'Native perms')");
