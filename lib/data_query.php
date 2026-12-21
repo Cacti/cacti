@@ -1483,6 +1483,7 @@ function query_snmp_host(int $host_id, int $snmp_query_id) : ?bool {
 			if ($field_array['source'] == 'value' && !isset($field_array['rewrite_index'])) {
 				$oid_rewrite_pattern     = null;
 				$oid_rewrite_replacement = null;
+				$rewrite_failed          = null;
 
 				if (isset($field_array['oid_rewrite_pattern']) && isset($field_array['oid_rewrite_replacement'])) {
 					$oid_rewrite_pattern     = '/' . str_replace('OID/REGEXP:', '', $field_array['oid_rewrite_pattern']) . '/';
@@ -1499,10 +1500,14 @@ function query_snmp_host(int $host_id, int $snmp_query_id) : ?bool {
 						$orig_oid = $oid;
 						$oid      = @preg_replace($oid_rewrite_pattern, $oid_rewrite_replacement, $oid);
 
-						// A pattern that does not compile fails the read instead of requesting an empty OID.
+						// A pattern that does not compile fails the read instead of requesting an empty OID; log it once per field.
 						if ($oid === null) {
-							cacti_log(sprintf('WARNING: Device[%d] DQ[%d] field [%s] OID rewrite pattern \'%s\' failed for OID %s: %s',
-								$host_id, $snmp_query_id, $field_name, $oid_rewrite_pattern, $orig_oid, preg_last_error_msg()), false, 'REINDEX');
+							if (!isset($rewrite_failed)) {
+								$rewrite_failed = preg_last_error_msg();
+
+								cacti_log(sprintf('WARNING: Device[%d] DQ[%d] field [%s] OID rewrite pattern \'%s\' failed for OID %s: %s',
+									$host_id, $snmp_query_id, $field_name, $oid_rewrite_pattern, $orig_oid, $rewrite_failed), false, 'REINDEX');
+							}
 
 							$output_array[] = data_query_format_record($host_id, $snmp_query_id, $field_name, $rewrite_value, 'U', $index, $orig_oid, true);
 
