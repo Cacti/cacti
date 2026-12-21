@@ -71,7 +71,7 @@ test('boost uses the shared update command with a quoted RRDfile path', function
 });
 
 test('boost uses the shared create command with quoted file and directory paths', function () use ($boostSource, $rrdSource) {
-	expect($boostSource)->toContain('rrdtool_create_file($local_data_id, $show_source, $rrdtool_pipe, true)');
+	expect($boostSource)->toContain('return rrdtool_create_file($local_data_id, $show_source, $rrdtool_pipe, [');
 	expect($rrdSource)->toContain("rrdtool_execute('create ' . cacti_escapeshellarg(\$data_source_path)");
 	expect($rrdSource)->toContain("'is_dir ' . cacti_escapeshellarg(dirname(\$data_source_path))");
 	expect($rrdSource)->toContain("'mkdir ' . cacti_escapeshellarg(dirname(\$data_source_path))");
