@@ -51,11 +51,14 @@ export const assetMap = Object.freeze({
 // $.parseJSON); rewrite them natively at sync time for both the core and widgets
 // files. No-ops once the upstream fixes are released and the pin is bumped.
 const tablesorterJquery4 = content => content
-	.replace(/\$\.isFunction\(\s*([^()]+?)\s*\)/g, "typeof $1 === 'function'")
+	.replace(/\$\.isFunction\(([^()]+)\)/g, (_, arg) => `typeof ${arg.trim()} === 'function'`)
 	.replace(/\$\.trim\(((?:[^()]|\([^()]*\))*)\)/g, "String(($1) ?? '').trim()")
-	.replace(/\$\.type\(\s*([^()]+?)\s*\)\s*===\s*'string'/g, "typeof $1 === 'string'")
-	.replace(/\$\.type\(\s*([^()]+?)\s*\)\s*===\s*'object'/g, '$$.isPlainObject($1)')
-	.replace(/\$\.isWindow\(\s*([^()]+?)\s*\)/g, '($1 != null && $1 === $1.window)')
+	.replace(/\$\.type\(([^()]+)\)\s*===\s*'string'/g, (_, arg) => `typeof ${arg.trim()} === 'string'`)
+	.replace(/\$\.type\(([^()]+)\)\s*===\s*'object'/g, (_, arg) => `$.isPlainObject(${arg.trim()})`)
+	.replace(/\$\.isWindow\(([^()]+)\)/g, (_, arg) => {
+		const expr = arg.trim();
+		return `(${expr} != null && ${expr} === ${expr}.window)`;
+	})
 	.replace(/\$\.isArray\(/g, 'Array.isArray(')
 	.replace(/\$\.parseJSON\(/g, 'JSON.parse(')
 	// jQuery 4 no longer exposes Array.prototype.sort on collections.
