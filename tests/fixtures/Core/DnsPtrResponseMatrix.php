@@ -23,7 +23,8 @@ $cases = [
 	'refused'      => ["12\x81\x05\0\0\0\0\0\0\0\0", ''],
 	'not-ptr'      => [$reply("\4host\0", null, "\0\1"), ''],
 	'truncated'    => [substr($reply("\4host\7example\3com\0"), 0, -6), ''],
-	'pointer'      => [$reply("\4host\xC0\x0C"), ''],
+	'pointer'      => [$reply("\4host\xC0\x0C"), 'HOST.10.1.168.192.IN-ADDR.ARPA'],
+	'pointer-loop' => [$reply("\4host\xC0" . chr(strlen($query) + 12)), ''],
 	'rdlength'     => [$reply("\4host\0", 5), ''],
 	'rdlength-big' => [$reply("\4host\0", 40), ''],
 ];
