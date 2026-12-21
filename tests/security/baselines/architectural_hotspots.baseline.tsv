@@ -19,6 +19,7 @@ cmd_exec	./host.php		shell_exec(cacti_escapeshellcmd((string) read_config_option
 cmd_exec	./install/functions.php				$shell_output       = shell_exec(cacti_escapeshellcmd((string) read_config_option('path_php_binary')) . ' -q ' . cacti_escapeshellarg(CACTI_PATH_CLI . '/import_package.php') . ' --filename=' . cacti_escapeshellarg("/$path/$xmlfile") . ' --info');
 cmd_exec	./install/install.php			print '<li>' . __('The shell_exec() and/or exec() functions are currently blocked.') . '<br>' . __('See the PHP Manual: <a href="http://php.net/manual/en/ini.core.php#ini.disable-functions">Disable Functions</a>.') . '</li>';
 cmd_exec	./lib/CactiProcess.php				$child = @proc_open($command, $streams, $pipes, $cwd, $environment, ['bypass_shell' => true]);
+cmd_exec	./lib/amd_smi.php		$process = @proc_open(array_merge([$config['binary']],$arguments),[0=>['file', '/dev/null', 'r'], 1=>['pipe', 'w'], 2=>['pipe', 'w']],$pipes,null,null,['bypass_shell'=>true]);
 cmd_exec	./lib/database.php			exec("$dump_esc $options $credentials_string " . cacti_escapeshellarg($database) . ($tables_esc !== '' ? ' ' . $tables_esc : '') . " > $output_esc", $output, $retval);
 cmd_exec	./lib/dsstats.php		$process = proc_open($command, $fds, $pipes);
 cmd_exec	./lib/functions.php							$output = shell_exec($script_path);
