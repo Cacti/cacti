@@ -211,3 +211,23 @@ test('the InfiniBand collector answers every spelling of version and help withou
 	['--version', 'Cacti InfiniBand Collector, Version '], ['-v', 'Cacti InfiniBand Collector, Version '], ['-V', 'Cacti InfiniBand Collector, Version '],
 	['--help', 'Read the InfiniBand counters'], ['-h', 'Read the InfiniBand counters'], ['-H', 'Read the InfiniBand counters'],
 ]);
+
+test('cli/collect_infiniband.php names development, beta and release versions as Cacti does', function (string $stored, string $shown) {
+	$root = sys_get_temp_dir() . '/cacti-version-' . bin2hex(random_bytes(6));
+	mkdir($root . '/cli', 0700, true);
+	mkdir($root . '/include');
+
+	try {
+		copy(dirname(__DIR__, 4) . '/cli/collect_infiniband.php', $root . '/cli/collect_infiniband.php');
+		file_put_contents($root . '/include/cacti_version', $stored . "\n");
+		exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($root . '/cli/collect_infiniband.php') . ' --version', $output, $status);
+	} finally {
+		array_map(unlink(...), glob($root . '/*/*') ?: []);
+		rmdir($root . '/cli');
+		rmdir($root . '/include');
+		rmdir($root);
+	}
+
+	expect($status)->toBe(0)
+		->and($output)->toBe(['Cacti InfiniBand Collector, Version ' . $shown]);
+})->with([['1.3.0.-1', '1.3.0 - Dev'], ['1.3.0.2', '1.3.0 - Beta 2'], ['1.3.0', '1.3.0']]);
