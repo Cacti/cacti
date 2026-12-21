@@ -197,6 +197,18 @@ switch ($scenario) {
 			return true;
 		}
 
+		function db_begin_transaction(mixed $db_conn = false) : bool {
+			return $GLOBALS['pdo']->beginTransaction();
+		}
+
+		function db_commit_transaction(mixed $db_conn = false) : bool {
+			return $GLOBALS['pdo']->commit();
+		}
+
+		function db_rollback_transaction(mixed $db_conn = false) : bool {
+			return $GLOBALS['pdo']->rollBack();
+		}
+
 		require_once $repo . '/lib/api_tree.php';
 
 		api_tree_move_node(1, 'tbranch:32', 'tbranch:30', 0);

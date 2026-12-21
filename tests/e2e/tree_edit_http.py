@@ -31,6 +31,13 @@ with installation() as (sql, origin, password, cli):
     east = json.loads(post('create_node', id='#', position=1, text='East'))['id']
     assert roots() == 'West,East'
     assert json.loads(post('rename_node', id=east, text='West'))['text'] == 'East'
+    first = json.loads(post('create_node', id='#', position=0, text='First'))['id']
+    post('delete_node', id=first)
+    copied = json.loads(post('copy_node', id='thost:' + device, parent='#', position=1))['id']
+    assert roots() == 'West,,East'
+    post('delete_node', id=copied + '_thost:' + device)
+    assert sql(f"SELECT GROUP_CONCAT(position ORDER BY position) FROM graph_tree_items "
+               f"WHERE graph_tree_id={tree} AND parent=0") == '1,2'
     leaf = json.loads(post('copy_node', id='thost:' + device, parent=west, position=0))['id']
     try:
         cli('cli/add_tree.php', '--type=node', '--node-type=header', '--name=Rejected',

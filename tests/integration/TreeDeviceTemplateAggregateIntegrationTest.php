@@ -259,6 +259,19 @@ test('a failed deletion rolls back both the subtree and its report items', funct
 		->and((int) $this->db->query('SELECT COUNT(*) FROM reports_items')->fetchColumn())->toBe(2);
 });
 
+test('a failed position update rolls back the deletion and its report reference', function () use ($seedTree, $treeRows) : void {
+	$seedTree($this->db, TREE_ORDERING_NONE, [[1, 0, 1, 'First'], [2, 0, 2, 'Second']]);
+	$this->db->exec("CREATE TABLE reports_items (item_type INTEGER, tree_id INTEGER, branch_id INTEGER);
+		INSERT INTO reports_items VALUES (3, 1, 1);
+		CREATE TRIGGER keep_position BEFORE UPDATE OF position ON graph_tree_items
+		BEGIN SELECT RAISE(ABORT, 'position is locked'); END");
+
+	api_tree_delete_node(1, 'tbranch:1');
+	expect($this->db->inTransaction())->toBeFalse()
+		->and($treeRows($this->db, 0))->toBe(['First', 'Second'])
+		->and($this->db->query('SELECT branch_id FROM reports_items')->fetchColumn())->toBe(1);
+});
+
 test('a failed descendant write preserves the entire branch and its reports', function () use ($seedTree) : void {
 	$seedTree($this->db, TREE_ORDERING_NONE, [[1, 0, 1, 'A'], [2, 1, 1, 'B'], [3, 2, 1, 'C']]);
 	$this->db->exec("CREATE TABLE reports_items (item_type INTEGER, tree_id INTEGER, branch_id INTEGER);
@@ -322,6 +335,89 @@ test('manual moves retain the requested index in both directions', function () u
 			expect($treeRows($this->db, 0))->toBe($expected);
 		}
 	}
+});
+
+test('delete then insert preserves every manual jsTree index', function (string $operation) use ($seedTree, $treeRows) : void {
+	$seedTree($this->db, TREE_ORDERING_NONE, []);
+	$this->db->exec('CREATE TABLE reports_items (item_type INTEGER, tree_id INTEGER, branch_id INTEGER)');
+	$this->db->exec("INSERT INTO host (id, description) VALUES (7, 'Device')");
+	$insert = $this->db->prepare('INSERT INTO graph_tree_items (id, graph_tree_id, title, position) VALUES (?, 1, ?, ?)');
+
+	for ($size = 2; $size <= 6; $size++) {
+		$ids = range(1, $size);
+
+		foreach ($ids as $deleted) {
+			for ($index = 0; $index < $size; $index++) {
+				$this->db->exec('DELETE FROM graph_tree_items');
+				$expected = [];
+
+				foreach ($ids as $id) {
+					$insert->execute([$id, 'Branch ' . $id, $id]);
+
+					if ($id !== $deleted) {
+						$expected[] = 'Branch ' . $id;
+					}
+				}
+
+				api_tree_delete_node(1, 'tbranch:' . $deleted);
+				$positions = fn () => $this->db->query('SELECT position FROM graph_tree_items ORDER BY position')->fetchAll(PDO::FETCH_COLUMN);
+				expect($positions())->toBe(range(1, $size - 1));
+
+				// Existing trees can also have gaps from earlier edits.
+				$this->db->exec('UPDATE graph_tree_items SET position = 2 * position');
+				ob_start();
+
+				if ($operation === 'create') {
+					api_tree_create_node(1, '#', $index, 'New');
+				} else {
+					api_tree_copy_node(1, 'thost:7', '#', $index);
+				}
+
+				ob_end_clean();
+				array_splice($expected, $index, 0, [$operation === 'create' ? 'New' : '']);
+				expect($treeRows($this->db, 0))->toBe($expected)
+					->and($positions())->toBe($ids);
+			}
+		}
+	}
+})->with(['create', 'copy']);
+
+test('moving between manual parents closes the old gap and keeps mixed item order', function () use ($seedTree, $treeRows) : void {
+	$seedTree($this->db, TREE_ORDERING_NONE, [
+		[1, 0, 1, 'Source'], [2, 0, 2, 'Destination'],
+		[3, 1, 1, '', 7], [4, 1, 2, 'Remaining'], [5, 2, 1, 'Last'],
+	]);
+	$this->db->exec("INSERT INTO host (id, description) VALUES (7, 'Device')");
+	expect(api_tree_move_node(1, 'tbranch:3_thost:7', 'tbranch:2', 0))->toBeTrue()
+		->and($treeRows($this->db, 2))->toBe(['', 'Last'])
+		->and($this->db->query('SELECT position FROM graph_tree_items WHERE id = 4')->fetchColumn())->toBe(1);
+});
+
+test('a failed alphabetical sort rolls back the new branch', function () use ($seedTree, $treeRows) : void {
+	$seedTree($this->db, TREE_ORDERING_ALPHABETIC, [[1, 0, 1, 'B'], [2, 0, 2, 'C']]);
+	$this->db->exec("CREATE TRIGGER keep_position BEFORE UPDATE OF position ON graph_tree_items WHEN OLD.id = 1
+		BEGIN SELECT RAISE(ABORT, 'position is locked'); END");
+
+	expect(api_tree_create_node(1, '#', 2, 'A'))->toBeFalse()
+		->and($this->db->inTransaction())->toBeFalse()
+		->and($treeRows($this->db, 0))->toBe(['B', 'C']);
+});
+
+test('a failed sibling update rolls back inserts and cross-parent moves', function () use ($seedTree) : void {
+	$seedTree($this->db, TREE_ORDERING_NONE, [
+		[1, 0, 1, 'Source'], [2, 0, 2, 'Destination'], [3, 1, 1, 'Moved'], [4, 1, 2, 'Kept'],
+	]);
+	$this->db->exec("INSERT INTO host (id, description) VALUES (7, 'Device');
+		CREATE TRIGGER keep_position BEFORE UPDATE OF position ON graph_tree_items WHEN OLD.id = 4
+		BEGIN SELECT RAISE(ABORT, 'position is locked'); END");
+	$snapshot = fn () => $this->db->query('SELECT * FROM graph_tree_items ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+	$before   = $snapshot();
+
+	expect(api_tree_create_node(1, 'tbranch:1', 0, 'New'))->toBeFalse()
+		->and(api_tree_copy_node(1, 'thost:7', 'tbranch:1', 0))->toBeFalse()
+		->and(api_tree_move_node(1, 'tbranch:3', 'tbranch:2', 0))->toBeFalse()
+		->and($this->db->inTransaction())->toBeFalse()
+		->and($snapshot())->toBe($before);
 });
 
 test('tree moves reject cyclic, stale, leaf and foreign destinations without changing siblings', function () use ($seedTree) : void {
