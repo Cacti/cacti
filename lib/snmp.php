@@ -526,7 +526,7 @@ function cacti_snmp_get(string $hostname, mixed $community, string $oid, mixed $
 			' -v ' . $version .
 			' -t ' . $timeout_s .
 			' -r ' . $retries .
-			' ' . snmp_format_target($hostname, $port) .
+			' -- ' . snmp_format_target($hostname, $port) .
 			' ' . cacti_escapeshellarg($oid);
 
 		if (isset($_SESSION)) {
@@ -632,7 +632,7 @@ function cacti_snmp_get_raw(string $hostname, mixed $community, string $oid, mix
 			' -v ' . $version .
 			' -t ' . $timeout_s .
 			' -r ' . $retries .
-			' ' . snmp_format_target($hostname, $port) .
+			' -- ' . snmp_format_target($hostname, $port) .
 			' ' . cacti_escapeshellarg($oid);
 
 		if (isset($_SESSION)) {
@@ -734,7 +734,7 @@ function cacti_snmp_getnext(string $hostname, mixed $community, mixed $oid, mixe
 			' -v ' . $version .
 			' -t ' . $timeout_s .
 			' -r ' . $retries .
-			' ' . snmp_format_target($hostname, $port) .
+			' -- ' . snmp_format_target($hostname, $port) .
 			' ' . cacti_escapeshellarg($oid);
 
 		if (isset($_SESSION)) {
@@ -1255,7 +1255,7 @@ function cacti_snmp_walk(string $hostname, mixed $community, string $oid, mixed 
 				' -r ' . $retries .
 				' -Cr' . $bulk_walk_size .
 				' ' . $oidCheck . ' ' .
-				snmp_format_target($hostname, $port) . ' ' .
+				'-- ' . snmp_format_target($hostname, $port) . ' ' .
 				cacti_escapeshellarg($oid);
 
 			if (isset($_SESSION)) {
@@ -1270,7 +1270,7 @@ function cacti_snmp_walk(string $hostname, mixed $community, string $oid, mixed 
 				' -t ' . $timeout_s .
 				' -r ' . $retries .
 				' ' . $oidCheck . ' ' .
-				' ' . snmp_format_target($hostname, $port) .
+				' -- ' . snmp_format_target($hostname, $port) .
 				' ' . cacti_escapeshellarg($oid);
 
 			if (isset($_SESSION)) {

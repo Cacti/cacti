@@ -114,4 +114,19 @@ namespace CactiManagerRefusedSaveFixture {
 		'privacy differs'         => [['snmp_priv_passphrase_confirm' => 'other'], [[4], []]],
 		'not used by version two' => [['snmp_version' => 2, 'snmp_password_confirm' => 'other'], [[1], ['snmpagent_managers']]],
 	]);
+
+	// the hostname reaches snmptrap as its target
+	test('an SNMP receiver whose hostname snmptrap could misread is not stored', function (string $hostname, array $expected) : void {
+		$receiver = ['tab' => 'general', 'id' => '4', 'max_log_size' => 31, 'description' => 'NMS', 'hostname' => $hostname, 'snmp_version' => 2];
+
+		expect(submit($receiver))->toBe($expected);
+	})->with([
+		'leading dash'  => ['-nms', [[3], []]],
+		'after udp'     => ['udp:-nms', [[3], []]],
+		'brackets'      => ['udp6:[-nms]', [[3], []]],
+		'space'         => ['nms host', [[3], []]],
+		'control'       => ["nms\x01", [[3], []]],
+		'inner hyphen'  => ['nms-1', [[1], ['snmpagent_managers']]],
+		'transport'     => ['udp:nms', [[1], ['snmpagent_managers']]],
+	]);
 }
