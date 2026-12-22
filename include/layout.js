@@ -6145,8 +6145,18 @@ var snmp_updating = false;
 
 /* Remember the protocols and passphrases while they are set. A protocol reads
  * [None] when a lower security level has set it aside, so keep what was
- * remembered: updateSNMPFields() restores it when the level is raised again. */
+ * remembered: updateSNMPFields() restores it when the level is raised again.
+ * A page resets snmp_security_initialized when it opens a form; start that
+ * form with nothing remembered, so an AJAX page load never restores the
+ * previous device's credentials. */
 function storeSNMPSecurity() {
+	if (!snmp_security_initialized) {
+		snmp_auth_protocol   = '';
+		snmp_password        = '';
+		snmp_priv_protocol   = '';
+		snmp_priv_passphrase = '';
+	}
+
 	if ($('#snmp_version').val() == '3') {
 		if ($('#snmp_auth_protocol').val() != '[None]') {
 			snmp_auth_protocol = $('#snmp_auth_protocol').val();
@@ -6274,7 +6284,7 @@ function updateSNMPFields() {
 			$('#snmp_auth_protocol option[value*="None"]').prop('disabled', false);
 			$('#snmp_priv_protocol option[value*="None"]').prop('disabled', false);
 
-			if (snmp_auth_protocol != '' && $('#snmp_auth_protocol').val() == '[None]') {
+			if (snmp_auth_protocol != '[None]' && snmp_auth_protocol != '' && $('#snmp_auth_protocol').val() == '[None]') {
 				$('#snmp_auth_protocol').val(snmp_auth_protocol);
 				$('#snmp_password').val(snmp_password);
 				$('#snmp_password_confirm').val(snmp_password);
@@ -6286,7 +6296,7 @@ function updateSNMPFields() {
 				}
 			}
 
-			if (snmp_priv_protocol != '' && $('#snmp_priv_protocol').val() == '[None]') {
+			if (snmp_priv_protocol != '[None]' && snmp_priv_protocol != '' && $('#snmp_priv_protocol').val() == '[None]') {
 				$('#snmp_priv_protocol').val(snmp_priv_protocol);
 				$('#snmp_priv_passphrase').val(snmp_priv_passphrase);
 				$('#snmp_priv_passphrase_confirm').val(snmp_priv_passphrase);

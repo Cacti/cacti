@@ -152,3 +152,35 @@ test('a device first set up at noAuthNoPriv still gets the default protocols whe
 	});
 	expect(raised).toEqual(['SHA', 'AES', '']);
 });
+
+test('a device saved without credentials gets the default protocols when host.php seeds [None]', async ({ page }) => {
+	// host.php declares the remembered values from the saved device, so a device
+	// without credentials starts with the literal [None].
+	await setup(page, { snmp_version: '3', snmp_auth_protocol: '[None]', snmp_priv_protocol: '[None]', snmp_password: '', snmp_priv_passphrase: '' });
+	const raised = await page.evaluate(() => {
+		Object.assign(window, { snmp_auth_protocol: '[None]', snmp_password: '', snmp_priv_protocol: '[None]', snmp_priv_passphrase: '', snmp_security_initialized: false });
+		setSNMP();
+		$('#snmp_security_level').val('authPriv');
+		setSNMP();
+		return [$('#snmp_auth_protocol').val(), $('#snmp_priv_protocol').val()];
+	});
+	expect(raised).toEqual(['SHA', 'AES']);
+});
+
+test('the next form opened in the same page does not get the previous device credentials', async ({ page }) => {
+	await setup(page, credentials);
+	const raised = await page.evaluate(markup => {
+		// An AJAX page load replaces the form with the next device, saved without
+		// credentials, and the page resets only the initialized flag.
+		$('#snmp_form').replaceWith(markup);
+		$('#snmp_version').val('3');
+		$('#snmp_auth_protocol, #snmp_priv_protocol').val('[None]');
+		$('#snmp_password, #snmp_priv_passphrase').val('');
+		snmp_security_initialized = false;
+		setSNMP();
+		$('#snmp_security_level').val('authPriv');
+		setSNMP();
+		return [$('#snmp_auth_protocol').val(), $('#snmp_password').val(), $('#snmp_priv_protocol').val(), $('#snmp_priv_passphrase').val()];
+	}, markup);
+	expect(raised).toEqual(['SHA', '', 'AES', '']);
+});
