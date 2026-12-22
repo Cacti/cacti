@@ -1,0 +1,78 @@
+# +-------------------------------------------------------------------------+
+# | Copyright (C) 2004-2026 The Cacti Group                                 |
+# |                                                                         |
+# | This program is free software; you can redistribute it and/or           |
+# | modify it under the terms of the GNU General Public License             |
+# | as published by the Free Software Foundation; either version 2          |
+# | of the License, or (at your option) any later version.                  |
+# +-------------------------------------------------------------------------+
+
+name: PSR-14 event dispatch
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - '.github/workflows/psr-contracts.yml'
+      - '.github/actions/setup-php-composer/**'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'lib/Psr/**'
+      - 'tests/phpunit-psr-contracts.xml'
+      - 'tests/Unit/Psr/**'
+      - 'tests/fixtures/Psr/LegacyEventHook.php'
+      - 'tests/bootstrap-unit.php'
+  pull_request:
+    branches: [develop]
+    paths:
+      - '.github/workflows/psr-contracts.yml'
+      - '.github/actions/setup-php-composer/**'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'lib/Psr/**'
+      - 'tests/phpunit-psr-contracts.xml'
+      - 'tests/Unit/Psr/**'
+      - 'tests/fixtures/Psr/LegacyEventHook.php'
+      - 'tests/bootstrap-unit.php'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: psr-contracts-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  COMPOSER_ALLOW_SUPERUSER: 1
+
+jobs:
+  test:
+    name: PSR-14 event dispatch (PHP ${{ matrix.php }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.3', '8.4']
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup locked PHP ${{ matrix.php }}
+        uses: ./.github/actions/setup-php-composer
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: intl, mysql, gd, ldap, gmp, xml, curl, json, mbstring
+          dependency-mode: locked
+          install-args: --prefer-dist --no-progress --no-interaction
+
+      - name: Run PSR-14 event dispatch tests
+        run: |
+          set -euo pipefail
+          include/vendor/bin/pest --configuration=tests/phpunit-psr-contracts.xml --colors=never
