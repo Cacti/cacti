@@ -62,7 +62,7 @@ test('permission where-clauses bind the graph and device ids', function () use (
 	expect($auth)->not->toContain('" gl.id = $graph_id"');
 	expect($auth)->not->toContain('" h.id = $device_id"');
 	expect($auth)->toContain("' gl.id = ?';\n\t\t\$sql_params[] = \$graph_id;");
-	expect($auth)->toContain("' h.id = ?';\n\t\t\$sql_params[] = \$device_id;");
+	expect($auth)->toContain("' AND h.id = ?';\n\t\t\$sql_params[] = \$device_id;");
 });
 
 test('path_dsstats_log is escaped in the shell redirect', function () use ($dsstats) {
