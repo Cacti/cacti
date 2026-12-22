@@ -634,9 +634,7 @@ function discoverDevices(int $network_id, int $thread) : bool {
 				$device['snmp_password']        = '';
 				$device['snmp_auth_protocol']   = '';
 				$device['snmp_auth_passphrase'] = '';
-				$device['snmp_auth_protocol']   = '';
 				$device['snmp_context']         = '';
-				$device['snmp_port']            = '';
 				$device['snmp_timeout']         = '';
 				$device['snmp_sysDescr']        = '';
 				$device['snmp_sysObjectID']     = '';
