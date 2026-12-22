@@ -1,28 +1,21 @@
 /* Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later. */
 'use strict';
 
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('../fixtures/layout');
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const root = path.resolve(__dirname, '../../..');
-require('./fixture-coverage').collectCoverage(test);
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ cactiPage: page }) => {
 	await page.setContent('<style>.graphWrapperOuter {margin:20px;width:400px}.graphimage {width:400px;height:60px;background:gray}.iconLink {display:block;height:25px} </style>' +
 		[1, 2].map(id => `<div class="graphWrapperOuter" id="g${id}"><div><div class="graphimage"></div><div class="graphDrillDownToggle"><span class="graphDrillDownMenu" role="button" tabindex="0" aria-label="Graph Actions" aria-expanded="false">Menu</span><div class="iconWrapper"><a class="iconLink" href="#"><i class="drillDown" title="Action tooltip">A</i></a><br><a class="iconLink" href="#"><i class="drillDown" title="Export data">E</i></a><br><a class="iconLink" href="#"><i class="drillDown" title="SpikeKill spikes">S</i></a><br><a class="iconLink" href="#"><i class="fa fa-eye" title="Add to Dashboard">D</i></a></div></div></div></div>`).join('') + '<button id="outside">Outside</button>');
 	await page.addStyleTag({ path: path.join(root, 'include/css/graph_drilldown.css') });
-	await page.addScriptTag({ path: path.join(root, 'include/js/jquery.js') });
-	const source = fs.readFileSync(path.join(root, 'include/layout.js'), 'utf8');
-	const start = source.indexOf('function labelVisibleGraphActions()');
-	const end = source.indexOf('\nfunction initializeGraphs', start);
-	expect(start).toBeGreaterThan(-1);
-	expect(end).toBeGreaterThan(start);
-	await page.addScriptTag({ content: '\n'.repeat(source.slice(0, start).split('\n').length - 1) + source.slice(start, end) + '\n//# sourceURL=http://cacti-fixture/include/layout.js' });
+	await page.load();
 	await page.evaluate(() => { window.closedSubmenus = 0; window.spikeKillClose = () => window.closedSubmenus++; initGraphDrilldown(); initGraphDrilldown(); });
 });
 
-test('pointer interaction preserves geometry, icon reachability and grace period', async ({ page }) => {
+test('pointer interaction preserves geometry, icon reachability and grace period', async ({ cactiPage: page }) => {
 	const menu = page.locator('#g1 .graphDrillDownMenu');
 	const toggle = page.locator('#g1 .graphDrillDownToggle');
 	await page.locator('#g1 .graphimage').hover();
@@ -59,7 +52,7 @@ test('pointer interaction preserves geometry, icon reachability and grace period
 	expect(await page.evaluate(() => window.closedSubmenus)).toBeGreaterThan(0);
 });
 
-test('the grace-period close timer tolerates a graph area that reloads mid-timer', async ({ page }) => {
+test('the grace-period close timer tolerates a graph area that reloads mid-timer', async ({ cactiPage: page }) => {
 	const errors = [];
 	page.on('pageerror', error => errors.push(String(error)));
 
@@ -76,7 +69,7 @@ test('the grace-period close timer tolerates a graph area that reloads mid-timer
 	expect(errors).toEqual([]);
 });
 
-test('activation, switching graphs, outside click and reinitialization', async ({ page }) => {
+test('activation, switching graphs, outside click and reinitialization', async ({ cactiPage: page }) => {
 	const first = page.locator('#g1 .graphDrillDownMenu');
 	await first.focus();
 	await page.keyboard.press('a');
@@ -101,7 +94,7 @@ test('activation, switching graphs, outside click and reinitialization', async (
 	await expect(first).toHaveAttribute('aria-expanded', 'false');
 });
 
-test('mixed pointer and keyboard input keeps a focused action visible', async ({ page }) => {
+test('mixed pointer and keyboard input keeps a focused action visible', async ({ cactiPage: page }) => {
 	const menu = page.locator('#g1 .graphDrillDownMenu');
 	const action = page.locator('#g1 .iconLink').first();
 	await menu.focus();
@@ -120,7 +113,7 @@ test('mixed pointer and keyboard input keeps a focused action visible', async ({
 	await expect(menu).toHaveAttribute('aria-expanded', 'false');
 });
 
-test('opening a strip labels each action glyph with its tooltip text once', async ({ page }) => {
+test('opening a strip labels each action glyph with its tooltip text once', async ({ cactiPage: page }) => {
 	const menu = page.locator('#g1 .graphDrillDownMenu');
 	await page.locator('#g1 .graphimage').hover();
 	await menu.click();
@@ -147,7 +140,7 @@ test('opening a strip labels each action glyph with its tooltip text once', asyn
 	await expect(page.locator('#g1 .iconWrapper .iconLabel')).toHaveCount(4);
 });
 
-test('the open strip adopts the theme palette from inline custom properties', async ({ page }) => {
+test('the open strip adopts the theme palette from inline custom properties', async ({ cactiPage: page }) => {
 	// graph_drilldown_icons() emits these custom properties per theme; a light
 	// theme must yield a light panel with a dark foreground (the hamburger fix).
 	await page.locator('#g1 .graphDrillDownMenu, #g1 .iconWrapper').evaluateAll(els => {
@@ -161,18 +154,8 @@ test('the open strip adopts the theme palette from inline custom properties', as
 });
 
 async function initializeRealtimeGraph(page) {
-	const layout = fs.readFileSync(path.join(root, 'include/layout.js'), 'utf8');
-	const realtime = fs.readFileSync(path.join(root, 'include/realtime.js'), 'utf8');
-	const start = layout.indexOf('function initializeGraphs(');
-	const end = layout.indexOf('\n$.widget(', start);
-	// Keep line numbers and name the source so changed-line coverage maps back to layout.js.
-	await page.addScriptTag({ content: '\n'.repeat(layout.slice(0, start).split('\n').length - 1) + layout.slice(start, end) + '\n//# sourceURL=http://cacti-fixture/include/layout.js' });
-	await page.addScriptTag({ content: realtime.slice(realtime.indexOf('function setRealtimeLabel('), realtime.indexOf('\nfunction stopRealtime(')) });
-	// Develop's graph renderer also retains compressed graph data on the image.
-	if (layout.includes('function cactiGraphImage(')) {
-		await page.addScriptTag({ path: path.join(root, 'include/js/lzjs.js') });
-		await page.addScriptTag({ content: layout.slice(layout.indexOf('function cactiGraphImage('), layout.indexOf('\nfunction redrawGraph(')) });
-	}
+	await page.addScriptTag({ path: path.join(root, 'include/js/lzjs.js') });
+	await page.addScriptTag({ path: path.join(root, 'include/realtime.js') });
 	await page.evaluate(() => {
 		$('#g1 .graphimage').wrap('<div id="wrapper_1" class="graphWrapper" graph_id="1" rra_id="0" graph_width="300" graph_height="60"></div>');
 		$('#g1 .iconLink').first().attr('id', 'graph_1_realtime').find('i').attr('title', 'Realtime');
@@ -205,7 +188,7 @@ async function initializeRealtimeGraph(page) {
 	});
 }
 
-test('realtime labels preserve translated punctuation when toggled', async ({ page }) => {
+test('realtime labels preserve translated punctuation when toggled', async ({ cactiPage: page }) => {
 	await initializeRealtimeGraph(page);
 	const labels = {
 		Realtime: 'Temps réel & "direct"',
@@ -231,7 +214,7 @@ test('realtime labels preserve translated punctuation when toggled', async ({ pa
 });
 
 for (const theme of ['modern', 'dark']) {
-	test(`realtime activation restores keyboard focus in ${theme}`, async ({ page }) => {
+	test(`realtime activation restores keyboard focus in ${theme}`, async ({ cactiPage: page }) => {
 		await page.addStyleTag({ path: path.join(root, `include/themes/${theme}/main.css`) });
 		await initializeRealtimeGraph(page);
 		const menu = page.locator('#g1 .graphDrillDownMenu');
@@ -254,7 +237,7 @@ for (const theme of ['modern', 'dark']) {
 		await expect(page.locator('#outside')).toBeFocused();
 	});
 
-	test(`graph reload resets the realtime action in ${theme}`, async ({ page }) => {
+	test(`graph reload resets the realtime action in ${theme}`, async ({ cactiPage: page }) => {
 		await page.addStyleTag({ path: path.join(root, `include/themes/${theme}/main.css`) });
 		await initializeRealtimeGraph(page);
 		const menu = page.locator('#g1 .graphDrillDownMenu');

@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
-const root = path.resolve(__dirname, '../..');
+const { layoutWindow, root } = require('./helpers/layout');
 
 function source(file) {
 	return fs.readFileSync(path.join(root, file), 'utf8');
@@ -76,20 +76,18 @@ test('toast accepts primitive and boxed strings without leaking global state', (
 	}
 });
 
-test('realtime requests stop Pace for countdown, initial load and refresh', () => {
+test('realtime requests stop Pace for countdown, initial load and refresh', (t) => {
 	for (const action of ['countdown', 'initial', 'refresh']) {
 		let stops = 0;
 		let requested;
-		const jquery = selector => ({
-			val: () => ({ '#graph_start': '60', '#ds_step': '5', '#size': '50', '#local_graph_id': '42' })[selector],
-			is: () => false, width: () => 600, height: () => 400,
+		const window = layoutWindow(t, {
+			html: '<input id="graph_start" value="60"><input id="ds_step" value="5"><input id="size" value="50"><input id="local_graph_id" value="42">',
+			scripts: ['include/layout.js', 'include/realtime.js'],
+			globals: { Pace: { stop: () => { stops++; } } },
 		});
-		jquery.getJSON = url => { requested = url; return { done: () => ({ fail: () => {} }) }; };
-		const context = load('include/realtime.js', ['getRealtimeSize', 'imageOptionsChanged'], {
-			$: jquery, window: {}, Pace: { stop: () => { stops++; } },
-			count: 0, rtWidth: 0, rtHeight: 0, local_graph_id: null,
-		});
-		context.imageOptionsChanged(action);
+
+		window.$.getJSON = (url) => { requested = url; return { done: () => ({ fail: () => {} }) }; };
+		window.imageOptionsChanged(action);
 		assert.equal(stops, 1);
 		assert.match(requested, new RegExp(`action=${action}&`));
 		assert.match(requested, /local_graph_id=42&/);
@@ -115,103 +113,89 @@ test('Sunrise scroll indicator covers horizontal and vertical scrolling', () => 
 	}
 });
 
-test('navigation membership handles the console, matching and absent links', () => {
-	const jquery = () => ({ find: () => ({ each: callback => {
-		for (const href of ['host.php', 'graphs.php']) callback.call({ href });
-	} }) });
-	const context = load('include/layout.js', ['userMenuNavigationExists'], {
-		$: value => typeof value === 'object' ? { attr: () => value.href } : jquery(),
-		basename: value => value.split('/').pop(),
-	});
+test('navigation membership handles the console, matching and absent links', (t) => {
+	const window = layoutWindow(t, { html: '<div id="navigation"><a href="host.php"></a><a href="graphs.php"></a></div>' });
+
 	for (const [url, expected] of [['index.php', true], ['/cacti/index.php', true], ['graphs.php', true], ['missing.php', false]]) {
-		assert.equal(context.userMenuNavigationExists(url), expected);
+		assert.equal(window.userMenuNavigationExists(url), expected);
 	}
 });
 
-test('wide tables restore hidden cells even when their column indexes exceed nine', () => {
-	const headers = Array.from({ length: 12 }, (_, index) => ({
-		index, visible: [0, 1, 10, 11].includes(index),
-		locked: [0, 10].includes(index), checkbox: index === 11,
-	}));
-	const cells = headers.map((header) => ({ index: header.index, visible: header.visible }));
-	const table = { table: true };
-	function collection(nodes) {
-		return {
-			length: nodes.length,
-			get: () => nodes,
-			each: (callback) => {
-				nodes.forEach((node, index) => callback.call(node, index, node));
-				return collection(nodes);
-			},
-			find: (selector) => collection(selector === 'th' ? headers : selector === 'td' ? cells : selector === 'tr' ? [{}, {}] : []),
-			width: () => 300,
-			attr: () => 'table-fixture',
-			index: () => nodes[0].index,
-			css: (property) => property === 'display' ? (nodes[0].visible ? 'table-cell' : 'none') : undefined,
-			hasClass: (name) => name === 'noHide' ? nodes[0].locked : name === 'tableSubHeaderCheckbox' && nodes[0].checkbox,
-			is: (selector) => selector === ':visible' ? nodes[0].visible : !nodes[0].visible,
-			show: () => { nodes.forEach((node) => { node.visible = true; }); },
-			hide: () => { nodes.forEach((node) => { node.visible = false; }); },
-		};
-	}
-	const jquery = (value) => value && typeof value.each === 'function' ? value : collection(Array.isArray(value) ? value : [value]);
-	jquery.textMetrics = () => ({ width: 5 });
-	const context = load('include/layout.js', ['countHiddenCols', 'tuneTable'], { $: jquery, hScroll: false });
-	context.tuneTable(table, 500);
-	assert.equal(headers.every((header) => header.visible), true);
-	assert.equal(cells.every((cell) => cell.visible), true);
+test('wide tables restore hidden cells even when their column indexes exceed nine', (t) => {
+	const shown = [0, 1, 10, 11];
+	const locked = [0, 10];
+	const indexes = Array.from({ length: 12 }, (_, index) => index);
+	const window = layoutWindow(t, {
+		html: '<table id="wide"><tr>' + indexes.map((index) => `<th${locked.includes(index) ? ' class="noHide"' : ''}${index === 11 ? ' class="tableSubHeaderCheckbox"' : ''}${shown.includes(index) ? '' : ' style="display:none"'}>h${index}</th>`).join('') + '</tr>' +
+			'<tr>' + indexes.map((index) => `<td${shown.includes(index) ? '' : ' style="display:none"'}>c${index}</td>`).join('') + '</tr></table>',
+		globals: { hScroll: false },
+	});
+	const hidden = (selector) => [...window.document.querySelectorAll(selector)].filter((cell) => cell.style.display === 'none');
+
+	// happy-dom has no layout engine and does not evaluate :visible/:hidden: give
+	// jQuery a table width, a text width and a visibility rule based on the
+	// inline display these cells carry.
+	const is = window.$.fn.is;
+
+	window.$.fn.width = () => 300;
+	window.$.textMetrics = () => ({ width: 5 });
+	window.$.fn.is = function (selector) {
+		if ((selector === ':visible' || selector === ':hidden')) {
+			return (this[0].style.display !== 'none') === (selector === ':visible');
+		}
+
+		return is.call(this, selector);
+	};
+
+	assert.equal(hidden('th').length, 8);
+	assert.equal(hidden('td').length, 8);
+	window.tuneTable(window.$('#wide'), 500);
+	assert.equal(hidden('th').length, 0);
+	assert.equal(hidden('td').length, 0);
 });
 
-test('realtime shutdown restores snapshots populated by the layout click handler', () => {
+test('realtime shutdown restores snapshots populated by the layout click handler', (t) => {
 	const initial = '<img id="graph_42" alt="Traffic graph">';
-	let content = initial;
+	const window = layoutWindow(t, {
+		html: '<input id="date1" value="2020-01-15 13:30:00"><input id="date2" value="2020-01-15 14:30:00">' +
+			'<a id="graph_42_realtime"><span class="iconLabel">Realtime</span></a><div id="wrapper_42">' + initial + '</div>',
+		scripts: ['include/layout.js', 'include/realtime.js'],
+		globals: { realtimeLabel: 'Realtime', realtimeStopLabel: 'Stop Realtime', pageName: 'graph_view.php' },
+	});
+	const wrapper = window.document.getElementById('wrapper_42');
+	const label = window.document.querySelector('#graph_42_realtime .iconLabel');
 	let filters = 0;
 	let closed = 0;
 	let labelRefreshes = 0;
-	const labels = [];
-	const link = {};
-	function jquery(selector) {
-		const chain = {
-			attr: () => 'graph_42_realtime',
-			html: (value) => {
-				if (selector === '#wrapper_42') {
-					if (value === undefined) return content;
-					content = value;
-				}
-				return chain;
-			},
-			text: (value) => { labels.push(value); return chain; },
-			closest: () => chain,
-			trigger: () => chain, empty: () => chain, find: () => chain,
-			tooltip: () => chain, children: () => chain, on: () => chain,
-			zoom: () => chain, remove: () => chain, css: () => chain,
-		};
-		return chain;
-	}
-	const context = load('include/realtime.js', ['stopRealtime', 'setRealtimeLabel'], {
-		$: jquery, realtimeArray: [], keepRealtime: [], timeOffset: 0,
-		realtimeLabel: 'Realtime', realtimeStopLabel: 'Stop Realtime', urlPath: '',
+
+	Object.assign(window, {
 		closeGraphDrilldown: () => { closed++; },
 		labelVisibleGraphActions: () => { labelRefreshes++; },
-		setFilters: () => { filters++; }, tuneFilter: () => {}, realtimeGrapher: () => {}, shouldCaptureClick: () => true,
+		setFilters: () => { filters++; },
+		tuneFilter: () => {},
+		realtimeGrapher: () => {},
 	});
-	const layout = functionAt(source('include/layout.js'), source('include/layout.js').indexOf('function initializeGraphs('));
-	const marker = "$(this).rebind('click', function (event) {";
-	const scope = layout.indexOf("$('a[id$=\"_realtime\"]')");
-	assert.notEqual(scope, -1);
-	const start = layout.indexOf(marker, scope) + marker.indexOf('function (event)');
-	assert.ok(start > 0);
-	const click = vm.runInContext(`(${functionAt(layout, start)})`, context);
-	click.call(link, { preventDefault: () => {}, stopPropagation: () => {} });
-	assert.equal(context.realtimeArray[42], true);
-	assert.equal(context.keepRealtime[42], initial);
-	assert.deepEqual(labels, ['Stop Realtime']);
+	window.$.ajaxQ = { abortAll: () => {} };
+	window.$.fn.tooltip = function () { return this; };
+	window.$.fn.zoom = function () { return this; };
+
+	window.initializeGraphs();
+	filters = 0;
+	labelRefreshes = 0;
+	window.$('#graph_42_realtime').trigger(window.$.Event('click', { which: 1 }));
+	assert.equal(window.realtimeArray[42], true);
+	assert.equal(window.keepRealtime[42], wrapper.innerHTML);
+	assert.equal(wrapper.querySelector('#graph_42').getAttribute('alt'), 'Traffic graph');
+	assert.equal(label.textContent, 'Stop Realtime');
 	assert.equal(closed, 1);
-	content = 'realtime frame';
-	context.stopRealtime();
-	assert.equal(content, initial);
-	assert.equal(context.realtimeArray[42], false);
-	assert.deepEqual(labels, ['Stop Realtime', 'Realtime']);
+
+	const snapshot = wrapper.innerHTML;
+
+	wrapper.innerHTML = 'realtime frame';
+	window.stopRealtime();
+	assert.equal(wrapper.innerHTML, snapshot);
+	assert.equal(window.realtimeArray[42], false);
+	assert.equal(label.textContent, 'Realtime');
 	assert.equal(filters, 2);
 	assert.equal(labelRefreshes, 2);
 });

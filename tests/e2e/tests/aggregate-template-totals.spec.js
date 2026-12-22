@@ -9,11 +9,10 @@
  * is not tied to the total.
  */
 
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('../fixtures/layout');
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '../../..');
-require('./fixture-coverage').collectCoverage(test);
 
 function constants() {
 	const source = fs.readFileSync(path.join(root, 'include/global_constants.php'), 'utf8');
@@ -29,17 +28,6 @@ function constants() {
 // A slice of a source file with its line numbers kept, so coverage maps back to the file.
 function slice(file, source, start, end) {
 	return '\n'.repeat(source.slice(0, start).split('\n').length - 1) + source.slice(start, end) + '\n//# sourceURL=http://cacti-fixture/' + file;
-}
-
-// toggleFields() from layout.js, the helper the editor uses.
-function layoutSource() {
-	const source = fs.readFileSync(path.join(root, 'include/layout.js'), 'utf8');
-	const start = source.indexOf('function toggleFields(');
-	const end = source.indexOf('function executeFunctionByName(');
-	expect(start).toBeGreaterThan(-1);
-	expect(end).toBeGreaterThan(start);
-
-	return slice('include/layout.js', source, start, end);
 }
 
 // The editor script that aggregate_template_edit() prints, with its PHP values filled in.
@@ -85,15 +73,11 @@ function markup(total) {
 async function openEditor(page, total) {
 	await page.route('http://cacti-fixture/**', route => route.fulfill({ contentType: 'text/html', body: markup(total) }));
 	await page.goto('http://cacti-fixture/aggregate_templates.php?action=edit&id=3');
-	await page.addScriptTag({ path: path.join(root, 'include/js/jquery.js') });
 	await page.evaluate(() => {
 		window.errors = [];
 		window.addEventListener('error', event => window.errors.push(event.message));
-		// jQuery UI is not loaded; the editor asks for widget instances only.
-		$.fn.selectmenu = function () { return undefined; };
-		$.fn.button = function () { return undefined; };
 	});
-	await page.addScriptTag({ content: layoutSource() });
+	await page.load();
 	await page.addScriptTag({ content: editorSource() });
 	// The editor's startup code runs from jQuery's ready queue; it ends by disabling the template select.
 	await page.waitForFunction(() => window.errors.length > 0 || $('#graph_template_id').prop('disabled') === true);
@@ -108,19 +92,19 @@ async function rows(page) {
 	}));
 }
 
-test('the editor starts with no total and hides the total type and prefix', async ({ page }) => {
+test('the editor starts with no total and hides the total type and prefix', async ({ cactiPage: page }) => {
 	await openEditor(page, '1');
 
 	expect(await rows(page)).toEqual({ errors: [], total_type: false, total_prefix: false, order_type: true });
 });
 
-test('the editor starts with a total and shows the total type and prefix', async ({ page }) => {
+test('the editor starts with a total and shows the total type and prefix', async ({ cactiPage: page }) => {
 	await openEditor(page, '2');
 
 	expect(await rows(page)).toEqual({ errors: [], total_type: true, total_prefix: true, order_type: true });
 });
 
-test('the total type and prefix follow the Totaling selection', async ({ page }) => {
+test('the total type and prefix follow the Totaling selection', async ({ cactiPage: page }) => {
 	await openEditor(page, '1');
 
 	await page.locator('#total').selectOption('3');

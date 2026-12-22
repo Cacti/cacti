@@ -9,97 +9,67 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const test = require('node:test');
-const vm = require('node:vm');
+const { layoutWindow } = require('./helpers/layout');
 
-const layoutSource = fs.readFileSync(
-	path.join(__dirname, '..', '..', 'include', 'layout.js'),
-	'utf8'
-);
+// rebind() against real jQuery: the observable contract is that a second
+// rebind replaces the first handler instead of stacking beside it.
+function page(t) {
+	const window = layoutWindow(t, { html: '<div id="box"><span class="item"></span><span class="other"></span></div>' });
 
-// Pull the `$.fn.rebind = function ... };` assignment out of layout.js by
-// brace-matching so the helper can be exercised without a browser or jQuery.
-function rebindSource() {
-	const start = layoutSource.indexOf('$.fn.rebind = function');
-	assert.notEqual(start, -1, '$.fn.rebind must exist in layout.js');
-
-	const bodyStart = layoutSource.indexOf('{', start);
-	let depth = 0;
-
-	for (let offset = bodyStart; offset < layoutSource.length; offset++) {
-		if (layoutSource[offset] === '{') {
-			depth++;
-		} else if (layoutSource[offset] === '}') {
-			depth--;
-
-			if (depth === 0) {
-				return layoutSource.slice(start, offset + 1) + ';';
-			}
-		}
-	}
-
-	throw new Error('Unable to extract $.fn.rebind');
+	return { window, $: window.$, item: window.document.querySelector('.item'), other: window.document.querySelector('.other'), box: window.document.getElementById('box') };
 }
 
-function loadRebind() {
-	const $ = { fn: {} };
-	vm.runInNewContext(rebindSource(), { $ });
+test('rebind unbinds then binds a direct handler and returns the set', (t) => {
+	const { $, box } = page(t);
+	const runs = [];
+	const set = $(box);
 
-	return $.fn.rebind;
-}
+	assert.equal(set.rebind('click', () => runs.push('first')), set);
+	assert.equal(set.rebind('click', () => runs.push('second')), set);
+	box.click();
 
-// A minimal jQuery-set stand-in that records off()/on() calls and chains.
-function makeSet(calls) {
-	const set = {
-		off(...args) { calls.push(['off', args]); return set; },
-		on(...args) { calls.push(['on', args]); return set; },
-	};
-
-	return set;
-}
-
-const rebind = loadRebind();
-
-test('rebind unbinds then binds a direct handler and returns the set', () => {
-	const calls = [];
-	const set = makeSet(calls);
-	const handler = () => {};
-
-	const result = rebind.apply(set, ['click', handler]);
-
-	assert.deepEqual(calls, [['off', ['click']], ['on', ['click', handler]]]);
-	assert.equal(result, set);
+	assert.deepEqual(runs, ['second']);
 });
 
-test('rebind preserves the selector for delegated handlers', () => {
-	const calls = [];
-	const set = makeSet(calls);
-	const handler = () => {};
+test('rebind preserves the selector for delegated handlers', (t) => {
+	const { $, box, item, other } = page(t);
+	const runs = [];
 
-	rebind.apply(set, ['click', '.item', handler]);
+	$(box).on('click', () => runs.push('direct'));
+	$(box).rebind('click', '.item', () => runs.push('first'));
+	$(box).rebind('click', '.item', () => runs.push('second'));
+	$(box).rebind('click', '.other', () => runs.push('other'));
+	item.click();
+	other.click();
 
-	assert.deepEqual(calls, [['off', ['click', '.item']], ['on', ['click', '.item', handler]]]);
+	// The direct handler and the .other handler survive rebinding .item.
+	assert.deepEqual(runs, ['second', 'direct', 'other', 'direct']);
 });
 
-test('rebind preserves the selector for the two-argument event-map overload', () => {
-	const calls = [];
-	const set = makeSet(calls);
-	const map = { click: () => {} };
+test('rebind preserves the selector for the two-argument event-map overload', (t) => {
+	const { $, box, item } = page(t);
+	const runs = [];
 
-	rebind.apply(set, [map, '.item']);
+	$(box).on('click', () => runs.push('direct'));
+	// jQuery's off() with an event map removes those very handlers, so binding the
+	// same map again must not stack a second copy.
+	const map = { click: () => runs.push('mapped') };
 
-	assert.deepEqual(calls, [['off', [map, '.item']], ['on', [map, '.item']]]);
+	$(box).rebind(map, '.item');
+	$(box).rebind(map, '.item');
+	item.click();
+
+	assert.deepEqual(runs, ['mapped', 'direct']);
 });
 
-test('rebind treats a non-string second argument as handler data, not a selector', () => {
-	const calls = [];
-	const set = makeSet(calls);
-	const data = { count: 1 };
-	const handler = () => {};
+test('rebind treats a non-string second argument as handler data, not a selector', (t) => {
+	const { $, box } = page(t);
+	const runs = [];
 
-	rebind.apply(set, ['click', data, handler]);
+	$(box).rebind('click', () => runs.push('first'));
+	$(box).rebind('click', { count: 1 }, (event) => runs.push(['second', event.data.count]));
+	box.click();
 
-	assert.deepEqual(calls, [['off', ['click']], ['on', ['click', data, handler]]]);
+	assert.deepEqual(runs, [['second', 1]]);
 });

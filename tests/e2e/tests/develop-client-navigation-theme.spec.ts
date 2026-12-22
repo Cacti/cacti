@@ -1,5 +1,5 @@
 /* Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later. */
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures/layout';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -13,7 +13,7 @@ const functions = [
 
 test.use({ hasTouch: true });
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ cactiPage: page }) => {
 	await page.route('http://cacti.test/**', route => route.fulfill({
 		contentType: 'text/html',
 		body: `<!DOCTYPE html><style>[data-style="overlay"]:not(.visible) {display:none}
@@ -26,9 +26,8 @@ test.beforeEach(async ({ page }) => {
 			</div></div><main id="mdw-Main"></main>`,
 	}));
 	await page.goto('http://cacti.test/host.php');
-	for (const file of ['jquery.js', 'jquery-ui.js', 'js.storage.js', 'purify.js', 'navigationBox.js']) {
-		await page.addScriptTag({ path: resolve(root, 'include/js', file) });
-	}
+	// The real layout.js comes last; the theme functions below replace what they redefine.
+	await page.load({ scripts: ['include/js/js.storage.js', 'include/js/purify.js', 'include/js/navigationBox.js', 'include/layout.js'] });
 	await page.addScriptTag({ content: functions });
 	await page.addScriptTag({ content: `window.mdw = {
 		obj: { ctrl: { nav: new cactiNavigation({dock:{enabled:false},window:{enabled:false}}), btn: new cactiButton() } },
@@ -43,7 +42,7 @@ test.beforeEach(async ({ page }) => {
 	});
 });
 
-test('Midwinter breadcrumbs open the existing manager and apply or clear its filter', async ({ page }) => {
+test('Midwinter breadcrumbs open the existing manager and apply or clear its filter', async ({ cactiPage: page }) => {
 	await page.evaluate(() => (window as any).midWinterNavigation((window as any).$('#device-link')));
 	await page.locator('#navBreadCrumb .category').click();
 	await expect(page.locator('.mdw-ConsoleNavigationBox[data-helper="settings"]')).toHaveAttribute('data-status', 'open');
@@ -52,7 +51,7 @@ test('Midwinter breadcrumbs open the existing manager and apply or clear its fil
 	await expect(page.locator('input[name="navBox-header-search"]')).toHaveValue('');
 });
 
-test('Midwinter kiosk closes overlays and exits with Escape without removing page handlers', async ({ page }) => {
+test('Midwinter kiosk closes overlays and exits with Escape without removing page handlers', async ({ cactiPage: page }) => {
 	await page.evaluate(() => (window as any).mdw.obj.ctrl.nav.toggleBox('settings', 'force_open'));
 	await page.getByRole('button', { name: 'Enable Kiosk Mode' }).click();
 	await expect(page.locator('html')).toHaveAttribute('data-kiosk-mode', 'on');
@@ -63,7 +62,7 @@ test('Midwinter kiosk closes overlays and exits with Escape without removing pag
 	expect(await page.evaluate(() => (window as any).otherClicks)).toBe(1);
 });
 
-test('Midwinter mobile kiosk exits on nearby double taps and expires isolated taps', async ({ page }) => {
+test('Midwinter mobile kiosk exits on nearby double taps and expires isolated taps', async ({ cactiPage: page }) => {
 	await page.evaluate(() => { (window as any).isMobile.any = () => 'iPhone'; });
 	await page.clock.install();
 	await page.getByRole('button', { name: 'Enable Kiosk Mode' }).click();
@@ -86,7 +85,7 @@ test('Midwinter mobile kiosk exits on nearby double taps and expires isolated ta
 	expect(await page.evaluate(() => (window as any).otherClicks)).toBe(7);
 });
 
-test('navigation buttons share keyboard and mouse activation', async ({ page }) => {
+test('navigation buttons share keyboard and mouse activation', async ({ cactiPage: page }) => {
 	await page.evaluate(() => (window as any).mdw.obj.ctrl.btn.add({ helper: 'settings', destination: '#navControl', tooltip: 'Settings' }));
 	const button = page.getByRole('button', { name: 'Settings', exact: true });
 	const box = page.locator('.mdw-ConsoleNavigationBox[data-helper="settings"]');
@@ -106,16 +105,8 @@ test('navigation buttons share keyboard and mouse activation', async ({ page }) 
 	await expect(page.locator('html')).toHaveAttribute('data-kiosk-mode', 'off');
 });
 
-test('filter plugins keep live controls through setup and replace them on AJAX navigation', async ({ page }) => {
+test('filter plugins keep live controls through setup and replace them on AJAX navigation', async ({ cactiPage: page }) => {
 	await page.addScriptTag({ path: resolve(root, 'include/js/navigationBox.tableFilter.js') });
-	const layout = readFileSync(resolve(root, 'include/layout.js'), 'utf8');
-	for (const name of ['basename', 'findElement', 'sanitizeAjaxOptions', 'handleAjaxResponse']) {
-		const start = layout.indexOf(`function ${name}(`);
-		const end = layout.indexOf('\nfunction ', start + 1);
-		expect(start).toBeGreaterThan(0);
-		expect(end).toBeGreaterThan(start);
-		await page.addScriptTag({ content: layout.slice(start, end) });
-	}
 	await page.addScriptTag({ content: `window.filterBox = new cactiBox();
 		$('#mdw-Main').append('<main id="main"><div class="cactiTable"><table class="filterTable"><tr><td><input id="filter" value="Router"></td></tr></table></div></main>');
 		window.originalFilter = document.getElementById('filter');
@@ -142,7 +133,7 @@ test('filter plugins keep live controls through setup and replace them on AJAX n
 	expect(await page.evaluate(() => document.getElementById('filter') === (window as any).originalFilter)).toBe(false);
 });
 
-test('menu search treats queries as text, keeps ancestors and preserves links when cleared', async ({ page }) => {
+test('menu search treats queries as text, keeps ancestors and preserves links when cleared', async ({ cactiPage: page }) => {
 	await page.clock.install();
 	await page.addScriptTag({ content: `window.searchBox = new cactiBox();
 		searchBox.add({helper:'searchFixture',title:'Search',buttons:{menu:false,close:false,search:'searchToHighlight'},

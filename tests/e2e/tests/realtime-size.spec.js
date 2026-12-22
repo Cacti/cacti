@@ -8,11 +8,7 @@
  * back to the dimensions the page first drew it with.
  */
 
-const { test, expect } = require('@playwright/test');
-const fs = require('node:fs');
-const path = require('node:path');
-const root = path.resolve(__dirname, '../../..');
-require('./fixture-coverage').collectCoverage(test);
+const { test, expect } = require('../fixtures/layout');
 
 const pixel = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
 
@@ -42,9 +38,7 @@ async function setup(page, withSize) {
 		}
 	});
 	await page.goto('http://cacti-fixture/graph_view.php');
-	await page.addScriptTag({ path: path.join(root, 'include/js/jquery.js') });
-	const source = fs.readFileSync(path.join(root, 'include/realtime.js'), 'utf8');
-	await page.addScriptTag({ content: source + '\n//# sourceURL=http://cacti-fixture/include/realtime.js' });
+	await page.load({ scripts: ['include/realtime.js'] });
 	await page.evaluate(() => {
 		window.urlPath = 'http://cacti-fixture/';
 		window.myRefresh = null;
@@ -65,7 +59,7 @@ async function refreshedImage(page) {
 	}));
 }
 
-test('an inline refresh sends the selected size and shows the image at its rendered size', async ({ page }) => {
+test('an inline refresh sends the selected size and shows the image at its rendered size', async ({ cactiPage: page }) => {
 	const requests = await setup(page, true);
 	await page.evaluate(() => realtimeGrapher());
 	await expect.poll(() => requests.length).toBe(1);
@@ -74,7 +68,7 @@ test('an inline refresh sends the selected size and shows the image at its rende
 	expect(await refreshedImage(page)).toEqual({ width: null, height: null, styleWidth: '', styleHeight: '' });
 });
 
-test('an inline refresh without a size control leaves the size to the saved preference', async ({ page }) => {
+test('an inline refresh without a size control leaves the size to the saved preference', async ({ cactiPage: page }) => {
 	const requests = await setup(page, false);
 	await page.locator('#thumbnails').check();
 	await page.evaluate(() => realtimeGrapher());
@@ -85,7 +79,7 @@ test('an inline refresh without a size control leaves the size to the saved pref
 	expect(await refreshedImage(page)).toEqual({ width: null, height: null, styleWidth: '', styleHeight: '' });
 });
 
-test('the realtime window sends the selected size, or the 50% default without a control', async ({ page }) => {
+test('the realtime window sends the selected size, or the 50% default without a control', async ({ cactiPage: page }) => {
 	let requests = await setup(page, true);
 	await page.evaluate(() => imageOptionsChanged('countdown'));
 	await expect.poll(() => requests.length).toBe(1);

@@ -1,29 +1,7 @@
 /* Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later. */
 'use strict';
 
-const { test, expect } = require('@playwright/test');
-const fs = require('node:fs');
-const path = require('node:path');
-const root = path.resolve(__dirname, '../../..');
-require('./fixture-coverage').collectCoverage(test);
-
-const layout = fs.readFileSync(path.join(root, 'include/layout.js'), 'utf8').split('\n');
-
-// Keep every function on its original line so Chromium coverage maps onto layout.js.
-function layoutFunctions(names) {
-	const output = layout.map(() => '');
-	for (const name of names) {
-		const start = layout.findIndex(line => line.startsWith(`function ${name}(`));
-		const end = layout.indexOf('}', start);
-		if (start < 0 || end < 0) {
-			throw new Error(`Missing layout.js function: ${name}`);
-		}
-		for (let number = start; number <= end; number++) {
-			output[number] = layout[number];
-		}
-	}
-	return output.join('\n') + '\n//# sourceURL=http://cacti-fixture/include/layout.js';
-}
+const { test, expect } = require('../fixtures/layout');
 
 const field = name => `<div class="formRow" id="row_${name}"><input id="${name}" value="${name}-fixture"></div>`;
 const select = (name, values) => `<div class="formRow" id="row_${name}"><select id="${name}" onchange="window.notifications++; setSNMP()">${values.map(value => `<option value="${value}">${value}</option>`).join('')}</select></div>`;
@@ -40,27 +18,16 @@ const markup = `<div id="snmp_form">${[
 
 async function setup(page, values) {
 	await page.setContent(markup);
-	await page.addScriptTag({ path: path.join(root, 'include/js/jquery.js') });
-	await page.addScriptTag({ path: path.join(root, 'include/js/jquery-ui.js') });
-	await page.evaluate(() => {
-		window.notifications = 0;
-		window.snmp_password = '';
-		window.snmp_auth_protocol = '';
-		window.snmp_priv_protocol = '';
-		window.snmp_priv_passphrase = '';
-		window.snmp_security_initialized = false;
-		window.snmp_updating = false;
-		window.defaultSNMPSecurityLevel = 'authPriv';
-		window.defaultSNMPAuthProtocol = 'SHA';
-		window.defaultSNMPPrivProtocol = 'AES';
-		for (const name of ['passwordTooShort', 'passwordPass', 'passwordMatch', 'passwordMatchTooShort', 'passwordNotMatch', 'passwordNotMatchTooShort']) {
-			window[name] = name;
-		}
-		$.fn.delayKeyup = function () {
-			return this;
-		};
-	});
-	await page.addScriptTag({ content: layoutFunctions(['storeSNMPSecurity', 'setSNMPSecurity', 'setSNMP', 'updateSNMPFields', 'checkSNMPPassphrase', 'checkSNMPPassphraseConfirm', 'toggleFields']) });
+	// The real layout.js; the page supplies the defaults and the password messages.
+	const messages = {};
+	for (const name of ['passwordTooShort', 'passwordPass', 'passwordMatch', 'passwordMatchTooShort', 'passwordNotMatch', 'passwordNotMatchTooShort']) {
+		messages[name] = name;
+	}
+	await page.load({ globals: {
+		notifications: 0, keyup_delay: 500,
+		defaultSNMPSecurityLevel: 'authPriv', defaultSNMPAuthProtocol: 'SHA', defaultSNMPPrivProtocol: 'AES',
+		...messages,
+	} });
 	await page.evaluate(entries => {
 		for (const [name, value] of Object.entries(entries)) {
 			$('#' + name).val(value);
@@ -73,7 +40,7 @@ async function setup(page, values) {
 
 const credentials = { snmp_version: '3', snmp_auth_protocol: 'SHA', snmp_priv_protocol: 'AES', snmp_password: 'auth-fixture', snmp_priv_passphrase: 'privacy-fixture' };
 
-test('SNMPv3 without authentication keeps the username row and hides credentials', async ({ page }) => {
+test('SNMPv3 without authentication keeps the username row and hides credentials', async ({ cactiPage: page }) => {
 	await setup(page, credentials);
 	expect(await page.evaluate(() => $('#snmp_security_level').val())).toBe('authPriv');
 	await page.evaluate(() => {
@@ -89,7 +56,7 @@ test('SNMPv3 without authentication keeps the username row and hides credentials
 		.toEqual(['[None]', '[None]', 'SHA', false]);
 });
 
-test('Select2 notifications re-enter setSNMP once without rendering recursively', async ({ page }) => {
+test('Select2 notifications re-enter setSNMP once without rendering recursively', async ({ cactiPage: page }) => {
 	await setup(page, credentials);
 	const result = await page.evaluate(() => {
 		let renders = 0;
@@ -106,7 +73,7 @@ test('Select2 notifications re-enter setSNMP once without rendering recursively'
 	await expect(page.locator('#row_snmp_priv_passphrase')).toBeVisible();
 });
 
-test('jQuery UI selectmenus refresh after a security level change without leaking globals', async ({ page }) => {
+test('jQuery UI selectmenus refresh after a security level change without leaking globals', async ({ cactiPage: page }) => {
 	await setup(page, credentials);
 	await page.evaluate(() => {
 		$('#snmp_security_level, #snmp_auth_protocol, #snmp_priv_protocol').selectmenu();

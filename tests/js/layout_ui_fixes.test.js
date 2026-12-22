@@ -14,58 +14,38 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const test = require('node:test');
-const vm = require('node:vm');
-
-const source = fs.readFileSync(path.join(__dirname, '..', '..', 'include', 'layout.js'), 'utf8');
-
-function extractFunction(name) {
-	const start = source.indexOf(`function ${name}(`);
-	assert.notEqual(start, -1, `${name}() must exist in layout.js`);
-	const bodyStart = source.indexOf('{', start);
-	let depth = 0;
-
-	for (let offset = bodyStart; offset < source.length; offset++) {
-		if (source[offset] === '{') depth++;
-		if (source[offset] === '}' && --depth === 0) return source.slice(start, offset + 1);
-	}
-
-	throw new Error(`Unable to extract ${name}()`);
-}
+const { layoutWindow } = require('./helpers/layout');
 
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
-test('raiseMessage shows its message once and works after an earlier display', () => {
+test('raiseMessage shows its message once and works after an earlier display', (t) => {
 	const shown = [];
-	const context = {
-		MESSAGE_LEVEL_ERROR: 3,
-		MESSAGE_LEVEL_MIXED: 5,
-		errorReasonTitle: 'E', errorOnPage: 'EP',
-		mixedReasonTitle: 'M', mixedOnPage: 'MP',
-		sessionMessageTitle: 'S', sessionMessageSave: 'SP',
-	};
+	const window = layoutWindow(t, {
+		globals: {
+			errorReasonTitle: 'E', errorOnPage: 'EP',
+			mixedReasonTitle: 'M', mixedOnPage: 'MP',
+			sessionMessageTitle: 'S', sessionMessageSave: 'SP',
+		},
+	});
 
-	vm.runInNewContext(`
-		var sessionMessage = {};
-		function sessionMessageDisplay() {
-			if (sessionMessage != null && sessionMessage.level !== undefined) {
-				shown.push([sessionMessage.message, sessionMessage.level, errorReasonTitle, errorOnPage, mixedReasonTitle, mixedOnPage, sessionMessageTitle, sessionMessageSave]);
-				sessionMessage = null;
-			}
+	// The dialog itself is not under test: record what it would be given.
+	window.sessionMessageDisplay = () => {
+		if (window.sessionMessage != null && window.sessionMessage.level !== undefined) {
+			shown.push([window.sessionMessage.message, window.sessionMessage.level, window.errorReasonTitle, window.errorOnPage, window.mixedReasonTitle, window.mixedOnPage, window.sessionMessageTitle, window.sessionMessageSave]);
+			window.sessionMessage = null;
 		}
-		${extractFunction('raiseMessage')}
-	`, Object.assign(context, {shown}));
+	};
+	window.sessionMessage = {};
 
-	context.raiseMessage('mt', 'mh', 'mixed', 5);
-	vm.runInNewContext('sessionMessageDisplay()', context);
+	window.raiseMessage('mt', 'mh', 'mixed', 5);
+	window.sessionMessageDisplay();
 	assert.deepEqual(plain(shown), [['mixed', 5, 'E', 'EP', 'mt', 'mh', 'S', 'SP']]);
 
 	// A displayed session message leaves null behind; raising another must work.
-	vm.runInNewContext('sessionMessage = null', context);
-	context.raiseMessage('et', 'eh', 'error', 3);
-	context.raiseMessage('it', 'ih', 'info', 1);
+	window.sessionMessage = null;
+	window.raiseMessage('et', 'eh', 'error', 3);
+	window.raiseMessage('it', 'ih', 'info', 1);
 	assert.deepEqual(plain(shown.slice(1)), [
 		['error', 3, 'et', 'eh', 'M', 'MP', 'S', 'SP'],
 		['info', 1, 'E', 'EP', 'M', 'MP', 'it', 'ih'],
@@ -73,37 +53,39 @@ test('raiseMessage shows its message once and works after an earlier display', (
 
 	// Labels and the pending message are restored afterwards.
 	assert.deepEqual(
-		plain(vm.runInNewContext('[sessionMessage, errorReasonTitle, errorOnPage, mixedReasonTitle, mixedOnPage, sessionMessageTitle, sessionMessageSave]', context)),
+		plain([window.sessionMessage, window.errorReasonTitle, window.errorOnPage, window.mixedReasonTitle, window.mixedOnPage, window.sessionMessageTitle, window.sessionMessageSave]),
 		[null, 'E', 'EP', 'M', 'MP', 'S', 'SP']
 	);
 
-	vm.runInNewContext('sessionMessage = {pending: true}', context);
-	context.raiseMessage('it', 'ih', 'info', 1);
-	assert.deepEqual(plain(vm.runInNewContext('sessionMessage', context)), {pending: true});
+	window.sessionMessage = { pending: true };
+	window.raiseMessage('it', 'ih', 'info', 1);
+	assert.deepEqual(plain(window.sessionMessage), { pending: true });
 });
 
-test('sessionNoticesDisplay passes each notice title to its popup', () => {
+function noticeWindow(t, globals = {}) {
 	const calls = [];
-	const context = {
-		MESSAGE_LEVEL_NONE: 0, MESSAGE_LEVEL_INFO: 1, MESSAGE_LEVEL_WARN: 2,
-		MESSAGE_LEVEL_ERROR: 3, MESSAGE_LEVEL_CSRF: 4, MESSAGE_LEVEL_MIXED: 5,
-		Array,
+	const window = layoutWindow(t, { globals });
+
+	Object.assign(window, {
 		PopupNotice: (message, title) => calls.push(['notice', message, title]),
 		PopupWarning: (message, title) => calls.push(['warning', message, title]),
 		PopupError: (message, title) => calls.push(['error', message, title]),
 		PopupUnknown: (message, title) => calls.push(['unknown', message, title]),
-		console: {log() {}},
-		location: {reload() {}},
-	};
+	});
 
-	vm.runInNewContext(extractFunction('sessionNoticesDisplay'), context);
-	context.sessionNotices = [
-		{level: 1, message: 'a', title: 'Saved'},
-		{level: 2, message: 'b', title: 'Careful'},
-		{level: 3, message: 'c'},
-		{level: 5, message: 'd', title: 'Mixed'},
+	return { window, calls };
+}
+
+test('sessionNoticesDisplay passes each notice title to its popup', (t) => {
+	const { window, calls } = noticeWindow(t);
+
+	window.sessionNotices = [
+		{ level: 1, message: 'a', title: 'Saved' },
+		{ level: 2, message: 'b', title: 'Careful' },
+		{ level: 3, message: 'c' },
+		{ level: 5, message: 'd', title: 'Mixed' },
 	];
-	context.sessionNoticesDisplay();
+	window.sessionNoticesDisplay();
 
 	assert.deepEqual(plain(calls), [
 		['notice', 'a', 'Saved'],
@@ -111,32 +93,19 @@ test('sessionNoticesDisplay passes each notice title to its popup', () => {
 		['error', 'c', ''],
 		['unknown', 'd', 'Mixed'],
 	]);
-	assert.equal('titLe' in context, false, 'no stray global');
+	assert.equal('titLe' in window, false, 'no stray global');
 });
 
-test('sessionNoticesDisplay shows untyped messages such as the created graphs list in the dialog', () => {
-	const calls = [];
-	const context = {
-		MESSAGE_LEVEL_NONE: 0, MESSAGE_LEVEL_INFO: 1, MESSAGE_LEVEL_WARN: 2,
-		MESSAGE_LEVEL_ERROR: 3, MESSAGE_LEVEL_CSRF: 4, MESSAGE_LEVEL_MIXED: 5,
-		Array,
-		sessionMessageTitle: 'Operation successful',
-		sessionMessageSave: 'Details are below.',
-		raiseMessage: (title, header, message, level) => calls.push(['dialog', title, header, message, level]),
-		PopupNotice: (message, title) => calls.push(['notice', message, title]),
-		PopupWarning: (message, title) => calls.push(['warning', message, title]),
-		PopupError: (message, title) => calls.push(['error', message, title]),
-		PopupUnknown: (message, title) => calls.push(['unknown', message, title]),
-		console: {log() { calls.push(['dropped']); }},
-		location: {reload() {}},
-	};
+test('sessionNoticesDisplay shows untyped messages such as the created graphs list in the dialog', (t) => {
+	const { window, calls } = noticeWindow(t, { sessionMessageTitle: 'Operation successful', sessionMessageSave: 'Details are below.' });
 
-	vm.runInNewContext(extractFunction('sessionNoticesDisplay'), context);
-	context.sessionNotices = [
-		{id: 'debug_message', level: 0, message: '<table><tr><td>Created: Graph</td></tr></table>', title: null},
-		{level: 0, message: 'b', title: 'Kept'},
+	window.raiseMessage = (title, header, message, level) => calls.push(['dialog', title, header, message, level]);
+	window.console = { log() { calls.push(['dropped']); } };
+	window.sessionNotices = [
+		{ id: 'debug_message', level: 0, message: '<table><tr><td>Created: Graph</td></tr></table>', title: null },
+		{ level: 0, message: 'b', title: 'Kept' },
 	];
-	context.sessionNoticesDisplay();
+	window.sessionNoticesDisplay();
 
 	assert.deepEqual(plain(calls), [
 		['dialog', 'Operation successful', 'Details are below.', '<table><tr><td>Created: Graph</td></tr></table>', 0],
@@ -144,168 +113,105 @@ test('sessionNoticesDisplay shows untyped messages such as the created graphs li
 	]);
 });
 
-test('setGraphTabs exposes the selected view through aria-selected', () => {
+test('setGraphTabs exposes the selected view through aria-selected', (t) => {
+	const tabs = '<a class="lefttab selected" id="other"></a><a class="lefttab" id="tab-graphs"></a>' +
+		'<a id="preview" class="selected"></a><a id="listview" class="selected"></a><a id="treeview" class="selected"></a>';
 	const run = (href) => {
-		const log = [];
-		const $ = (selector) => {
-			const set = {
-				removeClass(name) { log.push([selector, 'removeClass', name]); return set; },
-				addClass(name) { log.push([selector, 'addClass', name]); return set; },
-				attr(name, value) { log.push([selector, 'attr', name, value]); return set; },
-				prop(name, value) { log.push([selector, 'prop', name, value]); return set; },
-			};
-			return set;
-		};
-		const context = {$, window: {location: {href}}};
+		const window = layoutWindow(t, { url: href, html: tabs });
 
-		vm.runInNewContext(extractFunction('setGraphTabs'), context);
-		context.setGraphTabs();
-		return plain(log);
+		window.setGraphTabs();
+
+		return Object.fromEntries([...window.document.querySelectorAll('a')].map((link) => [link.id, [link.className, link.getAttribute('aria-selected')]]));
 	};
 
-	for (const [action, selected] of [['tree', '#treeview'], ['list', '#listview'], ['preview', '#preview']]) {
-		assert.deepEqual(run(`https://cacti.example/cacti/graph_view.php?action=${action}`), [
-			['.lefttab', 'removeClass', 'selected'],
-			['#tab-graphs', 'addClass', 'selected'],
-			['#preview, #listview, #treeview', 'removeClass', 'selected'],
-			['#preview, #listview, #treeview', 'attr', 'aria-selected', 'false'],
-			[selected, 'addClass', 'selected'],
-			[selected, 'attr', 'aria-selected', 'true'],
-		], action);
+	for (const [action, selected] of [['tree', 'treeview'], ['list', 'listview'], ['preview', 'preview']]) {
+		assert.deepEqual(run(`https://cacti.example/cacti/graph_view.php?action=${action}`), {
+			other: ['lefttab', null],
+			'tab-graphs': ['lefttab selected', null],
+			preview: [selected === 'preview' ? 'selected' : '', selected === 'preview' ? 'true' : 'false'],
+			listview: [selected === 'listview' ? 'selected' : '', selected === 'listview' ? 'true' : 'false'],
+			treeview: [selected === 'treeview' ? 'selected' : '', selected === 'treeview' ? 'true' : 'false'],
+		}, action);
 	}
 
-	assert.deepEqual(run('https://cacti.example/cacti/graph_view.php'), [
-		['.lefttab', 'removeClass', 'selected'],
-		['#tab-graphs', 'addClass', 'selected'],
-	]);
-	assert.deepEqual(run('https://cacti.example/cacti/host.php?action=tree'), []);
+	assert.deepEqual(run('https://cacti.example/cacti/graph_view.php'), {
+		other: ['lefttab', null],
+		'tab-graphs': ['lefttab selected', null],
+		preview: ['selected', null],
+		listview: ['selected', null],
+		treeview: ['selected', null],
+	});
+	assert.deepEqual(run('https://cacti.example/cacti/host.php?action=tree'), {
+		other: ['lefttab selected', null],
+		'tab-graphs': ['lefttab', null],
+		preview: ['selected', null],
+		listview: ['selected', null],
+		treeview: ['selected', null],
+	});
 });
 
-function labelIcons(glyphTitle, linkTitle, text) {
-	const prepended = [];
-	const removed = [];
-	const glyph = {
-		length: glyphTitle === undefined ? 0 : 1,
-		attr(name) { return name === 'title' ? glyphTitle : undefined; },
-		removeAttr(name) { removed.push(['glyph', name]); return glyph; },
-	};
-	const link = {
-		attr(name) { return name === 'title' ? linkTitle : undefined; },
-		text() { return text; },
-		find(selector) {
-			if (selector === '.iconLabel') return {length: 0};
-			return {first() { return glyph; }, length: glyph.length};
-		},
-		removeAttr(name) { removed.push(['link', name]); return link; },
-		prepend(item) { prepended.push(item); return link; },
-	};
-	let labelled;
-	const wrapper = {
-		data(key, value) { if (value !== undefined) labelled = value; return undefined; },
-		find(selector) {
-			if (selector === 'br') return {remove() {}};
-			return {each(callback) { callback.call(link); }};
-		},
-	};
-	const $ = (value) => {
-		if (value === link) return link;
-		return {text(label) { return {label}; }};
-	};
-	$.trim = undefined;
+// Opens the first graph's action menu, which builds the labelled rows.
+function labelIcons(t, link) {
+	const window = layoutWindow(t, {
+		html: `<div class="graphWrapperOuter"><div class="graphDrillDownToggle"><a class="graphDrillDownMenu" href="#"></a><span class="iconWrapper"><br>${link}</span></div></div>`,
+	});
 
-	const context = {$};
-	vm.runInNewContext(extractFunction('labelGraphDrilldownIcons'), context);
-	context.labelGraphDrilldownIcons({find: () => wrapper});
+	assert.equal(window.$.trim, undefined, 'jQuery has no trim(); the labels must not need it');
+	window.initGraphDrilldown();
+	window.$('.graphDrillDownMenu').trigger(window.$.Event('click', { which: 1 }));
 
-	assert.equal(labelled, true);
-	return plain(prepended);
+	assert.equal(window.$('.iconWrapper').data('ddLabeled'), true);
+	assert.equal(window.document.querySelector('.iconWrapper br'), null);
+
+	return [...window.document.querySelectorAll('.iconLink .iconLabel')].map((label) => label.textContent);
 }
 
-test('drill-down labels fall back to the link text without jQuery.trim', () => {
-	assert.deepEqual(labelIcons(undefined, undefined, '  Plugin Action  '), [{label: 'Plugin Action'}]);
-	assert.deepEqual(labelIcons(undefined, 'Link Title', 'ignored'), [{label: 'Link Title'}]);
-	assert.deepEqual(labelIcons('Glyph Title', 'Link Title', 'ignored'), [{label: 'Glyph Title'}]);
-	assert.deepEqual(labelIcons(undefined, undefined, '   '), []);
+test('drill-down labels fall back to the link text without jQuery.trim', (t) => {
+	assert.deepEqual(labelIcons(t, '<a class="iconLink">  Plugin Action  </a>'), ['Plugin Action']);
+	assert.deepEqual(labelIcons(t, '<a class="iconLink" title="Link Title">ignored</a>'), ['Link Title']);
+	assert.deepEqual(labelIcons(t, '<a class="iconLink" title="Link Title"><i title="Glyph Title"></i>ignored</a>'), ['Glyph Title']);
+	assert.deepEqual(labelIcons(t, '<a class="iconLink">   </a>'), []);
 });
 
-function graphsContext(tree = false) {
-	const handlers = {};
+function graphsWindow(t, { tree = false } = {}) {
 	const calls = [];
-	const elements = {
-		'a[id$="_mrtg"]': 'graph_5_mrtg',
-		'a[id$="_realtime"]': 'graph_7_realtime',
-	};
+	const window = layoutWindow(t, {
+		url: 'https://cacti.example/cacti/graph_view.php',
+		html: '<input id="date1" value="2020-01-15 13:30:00"><input id="date2" value="2020-01-15 14:30:00">' +
+			(tree ? '<div id="navigation"></div>' : '') +
+			'<a id="graph_5_mrtg"></a><a id="graph_7_realtime"></a><div id="wrapper_7"></div>',
+		globals: { pageName: 'graph_view.php', timeOffset: 0, realtimeArray: { 7: true }, keepRealtime: { 7: '<img id="graph_7">' } },
+	});
 
-	const $ = (selector) => {
-		const id = typeof selector === 'object' ? selector.id : undefined;
-		const set = {
-			each(callback) {
-				if (elements[selector]) callback.call({id: elements[selector]});
-				return set;
-			},
-			attr(name, value) {
-				if (value !== undefined) calls.push([id || selector, 'attr', name, value]);
-				return name === 'id' ? id : undefined;
-			},
-			rebind(event, handler) { handlers[id || selector] = handler; return set; },
-			children() { return set; },
-			on() { return set; },
-			val() { return ''; },
-			is() { return false; },
-			length: 0,
-			html(value) { calls.push([selector, 'html', value]); return set; },
-			trigger() { return set; },
-			tooltip() { calls.push([selector, 'tooltip']); return set; },
-			zoom() { calls.push([selector, 'zoom']); return set; },
-			closest() { return set; },
-		};
-		if (selector === '#navigation') set.length = tree ? 1 : 0;
-		return set;
-	};
-	$.ajaxQ = {abortAll() {}};
+	Object.assign(window, { setRealtimeLabel() {}, labelVisibleGraphActions() {}, setFilters() {}, closeGraphDrilldown() {}, closeDateFilters() {} });
+	window.$.ajaxQ = { abortAll() {} };
+	for (const method of ['tooltip', 'zoom']) {
+		window.$.fn[method] = function () { calls.push([this[0] && this[0].id, method]); return this; };
+	}
 
-	const context = {
-		$,
-		urlPath: '/cacti/',
-		pageName: 'graph_view.php',
-		timeOffset: 0,
-		realtimeArray: {7: true},
-		keepRealtime: {7: '<img id="graph_7">'},
-		getTimestampFromDate: () => 1,
-		getMainWidth: () => 1000,
-		closeDateFilters() {},
-		setRealtimeLabel() {},
-		labelVisibleGraphActions() {},
-		setFilters() {},
-		closeGraphDrilldown() {},
-		shouldCaptureClick: () => true,
-	};
-
-	vm.runInNewContext(extractFunction('initializeGraphs'), context);
-	return {context, handlers, calls};
+	return { window, calls };
 }
 
-test('the MRTG link href is a valid query URL', () => {
-	const {context, calls} = graphsContext();
+test('the MRTG link href is a valid query URL', (t) => {
+	const { window } = graphsWindow(t);
 
-	context.initializeGraphs();
-	assert.deepEqual(plain(calls.find((call) => call[1] === 'attr' && call[2] === 'href')),
-		['graph_5_mrtg', 'attr', 'href', '/cacti/graph_view.php?action=view-preview&local_graph_id=5']);
+	window.initializeGraphs();
+	assert.equal(window.document.getElementById('graph_5_mrtg').getAttribute('href'), '/cacti/graph_view.php?action=view-preview&local_graph_id=5');
 
-	const tree = graphsContext(true);
-	tree.context.initializeGraphs();
-	assert.equal(tree.calls.find((call) => call[1] === 'attr' && call[2] === 'href')[3],
-		'/cacti/graph_view.php?action=view-tree&local_graph_id=5');
+	const tree = graphsWindow(t, { tree: true });
+	tree.window.initializeGraphs();
+	assert.equal(tree.window.document.getElementById('graph_5_mrtg').getAttribute('href'), '/cacti/graph_view.php?action=view-tree&local_graph_id=5');
 });
 
-test('turning realtime off re-initialises the restored graph', () => {
-	const {context, handlers, calls} = graphsContext();
+test('turning realtime off re-initialises the restored graph', (t) => {
+	const { window, calls } = graphsWindow(t);
 
-	context.initializeGraphs();
-	vm.runInNewContext('realtimeArray = {7: true}', context);
-	handlers.graph_7_realtime.call({id: 'graph_7_realtime'}, {preventDefault() {}, stopPropagation() {}});
+	window.initializeGraphs();
+	calls.length = 0;
+	window.realtimeArray = { 7: true };
+	window.$('#graph_7_realtime').trigger(window.$.Event('click', { which: 1 }));
 
-	assert.ok(calls.some((call) => call[0] === '#graph_7' && call[1] === 'tooltip'));
-	assert.ok(calls.some((call) => call[0] === '#graph_7' && call[1] === 'zoom'));
+	assert.ok(calls.some((call) => call[0] === 'graph_7' && call[1] === 'tooltip'));
+	assert.ok(calls.some((call) => call[0] === 'graph_7' && call[1] === 'zoom'));
 	assert.equal(calls.some((call) => call[0] === 'graph_id7'), false);
 });

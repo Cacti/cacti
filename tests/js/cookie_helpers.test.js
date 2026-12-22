@@ -16,7 +16,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
+const { layoutWindow } = require('./helpers/layout');
 
+// Cuts one function out of a theme script; themes are not loaded by the shared loader.
 function extractFunction(source, name) {
 	const start = source.indexOf(`function ${name}(`);
 	assert.notEqual(start, -1, `${name}() must exist`);
@@ -39,35 +41,44 @@ function extractFunction(source, name) {
 	throw new Error(`Unable to extract ${name}()`);
 }
 
-const layoutSource = fs.readFileSync(path.join(__dirname, '..', '..', 'include', 'layout.js'), 'utf8');
 const themeSource = fs.readFileSync(path.join(__dirname, '..', '..', 'include', 'themes', 'midwinter', 'main.js'), 'utf8');
 
-test('tab cookie is transient scoped and secure on HTTPS', () => {
+// The cookie string each write to document.cookie sends, in order.
+function recordCookies(window) {
+	const writes = [];
+
+	Object.defineProperty(window.document, 'cookie', { set: (value) => writes.push(value), get: () => '' });
+
+	return writes;
+}
+
+test('tab cookie is transient scoped and secure on HTTPS', (t) => {
 	for (const protocol of ['http:', 'https:']) {
-		const document = { cookie: '' };
-		const context = { document, sessionStorage: { tab: 'tab-7' }, urlPath: '/cacti/', window: { location: { protocol } } };
-		const setCactiTabCookie = vm.runInNewContext(`${extractFunction(layoutSource, 'setCactiTabCookie')}\nsetCactiTabCookie;`, context);
+		const window = layoutWindow(t, { url: `${protocol}//cacti.example/cacti/index.php` });
+		const writes = recordCookies(window);
 
-		setCactiTabCookie();
+		window.sessionStorage.tab = 'tab-7';
+		window.setCactiTabCookie();
 
-		assert.match(document.cookie, /^CactiTab=tab-7; Max-Age: -1;/);
-		assert.match(document.cookie, / Path=\/cacti\/$/);
-		assert.match(document.cookie, protocol === 'https:' ? /SameSite=None; Secure;/ : /SameSite=Strict;/);
+		assert.equal(writes.length, 1);
+		assert.match(writes[0], /^CactiTab=tab-7; Max-Age: -1;/);
+		assert.match(writes[0], / Path=\/cacti\/$/);
+		assert.match(writes[0], protocol === 'https:' ? /SameSite=None; Secure;/ : /SameSite=Strict;/);
 	}
 });
 
-test('timezone cookies are transient strict scoped and HTTPS-only secure', () => {
-	const writes = [];
-	const document = {};
-	Object.defineProperty(document, 'cookie', { set: (value) => writes.push(value) });
-	const context = { Date, document, urlPath: '/cacti/', window: { location: { protocol: 'https:' } } };
-	const setZoneInfo = vm.runInNewContext(`${extractFunction(layoutSource, 'setZoneInfo')}\nsetZoneInfo;`, context);
+test('timezone cookies are transient strict scoped and HTTPS-only secure', (t) => {
+	for (const protocol of ['http:', 'https:']) {
+		const window = layoutWindow(t, { url: `${protocol}//cacti.example/cacti/index.php` });
+		const writes = recordCookies(window);
 
-	setZoneInfo();
+		window.setZoneInfo();
 
-	assert.equal(writes.length, 2);
-	for (const cookie of writes) {
-		assert.match(cookie, /Max-Age: -1; path=\/cacti\/; SameSite=Strict; Secure;/);
+		assert.equal(writes.length, 2);
+		for (const cookie of writes) {
+			assert.match(cookie, /Max-Age: -1; path=\/cacti\/; SameSite=Strict;/);
+			assert.equal(cookie.endsWith(' Secure;'), protocol === 'https:');
+		}
 	}
 });
 

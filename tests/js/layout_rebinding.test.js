@@ -15,151 +15,38 @@
 
 /*
  * applySkin() runs after every AJAX response, including handle:false posts that
- * leave the page in place. These tests run it repeatedly against a recording
- * jQuery stand-in and check that it never stacks a second handler.
+ * leave the page in place. These tests run it repeatedly against a real
+ * jQuery and check that it never stacks a second handler.
  */
 
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const test = require('node:test');
-const vm = require('node:vm');
+const { layoutWindow } = require('./helpers/layout');
 
-const source = fs.readFileSync(path.join(__dirname, '..', '..', 'include', 'layout.js'), 'utf8');
+// Markup for the elements applySkin() binds handlers to.
+const page = '<form></form><input id="password"><input id="password_confirm">' +
+	'<table><tr><th class="sortable">name</th></tr></table>' +
+	'<ul id="breadcrumbs"><li><a href="host.php">Hosts</a></li></ul>' +
+	'<select class="select2-multi-count"><option>1</option></select>' +
+	'<i></i><a></a><label></label><button></button>';
 
-function extractBlock(start) {
-	const bodyStart = source.indexOf('{', start);
-	let depth = 0;
-
-	for (let offset = bodyStart; offset < source.length; offset++) {
-		if (source[offset] === '{') depth++;
-		if (source[offset] === '}' && --depth === 0) return source.slice(start, offset + 1);
-	}
-
-	throw new Error('Unbalanced block');
-}
-
-function extractFunction(name) {
-	const start = source.indexOf(`function ${name}(`);
-	assert.notEqual(start, -1, `${name}() must exist in layout.js`);
-	return extractBlock(start);
-}
-
-function extractPlugin(name) {
-	const start = source.indexOf(`$.fn.${name} = function`);
-	assert.notEqual(start, -1, `$.fn.${name} must exist in layout.js`);
-	return extractBlock(start) + ';';
-}
-
-/*
- * A jQuery stand-in keyed by selector. on()/off() keep a per-key list of
- * "type.namespace" bindings with jQuery's matching rules; every other method
- * chains. each() visits one element per set so callbacks run once.
- */
-function createJQuery() {
-	const bindings = new Map();
-
-	function list(key) {
-		if (!bindings.has(key)) bindings.set(key, []);
-		return bindings.get(key);
-	}
-
-	function parse(events) {
-		return String(events).split(/\s+/).filter(Boolean).map((token) => {
-			const [type, ...namespaces] = token.split('.');
-			return {type, namespaces};
-		});
-	}
-
-	function off(key, events) {
-		if (events === undefined) {
-			bindings.set(key, []);
-			return;
-		}
-
-		for (const {type, namespaces} of parse(events)) {
-			bindings.set(key, list(key).filter((binding) =>
-				!((type === '' || binding.type === type) &&
-					namespaces.every((namespace) => binding.namespaces.includes(namespace)))));
-		}
-	}
-
-	function on(key, events) {
-		if (typeof events !== 'string') return;
-		const handler = [...arguments].reverse().find((value) => typeof value === 'function');
-		for (const parsed of parse(events)) list(key).push({...parsed, handler});
-	}
-
-	function make(key) {
-		let wrapped;
-		const set = {
-			key,
-			length: 0,
-			on(...args) { on(key, ...args); return wrapped; },
-			off(events) { off(key, events); return wrapped; },
-			each(callback) { callback.call({key: `${key}>item`}, 0, {key: `${key}>item`}); return wrapped; },
-			data() { return undefined; },
-			attr() { return undefined; },
-			val() { return undefined; },
-			is() { return false; },
-			hasClass() { return false; },
-			tooltip(option) { return option === 'instance' ? undefined : wrapped; },
-			selectmenu(option) { return option === 'instance' ? undefined : wrapped; },
-		};
-
-		wrapped = new Proxy(set, {
-			get(target, property) {
-				if (property in target) return target[property];
-				if (typeof property === 'symbol') return undefined;
-				// Plugins defined on $.fn (rebind, delayKeyup) run with this set as `this`.
-				if (typeof $.fn[property] === 'function') return (...args) => $.fn[property].apply(wrapped, args);
-				return () => wrapped;
-			},
-		});
-
-		return wrapped;
-	}
-
-	const $ = (selector) => {
-		let key;
-		if (selector && typeof selector === 'object' && selector.key) key = selector.key;
-		else if (typeof selector === 'string') key = selector;
-		else key = selector === context.document ? 'document' : 'window';
-
-		return make(key);
-	};
-
-	$.fn = {};
-	$.inArray = (value, array) => array.indexOf(value);
-	$.Deferred = () => ({resolve() {}});
-	$.ui = {keyCode: {ESCAPE: 27}};
-
-	const context = {document: {}, $};
-	return {$, context, bindings};
-}
-
-function loadApplySkin(theme) {
-	const {$, context, bindings} = createJQuery();
+function loadApplySkin(t, theme) {
 	const noop = () => {};
-
-	Object.assign(context, {
-		theme,
-		keyup_delay: 500,
-		select2SearchRows: 10,
-		multiSelectAllText: 'All',
-		multiSelectCountText: 'Selected',
-		location: {pathname: '/cacti/host.php'},
-		window: {location: {href: 'https://cacti.example/cacti/host.php'}},
-		CsrfMagic: {end: noop},
-		DOMPurify: {sanitize: (value) => value},
-		setInterval: () => 1,
-		clearInterval: noop,
-		setTimeout: () => 1,
-		clearTimeout: noop,
-		basename: () => 'host.php',
-		shouldCaptureClick: () => true,
+	const window = layoutWindow(t, {
+		url: 'https://cacti.example/cacti/host.php',
+		html: page,
+		globals: {
+			theme,
+			keyup_delay: 500,
+			select2SearchRows: 10,
+			multiSelectAllText: 'All',
+			multiSelectCountText: 'Selected',
+			CsrfMagic: {end: noop},
+			DOMPurify: {sanitize: (value) => value},
+		},
 	});
 
+	// The other page-behaviour steps of applySkin() are not under test here.
 	for (const name of [
 		'labelVisibleGraphActions', 'setSelectMenus', 'setGraphTabs', 'applyTableSizing',
 		'setupPageTimeout', 'setupSpecialKeys', 'setupCollapsible', 'ajaxAnchors',
@@ -168,144 +55,151 @@ function loadApplySkin(theme) {
 		'sessionNoticesDisplay', 'renderLanguages', 'responsiveUI', 'handleUserMenu',
 		'loadTopTab', 'userMenuNavigationExists',
 	]) {
-		context[name] = noop;
+		window[name] = noop;
 	}
 
-	vm.runInNewContext([
-		extractPlugin('rebind'),
-		extractPlugin('delayKeyup'),
-		extractFunction('setupSortable'),
-		extractFunction('setupBreadcrumbs'),
-		extractFunction('setupResponsiveMenuAndTabs'),
-		extractFunction('applyFormConditions'),
-		extractFunction('applySkin'),
-	].join('\n'), context);
+	// Select2 is a separate library; the widget itself is not under test.
+	window.$.fn.select2 = function () { return this; };
+	window.setInterval = () => 1;
+	window.clearInterval = noop;
 
-	return {context, bindings};
+	return window;
 }
 
-const plain = (value) => JSON.parse(JSON.stringify(value));
+// The handlers jQuery holds for one element or for the window/document, as
+// {type, namespace} entries. jQuery UI's own per-instance bindings (tooltip
+// and button widgets) are not Cacti's and are left out.
+function handlers(window, target) {
+	const events = window.$._data(target, 'events') || {};
 
-function count(bindings, key, type) {
-	return (bindings.get(key) || []).filter((binding) => binding.type === type).length;
+	return Object.entries(events).flatMap(([type, list]) => list
+		.filter((binding) => !/^(tooltip|button)\d*$/.test(String(binding.namespace)))
+		.map((binding) => ({type, namespace: binding.namespace})));
+}
+
+function count(window, target, type, namespace) {
+	return handlers(window, target).filter((binding) => binding.type === type &&
+		(namespace === undefined || String(binding.namespace).split('.').includes(namespace))).length;
+}
+
+function snapshot(window) {
+	const targets = [window.document, window, ...window.document.querySelectorAll('*')];
+
+	return JSON.stringify(targets.map((target) => handlers(window, target)
+		.map((binding) => `${binding.type}.${binding.namespace}`).sort()));
 }
 
 for (const theme of [undefined, 'modern']) {
-	test(`applySkin does not stack handlers when run repeatedly (theme ${theme || 'unset'})`, () => {
-		const {context, bindings} = loadApplySkin(theme);
+	test(`applySkin does not stack handlers when run repeatedly (theme ${theme || 'unset'})`, (t) => {
+		const window = loadApplySkin(t, theme);
+		const $ = window.$;
+		const one = (selector) => $(selector)[0];
 
-		const snapshot = () => JSON.stringify([...bindings].map(([key, list]) =>
-			[key, list.map((binding) => [binding.type, ...binding.namespaces].join('.')).sort()]).sort());
-
-		context.applySkin();
-		const first = snapshot();
+		window.applySkin();
+		const first = snapshot(window);
 
 		for (let pass = 0; pass < 3; pass++) {
-			context.theme = theme;
-			context.applySkin();
+			window.theme = theme;
+			window.applySkin();
 		}
 
-		assert.equal(snapshot(), first, 'a repeated applySkin() must leave the same handlers');
+		assert.equal(snapshot(window), first, 'a repeated applySkin() must leave the same handlers');
 
 		const expected = [
-			['form', 'submit'],
-			['document', 'keydown'],
-			['#password', 'keyup'],
-			['#password_confirm', 'keyup'],
-			['th.sortable', 'click'],
-			['#breadcrumbs > li > a', 'click'],
-			['window', 'orientationchange'],
-			['window', 'fullscreenchange'],
-			['i, a, th, td, img, input, label, select, button, .drillDown, .checkboxSlider', 'focus'],
-			['i, a, th, td, img, input, label, select, button, .drillDown, .checkboxSlider', 'click'],
-			["select.select2-multi-count:not(.select2-hidden-accessible)>item", 'change'],
-			["select.select2-multi-count:not(.select2-hidden-accessible)>item", 'select2:select'],
-			["select.select2-multi-count:not(.select2-hidden-accessible)>item", 'select2:unselect'],
+			['form', 'submit', 'cactiDebounce'],
+			['#password', 'keyup', 'cactiCheckPass'],
+			['#password_confirm', 'keyup', 'cactiCheckPassConfirm'],
+			['th.sortable', 'click', 'cactiSort'],
+			['#breadcrumbs > li > a', 'click', 'cactiBreadcrumb'],
+			['select.select2-multi-count', 'change', 'cactiCount'],
+			['select.select2-multi-count', 'select2:select', 'cactiCount'],
+			['select.select2-multi-count', 'select2:unselect', 'cactiCount'],
+			['i', 'focus', 'cactiTooltipClose'],
+			['i', 'click', 'cactiTooltipClose'],
+			['a', 'focus', 'cactiTooltipClose'],
+			['button', 'click', 'cactiTooltipClose'],
 		];
 
-		for (const [key, type] of expected) {
-			assert.equal(count(bindings, key, type), 1, `${key} ${type}`);
+		for (const [selector, type, namespace] of expected) {
+			assert.equal(count(window, one(selector), type, namespace), 1, `${selector} ${type}`);
 		}
 
+		assert.equal(count(window, window, 'orientationchange'), 1);
+		assert.equal(count(window, window, 'fullscreenchange'), 1);
+
 		// shift tracking plus the tooltip-pin dismissal
-		assert.equal(count(bindings, 'document', 'keyup'), 2);
-		assert.equal(count(bindings, 'document', 'click'), 2);
-		assert.equal(count(bindings, 'window', 'orientationchange,'), 0, 'no comma-suffixed event type');
+		assert.equal(count(window, window.document, 'keydown'), 1);
+		assert.equal(count(window, window.document, 'keyup'), 2);
+		assert.equal(count(window, window.document, 'click'), 2);
+		assert.deepEqual(handlers(window, window).filter((binding) => binding.type.includes(',')), [], 'no comma-suffixed event type');
 	});
 }
 
-test('delayKeyup keeps adding plain handlers when no namespace is given', () => {
-	const {$, context, bindings} = createJQuery();
-	Object.assign(context, {keyup_delay: 700, setTimeout: () => 1, clearTimeout() {}});
-	vm.runInNewContext(extractPlugin('rebind') + extractPlugin('delayKeyup'), context);
+test('delayKeyup keeps adding plain handlers when no namespace is given', (t) => {
+	const window = layoutWindow(t, { html: '<input id="filter">', globals: { keyup_delay: 700 } });
+	const filter = window.$('#filter');
+	const keyups = () => count(window, filter[0], 'keyup');
 
-	$('#filter').delayKeyup(() => {});
-	$('#filter').delayKeyup(() => {});
-	assert.equal(count(bindings, '#filter', 'keyup'), 2);
+	filter.delayKeyup(() => {});
+	filter.delayKeyup(() => {});
+	assert.equal(keyups(), 2);
 
-	$('#filter').delayKeyup(() => {}, 600, 'ns');
-	$('#filter').delayKeyup(() => {}, 600, 'ns');
-	assert.equal(count(bindings, '#filter', 'keyup'), 3);
+	filter.delayKeyup(() => {}, 600, 'ns');
+	filter.delayKeyup(() => {}, 600, 'ns');
+	assert.equal(keyups(), 3);
 });
 
-test('delayKeyup waits for the pause and only runs the latest timer', () => {
-	const {$, context} = createJQuery();
-	let handler;
+test('delayKeyup waits for the pause and only runs the latest timer', (t) => {
+	const window = layoutWindow(t, {
+		html: '<input id="a"><input id="b"><input id="c"><input id="d">',
+		globals: { keyup_delay: 700 },
+	});
 	const timers = [];
 	const cleared = [];
-
-	Object.assign(context, {
-		keyup_delay: 700,
-		setTimeout: (callback, ms) => { timers.push([callback, ms]); return timers.length; },
-		clearTimeout: (id) => cleared.push(id),
-	});
-	vm.runInNewContext(extractPlugin('rebind') + extractPlugin('delayKeyup'), context);
-
-	// Capture the handler the plugin registers.
-	const set = $('#field');
-	set.on = (events, callback) => { handler = callback; return set; };
-	set.off = () => set;
-	context.$ = () => set;
-
 	const callback = () => {};
-	$.fn.delayKeyup.call(set, callback, 100);
-	handler();
-	handler();
+	const type = (id) => window.$(`#${id}`).trigger('keyup');
+
+	window.setTimeout = (fn, ms) => { timers.push([fn, ms]); return timers.length; };
+	window.clearTimeout = (id) => cleared.push(id);
+
+	window.$('#a').delayKeyup(callback, 100);
+	type('a');
+	type('a');
 	assert.deepEqual(timers.map(([fn, ms]) => [fn === callback, ms]), [[true, 700], [true, 700]]);
 	assert.deepEqual(cleared, [0, 1]);
 
-	$.fn.delayKeyup.call(set, callback, 900, 'ns');
-	handler();
+	window.$('#b').delayKeyup(callback, 900, 'ns');
+	type('b');
 	assert.equal(timers[2][1], 900);
 
-	$.fn.delayKeyup.call(set, callback);
-	handler();
+	window.$('#c').delayKeyup(callback);
+	type('c');
 	assert.equal(timers[3][1], 700);
 
-	$.fn.delayKeyup.call(set, callback, 500);
-	handler();
+	window.$('#d').delayKeyup(callback, 500);
+	type('d');
 	assert.equal(timers[4][1], 500);
 });
 
-test('applySkin password handlers run the checks after the typing pause', () => {
-	const {context, bindings} = loadApplySkin('modern');
+test('applySkin password handlers run the checks after the typing pause', (t) => {
+	const window = loadApplySkin(t, 'modern');
 	const timers = [];
 	const calls = [];
 
-	context.setTimeout = (callback, ms) => { timers.push([callback, ms]); return timers.length; };
-	context.checkPassword = (url) => calls.push(['checkPassword', url]);
-	context.checkPasswordConfirm = () => calls.push(['checkPasswordConfirm']);
-	context.applySkin();
+	window.setTimeout = (callback, ms) => { timers.push([callback, ms]); return timers.length; };
+	window.checkPassword = (url) => calls.push(['checkPassword', url]);
+	window.checkPasswordConfirm = () => calls.push(['checkPasswordConfirm']);
+	window.applySkin();
 
-	for (const key of ['#password', '#password_confirm']) {
-		const [binding] = bindings.get(key);
-		assert.deepEqual([binding.type, ...binding.namespaces], ['keyup', key === '#password' ? 'cactiCheckPass' : 'cactiCheckPassConfirm']);
-		binding.handler();
+	for (const id of ['password', 'password_confirm']) {
+		const [binding] = handlers(window, window.document.getElementById(id)).filter((entry) => entry.type === 'keyup');
+		assert.deepEqual([binding.type, binding.namespace], ['keyup', id === 'password' ? 'cactiCheckPass' : 'cactiCheckPassConfirm']);
+		window.$(`#${id}`).trigger('keyup');
 	}
 
 	assert.deepEqual(timers.map(([, ms]) => ms), [500, 500]);
 	timers.forEach(([callback]) => callback());
-	assert.deepEqual(plain(calls), [
+	assert.deepEqual(calls, [
 		['checkPassword', 'https://cacti.example/cacti/host.php?action=checkpass'],
 		['checkPasswordConfirm'],
 	]);

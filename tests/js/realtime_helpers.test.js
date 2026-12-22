@@ -12,41 +12,18 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
-const vm = require('node:vm');
+const { layoutWindow } = require('./helpers/layout');
 
-const realtimeSource = fs.readFileSync(
-	path.join(__dirname, '..', '..', 'include', 'realtime.js'),
-	'utf8'
-);
+const scripts = ['include/layout.js', 'include/realtime.js'];
 
-function extractFunction(name) {
-	const start = realtimeSource.indexOf(`function ${name}(`);
-	assert.notEqual(start, -1, `${name}() must exist in realtime.js`);
+test('realtimeDetectBrowser classifies the common user agents', (t) => {
+	const detect = (userAgent) => {
+		const window = layoutWindow(t, { scripts });
 
-	const bodyStart = realtimeSource.indexOf('{', start);
-	let depth = 0;
+		Object.defineProperty(window.navigator, 'userAgent', { value: userAgent });
 
-	for (let offset = bodyStart; offset < realtimeSource.length; offset++) {
-		if (realtimeSource[offset] === '{') {
-			depth++;
-		} else if (realtimeSource[offset] === '}') {
-			depth--;
-
-			if (depth === 0) {
-				return realtimeSource.slice(start, offset + 1);
-			}
-		}
-	}
-
-	throw new Error(`Unable to extract ${name}()`);
-}
-
-function load(name, context = {}) {
-	return vm.runInNewContext(`${extractFunction(name)}\n${name};`, context);
-}
-
-test('realtimeDetectBrowser classifies the common user agents', () => {
-	const detect = (ua) => load('realtimeDetectBrowser', { navigator: { userAgent: ua } })();
+		return window.realtimeDetectBrowser();
+	};
 
 	assert.equal(detect('Mozilla/5.0 (compatible; MSIE 10.0)'), 'IE');
 	assert.equal(detect('Mozilla/5.0 (X11) Chrome/120 Safari/537'), 'Chrome');
@@ -54,30 +31,44 @@ test('realtimeDetectBrowser classifies the common user agents', () => {
 	assert.equal(detect('curl/8.0'), 'Other');
 });
 
-test('countRealtimeGraphs counts only the active entries', () => {
-	const countRealtimeGraphs = load('countRealtimeGraphs', {
-		realtimeArray: { g1: true, g2: false, g3: true, g4: true },
-	});
+test('countRealtimeGraphs counts only the active entries', (t) => {
+	const window = layoutWindow(t, { scripts });
 
-	assert.equal(countRealtimeGraphs(), 3);
-	assert.equal(load('countRealtimeGraphs', { realtimeArray: {} })(), 0);
+	// realtime.js declares realtimeArray itself, so it is set once the script has run.
+	window.realtimeArray = { g1: true, g2: false, g3: true, g4: true };
+	assert.equal(window.countRealtimeGraphs(), 3);
+	window.realtimeArray = {};
+	assert.equal(window.countRealtimeGraphs(), 0);
 });
 
-test('getRealtimeSize reads the selected percentage, or null without a control (#7344)', () => {
-	const size = (value) => load('getRealtimeSize', { $: () => ({ val: () => value }), Number })();
+test('getRealtimeSize reads the selected percentage, or null without a control (#7344)', (t) => {
+	const size = (html) => layoutWindow(t, { scripts, html }).getRealtimeSize();
 
-	assert.equal(size('50'), 50);
-	assert.equal(size('100'), 100);
-	assert.equal(size(null), null);
-	assert.equal(size(undefined), null);
+	assert.equal(size('<input id="size" value="50">'), 50);
+	assert.equal(size('<input id="size" value="100">'), 100);
+	assert.equal(size(''), null);
 });
 
-test('inline realtime refreshes omit the size when no control exists (#7344)', () => {
-	const grapher = extractFunction('realtimeGrapher');
+test('inline realtime refreshes omit the size when no control exists (#7344)', (t) => {
+	const requests = (html) => {
+		const window = layoutWindow(t, { scripts, html: `${html}<div id="wrapper_7"><img id="graph_7"></div>`, globals: { refreshMSeconds: 1000 } });
+		const urls = [];
+		const chain = { done: () => chain, fail: () => chain, always: () => chain };
 
-	assert.match(grapher, /sizeOption\s*=\s*size == null \? '' : `&size=\$\{size\}`/);
-	assert.match(grapher, /&count=\$\{count\}\$\{sizeOption\}/);
-	assert.doesNotMatch(realtimeSource, /size = 100;/);
+		window.Pace = { ignore: (callback) => callback() };
+		window.setTimeout = () => 1;
+		window.$.getJSON = (url) => { urls.push(url); return chain; };
+		window.realtimeArray = { 7: true };
+		window.realtimeGrapher();
+
+		return urls;
+	};
+
+	assert.match(requests('<input id="size" value="50">')[0], /&count=0&size=50$/);
+	const [without] = requests('');
+
+	assert.match(without, /&count=0$/);
+	assert.doesNotMatch(without, /size=/);
 });
 
 test('the shared Preview and Tree realtime filter offers the persisted size (#7344)', () => {
