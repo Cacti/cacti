@@ -52,7 +52,7 @@ $options = [];
 $providerName = read_config_option('settings_oauth2_provider');
 
 if ($providerName == 'azure') {
-	$params['tenantId'] = $tenantId;
+	$params['tenantId'] = (string) $tenantId;
 }
 
 // a list sent in place of the text is read as empty
@@ -92,6 +92,7 @@ if (!isrv('code') && !isrv('error')) { // If we don't have an authorization code
 	}
 
 	$_SESSION['oauth2state'] = $provider->getState();
+	CactiOAuth::rememberPkceCode($provider);
 	header('Location: ' . $authUrl);
 
 	exit;
@@ -101,11 +102,12 @@ if (!isrv('code') && !isrv('error')) { // If we don't have an authorization code
 
 if (isempty_request_var('state') || empty($_SESSION['oauth2state']) ||
 	!hash_equals((string) $_SESSION['oauth2state'], (string) grv('state'))) {
-	unset($_SESSION['oauth2state']);
+	unset($_SESSION['oauth2state'], $_SESSION['oauth2pkce']);
 
 	exit('Invalid state');
 } else { // Try to get an access token (using the authorization code grant)
 	unset($_SESSION['oauth2state']);
+	CactiOAuth::restorePkceCode($provider);
 
 	if (isrv('error')) {
 		$fail(auth_log_value(gnrv('error')));
