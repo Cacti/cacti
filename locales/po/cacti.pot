@@ -5605,10 +5605,6 @@ msgid "Create Aggregate from Template"
 msgstr ""
 
 #: graphs.php
-msgid "No Device - "
-msgstr ""
-
-#: graphs.php
 #, php-format
 msgid "Created graph: %s"
 msgstr ""
@@ -7341,6 +7337,10 @@ msgstr ""
 
 #: include/global_arrays.php
 msgid "Stream Data Query"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "HTTP JSON Get"
 msgstr ""
 
 #: include/global_arrays.php
@@ -12579,6 +12579,14 @@ msgid "The maximum time that spine will wait on a script to complete.  This time
 msgstr ""
 
 #: include/global_settings.php
+msgid "HTTP Request Concurrency"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The maximum number of HTTP requests cmd.php keeps in flight for one Device.  Data Sources that read the same endpoint on a Device share one request.  Settings between 1 and 64 are accepted."
+msgstr ""
+
+#: include/global_settings.php
 msgid "Periodic All Device Re-Index"
 msgstr ""
 
@@ -13445,7 +13453,7 @@ msgid "Internet Proxy Address"
 msgstr ""
 
 #: include/global_settings.php
-msgid "For either core Cacti Services or Plugins that require internet access, enter the proxy server and port here in the following format IP:PORT.  For example 192.168.1.1:8080."
+msgid "For either core Cacti Services or Plugins that require internet access, enter the proxy server and port here in the following format IP:PORT.  For example 192.168.1.1:8080.  The proxy looks up the destination again itself, so Cacti cannot check or pin the address it connects to.  The proxy must enforce the address policy: it must refuse private, loopback and link-local addresses.  A Login Provider that may use a private address is contacted directly."
 msgstr ""
 
 #: include/global_settings.php
