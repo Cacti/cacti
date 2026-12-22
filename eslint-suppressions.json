@@ -1,0 +1,21 @@
+{
+  "include/layout.js": {
+    "no-implicit-globals": {
+      "count": 219
+    },
+    "no-undef": {
+      "count": 86
+    },
+    "no-unused-vars": {
+      "count": 70
+    }
+  },
+  "include/realtime.js": {
+    "no-implicit-globals": {
+      "count": 19
+    },
+    "no-unused-vars": {
+      "count": 1
+    }
+  }
+}

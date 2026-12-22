@@ -173,6 +173,7 @@ function api_tree_copy_node(int $tree_id, int|string $node_id, int|string $new_p
 	 * for Caching.
 	 */
 	set_config_option('time_last_change_branch', time());
+	reset_tree_visible_branches();
 
 	header('Content-Type: application/json; charset=utf-8');
 	print json_encode(['id' => 'tbranch:' . $id]);
@@ -295,6 +296,7 @@ function api_tree_create_node(int $tree_id, mixed $node_id, int $position, strin
 	 * for Caching.
 	 */
 	set_config_option('time_last_change_branch', time());
+	reset_tree_visible_branches();
 
 	header('Content-Type: application/json; charset=utf-8');
 	print json_encode(['id' => 'tbranch:' . $id, 'text' => $title]);
@@ -420,7 +422,10 @@ function api_tree_delete_node(int $tree_id, int|string $node_id) : void {
 
 		if (isset($data['leaf_id']) && $data['leaf_id'] > 0) {
 			if ($data['host'] == 0 && $data['graph'] == 0 && $data['site'] == 0) {
-				api_tree_delete_node_content($tree_id, $data['leaf_id'], false);
+				// keep the branch when its content could not be removed
+				if (!api_tree_delete_node_content($tree_id, $data['leaf_id'], false)) {
+					return;
+				}
 			}
 
 			db_execute_prepared('DELETE FROM graph_tree_items
@@ -433,6 +438,7 @@ function api_tree_delete_node(int $tree_id, int|string $node_id) : void {
 			 * for Caching.
 			 */
 			set_config_option('time_last_change_branch', time());
+			reset_tree_visible_branches();
 		}
 	} finally {
 		api_tree_release_write_lock($tree_id);
@@ -440,39 +446,99 @@ function api_tree_delete_node(int $tree_id, int|string $node_id) : void {
 }
 
 /**
- * Given a tree and a branch/leaf, recursively remove all elements
+ * Given a tree and a branch/leaf, remove all elements below it
+ *
+ * The tree is read once and the branches below the leaf are found in memory.
+ * Their items are then deleted in batches inside one transaction, so a failed
+ * batch leaves the branch as it was.
  *
  * @param int  $tree_id      The ID of the tree from which the node content is to be deleted.
  * @param int  $leaf_id      The ID of the node whose content is to be deleted.
  * @param bool $update_cache Whether to record the branch change time for caching.
+ *
+ * @return bool False when the content could not be removed; it is then left as it was,
+ *              unless the caller's own transaction goes on.
  */
-function api_tree_delete_node_content(int $tree_id, int $leaf_id, bool $update_cache = true) : void {
-	$children = db_fetch_assoc_prepared('SELECT id, host_id, local_graph_id
+function api_tree_delete_node_content(int $tree_id, int $leaf_id, bool $update_cache = true) : bool {
+	$items = db_fetch_assoc_prepared('SELECT id, parent, host_id, local_graph_id
 		FROM graph_tree_items
-		WHERE graph_tree_id = ? AND parent = ?',
-		[$tree_id, $leaf_id]);
+		WHERE graph_tree_id = ?',
+		[$tree_id]);
 
-	if (cacti_sizeof($children)) {
-		foreach ($children as $child) {
-			if ($child['host_id'] == 0 && $child['local_graph_id'] == 0) {
-				api_tree_delete_node_content($tree_id, (int) $child['id'], false);
+	$children = [];
+
+	foreach (is_array($items) ? $items : [] as $item) {
+		$children[(int) $item['parent']][] = $item;
+	}
+
+	// Walk the branches below the leaf without recursion. Only branches are
+	// walked, as device and graph items hold no content; the visited set keeps
+	// a stored parent cycle from being walked forever.
+	$pending = [$leaf_id];
+	$visited = [$leaf_id => true];
+	$parents = [];
+
+	while (cacti_sizeof($pending)) {
+		$parent = array_pop($pending);
+
+		if (!isset($children[$parent])) {
+			continue;
+		}
+
+		$parents[] = $parent;
+
+		foreach ($children[$parent] as $child) {
+			$id = (int) $child['id'];
+
+			if ($child['host_id'] == 0 && $child['local_graph_id'] == 0 && !isset($visited[$id])) {
+				$visited[$id] = true;
+				$pending[]    = $id;
 			}
 		}
+	}
 
-		db_execute_prepared('DELETE
+	if (!cacti_sizeof($parents)) {
+		return true;
+	}
+
+	// a caller that holds a transaction keeps it; otherwise the batches get their own
+	$connection  = db_current_connection(false);
+	$transaction = $connection instanceof PDO && !$connection->inTransaction() && db_begin_transaction();
+
+	foreach (array_chunk($parents, 1000) as $chunk) {
+		$deleted = db_execute_prepared('DELETE
 			FROM graph_tree_items
 			WHERE graph_tree_id = ?
-			AND parent = ?',
-			[$tree_id, $leaf_id]);
+			AND parent IN (' . implode(',', array_fill(0, cacti_sizeof($chunk), '?')) . ')',
+			array_merge([$tree_id], $chunk));
 
-		if ($update_cache) {
-			/**
-			 * Save the last time a tree branch was created/updated
-			 * for Caching.
-			 */
-			set_config_option('time_last_change_branch', time());
+		if ($deleted === false) {
+			if ($transaction) {
+				db_rollback_transaction();
+			}
+
+			cacti_log(sprintf('ERROR: Unable to remove the content of Tree Branch %d in Tree %d', $leaf_id, $tree_id), false, 'TREE');
+
+			return false;
 		}
 	}
+
+	if ($transaction && !db_commit_transaction()) {
+		cacti_log(sprintf('ERROR: Unable to remove the content of Tree Branch %d in Tree %d', $leaf_id, $tree_id), false, 'TREE');
+
+		return false;
+	}
+
+	if ($update_cache) {
+		/**
+		 * Save the last time a tree branch was created/updated
+		 * for Caching.
+		 */
+		set_config_option('time_last_change_branch', time());
+		reset_tree_visible_branches();
+	}
+
+	return true;
 }
 
 /**
@@ -582,6 +648,12 @@ function api_tree_move_node(int $tree_id, int|string $node_id, int|string $new_p
 
 	$data  = api_tree_parse_node_data($node_id);
 
+	if (!api_tree_move_allowed($tree_id, (int) $data['leaf_id'], (int) $pdata['leaf_id'])) {
+		cacti_log("ERROR: Invalid Parent Node '$new_parent' for NodeID: '$node_id' in TreeID: '$tree_id', Function move_node", false);
+
+		return;
+	}
+
 	if ($data['parent'] != $pdata['leaf_id']) {
 		db_execute_prepared('UPDATE graph_tree_items
 			SET parent = ?, position = ?
@@ -593,6 +665,10 @@ function api_tree_move_node(int $tree_id, int|string $node_id, int|string $new_p
 
 		api_tree_sort_branch($data['leaf_id'], $tree_id, true, false);
 		api_tree_sort_moved_subtree($tree_id, (int) $data['leaf_id']);
+
+		// the item now counts towards other branches
+		set_config_option('time_last_change_branch', time());
+		reset_tree_visible_branches();
 	} elseif (isset($data['leaf_id']) && $data['leaf_id'] > 0 && isset($pdata['leaf_id']) && $pdata['leaf_id'] >= 0) {
 		db_execute_prepared('UPDATE graph_tree_items
 			SET position = ?
@@ -607,6 +683,7 @@ function api_tree_move_node(int $tree_id, int|string $node_id, int|string $new_p
 		 * for Caching.
 		 */
 		set_config_option('time_last_change_branch', time());
+		reset_tree_visible_branches();
 
 		api_tree_sort_branch($data['leaf_id'], $tree_id, true, false);
 	} else {
@@ -614,6 +691,56 @@ function api_tree_move_node(int $tree_id, int|string $node_id, int|string $new_p
 	}
 
 	return;
+}
+
+/**
+ * Checks that a tree item may be placed under a new parent: the item belongs to
+ * the tree, and the new parent is the tree root or an item of the same tree
+ * whose ancestors are neither the item itself nor part of a parent cycle.
+ *
+ * @param int $tree_id   The ID of the tree.
+ * @param int $leaf_id   The ID of the item being moved.
+ * @param int $parent_id The ID of the new parent item, 0 for the tree root.
+ *
+ * @return bool True if the move keeps the tree a tree, false otherwise.
+ */
+function api_tree_move_allowed(int $tree_id, int $leaf_id, int $parent_id) : bool {
+	if ($tree_id <= 0 || $leaf_id <= 0 || $parent_id < 0) {
+		return false;
+	}
+
+	$leaf_tree = db_fetch_cell_prepared('SELECT graph_tree_id
+		FROM graph_tree_items
+		WHERE id = ?',
+		[$leaf_id]);
+
+	if ($leaf_tree != $tree_id) {
+		return false;
+	}
+
+	$visited = [];
+
+	while ($parent_id > 0) {
+		if ($parent_id == $leaf_id || isset($visited[$parent_id])) {
+			return false;
+		}
+
+		$visited[$parent_id] = true;
+
+		$parent = db_fetch_cell_prepared('SELECT parent
+			FROM graph_tree_items
+			WHERE id = ?
+			AND graph_tree_id = ?',
+			[$parent_id, $tree_id]);
+
+		if (!is_numeric($parent)) {
+			return false;
+		}
+
+		$parent_id = (int) $parent;
+	}
+
+	return true;
 }
 
 /**
@@ -1030,6 +1157,9 @@ int $host_id, int $site_id, int $host_grouping_type, int $sort_children_type, bo
 				 */
 				set_config_option('time_last_change_branch', time());
 			}
+
+			// an edit can change the parent, device, site or graph of the item
+			reset_tree_visible_branches();
 		}
 	} finally {
 		api_tree_release_write_lock($tree_id);
@@ -1098,22 +1228,26 @@ function naturally_sort_graphs(array $a, array $b) : int {
  * @return int The branch ordering type. Returns 1 if the leaf node is not found.
  */
 function api_tree_get_branch_ordering(int $leaf_id) : int {
-	$leaf = db_fetch_row_prepared('SELECT sort_children_type, parent, graph_tree_id FROM graph_tree_items WHERE id = ?', [$leaf_id]);
+	$visited = [];
 
-	if (cacti_sizeof($leaf)) {
-		if ($leaf['sort_children_type'] == 0) {
-			$parent = $leaf['parent'];
+	while (true) {
+		$leaf = db_fetch_row_prepared('SELECT sort_children_type, parent, graph_tree_id FROM graph_tree_items WHERE id = ?', [$leaf_id]);
 
-			if ($parent > 0) {
-				return api_tree_get_branch_ordering($parent);
-			} else {
-				return (int) db_fetch_cell_prepared('SELECT sort_type FROM graph_tree WHERE id = ?', [$leaf['graph_tree_id']]);
-			}
-		} else {
-			return $leaf['sort_children_type'];
+		if (!cacti_sizeof($leaf)) {
+			return 1;
 		}
-	} else {
-		return 1;
+
+		if ($leaf['sort_children_type'] != 0) {
+			return (int) $leaf['sort_children_type'];
+		}
+
+		$visited[$leaf_id] = true;
+		$leaf_id           = (int) $leaf['parent'];
+
+		// inherit from the tree at the root, or when the parents loop
+		if ($leaf_id <= 0 || isset($visited[$leaf_id])) {
+			return (int) db_fetch_cell_prepared('SELECT sort_type FROM graph_tree WHERE id = ?', [$leaf['graph_tree_id']]);
+		}
 	}
 }
 
@@ -1287,69 +1421,88 @@ function api_tree_sort_branch(int|string $leaf_id, int $tree_id = 0, bool $lock 
 	$tree_id    = (int) $tree_id;
 	$is_alpha   = ($sort_style === TREE_ORDERING_ALPHABETIC);
 
-	$rows = db_fetch_assoc_prepared('SELECT id, title, position, sort_children_type
-		FROM graph_tree_items AS gti
-		WHERE parent = ?
-		AND graph_tree_id = ?
-		AND local_graph_id = 0
-		AND host_id = 0
-		AND site_id = 0 ' . ($is_alpha ? 'ORDER BY title' : 'ORDER BY position'),
-		[$parent, $tree_id]);
+	/**
+	 * Sorting an inheriting branch sorts its children through this function
+	 * again. A parent already being sorted further up the same walk means a
+	 * stored parent cycle, which would otherwise recurse forever.
+	 */
+	static $sorting = [];
 
-	api_tree_sort_rows($rows, 'title', $sort_style, $tree_id, $recurse, $sequence, $updates, true);
+	$sort_key = $tree_id . ':' . $parent;
 
-	$rows = db_fetch_assoc_prepared('SELECT s.name, gti.id, gti.position, gti.sort_children_type
-		FROM graph_tree_items AS gti
-		INNER JOIN sites AS s
-		ON s.id = gti.site_id
-		WHERE parent = ?
-		AND graph_tree_id = ?
-		AND local_graph_id = 0
-		AND site_id > 0 ' . ($is_alpha ? 'ORDER BY s.name' : 'ORDER BY position'),
-		[$parent, $tree_id]);
+	if (isset($sorting[$sort_key])) {
+		return;
+	}
 
-	api_tree_sort_rows($rows, 'name', $sort_style, $tree_id, $recurse, $sequence, $updates, true);
+	$sorting[$sort_key] = true;
 
-	$rows = db_fetch_assoc_prepared('SELECT h.description, gti.id, gti.position
-		FROM graph_tree_items AS gti
-		INNER JOIN host AS h
-		ON h.id=gti.host_id
-		WHERE parent = ?
-		AND graph_tree_id = ?
-		AND host_id > 0 ' . ($is_alpha ? 'ORDER BY h.description' : 'ORDER BY position'),
-		[$parent, $tree_id]);
+	try {
+		$rows = db_fetch_assoc_prepared('SELECT id, title, position, sort_children_type
+			FROM graph_tree_items AS gti
+			WHERE parent = ?
+			AND graph_tree_id = ?
+			AND local_graph_id = 0
+			AND host_id = 0
+			AND site_id = 0 ' . ($is_alpha ? 'ORDER BY title' : 'ORDER BY position'),
+			[$parent, $tree_id]);
 
-	api_tree_sort_rows($rows, 'description', $sort_style, $tree_id, $recurse, $sequence, $updates, false);
+		api_tree_sort_rows($rows, 'title', $sort_style, $tree_id, $recurse, $sequence, $updates, true);
 
-	$rows = db_fetch_assoc_prepared('SELECT gtg.title_cache, gti.id, gti.position
-		FROM graph_tree_items AS gti
-		INNER JOIN graph_templates_graph AS gtg
-		ON gtg.local_graph_id=gti.local_graph_id
-		WHERE parent = ?
-		AND graph_tree_id = ?
-		AND gti.local_graph_id > 0 ' . ($is_alpha ? 'ORDER BY gtg.title_cache' : 'ORDER BY position'),
-		[$parent, $tree_id]);
+		$rows = db_fetch_assoc_prepared('SELECT s.name, gti.id, gti.position, gti.sort_children_type
+			FROM graph_tree_items AS gti
+			INNER JOIN sites AS s
+			ON s.id = gti.site_id
+			WHERE parent = ?
+			AND graph_tree_id = ?
+			AND local_graph_id = 0
+			AND site_id > 0 ' . ($is_alpha ? 'ORDER BY s.name' : 'ORDER BY position'),
+			[$parent, $tree_id]);
 
-	api_tree_sort_rows($rows, 'title_cache', $sort_style, $tree_id, $recurse, $sequence, $updates, false);
+		api_tree_sort_rows($rows, 'name', $sort_style, $tree_id, $recurse, $sequence, $updates, true);
 
-	foreach (array_chunk($updates, 500, true) as $chunk) {
-		$case_sql = '';
-		$params   = [];
-		$ids      = [];
+		$rows = db_fetch_assoc_prepared('SELECT h.description, gti.id, gti.position
+			FROM graph_tree_items AS gti
+			INNER JOIN host AS h
+			ON h.id=gti.host_id
+			WHERE parent = ?
+			AND graph_tree_id = ?
+			AND host_id > 0 ' . ($is_alpha ? 'ORDER BY h.description' : 'ORDER BY position'),
+			[$parent, $tree_id]);
 
-		foreach ($chunk as $item_id => $pos) {
-			$case_sql .= ' WHEN ? THEN ?';
-			$params[]  = (int) $item_id;
-			$params[]  = (int) $pos;
-			$ids[]     = (int) $item_id;
+		api_tree_sort_rows($rows, 'description', $sort_style, $tree_id, $recurse, $sequence, $updates, false);
+
+		$rows = db_fetch_assoc_prepared('SELECT gtg.title_cache, gti.id, gti.position
+			FROM graph_tree_items AS gti
+			INNER JOIN graph_templates_graph AS gtg
+			ON gtg.local_graph_id=gti.local_graph_id
+			WHERE parent = ?
+			AND graph_tree_id = ?
+			AND gti.local_graph_id > 0 ' . ($is_alpha ? 'ORDER BY gtg.title_cache' : 'ORDER BY position'),
+			[$parent, $tree_id]);
+
+		api_tree_sort_rows($rows, 'title_cache', $sort_style, $tree_id, $recurse, $sequence, $updates, false);
+
+		foreach (array_chunk($updates, 500, true) as $chunk) {
+			$case_sql = '';
+			$params   = [];
+			$ids      = [];
+
+			foreach ($chunk as $item_id => $pos) {
+				$case_sql .= ' WHEN ? THEN ?';
+				$params[]  = (int) $item_id;
+				$params[]  = (int) $pos;
+				$ids[]     = (int) $item_id;
+			}
+
+			$in_sql = implode(', ', array_fill(0, count($ids), '?'));
+
+			db_execute_prepared('UPDATE graph_tree_items
+				SET position = CASE id' . $case_sql . ' END
+				WHERE id IN (' . $in_sql . ')',
+				array_merge($params, $ids));
 		}
-
-		$in_sql = implode(', ', array_fill(0, count($ids), '?'));
-
-		db_execute_prepared('UPDATE graph_tree_items
-			SET position = CASE id' . $case_sql . ' END
-			WHERE id IN (' . $in_sql . ')',
-			array_merge($params, $ids));
+	} finally {
+		unset($sorting[$sort_key]);
 	}
 
 	if ($lock) {

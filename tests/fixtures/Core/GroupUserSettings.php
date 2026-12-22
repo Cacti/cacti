@@ -112,6 +112,10 @@ function kill_session_var(string $var_name) : void {
 	unset($_SESSION[$var_name]);
 }
 
+// the per-request tree visibility cache of lib/auth.php
+function reset_tree_visible_branches() : void {
+}
+
 function is_user_perms_valid(int $user_id) : bool {
 	return $GLOBALS['valid'];
 }
