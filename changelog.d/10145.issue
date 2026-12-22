@@ -1,0 +1,1 @@
+Lint Cacti's browser scripts with ESLint and fail on undeclared or unintended globals
