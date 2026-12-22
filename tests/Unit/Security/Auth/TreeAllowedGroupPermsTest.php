@@ -67,7 +67,7 @@ function get_total_row_data(int $user_id, string $sql, array $params, string $cl
 	return (int) db_fetch_cell_prepared($sql, $params);
 }
 
-foreach (['auth_check_perms', 'is_tree_allowed', 'get_allowed_trees'] as $function) {
+foreach (['auth_check_perms', 'auth_tree_permitted', 'is_tree_allowed', 'get_allowed_trees'] as $function) {
 	\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/auth.php', $function, __NAMESPACE__);
 }
 

@@ -165,6 +165,9 @@ function api_graph_remove(int $local_graph_id) : void {
 	db_execute_prepared('DELETE FROM reports_items WHERE local_graph_id = ?', [$local_graph_id]);
 	db_execute_prepared('DELETE FROM graph_local WHERE id = ?', [$local_graph_id]);
 
+	// the tree items of the graph are gone
+	reset_tree_visible_branches();
+
 	object_cache_update_totals('delete');
 
 	/**
@@ -269,6 +272,9 @@ function api_graph_remove_multi(array $local_graph_ids) : void {
 		db_execute_prepared("DELETE FROM reports_items WHERE local_graph_id IN ($in)", $params);
 		db_execute_prepared("DELETE FROM graph_local WHERE id IN ($in)", $params);
 	}
+
+	// the tree items of the graphs are gone
+	reset_tree_visible_branches();
 
 	/**
 	 * Save the last time a graph was created/updated

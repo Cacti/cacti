@@ -14,7 +14,7 @@ test('SpikeKill mutations preserve budgets, gaps, filters and failure outcomes',
 	expect($passed)->toContain('rra-budget', 'nan-budget', 'preserve-gaps', 'zero-last', 'unknown-bounds',
 		'dispatch-write', 'dispatch-backup', 'dispatch-copy', 'dispatch-restore', 'combined-results', 'dump-empty',
 		'dump-failure', 'full-mutation-success', 'full-mutation-restore-failure',
-		'full-mutation-requested-backup', 'full-mutation-partial-backup');
+		'full-mutation-requested-backup', 'full-mutation-partial-backup', 'temporary-paths-unix', 'temporary-paths-win32');
 	$source = file_get_contents(dirname(__DIR__, 4) . '/lib/spikekill.php');
 
 	if (str_contains($source, 'selectedDataSources')) {
