@@ -57,6 +57,7 @@
         "php-mqtt/client": "^2.2",
         "phpseclib/phpseclib": "^3.0.60",
         "psr/clock": "^1.0",
+        "psr/event-dispatcher": "^1.0",
         "psr/http-client": "^1.0",
         "psr/http-message": "^2.0",
         "psr/log": "^3.0",
@@ -142,7 +143,8 @@
             "Cacti\\HtmlSanitizer\\": "lib/HtmlSanitizer/",
             "Cacti\\Http\\": "lib/Http/",
             "Cacti\\RateLimiter\\": "lib/RateLimiter/",
-            "Cacti\\Clock\\": "lib/Clock/"
+            "Cacti\\Clock\\": "lib/Clock/",
+            "Cacti\\Psr\\": "lib/Psr/"
         },
         "files": [
             "lib/Clock/functions.php"
