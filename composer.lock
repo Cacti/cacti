@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "776ee08be067ddd3dfc284fb7940a21b",
+    "content-hash": "5907d91dada6b320d77ef8d761798a64",
     "packages": [
         {
             "name": "doctrine/lexer",
@@ -2386,16 +2386,16 @@
         },
         {
             "name": "slim/slim",
-            "version": "4.16.2",
+            "version": "4.16.3",
             "source": {
                 "type": "git",
                 "url": "https://github.com/slimphp/Slim.git",
-                "reference": "08606f7b0892a232ab199f302961799a5f637bb7"
+                "reference": "781bc67c6f96df7290d66f56d0ed60f9b4c3cc6c"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/slimphp/Slim/zipball/08606f7b0892a232ab199f302961799a5f637bb7",
-                "reference": "08606f7b0892a232ab199f302961799a5f637bb7",
+                "url": "https://api.github.com/repos/slimphp/Slim/zipball/781bc67c6f96df7290d66f56d0ed60f9b4c3cc6c",
+                "reference": "781bc67c6f96df7290d66f56d0ed60f9b4c3cc6c",
                 "shasum": ""
             },
             "require": {
@@ -2498,7 +2498,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-19T10:29:27+00:00"
+            "time": "2026-12-21T20:35:33+00:00",
+            "published-time": "2026-12-21T21:09:38+00:00"
         },
         {
             "name": "stevenmaguire/oauth2-keycloak",
