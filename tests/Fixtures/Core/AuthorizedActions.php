@@ -109,7 +109,7 @@ function __esc(string $text, mixed ...$args) : string {
 }
 
 function read_config_option(string $option) : string {
-	return $option === 'font_method' ? '0' : '';
+	return ['font_method' => '0', 'settings_oauth2_provider' => 'azure'][$option] ?? '';
 }
 
 function get_selected_theme() : string {
@@ -196,6 +196,50 @@ $_POST                     = ['__csrf_magic' => \csrf_guard()->token()];
 $_SESSION[SESS_USER_ID]    = 5;
 $GLOBALS['token_checks']   = 0;
 $GLOBALS['writes']         = $GLOBALS['messages'] = [];
+
+// The administrator OAuth flow keeps the provider's PKCE verifier from the
+// redirect to the code exchange and drops it when the state does not match.
+// The Entra ID provider receives the stored tenant as a string.
+if (($argv[1] ?? '') === 'oauth-tenant') {
+	$locals = run_controller('oauth2.php', "/^(\\\$providerName = read_config_option\\('settings_oauth2_provider'\\);.*?^\\})/sm", ['params' => [], 'tenantId' => 42]);
+	check($locals['params'] === ['tenantId' => '42'], 'OAuth tenant was not passed to the provider as a string');
+	exit;
+}
+
+if (in_array($argv[1] ?? '', ['oauth-redirect', 'oauth-state', 'oauth-callback'], true)) {
+	require $root . '/lib/CactiOAuth.php';
+	class_alias(\CactiOAuth::class, __NAMESPACE__ . '\\CactiOAuth');
+	$mode    = $argv[1];
+	$history = [];
+	$handler = \GuzzleHttp\HandlerStack::create(new \GuzzleHttp\Handler\MockHandler([
+		new \GuzzleHttp\Psr7\Response(200, ['Content-Type' => 'application/json'], '{"access_token":"access","refresh_token":"refresh","expires_in":3600}'),
+	]));
+	$handler->push(\GuzzleHttp\Middleware::history($history));
+	$provider = \CactiOAuth::getProvider('azure', ['clientId' => 'id', 'clientSecret' => 'secret', 'redirectUri' => 'https://cacti.example/oauth2.php', 'tenantId' => 'tenant']);
+	$provider->setHttpClient(new \GuzzleHttp\Client(['handler' => $handler]));
+	$_SESSION = ['oauth2state' => 'expected', 'oauth2pkce' => 'saved-verifier'];
+	$_REQUEST = match ($mode) {
+		'oauth-redirect' => [],
+		'oauth-state'    => ['code' => 'auth-code', 'state' => 'forged'],
+		default          => ['code' => 'auth-code', 'state' => 'expected'],
+	};
+	register_shutdown_function(static function () use ($mode, $provider, &$history) : void {
+		if ($mode === 'oauth-redirect') {
+			check(str_starts_with((string) ($GLOBALS['redirect'] ?? ''), 'Location: https://login.microsoftonline.com/tenant/oauth2/v2.0/authorize?'), 'OAuth redirect did not reach the tenant');
+			check(($_SESSION['oauth2pkce'] ?? null) === $provider->getPkceCode() && $_SESSION['oauth2pkce'] !== 'saved-verifier', 'OAuth redirect did not keep the new PKCE verifier');
+		} elseif ($mode === 'oauth-state') {
+			check($_SESSION === [] && $history === [], 'Forged OAuth state kept the session values or redeemed the code');
+		} else {
+			parse_str((string) $history[0]['request']->getBody(), $body);
+			check(($body['code_verifier'] ?? null) === 'saved-verifier' && !isset($_SESSION['oauth2pkce']), 'OAuth callback did not send the saved PKCE verifier once');
+		}
+	});
+	ob_start();
+	run_controller('oauth2.php', "/^(if \\(!isrv\\('code'\\) && !isrv\\('error'\\)\\).*)\\z/sm", ['provider' => $provider, 'options' => \CactiOAuth::getDefaultOptions('azure')]);
+	check(str_contains((string) ob_get_clean(), 'refresh'), 'OAuth callback did not print the refresh token');
+	check($mode === 'oauth-callback', 'OAuth ' . $mode . ' did not end the response');
+	exit;
+}
 
 if (($argv[1] ?? '') === 'profile') {
 	ob_start();
