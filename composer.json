@@ -57,12 +57,13 @@
         "php-mqtt/client": "^2.2",
         "phpseclib/phpseclib": "^3.0.60",
         "psr/clock": "^1.0",
+        "psr/event-dispatcher": "^1.0",
         "psr/http-client": "^1.0",
         "psr/http-message": "^2.0",
         "psr/log": "^3.0",
         "react/dns": "^1.14",
         "react/event-loop": "^1.6",
-        "slim/slim": "^4.16.2",
+        "slim/slim": "^4.16.3",
         "stevenmaguire/oauth2-keycloak": "^6.1.0",
         "stevenmaguire/oauth2-microsoft": "^2.2",
         "symfony/console": "^7.4",
@@ -145,7 +146,8 @@
             "Cacti\\HtmlSanitizer\\": "lib/HtmlSanitizer/",
             "Cacti\\Http\\": "lib/Http/",
             "Cacti\\RateLimiter\\": "lib/RateLimiter/",
-            "Cacti\\Clock\\": "lib/Clock/"
+            "Cacti\\Clock\\": "lib/Clock/",
+            "Cacti\\Psr\\": "lib/Psr/"
         },
         "files": [
             "lib/Clock/functions.php"
