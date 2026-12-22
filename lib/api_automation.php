@@ -5520,6 +5520,9 @@ function automation_tree_rule_create_tree(array $tree_data, array $branch_data) 
 			}
 		}
 
+		// branches may have been added to the tree
+		reset_tree_visible_branches();
+
 		return [$tree_id, $parent];
 	} else {
 		return [0, 0];
