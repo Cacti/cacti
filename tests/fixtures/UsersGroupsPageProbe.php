@@ -295,6 +295,8 @@ slice('lib/html.php', 'htmle');
 slice('lib/html.php', 'html_escape');
 // the real permission cache resets, so a test sees which cache rows they clear
 slice('lib/functions.php', 'array_rekey');
+slice('lib/auth.php', 'tree_visible_branches_cache');
+slice('lib/auth.php', 'reset_tree_visible_branches');
 slice('lib/auth.php', 'reset_user_perms');
 slice('lib/auth.php', 'reset_group_perms');
 // the shared handler the pages run for every permission and membership change
