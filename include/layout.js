@@ -6143,22 +6143,19 @@ var snmp_priv_passphrase = '';
 var snmp_security_initialized = false;
 var snmp_updating = false;
 
+/* Remember the protocols and passphrases while they are set. A protocol reads
+ * [None] when a lower security level has set it aside, so keep what was
+ * remembered: updateSNMPFields() restores it when the level is raised again. */
 function storeSNMPSecurity() {
 	if ($('#snmp_version').val() == '3') {
 		if ($('#snmp_auth_protocol').val() != '[None]') {
 			snmp_auth_protocol = $('#snmp_auth_protocol').val();
 			snmp_password = $('#snmp_password').val();
-		} else {
-			snmp_auth_protocol = '';
-			snmp_password = '';
 		}
 
 		if ($('#snmp_priv_protocol').val() != '[None]') {
 			snmp_priv_protocol = $('#snmp_priv_protocol').val();
 			snmp_priv_passphrase = $('#snmp_priv_passphrase').val();
-		} else {
-			snmp_priv_protocol = '';
-			snmp_priv_passphrase = '';
 		}
 	} else {
 		$('#snmp_security_level').val(defaultSNMPSecurityLevel);

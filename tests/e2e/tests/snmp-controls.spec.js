@@ -119,3 +119,36 @@ test('jQuery UI selectmenus refresh after a security level change without leakin
 	await expect(page.locator('#row_snmp_password')).toBeVisible();
 	expect(await page.evaluate(() => ['selectmenu' in window, window.snmp_updating])).toEqual([false, false]);
 });
+
+for (const level of ['authNoPriv', 'authPriv']) {
+	test(`returning from noAuthNoPriv to ${level} restores the protocols and passphrases`, async ({ page }) => {
+		await setup(page, { ...credentials, snmp_auth_protocol: 'MD5', snmp_priv_protocol: 'DES' });
+		const choose = value => page.evaluate(value => {
+			$('#snmp_security_level').val(value);
+			setSNMP();
+		}, value);
+		const form = () => page.evaluate(() => Object.fromEntries(['snmp_auth_protocol', 'snmp_password', 'snmp_password_confirm', 'snmp_priv_protocol', 'snmp_priv_passphrase', 'snmp_priv_passphrase_confirm']
+			.map(name => [name, $('#' + name).val()])));
+
+		await choose('noAuthNoPriv');
+		expect(await form()).toMatchObject({ snmp_auth_protocol: '[None]', snmp_password: '', snmp_priv_protocol: '[None]', snmp_priv_passphrase: '' });
+
+		await choose(level);
+		const restored = { snmp_auth_protocol: 'MD5', snmp_password: 'auth-fixture', snmp_password_confirm: 'auth-fixture' };
+		expect(await form()).toMatchObject(level === 'authPriv'
+			? { ...restored, snmp_priv_protocol: 'DES', snmp_priv_passphrase: 'privacy-fixture', snmp_priv_passphrase_confirm: 'privacy-fixture' }
+			: { ...restored, snmp_priv_protocol: '[None]', snmp_priv_passphrase: '' });
+	});
+}
+
+test('a device first set up at noAuthNoPriv still gets the default protocols when raised', async ({ page }) => {
+	await setup(page, { snmp_version: '3', snmp_auth_protocol: '[None]', snmp_priv_protocol: '[None]', snmp_password: '', snmp_priv_passphrase: '' });
+	expect(await page.evaluate(() => $('#snmp_security_level').val())).toBe('noAuthNoPriv');
+
+	const raised = await page.evaluate(() => {
+		$('#snmp_security_level').val('authPriv');
+		setSNMP();
+		return [$('#snmp_auth_protocol').val(), $('#snmp_priv_protocol').val(), $('#snmp_password').val()];
+	});
+	expect(raised).toEqual(['SHA', 'AES', '']);
+});
