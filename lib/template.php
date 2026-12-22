@@ -1734,6 +1734,9 @@ function graph_to_graph_template(int $local_graph_id, string $graph_title) : voi
 	// delete the old graph local entry
 	db_execute_prepared('DELETE FROM graph_local WHERE id = ?', [$local_graph_id]);
 	db_execute_prepared('DELETE FROM graph_tree_items WHERE local_graph_id = ?', [$local_graph_id]);
+
+	// the tree items of the graph are gone
+	reset_tree_visible_branches();
 }
 
 /**

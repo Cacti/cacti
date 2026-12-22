@@ -130,6 +130,10 @@ function db_fetch_assoc(string $sql, bool $log = true, array $params = []) : arr
 	return $GLOBALS['fixture_rows'];
 }
 
+function get_simple_graph_perms(int $user_id) : bool {
+	return $GLOBALS['fixture_simple_perms'];
+}
+
 function get_total_row_data(int $user_id, string $sql, array $params, string $class) : int {
 	return 5;
 }
@@ -142,11 +146,27 @@ function is_tree_branch_empty(mixed $tree_id, mixed $parent) : bool {
 	return false;
 }
 
+function get_tree_visible_branches(int|array $tree_id, int $user_id = 0) : array {
+	if (is_array($tree_id)) {
+		$GLOBALS['fixture_filled_users'][] = $user_id;
+
+		return [20 => true];
+	}
+
+	return [0 => true];
+}
+
 function is_tree_allowed(mixed $tree_id) : bool {
 	return true;
 }
 
 function db_fetch_assoc_prepared(string $sql, array $params = [], bool $log = true) : array {
+	if (str_contains($sql, 'SELECT DISTINCT gt.id')) {
+		$GLOBALS['fixture_filtered_trees'][] = $sql;
+
+		return [['id' => 1]];
+	}
+
 	if (str_contains($sql, 'FROM user_auth_group_members')) {
 		return [['user_id' => 3], ['user_id' => 4]];
 	}
@@ -194,7 +214,7 @@ final class FixtureLdapProvider extends LdapLoginProvider {
 	}
 }
 
-foreach (['get_basic_auth_username', 'get_allowed_tree_content', 'get_allowed_branches', 'get_allowed_sites', 'auth_ldap_search_account_failed', 'auth_ldap_search_account_rejected', 'auth_ldap_directory_failed', 'auth_ldap_directory_error', 'reset_group_perms', 'reset_user_perms'] as $function) {
+foreach (['get_basic_auth_username', 'get_allowed_tree_content', 'get_allowed_branches', 'get_allowed_sites', 'auth_ldap_search_account_failed', 'auth_ldap_search_account_rejected', 'auth_ldap_directory_failed', 'auth_ldap_directory_error', 'tree_visible_branches_cache', 'reset_tree_visible_branches', 'reset_group_perms', 'reset_user_perms'] as $function) {
 	\cacti_fixture_source_function($root . '/lib/auth.php', $function, __NAMESPACE__);
 }
 
@@ -274,13 +294,16 @@ check(get_allowed_branches('', 'name', '', $total, 6) === $GLOBALS['fixture_rows
 check($GLOBALS['fixture_device_users'] === [6], 'The requested user\'s devices were not checked');
 check(str_ends_with(trim($GLOBALS['fixture_sql'][0]), 'WHERE gti.host_id > 0'), 'The tree device query gained a dangling condition');
 check(str_contains($GLOBALS['fixture_sql'][1], 'AND h.id IN (2)'), 'Branch devices were not limited to permitted devices on a tree');
+check($GLOBALS['fixture_filled_users'] === [6] && str_contains($GLOBALS['fixture_sql'][1], 'IN (0,20)'), 'The branches were not limited to those the requested user can use');
 
 $GLOBALS['fixture_sql']        = [];
 $GLOBALS['fixture_params']     = [];
 $GLOBALS['fixture_tree_hosts'] = [['id' => 3, 'description' => 'three']];
 get_allowed_branches('gti.title != ""', 'name', '', $total, 6);
-check(str_contains($GLOBALS['fixture_sql'][0], 'WHERE gti.host_id > 0 AND gti.title != ""'), 'The tree device query lost its filter');
+check(str_contains($GLOBALS['fixture_sql'][0], 'WHERE gti.host_id > 0 AND (gti.title != "")'), 'The tree device query lost its filter');
 check(str_contains($GLOBALS['fixture_sql'][1], 'AND 1 = 0'), 'Branch devices were listed when no permitted device is on a tree');
+
+check(str_contains($GLOBALS['fixture_filtered_trees'][0], 'gti.title != ""'), 'The tree lookup lost its branch filter');
 
 // 4. Sites are only listed for a signed in user, and only those holding a permitted device.
 $GLOBALS['fixture_sql']          = [];
@@ -299,7 +322,7 @@ check($GLOBALS['fixture_sql'] === [], 'Sites were queried without a permitted de
 $GLOBALS['fixture_devices'] = [['id' => 3], ['id' => '7']];
 $GLOBALS['fixture_rows']    = [['id' => 2, 'name' => 'Head Office']];
 check(get_allowed_sites('s.name != ""', 'name', '', $total, 0, 2) === $GLOBALS['fixture_rows'] && $total === 5, 'The permitted sites were not listed');
-check(str_contains($GLOBALS['fixture_sql'][0], 'WHERE s.name != "" AND  s.id = ? AND h.id IN (?, ?)') && $GLOBALS['fixture_params'][0] === [2, 3, 7], 'Sites were not limited to the site and permitted devices');
+check(str_contains($GLOBALS['fixture_sql'][0], 'WHERE (s.name != "") AND  s.id = ? AND h.id IN (?, ?)') && $GLOBALS['fixture_params'][0] === [2, 3, 7], 'Sites were not limited to the site and permitted devices');
 
 $GLOBALS['fixture_sql']          = [];
 $GLOBALS['fixture_params']       = [];
@@ -390,8 +413,11 @@ $result = (new FixtureLdapProvider([], ['error_num' => 0]))->authenticate('alice
 check(!$result->success && !$result->isCredentialFailure && str_contains($result->error, 'directory configuration error'), 'A Login Provider without a server was reported as a failed login');
 check(count($GLOBALS['fixture_logs']) === 1 && str_ends_with($GLOBALS['fixture_logs'][0][1], ': No LDAP server is configured'), 'A Login Provider without a server was not logged as critical');
 
-// 6. Resetting permissions also expires the cached permission rows.
+// 6. Resetting permissions also expires the cached permission rows and the visible branches of this request.
+$visible = &tree_visible_branches_cache();
+$visible = ['4:1' => [20 => true]];
 reset_group_perms(2);
+check(tree_visible_branches_cache() === [], 'Resetting a group kept the visible tree branches of this request');
 check(array_column($GLOBALS['fixture_statements'], 0) === [
 	'DELETE FROM user_auth_cache WHERE user_id IN (?,?)',
 	'DELETE FROM user_auth_row_cache WHERE user_id IN (?,?)',
@@ -400,7 +426,9 @@ check(array_column($GLOBALS['fixture_statements'], 0) === [
 
 $GLOBALS['fixture_statements'] = [];
 $_SESSION                      = [SESS_USER_ID => 4, SESS_USER_REALMS => [1], OPTIONS_USER => [], OPTIONS_WEB => [], SESS_AUTH_NAMES => []];
+$visible                       = ['4:1' => [20 => true]];
 reset_user_perms(4);
+check(tree_visible_branches_cache() === [], 'Resetting a user kept the visible tree branches of this request');
 check($GLOBALS['fixture_statements'][1] === ['DELETE FROM user_auth_row_cache WHERE user_id = ?', [4]], 'Resetting a user did not expire the cached permission rows');
 check($_SESSION === [SESS_USER_ID => 4], 'Resetting the signed in user did not reload the session permissions');
 

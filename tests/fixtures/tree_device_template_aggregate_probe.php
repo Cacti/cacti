@@ -44,6 +44,10 @@ function cacti_sizeof(mixed $v) : int {
 	return is_array($v) ? count($v) : 0;
 }
 
+// lib/auth.php owns the per-request tree visibility cache that tree writes drop
+function reset_tree_visible_branches() : void {
+}
+
 function array_rekey(mixed $array, string $key, string|array $value) : array {
 	$ret = [];
 
@@ -218,6 +222,11 @@ switch ($scenario) {
 		}
 
 		function db_fetch_cell_prepared(string $sql, array $params = []) : mixed {
+			// the moved item belongs to tree 7, which the move validation reads first
+			if (str_contains($sql, 'SELECT graph_tree_id')) {
+				return 7;
+			}
+
 			return str_contains($sql, 'SELECT sort_type') ? TREE_ORDERING_NONE : 0;
 		}
 
@@ -262,13 +271,17 @@ switch ($scenario) {
 			}
 		}
 
+		// no database connection: the content is deleted without a transaction of its own
+		function db_current_connection(mixed $db_conn) : mixed {
+			return false;
+		}
+
 		function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
-			if (str_contains($sql, 'SELECT id, host_id, local_graph_id')) {
-				return match ((int) $params[1]) {
-					1       => [['id' => 2, 'host_id' => 0, 'local_graph_id' => 0], ['id' => 3, 'host_id' => 10, 'local_graph_id' => 0]],
-					2       => [['id' => 4, 'host_id' => 11, 'local_graph_id' => 0], ['id' => 5, 'host_id' => 12, 'local_graph_id' => 0]],
-					default => [],
-				};
+			if (str_contains($sql, 'SELECT id, parent, host_id, local_graph_id')) {
+				return [
+					['id' => 2, 'parent' => 1, 'host_id' => 0, 'local_graph_id' => 0], ['id'  => 3, 'parent' => 1, 'host_id' => 10, 'local_graph_id' => 0],
+					['id' => 4, 'parent' => 2, 'host_id' => 11, 'local_graph_id' => 0], ['id' => 5, 'parent' => 2, 'host_id' => 12, 'local_graph_id' => 0],
+				];
 			}
 
 			$GLOBALS['sort_queries'][] = ['sql' => $sql, 'params' => $params];
