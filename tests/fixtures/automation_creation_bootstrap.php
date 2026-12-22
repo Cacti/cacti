@@ -99,7 +99,7 @@ load_actual_functions("$root/lib/functions.php", [
 	'format_cacti_version', 'get_message_title'
 ]);
 load_actual_functions("$root/lib/html_validate.php", ['input_validate_input_number']);
-load_actual_functions("$root/lib/auth.php", ['get_auth_realms']);
+load_actual_functions("$root/lib/auth.php", ['get_auth_realms', 'tree_visible_branches_cache', 'reset_tree_visible_branches']);
 
 // The probes run as the poller, which is not subject to per-user tree permissions.
 function is_tree_allowed(int $tree_id, int $user_id = 0) : bool {

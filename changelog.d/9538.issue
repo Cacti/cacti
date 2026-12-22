@@ -1,0 +1,1 @@
+Replace the abandoned Azure OAuth2 mail provider package with its successor, ipwsystems/oauth2-entraid-provider, and keep the PKCE verifier between the authorization redirect and callback; existing Azure settings keep working
