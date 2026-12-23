@@ -1832,6 +1832,22 @@ function utilities_get_mysql_recommendations() {
 		);
 	}
 
+	$connection_buffer = array(
+		'value'   => '80',
+		'measure' => 'cmem',
+		'class'   => 'warning',
+		// xgettext:no-php-format
+		'comment' => __('This per-connection limit assumes the database can use 80%% of the memory visible to Cacti. N/A means the estimate has no room left or the required settings are unavailable. Check max_connections and the memory available to the database.')
+	);
+
+	$buffer_pool = array(
+		'value'   => '25',
+		'measure' => 'pmem',
+		'class' => 'warning',
+		// xgettext:no-php-format
+		'comment' => __('Cacti estimates 25%% of the total memory visible to PHP. On a shared host or in Docker this can exceed the memory available to the database. Size the buffer pool for the database server or container and leave room for other allocations.')
+	);
+
 	$recommendations += array(
 		'max_connections' => array(
 			'value'   => '100',
@@ -1860,20 +1876,8 @@ function utilities_get_mysql_recommendations() {
 			'class'   => 'warning',
 			'comment' => __('When executing subqueries, having a larger temporary table size, keep those temporary tables in memory.')
 			),
-		'join_buffer_size' => array(
-			'value'   => '80',
-			'measure' => 'cmem',
-			'class'   => 'warning',
-			// xgettext:no-php-format
-			'comment' => __('This per-connection limit assumes the database can use 80%% of the memory visible to Cacti. N/A means the estimate has no room left or the required settings are unavailable. Check max_connections and the memory available to the database.')
-			),
-		'sort_buffer_size' => array(
-			'value'   => '80',
-			'measure' => 'cmem',
-			'class'   => 'warning',
-			// xgettext:no-php-format
-			'comment' => __('This per-connection limit assumes the database can use 80%% of the memory visible to Cacti. N/A means the estimate has no room left or the required settings are unavailable. Check max_connections and the memory available to the database.')
-			),
+		'join_buffer_size' => $connection_buffer,
+		'sort_buffer_size' => $connection_buffer,
 		'innodb_file_per_table' => array(
 			'value'   => 'ON',
 			'measure' => 'equalint',
@@ -1892,13 +1896,7 @@ function utilities_get_mysql_recommendations() {
 			'class'   => 'error',
 			'comment' => __('If your tables have very large indexes, you must operate with the Barracuda innodb_file_format and the innodb_large_prefix equal to 1.  Failure to do this may result in plugins that can not properly create tables.')
 			),
-		'innodb_buffer_pool_size' => array(
-			'value'   => '25',
-			'measure' => 'pmem',
-			'class' => 'warning',
-			// xgettext:no-php-format
-			'comment' => __('Cacti estimates 25%% of the total memory visible to PHP. On a shared host or in Docker this can exceed the memory available to the database. Size the buffer pool for the database server or container and leave room for other allocations.')
-			),
+		'innodb_buffer_pool_size' => $buffer_pool,
 		'innodb_doublewrite' => array(
 			'value'   => 'ON',
 			'measure' => 'equalint',
