@@ -16717,7 +16717,8 @@ msgid "When executing subqueries, having a larger temporary table size, keep tho
 msgstr ""
 
 #: lib/utility.php
-msgid "When performing joins, if they are below this size, they will be kept in memory and never written to a temporary file.  As this is a per connection memory allocation, care must be taken not to increase it too high.  The sum of the join_buffer_size + sort_buffer_size + read_buffer_size + read_rnd_buffer_size + thread_stack + binlog_cache_size + Core MySQL/MariaDB memory should be below 80%.  If the recommendation is negative, you must decrease this and or the sort_buffer_size until the recommendation fits within the allowable memory."
+#, no-php-format
+msgid "This per-connection limit assumes the database can use 80%% of the memory visible to Cacti. N/A means the estimate has no room left or the required settings are unavailable. Check max_connections and the memory available to the database."
 msgstr ""
 
 #: lib/utility.php
@@ -16734,8 +16735,8 @@ msgid "If your tables have very large indexes, you must operate with the Barracu
 msgstr ""
 
 #: lib/utility.php
-#, php-format
-msgid "InnoDB will hold as much tables and indexes in system memory as is possible.  Therefore, you should make the innodb_buffer_pool large enough to hold as much of the tables and index in memory.  Checking the size of the /var/lib/mysql/cacti directory will help in determining this value.  We are recommending 25%% of your systems total memory, but your requirements will vary depending on your systems size."
+#, no-php-format
+msgid "Cacti estimates 25%% of the total memory visible to PHP. On a shared host or in Docker this can exceed the memory available to the database. Size the buffer pool for the database server or container and leave room for other allocations."
 msgstr ""
 
 #: lib/utility.php
