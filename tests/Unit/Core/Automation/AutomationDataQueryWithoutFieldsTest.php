@@ -189,9 +189,6 @@ function dq_with_fields() : array {
 }
 
 function dq_render() : string {
-	$GLOBALS['item_rows'] = [];
-	$GLOBALS['config']    = [];
-
 	set_error_handler(static function (int $errno, string $errstr) : bool {
 		throw new \ErrorException($errstr, 0, $errno);
 	});
