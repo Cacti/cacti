@@ -11,7 +11,7 @@ const layout = fs.readFileSync(path.join(root, 'include/layout.js'), 'utf8').spl
 
 // Keep every function on its original line so Chromium coverage maps onto layout.js.
 function layoutFunctions(names) {
-	const output = layout.map(() => '');
+	const output = layout.map(line => /^(?:var|let) snmp_/.test(line) ? line : '');
 	for (const name of names) {
 		const start = layout.findIndex(line => line.startsWith(`function ${name}(`));
 		const end = layout.indexOf('}', start);
@@ -44,12 +44,6 @@ async function setup(page, values) {
 	await page.addScriptTag({ path: path.join(root, 'include/js/jquery-ui.js') });
 	await page.evaluate(() => {
 		window.notifications = 0;
-		window.snmp_password = '';
-		window.snmp_auth_protocol = '';
-		window.snmp_priv_protocol = '';
-		window.snmp_priv_passphrase = '';
-		window.snmp_security_initialized = false;
-		window.snmp_updating = false;
 		window.defaultSNMPSecurityLevel = 'authPriv';
 		window.defaultSNMPAuthProtocol = 'SHA';
 		window.defaultSNMPPrivProtocol = 'AES';
@@ -71,7 +65,15 @@ async function setup(page, values) {
 	}, values);
 }
 
-const credentials = { snmp_version: '3', snmp_auth_protocol: 'SHA', snmp_priv_protocol: 'AES', snmp_password: 'auth-fixture', snmp_priv_passphrase: 'privacy-fixture' };
+const credentials = {
+	snmp_version: '3',
+	snmp_auth_protocol: 'SHA',
+	snmp_priv_protocol: 'AES',
+	snmp_password: 'auth-fixture',
+	snmp_password_confirm: 'auth-fixture',
+	snmp_priv_passphrase: 'privacy-fixture',
+	snmp_priv_passphrase_confirm: 'privacy-fixture',
+};
 
 test('SNMPv3 without authentication keeps the username row and hides credentials', async ({ page }) => {
 	await setup(page, credentials);
@@ -141,6 +143,38 @@ for (const level of ['authNoPriv', 'authPriv']) {
 	});
 }
 
+test('changing levels preserves blank and mismatched confirmations until corrected', async ({ page }) => {
+	await setup(page, credentials);
+	const level = page.locator('#snmp_security_level');
+	const auth = page.locator('#snmp_password_confirm');
+	const privacy = page.locator('#snmp_priv_passphrase_confirm');
+
+	await auth.fill('');
+	await privacy.fill('different');
+	await level.selectOption('noAuthNoPriv');
+	await expect(privacy).toHaveValue('');
+
+	await level.selectOption('authNoPriv');
+	await expect(auth).toHaveValue('');
+	await expect(page.locator('#authconf .badpassword')).toHaveCount(1);
+
+	await auth.fill('incorrect');
+	await level.selectOption('authPriv');
+	await expect(privacy).toHaveValue('different');
+	await expect(page.locator('#privconf .badpassword')).toHaveCount(1);
+
+	await privacy.fill('');
+	await level.selectOption('authNoPriv');
+	await expect(auth).toHaveValue('incorrect');
+	await level.selectOption('authPriv');
+	await expect(privacy).toHaveValue('');
+
+	await level.selectOption('noAuthNoPriv');
+	await level.selectOption('authPriv');
+	await expect(auth).toHaveValue('incorrect');
+	await expect(privacy).toHaveValue('');
+});
+
 test('a device first set up at noAuthNoPriv still gets the default protocols when raised', async ({ page }) => {
 	await setup(page, { snmp_version: '3', snmp_auth_protocol: '[None]', snmp_priv_protocol: '[None]', snmp_password: '', snmp_priv_passphrase: '' });
 	expect(await page.evaluate(() => $('#snmp_security_level').val())).toBe('noAuthNoPriv');
@@ -168,19 +202,19 @@ test('a device saved without credentials gets the default protocols when host.ph
 });
 
 test('the next form opened in the same page does not get the previous device credentials', async ({ page }) => {
-	await setup(page, credentials);
+	await setup(page, { ...credentials, snmp_auth_protocol: 'MD5', snmp_priv_protocol: 'DES' });
 	const raised = await page.evaluate(markup => {
 		// An AJAX page load replaces the form with the next device, saved without
 		// credentials, and the page resets only the initialized flag.
 		$('#snmp_form').replaceWith(markup);
 		$('#snmp_version').val('3');
 		$('#snmp_auth_protocol, #snmp_priv_protocol').val('[None]');
-		$('#snmp_password, #snmp_priv_passphrase').val('');
+		$('#snmp_password, #snmp_password_confirm, #snmp_priv_passphrase, #snmp_priv_passphrase_confirm').val('');
 		snmp_security_initialized = false;
 		setSNMP();
 		$('#snmp_security_level').val('authPriv');
 		setSNMP();
-		return [$('#snmp_auth_protocol').val(), $('#snmp_password').val(), $('#snmp_priv_protocol').val(), $('#snmp_priv_passphrase').val()];
+		return [$('#snmp_auth_protocol').val(), $('#snmp_password').val(), $('#snmp_password_confirm').val(), $('#snmp_priv_protocol').val(), $('#snmp_priv_passphrase').val(), $('#snmp_priv_passphrase_confirm').val()];
 	}, markup);
-	expect(raised).toEqual(['SHA', '', 'AES', '']);
+	expect(raised).toEqual(['SHA', '', '', 'AES', '', '']);
 });
