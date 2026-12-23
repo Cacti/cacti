@@ -455,6 +455,51 @@ test('install_cacti keeps the installer state when nothing is installed', functi
 	}
 });
 
+test('a database audit previews and repairs missing report retry columns at the current version', function () {
+	$version = clihard_cell('SELECT cacti FROM version');
+	$columns = "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE()
+		AND table_name = 'reports' AND column_name IN ('retry_count', 'retry_time')";
+	$collation = "SELECT table_collation FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'reports'";
+
+	/* Keep the original reports intact, including any pending retries. */
+	clihard_exec('CREATE TABLE clihard_reports LIKE reports');
+
+	try {
+		clihard_exec('ALTER TABLE clihard_reports DROP COLUMN retry_count, DROP COLUMN retry_time');
+		clihard_exec("INSERT INTO clihard_reports (name, from_name, from_email, email, bcc) VALUES ('Weekly', '', '', '', '')");
+		clihard_exec('RENAME TABLE reports TO clihard_original_reports, clihard_reports TO reports');
+
+		try {
+			clihard_exec('UPDATE version SET cacti = ?', array(trim(file_get_contents(clihard_root() . '/include/cacti_version'))));
+			$original = clihard_cell($collation);
+
+			[$status, $output] = clihard_run('cli/audit_database.php', array('--report'));
+			expect($status)->toBe(1)
+				->and($output)->toContain("Col: 'retry_count'", "Col: 'retry_time'");
+
+			[$status, $output] = clihard_run('cli/audit_database.php', array('--alters'));
+			expect($status)->toBe(0)
+				->and($output)->toContain('ALTER TABLE `reports`', 'ADD COLUMN `retry_count`', 'ADD COLUMN `retry_time`')
+				->and(substr_count($output, '-- Proposed '))->toBe(1)
+				->and((int) clihard_cell($columns))->toBe(0);
+
+			[$status, $output] = clihard_run('cli/audit_database.php', array('--repair'));
+			expect($status)->toBe(0, $output)
+				->and(clihard_cell($collation))->toBe($original)
+				->and(clihard_cell('SELECT name FROM reports WHERE retry_count = 0 AND retry_time = 0'))->toBe('Weekly');
+
+			[$status, $output] = clihard_run('cli/audit_database.php', array('--report'));
+			expect($status)->toBe(0, $output)
+				->and($output)->toContain('Audit was clean');
+		} finally {
+			clihard_exec('RENAME TABLE reports TO clihard_reports, clihard_original_reports TO reports');
+			clihard_exec('UPDATE version SET cacti = ?', array($version));
+		}
+	} finally {
+		clihard_exec('DROP TABLE clihard_reports');
+	}
+});
+
 test('add_data_query, add_graph_template and add_datasource reject objects that do not exist', function () {
 	$fixture = clihard_fixture();
 	$host    = (string) $fixture['host'];

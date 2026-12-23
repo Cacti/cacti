@@ -425,11 +425,11 @@ function plugin_installed($plugin) {
 }
 
 /**
- * Handles the repair database. Used as part of Cacti's CLI functionality.
+ * Preview or apply the schema changes found by the audit.
  *
- * @param bool $run The run.
+ * @param bool $run Execute the changes when true, print them otherwise.
  *
- * @return void No value is returned.
+ * @return bool Whether the audit and any requested repairs succeeded.
  */
 function repair_database($run = true) {
 	global $altersopt, $database_default;
@@ -449,23 +449,20 @@ function repair_database($run = true) {
 				$sql       = $changes['__create_table__'];
 				$operation = 'Create';
 			} else {
-				$tblinfo = db_fetch_row_prepared('SELECT ENGINE, SUBSTRING_INDEX(TABLE_COLLATION, "_", 1) AS COLLATION
+				$tblinfo = db_fetch_row_prepared('SELECT ENGINE
 					FROM information_schema.tables
 					WHERE TABLE_SCHEMA = ?
 					AND TABLE_NAME = ?',
 					array($database_default, $table));
 
-				if (isset($tblinfo['COLLATION'])) {
-					$collation = $tblinfo['COLLATION'];
-				} else {
-					$collation = 'utf8mb4';
+				if (empty($tblinfo['ENGINE'])) {
+					print 'ERROR: Unable to read the storage engine for ' . $table . PHP_EOL;
+
+					return false;
 				}
 
-				if ($tblinfo['ENGINE'] == 'MyISAM') {
-					$suffix = ",\n   ENGINE=InnoDB ROW_FORMAT=Dynamic CHARSET=" . $collation;
-				} else {
-					$suffix = ",\n   ROW_FORMAT=Dynamic CHARSET=" . $collation;
-				}
+				/* Restating CHARSET without COLLATE resets the table's default collation. */
+				$suffix = $tblinfo['ENGINE'] == 'MyISAM' ? ",\n   ENGINE=InnoDB ROW_FORMAT=Dynamic" : ",\n   ROW_FORMAT=Dynamic";
 
 				$sql       = 'ALTER TABLE `' . $table . "`\n   " . implode(",\n   ", $changes) . $suffix . ';';
 				$operation = 'Alter';
@@ -506,11 +503,11 @@ function repair_database($run = true) {
 }
 
 /**
- * Handles the report audit results. Used as part of Cacti's CLI functionality.
+ * Compare the installed schema with the audit schema.
  *
- * @param bool $output The output.
+ * @param bool $output Print a report or collect changes for preview and repair.
  *
- * @return array An array of results.
+ * @return array|bool Changes by table in repair mode, a clean status in report mode, or false on failure.
  */
 function report_audit_results($output = true) {
 	global $config, $database_default, $altersopt;
@@ -535,6 +532,13 @@ function report_audit_results($output = true) {
 
 	if (!is_array($expected_tables)) {
 		print 'FATAL: Unable to query the canonical Cacti audit schema' . PHP_EOL;
+
+		return false;
+	}
+
+	/* A partial import must never make installed indexes look like extras. */
+	if (!$expected_tables || !db_fetch_cell('SELECT COUNT(*) FROM table_indexes')) {
+		print 'FATAL: The audit schema is missing column or index definitions' . PHP_EOL;
 
 		return false;
 	}
@@ -737,7 +741,8 @@ function report_audit_results($output = true) {
 				 */
 				$db_columns = db_fetch_assoc_prepared('SELECT *
 					FROM table_columns
-					WHERE table_name = ?',
+					WHERE table_name = ?
+					ORDER BY table_sequence',
 					array($table_name));
 
 				if (cacti_sizeof($db_columns)) {
@@ -769,11 +774,18 @@ function report_audit_results($output = true) {
 
 				if (cacti_sizeof($indexes)) {
 					foreach($indexes as $i) {
+						/** @var int|string|false $key_exists A count of zero permits an index drop. A failed query does not. */
 						$key_exists = db_fetch_cell_prepared('SELECT COUNT(*)
 							FROM table_indexes
 							WHERE idx_table_name = ?
 							AND idx_key_name = ?',
 							array($i['Table'], $i['Key_name']));
+
+						if ($key_exists === false) {
+							print 'FATAL: Unable to read the audit indexes for ' . $table_name . PHP_EOL;
+
+							return false;
+						}
 
 						$dbc = db_fetch_row_prepared('SELECT *
 							FROM table_indexes
@@ -889,18 +901,20 @@ function report_audit_results($output = true) {
 		}
 	}
 
-	if ($output) {
-		print '---------------------------------------------------------------------------------------------' . PHP_EOL;
-		if (cacti_sizeof($alters)) {
-			print 'ERRORS are fixable using the --repair option.  WARNINGS will not be repaired' . PHP_EOL;
-			print 'due to ambiguous use of the column.' . PHP_EOL;
-		} else {
-			print 'Audit was clean, no errors or warnings' . PHP_EOL;
-		}
-		print '---------------------------------------------------------------------------------------------' . PHP_EOL;
+	if (!$output) {
+		return $alters;
 	}
 
-	return cacti_sizeof($alters) ? false : true;
+	print '---------------------------------------------------------------------------------------------' . PHP_EOL;
+	if (cacti_sizeof($alters)) {
+		print 'ERRORS are fixable using the --repair option.  WARNINGS will not be repaired' . PHP_EOL;
+		print 'due to ambiguous use of the column.' . PHP_EOL;
+	} else {
+		print 'Audit was clean, no errors or warnings' . PHP_EOL;
+	}
+	print '---------------------------------------------------------------------------------------------' . PHP_EOL;
+
+	return empty($alters);
 }
 
 /**
@@ -1180,7 +1194,7 @@ function create_tables($load = true) {
 
 	if (!$exists_columns) {
 		print "Failed to create 'table_columns'";
-		exit;
+		exit(1);
 	}
 
 	db_execute("CREATE TABLE IF NOT EXISTS table_indexes (
@@ -1204,7 +1218,7 @@ function create_tables($load = true) {
 
 	if (!$exists_indexes) {
 		print "Failed to create 'table_indexes'";
-		exit;
+		exit(1);
 	}
 
 	if ($load) {
@@ -1228,7 +1242,7 @@ function create_tables($load = true) {
 
 			if ($db_shell == '') {
 				print 'FATAL: mysql or mariadb command not found' . PHP_EOL;
-				exit;
+				exit(1);
 			}
 		}
 
@@ -1255,9 +1269,11 @@ function create_tables($load = true) {
 			} else {
 				print 'FATAL: Failed Load the Audit Schema' . PHP_EOL;
 				print 'ERROR: ' . implode(",\n   ", $output) . PHP_EOL;
+				exit(1);
 			}
 		} else {
 			print 'FATAL: Failed to find Audit Schema' . PHP_EOL;
+			exit(1);
 		}
 	}
 }
