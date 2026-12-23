@@ -131,3 +131,49 @@ test('SNMP security-level changes finish rendering appropriate authentication an
 	assert.equal(f.rows.get('row_snmp_username'), true);
 	assert.equal(f.values.get('snmp_username'), 'user-fixture');
 });
+
+test('raising the SNMPv3 level restores non-default protocols and the fields as typed', () => {
+	for (const levels of [['noAuthNoPriv'], ['authNoPriv'], ['noAuthNoPriv', 'authNoPriv']]) {
+		const f = fixture();
+		f.values.set('snmp_auth_protocol', 'SHA256');
+		f.values.set('snmp_priv_protocol', 'AES256');
+		f.render();
+		f.values.set('snmp_password_confirm', '');
+		f.values.set('snmp_priv_passphrase_confirm', 'different');
+		const original = new Map(f.values);
+
+		for (const level of levels) {
+			f.values.set('snmp_security_level', level);
+			f.render();
+			assert.equal(f.values.get('snmp_priv_passphrase'), '');
+			assert.equal(f.values.get('snmp_priv_passphrase_confirm'), '');
+			if (level === 'noAuthNoPriv') {
+				assert.equal(f.values.get('snmp_password'), '');
+			}
+		}
+
+		f.values.set('snmp_security_level', 'authPriv');
+		f.render();
+		assert.deepEqual(f.values, original);
+	}
+});
+
+test('a new SNMP form starts with its own defaults and no previous passphrases', () => {
+	const f = fixture();
+	f.values.set('snmp_auth_protocol', 'SHA256');
+	f.values.set('snmp_priv_protocol', 'AES256');
+	f.render();
+	f.values.set('snmp_security_level', 'noAuthNoPriv');
+	f.render();
+
+	f.context.snmp_security_initialized = false;
+	f.render();
+	f.values.set('snmp_security_level', 'authPriv');
+	f.render();
+
+	assert.equal(f.values.get('snmp_auth_protocol'), 'SHA');
+	assert.equal(f.values.get('snmp_priv_protocol'), 'AES');
+	for (const field of ['snmp_password', 'snmp_password_confirm', 'snmp_priv_passphrase', 'snmp_priv_passphrase_confirm']) {
+		assert.equal(f.values.get(field), '');
+	}
+});
