@@ -6137,35 +6137,42 @@ function copyToClipboard(containerId) {
 }
 
 var snmp_password = '';
+let snmp_password_confirm = '';
 var snmp_auth_protocol = '';
 var snmp_priv_protocol = '';
 var snmp_priv_passphrase = '';
+let snmp_priv_passphrase_confirm = '';
 var snmp_security_initialized = false;
 var snmp_updating = false;
 
 /* Remember the protocols and passphrases while they are set. A protocol reads
  * [None] when a lower security level has set it aside, so keep what was
  * remembered: updateSNMPFields() restores it when the level is raised again.
+ * Keep confirmations independent so a blank or mismatch stays invalid.
  * A page resets snmp_security_initialized when it opens a form; start that
  * form with nothing remembered, so an AJAX page load never restores the
  * previous device's credentials. */
 function storeSNMPSecurity() {
 	if (!snmp_security_initialized) {
-		snmp_auth_protocol   = '';
-		snmp_password        = '';
-		snmp_priv_protocol   = '';
+		snmp_auth_protocol = '';
+		snmp_password = '';
+		snmp_password_confirm = '';
+		snmp_priv_protocol = '';
 		snmp_priv_passphrase = '';
+		snmp_priv_passphrase_confirm = '';
 	}
 
 	if ($('#snmp_version').val() == '3') {
 		if ($('#snmp_auth_protocol').val() != '[None]') {
 			snmp_auth_protocol = $('#snmp_auth_protocol').val();
 			snmp_password = $('#snmp_password').val();
+			snmp_password_confirm = $('#snmp_password_confirm').val();
 		}
 
 		if ($('#snmp_priv_protocol').val() != '[None]') {
 			snmp_priv_protocol = $('#snmp_priv_protocol').val();
 			snmp_priv_passphrase = $('#snmp_priv_passphrase').val();
+			snmp_priv_passphrase_confirm = $('#snmp_priv_passphrase_confirm').val();
 		}
 	} else {
 		$('#snmp_security_level').val(defaultSNMPSecurityLevel);
@@ -6238,35 +6245,18 @@ function updateSNMPFields() {
 	let snmp_basic = snmp_version > 0 && !snmp_advanced;
 
 	if (snmp_version == 3) {
-		if ($('#snmp_security_level').val() == 'noAuthNoPriv') {
-			$('#snmp_auth_protocol option[value*="None"]').prop('disabled', false);
-			$('#snmp_priv_protocol option[value*="None"]').prop('disabled', false);
+		const securityLevel = $('#snmp_security_level').val();
 
-			if ($('#snmp_auth_protocol').val() != '[None]') {
-				snmp_auth_protocol = $('#snmp_auth_protocol').val();
-				snmp_password = $('#snmp_password').val();
-			}
+		$('#snmp_auth_protocol option[value*="None"]').prop('disabled', false);
+		$('#snmp_priv_protocol option[value*="None"]').prop('disabled', false);
 
-			if ($('#snmp_priv_protocol').val() != '[None]') {
-				snmp_priv_protocol = $('#snmp_priv_protocol').val();
-				snmp_priv_passphrase = $('#snmp_priv_passphrase').val();
-			}
-
+		if (securityLevel == 'noAuthNoPriv') {
 			$('#snmp_auth_protocol').val('[None]');
-			$('#snmp_priv_protocol').val('[None]');
-		} else if ($('#snmp_security_level').val() == 'authNoPriv') {
-			$('#snmp_auth_protocol option[value*="None"]').prop('disabled', false);
-			$('#snmp_priv_protocol option[value*="None"]').prop('disabled', false);
-
-			if ($('#snmp_priv_protocol').val() != '[None]') {
-				snmp_priv_protocol = $('#snmp_priv_protocol').val();
-				snmp_priv_passphrase = $('#snmp_priv_passphrase').val();
-			}
-
+		} else {
 			if (snmp_auth_protocol != '[None]' && snmp_auth_protocol != '' && $('#snmp_auth_protocol').val() == '[None]') {
 				$('#snmp_auth_protocol').val(snmp_auth_protocol);
 				$('#snmp_password').val(snmp_password);
-				$('#snmp_password_confirm').val(snmp_password);
+				$('#snmp_password_confirm').val(snmp_password_confirm);
 			} else if ($('#snmp_auth_protocol').val() == '[None]' || $('#snmp_auth_protocol').val() == '') {
 				if (defaultSNMPAuthProtocol == '' || defaultSNMPAuthProtocol == '[None]') {
 					$('#snmp_auth_protocol').val('MD5');
@@ -6274,32 +6264,18 @@ function updateSNMPFields() {
 					$('#snmp_auth_protocol').val(defaultSNMPAuthProtocol);
 				}
 			}
-
-			$('#snmp_priv_protocol').val('[None]');
 
 			$('#snmp_auth_protocol option[value*="None"]').prop('disabled', true);
-			$('#snmp_priv_protocol option[value*="None"]').prop('disabled', false);
 			checkSNMPPassphrase('auth');
+		}
+
+		if (securityLevel == 'noAuthNoPriv' || securityLevel == 'authNoPriv') {
+			$('#snmp_priv_protocol').val('[None]');
 		} else {
-			$('#snmp_auth_protocol option[value*="None"]').prop('disabled', false);
-			$('#snmp_priv_protocol option[value*="None"]').prop('disabled', false);
-
-			if (snmp_auth_protocol != '[None]' && snmp_auth_protocol != '' && $('#snmp_auth_protocol').val() == '[None]') {
-				$('#snmp_auth_protocol').val(snmp_auth_protocol);
-				$('#snmp_password').val(snmp_password);
-				$('#snmp_password_confirm').val(snmp_password);
-			} else if ($('#snmp_auth_protocol').val() == '[None]' || $('#snmp_auth_protocol').val() == '') {
-				if (defaultSNMPAuthProtocol == '' || defaultSNMPAuthProtocol == '[None]') {
-					$('#snmp_auth_protocol').val('MD5');
-				} else {
-					$('#snmp_auth_protocol').val(defaultSNMPAuthProtocol);
-				}
-			}
-
 			if (snmp_priv_protocol != '[None]' && snmp_priv_protocol != '' && $('#snmp_priv_protocol').val() == '[None]') {
 				$('#snmp_priv_protocol').val(snmp_priv_protocol);
 				$('#snmp_priv_passphrase').val(snmp_priv_passphrase);
-				$('#snmp_priv_passphrase_confirm').val(snmp_priv_passphrase);
+				$('#snmp_priv_passphrase_confirm').val(snmp_priv_passphrase_confirm);
 			} else if ($('#snmp_priv_protocol').val() == '[None]' || $('#snmp_priv_protocol').val() == '') {
 				if (defaultSNMPPrivProtocol == '' || defaultSNMPPrivProtocol == '[None]') {
 					$('#snmp_priv_protocol').val('DES');
@@ -6308,9 +6284,7 @@ function updateSNMPFields() {
 				}
 			}
 
-			$('#snmp_auth_protocol option[value*="None"]').prop('disabled', true);
 			$('#snmp_priv_protocol option[value*="None"]').prop('disabled', true);
-			checkSNMPPassphrase('auth');
 			checkSNMPPassphrase('priv');
 		}
 
