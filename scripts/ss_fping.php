@@ -38,8 +38,15 @@ if (!isset($called_by_script_server)) {
 	include_once(__DIR__ . '/../lib/ping.php');
 }
 
-function ss_fping(string $hostname = '', int $ping_sweeps = 6, string $ping_type = 'ICMP', int $port = 80) : string {
+function ss_fping(string $hostname = '', int $ping_sweeps = 6, string $ping_type = 'ICMP', int|string $port = 80) : string {
 	global $called_by_script_server;
+
+	// The Script Server passes an empty argument when the optional port is blank.
+	if ($port === '') {
+		$port = 80;
+	} elseif (!is_numeric($port)) {
+		return 'U';
+	}
 
 	// the sweep count comes from the data source, keep it to a sane range
 	$ping_sweeps = max(1, min($ping_sweeps, 100));
@@ -55,7 +62,7 @@ function ss_fping(string $hostname = '', int $ping_sweeps = 6, string $ping_type
 
 	$ping->host['hostname'] = gethostbyname($hostname);
 	$ping->retries          = 1;
-	$ping->port             = $port;
+	$ping->port             = (int) $port;
 
 	$max = 0.0;
 	$min = 9999.99;
