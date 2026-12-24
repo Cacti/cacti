@@ -43,6 +43,7 @@ final class LegacyCommandMap {
 		'float_rrdfiles'                    => 'rrd:float-files',
 		'genkey'                            => 'security:generate-key',
 		'genmanifest'                       => 'package:generate-manifest',
+		'health'                            => 'system:health',
 		'host_update_template'              => 'device:update-template',
 		'import_package'                    => 'package:import',
 		'import_template'                   => 'template:import',
@@ -76,6 +77,7 @@ final class LegacyCommandMap {
 		'sqltable_to_php'                   => 'developer:sql-table-to-php',
 		'structure_rra_paths'               => 'rrd:structure-paths',
 		'update_heartbeat'                  => 'rrd:update-heartbeat',
+		'update_traffic_legends_max_peak'   => 'graph-template:update-traffic-legends',
 		'upgrade_database'                  => 'database:upgrade',
 		'version'                           => 'system:version',
 	];

@@ -305,6 +305,9 @@ function isrv(string $name) : bool {
 function grv(string $name) : mixed {
 	return $GLOBALS['probe']['request'][$name] ?? '';
 }
+function ierv(string $name) : bool {
+	return empty($GLOBALS['probe']['request'][$name]);
+}
 function gnrv(string $name) : mixed {
 	return grv($name);
 }
@@ -378,6 +381,11 @@ function db_fetch_cell_prepared(string $sql, array $params) : mixed {
 		return 0;
 	}
 
+	// the saved rule items belong to the fixture graph rule
+	if (str_contains($sql, 'WHERE `rule_id` = ?')) {
+		return 1;
+	}
+
 	if ($sql === 'SELECT ?') {
 		return $params[0];
 	}
@@ -395,14 +403,11 @@ function db_fetch_cell_prepared(string $sql, array $params) : mixed {
 	throw new RuntimeException('Unexpected cell lookup: ' . $sql);
 }
 function db_execute_prepared(string $sql, array $params = []) : bool {
-	if (!str_contains($sql, 'UPDATE automation_ips')) {
+	if (str_contains($sql, 'REPLACE INTO automation_devices')) {
+		record('found', preg_replace('/\s+/', ' ', trim($sql)), $params);
+	} elseif (!str_contains($sql, 'UPDATE automation_ips')) {
 		record('execute', preg_replace('/\s+/', ' ', trim($sql)), $params);
 	}
-
-	return true;
-}
-function db_execute(string $sql) : bool {
-	record('found', $sql);
 
 	return true;
 }
@@ -460,9 +465,13 @@ load_function($root . '/automation_networks.php', 'network_get_field_array');
 load_function($root . '/automation_graph_rules.php', 'form_save');
 
 // form_save() checks the saved field with the production rule field validators.
-foreach (['api_automation_sensitive_host_columns', 'cacti_automation_is_sensitive_host_field', 'cacti_automation_rule_field_is_valid', 'cacti_automation_graph_rule_field_is_valid'] as $function) {
+foreach (['automation_rule_item_belongs_to', 'api_automation_sensitive_host_columns', 'cacti_automation_is_sensitive_host_field', 'cacti_automation_rule_field_is_valid', 'cacti_automation_graph_rule_field_is_valid'] as $function) {
 	load_function($root . '/lib/api_automation.php', $function);
 }
+load_function($root . '/lib/functions.php', 'item_belongs_to_parent');
+load_function($root . '/lib/functions.php', '_item_order_names_are_safe');
+load_function($root . '/lib/database.php', 'db_is_safe_identifier');
+load_function($root . '/lib/functions.php', 'build_where_from_array');
 load_function($root . '/poller_automation.php', 'discoverDevices');
 
 // An unparsable start address yields no next host instead of a bogus one.
@@ -572,7 +581,7 @@ expect_same(array_column(calls('execute'), 0), [
 	'UPDATE host SET snmp_sysName = ? WHERE id = ?', 'UPDATE host SET snmp_sysLocation = ? WHERE id = ?',
 	'DELETE FROM automation_devices WHERE host_id = ?'], 'added device metadata');
 expect_same([calls('update_device'), count(calls('snmp')), calls('done')], [[[55]], 1, [['192.0.2.10']]], 'added device finished');
-expect_same(str_contains(calls('found')[0][0], "VALUES (7, 55, 'edge.example.net', '192.0.2.10'"), true, 'found row keeps the new host');
+expect_same(array_slice(calls('found')[0][1], 0, 4), [7, 55, 'edge.example.net', '192.0.2.10'], 'found row keeps the new host');
 
 // Without a description pattern or location population neither is set.
 discover(['os' => ['description_pattern' => '', 'populate_location' => ''] + $template, 'snmp' => ['snmp_sysLocation' => '']]);
@@ -582,7 +591,8 @@ expect_same(array_key_exists('description', calls('add')[0][0]) || array_key_exi
 foreach (['dry run' => [['os' => $template, 'dryrun' => true], ''], 'no template' => [[], ''], 'add disabled' => [['os' => $template, 'network' => ['add_to_cacti' => ''] + NETWORK], 'Fixture OS']] as $label => [$scenario, $os]) {
 	discover($scenario);
 	expect_same([calls('add'), calls('update_device'), calls('done')], [[], [], [['192.0.2.10']]], $label . ' adds nothing');
-	expect_same(str_contains(calls('found')[0][0], "VALUES (7, 0, 'edge.example.net'") && str_contains(calls('found')[0][0], "'" . $os . "', 1, 1,"), true, $label . ' found row');
+	[$found_sql, $found_params] = calls('found')[0];
+	expect_same([array_slice($found_params, 0, 3), $found_params[18], str_contains($found_sql, '?, 1, 1, ?)')], [[7, 0, 'edge.example.net'], $os, true], $label . ' found row');
 }
 
 // sysNames that are addresses or contain numeric labels are kept whole;

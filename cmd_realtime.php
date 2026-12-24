@@ -27,6 +27,7 @@ require_once(CACTI_PATH_LIBRARY . '/snmp.php');
 require_once(CACTI_PATH_LIBRARY . '/poller.php');
 require_once(CACTI_PATH_LIBRARY . '/rrd.php');
 require_once(CACTI_PATH_LIBRARY . '/ping.php');
+require_once(CACTI_PATH_LIBRARY . '/CactiHttpPoller.php');
 
 ini_set('max_execution_time', '0');
 
@@ -102,17 +103,26 @@ foreach ($local_data_ids as $row) {
 $print_data_to_stdout = true;
 
 if (cacti_sizeof($idbyhost)) {
-	$polling_items = db_fetch_assoc('SELECT *
-		FROM poller_item
-		WHERE local_data_id IN (' . implode(',', $ids) . ')
-		AND host_id IN (' . implode(',', $hosts) . ')
-		ORDER BY host_id');
+	[$ids_in, $ids_params]     = db_in_params($ids);
+	[$hosts_in, $hosts_params] = db_in_params($hosts);
 
-	$script_server_calls = db_fetch_cell('SELECT count(*)
-		FROM poller_item
-		WHERE action=2
-		AND host_id IN (' . implode(',', $hosts) . ')
-		AND local_data_id IN (' . implode(',', $ids) . ')');
+	$script_server_calls = 0;
+
+	if ($ids_in !== '' && $hosts_in !== '') {
+		$polling_items = db_fetch_assoc_prepared("SELECT *
+			FROM poller_item
+			WHERE local_data_id IN ($ids_in)
+			AND host_id IN ($hosts_in)
+			ORDER BY host_id",
+			array_merge($ids_params, $hosts_params));
+
+		$script_server_calls = db_fetch_cell_prepared("SELECT count(*)
+			FROM poller_item
+			WHERE action=2
+			AND host_id IN ($hosts_in)
+			AND local_data_id IN ($ids_in)",
+			array_merge($hosts_params, $ids_params));
+	}
 
 	$cactiphp = false;
 	$pipes    = false;
@@ -182,6 +192,12 @@ if (cacti_sizeof($idbyhost)) {
 				[$host_id]);
 
 			if (cacti_sizeof($poller_items)) {
+				$http_rows = array_filter($poller_items, function ($item) {
+					return $item['action'] == POLLER_ACTION_HTTP;
+				});
+
+				$http_outputs = cacti_sizeof($http_rows) ? CactiHttpPoller::create((int) read_config_option('http_poller_concurrency'))->collect($http_rows) : [];
+
 				foreach ($poller_items as $item) {
 					switch ($item['action']) {
 						case POLLER_ACTION_SNMP: // snmp
@@ -257,6 +273,10 @@ if (cacti_sizeof($idbyhost)) {
 							} else {
 								$output = 'U';
 							}
+
+							break;
+						case POLLER_ACTION_HTTP:
+							$output = $http_outputs[CactiHttpPoller::rowKey($item)] ?? 'U';
 
 							break;
 					}

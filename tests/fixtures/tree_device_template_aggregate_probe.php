@@ -44,6 +44,10 @@ function cacti_sizeof(mixed $v) : int {
 	return is_array($v) ? count($v) : 0;
 }
 
+// lib/auth.php owns the per-request tree visibility cache that tree writes drop
+function reset_tree_visible_branches() : void {
+}
+
 function array_rekey(mixed $array, string $key, string|array $value) : array {
 	$ret = [];
 
@@ -218,6 +222,11 @@ switch ($scenario) {
 		}
 
 		function db_fetch_cell_prepared(string $sql, array $params = []) : mixed {
+			// the moved item belongs to tree 7, which the move validation reads first
+			if (str_contains($sql, 'SELECT graph_tree_id')) {
+				return 7;
+			}
+
 			return str_contains($sql, 'SELECT sort_type') ? TREE_ORDERING_NONE : 0;
 		}
 
@@ -262,13 +271,17 @@ switch ($scenario) {
 			}
 		}
 
+		// no database connection: the content is deleted without a transaction of its own
+		function db_current_connection(mixed $db_conn) : mixed {
+			return false;
+		}
+
 		function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
-			if (str_contains($sql, 'SELECT id, host_id, local_graph_id')) {
-				return match ((int) $params[1]) {
-					1       => [['id' => 2, 'host_id' => 0, 'local_graph_id' => 0], ['id' => 3, 'host_id' => 10, 'local_graph_id' => 0]],
-					2       => [['id' => 4, 'host_id' => 11, 'local_graph_id' => 0], ['id' => 5, 'host_id' => 12, 'local_graph_id' => 0]],
-					default => [],
-				};
+			if (str_contains($sql, 'SELECT id, parent, host_id, local_graph_id')) {
+				return [
+					['id' => 2, 'parent' => 1, 'host_id' => 0, 'local_graph_id' => 0], ['id'  => 3, 'parent' => 1, 'host_id' => 10, 'local_graph_id' => 0],
+					['id' => 4, 'parent' => 2, 'host_id' => 11, 'local_graph_id' => 0], ['id' => 5, 'parent' => 2, 'host_id' => 12, 'local_graph_id' => 0],
+				];
 			}
 
 			$GLOBALS['sort_queries'][] = ['sql' => $sql, 'params' => $params];
@@ -596,11 +609,9 @@ switch ($scenario) {
 			return $parm;
 		}
 
-		function db_in_clause(string $sql_column, mixed $values, bool $numeric = true) : string {
-			$list = array_values(array_unique(array_map('intval', is_array($values) ? $values : explode(',', (string) $values))));
-
-			return '(' . $sql_column . ' IN (' . implode(',', $list) . '))';
-		}
+		// the real placeholder builder, so the bound lists are the production ones
+		require_once dirname(__DIR__) . '/Helpers/SourceSlice.php';
+		cacti_fixture_source_function($repo . '/lib/database.php', 'db_in_params', '');
 
 		function api_aggregate_disassociate(int $aggregate_graph_id, array $local_graph_ids) : void {
 			$GLOBALS['disassoc_calls']++;
@@ -631,19 +642,15 @@ switch ($scenario) {
 
 		function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
 			if (!str_contains($sql, 'aggregate_graphs_items')) {
-				return [];
+				$GLOBALS['events'][]  = 'sql';
+				$GLOBALS['sql_log'][] = ['sql' => $sql, 'params' => $params];
+
+				return str_contains($sql, 'COUNT(DISTINCT gti.local_graph_id)') ? [] : [['local_data_id' => 500]];
 			}
 
 			$lgid = (int) ($params[0] ?? 0);
 
 			return array_map(static fn (int $ag) : array => ['aggregate_graph_id' => $ag], $GLOBALS['agg_items'][$lgid] ?? []);
-		}
-
-		function db_fetch_assoc(string $sql) : array {
-			$GLOBALS['events'][]  = 'sql';
-			$GLOBALS['sql_log'][] = $sql;
-
-			return str_contains($sql, 'COUNT(DISTINCT gti.local_graph_id)') ? [] : [['local_data_id' => 500]];
 		}
 
 		require_once $repo . '/lib/api_graph.php';
@@ -694,6 +701,9 @@ switch ($scenario) {
 		}
 
 		$GLOBALS['inserts'] = [];
+
+		require_once dirname(__DIR__) . '/Helpers/SourceSlice.php';
+		cacti_fixture_source_function($repo . '/lib/database.php', 'db_in_params', '');
 
 		function db_qstr(mixed $s) : string {
 			return "'" . $s . "'";
@@ -767,6 +777,9 @@ switch ($scenario) {
 			(1, 101, 101, 4, 1, 1, 0), (2, 102, 102, 4, 1, 1, 0),
 			(11, 900, 101, 4, 1, 1, 0), (12, 900, 102, 4, 1, 2, 0)');
 
+		require_once dirname(__DIR__) . '/Helpers/SourceSlice.php';
+		cacti_fixture_source_function($repo . '/lib/database.php', 'db_in_params', '');
+
 		function tie_probe_run(string $sql, array $params = []) : PDOStatement {
 			$statement = $GLOBALS['pdo']->prepare($sql);
 			$statement->execute(array_values($params));
@@ -810,8 +823,9 @@ switch ($scenario) {
 
 		break;
 	case 'aggregate_helpers':
-		$GLOBALS['queries'] = [];
-		$GLOBALS['deletes'] = [];
+		$GLOBALS['queries']       = [];
+		$GLOBALS['deletes']       = [];
+		$GLOBALS['delete_params'] = [];
 
 		function db_fetch_row(string $sql) : array {
 			$GLOBALS['queries'][] = ['fn' => 'row', 'sql' => $sql, 'params' => []];
@@ -850,16 +864,21 @@ switch ($scenario) {
 		}
 
 		function db_execute(string $sql) : bool {
-			$GLOBALS['deletes'][] = $sql;
+			$GLOBALS['deletes'][]       = $sql;
+			$GLOBALS['delete_params'][] = [];
 
 			return true;
 		}
 
 		function db_execute_prepared(string $sql, array $params = []) : bool {
-			$GLOBALS['deletes'][] = $sql;
+			$GLOBALS['deletes'][]       = $sql;
+			$GLOBALS['delete_params'][] = $params;
 
 			return true;
 		}
+
+		require_once dirname(__DIR__) . '/Helpers/SourceSlice.php';
+		cacti_fixture_source_function($repo . '/lib/database.php', 'db_in_params', '');
 
 		require_once $repo . '/lib/aggregate.php';
 
@@ -869,11 +888,12 @@ switch ($scenario) {
 		aggregate_prune_graphs(555);
 
 		print json_encode([
-			'seq_found'    => $seq_found,
-			'seq_missing'  => $seq_missing,
-			'stacked_zero' => $stacked_zero,
-			'queries'      => $GLOBALS['queries'],
-			'deletes'      => $GLOBALS['deletes'],
+			'seq_found'     => $seq_found,
+			'seq_missing'   => $seq_missing,
+			'stacked_zero'  => $stacked_zero,
+			'queries'       => $GLOBALS['queries'],
+			'deletes'       => $GLOBALS['deletes'],
+			'delete_params' => $GLOBALS['delete_params'],
 		]);
 
 		break;
@@ -921,6 +941,8 @@ switch ($scenario) {
 
 		break;
 	case 'grow_right_pane_tree':
+	case 'site_graphs':
+	case 'host_group_data':
 		define('CACTI_PATH_INCLUDE', $repo . '/include');
 		define('CACTI_PATH_LIBRARY', $repo . '/lib');
 		define('CACTI_PATH_URL', '/');
@@ -960,7 +982,46 @@ switch ($scenario) {
 		require dirname(__DIR__) . '/Helpers/SourceSlice.php';
 		require __DIR__ . '/tree_right_pane_probe_stubs.php';
 
+		cacti_fixture_source_function($repo . '/lib/html_tree.php', 'html_tree_parse_host_group_data', 'TreeRightPaneProbe');
 		cacti_fixture_source_function($repo . '/lib/html_tree.php', 'grow_right_pane_tree', 'TreeRightPaneProbe');
+
+		if ($scenario === 'site_graphs') {
+			$wheres = [];
+
+			foreach (['-1', '', '0', '7,8'] as $templates) {
+				$GLOBALS['right_pane'] = ['type' => 'site', 'request' => ['site_id' => '3', 'graph_template_id' => $templates]];
+
+				ob_start();
+				TreeRightPaneProbe\grow_right_pane_tree(1, 10, '');
+				ob_end_clean();
+
+				$wheres[] = [$templates, $GLOBALS['right_pane']['graphs_where'], $GLOBALS['right_pane']['aggregates_where']];
+			}
+
+			print json_encode($wheres);
+
+			break;
+		}
+
+		if ($scenario === 'host_group_data') {
+			$panes = [];
+
+			foreach (['gt:4', 'dq:6', 'dq:0', 'dqi:6:eth0', 'dqi:6', 'gt:abc', 'dqi:x:1'] as $hgd) {
+				$GLOBALS['right_pane'] = ['type' => 'site', 'request' => ['hgd' => $hgd]];
+
+				ob_start();
+				TreeRightPaneProbe\grow_right_pane_tree(1, 10, $hgd);
+				$html = (string) ob_get_clean();
+
+				preg_match("/<div class='tableHeaderGraph left'><span>(.*?)<\/span><\/div>/", $html, $title);
+
+				$panes[$hgd] = [$title[1] ?? null, $GLOBALS['right_pane']['graphs_where']];
+			}
+
+			print json_encode($panes);
+
+			break;
+		}
 
 		ob_start();
 		TreeRightPaneProbe\grow_right_pane_tree(1, 10, '');

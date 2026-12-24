@@ -159,7 +159,7 @@ test('api_tree_delete_node_content deletes by parent and api_tree_sort_branch ba
 	$result = cacti_test_isolated_probe($probe, ['tree_delete_and_sort']);
 
 	expect($result['config_sets'])->toBe(1)
-		->and(array_column($result['deletes'], 'params'))->toBe([[1, 2], [1, 1]])
+		->and(array_column($result['deletes'], 'params'))->toBe([[1, 1, 2]])
 		->and($result['non_recursive_min_queries'])->toBe(0)
 		->and($result['non_recursive_updates'])->toHaveCount(1)
 		->and($result['non_recursive_updates'][0])->toContain('CASE id WHEN 101 THEN 1 WHEN 100 THEN 2 END')
@@ -219,15 +219,21 @@ test('api_delete_graphs filters data sources in WHERE and excludes aggregates in
 		->and(array_slice($result['events'], 0, 3))->toBe(['disassoc:10', 'disassoc:11', 'sql'])
 		->and($result['ds_removed'])->toBe([[500]]);
 
-	$countSql = $result['sql_log'][1];
+	// the graph ids and data source ids are bound, never interpolated
+	expect($result['sql_log'][0]['sql'])->toContain('gti.local_graph_id IN (?, ?)')
+		->and($result['sql_log'][0]['params'])->toBe([10, 11]);
 
-	expect($countSql)->toContain('WHERE (dtd.local_data_id IN (500))')
+	$countSql = $result['sql_log'][1]['sql'];
+
+	expect($countSql)->toContain('WHERE dtd.local_data_id IN (?)')
+		->and($result['sql_log'][1]['params'])->toBe([500])
 		->and($countSql)->toContain('HAVING graphs = 1')
 		->and(substr($countSql, (int) strpos($countSql, 'HAVING')))->not->toContain('local_data_id');
 
-	$orphanSql = $result['sql_log'][2];
+	$orphanSql = $result['sql_log'][2]['sql'];
 
-	expect($orphanSql)->toContain('NOT EXISTS')
+	expect($result['sql_log'][2]['params'])->toBe([500])
+		->and($orphanSql)->toContain('NOT EXISTS')
 		->and($orphanSql)->not->toContain('gti.local_graph_id NOT IN')
 		->and($orphanSql)->toContain('HAVING COUNT(gti.local_graph_id) = 0');
 
@@ -243,7 +249,10 @@ test('api_delete_graphs filters data sources in WHERE and excludes aggregates in
 	$db->exec('INSERT INTO aggregate_graphs VALUES (99)');
 	$db->exec('INSERT INTO graph_templates_item VALUES (99, 2), (77, 3), (88, 4)');
 
-	$found = array_map('intval', $db->query(str_replace('IN (500)', 'IN (500, 501, 502, 503)', $orphanSql))->fetchAll(PDO::FETCH_COLUMN));
+	$statement = $db->prepare(str_replace('IN (?)', 'IN (?, ?, ?, ?)', $orphanSql));
+	$statement->execute([500, 501, 502, 503]);
+
+	$found = array_map('intval', $statement->fetchAll(PDO::FETCH_COLUMN));
 	sort($found);
 
 	expect($found)->toBe([500, 501]);
@@ -308,8 +317,9 @@ test('aggregate helpers bind get_next_sequence, return false for unstacked graph
 		static fn (string $sql) : bool => str_contains($sql, 'DELETE FROM aggregate_graphs_items')
 	));
 
-	expect($pruneDeletes[0])->toContain('aggregate_graph_id IN (88)')
-		->and($pruneDeletes[0])->toContain('local_graph_id IN (701)');
+	expect($pruneDeletes[0])->toContain('aggregate_graph_id IN (?)')
+		->and($pruneDeletes[0])->toContain('local_graph_id IN (?)')
+		->and($result['delete_params'][0])->toBe([88, 701]);
 });
 
 test('api_device_update_host_template binds the device, template and device ids when dropping unused graph templates (#9018)', function () use ($probe) : void {
@@ -324,4 +334,30 @@ test('grow_right_pane_tree JS-encodes the navigation bar markup it hands to DOMP
 
 	expect($result['nav_bar'])->not->toContain('<')
 		->and(json_decode((string) $result['nav_bar']))->toBe("<div id='navBar' class='navBar'><a href='graph_view.php'>Graphs</a></div>");
+});
+
+test('a site shows the graphs of every template until a template is selected', function () use ($probe) : void {
+	$site = 'h.site_id = 3';
+
+	expect(cacti_test_isolated_probe($probe, ['site_graphs']))->toBe([
+		['-1', $site, $site],
+		['', $site, $site],
+		['0', $site . ' AND (gl.graph_template_id IN (0))', $site . ' AND (gl.graph_template_id IN (0))'],
+		['7,8', $site . ' AND (gl.graph_template_id IN (7,8))', $site . ' AND (gl.graph_template_id IN (7,8))'],
+	]);
+});
+
+test('the tree pane titles and filters site graphs by each host grouping selector (#7448)', function () use ($probe) : void {
+	$title = '<i class="bold">Tree:</i> Main Tree > <i class="bold">Site:</i>&nbsp;Main Site > <i class="bold">Leaf:</i> Edge';
+	$group = $title . ' >  <i class="bold">Graph Template:</i> ';
+
+	expect(cacti_test_isolated_probe($probe, ['host_group_data']))->toBe([
+		'gt:4'       => [$group . 'Template 4', 'gl.graph_template_id = 4'],
+		'dq:6'       => [$group . 'Query 6', 'gl.snmp_query_id = 6'],
+		'dq:0'       => [$group . 'Non Query Based', 'gl.snmp_query_id = 0'],
+		'dqi:6:eth0' => [$group . 'Query 6-> Index eth0 of query 6', "gl.snmp_query_id = 6 AND snmp_index = 'eth0'"],
+		'dqi:6'      => [$group . 'Query 6-> Template Based', "gl.snmp_query_id = 6 AND snmp_index = ''"],
+		'gt:abc'     => [$title, ''],
+		'dqi:x:1'    => [$title, ''],
+	]);
 });

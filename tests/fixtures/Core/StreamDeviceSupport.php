@@ -130,6 +130,7 @@ function upgrade_input_data_1_3_0() : void {
 }
 
 \cacti_fixture_source_function($root . '/lib/database.php', 'db_connect_real', __NAMESPACE__);
+\cacti_fixture_source_function($root . '/lib/database.php', 'db_current_connection', __NAMESPACE__);
 
 global $database_sessions, $database_details, $database_persist, $config;
 

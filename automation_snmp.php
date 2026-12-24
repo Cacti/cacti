@@ -296,6 +296,19 @@ function form_save() : void {
 		gfrv('id');
 		// ====================================================
 
+		// a stale or altered form must not overwrite the row of another parent
+		if (!ierv('item_id') && (int) db_fetch_cell_prepared('SELECT snmp_id
+			FROM automation_snmp_items
+			WHERE id = ?',
+			[grv('item_id')]) !== (int) grv('id')) {
+			raise_message('snmp_item_mismatch', __('The SNMP Option Item no longer exists or does not belong to this SNMP Option.'), MESSAGE_LEVEL_ERROR);
+
+			cacti_redirect('automation_snmp.php', [
+				'action' => 'edit',
+				'id'     => grv('id'),
+			]);
+		}
+
 		$save = [];
 
 		$save['id']                   = CactiValidator::validateInput(grv('item_id'), 'item_id', [new Assert\NotBlank(), new Assert\Type('numeric'), new Assert\GreaterThanOrEqual(0)]);
@@ -330,7 +343,11 @@ function form_save() : void {
 		}
 
 		if (is_error_message()) {
-			header('Location: automation_snmp.php?action=item_edit&id=' . gnrv('id') . '&item_id=' . ($item_id === null ? gfrv('id') : $item_id));
+			cacti_redirect('automation_snmp.php', [
+				'action'  => 'item_edit',
+				'id'      => grv('id'),
+				'item_id' => $item_id === null ? grv('item_id') : $item_id,
+			]);
 		} else {
 			header('Location: automation_snmp.php?action=edit&id=' . gnrv('id'));
 		}
@@ -355,8 +372,12 @@ function form_actions() : void {
 
 		if ($selected_items != false) {
 			if (gnrv('drp_action') == '1') { // delete
-				db_execute('DELETE FROM automation_snmp WHERE ' . array_to_sql_or($selected_items, 'id'));
-				db_execute('DELETE FROM automation_snmp_items WHERE ' . str_replace('id', 'snmp_id', array_to_sql_or($selected_items, 'id')));
+				[$in, $params] = db_in_params($selected_items);
+
+				if ($in !== '') {
+					db_execute_prepared("DELETE FROM automation_snmp WHERE id IN ($in)", $params);
+					db_execute_prepared("DELETE FROM automation_snmp_items WHERE snmp_id IN ($in)", $params);
+				}
 			} elseif (gnrv('drp_action') == '2') { // duplicate
 				for ($i = 0; ($i < cacti_count($selected_items)); $i++) {
 					automation_duplicate_snmp_option($selected_items[$i], gnrv('name_format'));
@@ -504,8 +525,9 @@ function automation_snmp_item_dnd() : void {
 
 			db_execute_prepared('UPDATE automation_snmp_items
 				SET sequence = ?
-				WHERE id = ?',
-				[$sequence, $item]);
+				WHERE id = ?
+				AND snmp_id = ?',
+				[$sequence, $item, grv('id')]);
 
 			$sequence++;
 		}
@@ -522,6 +544,10 @@ function automation_snmp_item_movedown() : void {
 	gfrv('id');
 	// ====================================================
 
+	if (!item_belongs_to_parent('automation_snmp_items', (int) grv('item_id'), ['snmp_id' => grv('id')], __('The SNMP Option Item no longer exists or does not belong to this SNMP Option.'))) {
+		return;
+	}
+
 	move_item_down('automation_snmp_items', grv('item_id'), 'snmp_id=' . grv('id'));
 }
 
@@ -530,6 +556,10 @@ function automation_snmp_item_moveup() : void {
 	gfrv('item_id');
 	gfrv('id');
 	// ====================================================
+
+	if (!item_belongs_to_parent('automation_snmp_items', (int) grv('item_id'), ['snmp_id' => grv('id')], __('The SNMP Option Item no longer exists or does not belong to this SNMP Option.'))) {
+		return;
+	}
 
 	move_item_up('automation_snmp_items', grv('item_id'), 'snmp_id=' . grv('id'));
 }
@@ -599,9 +629,17 @@ function automation_snmp_item_remove_confirm() : void {
 function automation_snmp_item_remove() : void {
 	// ================= input validation =================
 	gfrv('item_id');
+	gfrv('id');
 	// ====================================================
 
-	db_execute_prepared('DELETE FROM automation_snmp_items WHERE id = ?', [grv('item_id')]);
+	if (!item_belongs_to_parent('automation_snmp_items', (int) grv('item_id'), ['snmp_id' => grv('id')], __('The SNMP Option Item no longer exists or does not belong to this SNMP Option.'))) {
+		return;
+	}
+
+	db_execute_prepared('DELETE FROM automation_snmp_items
+		WHERE id = ?
+		AND snmp_id = ?',
+		[grv('item_id'), grv('id')]);
 }
 
 function automation_snmp_item_edit() : void {
@@ -927,26 +965,29 @@ function automation_snmp() : void {
 	}
 
 	// form the 'where' clause for our main sql query
+	$sql_params = [];
+
 	if (grv('filter') != '') {
-		$sql_where = 'WHERE asnmp.name LIKE ' . db_qstr('%' . grv('filter') . '%');
+		$sql_where    = 'WHERE asnmp.name LIKE ?';
+		$sql_params[] = '%' . grv('filter') . '%';
 	} else {
 		$sql_where = '';
 	}
 
-	$total_rows = db_fetch_cell("SELECT
+	$total_rows = db_fetch_cell_prepared("SELECT
 		COUNT(DISTINCT asnmp.id)
 		FROM automation_snmp AS asnmp
 		LEFT JOIN automation_networks AS anw
 		ON asnmp.id=anw.snmp_id
 		LEFT JOIN automation_snmp_items AS asnmpi
 		ON asnmp.id=asnmpi.snmp_id
-		$sql_where
-		GROUP BY asnmp.id");
+		$sql_where",
+		$sql_params);
 
 	$sql_order = get_order_string();
 	$sql_limit = ' LIMIT ' . ($rows * (grv('page') - 1)) . ',' . $rows;
 
-	$snmp_options = db_fetch_assoc("SELECT asnmp.*, COUNT(anw.id) AS networks,
+	$snmp_options = db_fetch_assoc_prepared("SELECT asnmp.*, COUNT(anw.id) AS networks,
 		COUNT(asnmpi.snmp_id) AS totals,
 		SUM(CASE WHEN asnmpi.snmp_version=1 THEN 1 ELSE 0 END) AS v1entries,
 		SUM(CASE WHEN asnmpi.snmp_version=2 THEN 1 ELSE 0 END) AS v2entries,
@@ -959,7 +1000,8 @@ function automation_snmp() : void {
 		$sql_where
 		GROUP BY asnmp.id
 		$sql_order
-		$sql_limit");
+		$sql_limit",
+		$sql_params);
 
 	$nav = html_nav_bar('automation_snmp.php?filter=' . grv('filter'), MAX_DISPLAY_PAGES, grv('page'), $rows, $total_rows, 12, __('SNMP Option Sets'), 'page', 'main');
 

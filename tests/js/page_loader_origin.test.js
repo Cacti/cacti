@@ -175,6 +175,32 @@ test('cactiReturnTo only falls back to a same-origin referrer', () => {
 	assert.equal(loaded.url, 'host.php?action=edit');
 });
 
+test('a button with class cactiReturnTo opens its page, or reloads the current one', () => {
+	const handlers = [];
+	const loaded = [];
+	const document = {};
+	const set = {not() { return set; }, rebind(events, selector, handler) { handlers.push([events, selector, handler]); return set; }};
+	const context = load(['ajaxAnchors'], {
+		document,
+		location: {pathname: '/cacti/plugins/wmi/wmi_queries.php', search: '?page=2'},
+		basename: () => '',
+		cactiReturnTo: (url) => loaded.push(url),
+		$: (target) => typeof target === 'string' || target === document ? set : {attr: () => target.url},
+	});
+
+	context.ajaxAnchors();
+	const bound = handlers.filter(([, selector]) => selector === '.cactiReturnTo');
+	assert.deepEqual(bound.map(([events]) => events), ['click.cactiReturnTo']);
+
+	let prevented = 0;
+	for (const url of ['maint.php', undefined, '']) {
+		bound[0][2].call({url}, {preventDefault: () => prevented++});
+	}
+
+	assert.deepEqual(loaded, ['maint.php', '/cacti/plugins/wmi/wmi_queries.php?page=2', '/cacti/plugins/wmi/wmi_queries.php?page=2']);
+	assert.equal(prevented, 3);
+});
+
 function loaderContext() {
 	const calls = {get: [], post: [], funcStart: 0, aborted: 0, setup: 0, warned: []};
 	const promise = {done() { return this; }, fail() { return this; }};

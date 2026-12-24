@@ -1,0 +1,2 @@
+# dispatch: poller.php cmd.php remote_agent.php data_templates.php lib/CactiHttpPoller.php lib/CactiHttpPollItem.php lib/utility.php install/upgrades/1_3_0.php
+run_php_probe tests/fixtures/Core/HttpPollerActionCoverage.php '^(poller\.php|cmd\.php|remote_agent\.php|data_templates\.php|lib/(CactiHttpPoll(er|Item)|utility)\.php|install/upgrades/1_3_0\.php|tests/fixtures/Core/HttpPollerActionCoverage\.php)'

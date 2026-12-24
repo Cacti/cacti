@@ -1,0 +1,1 @@
+Keep a '<' that does not start markup as text in sanitized messages, such as the Basic Auth login failure message, on libxml versions that dropped it

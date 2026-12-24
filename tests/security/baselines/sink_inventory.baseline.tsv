@@ -11,21 +11,22 @@ cmd_exec	./cli/push_out_hosts.php		passthru($command, $exit_code);
 cmd_exec	./cli/remove_broken_graphs.php		$stty  = shell_exec('stty size');
 cmd_exec	./cli/rrdresize.php		$process = proc_open([$path_rrdtool, '-'], $fds, $pipes);
 cmd_exec	./cli/splice_rrd.php		$result      = exec($command, $output, $return_var);
-cmd_exec	./cli/splice_rrd.php	$response = shell_exec(cacti_escapeshellcmd($rrdtool));
-cmd_exec	./cli/splice_rrd.php	shell_exec(cacti_escapeshellcmd($rrdtool) . ' dump ' . cacti_escapeshellarg($newrrd) . ' > ' . cacti_escapeshellarg($newxmlfile));
-cmd_exec	./cli/splice_rrd.php	shell_exec(cacti_escapeshellcmd($rrdtool) . ' dump ' . cacti_escapeshellarg($oldrrd) . ' > ' . cacti_escapeshellarg($oldxmlfile));
+cmd_exec	./cli/splice_rrd.php	$response = shell_exec(cacti_escapeshellarg($rrdtool));
+cmd_exec	./cli/splice_rrd.php	shell_exec(cacti_escapeshellarg($rrdtool) . ' dump ' . cacti_escapeshellarg($newrrd) . ' > ' . cacti_escapeshellarg($newxmlfile));
+cmd_exec	./cli/splice_rrd.php	shell_exec(cacti_escapeshellarg($rrdtool) . ' dump ' . cacti_escapeshellarg($oldrrd) . ' > ' . cacti_escapeshellarg($oldxmlfile));
 cmd_exec	./cli/update_heartbeat.php				$result = exec($command, $output, $return_code);
 cmd_exec	./graph_realtime.php			shell_exec($php_binary . ' -q ' . $script_path . ' ' . $args);
 cmd_exec	./host.php		shell_exec(cacti_escapeshellcmd((string) read_config_option('path_php_binary')) . ' -q ' . cacti_escapeshellarg(CACTI_PATH_CLI . '/poller_reindex_hosts.php') . ' --qid=all --id=' . cacti_escapeshellarg((string) $host_id));
 cmd_exec	./install/functions.php				$shell_output       = shell_exec(cacti_escapeshellcmd((string) read_config_option('path_php_binary')) . ' -q ' . cacti_escapeshellarg(CACTI_PATH_CLI . '/import_package.php') . ' --filename=' . cacti_escapeshellarg("/$path/$xmlfile") . ' --info');
 cmd_exec	./install/install.php			print '<li>' . __('The shell_exec() and/or exec() functions are currently blocked.') . '<br>' . __('See the PHP Manual: <a href="http://php.net/manual/en/ini.core.php#ini.disable-functions">Disable Functions</a>.') . '</li>';
+cmd_exec	./lib/CactiProcess.php				$child = @proc_open($command, $streams, $pipes, $cwd, $environment, ['bypass_shell' => true]);
 cmd_exec	./lib/database.php			exec("$dump_esc $options $credentials_string " . cacti_escapeshellarg($database) . ($tables_esc !== '' ? ' ' . $tables_esc : '') . " > $output_esc", $output, $retval);
 cmd_exec	./lib/dsstats.php		$process = proc_open($command, $fds, $pipes);
 cmd_exec	./lib/functions.php							$output = shell_exec($script_path);
 cmd_exec	./lib/functions.php						$output = shell_exec("$php -q $script");
 cmd_exec	./lib/functions.php					$output = shell_exec($script_path);
-cmd_exec	./lib/functions.php					$shell = shell_exec(cacti_escapeshellcmd(read_config_option('path_rrdtool')) . ' -v 2>&1');
-cmd_exec	./lib/functions.php					$shell = shell_exec(cacti_escapeshellcmd(read_config_option('path_rrdtool')) . ' -v');
+cmd_exec	./lib/functions.php					$shell = shell_exec(cacti_escapeshellarg(read_config_option('path_rrdtool')) . ' -v 2>&1');
+cmd_exec	./lib/functions.php					$shell = shell_exec(cacti_escapeshellarg(read_config_option('path_rrdtool')) . ' -v');
 cmd_exec	./lib/functions.php					shell_exec($killCmd);
 cmd_exec	./lib/functions.php				$cpu_cores = shell_exec('/bin/nproc');
 cmd_exec	./lib/functions.php				$cpu_cores = shell_exec('/usr/bin/nproc');
@@ -71,8 +72,8 @@ cmd_exec	./lib/snmp.php			exec($command, $snmp_value, $return_var);
 cmd_exec	./lib/snmp.php			exec($command, $snmp_value, $return_var);
 cmd_exec	./lib/snmp.php			exec($command, $snmp_value, $return_var);
 cmd_exec	./lib/snmpagent.php		// add pollers of a distributed system (future)
-cmd_exec	./lib/spikekill.php			exec(cacti_escapeshellcmd(read_config_option('path_rrdtool')) . ' dump ' . cacti_escapeshellarg($this->rrdfile) . ' 2>&1 > ' . cacti_escapeshellarg($xmlfile), $dump_output, $dump_status);
-cmd_exec	./lib/spikekill.php			exec(cacti_escapeshellcmd(read_config_option('path_rrdtool')) . ' restore -f -r ' . cacti_escapeshellarg($xmlfile) . ' ' . cacti_escapeshellarg($rrdfile) . ' 2>&1', $response, $status);
+cmd_exec	./lib/spikekill.php			exec(cacti_escapeshellarg(read_config_option('path_rrdtool')) . ' dump ' . cacti_escapeshellarg($this->rrdfile) . ' 2>&1 > ' . cacti_escapeshellarg($xmlfile), $dump_output, $dump_status);
+cmd_exec	./lib/spikekill.php			exec(cacti_escapeshellarg(read_config_option('path_rrdtool')) . ' restore -f -r ' . cacti_escapeshellarg($xmlfile) . ' ' . cacti_escapeshellarg($rrdfile) . ' 2>&1', $response, $status);
 cmd_exec	./lib/utility.php							$nproc = system('nproc');
 cmd_exec	./lib/utility.php				exec('/usr/bin/free', $output, $exit_code);
 cmd_exec	./lib/utility.php			exec('wmic os get FreePhysicalMemory', $memInfo['FreePhysicalMemory']);
@@ -96,7 +97,7 @@ cmd_exec	./snmpagent_persist.php		exec('ps -ef | grep -v grep | grep -v "sh -c" 
 cmd_exec	./snmpagent_persist.php		pclose(popen('start "CactiSNMPCache" /I /B ' . $php . ' ' . $extra_args, 'r'));
 cmd_exec	./support.php					$out     = shell_exec(cacti_escapeshellarg($path) . ' ' . $arg . ' 2>&1');
 cmd_exec	./support.php					print '<td>' . tech_env_status(DB_STATUS_WARNING, __('Version unavailable: shell_exec() is disabled')) . '</td>';
-cmd_exec	./support.php				exec(cacti_escapeshellcmd(read_config_option('path_rrdtool')), $out_array);
+cmd_exec	./support.php				exec(cacti_escapeshellarg(read_config_option('path_rrdtool')), $out_array);
 cmd_exec	./support.php			$cli_json = shell_exec(cacti_escapeshellcmd($php_binary) . ' -q ' . cacti_escapeshellarg(CACTI_PATH_INSTALL . '/cli_check.php') . ' extensions');
 cmd_exec	./support.php			$snmp_version   = (string) shell_exec(cacti_escapeshellcmd($snmpget_path) . ' -V 2>&1');
 cmd_exec	./support.php			exec(cacti_escapeshellcmd(read_config_option('path_spine')) . ' --version', $out_array);
@@ -132,7 +133,7 @@ fs_write	./cactid.php		$STDERR = fopen('null', 'wb');
 fs_write	./cli/audit_database.php		if (file_put_contents($path, $contents) === false) {
 fs_write	./cli/clone_device_template.php			$fin = fopen('php://stdin', 'r');
 fs_write	./cli/genkey.php			if (file_put_contents("$keypair_path/package.pub", $pubKey)) {
-fs_write	./cli/genkey.php		file_put_contents("$keypair_path/package.info", $package_info);
+fs_write	./cli/genkey.php		if (file_put_contents("$keypair_path/package.info", $package_info) !== strlen($package_info)) {
 fs_write	./cli/genmanifest.php					$filesystem->writeFile("$dir/package.manifest", json_encode($package_manifest, JSON_PRETTY_PRINT));
 fs_write	./cli/import_package.php				$fp   = fopen($filename, 'r');
 fs_write	./cli/import_template.php				$fp       = fopen($filename,'r');
@@ -166,6 +167,7 @@ fs_write	./lib/CactiFilesystem.php			$handle = @fopen($dir, 'rb');
 fs_write	./lib/CactiFilesystem.php			$in           = @fopen($originFile, 'rb');
 fs_write	./lib/CactiFilesystem.php			if (@file_put_contents($filename, $content, FILE_APPEND | ($lock ? LOCK_EX : 0)) === false) {
 fs_write	./lib/CactiFilesystem.php			self::default()->writeFile($filename, $content, $fsync);
+fs_write	./lib/CactiProcess.php					$reader  = fopen($file, 'rb');
 fs_write	./lib/Logging/JsonFile.php					$stream = fopen($path, 'x+b');
 fs_write	./lib/Logging/JsonFile.php				$stream = fopen($path, 'r+b');
 fs_write	./lib/SnmpStateStore.php			$written = file_put_contents($temp, $data, LOCK_EX);
@@ -194,7 +196,6 @@ fs_write	./lib/import.php							$file = fopen($filename, 'wb');
 fs_write	./lib/import.php		$f   = fopen($filename, 'r');
 fs_write	./lib/installer.php				$file          = fopen($cacheFile, 'r');
 fs_write	./lib/package.php		$f = fopen("compress.zlib://$tmpdir/" . $archive_name . '.xml.gz','wb');
-fs_write	./lib/package.php		file_put_contents($xmlfile, $template);
 fs_write	./lib/package_key_writer.php			if (@file_put_contents($temporary, $pem) === false || !@chmod($temporary, 0600) || !@rename($temporary, $destination_path)) {
 fs_write	./lib/poller.php												file_put_contents($mypath, $contents);
 fs_write	./lib/poller.php									if (file_put_contents($tmpfile, $contents) !== false) {
@@ -288,7 +289,6 @@ header_redirect	./automation_networks.php			header('Location: automation_network
 header_redirect	./automation_networks.php			header('Location: automation_networks.php?action=edit&id=' . (empty($network_id) ? gnrv('id') : $network_id));
 header_redirect	./automation_networks.php		header('Location: automation_networks.php?action=import');
 header_redirect	./automation_snmp.php				header('Location: automation_snmp.php?action=edit&id=' . gnrv('id'));
-header_redirect	./automation_snmp.php				header('Location: automation_snmp.php?action=item_edit&id=' . gnrv('id') . '&item_id=' . ($item_id === null ? gfrv('id') : $item_id));
 header_redirect	./automation_snmp.php			header('Location: automation_snmp.php');
 header_redirect	./automation_snmp.php			header('Location: automation_snmp.php');
 header_redirect	./automation_snmp.php			header('Location: automation_snmp.php?action=edit&id=' . (empty($id) ? gnrv('id') : $id));
@@ -405,6 +405,7 @@ header_redirect	./data_sources.php			header('Location: data_sources.php');
 header_redirect	./data_sources.php			header('Location: data_sources.php');
 header_redirect	./data_sources.php			header('Location: data_sources.php');
 header_redirect	./data_sources.php			header('Location: data_sources.php');
+header_redirect	./data_sources.php			header('Location: data_sources.php');
 header_redirect	./data_sources.php			header('Location: data_sources.php?action=ds_edit&host_id=' . grv('host_id') . '&new=1');
 header_redirect	./data_sources.php			header('Location: data_sources.php?action=ds_edit&id=' . $id);
 header_redirect	./data_sources.php			header('Location: data_sources.php?action=ds_edit&id=' . $id);
@@ -466,7 +467,6 @@ header_redirect	./host_templates.php			header('Location: host_templates.php?acti
 header_redirect	./host_templates.php			header('Location: host_templates.php?action=edit&id=' . gfrv('host_template_id'));
 header_redirect	./host_templates.php			header('Location: host_templates.php?action=edit&id=' . gfrv('host_template_id'));
 header_redirect	./images/index.php	header('Location:../index.php');
-header_redirect	./include/auth.php					header('Location: ' . CACTI_PATH_URL . 'auth_2fa.php');
 header_redirect	./include/auth.php		header('Location: ' . CACTI_PATH_URL . 'install/');
 header_redirect	./include/content/index.php	header('Location:../index.php');
 header_redirect	./include/csrf.php		header('Location: ' . $redirect_target);
@@ -552,7 +552,7 @@ header_redirect	./lib/auth.php					header('Location: ' . CACTI_PATH_URL . 'index
 header_redirect	./lib/auth.php					header('Location: graph_view.php');
 header_redirect	./lib/auth.php					header('Location: index.php');
 header_redirect	./lib/auth.php				header('Location: ' . CACTI_PATH_URL . 'graph_view.php' . ($newtheme ? '?newtheme=1' : ''));
-header_redirect	./lib/auth.php			header('Location: ' . CACTI_PATH_URL . 'auth_changepassword.php?ref=' . rawurlencode(validate_redirect_url($_SERVER['HTTP_REFERER'] ?? '', 'index.php')));
+header_redirect	./lib/auth.php			header('Location: ' . CACTI_PATH_URL . $form);
 header_redirect	./lib/clog_webapi.php				header('Location: clog.php?filename=' . rawurlencode(basename($logfile)));
 header_redirect	./lib/clog_webapi.php			header('Location: ' . get_current_page());
 header_redirect	./lib/functions.php		header('Location: ' . cacti_url(sanitize_redirect_path($path), $params));
@@ -579,8 +579,6 @@ header_redirect	./lib/html_tree.php			header('Location: permission_denied.php');
 header_redirect	./lib/html_tree.php			header('Location: permission_denied.php');
 header_redirect	./lib/index.php	header('Location:../index.php');
 header_redirect	./lib/plugins.php											header('Location: plugins.php');
-header_redirect	./lib/plugins.php											header('Location: plugins.php');
-header_redirect	./lib/plugins.php										header('Location: plugins.php');
 header_redirect	./lib/plugins.php										header('Location: plugins.php');
 header_redirect	./lib/plugins.php						header('Location: plugins.php');
 header_redirect	./lib/plugins.php						header('Location: plugins.php');
@@ -722,5 +720,4 @@ header_redirect	./utilities.php			header('Location: utilities.php?action=view_sn
 xml_parse	./cli/genmanifest.php							$xmldata = simplexml_load_string($data);
 xml_parse	./cli/rrdresize.php						$rrd_data = json_decode((string) json_encode(simplexml_load_string($file_dump)), true);
 xml_parse	./install/functions.php				$xmlget = simplexml_load_string($xml);
-xml_parse	./lib/import.php		$xmlget = simplexml_load_string($xml);
-xml_parse	./lib/import.php		$xmlget = simplexml_load_string((string) $data);
+xml_parse	./lib/import.php		$parsed   = simplexml_load_string($xml);

@@ -972,12 +972,46 @@ function setupSelectmenuScrollClose() {
 		});
 }
 
+// Server validation uses the same all-of conditions. Without JavaScript
+// leave rows available so the user can change the selector and submit.
+function applyFormConditions() {
+	$('[data-cacti-when]').each(function () {
+		const control = $(this);
+		const form = this.form;
+		const when = control.data('cacti-when');
+
+		if (!form || (this.disabled && !control.data('cactiConditionDisabled'))) {
+			return;
+		}
+
+		const refresh = function () {
+			const active = Object.entries(when).every(function ([name, allowed]) {
+				const selector = form.elements.namedItem(name);
+				return selector && allowed.includes(selector.type === 'checkbox' && !selector.checked ? '' : selector.value);
+			});
+
+			control.closest('.formRow').toggle(active);
+			control.data('cactiConditionDisabled', !active).prop('disabled', !active);
+		};
+
+		$(form).on('change.cactiFormConditions', function (event) {
+			if (Object.hasOwn(when, event.target.name)) {
+				refresh();
+			}
+		});
+		refresh();
+	});
+}
+
 /**
  * applySkin - This function re-asserts all javascript behavior to a page
  * that can't be set using a live attribute 'on()'
  */
 function applySkin() {
 	labelVisibleGraphActions();
+
+	$('form').off('change.cactiFormConditions');
+	applyFormConditions();
 
 	pageName = basename($(location).attr('pathname'));
 
@@ -1061,6 +1095,14 @@ function applySkin() {
 		event.stopPropagation();
 
 		getCactiHelp($(this).attr('data-page'));
+	});
+
+	// show and hide the value of a masked field
+	$('.formUnmask').rebind('click', function () {
+		const show = $(this).attr('aria-pressed') !== 'true';
+
+		$(document.getElementById($(this).attr('aria-controls'))).attr('type', show ? 'text' : 'password');
+		$(this).attr('aria-pressed', show ? 'true' : 'false').find('i').toggleClass('ti-eye', !show).toggleClass('ti-eye-off', show);
 	});
 
 	if (typeof themeReady == 'function') {
@@ -1752,10 +1794,10 @@ function sessionMessageCountdown(time) {
 }
 
 function markFilterTDs(child, filterNum) {
-	trNum = 0;
+	var trNum = 0;
 
 	$('#' + child).find('tr').each(function () {
-		tdNum = 0;
+		var tdNum = 0;
 		$(this).find('td').each(function () {
 			$(this).attr('id', 'fn' + filterNum + 'tr' + trNum + 'td' + tdNum);
 			tdNum++;
@@ -1786,10 +1828,10 @@ function makeFiltersResponsive() {
 	if ($('div.cactiTableButton').closest('.cactiTable').not('#dqdebug').find('.filterTable').length) {
 		$('div.cactiTableButton').closest('.cactiTable').not('#dqdebug').each(function () {
 			if ($(this).find('.filterTable').length) {
-				filterHeader = $(this).closest('.cactiTable');
+				var filterHeader = $(this).closest('.cactiTable');
 				id = filterHeader.attr('id');
 				child = id + '_child';
-				filterContents = $('#' + child);
+				var filterContents = $('#' + child);
 
 				if (pageHasHidableColumnsAndProfile()) {
 					if (filterHeader.find('.cactiSwitchConstraints').length == 0) {
@@ -2546,7 +2588,7 @@ function tuneFilter(object, width) {
 				$(object).find('td').each(function () {
 					if ($(this).find('input[type="button"]').length == 0) {
 						if (!$(this).is(':visible')) {
-							showWidth = $(this).width();
+							var showWidth = $(this).width();
 							if ($(this).next('td').find('input, select').length > 0) {
 								showWidth += $(this).next('td').width();
 							}
@@ -3395,7 +3437,7 @@ function handleAjaxResponse(html, options) {
 		}
 
 		if (options.handle && options.redirect.trim() == '') {
-			elementId = '#' + options.elementId;
+			var elementId = '#' + options.elementId;
 
 			var htmlObject = null;
 			try {
@@ -3653,6 +3695,13 @@ function ajaxAnchors() {
 		}
 
 		return false;
+	});
+
+	// Plugins give their Cancel buttons this class instead of an inline handler.
+	// Without data-url the button returns to the page that shows it.
+	$(document).rebind('click.cactiReturnTo', '.cactiReturnTo', function (event) {
+		event.preventDefault();
+		cactiReturnTo($(this).attr('data-url') || location.pathname + location.search);
 	});
 
 	$('a.pic, a.linkOverDark, a.linkEditMain, a.console, a.hyperLink, a.tab').not('[href^="http"], [href^="https"], [href^="#"], [href^="mailto"], [target="_blank"]').not('.cactiPostAction').rebind('click', function (event) {
@@ -4481,7 +4530,7 @@ function setSelectMenus() {
 		buttonWidth: 'auto',
 		noneSelectedText: allSelectedText,
 		selectedText: function(numChecked, numTotal, checkedItems) {
-			myReturn = numChecked + ' ' + templatesSelected;
+			var myReturn = numChecked + ' ' + templatesSelected;
 
 			$.each(checkedItems, function(index, value) {
 				if (value.value == '-1') {
@@ -4645,27 +4694,27 @@ function keepWindowSize() {
 					responsiveUI(myEvent);
 				}, resizeDelta);
 			}
-			heightPage = $(window).height();
+			var heightPage = $(window).height();
 
 			if ($('#cactiPageHead').is(':visible')) {
-				heightPageHead = $('#cactiPageHead').outerHeight();
+				var heightPageHead = $('#cactiPageHead').outerHeight();
 			} else {
 				heightPageHead = 0;
 			}
 
 			if ($('#breadCrumbBar').is(':visible')) {
-				heightBreadCrumbBar = $('#breadCrumbBar').outerHeight();
+				var heightBreadCrumbBar = $('#breadCrumbBar').outerHeight();
 			} else {
 				heightBreadCrumbBar = 0;
 			}
 
 			if ($('#cactiPageBottom').is(':visible')) {
-				heightPageBottom = $('#cactiPageBottom').outerHeight();
+				var heightPageBottom = $('#cactiPageBottom').outerHeight();
 			} else {
 				heightPageBottom = 0;
 			}
 
-			heightPageContent = heightPage - heightPageHead - heightPageBottom - heightBreadCrumbBar;
+			var heightPageContent = heightPage - heightPageHead - heightPageBottom - heightBreadCrumbBar;
 
 			$('body').css('height', heightPage);
 			$('#cactiContent, #navigation, #navigation_right').css('height', heightPageContent);
@@ -4708,8 +4757,8 @@ function keepWindowSize() {
 			}
 
 			if ($('.usertabs').length) {
-				mainTabHeight = tabHeight;
-				userTabPos = $('.usertabs').position();
+				var mainTabHeight = tabHeight;
+				var userTabPos = $('.usertabs').position();
 			} else if (mainTabPos != false) {
 				mainTabHeight = $('.maintabs:first nav').outerHeight();
 				userTabPos = mainTabPos;

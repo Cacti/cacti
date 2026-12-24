@@ -29,38 +29,52 @@ use Symfony\Component\Mailer\Transport;
 use Symfony\Component\Mailer\Transport\Smtp\Auth\XOAuth2Authenticator;
 use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
 use Symfony\Component\Mailer\Transport\Smtp\Stream\SocketStream;
-use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
 use Symfony\Component\Mime\Exception\RfcComplianceException;
-use Symfony\Component\Mime\Part\DataPart;
-use Symfony\Component\Mime\Part\File;
 
 require_once __DIR__ . '/remote_agent_transport.php';
 require_once __DIR__ . '/client_address.php';
 require_once __DIR__ . '/ip.php';
+require_once __DIR__ . '/CactiDate.php';
 
 /**
- * Performs an SSRF-hardened outbound HTTP request.
+ * Performs an SSRF-hardened outbound HTTP request. The guarded Guzzle client
+ * handles ordinary requests. Poller limits and fractional or expired timeouts use cacti_http_multi().
  *
  * Every outbound fetch of an admin-supplied URL (OpenID discovery documents,
  * JWKS, userinfo, token endpoints, etc.) must go through this function rather
  * than raw curl/file_get_contents. It forces TLS peer verification, refuses
- * redirects, and rejects hosts that resolve to loopback/private/link-local/
- * reserved address space so a configured URL cannot be abused to reach
- * internal services.
+ * redirects unless asked to follow them, and rejects hosts that resolve to
+ * loopback/private/link-local/reserved address space so a configured URL
+ * cannot be abused to reach internal services.
  *
  * @param string $method  HTTP method, e.g. 'GET' or 'POST'.
  * @param string $url     The absolute http(s) URL to fetch.
  * @param array  $options Optional: 'body' (string), 'headers' (array of 'Name: value'
- *                        strings), 'timeout' (int seconds, default 10), 'allowed_hosts'
+ *                        strings), 'timeout' (seconds for the whole request including
+ *                        redirects, fractions allowed, default 10), 'allowed_hosts'
  *                        (array restricting the request to those hostnames only),
- *                        'private_network_origins' (array of cacti_http_origin() values
- *                        whose host may resolve to a private or loopback address; an
- *                        administrator must have opted in for each one).
+ *                        'private_network_origins' (origins explicitly allowed to use
+ *                        private or loopback addresses, rechecked at each hop),
+ *                        'max_redirects' (int, default 0), 'max_bytes' (int, abandon
+ *                        bodies larger than this; a request without any of the
+ *                        poller options stops at 16 MiB), 'deadline' (microtime(true) value the
+ *                        request may not run past, whatever its timeout) and
+ *                        'blocked_subnets' (list of CIDR ranges refused instead of all
+ *                        non-public space). See
+ *                        cacti_http_multi() for how redirects and subnets are handled.
  *
  * @return array{success: bool, status: int, body: string, error: string}
  */
 function cacti_http(string $method, string $url, array $options = []) : array {
+	// Poller options need the multi transport's per-hop checks and shared deadline.
+	$timeout = (float) ($options['timeout'] ?? 10);
+
+	if (isset($options['max_redirects']) || isset($options['max_bytes']) || isset($options['deadline'])
+		|| isset($options['blocked_subnets']) || $timeout <= 0 || $timeout !== (float) (int) $timeout) {
+		return cacti_http_multi([['method' => $method, 'url' => $url, 'options' => $options]])[0];
+	}
+
 	if ($url === '' || $method === '') {
 		return ['success' => false, 'status' => 0, 'body' => '', 'error' => 'Invalid URL'];
 	}
@@ -81,17 +95,340 @@ function cacti_http(string $method, string $url, array $options = []) : array {
 		return ['success' => false, 'status' => 0, 'body' => '', 'error' => 'Host not allowed'];
 	}
 
-	// A private or loopback address is acceptable only for an origin the caller
-	// names. Every other origin, including the target of a redirect (which is
-	// never followed here), keeps the public-address requirement.
-	$allowPrivate = in_array(cacti_http_origin($url), $options['private_network_origins'] ?? [], true);
-	$safeIps      = cacti_http_resolve_safe_ips($parts['host'], $allowPrivate);
+	$headers = [];
 
-	if (empty($safeIps)) {
-		return ['success' => false, 'status' => 0, 'body' => '', 'error' => 'Target host resolves to a disallowed address'];
+	foreach ($options['headers'] ?? [] as $line) {
+		[$name, $value] = array_pad(explode(':', (string) $line, 2), 2, '');
+
+		// A line with a colon and no value was never sent, so it is skipped here too.
+		if (trim($name) !== '' && trim($value) !== '') {
+			$headers[trim($name)][] = trim($value);
+		}
 	}
 
-	$ch = curl_init();
+	// Without a max_bytes option a response is still held to a default size.
+	$sink = new Cacti\Http\BoundedSink(Cacti\Http\ClientFactory::MAX_BYTES);
+
+	$request = [
+		GuzzleHttp\RequestOptions::TIMEOUT          => (int) ($options['timeout'] ?? Cacti\Http\ClientFactory::TIMEOUT),
+		Cacti\Http\ClientFactory::PRIVATE_ORIGINS   => $options['private_network_origins'] ?? [],
+		GuzzleHttp\RequestOptions::SINK             => $sink,
+		GuzzleHttp\RequestOptions::ON_HEADERS       => $sink->checkDeclaredLength(...),
+	];
+
+	if (isset($options['body'])) {
+		$request[GuzzleHttp\RequestOptions::BODY] = (string) $options['body'];
+
+		// A body sent without a type has always gone out as a form post.
+		if (!array_key_exists('content-type', array_change_key_case($headers, CASE_LOWER))) {
+			$headers['Content-Type'][] = 'application/x-www-form-urlencoded';
+		}
+	}
+
+	$request[GuzzleHttp\RequestOptions::HEADERS] = $headers;
+
+	try {
+		$response = Cacti\Http\ClientFactory::shared()->request(strtoupper($method), $url, $request);
+	} catch (Cacti\Http\UnsafeTargetException $e) {
+		return ['success' => false, 'status' => 0, 'body' => '', 'error' => $e->getMessage()];
+	} catch (InvalidArgumentException $e) {
+		// The library's message quotes the URL or header it rejected, which
+		// can hold a credential.
+		return ['success' => false, 'status' => 0, 'body' => '', 'error' => 'Invalid request'];
+	} catch (GuzzleHttp\Exception\GuzzleException $e) {
+		if ($sink->exceeded()) {
+			return ['success' => false, 'status' => 0, 'body' => '', 'error' => 'Response exceeds ' . Cacti\Http\ClientFactory::MAX_BYTES . ' bytes'];
+		}
+
+		// Report cURL's own error text. The exception message adds the full
+		// request URL, query string included.
+		$context = method_exists($e, 'getHandlerContext') ? $e->getHandlerContext() : [];
+		$error   = is_string($context['error'] ?? null) ? $context['error'] : '';
+
+		return ['success' => false, 'status' => 0, 'body' => '', 'error' => $error !== '' ? $error : 'Request failed'];
+	} catch (RuntimeException $e) {
+		return ['success' => false, 'status' => 0, 'body' => '', 'error' => $e->getMessage()];
+	}
+
+	$status = $response->getStatusCode();
+
+	return [
+		'success' => $status >= 200 && $status < 300,
+		'status'  => $status,
+		'body'    => (string) $response->getBody(),
+		'error'   => $status >= 300 ? 'HTTP ' . $status : ''
+	];
+}
+
+/**
+ * Performs several SSRF-hardened HTTP requests with up to $concurrency in flight.
+ *
+ * Each request takes the cacti_http() options and is checked the same way.
+ * Redirects are only followed when 'max_redirects' is above 0 and the method
+ * is GET or HEAD; every hop repeats the scheme, allowed_hosts and destination
+ * checks before it connects.  URL credentials and caller headers are only
+ * sent while the hop stays on the original scheme, host and port; a hop to
+ * another origin keeps only the Accept, Accept-Language and User-Agent
+ * headers.  'blocked_subnets' is for callers such as the HTTP poller
+ * that must reach private networks: only addresses inside those ranges are
+ * refused, so the list has to spell out IPv4-mapped and NAT64 forms itself.
+ *
+ * A request may name a 'group', such as the device it polls.  When
+ * $group_concurrency is above 0 no group has more than that many transfers
+ * in flight, so one caller can fetch for many devices at once without
+ * sending any single device more requests than it would get on its own.
+ * Requests without a group share one.
+ *
+ * @param array<array-key, array{method: string, url: string, options?: array<string, mixed>, group?: array-key}> $requests
+ * @param int                                                                                                     $concurrency       upper bound on transfers in flight
+ * @param int                                                                                                     $group_concurrency upper bound on transfers in flight per group, 0 for none
+ *
+ * @return array<array-key, array{success: bool, status: int, body: string, error: string}> results keyed like $requests
+ */
+function cacti_http_multi(array $requests, int $concurrency = 1, int $group_concurrency = 0) : array {
+	$results       = [];
+	$queue         = [];
+	$in_group      = [];
+	$pending       = [];
+	$dns           = (object) ['loop' => new \React\EventLoop\StreamSelectLoop()];
+	$dns->resolver = cacti_http_dns_resolver($dns->loop);
+	$dns->search   = cacti_http_dns_search_config();
+
+	foreach ($requests as $key => $request) {
+		$options = $request['options'] ?? [];
+
+		$transfer = new stdClass();
+
+		$transfer->key         = $key;
+		$transfer->method      = strtoupper($request['method']);
+		$transfer->url         = $request['url'];
+		$transfer->origin      = cacti_http_origin($request['url']);
+		$transfer->options     = $options;
+		$transfer->deadline    = null;
+		$transfer->redirects   = 0;
+		$transfer->credentials = null;
+		$transfer->handle      = null;
+		$transfer->body        = '';
+		$transfer->error       = '';
+		$transfer->group       = $request['group'] ?? '';
+		$transfer->dns         = $dns;
+		$transfer->dnsHost     = null;
+		$transfer->dnsIps      = null;
+		$transfer->dnsQueries  = [];
+
+		$queue[$transfer->group][] = $transfer;
+	}
+
+	$multi  = curl_multi_init();
+	$active = [];
+
+	try {
+		while ($queue !== [] || $active !== [] || $pending !== []) {
+			while (count($active) + count($pending) < max(1, $concurrency) && $queue !== []) {
+				$transfer = null;
+
+				foreach (array_keys($queue) as $group) {
+					if ($group_concurrency < 1 || ($in_group[$group] ?? 0) < $group_concurrency) {
+						$transfer = array_shift($queue[$group]);
+
+						if ($queue[$group] === []) {
+							unset($queue[$group]);
+						}
+
+						break;
+					}
+				}
+
+				// every group that still has work queued is at its limit
+				if ($transfer === null) {
+					break;
+				}
+
+				$error = cacti_http_start($multi, $transfer);
+
+				if ($error !== '') {
+					$results[$transfer->key] = ['success' => false, 'status' => 0, 'body' => '', 'error' => $error];
+				} else {
+					if ($transfer->handle === null) {
+						$pending[$transfer->key] = $transfer;
+					} else {
+						$active[spl_object_id($transfer->handle)] = $transfer;
+					}
+					$in_group[$transfer->group]               = ($in_group[$transfer->group] ?? 0) + 1;
+				}
+			}
+
+			if ($pending !== []) {
+				// Give DNS a bounded event-loop slice while curl transfers keep progressing.
+				$dns->loop->addTimer(0.01, static function () use ($dns) { $dns->loop->stop(); });
+				$dns->loop->run();
+
+				foreach ($pending as $key => $transfer) {
+					$error = '';
+
+					if (microtime(true) >= $transfer->deadline) {
+						$error = 'Timed out';
+					} elseif ($transfer->dnsIps === null) {
+						continue;
+					} else {
+						$error = cacti_http_start($multi, $transfer);
+					}
+
+					unset($pending[$key]);
+
+					foreach ($transfer->dnsQueries as $query) {
+						$query->cancel();
+					}
+					$transfer->dnsQueries = [];
+
+					if ($error !== '') {
+						$results[$key] = ['success' => false, 'status' => 0, 'body' => '', 'error' => $error];
+						$in_group[$transfer->group]--;
+					} else {
+						$active[spl_object_id($transfer->handle)] = $transfer;
+					}
+				}
+			}
+
+			if ($active === []) {
+				continue;
+			}
+
+			do {
+				$status = curl_multi_exec($multi, $running);
+			} while ($status === CURLM_CALL_MULTI_PERFORM);
+
+			$settled = false;
+
+			while (($info = curl_multi_info_read($multi)) !== false) {
+				$settled  = true;
+				$id       = spl_object_id($info['handle']);
+				$transfer = $active[$id];
+
+				unset($active[$id]);
+				curl_multi_remove_handle($multi, $info['handle']);
+
+				$result = cacti_http_finish($multi, $transfer, $info['result']);
+
+				if ($result === null) {
+					if ($transfer->handle === null) {
+						$pending[$transfer->key] = $transfer;
+					} else {
+						$active[spl_object_id($transfer->handle)] = $transfer;
+					}
+				} else {
+					$results[$transfer->key] = $result;
+
+					$in_group[$transfer->group]--;
+				}
+			}
+
+			// a multi handle that stops running without reporting its transfers would otherwise spin
+			if (!$settled && ($status !== CURLM_OK || $running === 0)) {
+				foreach ($active as $transfer) {
+					curl_multi_remove_handle($multi, $transfer->handle);
+
+					$results[$transfer->key] = ['success' => false, 'status' => 0, 'body' => '', 'error' => 'Request did not complete'];
+					$in_group[$transfer->group]--;
+				}
+
+				$active = [];
+			} elseif (!$settled) {
+				curl_multi_select($multi, $pending !== [] ? 0.01 : 0.25);
+			}
+		}
+	} finally {
+		foreach ($pending as $transfer) {
+			foreach ($transfer->dnsQueries as $query) {
+				$query->cancel();
+			}
+		}
+
+		foreach ($active as $transfer) {
+			curl_multi_remove_handle($multi, $transfer->handle);
+		}
+
+		curl_multi_close($multi);
+	}
+
+	$ordered = [];
+
+	foreach (array_keys($requests) as $key) {
+		$ordered[$key] = $results[$key];
+	}
+
+	return $ordered;
+}
+
+/**
+ * Validates the current hop of a cacti_http_multi() transfer and adds it to the multi handle.
+ *
+ * @param CurlMultiHandle $multi    the multi handle the transfer runs on
+ * @param stdClass        $transfer transfer state built by cacti_http_multi()
+ *
+ * @return string '' once the hop is running, otherwise the reason it was refused
+ */
+function cacti_http_start(CurlMultiHandle $multi, stdClass $transfer) : string {
+	$url     = $transfer->url;
+	$options = $transfer->options;
+
+	if ($url === '' || $transfer->method === '') {
+		return 'Invalid URL';
+	}
+
+	$parts = parse_url($url);
+
+	if ($parts === false || empty($parts['scheme']) || empty($parts['host'])) {
+		return 'Invalid URL';
+	}
+
+	$scheme = strtolower($parts['scheme']);
+
+	if (!in_array($scheme, ['https', 'http'], true)) {
+		return 'Unsupported URL scheme';
+	}
+
+	if (isset($options['allowed_hosts']) && !in_array($parts['host'], $options['allowed_hosts'], true)) {
+		return 'Host not allowed';
+	}
+
+	// DNS and all redirects share the budget, beginning when this request leaves the queue.
+	if ($transfer->deadline === null) {
+		$transfer->deadline = microtime(true) + (float) ($options['timeout'] ?? 10);
+
+		// a caller's overall deadline, such as the end of a polling interval, also cuts it short
+		if (isset($options['deadline'])) {
+			$transfer->deadline = min($transfer->deadline, (float) $options['deadline']);
+		}
+	}
+
+	if (microtime(true) >= $transfer->deadline) {
+		return 'Timed out';
+	}
+
+	if ($transfer->dnsHost !== $parts['host']) {
+		$transfer->dnsHost       = $parts['host'];
+		$transfer->dnsCandidates = cacti_http_dns_candidates($parts['host'], $transfer->dns->search);
+		$transfer->dnsCandidate  = 0;
+		cacti_http_resolve_async($transfer);
+	}
+
+	if ($transfer->dnsIps === null) {
+		return ''; // queued DNS; no connection can start until every address has been checked
+	}
+
+	$allowPrivate = in_array(cacti_http_origin($url), $options['private_network_origins'] ?? [], true);
+	$safeIps      = cacti_http_validate_ips($transfer->dnsIps, $options['blocked_subnets'] ?? null, $allowPrivate);
+
+	if (empty($safeIps)) {
+		return 'Target host resolves to a disallowed address';
+	}
+
+	$remaining = (int) floor(($transfer->deadline - microtime(true)) * 1000);
+
+	if ($remaining <= 0) {
+		return 'Timed out';
+	}
 
 	$port = $parts['port'] ?? ($scheme === 'https' ? 443 : 80);
 
@@ -100,49 +437,145 @@ function cacti_http(string $method, string $url, array $options = []) : array {
 	// (private/loopback) address than the one already checked above - the
 	// classic SSRF-via-DNS-rebinding bypass of a separate preflight check.
 	// TLS hostname/certificate verification below still runs against
-	// $parts['host'], unaffected by which address it is pinned to.
-	$resolve = [];
+	// $parts['host'], unaffected by which address it is pinned to.  Every
+	// address goes in one entry: a later entry for the same host and port
+	// replaces an earlier one, which would leave only the last address.
+	$resolve = [cacti_http_bracket_ipv6($parts['host']) . ':' . $port . ':' . implode(',', array_map('cacti_http_bracket_ipv6', $safeIps))];
 
-	foreach ($safeIps as $ip) {
-		$resolve[] = cacti_http_bracket_ipv6($parts['host']) . ':' . $port . ':' . cacti_http_bracket_ipv6($ip);
+	$sameOrigin = cacti_http_origin($url) === $transfer->origin;
+	$headers    = $options['headers'] ?? [];
+
+	// a caller header can carry a secret under any name (X-Api-Key, Private-Token,
+	// Proxy-Authorization), so a new origin only gets the content-negotiation ones
+	if (!$sameOrigin) {
+		$headers = array_values(array_filter($headers, static function ($header) {
+			return preg_match('/^\s*(accept|accept-language|user-agent)\s*:/i', $header) === 1;
+		}));
 	}
 
+	$ch = curl_init();
+
 	curl_setopt_array($ch, [
-		CURLOPT_URL             => $url,
-		CURLOPT_CUSTOMREQUEST   => strtoupper($method),
-		CURLOPT_RETURNTRANSFER  => true,
-		CURLOPT_FOLLOWLOCATION  => false,
-		CURLOPT_SSL_VERIFYPEER  => true,
-		CURLOPT_SSL_VERIFYHOST  => 2,
-		CURLOPT_RESOLVE         => $resolve,
-		CURLOPT_TIMEOUT         => (int) ($options['timeout'] ?? 10),
-		CURLOPT_CONNECTTIMEOUT  => 5,
-		CURLOPT_PROTOCOLS       => CURLPROTO_HTTP | CURLPROTO_HTTPS,
-		CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+		CURLOPT_URL               => $url,
+		CURLOPT_CUSTOMREQUEST     => $transfer->method,
+		CURLOPT_NOBODY            => $transfer->method === 'HEAD',
+		CURLOPT_FOLLOWLOCATION    => false,
+		CURLOPT_SSL_VERIFYPEER    => true,
+		CURLOPT_SSL_VERIFYHOST    => 2,
+		CURLOPT_RESOLVE           => $resolve,
+		CURLOPT_TIMEOUT_MS        => $remaining,
+		CURLOPT_CONNECTTIMEOUT_MS => min($remaining, 5000),
+		CURLOPT_NOSIGNAL          => true,
+		CURLOPT_PROTOCOLS         => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+		CURLOPT_REDIR_PROTOCOLS   => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+		CURLOPT_WRITEFUNCTION     => static function ($ch, string $data) use ($transfer) : int {
+			$status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+
+			// the body of a redirect that will be followed is never returned
+			if ($status >= 300 && $status < 400 && in_array($transfer->method, ['GET', 'HEAD'], true) && $transfer->redirects < (int) ($transfer->options['max_redirects'] ?? 0)) {
+				return strlen($data);
+			}
+
+			if (isset($transfer->options['max_bytes']) && strlen($transfer->body) + strlen($data) > $transfer->options['max_bytes']) {
+				$transfer->error = 'Response exceeds ' . $transfer->options['max_bytes'] . ' bytes';
+
+				return 0;
+			}
+
+			$transfer->body .= $data;
+
+			return strlen($data);
+		},
 	]);
 
-	if (isset($options['body'])) {
+	if ($transfer->redirects > 0 && $sameOrigin && $transfer->credentials !== null) {
+		curl_setopt($ch, CURLOPT_USERPWD, $transfer->credentials);
+	}
+
+	// compressed bodies are only accepted under a size cap, which counts decoded bytes,
+	// so a small gzip reply cannot expand without limit in a caller that set none
+	if (isset($options['max_bytes'])) {
+		curl_setopt($ch, CURLOPT_ENCODING, '');
+	}
+
+	if (isset($options['body']) && $transfer->redirects === 0) {
 		curl_setopt($ch, CURLOPT_POSTFIELDS, $options['body']);
 	}
 
-	if (!empty($options['headers'])) {
-		curl_setopt($ch, CURLOPT_HTTPHEADER, $options['headers']);
+	if (!empty($headers)) {
+		curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
 	}
 
-	$body   = curl_exec($ch);
-	$status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-	$error  = curl_error($ch);
+	$transfer->handle = $ch;
+	$transfer->body   = '';
 
-	curl_close($ch);
+	curl_multi_add_handle($multi, $ch);
 
-	if (!is_string($body)) {
+	return '';
+}
+
+/**
+ * Settles a finished hop: returns its result, or starts the next hop of a redirect.
+ *
+ * @param CurlMultiHandle $multi    the multi handle the transfer runs on
+ * @param stdClass        $transfer transfer state built by cacti_http_multi()
+ * @param int             $code     the CURLE_* code curl reported for the hop
+ *
+ * @return array{success: bool, status: int, body: string, error: string}|null null while a redirect hop is in flight
+ */
+function cacti_http_finish(CurlMultiHandle $multi, stdClass $transfer, int $code) : ?array {
+	$ch     = $transfer->handle;
+	$status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+
+	if ($transfer->error !== '') {
+		return ['success' => false, 'status' => $status, 'body' => '', 'error' => $transfer->error];
+	}
+
+	if ($code === CURLE_OPERATION_TIMEDOUT) {
+		return ['success' => false, 'status' => $status, 'body' => '', 'error' => 'Timed out'];
+	}
+
+	if ($code !== CURLE_OK) {
+		$error = curl_error($ch);
+
 		return ['success' => false, 'status' => $status, 'body' => '', 'error' => $error !== '' ? $error : 'Request failed'];
+	}
+
+	$location = (string) curl_getinfo($ch, CURLINFO_REDIRECT_URL);
+
+	if ($status >= 300 && $status < 400 && $location !== '' && (int) ($transfer->options['max_redirects'] ?? 0) > 0) {
+		if (!in_array($transfer->method, ['GET', 'HEAD'], true)) {
+			return ['success' => false, 'status' => $status, 'body' => $transfer->body, 'error' => 'HTTP ' . $status];
+		}
+
+		if ($transfer->redirects >= (int) $transfer->options['max_redirects']) {
+			return ['success' => false, 'status' => $status, 'body' => '', 'error' => 'Too many redirects'];
+		}
+
+		if ($transfer->redirects === 0) {
+			$parts = parse_url($transfer->url);
+
+			if (isset($parts['user'])) {
+				$transfer->credentials = rawurldecode($parts['user']) . ':' . rawurldecode($parts['pass'] ?? '');
+			}
+		}
+
+		$transfer->redirects++;
+
+		// credentials ride on the original origin only, never inside a redirect target
+		$transfer->url = (string) preg_replace('~^([a-z][a-z0-9+.-]*://)[^/?#@]*@~i', '$1', $location);
+
+		$transfer->handle  = null;
+		$transfer->dnsHost = null; // every redirect gets fresh resolution and validation
+		$error             = cacti_http_start($multi, $transfer);
+
+		return $error === '' ? null : ['success' => false, 'status' => 0, 'body' => '', 'error' => $error];
 	}
 
 	return [
 		'success' => $status >= 200 && $status < 300,
 		'status'  => $status,
-		'body'    => $body,
+		'body'    => $transfer->body,
 		'error'   => $status >= 300 ? 'HTTP ' . $status : ''
 	];
 }
@@ -158,14 +591,7 @@ function cacti_http(string $method, string $url, array $options = []) : array {
  *                $url has no http(s) scheme or no host.
  */
 function cacti_http_origin(string $url) : string {
-	$parts  = parse_url($url);
-	$scheme = is_array($parts) ? strtolower($parts['scheme'] ?? '') : '';
-
-	if (empty($parts['host']) || !in_array($scheme, ['https', 'http'], true)) {
-		return '';
-	}
-
-	return $scheme . '://' . strtolower($parts['host']) . ':' . ($parts['port'] ?? ($scheme === 'https' ? 443 : 80));
+	return Cacti\Http\AddressGuard::origin($url);
 }
 
 /**
@@ -179,50 +605,76 @@ function cacti_http_origin(string $url) : string {
  * @return bool True for a private or loopback address.
  */
 function cacti_http_private_network_address(string $ip) : bool {
-	return IpUtils::checkIp($ip, ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '127.0.0.0/8', '::1/128', 'fc00::/7'])
-		&& !IpUtils::checkIp($ip, ['fd00:ec2::/32']);
+	return Cacti\Http\AddressGuard::isPrivateNetworkAddress($ip);
 }
 
 /**
- * Resolves a hostname (or validates an IP literal) once and returns its
- * addresses only when every one of them is public/routable - never
- * loopback/private/link-local/reserved space unless $allowPrivate admits
- * private and loopback space. Used both to decide whether
- * cacti_http() may proceed and, via CURLOPT_RESOLVE, to pin the connection
- * to these exact addresses so a second, independent DNS lookup at connect
- * time cannot substitute a different (unsafe) address (DNS rebinding).
  *
- * @param string $host         The hostname or IP literal from the target URL.
- * @param bool   $allowPrivate Also accept private and loopback addresses (see
- *                             cacti_http_private_network_address()).
+ * Resolves a hostname (or validates an IP literal) once and returns its
+ * addresses only when every one of them is allowed - by default never
+ * loopback/private/link-local/reserved space, or with $blockedSubnets never
+ * inside those ranges. Used both to decide whether cacti_http() may proceed
+ * and, via CURLOPT_RESOLVE, to pin the connection to these exact addresses so
+ * a second, independent DNS lookup at connect time cannot substitute a
+ * different (unsafe) address (DNS rebinding).
+ *
+ * Names are looked up through the system resolver as well as DNS so entries
+ * in /etc/hosts, which monitored devices often rely on, are checked too.
+ *
+ * @param string            $host         The hostname or IP literal from the target URL.
+ * @param bool|list<string> $allowPrivate True allows private origins. A list specifies denied poller subnets.
  *
  * @return string[] The resolved addresses, or [] if none/any is unsafe.
  */
-function cacti_http_resolve_safe_ips(string $host, bool $allowPrivate = false) : array {
+function cacti_http_resolve_safe_ips(string $host, bool|array $allowPrivate = false) : array {
 	// parse_url() can hand back an IPv6 literal wrapped in [brackets]; strip
 	// them for validation/DNS purposes, they get re-added (where curl
 	// requires them) when building the CURLOPT_RESOLVE entry below.
 	$bareHost = trim($host, '[]');
 
-	if (filter_var($bareHost, FILTER_VALIDATE_IP)) {
-		$ips = [$bareHost];
-	} else {
-		$records = @dns_get_record($bareHost, DNS_A + DNS_AAAA);
+	$ips = filter_var($bareHost, FILTER_VALIDATE_IP) ? [$bareHost] : cacti_http_system_ips($bareHost);
 
-		if (!is_array($records)) {
-			return [];
-		}
+	return cacti_http_validate_ips($ips, is_array($allowPrivate) ? $allowPrivate : null, $allowPrivate === true);
+}
 
-		$ips = array_filter(array_map(static function ($record) {
-			return $record['ip'] ?? ($record['ipv6'] ?? null);
-		}, $records));
+/**
+ * Looks a name up through PHP's blocking DNS and system resolver functions.
+ *
+ * @param string $host A hostname without brackets.
+ *
+ * @return list<string> Every address found, unvalidated.
+ */
+function cacti_http_system_ips(string $host) : array {
+	$records = @dns_get_record($host, DNS_A + DNS_AAAA);
+
+	$ips = is_array($records) ? array_map(static function ($record) {
+		return $record['ip'] ?? ($record['ipv6'] ?? null);
+	}, $records) : [];
+
+	$system = @gethostbynamel($host);
+
+	if (is_array($system)) {
+		$ips = array_merge($ips, $system);
 	}
 
+	return array_values(array_unique(array_filter($ips)));
+}
+
+/** Validate every resolved address before pinning an HTTP connection. */
+function cacti_http_validate_ips(array $ips, ?array $blockedSubnets = null, bool $allowPrivate = false) : array {
 	if (empty($ips)) {
 		return [];
 	}
 
 	foreach ($ips as $ip) {
+		if ($blockedSubnets !== null) {
+			if (IpUtils::checkIp($ip, $blockedSubnets)) {
+				return [];
+			}
+
+			continue;
+		}
+
 		// An IPv4-mapped IPv6 literal (::ffff:x.x.x.x) is structurally valid
 		// IPv6 and can pass the private/reserved check below on the IPv6
 		// side while curl still connects via the embedded IPv4 address -
@@ -241,6 +693,148 @@ function cacti_http_resolve_safe_ips(string $host, bool $allowPrivate = false) :
 	return array_values($ips);
 }
 
+/** Read local resolver configuration once, before starting network transfers. */
+function cacti_http_dns_resolver(\React\EventLoop\LoopInterface $loop) : ?\React\Dns\Resolver\ResolverInterface {
+	try {
+		$config = \React\Dns\Config\Config::loadSystemConfigBlocking();
+
+		// Never replace the administrator's resolver configuration with a public service.
+		return (new \React\Dns\Resolver\Factory())->create($config, $loop);
+	} catch (Throwable $error) {
+		return null;
+	}
+}
+
+/**
+ * Read hosts-file precedence and resolver search rules before entering the loop.
+ *
+ * @return array{domains: list<string>, ndots: int, hosts: \React\Dns\Config\HostsFile|null}
+ */
+function cacti_http_dns_search_config() : array {
+	$search = ['domains' => [], 'ndots' => 1, 'hosts' => null];
+
+	try {
+		$search['hosts'] = \React\Dns\Config\HostsFile::loadFromPathBlocking();
+	} catch (RuntimeException $error) {
+		// A missing hosts file leaves DNS responsible for the name.
+	}
+	$contents = @file_get_contents('/etc/resolv.conf');
+
+	foreach (explode("\n", $contents === false ? '' : $contents) as $line) {
+		$line = trim((string) preg_replace('/[#;].*$/', '', $line));
+
+		if (preg_match('/^(search|domain)\s+(.+)$/', $line, $match)) {
+			$search['domains'] = preg_split('/\s+/', trim($match[2])) ?: [];
+		} elseif (preg_match('/^options\s+.*\bndots:(\d+)/', $line, $match)) {
+			$search['ndots'] = min(15, (int) $match[1]);
+		}
+	}
+
+	return $search;
+}
+
+/**
+ * Preserve hosts-file aliases, absolute names and configured DNS search order.
+ *
+ * @param  array{domains: list<string>, ndots: int, hosts: \React\Dns\Config\HostsFile|null} $search
+ * @return list<string>
+ */
+function cacti_http_dns_candidates(string $host, array $search) : array {
+	if (filter_var(trim($host, '[]'), FILTER_VALIDATE_IP) || str_ends_with($host, '.') ||
+		($search['hosts'] !== null && $search['hosts']->getIpsForHost($host) !== [])) {
+		return [$host];
+	}
+	$candidates = [];
+
+	foreach ($search['domains'] as $domain) {
+		$candidates[] = $host . '.' . rtrim($domain, '.');
+	}
+
+	if (substr_count($host, '.') >= $search['ndots']) {
+		array_unshift($candidates, $host);
+	} else {
+		$candidates[] = $host;
+	}
+
+	return array_values(array_unique($candidates));
+}
+
+/** Start both address-family queries without blocking any HTTP transfers. */
+function cacti_http_resolve_async(stdClass $transfer) : void {
+	$host                 = trim($transfer->dnsCandidates[$transfer->dnsCandidate], '[]');
+	$transfer->dnsIps     = null;
+	$transfer->dnsQueries = [];
+
+	if (filter_var($host, FILTER_VALIDATE_IP)) {
+		$transfer->dnsIps = [$host];
+
+		return;
+	}
+
+	$hosts = $transfer->dns->search['hosts'];
+
+	if ($hosts !== null) {
+		$local = $hosts->getIpsForHost($host);
+
+		if ($local !== []) {
+			$transfer->dnsIps = $local;
+
+			return;
+		}
+	}
+
+	try {
+		// Without resolver configuration (Windows without wmic, for one) fall back to the
+		// system resolver.  It blocks, but never substitutes another DNS server.
+		if ($transfer->dns->resolver === null) {
+			$transfer->dnsIps = cacti_http_system_ips($host);
+
+			if ($transfer->dnsIps === [] && isset($transfer->dnsCandidates[$transfer->dnsCandidate + 1])) {
+				$transfer->dnsCandidate++;
+				cacti_http_resolve_async($transfer);
+			}
+
+			return;
+		}
+
+		$remaining = 2;
+		$ips       = [];
+		$failed    = false;
+		$settle    = static function (array $addresses, bool $error = false) use ($transfer, &$remaining, &$ips, &$failed) {
+			$ips    = array_merge($ips, $addresses);
+			$failed = $failed || $error;
+
+			if (--$remaining === 0) {
+				if (!$failed && $ips === [] && isset($transfer->dnsCandidates[$transfer->dnsCandidate + 1])) {
+					$transfer->dnsCandidate++;
+					cacti_http_resolve_async($transfer);
+				} else {
+					$transfer->dnsIps = $failed ? [] : array_values(array_unique($ips));
+				}
+			}
+		};
+
+		foreach ([\React\Dns\Model\Message::TYPE_A, \React\Dns\Model\Message::TYPE_AAAA] as $type) {
+			$query                  = $transfer->dns->resolver->resolveAll($host, $type);
+			$transfer->dnsQueries[] = $query;
+			$query->then($settle, static function (Throwable $error) use ($settle) {
+				/* React reports every DNS error response as RecordNotFoundException,
+				   with the response code as its code.  Only NXDOMAIN and an answer
+				   without records mean the name has no addresses and the next search
+				   domain may be tried; SERVFAIL, REFUSED and the rest refuse the name. */
+				$settle([], !($error instanceof \React\Dns\RecordNotFoundException
+					&& in_array($error->getCode(), [\React\Dns\Model\Message::RCODE_OK, \React\Dns\Model\Message::RCODE_NAME_ERROR], true)));
+			});
+		}
+	} catch (Throwable $error) {
+		foreach ($transfer->dnsQueries as $query) {
+			$query->cancel();
+		}
+		$transfer->dnsQueries = [];
+		$transfer->dnsIps     = [];
+	}
+}
+
 /**
  * Extracts the embedded IPv4 address from an IPv4-mapped IPv6 literal
  * (the ::ffff:0:0/96 range, e.g. "::ffff:169.254.169.254"), or null if
@@ -251,15 +845,7 @@ function cacti_http_resolve_safe_ips(string $host, bool $allowPrivate = false) :
  * @return string|null The embedded IPv4 address, or null.
  */
 function cacti_http_ipv4_mapped_address(string $ip) : ?string {
-	$binary = @inet_pton($ip);
-
-	if ($binary === false || strlen($binary) !== 16 || substr($binary, 0, 10) !== str_repeat("\x00", 10) || substr($binary, 10, 2) !== "\xff\xff") {
-		return null;
-	}
-
-	$embedded = inet_ntop(substr($binary, 12, 4));
-
-	return $embedded !== false ? $embedded : null;
+	return Cacti\Http\AddressGuard::ipv4MappedAddress($ip);
 }
 
 /**
@@ -270,9 +856,7 @@ function cacti_http_ipv4_mapped_address(string $ip) : ?string {
  * @param string $host An IPv6/IPv4 address or hostname, optionally already bracketed.
  */
 function cacti_http_bracket_ipv6(string $host) : string {
-	$bare = trim($host, '[]');
-
-	return filter_var($bare, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) ? '[' . $bare . ']' : $host;
+	return Cacti\Http\AddressGuard::bracketIpv6($host);
 }
 
 /**
@@ -3225,6 +3809,30 @@ function test_data_source(int $data_template_id, int $host_id, int $snmp_query_i
 			return true;
 		}
 
+		if ($data_input['type_id'] == DATA_INPUT_TYPE_HTTP) {
+			include_once(CACTI_PATH_LIBRARY . '/utility.php');
+			include_once(CACTI_PATH_LIBRARY . '/CactiHttpPoller.php');
+
+			$http_fields = get_http_input_fields($data_template_data_id, $data_input['data_template_id']);
+
+			$row = [
+				'host_id'       => $host_id,
+				'local_data_id' => 0,
+				'rrd_name'      => 'test',
+				'arg1'          => substitute_host_data($http_fields['http_url'] ?? '', '|', '|', $host_id),
+				'arg2'          => $http_fields['http_json_pointer'] ?? '',
+				'arg3'          => CactiHttpPollItem::encodeOptions($http_fields['http_scale'] ?? '', $http_fields['http_timeout'] ?? ''),
+			];
+
+			$reasons = [];
+			$outputs = CactiHttpPoller::create((int) read_config_option('http_poller_concurrency'))->collect([$row], $reasons);
+			$output  = $outputs[CactiHttpPoller::rowKey($row)] ?? 'U';
+
+			dsv_log('HTTP output', ['output' => $output, 'reasons' => $reasons]);
+
+			return $output !== 'U';
+		}
+
 		if ($data_input['type_id'] == DATA_INPUT_TYPE_SNMP) {
 			// get host fields first
 			$host_fields_sql = 'SELECT ' . SQL_NO_CACHE . ' dif.id, dif.type_code, did.value
@@ -5308,9 +5916,11 @@ function get_graph_parent(int $graph_template_item_id, string $direction) : int 
 	}
 
 	if (empty($graph_item['local_graph_id'])) {
-		$sql_where = 'graph_template_id = ' . $graph_item['graph_template_id'] . ' AND local_graph_id = 0';
+		$sql_where  = 'graph_template_id = ? AND local_graph_id = 0';
+		$sql_params = [$graph_item['graph_template_id']];
 	} else {
-		$sql_where = 'local_graph_id = ' . $graph_item['local_graph_id'];
+		$sql_where  = 'local_graph_id = ?';
+		$sql_params = [$graph_item['local_graph_id']];
 	}
 
 	$sql_operator = '';
@@ -5325,13 +5935,13 @@ function get_graph_parent(int $graph_template_item_id, string $direction) : int 
 	}
 
 	if ($sql_operator !== '') {
-		$next_parent_id = db_fetch_cell("SELECT id
+		$next_parent_id = db_fetch_cell_prepared("SELECT id
 			FROM graph_templates_item
-			WHERE sequence $sql_operator " . $graph_item['sequence'] . "
+			WHERE sequence $sql_operator ?
 			AND graph_type_id IN (4, 5, 6, 7, 8, 20)
 			AND $sql_where
 			ORDER BY sequence $sql_order
-			LIMIT 1");
+			LIMIT 1", array_merge([$graph_item['sequence']], $sql_params));
 	} else {
 		$next_parent_id = 0;
 	}
@@ -5344,23 +5954,12 @@ function get_graph_parent(int $graph_template_item_id, string $direction) : int 
 }
 
 /**
- * get_item - returns the ID of the next or previous item id
- *
- * @param string $tblname   The table name that contains the target id
- * @param string $field     The field name that contains the target id
- * @param int    $startid   The current id
- * @param string $lmt_query An SQL "where" clause to limit the query
- * @param string $direction ('next' or 'previous') whether to find the next or previous item id
- *
- * @return int The ID of the next or previous item id
- */
-/**
  * build_where_from_array - builds a SQL WHERE clause fragment from an associative array
  *
  * @param array $filters An associative array of field => value
  * @param array $params  A reference to the params array for prepared statements
  *
- * @return string The SQL WHERE fragment
+ * @return string The SQL WHERE fragment, which matches no row when a field name is not valid
  */
 function build_where_from_array(array $filters, array &$params) : string {
 	$where = [];
@@ -5369,21 +5968,57 @@ function build_where_from_array(array $filters, array &$params) : string {
 		if (!preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/', $field)) {
 			cacti_log('ERROR: Invalid field name in build_where_from_array: ' . $field, false, 'SECURITY');
 
-			continue;
+			// without this filter the query would match more rows than the caller asked for
+			return '0 = 1';
 		}
 
-		$where[]  = "`$field` = ?";
-		$params[] = $value;
+		$where[] = "`$field` = ?";
 	}
+
+	array_push($params, ...array_values($filters));
 
 	return implode(' AND ', $where);
 }
 
+/**
+ * Check the table and column names of an item order query, which cannot be bound.
+ *
+ * @param string $table_name The table name
+ * @param string $field      The column name
+ *
+ * @return bool True when both are plain identifiers
+ */
+function _item_order_names_are_safe(string $table_name, string $field) : bool {
+	if (db_is_safe_identifier($table_name) && db_is_safe_identifier($field)) {
+		return true;
+	}
+
+	cacti_log("ERROR: Invalid table or column name in an item order query: '$table_name', '$field'", false, 'SECURITY');
+
+	return false;
+}
+
+/**
+ * get_item - finds the neighbour of an item in its group
+ *
+ * @param string       $tblname   The table that contains the item
+ * @param string       $field     The column that orders the items
+ * @param int          $startid   The id of the item
+ * @param string|array $lmt_query The columns and values that define the group.  A string is used as
+ *                                an SQL "where" clause without any checks, so pass an array.
+ * @param string       $direction Either 'next' or 'previous'
+ *
+ * @return int The id of the neighbour, or $startid when there is none or a name is not valid
+ */
 function get_item(string $tblname, string $field, int $startid, string|array $lmt_query, string $direction) : int {
 	$sql_operator = '';
 	$sql_order    = '';
 	$new_item_id  = 0;
 	$params       = [];
+
+	if (!_item_order_names_are_safe($tblname, $field)) {
+		return $startid;
+	}
 
 	if ($direction === 'next') {
 		$sql_operator = '>';
@@ -5423,14 +6058,20 @@ function get_item(string $tblname, string $field, int $startid, string|array $lm
 /**
  * get_sequence - returns the next available sequence id
  *
- * @param mixed  $id          The current id
- * @param string $field       The field name that contains the target id
- * @param string $table_name  The table name that contains the target id
- * @param string $group_query An SQL "where" clause to limit the query
+ * @param mixed        $id          The current id
+ * @param string       $field       The field name that contains the target id
+ * @param string       $table_name  The table name that contains the target id
+ * @param string|array $group_query The columns and values that define the group.  A string is used
+ *                                  as an SQL "where" clause without any checks, so pass an array.
  *
- * @return int The next available sequence id
+ * @return int The next available sequence id, 0 when a table or column name is not valid, or 1
+ *             when the group has no items or cannot be applied
  */
 function get_sequence(mixed $id, string $field, string $table_name, string|array $group_query) : int {
+	if (!_item_order_names_are_safe($table_name, $field)) {
+		return 0;
+	}
+
 	if (empty($id)) {
 		$params = [];
 
@@ -5462,14 +6103,19 @@ function get_sequence(mixed $id, string $field, string $table_name, string|array
 /**
  * _move_item_swap_sequence - swaps the sequence values of two rows
  *
- * Internal helper shared by move_item_down() and move_item_up().  When both ids
- * are the same row, the row keeps its sequence.
+ * Internal helper shared by move_item_down() and move_item_up().  Both ids are the
+ * same when the item has no neighbour or get_item() refused the table name, and
+ * then no query is sent.
  *
  * @param string $table_name The table name that contains both ids
  * @param int    $current_id The id of the item being moved
  * @param int    $other_id   The id of the item it trades places with
  */
 function _move_item_swap_sequence(string $table_name, int $current_id, int $other_id) : void {
+	if ($current_id === $other_id) {
+		return;
+	}
+
 	$sequence = db_fetch_cell_prepared("SELECT sequence
 		FROM $table_name
 		WHERE id = ?",
@@ -5489,6 +6135,31 @@ function _move_item_swap_sequence(string $table_name, int $current_id, int $othe
 		SET sequence = ?
 		WHERE id = ?",
 		[$sequence, $other_id]);
+}
+
+/**
+ * item_belongs_to_parent - checks that a row belongs to the parent that a request
+ * names, and tells the user when it does not.  A stale page can name a row that was
+ * deleted or that another parent owns.
+ *
+ * @param string                   $table_name The table that contains the row
+ * @param int                      $item_id    The id of the row
+ * @param array<string,int|string> $parent     The parent columns and their values
+ * @param string                   $message    The translated message for the user
+ *
+ * @return bool True when the row belongs to the parent
+ */
+function item_belongs_to_parent(string $table_name, int $item_id, array $parent, string $message) : bool {
+	$params = [];
+	$where  = build_where_from_array($parent, $params);
+
+	if (_item_order_names_are_safe($table_name, 'id') && db_fetch_cell_prepared("SELECT COUNT(*) FROM $table_name WHERE $where AND id = ?", [...array_values($params), $item_id]) > 0) {
+		return true;
+	}
+
+	raise_message('item_parent_mismatch', $message, MESSAGE_LEVEL_ERROR);
+
+	return false;
 }
 
 /**
@@ -5696,6 +6367,39 @@ function draw_login_status(bool $using_guest_account = false) : void {
 }
 
 /**
+ * Reads the tree or the tree branch that a "node" value of the tree view selects, for example
+ * 'tree_anchor-1' or 'tbranch-5-site-2'. Every page reads the value here, so they agree on the
+ * id.
+ *
+ * @param mixed $node The node value.
+ *
+ * @return array{tree_id: int, leaf_id: int} Both 0 when the value selects nothing. A branch value
+ *                                           sets only the leaf_id.
+ */
+function parse_tree_node(mixed $node) : array {
+	$ids = ['tree_id' => 0, 'leaf_id' => 0];
+
+	if (is_string($node) && preg_match('/^(tree_anchor|tbranch)-([0-9]+)(?:[-_].*)?\z/s', $node, $matches)) {
+		$ids[$matches[1] === 'tbranch' ? 'leaf_id' : 'tree_id'] = (int) $matches[2];
+	}
+
+	return $ids;
+}
+
+/**
+ * Request filter for the "node" value of the tree view.
+ *
+ * @param mixed $node The node value.
+ *
+ * @return string The value, or an empty string when it selects no tree or branch.
+ */
+function validate_tree_node(mixed $node) : string {
+	$ids = parse_tree_node($node);
+
+	return $ids['tree_id'] > 0 || $ids['leaf_id'] > 0 ? $node : '';
+}
+
+/**
  * draw_navigation_text - determines the top header navigation text for the current page and displays it to
  *
  * @param string $type Either 'url' or 'title'
@@ -5801,15 +6505,12 @@ function draw_navigation_text(string $type = 'url') : string {
 		$leaf_id = 0;
 
 		if (isrv('node')) {
-			$parts = explode('-', grv('node'));
+			$ids     = parse_tree_node(grv('node'));
+			$tree_id = $ids['tree_id'];
+			$leaf_id = $ids['leaf_id'];
 
-			// Check for tree anchor
-			if (str_contains(grv('node'), 'tree_anchor')) {
-				$tree_id = $parts[1];
-				$leaf_id = 0;
-			} elseif (str_contains(grv('node'), 'tbranch')) {
-				// Check for branch
-				$leaf_id = $parts[1];
+			// a branch belongs to the tree that holds it
+			if ($leaf_id > 0) {
 				$tree_id = db_fetch_cell_prepared('SELECT graph_tree_id
 					FROM graph_tree_items
 					WHERE id = ?',
@@ -5823,7 +6524,8 @@ function draw_navigation_text(string $type = 'url') : string {
 				WHERE id = ?',
 				[$leaf_id]);
 
-			if (cacti_sizeof($leaf)) {
+			// an item or tree the user may not see is not named
+			if (cacti_sizeof($leaf) && is_tree_item_allowed($leaf_id)) {
 				if ($leaf['host_id'] > 0) {
 					$leaf_name = db_fetch_cell_prepared('SELECT description
 						FROM host
@@ -5868,10 +6570,11 @@ function draw_navigation_text(string $type = 'url') : string {
 			$leaf_name = '';
 			$leaf_sub  = '';
 
-			if ($tree_id > 0) {
+			if ($tree_id > 0 && is_tree_allowed($tree_id)) {
 				$tree_name = db_fetch_cell_prepared('SELECT name
 					FROM graph_tree
-					WHERE id = ?',
+					WHERE id = ?
+					AND enabled = \'on\'',
 					[$tree_id]);
 			} else {
 				$tree_name = '';
@@ -7128,6 +7831,20 @@ function admin_email(string $subject, string $message) : bool {
 	return $result;
 }
 
+/**
+ * Deliver a plain or HTML message using the site mail settings.
+ *
+ * @param mixed  $to          Recipient address or list accepted by mailer()
+ * @param mixed  $from        Sender address or list, or null to use the configured sender
+ * @param string $subject     Subject line, optionally containing |date_time|
+ * @param string $body        Message body
+ * @param mixed  $attachments Files or attachment records accepted by mailer()
+ * @param mixed  $headers     Additional header name and value pairs
+ * @param bool   $html        Send HTML with an automatically generated text alternative
+ * @param bool   $expandIds   Expand Cacti object IDs in the message body
+ *
+ * @return string Empty on success, otherwise the delivery error
+ */
 function send_mail(mixed $to, mixed $from = null, string $subject = '',
 	string $body = '', mixed $attachments = [], mixed $headers = [],
 	bool $html = false, bool $expandIds = false) : string {
@@ -7231,7 +7948,7 @@ function mailer_build_esmtp_transport(string $host, int $port, string $secure, ?
 	}
 
 	// ssl: implicit TLS on connect
-	return new EsmtpTransport($host, $port, $tls, null, null, null, $authenticators);
+	return new CactiSmtpTransport($host, $port, $tls, null, null, null, $authenticators);
 }
 
 /**
@@ -7287,7 +8004,11 @@ function mailer_build_esmtp_transport(string $host, int $port, string $secure, ?
  * inline      : Whether to attach 'inline' (default for graph mode) or as 'attachment' (default for all others)
  * encoding    : Encoding type, normally base64
  *
- * @param array|string      $from        Email/name to send form
+ * Sending is synchronous. A non-empty error after DATA may indicate an uncertain
+ * handoff. Check the relay before retrying. Callers must authorize all recipients
+ * and attachments in the current collector context.
+ *
+ * @param array|string      $from        Email/name to send from
  * @param array|string      $to          single or multiple contacts in array or string form
  * @param null|array|string $cc          none, single or multiple contacts
  * @param null|array|string $bcc         none, single or multiple contacts
@@ -7299,12 +8020,14 @@ function mailer_build_esmtp_transport(string $host, int $port, string $secure, ?
  * @param null|array        $headers     Custom headers
  * @param boolean           $html        Assume HTML format
  * @param boolean           $expandIds   Find log style xxx[nn] and expand to full names
+ *
+ * @return string Empty on success, otherwise a diagnostic for the caller.
  */
 function mailer(array|string $from, array|string $to, null|array|string $cc = null,
 	null|array|string $bcc = null, null|array|string $replyto = null, null|string $subject = null,
 	null|string $body = null, null|string $body_text = null, null|array|string $attachments = [],
 	null|array $headers = [], bool $html = true, bool $expandIds = false) : string {
-	global $mail_methods;
+	global $config, $mail_methods;
 
 	// A deployment may have an autoloader generated from a different
 	// composer.lock (or no vendor tree at all).  Fail gracefully instead of
@@ -7314,9 +8037,6 @@ function mailer(array|string $from, array|string $to, null|array|string $cc = nu
 	}
 
 	$start_time = microtime(true);
-
-	$subject ??= '';
-	$body ??= '';
 
 	// Set a reasonable timeout of 5 seconds
 	$timeout = intval(read_config_option('settings_smtp_timeout'));
@@ -7331,59 +8051,58 @@ function mailer(array|string $from, array|string $to, null|array|string $cc = nu
 		$how = 0;
 	}
 
-	$transport = null;
-
 	if ($how == 0) {
 		$transport = Transport::fromDsn('native://default');
 	} elseif ($how == 1) {
 		$sendmail  = trim((string) read_config_option('settings_sendmail_path'));
 		$command   = ($sendmail != '' ? $sendmail : '/usr/sbin/sendmail') . ' -oi -t';
 		$transport = Transport::fromDsn('sendmail://default?command=' . rawurlencode($command));
-	} elseif ($how == 2) {
-		$smtp_host = read_config_option('settings_smtp_host');
-		$smtp_port = intval(read_config_option('settings_smtp_port'));
-		$secure    = read_config_option('settings_smtp_secure');
+	} else {
+		$oauth  = $how == 3;
+		$prefix = $oauth ? 'settings_oauth2_' : 'settings_smtp_';
+		$host   = (string) read_config_option($prefix . 'host');
+		$port   = (int) read_config_option($prefix . 'port');
+		$secure = mailer_normalize_secure_mode((string) read_config_option($prefix . 'secure'));
+		$curl   = ($config['smtp_transport'] ?? 'symfony') === 'curl';
 
-		$transport = mailer_build_esmtp_transport($smtp_host, $smtp_port, (string) $secure);
-		$stream    = $transport->getStream();
+		if ($curl) {
+			require_once CACTI_PATH_LIBRARY . '/CactiCurlSmtpTransport.php';
 
-		if ($stream instanceof SocketStream) {
-			$stream->setTimeout((float) $timeout);
-		}
+			$error = CactiCurlSmtpTransport::check($secure, $oauth);
 
-		if (read_config_option('settings_smtp_username') != '') {
-			$transport->setUsername(read_config_option('settings_smtp_username'));
-
-			if (read_config_option('settings_smtp_password') != '') {
-				$transport->setPassword(read_config_option('settings_smtp_password'));
+			if ($error !== '') {
+				return __('SMTP error: ') . $error;
 			}
 		}
-	} elseif ($how == 3) {
-		$email        = read_config_option('settings_oauth2_from_email');
-		$clientId     = read_config_option('settings_oauth2_client_id');
-		$clientSecret = read_config_option('settings_oauth2_client_secret');
-		$tenantId     = read_config_option('settings_oauth2_tenant_id');
-		$refreshToken = read_config_option('settings_oauth2_refresh_token');
 
-		if ($refreshToken == '') {
-			return __('No OAuth2 refresh token is specified. Configure OAuth2 correctly.');
-		}
+		if ($oauth) {
+			$clientId     = read_config_option('settings_oauth2_client_id');
+			$clientSecret = read_config_option('settings_oauth2_client_secret');
+			$tenantId     = read_config_option('settings_oauth2_tenant_id');
+			$refreshToken = read_config_option('settings_oauth2_refresh_token');
 
-		require_once(CACTI_PATH_LIBRARY . '/CactiOAuth.php');
+			if ($refreshToken == '') {
+				return __('No OAuth2 refresh token is specified. Configure OAuth2 correctly.');
+			}
 
-		$providerName = read_config_option('settings_oauth2_provider');
-		$params       = [
-			'clientId'     => $clientId,
-			'clientSecret' => $clientSecret,
-		];
+			require_once(CACTI_PATH_LIBRARY . '/CactiOAuth.php');
 
-		if ($providerName == 'azure') {
-			$params['tenantId'] = $tenantId;
-		}
+			$providerName = read_config_option('settings_oauth2_provider');
+			$params       = [
+				'clientId'     => $clientId,
+				'clientSecret' => $clientSecret,
+			];
 
-		$provider = CactiOAuth::getProvider($providerName, $params);
+			if ($providerName == 'azure') {
+				$params['tenantId'] = (string) $tenantId;
+			}
 
-		if ($provider !== null) {
+			$provider = CactiOAuth::getProvider($providerName, $params);
+
+			if ($provider === null) {
+				return __('Unsupported OAuth2 provider: %s', $providerName);
+			}
+
 			try {
 				$accessToken = $provider->getAccessToken('refresh_token', [
 					'refresh_token' => $refreshToken,
@@ -7392,343 +8111,46 @@ function mailer(array|string $from, array|string $to, null|array|string $cc = nu
 				return __('OAuth2 token refresh failed: %s', $e->getMessage());
 			}
 
-			$secure    = read_config_option('settings_oauth2_secure');
-			$transport = mailer_build_esmtp_transport(
-				read_config_option('settings_oauth2_host'),
-				intval(read_config_option('settings_oauth2_port')),
-				(string) $secure,
-				[new XOAuth2Authenticator()]
-			);
-			$stream = $transport->getStream();
+			$username = (string) read_config_option('settings_oauth2_from_email');
+			$password = $accessToken->getToken();
+		} else {
+			$username = (string) read_config_option('settings_smtp_username');
+			$password = $username !== '' ? (string) read_config_option('settings_smtp_password') : '';
+		}
+
+		if ($curl) {
+			$transport = new CactiCurlSmtpTransport($host, $port, $secure, $timeout, $username, $password, $oauth);
+		} else {
+			$transport = mailer_build_esmtp_transport($host, $port, $secure, $oauth ? [new XOAuth2Authenticator()] : null);
+			$stream    = $transport->getStream();
 
 			if ($stream instanceof SocketStream) {
 				$stream->setTimeout((float) $timeout);
 			}
 
-			$transport->setUsername($email);
-			$transport->setPassword($accessToken->getToken());
-		} else {
-			return __('Unsupported OAuth2 provider: %s', $providerName);
-		}
-	}
-
-	$emailMessage = new Email();
-
-	// perform data substitution
-	if (str_contains($subject, '|date_time|')) {
-		$date = read_config_option('date');
-
-		if (!empty($date)) {
-			$time = strtotime($date);
-		} else {
-			$time = time();
-		}
-
-		$subject = str_replace('|date_time|', date(CACTI_DATE_TIME_FORMAT, $time), $subject);
-	}
-
-	/*
-	 * Set the from details using the variable passed in
-	 * - if name is blank, use setting's name
-	 * - if email is blank, use setting's email, otherwise default to
-	 *   cacti@<server> or cacti@cacti.net if no known server name
-	 */
-	$from = parse_email_details($from, 1);
-
-	// from name was empty, use value in settings; the setting has no default
-	if (empty($from['name'])) {
-		$from['name'] = (string) read_config_option('settings_from_name');
-	}
-
-	// from email was empty, use email in settings
-	if (empty($from['email'])) {
-		$from['email'] = read_config_option('settings_from_email');
-	}
-
-	if (empty($from['email'])) {
-		if (isset($_SERVER['HOSTNAME'])) {
-			$from['email'] = 'Cacti@' . $_SERVER['HOSTNAME'];
-		} else {
-			$from['email'] = 'Cacti@cacti.net';
-		}
-
-		if (empty($from['name'])) {
-			$from['name'] = 'Cacti';
-		}
-	}
-
-	$result    = false;
-	$fromText  = add_email_details([$from], $result, function (string $address, string $name) use ($emailMessage): bool {
-		$emailMessage->addFrom(new Address($address, $name));
-
-		return true;
-	});
-
-	if ($result == false) {
-		return record_mailer_error($fromText, '');
-	}
-
-	// Convert $to variable to proper array structure
-	$to     = parse_email_details($to);
-	$toText = add_email_details($to, $result, function (string $address, string $name) use ($emailMessage): bool {
-		$emailMessage->addTo(new Address($address, $name));
-
-		return true;
-	});
-
-	if ($result == false) {
-		return record_mailer_error($toText, '');
-	}
-
-	$cc     = parse_email_details($cc);
-	$ccText = add_email_details($cc, $result, function (string $address, string $name) use ($emailMessage): bool {
-		$emailMessage->addCc(new Address($address, $name));
-
-		return true;
-	});
-
-	if ($result == false) {
-		return record_mailer_error($ccText, '');
-	}
-
-	$bcc     = parse_email_details($bcc);
-	$bccText = add_email_details($bcc, $result, function (string $address, string $name) use ($emailMessage): bool {
-		$emailMessage->addBcc(new Address($address, $name));
-
-		return true;
-	});
-
-	if ($result == false) {
-		return record_mailer_error($bccText, '');
-	}
-
-	// This is a failsafe, should never happen now
-	if (!(cacti_sizeof($to) || cacti_sizeof($cc) || cacti_sizeof($bcc))) {
-		cacti_log('ERROR: No recipient address set!!', false, 'MAILER');
-		cacti_debug_backtrace('MAILER ERROR');
-
-		return __('Mailer Error: No recipient address set!!<br>If using the <i>Test Mail</i> link, please set the <b>Alert e-mail</b> setting.');
-	}
-
-	$replyto   = parse_email_details($replyto);
-	$replyText = add_email_details($replyto, $result, function (string $address, string $name) use ($emailMessage): bool {
-		$emailMessage->addReplyTo(new Address($address, $name));
-
-		return true;
-	});
-
-	if ($result == false) {
-		return record_mailer_error($replyText, '');
-	}
-
-	$conversion_array = [
-		'<SUBJECT>' => $subject,
-		'<TO>'      => $toText,
-		'<CC>'      => $ccText,
-		'<FROM>'    => $fromText,
-		'<REPLYTO>' => $replyText
-	];
-
-	$body      = text_substitute($body, true, $expandIds, $conversion_array);
-	$body_text = text_substitute($body_text, false, $expandIds, $conversion_array);
-
-	// Set the subject
-	$emailMessage->subject($subject);
-
-	// Set the wordwrap limits
-	$wordwrap = read_config_option('settings_wordwrap');
-
-	if ($wordwrap == '') {
-		$wordwrap = 76;
-	} elseif ($wordwrap > 9999) {
-		$wordwrap = 9999;
-	} elseif ($wordwrap < 0) {
-		$wordwrap = 76;
-	}
-
-	$i = 0;
-
-	// Handle Graph Attachments
-	if (!empty($attachments) && !is_array($attachments)) {
-		$attachments = ['attachment' => $attachments];
-	}
-
-	if (cacti_sizeof($attachments)) {
-		$graph_mode = (substr_count($body, '<GRAPH>') > 0);
-		$graph_ids  = (substr_count($body, '<GRAPH:') > 0);
-
-		$default_opts = [
-			// MIME type to be set against the attachment
-			'mime_type'  => '',
-			// Display name of the attachment
-			'filename'    => '',
-			// String containing attachment for image-based attachments
-			'attachment' => '',
-			// Whether to attach inline or as attachment
-			'inline'     => ($graph_mode || $graph_ids) ? 'inline' : 'attachment',
-			// Encoding type, normally base64
-			'encoding'   => 'base64',
-			// Graph and timespan whose <GRAPH:id:timespan> tag the attachment replaces
-			'local_graph_id' => '',
-			'timespan'       => '',
-		];
-
-		foreach ($attachments as $attachment) {
-			if (!is_array($attachment)) {
-				$attachment = ['attachment' => $attachment];
-			}
-
-			foreach ($default_opts as $opt_name => $opt_default) {
-				if (!array_key_exists($opt_name, $attachment)) {
-					$attachment[$opt_name] = $opt_default;
-				}
-			}
-
-			if (!empty($attachment['attachment'])) {
-				if (is_base64_encoded($attachment['attachment'])) {
-					$attachment['attachment'] = base64_decode($attachment['attachment'], true);
-				}
-
-				// get content id and create attachment
-				$cid = getmypid() . '_' . $i . '@' . 'localhost';
-
-				// The attachment is either a path or the data itself, such as a
-				// rendered graph.  Data containing a NUL byte cannot be a path, and
-				// PHP 8.6 file functions throw a ValueError when given one.
-				$may_be_path = !str_contains($attachment['attachment'], "\0");
-
-				if (empty($attachment['filename']) && $may_be_path && file_exists($attachment['attachment'])) {
-					$attachment['filename'] = $attachment['attachment'];
-				}
-
-				$mime_type   = $attachment['mime_type'] ?: null;
-				$is_file     = $may_be_path && @is_file($attachment['attachment']);
-				$want_inline = ($attachment['inline'] === 'inline');
-
-				// Graph mode defaults to inline with a Content-ID so <img src="cid:…"> works.
-				// Explicit 'attachment' disposition must still strip the GRAPH tag without embedding.
-				if ($graph_mode || $graph_ids) {
-					if ($want_inline) {
-						try {
-							if ($is_file) {
-								if (!is_readable($attachment['attachment'])) {
-									return __('Error attaching file: %s', $attachment['attachment']);
-								}
-
-								$part = new DataPart(new File($attachment['attachment']), $attachment['filename'], $mime_type);
-							} else {
-								$part = new DataPart($attachment['attachment'], $attachment['filename'], $mime_type);
-							}
-
-							$part->asInline()->setContentId($cid);
-							$emailMessage->addPart($part);
-						} catch (Throwable $e) {
-							return __('Error attaching file: %s', $e->getMessage());
-						}
-					} else {
-						try {
-							if ($is_file) {
-								if (!is_readable($attachment['attachment'])) {
-									return __('Error attaching file: %s', $attachment['attachment']);
-								}
-
-								$emailMessage->attachFromPath($attachment['attachment'], $attachment['filename'], $mime_type);
-							} else {
-								$emailMessage->attach($attachment['attachment'], $attachment['filename'], $mime_type);
-							}
-						} catch (Throwable $e) {
-							return __('Error attaching file: %s', $e->getMessage());
-						}
-					}
-				} else {
-					// Non-graph attachments honour the inline flag (PHPMailer parity).
-					try {
-						if ($is_file) {
-							if (!is_readable($attachment['attachment'])) {
-								return __('Error attaching file: %s', $attachment['attachment']);
-							}
-
-							if ($want_inline) {
-								$part = new DataPart(new File($attachment['attachment']), $attachment['filename'], $mime_type);
-								$part->asInline();
-								$emailMessage->addPart($part);
-							} else {
-								$emailMessage->attachFromPath($attachment['attachment'], $attachment['filename'], $mime_type);
-							}
-						} else {
-							if ($want_inline) {
-								$part = new DataPart($attachment['attachment'], $attachment['filename'], $mime_type);
-								$part->asInline();
-								$emailMessage->addPart($part);
-							} else {
-								$emailMessage->attach($attachment['attachment'], $attachment['filename'], $mime_type);
-							}
-						}
-					} catch (Throwable $e) {
-						return __('Error attaching file: %s', $e->getMessage());
-					}
-				}
-
-				$i++;
-
-				if ($graph_mode) {
-					if ($want_inline) {
-						$body = str_replace('<GRAPH>', "<br><br><img src='cid:$cid'>", $body);
-					} else {
-						$body = str_replace('<GRAPH>', '', $body);
-					}
-				} elseif ($graph_ids) {
-					// handle the body text
-					switch ($attachment['inline']) {
-						case 'inline':
-							$body = str_replace('<GRAPH:' . $attachment['local_graph_id'] . ':' . $attachment['timespan'] . '>', "<img src='cid:$cid' >", $body);
-
-							break;
-						case 'attachment':
-							$body = str_replace('<GRAPH:' . $attachment['local_graph_id'] . ':' . $attachment['timespan'] . '>', '', $body);
-
-							break;
-					}
-				}
+			if ($username !== '') {
+				$transport->setUsername($username);
+				$transport->setPassword($password);
 			}
 		}
 	}
 
-	// process custom headers
-	if (cacti_sizeof($headers)) {
-		foreach (($headers ?: []) as $name => $value) {
-			$emailMessage->getHeaders()->addTextHeader($name, $value);
-		}
+	require_once CACTI_PATH_LIBRARY . '/CactiMailer.php';
+
+	$mail = CactiMailer::prepare($from, $to, $cc, $bcc, $replyto, $subject ?? '', $body ?? '', $body_text ?? '',
+		$attachments, $headers ?? [], $html, $expandIds);
+
+	if (is_string($mail)) {
+		return $mail;
 	}
 
-	// Set both html and non-html bodies
-	$brs = ['<br>', '<br />', '</br>'];
+	[$fromText, $toText, $ccText, $subject] = $mail->logDetails();
+	$emailMessage                           = new Email();
 
-	if ($html) {
-		$body .= '<br>';
-	}
-
-	if ($body_text == '') {
-		$body_text = strip_tags(str_ireplace($brs, "\n", $body));
-
-		// Text derived from an HTML body must not show its character references.
-		if ($html) {
-			$body_text = html_entity_decode($body_text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-		}
-	}
-
-	if ($wordwrap > 0) {
-		$body_text = wordwrap($body_text, $wordwrap);
-	}
-
-	if ($html) {
-		$emailMessage->html($body);
-
-		if ($body_text != '') {
-			$emailMessage->text($body_text);
-		}
-	} else {
-		$emailMessage->text($body_text);
+	try {
+		$mail->render($emailMessage);
+	} catch (Throwable $e) {
+		return __('Error attaching file: %s', $e->getMessage());
 	}
 
 	$error = '';
@@ -7747,12 +8169,12 @@ function mailer(array|string $from, array|string $to, null|array|string $cc = nu
 	$end_time = microtime(true);
 
 	if ($error != '') {
-		$message = sprintf("%s: Mail %s via %s from '%s', to '%s', cc '%s', bcc '%s', and took %2.2f seconds, Subject '%s'%s",
-			$rtype, $rmsg, $method, $fromText, $toText, $ccText, $bccText, ($end_time - $start_time), $subject,
+		$message = sprintf("%s: Mail %s via %s from '%s', to '%s', cc '%s', and took %2.2f seconds, Subject '%s'%s",
+			$rtype, $rmsg, $method, $fromText, $toText, $ccText, ($end_time - $start_time), $subject,
 			", Error: $error");
 	} else {
-		$message = sprintf("%s: Mail %s via %s from '%s', to '%s', cc '%s', bcc '%s', and took %2.2f seconds, Subject '%s'",
-			$rtype, $rmsg, $method, $fromText, $toText, $ccText, $bccText, ($end_time - $start_time), $subject);
+		$message = sprintf("%s: Mail %s via %s from '%s', to '%s', cc '%s', and took %2.2f seconds, Subject '%s'",
+			$rtype, $rmsg, $method, $fromText, $toText, $ccText, ($end_time - $start_time), $subject);
 	}
 
 	cacti_log($message, false, 'MAILER');
@@ -9440,38 +9862,7 @@ function is_ipaddress(string $ip_address = '') : bool {
  * @return string returns DateTime format
  */
 function date_time_format() : string {
-	$datechar = [
-		GDC_HYPHEN => '-',
-		GDC_SLASH  => '/',
-		GDC_DOT    => '.'
-	];
-
-	// setup date format
-	$date_fmt        = read_config_option('default_date_format');
-	$dateCharSetting = (int) read_config_option('default_datechar');
-
-	if (!isset($datechar[$dateCharSetting])) {
-		$dateCharSetting = GDC_SLASH;
-	}
-
-	$datecharacter = $datechar[$dateCharSetting];
-
-	switch ($date_fmt) {
-		case GD_MO_D_Y:
-			return 'm' . $datecharacter . 'd' . $datecharacter . 'Y H:i:s';
-		case GD_MN_D_Y:
-			return 'M' . $datecharacter . 'd' . $datecharacter . 'Y H:i:s';
-		case GD_D_MO_Y:
-			return 'd' . $datecharacter . 'm' . $datecharacter . 'Y H:i:s';
-		case GD_D_MN_Y:
-			return 'd' . $datecharacter . 'M' . $datecharacter . 'Y H:i:s';
-		case GD_Y_MO_D:
-			return 'Y' . $datecharacter . 'm' . $datecharacter . 'd H:i:s';
-		case GD_Y_MN_D:
-			return 'Y' . $datecharacter . 'M' . $datecharacter . 'd H:i:s';
-		default:
-			return 'Y' . $datecharacter . 'm' . $datecharacter . 'd H:i:s';
-	}
+	return CactiDate::pattern();
 }
 
 function get_last_line(string $file) : string {
@@ -9999,9 +10390,9 @@ function get_installed_rrdtool_version() : string|false {
 
 		if (!empty($rrdtool)) {
 			if (CACTI_SERVER_OS == 'win32') {
-				$shell = shell_exec(cacti_escapeshellcmd(read_config_option('path_rrdtool')) . ' -v');
+				$shell = shell_exec(cacti_escapeshellarg(read_config_option('path_rrdtool')) . ' -v');
 			} else {
-				$shell = shell_exec(cacti_escapeshellcmd(read_config_option('path_rrdtool')) . ' -v 2>&1');
+				$shell = shell_exec(cacti_escapeshellarg(read_config_option('path_rrdtool')) . ' -v 2>&1');
 			}
 
 			if (preg_match('/^RRDtool ([0-9.]+) /', (string) ($shell ?? ''), $matches)) {
@@ -11188,6 +11579,7 @@ function admin_notification_known() {
 		'plugin_disabled:*'           => ['Plugin Disabled Due to an Error', 0],
 		'mpf_*'                       => ['Plugin Hook Function Missing', 7200],
 		'ldap_search_account'         => ['LDAP Search Account Rejected or Not Configured', 3600],
+		'ldap_directory_error'        => ['LDAP Directory Unreachable or Misconfigured', 3600],
 	];
 }
 

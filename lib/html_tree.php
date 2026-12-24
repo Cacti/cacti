@@ -54,8 +54,16 @@ function process_tree_settings() : void {
  * @param string $form_name             The name attribute for the <select> element.
  * @param string $selected_tree_item_id The ID of the tree item to be selected by default.
  * @param int    $tier                  The current tier level in the tree. Default is 0.
+ * @param array  $visited               Branches already printed by this walk.
  */
-function grow_dropdown_tree(int $tree_id, mixed $parent = 0, string $form_name = '', string $selected_tree_item_id = '', int $tier = 0) : void {
+function grow_dropdown_tree(int $tree_id, mixed $parent = 0, string $form_name = '', string $selected_tree_item_id = '', int $tier = 0, array &$visited = []) : void {
+	// a stored parent cycle would otherwise recurse forever
+	if (isset($visited[$parent])) {
+		return;
+	}
+
+	$visited[$parent] = true;
+
 	$tier++;
 
 	$branches = db_fetch_assoc_prepared('SELECT gti.id, gti.title, parent
@@ -88,7 +96,7 @@ function grow_dropdown_tree(int $tree_id, mixed $parent = 0, string $form_name =
 
 			print "<option value='" . $leaf['id'] . "'$html_selected>$indent " . htmle($leaf['title']) . '</option>';
 
-			grow_dropdown_tree($tree_id, $leaf['id'], $form_name, $selected_tree_item_id, $tier);
+			grow_dropdown_tree($tree_id, $leaf['id'], $form_name, $selected_tree_item_id, $tier, $visited);
 		}
 	}
 
@@ -416,10 +424,10 @@ function get_tree_path() : array {
 		$nodes  = [];
 		$nnodes = [];
 		$rnodes = [];
+		$ids    = parse_tree_node(grv('node'));
 
-		if (str_contains(grv('node'), 'tbranch')) {
-			$parts = explode('-', grv('node'));
-			$node  = $parts[1];
+		if ($ids['leaf_id'] > 0) {
+			$node = $ids['leaf_id'];
 
 			$linknode = db_fetch_row_prepared('SELECT *
 				FROM graph_tree_items
@@ -475,15 +483,20 @@ function get_tree_path() : array {
 					}
 				}
 
-				while (true) {
-					if ($linknode['parent'] > 0) {
-						$rnodes[] = 'tbranch-' . $linknode['parent'];
+				$visited = [$node => true];
 
-						$linknode = db_fetch_row_prepared('SELECT *
-							FROM graph_tree_items
-							WHERE id = ?',
-							[$linknode['parent']]);
-					} else {
+				// stop at the root, a missing parent, or a stored parent cycle
+				while ($linknode['parent'] > 0 && !isset($visited[$linknode['parent']])) {
+					$visited[$linknode['parent']] = true;
+
+					$rnodes[] = 'tbranch-' . $linknode['parent'];
+
+					$linknode = db_fetch_row_prepared('SELECT *
+						FROM graph_tree_items
+						WHERE id = ?',
+						[$linknode['parent']]);
+
+					if (!cacti_sizeof($linknode)) {
 						break;
 					}
 				}
@@ -497,9 +510,8 @@ function get_tree_path() : array {
 			if (cacti_sizeof($nnodes)) {
 				$nodes = array_merge($nodes, $nnodes);
 			}
-		} elseif (str_contains(grv('node'), 'tree_anchor')) {
-			$parts   = explode('-', grv('node'));
-			$nodes[] = 'tree_anchor-' . $parts[1] . '_anchor';
+		} elseif ($ids['tree_id'] > 0) {
+			$nodes[] = 'tree_anchor-' . $ids['tree_id'] . '_anchor';
 		}
 
 		return $nodes;
@@ -898,50 +910,19 @@ function create_data_query_branch(array $leaf, int $site_id = -1, int $ht = -1) 
 
 	if (cacti_sizeof($data_queries)) {
 		if ($leaf['host_id'] > 0) {
-			if (read_config_option('dsstats_enable') == 'on' && grv('graph_source') != '' && grv('graph_order') != '') {
-				$sql_order = [
-					'data_source'  => grv('graph_source'),
-					'order'        => grv('graph_order'),
-					'start_time'   => get_current_graph_start(),
-					'end_time'     => get_current_graph_end(),
-					'cf'           => grv('cf'),
-					'measure'      => grv('measure')
-				];
-			} else {
-				$sql_order = 'gtg.title_cache';
-			}
-
-			$ntg = get_allowed_graphs('gl.host_id=' . $leaf['host_id'] . ' AND gl.snmp_query_id=0', $sql_order);
-
-			if (read_user_setting('show_aggregates', 'on') == 'on') {
-				$agg = get_allowed_aggregate_graphs('gl.host_id=' . $leaf['host_id'] . ' AND gl.snmp_query_id=0');
-			} else {
-				$agg = [];
-			}
+			$ntg_where = 'gl.host_id=' . (int) $leaf['host_id'] . ' AND gl.snmp_query_id=0';
 		} else {
-			if (read_config_option('dsstats_enable') == 'on' && grv('graph_source') != '' && grv('graph_order') != '') {
-				$sql_order = [
-					'data_source'  => grv('graph_source'),
-					'order'        => grv('graph_order'),
-					'start_time'   => get_current_graph_start(),
-					'end_time'     => get_current_graph_end(),
-					'cf'           => grv('cf'),
-					'measure'      => grv('measure')
-				];
-			} else {
-				$sql_order = 'gtg.title_cache';
-			}
-
-			$ntg = get_allowed_graphs('gl.snmp_query_id=0', $sql_order);
-
-			if (read_user_setting('show_aggregates', 'on') == 'on') {
-				$agg = get_allowed_aggregate_graphs('gl.snmp_query_id=0');
-			} else {
-				$agg = [];
-			}
+			$ntg_where = 'gl.snmp_query_id=0';
 		}
 
-		$ntg = array_merge($ntg, $agg);
+		// the non query based branch is drawn when any such graph or aggregate
+		// exists, so one row of either answers it, in any order
+		$total_rows = 0;
+		$ntg        = get_allowed_graphs($ntg_where, '', '1', $total_rows);
+
+		if (!cacti_sizeof($ntg) && read_user_setting('show_aggregates', 'on') == 'on') {
+			$ntg = get_allowed_aggregate_graphs($ntg_where, '', '1', $total_rows);
+		}
 
 		foreach ($data_queries as $data_query) {
 			if ($data_query['id'] == 0) {
@@ -957,11 +938,7 @@ function create_data_query_branch(array $leaf, int $site_id = -1, int $ht = -1) 
 			if (($data_query['id'] == 0 && cacti_sizeof($non_tg)) || ($data_query['id'] > 0 && cacti_sizeof($sfd))) {
 				$unique_id++;
 
-				if ($data_query['name'] != __('Non Query Based')) {
-					$dhtml_tree[] = "\t\t\t\t\t\t<li id='tbranch-" . $leaf['id'] . ($site_id > 0 ? '-site-' . $site_id . ($ht > 0 ? '-ht-' . $ht : '') . '-host-' . $leaf['host_id'] : '') . '-dq-' . $data_query['id'] . "-uid-$unique_id' data-jstree='{ \"type\" : \"data_query\" }'><a class='treepick' href=\"" . htmle(CACTI_PATH_URL . 'graph_view.php?action=tree&node=tbranch-' . $leaf['id'] . '&host_id=' . $leaf['host_id'] . '&site_id=' . $site_id . '&host_template_id=' . $ht . '&hgd=dq:' . $data_query['id']) . '">' . htmle($data_query['name']) . "</a>\n";
-				} else {
-					$dhtml_tree[] = "\t\t\t\t\t\t<li id='tbranch-" . $leaf['id'] . ($site_id > 0 ? '-site-' . $site_id . ($ht > 0 ? '-ht-' . $ht : '') . '-host-' . $leaf['host_id'] : '') . '-dq-' . $data_query['id'] . "-uid-$unique_id' data-jstree='{ \"type\" : \"data_query\" }'><a class='treepick' href=\"" . htmle(CACTI_PATH_URL . 'graph_view.php?action=tree&node=tbranch-' . $leaf['id'] . '&host_id=' . $leaf['host_id'] . '&site_id=' . $site_id . '&host_template_id=' . $ht . '&hgd=dq:' . $data_query['id']) . '">' . htmle($data_query['name']) . "</a>\n";
-				}
+				$dhtml_tree[] = "\t\t\t\t\t\t<li id='tbranch-" . $leaf['id'] . ($site_id > 0 ? '-site-' . $site_id . ($ht > 0 ? '-ht-' . $ht : '') . '-host-' . $leaf['host_id'] : '') . '-dq-' . $data_query['id'] . "-uid-$unique_id' data-jstree='{ \"type\" : \"data_query\" }'><a class='treepick' href=\"" . htmle(CACTI_PATH_URL . 'graph_view.php?action=tree&node=tbranch-' . $leaf['id'] . '&host_id=' . $leaf['host_id'] . '&site_id=' . $site_id . '&host_template_id=' . $ht . '&hgd=dq:' . $data_query['id']) . '">' . htmle($data_query['name']) . "</a>\n";
 
 				if ($data_query['id'] > 0) {
 					$dhtml_tree[] = "\t\t\t\t\t\t\t<ul>\n";
@@ -1151,8 +1128,8 @@ function create_tree_filter() : array {
 				],
 				'node' => [
 					'method'         => 'validate',
-					'filter'         => FILTER_VALIDATE_REGEXP,
-					'filter_options' => ['options' => ['regexp' => '/([_\-a-z:0-9#]+)/']],
+					'filter'         => FILTER_CALLBACK,
+					'filter_options' => ['options' => 'validate_tree_node', 'flags' => FILTER_REQUIRE_SCALAR],
 					'pageset'        => true,
 					'default'        => ''
 				],
@@ -1174,7 +1151,7 @@ function create_tree_filter() : array {
 				'hgd' => [
 					'method'         => 'validate',
 					'filter'         => FILTER_CALLBACK,
-					'filter_options' => ['options' => 'sanitize_search_string'],
+					'filter_options' => ['options' => 'sanitize_search_string', 'flags' => FILTER_REQUIRE_SCALAR],
 					'pageset'        => true,
 					'default'        => '',
 				],
@@ -1227,6 +1204,40 @@ function draw_tree_filter(bool $render = false) : void {
 	} else {
 		$pageFilter->sanitize();
 	}
+}
+
+/**
+ * Parses the tree host grouping selector ('hgd') into its parts.
+ *
+ * Accepts 'gt:<id>', 'dq:<id>' and 'dqi:<id>[:<index>]'. Anything else, including
+ * a missing or non-numeric id, returns an empty type so callers fall back to the
+ * ungrouped view rather than passing a null or non-numeric value to typed functions.
+ *
+ * @param mixed $host_group_data The raw 'hgd' value.
+ *
+ * @return array{type: string, id: int, index: string}
+ */
+function html_tree_parse_host_group_data(mixed $host_group_data) : array {
+	$result = ['type' => '', 'id' => 0, 'index' => ''];
+
+	if (!is_string($host_group_data) || $host_group_data === '') {
+		return $result;
+	}
+
+	$parts = explode(':', $host_group_data);
+
+	if (!in_array($parts[0], ['gt', 'dq', 'dqi'], true) || !isset($parts[1]) || !ctype_digit($parts[1])) {
+		return $result;
+	}
+
+	$result['type'] = $parts[0];
+	$result['id']   = (int) $parts[1];
+
+	if ($parts[0] == 'dqi') {
+		$result['index'] = $parts[2] ?? '';
+	}
+
+	return $result;
 }
 
 /**
@@ -1291,8 +1302,12 @@ function grow_right_pane_tree(int $tree_id, int $leaf_id, string $host_group_dat
 	if (($leaf_type == 'site' || $leaf_type == 'host') && $leaf['parent'] != 0) {
 		$parent     = $leaf['parent'];
 		$leaf_names = [];
+		$visited    = [];
 
-		while ($parent != 0) {
+		// stop at the root, a missing parent, or a stored parent cycle
+		while ($parent != 0 && !isset($visited[$parent])) {
+			$visited[$parent] = true;
+
 			$pleaf = db_fetch_row_prepared('SELECT * FROM graph_tree_items
 				WHERE id = ?',
 				[$parent]);
@@ -1318,14 +1333,16 @@ function grow_right_pane_tree(int $tree_id, int $leaf_id, string $host_group_dat
 			[$leaf['site_id']]);
 	}
 
-	if (isrv('host_id') && gfrv('host_id') > 0 && $host_name == '') {
+	if (isrv('host_id') && gfrv('host_id') > 0 && $host_name == '' && is_device_allowed((int) grv('host_id'))) {
 		$host_name = db_fetch_cell_prepared('SELECT description
 			FROM host
 			WHERE id = ?',
 			[grv('host_id')]);
 	}
 
-	if (isrv('site_id') && gfrv('site_id') > 0 && $site_name == '') {
+	$total_rows = 0;
+
+	if (isrv('site_id') && gfrv('site_id') > 0 && $site_name == '' && cacti_sizeof(get_allowed_sites('', 'name', '', $total_rows, 0, (int) grv('site_id')))) {
 		$site_name = db_fetch_cell_prepared('SELECT name
 			FROM sites
 			WHERE id = ?',
@@ -1339,33 +1356,33 @@ function grow_right_pane_tree(int $tree_id, int $leaf_id, string $host_group_dat
 			[grv('host_template_id')]);
 	}
 
-	$host_group_data_array = explode(':', $host_group_data);
+	$host_group = html_tree_parse_host_group_data($host_group_data);
 
-	if ($host_group_data_array[0] == 'gt') {
+	if ($host_group['type'] == 'gt') {
 		$name = db_fetch_cell_prepared('SELECT name
 			FROM graph_templates
 			WHERE id = ?',
-			[$host_group_data_array[1]]);
+			[$host_group['id']]);
 
 		$host_group_data_name = '<i class="bold">' . __('Graph Template:') . '</i> ' . htmle($name);
-		$graph_template_id    = $host_group_data_array[1];
-	} elseif ($host_group_data_array[0] == 'dq') {
+		$graph_template_id    = (string) $host_group['id'];
+	} elseif ($host_group['type'] == 'dq') {
 		$name = db_fetch_cell_prepared('SELECT name
 			FROM snmp_query
 			WHERE id = ?',
-			[$host_group_data_array[1]]);
+			[$host_group['id']]);
 
-		$host_group_data_name = '<i class="bold">' . __('Graph Template:') . '</i> ' . (empty($host_group_data_array[1]) ? __('Non Query Based') : htmle($name));
-		$data_query_id        = intval($host_group_data_array[1]);
-	} elseif ($host_group_data_array[0] == 'dqi') {
+		$host_group_data_name = '<i class="bold">' . __('Graph Template:') . '</i> ' . (empty($host_group['id']) ? __('Non Query Based') : htmle($name));
+		$data_query_id        = $host_group['id'];
+	} elseif ($host_group['type'] == 'dqi') {
 		$name = db_fetch_cell_prepared('SELECT name
 			FROM snmp_query
 			WHERE id = ?',
-			[$host_group_data_array[1]]);
+			[$host_group['id']]);
 
-		$host_group_data_name = '<i class="bold">' . __('Graph Template:') . '</i> ' . (empty($host_group_data_array[1]) ? __('Non Query Based') : htmle($name)) . '-> ' . (empty($host_group_data_array[2]) ? __('Template Based') : htmle(get_formatted_data_query_index($leaf['host_id'], intval($host_group_data_array[1]), $host_group_data_array[2])));
-		$data_query_id        = intval($host_group_data_array[1]);
-		$data_query_index     = $host_group_data_array[2];
+		$host_group_data_name = '<i class="bold">' . __('Graph Template:') . '</i> ' . (empty($host_group['id']) ? __('Non Query Based') : htmle($name)) . '-> ' . (empty($host_group['index']) ? __('Template Based') : htmle(get_formatted_data_query_index($leaf['host_id'], $host_group['id'], $host_group['index'])));
+		$data_query_id        = $host_group['id'];
+		$data_query_index     = $host_group['index'];
 	}
 
 	if ($tree_name != '') {
@@ -1544,36 +1561,31 @@ function grow_right_pane_tree(int $tree_id, int $leaf_id, string $host_group_dat
 			$sql_where .= ($sql_where != '' ? ' AND ' : '') . 'gl.host_id = ' . grv('host_id');
 		}
 
-		if (isrv('hgd')) {
-			$parts = explode(':', grv('hgd'));
+		$host_group = html_tree_parse_host_group_data(grv('hgd'));
 
-			switch($parts[0]) {
-				case 'gt':
-					input_validate_input_number($parts[1], 'hgd-gt');
-					$sql_where .= ($sql_where != '' ? ' AND ' : '') . 'gl.graph_template_id = ' . $parts[1];
+		switch($host_group['type']) {
+			case 'gt':
+				$sql_where .= ($sql_where != '' ? ' AND ' : '') . 'gl.graph_template_id = ' . $host_group['id'];
 
-					break;
-				case 'dq':
-					input_validate_input_number($parts[1], 'hgd-dq');
-					$sql_where .= ($sql_where != '' ? ' AND ' : '') . 'gl.snmp_query_id = ' . $parts[1];
+				break;
+			case 'dq':
+				$sql_where .= ($sql_where != '' ? ' AND ' : '') . 'gl.snmp_query_id = ' . $host_group['id'];
 
-					break;
-				case 'dqi':
-					input_validate_input_number($parts[1], 'hgd-dqi');
-					$dqi = db_qstr($parts[2]);
-					$sql_where .= ($sql_where != '' ? ' AND ' : '') . 'gl.snmp_query_id = ' . $parts[1] . ' AND snmp_index = ' . $dqi;
+				break;
+			case 'dqi':
+				$dqi = db_qstr($host_group['index']);
+				$sql_where .= ($sql_where != '' ? ' AND ' : '') . 'gl.snmp_query_id = ' . $host_group['id'] . ' AND snmp_index = ' . $dqi;
 
-					break;
-				default:
-					break;
-			}
+				break;
+			default:
+				break;
 		}
 
 		if (grv('rfilter') != '') {
 			$sql_where .= ($sql_where != '' ? ' AND ' : '') . '(gtg.title_cache RLIKE ' . db_qstr(grv('rfilter')) . ')';
 		}
 
-		if (isrv('graph_template_id') && grv('graph_template_id') != '') {
+		if (isrv('graph_template_id') && grv('graph_template_id') != '' && grv('graph_template_id') != -1) {
 			$graph_templates = html_transform_graph_template_ids(grv('graph_template_id'));
 
 			$sql_where .= ($sql_where != '' ? ' AND ' : '') . db_in_clause('gl.graph_template_id', $graph_templates);
@@ -1902,90 +1914,201 @@ function get_host_graph_list(int $host_id, string $graph_template_id, int $data_
  * branch object.
  */
 function get_matching_nodes() : void {
-	$my_matches = [];
-	$match      = [];
+	$str = (string) gnrv('str');
 
-	$filter = '%' . gnrv('str') . '%';
+	header('Content-Type: application/json; charset=utf-8');
 
-	if (gnrv('str') != '') {
-		$matching = db_fetch_assoc_prepared('SELECT gti.parent, gti.graph_tree_id
-			FROM graph_tree_items AS gti
-			LEFT JOIN host AS h
-			ON h.id = gti.host_id
-			LEFT JOIN (
-				SELECT DISTINCT site_id
-				FROM host
-				WHERE description LIKE ?
-				OR hostname LIKE ?
-			) AS h2
-			ON h2.site_id = gti.site_id
-			LEFT JOIN (
-				SELECT local_graph_id
-				FROM graph_templates_graph
-				WHERE local_graph_id > 0
-				AND title_cache LIKE ?
-			) AS gtg
-			ON gtg.local_graph_id = gti.local_graph_id
-			LEFT JOIN (
-				SELECT id
-				FROM sites
-				WHERE name LIKE ?
-			) AS site
-			ON site.id = gti.site_id
-			WHERE (gti.title LIKE ?)
-			OR (h.description LIKE ? AND (gti.host_id > 0 OR gti.site_id > 0))
-			OR (h.hostname LIKE ? AND (gti.host_id > 0 OR gti.site_id > 0))
-			OR (h2.site_id > 0)
-			OR (gtg.local_graph_id > 0)
-			OR (site.id > 0)',
-			[$filter, $filter, $filter, $filter, $filter, $filter, $filter]);
-	} else {
-		$matching = db_fetch_assoc('SELECT parent, graph_tree_id FROM graph_tree_items');
+	// the tree filter only searches from three characters on
+	if (strlen($str) < 3) {
+		print json_encode([]);
+
+		return;
 	}
 
-	if (cacti_sizeof($matching)) {
+	$filter = '%' . $str . '%';
+
+	$matching = db_fetch_assoc_prepared('SELECT gti.parent, gti.graph_tree_id, gti.local_graph_id, gti.host_id, gti.site_id
+		FROM graph_tree_items AS gti
+		LEFT JOIN host AS h
+		ON h.id = gti.host_id
+		LEFT JOIN (
+			SELECT DISTINCT site_id
+			FROM host
+			WHERE description LIKE ?
+			OR hostname LIKE ?
+		) AS h2
+		ON h2.site_id = gti.site_id
+		LEFT JOIN (
+			SELECT local_graph_id
+			FROM graph_templates_graph
+			WHERE local_graph_id > 0
+			AND title_cache LIKE ?
+		) AS gtg
+		ON gtg.local_graph_id = gti.local_graph_id
+		LEFT JOIN (
+			SELECT id
+			FROM sites
+			WHERE name LIKE ?
+		) AS site
+		ON site.id = gti.site_id
+		WHERE (gti.title LIKE ?)
+		OR (h.description LIKE ? AND (gti.host_id > 0 OR gti.site_id > 0))
+		OR (h.hostname LIKE ? AND (gti.host_id > 0 OR gti.site_id > 0))
+		OR (h2.site_id > 0)
+		OR (gtg.local_graph_id > 0)
+		OR (site.id > 0)',
+		[$filter, $filter, $filter, $filter, $filter, $filter, $filter]);
+
+	$allowed = [];
+
+	foreach ($matching as $row) {
+		$tree_id = (int) $row['graph_tree_id'];
+
+		if (!isset($allowed[$tree_id])) {
+			$allowed[$tree_id] = is_tree_allowed($tree_id);
+		}
+	}
+
+	$allowed = array_keys(array_filter($allowed));
+
+	if (cacti_sizeof($matching) && cacti_sizeof($allowed)) {
+		// one read of the allowed trees' parent links replaces a query per ancestor
+		$items = db_fetch_assoc_prepared('SELECT id, parent, graph_tree_id
+			FROM graph_tree_items
+			WHERE graph_tree_id IN (' . implode(',', array_fill(0, cacti_sizeof($allowed), '?')) . ')',
+			$allowed);
+
+		$parents = [];
+
+		foreach ($items as $item) {
+			$parents[(int) $item['graph_tree_id']][(int) $item['id']] = (int) $item['parent'];
+		}
+
+		// A matched graph only opens its branch when the user may view the graph.
+		// This is the check is_graph_allowed() makes, run once for all matched
+		// graphs of the allowed trees instead of once per graph, and skipped for
+		// simple graph permissions as get_tree_visible_branches() does.
+		$graphs = [];
+
 		foreach ($matching as $row) {
-			while ($row['parent'] != '0') {
-				$match[] = 'tbranch-' . $row['parent'];
-
-				$row = db_fetch_row_prepared('SELECT parent, graph_tree_id
-					FROM graph_tree_items
-					WHERE id = ?',
-					[$row['parent']]);
-
-				if (!cacti_sizeof($row)) {
-					break;
-				}
-			}
-
-			if (cacti_sizeof($row)) {
-				$match[]      = 'tree_anchor-' . $row['graph_tree_id'];
-				$my_matches[] = array_reverse($match);
-				$match        = [];
+			if ($row['local_graph_id'] > 0 && isset($parents[(int) $row['graph_tree_id']])) {
+				$graphs[(int) $row['local_graph_id']] = false;
 			}
 		}
 
-		// Now flatten the list of nodes
-		$final_array = [];
-		$level       = 0;
+		if (cacti_sizeof($graphs)) {
+			if (get_simple_graph_perms((int) ($_SESSION[SESS_USER_ID] ?? 0))) {
+				$graphs = array_fill_keys(array_keys($graphs), true);
+			} else {
+				foreach (array_chunk(array_keys($graphs), 1000) as $chunk) {
+					$total_rows = -1;
 
-		while (true) {
-			$found = 0;
-
-			foreach ($my_matches as $match) {
-				if (isset($match[$level])) {
-					if ($level == 0) {
-						$final_array[$match[$level]][$match[$level]] = 1;
-					} else {
-						$final_array[$match[0]][$match[$level]] = 1;
+					foreach (get_allowed_graphs('gl.id IN(' . implode(',', $chunk) . ')', '', '', $total_rows) as $graph) {
+						$graphs[(int) $graph['local_graph_id']] = true;
 					}
-					$found++;
 				}
 			}
-			$level++;
+		}
 
-			if ($found == 0) {
-				break;
+		// A matched device or site opens its branch only when the user may view
+		// the device or one of the site's devices, as get_tree_visible_branches()
+		// decides; all of them are checked in batches.
+		$hosts = [];
+		$sites = [];
+
+		foreach ($matching as $row) {
+			if (isset($parents[(int) $row['graph_tree_id']])) {
+				if ($row['host_id'] > 0) {
+					$hosts[(int) $row['host_id']] = (int) $row['host_id'];
+				} elseif ($row['site_id'] > 0) {
+					$sites[(int) $row['site_id']] = (int) $row['site_id'];
+				}
+			}
+		}
+
+		$site_hosts = [];
+
+		foreach (array_chunk($sites, 1000) as $chunk) {
+			$rows = db_fetch_assoc_prepared('SELECT id, site_id
+				FROM host
+				WHERE site_id IN (' . implode(',', array_fill(0, cacti_sizeof($chunk), '?')) . ')',
+				$chunk);
+
+			foreach (is_array($rows) ? $rows : [] as $host) {
+				$site_hosts[(int) $host['id']] = (int) $host['site_id'];
+				$hosts[(int) $host['id']]      = (int) $host['id'];
+			}
+		}
+
+		$allowed_hosts = [];
+		$allowed_sites = [];
+
+		foreach (array_chunk($hosts, 1000) as $chunk) {
+			$total_rows = -1;
+
+			foreach (get_allowed_devices('h.id IN(' . implode(',', $chunk) . ')', '', '', $total_rows) as $host) {
+				$allowed_hosts[(int) $host['id']] = true;
+
+				if (isset($site_hosts[(int) $host['id']])) {
+					$allowed_sites[$site_hosts[(int) $host['id']]] = true;
+				}
+			}
+		}
+
+		// Cache validity, not complete ancestor prefixes. Every parent link is
+		// checked once and every result node is emitted once, even for deep trees.
+		$valid       = [];
+		$seen        = [];
+		$final_array = [];
+
+		foreach ($matching as $row) {
+			$tree_id = (int) $row['graph_tree_id'];
+			$branch  = (int) $row['parent'];
+
+			if (!isset($parents[$tree_id]) || isset($seen[$tree_id][$branch])) {
+				continue;
+			}
+
+			if ($row['local_graph_id'] > 0 && !$graphs[(int) $row['local_graph_id']]) {
+				continue;
+			}
+
+			if (($row['host_id'] > 0 && !isset($allowed_hosts[(int) $row['host_id']])) || ($row['host_id'] == 0 && $row['site_id'] > 0 && !isset($allowed_sites[(int) $row['site_id']]))) {
+				continue;
+			}
+
+			$seen[$tree_id][$branch] = true;
+			$chain                   = [];
+			$visited                 = [];
+			$current                 = $branch;
+
+			while ($current != 0 && !isset($valid[$tree_id][$current])) {
+				if (isset($visited[$current]) || !isset($parents[$tree_id][$current])) {
+					$current = -1;
+
+					break;
+				}
+
+				$visited[$current] = true;
+				$chain[]           = $current;
+				$current           = $parents[$tree_id][$current];
+			}
+
+			$connected = $current == 0 || ($current != -1 && $valid[$tree_id][$current]);
+			$anchor    = 'tree_anchor-' . $tree_id;
+
+			if ($connected) {
+				$final_array[$anchor][$anchor] = 1;
+			}
+
+			// Valid cached ancestors are already in the result. Append only the
+			// new suffix, keeping every parent before the children it opens.
+			for ($i = cacti_sizeof($chain) - 1; $i >= 0; $i--) {
+				$valid[$tree_id][$chain[$i]] = $connected;
+
+				if ($connected) {
+					$final_array[$anchor]['tbranch-' . $chain[$i]] = 1;
+				}
 			}
 		}
 
@@ -1999,9 +2122,9 @@ function get_matching_nodes() : void {
 			}
 		}
 
-		header('Content-Type: application/json; charset=utf-8');
-
 		print json_encode($fa);
+	} else {
+		print json_encode([]);
 	}
 }
 
@@ -2104,7 +2227,7 @@ function html_tree_get_content() : void {
 	if (!ierv('node')) {
 		$_SESSION['sess_graph_node'] = sanitize_search_string(gnrv('node'));
 
-		if (!ierv('hgd')) {
+		if (!ierv('hgd') && is_string(gnrv('hgd'))) {
 			$_SESSION['sess_graph_hgd'] = sanitize_search_string(gnrv('hgd'));
 		} else {
 			$_SESSION['sess_graph_hgd'] = '';
@@ -2149,34 +2272,37 @@ function html_tree_get_content() : void {
 	$tree_parameters = [];
 	$tree_id         = 0;
 	$node_id         = 0;
-	$hgdata          = 0;
+	$hgdata          = '';
 
 	if (isrv('node')) {
-		$parts = explode('-', sanitize_search_string(grv('node')));
+		$ids     = parse_tree_node(grv('node'));
+		$tree_id = $ids['tree_id'];
+		$node_id = $ids['leaf_id'];
 
-		// Check for tree anchor
-		if (str_contains(gnrv('node'), 'tree_anchor')) {
-			$tree_id = $parts[1];
-			$node_id = 0;
-		} elseif (str_contains(gnrv('node'), 'tbranch')) {
-			// Check for branch
-			$node_id = $parts[1];
-			$tree_id = db_fetch_cell_prepared('SELECT graph_tree_id
-			FROM graph_tree_items
-			WHERE id = ?',
+		// a branch belongs to the tree that holds it
+		if ($node_id > 0) {
+			$tree_id = (int) db_fetch_cell_prepared('SELECT graph_tree_id
+				FROM graph_tree_items
+				WHERE id = ?',
 				[$node_id]);
 		}
 	}
 
-	if (isrv('hgd')) {
+	if (isrv('hgd') && is_string(gnrv('hgd'))) {
 		$hgdata = gnrv('hgd');
 	}
 
 	if ($tree_id > 0) {
-		// an unpublished tree is hidden from the content pane as it is from the navigation
+		// an unpublished tree is hidden from the content pane as it is from the navigation, as is a node the navigation hides
 		$published = db_fetch_cell_prepared("SELECT COUNT(*) FROM graph_tree WHERE id = ? AND enabled = 'on'", [$tree_id]);
 
-		if (!is_tree_allowed($tree_id) || !$published) {
+		if (!is_tree_allowed($tree_id) || !$published || ($node_id > 0 && !is_tree_item_allowed($node_id))) {
+			// do not open the refused node again when a later request names none
+			foreach (['sess_graph', 'sess_tview'] as $prefix) {
+				kill_session_var($prefix . '_node');
+				kill_session_var($prefix . '_hgd');
+			}
+
 			header('Location: permission_denied.php');
 
 			exit;

@@ -85,6 +85,17 @@ function form_save() : void {
 		gfrv('rrd_heartbeat');
 		// ====================================================
 
+		// a stale or altered form must not overwrite the rows of a data source or another template
+		if (((!ierv('data_template_id') || !ierv('data_template_data_id')) && !template_row_belongs_to('data_template_data', (int) grv('data_template_data_id'), (int) grv('data_template_id'), false)) ||
+			(!ierv('data_template_rrd_id') && !template_row_belongs_to('data_template_rrd', (int) grv('data_template_rrd_id'), (int) grv('data_template_id'), false))) {
+			raise_message('data_template_mismatch', __('The Data Source Item no longer exists or does not belong to this Data Template.'), MESSAGE_LEVEL_ERROR);
+
+			cacti_redirect('data_templates.php', [
+				'action' => 'template_edit',
+				'id'     => grv('data_template_id'),
+			]);
+		}
+
 		// save: data_template
 		$save1['id']   = grv('data_template_id');
 		$save1['hash'] = get_hash_data_template(grv('data_template_id'));
@@ -138,7 +149,7 @@ function form_save() : void {
 
 		$save3['t_data_source_name']    = CactiValidator::validateInput((isrv('t_data_source_name') ? gnrv('t_data_source_name') : ''), 't_data_source_name', [], 3);
 
-		$save3['data_source_name']      = CactiValidator::validateInput(gnrv('data_source_name'), 'data_source_name', [new Assert\Regex('/^[a-zA-Z0-9_]{1,19}$/')], 3);
+		$save3['data_source_name']      = CactiValidator::validateInput(gnrv('data_source_name'), 'data_source_name', [new Assert\Regex('/^[a-zA-Z0-9_-]{1,19}\z/')], 3);
 
 		$save3['t_data_input_field_id'] = CactiValidator::validateInput((isrv('t_data_input_field_id') ? gnrv('t_data_input_field_id') : ''), 't_data_input_field_id', [], 3);
 
@@ -420,7 +431,11 @@ function form_actions() : void {
 
 				// delete data_input_data information
 				if ($data_template_data_ids != '') {
-					db_execute('DELETE FROM data_input_data WHERE data_template_data_id IN(' . $data_template_data_ids . ')');
+					[$dtd_in, $dtd_params] = db_in_params(explode(',', $data_template_data_ids));
+
+					if ($dtd_in !== '') {
+						db_execute_prepared("DELETE FROM data_input_data WHERE data_template_data_id IN ($dtd_in)", $dtd_params);
+					}
 				}
 			} elseif (gnrv('drp_action') == '2') { // duplicate
 				for ($i = 0; ($i < cacti_count($selected_items)); $i++) {
@@ -562,6 +577,15 @@ function template_rrd_remove() : void {
 	gfrv('data_template_id');
 	// ====================================================
 
+	if (!template_row_belongs_to('data_template_rrd', (int) grv('id'), (int) grv('data_template_id'), false)) {
+		raise_message('data_template_mismatch', __('The Data Source Item no longer exists or does not belong to this Data Template.'), MESSAGE_LEVEL_ERROR);
+
+		cacti_redirect('data_templates.php', [
+			'action' => 'template_edit',
+			'id'     => grv('data_template_id'),
+		]);
+	}
+
 	$children = db_fetch_assoc_prepared('SELECT id
 		FROM data_template_rrd
 		WHERE local_data_template_rrd_id = ?
@@ -645,6 +669,23 @@ function data_template_is_stream(int $data_input_id) : bool {
 	return !empty($id) ? true : false;
 }
 
+/**
+ * Whether a Data Input Method is the system HTTP JSON method.
+ *
+ * @param int $data_input_id the data_input id to check
+ *
+ * @return bool true when the id belongs to the method added by upgrade_http_data_input()
+ */
+function data_template_is_http(int $data_input_id) : bool {
+	$id = db_fetch_cell_prepared('SELECT id
+		FROM data_input
+		WHERE hash = "5d4a0c2b7f8e41a69b3c1e07d2f6a8b4"
+		AND id = ?',
+		[$data_input_id]);
+
+	return !empty($id) ? true : false;
+}
+
 function data_template_is_snmp(int $data_input_id) : bool {
 	$id = db_fetch_cell_prepared('SELECT id
 		FROM data_input
@@ -664,6 +705,7 @@ function template_edit() : void {
 	// ====================================================
 
 	$isSNMPGet = false;
+	$isHTTPGet = false;
 	$isStream  = false;
 
 	if (!ierv('id')) {
@@ -686,6 +728,7 @@ function template_edit() : void {
 
 		if (cacti_sizeof($template_data)) {
 			$isSNMPGet = data_template_is_snmp($template_data['data_input_id']);
+			$isHTTPGet = isset($template_data['data_input_id']) && data_template_is_http($template_data['data_input_id']);
 			$isStream  = data_template_is_stream($template_data['data_input_id']);
 		}
 
@@ -830,7 +873,8 @@ function template_edit() : void {
 		$readOnly = false;
 	}
 
-	if (!$isSNMPGet && !$readOnly) {
+	// SNMP and HTTP gets write exactly one item per Data Source
+	if (!$isSNMPGet && !$isHTTPGet && !$readOnly) {
 		$add_button = !ierv('id') ? [[
 			'data_url' => 'data_templates.php?action=rrd_add&id=' . grv('id'),
 			'title'    => __('New')

@@ -403,15 +403,9 @@ class spikekill {
 			return false;
 		}
 
-		if (CACTI_SERVER_OS == 'win32') {
-			$this->tempdir  = read_config_option('spikekill_backupdir');
-			$xmlfile        = $this->tempdir . '/' . str_replace('.rrd', '', basename($this->rrdfile)) . '.dump.' . $this->seed;
-			$bakfile        = $this->tempdir . '/' . str_replace('.rrd', '', basename($this->rrdfile)) . '.backup.' . $this->seed . '.rrd';
-		} else {
-			$this->tempdir = read_config_option('spikekill_backupdir');
-			$xmlfile       = $this->tempdir . '/' . str_replace('.rrd', '', basename($this->rrdfile)) . '.dump.' . $this->seed;
-			$bakfile       = $this->tempdir . '/' . str_replace('.rrd', '', basename($this->rrdfile)) . '.backup.' . $this->seed . '.rrd';
-		}
+		$this->tempdir = read_config_option('spikekill_backupdir');
+		$xmlfile       = $this->tempdir . '/' . str_replace('.rrd', '', basename($this->rrdfile)) . '.dump.' . $this->seed;
+		$bakfile       = $this->tempdir . '/' . str_replace('.rrd', '', basename($this->rrdfile)) . '.backup.' . $this->seed . '.rrd';
 
 		// The dump goes to the same folder first, and its failure would be blamed on the RRDtool path.
 		if ($this->backup && !$this->dryrun && (!is_dir($this->tempdir) || !is_writable($this->tempdir))) {
@@ -462,7 +456,7 @@ class spikekill {
 		// while stdout still goes to the xml file
 		$dump_output = [];
 		$dump_status = 0;
-		exec(cacti_escapeshellcmd(read_config_option('path_rrdtool')) . ' dump ' . cacti_escapeshellarg($this->rrdfile) . ' 2>&1 > ' . cacti_escapeshellarg($xmlfile), $dump_output, $dump_status);
+		exec(cacti_escapeshellarg(read_config_option('path_rrdtool')) . ' dump ' . cacti_escapeshellarg($this->rrdfile) . ' 2>&1 > ' . cacti_escapeshellarg($xmlfile), $dump_output, $dump_status);
 		$dump_output = implode("\n", $dump_output);
 
 		// read the xml file into an array
@@ -825,7 +819,7 @@ class spikekill {
 
 		$response = [];
 		$status   = 0;
-		exec(cacti_escapeshellcmd(read_config_option('path_rrdtool')) . ' restore -f -r ' . cacti_escapeshellarg($xmlfile) . ' ' . cacti_escapeshellarg($rrdfile) . ' 2>&1', $response, $status);
+		exec(cacti_escapeshellarg(read_config_option('path_rrdtool')) . ' restore -f -r ' . cacti_escapeshellarg($xmlfile) . ' ' . cacti_escapeshellarg($rrdfile) . ' 2>&1', $response, $status);
 
 		if ($status !== 0) {
 			$this->set_error(__('FATAL: RRDtool Command Failed.  Please verify that the RRDtool path is valid in Settings->Paths!'));

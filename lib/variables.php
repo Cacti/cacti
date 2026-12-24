@@ -560,10 +560,12 @@ function substitute_data_input_data(string $string, array $graph, int $local_dat
 				ON data_template_rrd.id = graph_templates_item.task_item_id
 				WHERE local_graph_id = ?', [$graph['local_graph_id']]), 'local_data_id', 'local_data_id');
 
-			if (cacti_sizeof($local_data_ids)) {
-				$data_template_data_id = db_fetch_cell('SELECT ' . SQL_NO_CACHE . ' id
+			[$in, $params] = db_in_params($local_data_ids);
+
+			if ($in !== '') {
+				$data_template_data_id = db_fetch_cell_prepared('SELECT ' . SQL_NO_CACHE . " id
 					FROM data_template_data
-					WHERE local_data_id IN (' . implode(',', $local_data_ids) . ')');
+					WHERE local_data_id IN ($in)", $params);
 			} else {
 				$data_template_data_id = 0;
 			}

@@ -100,6 +100,15 @@ function db_execute_prepared(string $sql, array $params = []) : bool {
 
 	foreach (['user_auth_perms', 'INTO user_auth_group (', 'INTO user_auth_group_perms', 'INTO user_auth_group_realm'] as $table) {
 		if (str_contains($sql, $table)) {
+			// the group insert binds the new name first, then the source group id
+			if ($table === 'INTO user_auth_group (') {
+				if (!str_starts_with((string) $params[0], 'Copy of ')) {
+					throw new \RuntimeException('The new group name was not bound');
+				}
+
+				$params = [$params[1]];
+			}
+
 			$GLOBALS['fixture_log'][]       = $table . ' ' . json_encode($params);
 			$GLOBALS['fixture_affected']    = $table === 'INTO user_auth_group (' && in_array($params[0], $GLOBALS['fixture_groups'], true) ? 1 : 0;
 			$GLOBALS['fixture_last_insert'] = $sql;

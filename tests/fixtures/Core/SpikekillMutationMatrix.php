@@ -198,9 +198,9 @@ foreach (['success' => "exit 0\n", 'stderr' => "printf '%s\\n' '<restore-failure
 		$tool = $directory . '/rrd tool.sh';
 		file_put_contents($tool, "#!/bin/sh\n" . $body);
 		chmod($tool, 0700);
-		// Quote the executable too: this tests real shell execution with a spaced path.
-		$config['options']['path_rrdtool']              = escapeshellarg($tool);
-		$config['config_options_array']['path_rrdtool'] = escapeshellarg($tool);
+		// the setting holds the plain path, so this also covers quoting one with a space
+		$config['options']['path_rrdtool']              = $tool;
+		$config['config_options_array']['path_rrdtool'] = $tool;
 		$spiker                                         = spike_matrix_object();
 		$spiker->html                                   = true;
 		$result                                         = (new ReflectionMethod(spikekill::class, 'createRRDFileFromXML'))->invoke($spiker, $directory . '/<input>.xml', $directory . '/output.rrd');
@@ -252,7 +252,7 @@ foreach (['write', 'backup', 'copy', 'restore', 'success'] as $mode) {
 		chmod($tool, 0700);
 
 		foreach (['options', 'config_options_array'] as $key) {
-			$config[$key]['path_rrdtool']        = escapeshellarg($tool);
+			$config[$key]['path_rrdtool']        = $tool;
 			$config[$key]['spikekill_backupdir'] = $mode === 'backup' ? $directory . '/missing' : $directory;
 		}
 		$file       = $root . '/lib/spikekill.php';
@@ -296,7 +296,7 @@ foreach (['success', 'empty', 'failure'] as $mode) {
 		chmod($tool, 0700);
 
 		foreach (['options', 'config_options_array'] as $key) {
-			$config[$key]['path_rrdtool'] = escapeshellarg($tool);
+			$config[$key]['path_rrdtool'] = $tool;
 		}
 		$spiker          = spike_matrix_object();
 		$spiker->rrdfile = $directory . '/source.rrd';
@@ -357,7 +357,7 @@ foreach (['success', 'restore-failure', 'no-repairs', 'requested-backup', 'parti
 		chmod($tool, 0700);
 
 		foreach (['options', 'config_options_array'] as $key) {
-			$config[$key]['path_rrdtool']        = escapeshellarg($tool);
+			$config[$key]['path_rrdtool']        = $tool;
 			$config[$key]['spikekill_backupdir'] = $directory;
 		}
 		$spiker         = spike_matrix_object();
@@ -420,38 +420,47 @@ if (property_exists(spikekill::class, 'dsfilter')) {
 		spike_matrix_assert(str_contains($result[0], '<v> 0</v><v> 0</v>'), 'Gap filling must retain real zero and replace only the missing sample');
 	};
 }
-$cases['windows-temporary-paths'] = static function () use ($root, $directory): void {
-	global $config;
-	$file   = $root . '/lib/spikekill.php';
-	$source = file_get_contents($file);
-	$offset = strpos($source, "\t\tif (CACTI_SERVER_OS == 'win32') {\n\t\t\t\$this->tempdir");
-	$end    = strpos($source, "\n\t\t}\n", $offset);
-	spike_matrix_assert($offset !== false && $end !== false, 'Missing temporary path block');
 
-	foreach (['options', 'config_options_array'] as $key) {
-		$config[$key]['spikekill_backupdir'] = $directory;
-	}
-	// The namespaced constant makes the unchanged block take its Windows branch on this host.
-	define('CactiSpikeWindows\CACTI_SERVER_OS', 'win32');
-	$line      = substr_count(substr($source, 0, $offset), "\n") + 1;
-	$temporary = tempnam(sys_get_temp_dir(), 'cacti-spike-windows-');
-	file_put_contents($temporary, '<?php namespace CactiSpikeWindows; return function (&$xmlfile, &$bakfile) {' . str_repeat("\n", $line - 1) . substr($source, $offset, $end + 4 - $offset) . '};');
-	$GLOBALS['cacti_fixture_source_map'][$temporary] = realpath($file);
-	$spiker                                          = spike_matrix_object();
-	$spiker->rrdfile                                 = 'C:/cacti/rra/traffic_in.rrd';
-	(new ReflectionProperty(spikekill::class, 'seed'))->setValue($spiker, 'abc123');
+// Every host builds the two paths with the same statements.
+foreach (['unix' => '/var/www/html/rra/traffic_in.rrd', 'win32' => 'C:/cacti/rra/traffic_in.rrd'] as $os => $rrdfile) {
+	$cases['temporary-paths-' . $os] = static function () use ($root, $directory, $os, $rrdfile): void {
+		global $config;
+		$file      = $root . '/lib/spikekill.php';
+		$source    = file_get_contents($file);
+		$start     = "\t\t\$this->tempdir = read_config_option('spikekill_backupdir');\n";
+		$last      = "\t\t\$bakfile ";
+		$offset    = strpos($source, $start);
+		$statement = $offset    === false ? false : strpos($source, $last, $offset);
+		$end       = $statement === false ? false : strpos($source, ";\n", $statement);
+		spike_matrix_assert($end !== false && substr_count($source, $start) === 1, 'Missing temporary path statements');
 
-	try {
-		$probe = (require $temporary)->bindTo($spiker, spikekill::class);
-	} finally {
-		unlink($temporary);
-	}
-	$xmlfile = '';
-	$bakfile = '';
-	$probe($xmlfile, $bakfile);
-	spike_matrix_assert($xmlfile === $directory . '/traffic_in.dump.abc123', 'Windows dump path keeps the RRD name and random seed');
-	spike_matrix_assert($bakfile === $directory . '/traffic_in.backup.abc123.rrd', 'Windows backup path keeps the RRD name and random seed');
-};
+		foreach (['options', 'config_options_array'] as $key) {
+			$config[$key]['spikekill_backupdir'] = $directory;
+		}
+		// The namespaced constant makes the unchanged statements see this server OS on any test host.
+		$namespace = 'CactiSpike' . ucfirst($os);
+		define($namespace . '\CACTI_SERVER_OS', $os);
+		$line      = substr_count(substr($source, 0, $offset), "\n") + 1;
+		$temporary = tempnam(sys_get_temp_dir(), 'cacti-spike-paths-');
+		file_put_contents($temporary, '<?php namespace ' . $namespace . '; return function (&$xmlfile, &$bakfile) {' . str_repeat("\n", $line - 1) . substr($source, $offset, $end + 2 - $offset) . '};');
+		$GLOBALS['cacti_fixture_source_map'][$temporary] = realpath($file);
+		$spiker                                          = spike_matrix_object();
+		$spiker->rrdfile                                 = $rrdfile;
+		(new ReflectionProperty(spikekill::class, 'seed'))->setValue($spiker, 'abc123');
+
+		try {
+			$probe = (require $temporary)->bindTo($spiker, spikekill::class);
+		} finally {
+			unlink($temporary);
+		}
+		$xmlfile = '';
+		$bakfile = '';
+		$probe($xmlfile, $bakfile);
+		spike_matrix_assert((new ReflectionProperty(spikekill::class, 'tempdir'))->getValue($spiker) === $directory, 'The temporary folder is the SpikeKill backup folder on ' . $os);
+		spike_matrix_assert($xmlfile === $directory . '/traffic_in.dump.abc123', 'The dump path keeps the RRD name and random seed on ' . $os);
+		spike_matrix_assert($bakfile === $directory . '/traffic_in.backup.abc123.rrd', 'The backup path keeps the RRD name and random seed on ' . $os);
+	};
+}
 $requested = $argv[1] ?? 'all';
 $passed    = [];
 

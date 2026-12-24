@@ -177,6 +177,7 @@ function loadApplySkin(theme) {
 		extractFunction('setupSortable'),
 		extractFunction('setupBreadcrumbs'),
 		extractFunction('setupResponsiveMenuAndTabs'),
+		extractFunction('applyFormConditions'),
 		extractFunction('applySkin'),
 	].join('\n'), context);
 
