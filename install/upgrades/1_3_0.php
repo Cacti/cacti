@@ -168,6 +168,7 @@ function upgrade_to_1_3_0() : void {
 
 	upgrade_boost_process_table();
 	upgrade_aggregate_automation_schema();
+	upgrade_http_data_input();
 
 	upgrade_processes_table();
 
@@ -870,6 +871,48 @@ function upgrade_oidc_link_legacy_1_3_0() : void {
 			cacti_log(sprintf("SECURITY: Upgrade %s 'Link Accounts Created Before Identity Linking' for Login Provider '%s' (id %d) until %s, for its %d existing accounts", $converted ? 'recorded the accounts covered by' : 'turned on', $provider['name'], $provider['id'], date('Y-m-d', $since + 90 * 86400), $accounts), false, 'AUTH');
 		}
 	}
+}
+
+/**
+ * upgrade_http_data_input - Add the system Data Input Method behind
+ * POLLER_ACTION_HTTP.  Rows are matched by hash so a re-run is harmless.
+ *
+ * @return void
+ */
+function upgrade_http_data_input() : void {
+	$hash = '5d4a0c2b7f8e41a69b3c1e07d2f6a8b4';
+
+	$fields = [
+		'c820554f5bb571ea8623c537e474d0ba' => ['Endpoint URL', 'url', 1, 'http_url', '^https?:', ''],
+		'f70df4b13a7e8d8a4f5747367f35e4b9' => ['JSON Pointer', 'json_pointer', 2, 'http_json_pointer', '^(|/.*)$', 'on'],
+		'adce4cbc4b8e0cbfa6523aeef61d72ad' => ['Scale Factor', 'scale', 3, 'http_scale', '^(|-?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][-+]?[0-9]+)?)$', 'on'],
+		'c0375ea5153e802f09700bb54cce49b5' => ['Timeout (seconds)', 'timeout', 4, 'http_timeout', '^(|0*([1-9]|[1-5][0-9])([.][0-9]*)?|0*60([.]0*)?|0*[.][0-9]*[1-9][0-9]*)$', 'on'],
+	];
+
+	db_install_execute("INSERT INTO data_input (hash, name, input_string, type_id)
+		SELECT ?, 'Get HTTP JSON Data', '', ?
+		FROM DUAL
+		WHERE NOT EXISTS (SELECT 1 FROM data_input WHERE hash = ?)",
+		[$hash, DATA_INPUT_TYPE_HTTP, $hash]);
+
+	$data_input_id = db_fetch_cell_prepared('SELECT id FROM data_input WHERE hash = ?', [$hash]);
+
+	foreach ($fields as $field_hash => [$name, $data_name, $sequence, $type_code, $regexp_match, $allow_nulls]) {
+		db_install_execute("INSERT INTO data_input_fields
+			(hash, data_input_id, name, data_name, input_output, update_rra, sequence, type_code, regexp_match, allow_nulls)
+			SELECT ?, ?, ?, ?, 'in', '', ?, ?, ?, ?
+			FROM DUAL
+			WHERE NOT EXISTS (SELECT 1 FROM data_input_fields WHERE hash = ?)",
+			[$field_hash, $data_input_id, $name, $data_name, $sequence, $type_code, $regexp_match, $allow_nulls, $field_hash]);
+	}
+
+	// An earlier build stored a Timeout regexp that accepted 0 and values above
+	// 60 seconds, which the poller refuses.  A regexp changed since is kept.
+	db_install_execute('UPDATE data_input_fields
+		SET regexp_match = ?
+		WHERE hash = ?
+		AND regexp_match = ?',
+		[$fields['c0375ea5153e802f09700bb54cce49b5'][4], 'c0375ea5153e802f09700bb54cce49b5', '^(|[0-9]+[.]?[0-9]*|[.][0-9]+)$']);
 }
 
 /**

@@ -2,6 +2,7 @@
 
 $finder = PhpCsFixer\Finder::create()
     ->exclude('include/vendor')
+    ->exclude('node_modules')
     ->exclude('rra')
     ->exclude('cache')
     ->exclude('log')

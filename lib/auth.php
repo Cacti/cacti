@@ -1450,7 +1450,11 @@ function auth_augment_roles_byname(string $role_name, string $auth_name) : void 
 }
 
 /**
- * Determines whether the current user is allowed to view a certain graph tree
+ * Determines whether the tree permissions of a user include a certain graph tree
+ *
+ * This is the permission only, and tree management relies on it for trees that
+ * are not published. Code that shows a tree must also check that it is enabled,
+ * as get_allowed_trees() does.
  *
  * @param int $tree_id The ID of the tree to check access for.
  * @param int $user_id The ID of the user to check access for.
@@ -1462,20 +1466,37 @@ function is_tree_allowed(int $tree_id, int $user_id = 0) : bool {
 		return true;
 	}
 
-	if (isset($_SESSION[SESS_TREE_PERMS][$tree_id])) {
-		return $_SESSION[SESS_TREE_PERMS][$tree_id];
+	$session_user = (int) ($_SESSION[SESS_USER_ID] ?? 0);
+
+	if ($user_id == 0) {
+		$user_id = $session_user;
 	}
 
 	if ($user_id == 0) {
-		if (isset($_SESSION[SESS_USER_ID])) {
-			$user_id = $_SESSION[SESS_USER_ID];
-		} else {
-			$_SESSION[SESS_TREE_PERMS][$tree_id] = false;
-
-			return false;
-		}
+		return false;
 	}
 
+	// the session remembers answers for the signed-in user only
+	if ($user_id === $session_user) {
+		if (!isset($_SESSION[SESS_TREE_PERMS][$tree_id])) {
+			$_SESSION[SESS_TREE_PERMS][$tree_id] = auth_tree_permitted($tree_id, $user_id);
+		}
+
+		return $_SESSION[SESS_TREE_PERMS][$tree_id];
+	}
+
+	return auth_tree_permitted($tree_id, $user_id);
+}
+
+/**
+ * Evaluates the tree policies of a user and of the user's groups for one tree
+ *
+ * @param int $tree_id The ID of the tree to check access for.
+ * @param int $user_id The ID of the user to check access for.
+ *
+ * @return bool True if the user or one of the user's groups grants the tree, false otherwise.
+ */
+function auth_tree_permitted(int $tree_id, int $user_id) : bool {
 	$policy = db_fetch_cell_prepared('SELECT policy_trees
 		FROM user_auth
 		WHERE id = ?',
@@ -1489,8 +1510,6 @@ function is_tree_allowed(int $tree_id, int $user_id = 0) : bool {
 		[$user_id, $tree_id]);
 
 	if (auth_check_perms($trees, $policy)) {
-		$_SESSION[SESS_TREE_PERMS][$tree_id] = true;
-
 		return true;
 	}
 
@@ -1511,13 +1530,9 @@ function is_tree_allowed(int $tree_id, int $user_id = 0) : bool {
 		$gtrees = $g['item_id'] === null ? [] : [$g['item_id']];
 
 		if (auth_check_perms($gtrees, $g['policy_trees'])) {
-			$_SESSION[SESS_TREE_PERMS][$tree_id] = true;
-
 			return true;
 		}
 	}
-
-	$_SESSION[SESS_TREE_PERMS][$tree_id] = false;
 
 	return false;
 }
@@ -1550,6 +1565,40 @@ function is_graph_template_allowed(int $graph_template_id, int $user = 0) : bool
 	get_allowed_graph_templates('', '', '', $total_rows, $user, $graph_template_id);
 
 	return ($total_rows > 0);
+}
+
+/**
+ * Checks whether the current user may see an item of a tree, by the rules the tree navigation
+ * uses to list it: the tree is published and allowed, a device is an allowed device and a branch
+ * holds something the user may view. The branch check is answered from the visibility
+ * that get_tree_visible_branches() keeps for the request, so a tree write or a permission
+ * reset is seen by the next check.
+ *
+ * @param int $item_id The id of the tree item.
+ *
+ * @return bool True if the user may see the item, otherwise false.
+ */
+function is_tree_item_allowed(int $item_id) : bool {
+	$item = db_fetch_row_prepared('SELECT gti.graph_tree_id, gti.parent, gti.host_id, gti.site_id
+		FROM graph_tree_items AS gti
+		INNER JOIN graph_tree AS gt
+		ON gt.id = gti.graph_tree_id
+		WHERE gti.id = ?
+		AND gt.enabled = \'on\'',
+		[$item_id]);
+
+	if (!is_array($item) || !cacti_sizeof($item) || !is_tree_allowed($item['graph_tree_id'])) {
+		$allowed = false;
+	} elseif ($item['host_id'] > 0) {
+		$allowed = is_device_allowed($item['host_id']);
+	} elseif ($item['site_id'] > 0) {
+		// a site is listed under any branch the user sees
+		$allowed = $item['parent'] == 0 || !is_tree_branch_empty($item['graph_tree_id'], $item['parent']);
+	} else {
+		$allowed = !is_tree_branch_empty($item['graph_tree_id'], $item_id);
+	}
+
+	return $allowed;
 }
 
 /**
@@ -1610,90 +1659,189 @@ function is_view_allowed(string $view = 'show_tree') : bool {
 /**
  * Given a tree id and a branch id, check if it's empty
  *
+ * A branch is not empty when it holds a graph, device or site with a device
+ * the current user may view, directly or through any nested branch.
+ *
  * @param int $tree_id The ID of the tree to check.
  * @param int $parent  The parent ID of the branch to check. Default is 0.
  *
  * @return bool Returns true if the branch is empty, false otherwise.
  */
 function is_tree_branch_empty(int $tree_id, int $parent = 0) : bool {
-	$graphs = array_rekey(
-		db_fetch_assoc_prepared('SELECT local_graph_id
-			FROM graph_tree_items
-			WHERE graph_tree_id = ?
-			AND local_graph_id > 0
-			AND parent = ?',
-			[$tree_id, $parent]
-		), 'local_graph_id', 'local_graph_id'
-	);
+	$visible = get_tree_visible_branches($tree_id);
 
-	$simple_perms = get_simple_graph_perms($_SESSION[SESS_USER_ID]);
+	return !isset($visible[$parent]);
+}
 
-	if (cacti_sizeof($graphs) && ($simple_perms || cacti_sizeof(get_allowed_graphs('gl.id IN(' . implode(',', $graphs) . ')'))) > 0) {
-		return false;
+/**
+ * Returns the branches of a tree that hold something the selected user may view
+ *
+ * The tree's items are read once and the graphs and devices they reference are
+ * checked in batches against the user's permissions; every ancestor of a
+ * visible leaf is then marked in memory. Only branches (items with neither a
+ * graph nor a device) pass visibility on to their parent, as the per-branch
+ * walk did. The result is kept for the rest of the request per user and set of
+ * trees; reset_tree_visible_branches() drops it after a tree or permission change.
+ *
+ * @param int|int[] $tree_id One tree or the IDs in a report.
+ * @param int       $user_id The selected user, defaulting to the session user.
+ *
+ * @return array<int, true> The non-empty branch ids; key 0 is the tree root.
+ */
+function get_tree_visible_branches(int|array $tree_id, int $user_id = 0) : array {
+	$user_id  = $user_id ?: (int) ($_SESSION[SESS_USER_ID] ?? 0);
+	$tree_ids = array_values(array_unique(array_map(intval(...), (array) $tree_id)));
+	$items    = [];
+
+	sort($tree_ids);
+
+	$cache = &tree_visible_branches_cache();
+	$key   = $user_id . ':' . implode(',', $tree_ids);
+
+	if (isset($cache[$key])) {
+		return $cache[$key];
 	}
 
-	$hosts = array_rekey(
-		db_fetch_assoc_prepared('SELECT host_id
+	foreach (array_chunk($tree_ids, 1000) as $chunk) {
+		$rows = db_fetch_assoc_prepared('SELECT id, graph_tree_id, parent, local_graph_id, host_id, site_id
 			FROM graph_tree_items
-			WHERE graph_tree_id = ?
-			AND host_id > 0
-			AND parent = ?',
-			[$tree_id, $parent]
-		), 'host_id', 'host_id'
-	);
+			WHERE graph_tree_id IN (' . implode(',', array_fill(0, cacti_sizeof($chunk), '?')) . ')',
+			$chunk);
 
-	$sites = array_rekey(
-		db_fetch_assoc_prepared('SELECT site_id
-			FROM graph_tree_items
-			WHERE graph_tree_id = ?
-			AND site_id > 0
-			AND parent = ?',
-			[$tree_id, $parent]
-		), 'site_id', 'site_id'
-	);
+		$items = array_merge($items, is_array($rows) ? $rows : []);
+	}
 
-	if (!cacti_sizeof($sites)) {
-		$total_rows = -1;	// Adding to fix pass by reference error in get_allowed_devices
+	$trees      = [];
+	$parents    = [];
+	$containers = [];
+	$graphs     = [];
+	$hosts      = [];
+	$sites      = [];
 
-		if (cacti_sizeof($hosts) && cacti_sizeof(get_allowed_devices('h.id IN(' . implode(',', $hosts) . ')', 'description', '', $total_rows)) > 0) {
-			return false;
+	foreach ($items as $item) {
+		$id = (int) $item['id'];
+
+		$trees[$id]   = (int) $item['graph_tree_id'];
+		$parents[$id] = (int) $item['parent'];
+
+		if ($item['local_graph_id'] > 0) {
+			$graphs[(int) $item['local_graph_id']] = true;
 		}
-	} else {
-		$site_hosts = [];
 
-		foreach ($sites as $site) {
-			$site_hosts += array_rekey(
-				db_fetch_assoc_prepared('SELECT id
-					FROM host
-					WHERE site_id = ?',
-					[$site]
-				), 'id', 'id'
-			);
+		if ($item['host_id'] > 0) {
+			$hosts[(int) $item['host_id']] = true;
 		}
-		$total_rows = -1;	// Adding to fix pass by reference error in get_allowed_devices
 
-		if (cacti_sizeof($site_hosts) && cacti_sizeof(get_allowed_devices('h.id IN(' . implode(',', $site_hosts) . ')', 'description', '', $total_rows)) > 0) {
-			return false;
+		if ($item['site_id'] > 0) {
+			$sites[(int) $item['site_id']] = true;
+		}
+
+		if ($item['local_graph_id'] == 0 && $item['host_id'] == 0) {
+			$containers[$id] = true;
 		}
 	}
 
-	$branches = db_fetch_assoc_prepared('SELECT id, graph_tree_id
-		FROM graph_tree_items
-		WHERE graph_tree_id = ?
-		AND parent = ?
-		AND local_graph_id = 0
-		AND host_id = 0',
-		[$tree_id, $parent]);
+	$allowed_graphs = [];
 
-	if (cacti_sizeof($branches)) {
-		foreach ($branches as $b) {
-			if (!is_tree_branch_empty($b['graph_tree_id'], $b['id'])) {
-				return false;
+	if (cacti_sizeof($graphs)) {
+		if (get_simple_graph_perms($user_id)) {
+			$allowed_graphs = $graphs;
+		} else {
+			foreach (array_chunk(array_keys($graphs), 1000) as $chunk) {
+				$total_rows = -1;
+
+				foreach (get_allowed_graphs('gl.id IN(' . implode(',', $chunk) . ')', '', '', $total_rows, $user_id) as $graph) {
+					$allowed_graphs[(int) $graph['local_graph_id']] = true;
+				}
 			}
 		}
 	}
 
-	return true;
+	$site_hosts = [];
+
+	foreach (array_chunk(array_keys($sites), 1000) as $site_ids) {
+		$site_rows = db_fetch_assoc_prepared('SELECT id, site_id
+			FROM host
+			WHERE site_id IN (' . implode(',', array_fill(0, cacti_sizeof($site_ids), '?')) . ')',
+			$site_ids);
+
+		foreach ($site_rows as $row) {
+			$site_hosts[(int) $row['id']] = (int) $row['site_id'];
+			$hosts[(int) $row['id']]      = true;
+		}
+	}
+
+	$allowed_hosts = [];
+
+	if (cacti_sizeof($hosts)) {
+		foreach (array_chunk(array_keys($hosts), 1000) as $chunk) {
+			$total_rows = -1;
+
+			foreach (get_allowed_devices('h.id IN(' . implode(',', $chunk) . ')', '', '', $total_rows, $user_id) as $host) {
+				$allowed_hosts[(int) $host['id']] = true;
+			}
+		}
+	}
+
+	$allowed_sites = [];
+
+	foreach ($site_hosts as $host_id => $site_id) {
+		if (isset($allowed_hosts[$host_id])) {
+			$allowed_sites[$site_id] = true;
+		}
+	}
+
+	$visible = [];
+
+	foreach ($items as $item) {
+		if (!(($item['local_graph_id'] > 0 && isset($allowed_graphs[(int) $item['local_graph_id']]))
+			|| ($item['host_id'] > 0 && isset($allowed_hosts[(int) $item['host_id']]))
+			|| ($item['site_id'] > 0 && isset($allowed_sites[(int) $item['site_id']])))) {
+			continue;
+		}
+
+		// stopping at an already visible branch also ends a stored parent cycle
+		$branch = (int) $item['parent'];
+
+		while (!isset($visible[$branch])) {
+			if ($branch !== 0 && ($trees[$branch] ?? null) !== (int) $item['graph_tree_id']) {
+				break;
+			}
+
+			$visible[$branch] = true;
+
+			if ($branch == 0 || !isset($containers[$branch])) {
+				break;
+			}
+
+			$branch = $parents[$branch];
+		}
+	}
+
+	$cache[$key] = $visible;
+
+	return $visible;
+}
+
+/**
+ * Holds the visible branches that get_tree_visible_branches() worked out in
+ * this request, keyed by user and set of trees
+ *
+ * @return array<string, array<int, true>>
+ */
+function &tree_visible_branches_cache() : array {
+	static $cache = [];
+
+	return $cache;
+}
+
+/**
+ * Drops the visible branches kept for this request, so the next lookup reads
+ * the tree and the permissions again. Tree writes and permission resets call it.
+ */
+function reset_tree_visible_branches() : void {
+	$cache = &tree_visible_branches_cache();
+	$cache = [];
 }
 
 /**
@@ -1702,6 +1850,7 @@ function is_tree_branch_empty(int $tree_id, int $parent = 0) : bool {
  * and language are included because a User Group can supply them.
  */
 function auth_clear_session_caches() : void {
+	reset_tree_visible_branches();
 	kill_session_var(SESS_USER_REALMS);
 	kill_session_var(OPTIONS_USER);
 	kill_session_var(OPTIONS_WEB);
@@ -1993,22 +2142,32 @@ function get_allowed_tree_content(int $tree_id, int $parent = 0, string $sql_whe
 	}
 
 	$new_hierarchy = [];
+	$visible       = [];
 
 	if (cacti_sizeof($hierarchy)) {
 		foreach ($hierarchy as $h) {
+			$h_tree = (int) $h['tree_id'];
+
+			// one read per tree answers every branch of this listing
+			if ($h['host_id'] == 0 && $h['site_id'] == 0) {
+				$visible[$h_tree] ??= get_tree_visible_branches($h_tree, $user_id);
+			}
+
 			if ($h['host_id'] > 0) {
-				if (is_device_allowed($h['host_id'])) {
+				if (is_device_allowed($h['host_id'], $user_id)) {
 					$new_hierarchy[] = $h;
 				}
 			} elseif ($h['id'] == 0) {
-				if (!is_tree_branch_empty($h['tree_id'], $h['id'])) {
-					if (is_tree_allowed($h['tree_id'])) {
-						$new_hierarchy[] = $h;
-					}
+				// The permitted tree list is already scoped to the selected user.
+				// Only consult the session tree cache for the signed-in user.
+				$session_view = $user_id === 0 || $user_id === (int) ($_SESSION[SESS_USER_ID] ?? 0);
+
+				if (isset($trees[$h_tree], $visible[$h_tree][0]) && (!$session_view || is_tree_allowed($h_tree, $user_id))) {
+					$new_hierarchy[] = $h;
 				}
 			} elseif ($h['site_id'] > 0) {
 				$new_hierarchy[] = $h;
-			} elseif (!is_tree_branch_empty($h['tree_id'], $h['id'])) {
+			} elseif (isset($visible[$h_tree][(int) $h['id']])) {
 				$new_hierarchy[] = $h;
 			}
 		}
@@ -2171,6 +2330,11 @@ function get_allowed_graphs(string $sql_where = '', mixed $sql_order = 'gtg.titl
 		return [];
 	}
 
+	// keep a filter with alternatives inside the conditions added below
+	if ($sql_where != '') {
+		$sql_where = "($sql_where)";
+	}
+
 	if ($user_id == -1) {
 		$auth_method = 0;
 	} else {
@@ -2327,6 +2491,11 @@ function get_allowed_graphs(string $sql_where = '', mixed $sql_order = 'gtg.titl
 function get_allowed_aggregate_graphs(string $sql_where = '', string $sql_order = 'gtg.title_cache', string $sql_limit = '', int &$total_rows = 0, int $user_id = 0, int $graph_id = 0, array $sql_params = []) : array {
 	if (!auth_valid_user($user_id)) {
 		return [];
+	}
+
+	// keep a filter with alternatives inside the conditions added below
+	if ($sql_where != '') {
+		$sql_where = "($sql_where)";
 	}
 
 	if ($user_id == -1) {
@@ -2682,6 +2851,11 @@ function get_simple_graph_template_perms(int $user_id) : bool {
 function get_allowed_graph_templates(string $sql_where = '', string $sql_order = 'gt.name', string $sql_limit = '', int|null &$total_rows = 0, int $user_id = 0, int $graph_template_id = 0, array $sql_params = []) : array {
 	if (!auth_valid_user($user_id)) {
 		return [];
+	}
+
+	// keep a filter with alternatives inside the conditions added below
+	if ($sql_where != '') {
+		$sql_where = "($sql_where)";
 	}
 
 	if ($user_id == -1) {
@@ -3473,7 +3647,7 @@ function get_allowed_branches(string $sql_where = '', string $sql_order = 'name'
 	$tree_rows = -1;
 	$trees     = get_allowed_trees(false, false, '', '', '', $tree_rows, $user_id);
 
-	if (!cacti_sizeof($trees)) {
+	if (!is_array($trees) || !cacti_sizeof($trees)) {
 		$total_rows = 0;
 
 		return [];
@@ -3498,7 +3672,7 @@ function get_allowed_branches(string $sql_where = '', string $sql_order = 'name'
 			INNER JOIN host AS h
 			ON gti.host_id = h.id
 			WHERE gti.host_id > 0' .
-			($sql_where !== '' ? " AND $sql_where" : ''), $sql_params, false);
+			($sql_where !== '' ? " AND ($sql_where)" : ''), $sql_params, false);
 
 		$tree_hosts = cacti_sizeof($tree_hosts) ? array_rekey($tree_hosts, 'id', 'description') : [];
 		$hosts      = array_intersect_key($hosts, $tree_hosts);
@@ -3507,6 +3681,29 @@ function get_allowed_branches(string $sql_where = '', string $sql_order = 'name'
 		$sql_hosts_where = cacti_sizeof($hosts) > 0
 			? 'AND h.id IN (' . implode(',', array_keys($hosts)) . ')'
 			: 'AND 1 = 0';
+	}
+
+	// as in the tree view, offer a restricted user only the branches that hold something to view, and the sites in them
+	$sql_filled = '';
+
+	if (!$simple_perms || !get_simple_graph_perms($user_id)) {
+		$tree_ids = array_column($trees, 'id');
+
+		if ($sql_where !== '') {
+			// the condition can limit the trees, and only those need to be read
+			$rows = db_fetch_assoc_prepared("SELECT DISTINCT gt.id
+				FROM graph_tree AS gt
+				INNER JOIN graph_tree_items AS gti
+				ON gti.graph_tree_id = gt.id
+				LEFT JOIN host AS h
+				ON h.id = gti.host_id
+				WHERE ($sql_where)", $sql_params);
+
+			$tree_ids = array_values(array_intersect($tree_ids, is_array($rows) ? array_column($rows, 'id') : []));
+		}
+
+		$filled     = implode(',', array_keys([0 => true] + get_tree_visible_branches($tree_ids, $user_id)));
+		$sql_filled = "AND IF(gti.site_id > 0, gti.parent, gti.id) IN ($filled)";
 	}
 
 	$i          = 0;
@@ -3538,6 +3735,7 @@ function get_allowed_branches(string $sql_where = '', string $sql_order = 'name'
 		ON gti.graph_tree_id = gt.id
 		AND gti.host_id = 0
 		AND gti.local_graph_id=0
+		$sql_filled
 		$sql_join
 		$sql_where
 		) UNION (
@@ -3563,7 +3761,41 @@ function get_allowed_branches(string $sql_where = '', string $sql_order = 'name'
 
 	$total_rows = get_total_row_data($user_id, $sql, $union_params, 'branch');
 
-	return is_array($branches) ? $branches : [];
+	if (!is_array($branches)) {
+		return [];
+	}
+
+	return $branches;
+}
+
+/**
+ * Returns the WHERE clause that limits the devices of a query to those a user may view
+ *
+ * The clause reads host AS h, graph_local AS gl, graph_templates AS gt and
+ * host_template AS ht, joined as get_allowed_devices() joins them. It leaves out
+ * deleted devices, and disabled ones when the user hides them.
+ *
+ * @param int    $user_id   The user whose permissions apply.
+ * @param string $sql_where An extra condition, already in parentheses.
+ *
+ * @return string The clause, starting with WHERE.
+ */
+function get_allowed_devices_where(int $user_id, string $sql_where = '') : string {
+	if (read_user_setting('hide_disabled', false, false, $user_id) == 'on') {
+		$sql_where .= ($sql_where != '' ? ' AND ' : '') . '(h.disabled = "" OR h.disabled IS NULL)';
+	}
+
+	if ($sql_where != '') {
+		$sql_where = "WHERE ((h.id > 0 AND h.deleted = '') OR h.id IS NULL) AND $sql_where";
+	} else {
+		$sql_where = "WHERE ((h.id > 0 AND h.deleted = '') OR h.id IS NULL) ";
+	}
+
+	if (!get_simple_device_perms($user_id)) {
+		$sql_where = get_policy_where(read_config_option('graph_auth_method'), get_policies($user_id), $sql_where);
+	}
+
+	return $sql_where;
 }
 
 /**
@@ -3585,6 +3817,11 @@ function get_allowed_devices(string $sql_where = '', string $sql_order = 'descri
 		return [];
 	}
 
+	// keep a filter with alternatives inside the conditions added below
+	if ($sql_where != '') {
+		$sql_where = "($sql_where)";
+	}
+
 	$auth_method = read_config_option('auth_method');
 
 	if ($user_id == 0) {
@@ -3594,8 +3831,6 @@ function get_allowed_devices(string $sql_where = '', string $sql_order = 'descri
 			return [];
 		}
 	}
-
-	$simple_perms = get_simple_device_perms($user_id);
 
 	$init_rows = $total_rows;
 
@@ -3611,28 +3846,11 @@ function get_allowed_devices(string $sql_where = '', string $sql_order = 'descri
 		$sql_order = "ORDER BY $sql_order";
 	}
 
-	if (read_user_setting('hide_disabled', false, false, $user_id) == 'on') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : '') . '(h.disabled = "" OR h.disabled IS NULL)';
-	}
-
-	if ($sql_where != '') {
-		$sql_where = "WHERE ((h.id > 0 AND h.deleted = '') OR h.id IS NULL) AND $sql_where";
-	} else {
-		$sql_where = "WHERE ((h.id > 0 AND h.deleted = '') OR h.id IS NULL) ";
-	}
+	$sql_where = get_allowed_devices_where($user_id, $sql_where);
 
 	if ($device_id > 0) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' h.id = ?';
+		$sql_where .= ' AND h.id = ?';
 		$sql_params[] = $device_id;
-	}
-
-	$graph_auth_method = read_config_option('graph_auth_method');
-
-	// get policies for all groups and user
-	$policies = get_policies($user_id);
-
-	if (!$simple_perms) {
-		$sql_where = get_policy_where($graph_auth_method, $policies, $sql_where);
 	}
 
 	if ($total_rows != -2) {
@@ -3711,7 +3929,7 @@ function get_allowed_sites(string $sql_where = '', string $sql_order = 'name', s
 	}
 
 	if ($sql_where !== '') {
-		$sql_where = "WHERE $sql_where";
+		$sql_where = "WHERE ($sql_where)";
 	}
 
 	if ($site_id > 0) {
@@ -3784,6 +4002,11 @@ function get_allowed_sites(string $sql_where = '', string $sql_order = 'name', s
 function get_allowed_site_devices(int $site_id, string $sql_where = '', string $sql_order = 'description', string $sql_limit = '', int &$total_rows = 0, int $user_id = 0, array $sql_params = []) : array {
 	if (!auth_valid_user($user_id)) {
 		return [];
+	}
+
+	// keep a filter with alternatives inside the conditions added below
+	if ($sql_where != '') {
+		$sql_where = "($sql_where)";
 	}
 
 	$auth_method = read_config_option('auth_method');
@@ -4321,7 +4544,32 @@ function get_allowed_graph_items(string $sql_where, string $sql_order = 'name', 
 	}
 
 	if ($sql_where !== '') {
-		$sql_where = 'WHERE ' . $sql_where;
+		$sql_where = 'WHERE (' . $sql_where . ')';
+	}
+
+	// the limit has to count permitted items only, so the query applies the device policy
+	if (!get_simple_device_perms($user_id)) {
+		$devices = 'SELECT h.id
+			FROM host AS h
+			LEFT JOIN graph_local AS gl
+			ON h.id=gl.host_id
+			LEFT JOIN graph_templates AS gt
+			ON gt.id=gl.graph_template_id
+			LEFT JOIN host_template AS ht
+			ON h.host_template_id=ht.id
+			' . get_allowed_devices_where($user_id);
+
+		// items without a device are open to a user who may view any device
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . "(dl.host_id IN ($devices) OR (dl.host_id = 0 AND EXISTS ($devices)))";
+	} else {
+		// a user who may view every device is still not shown these
+		$visible = "h.deleted = ''";
+
+		if (read_user_setting('hide_disabled', false, false, $user_id) == 'on') {
+			$visible .= " AND (h.disabled = '' OR h.disabled IS NULL)";
+		}
+
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . "(dl.host_id = 0 OR ($visible))";
 	}
 
 	if ($sql_limit != '' && $sql_limit != -1) {
@@ -5231,6 +5479,76 @@ function auth_ldap_search_account_rejected(string $source, string $error_text) :
 }
 
 /**
+ * Tells whether an LDAP DN search failed because of the directory server or
+ * Cacti's LDAP configuration rather than the username being looked up.  The
+ * search binds with an administrator stored credential (or anonymously), so
+ * the person logging in controls only the username.  These failures are an
+ * operations problem that every user hits the same way, not a brute force
+ * signal, and must not count toward the account lockout.
+ *
+ * DN search error_num values, from Ldap::Search() and Ldap::Connect():
+ *
+ *   #   LdapError constant      Cause                                    Class
+ *   --  ----------------------  ---------------------------------------  ---------------
+ *   0   Success                 DN found                                 none
+ *   1   Failure                 Search account bind rejected             search account
+ *   2   UndefinedUsername       The typed username is empty              per-username
+ *   3   ProtocolErrorVersion    Unable to set the protocol version       directory
+ *   4   ProtocolErrorReferral   Unable to set the referrals option       directory
+ *   5   ProtocolErrorTls        Unable to start TLS                      directory
+ *   6   MissingLdapObject       Unable to create the connection object   directory
+ *   7   ProtocolErrorGeneral    Protocol error on bind                   directory
+ *   8   InsufficientAccess      Search account lacks access              directory
+ *   9   ConnectionUnavailable   Unable to connect to the server          directory
+ *   10  ConnectionTimeout       Connection timeout                       directory
+ *   11  ProtocolErrorBind       General bind error                       directory
+ *   12  SearchFoundNoGroup      Group DN not found (not from a search)   directory
+ *   13  SearchFoundMultiUser    More than one matching user              per-username
+ *   14  SearchFoundNoUser       Unable to find users DN (Getcn() only)   per-username
+ *   15  SearchFoundNoUserDN     Search ran and found no entry            per-username
+ *   16  UndefinedDnOrPassword   Search DN and password not configured    search account
+ *   17  EmptyPassword           Empty password (not from a search)       per-username
+ *   18  SearchFailed            Search could not run: invalid base or    directory
+ *                               filter, denied access, server error
+ *   99  Disabled                PHP LDAP not enabled                     directory
+ *
+ * Search account codes are handled by auth_ldap_search_account_failed().  A
+ * Login Provider with no LDAP server configured is also a directory error;
+ * LdapLoginProvider reports it without running a search.
+ *
+ * @param mixed $response The response from Ldap::Search().
+ *
+ * @return bool True when the directory or its configuration failed.
+ */
+function auth_ldap_directory_failed(mixed $response) : bool {
+	if (!is_array($response) || !isset($response['error_num'])) {
+		return false;
+	}
+
+	return in_array((int) $response['error_num'], [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 18, 99], true);
+}
+
+/**
+ * Records an unreachable or misconfigured LDAP directory as a critical error
+ * and notifies the primary administrator, at most once an hour by default.
+ *
+ * @param string $source     The authentication source, for example the Login Provider name.
+ * @param string $error_text The directory error text.
+ *
+ * @return string The message to show the user.
+ */
+function auth_ldap_directory_error(string $source, string $error_text) : string {
+	cacti_log(sprintf('CRITICAL: The LDAP directory for %s is unreachable or misconfigured, so no LDAP user can log in: %s', $source, $error_text), false, 'AUTH');
+
+	if (debounce_run_notification('ldap_directory_error', 3600)) {
+		admin_email(__('Cacti LDAP Directory Error'),
+			__('Cacti could not search the LDAP directory configured for %s because the directory server is unreachable or the LDAP configuration is wrong.  No LDAP user can log in until it is corrected.  Directory response: %s', html_escape($source), html_escape($error_text)));
+	}
+
+	return __('Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support.');
+}
+
+/**
  * Login through a Login Provider (LDAP, Active Directory, SAML2, or OpenID).
  *
  * SAML2 and OpenID are redirect-only flows and cannot authenticate from a
@@ -5722,6 +6040,8 @@ function auth_update_permission_associations(int $permission_type, bool $group =
  * @param int $group_id The ID of the group whose users' permissions need to be reset.
  */
 function reset_group_perms(int $group_id) : void {
+	reset_tree_visible_branches();
+
 	$users = array_rekey(db_fetch_assoc_prepared('SELECT user_id
 		FROM user_auth_group_members
 		WHERE group_id = ?',
@@ -5753,6 +6073,8 @@ function reset_group_perms(int $group_id) : void {
  * @param int $user_id The ID of the user whose permissions are to be reset.
  */
 function reset_user_perms(int $user_id) : void {
+	reset_tree_visible_branches();
+
 	db_execute_prepared('DELETE FROM user_auth_cache WHERE user_id = ?', [$user_id]);
 
 	db_execute_prepared('DELETE FROM user_auth_row_cache WHERE user_id = ?', [$user_id]);
