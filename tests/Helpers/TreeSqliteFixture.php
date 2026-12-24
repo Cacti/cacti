@@ -60,6 +60,8 @@ if (!class_exists('TreeSqlitePDO')) {
 			// IF(cond, a, b) is IIF() in SQLite; IFNULL( is left alone
 			$sql = preg_replace('/\bIF\s*\(/i', 'IIF(', $sql);
 
+			$sql = preg_replace('/\bNOW\s*\(\s*\)/i', "datetime('now')", $sql);
+
 			$sql = preg_replace('/\bFROM_UNIXTIME\s*\(([^)]+)\)/i', "datetime($1, 'unixepoch')", $sql);
 
 			// double quoted string literals, e.g. gt.enabled="on" and h.disabled = ""
