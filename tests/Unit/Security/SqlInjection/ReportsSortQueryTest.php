@@ -21,6 +21,14 @@ if (!defined('REPORTIT_USER_ADMIN')) {
 
 require_once dirname(__DIR__, 3) . '/Helpers/ReportitStubs.php';
 
+/**
+ * Render the list twice against an isolated database and restore the request.
+ *
+ * @param string $column    Requested report header.
+ * @param string $direction Requested sort direction.
+ *
+ * @return array{rows: list<string>, queries: list<string>} Rendered row IDs and report list queries.
+ */
 function reports_sort_query_rows(string $column, string $direction) : array {
 	// The page and its filter read these arrays as globals.
 	global $item_rows, $graph_timespans, $graph_timeshifts, $sched_types, $reports_actions, $attach_types;
@@ -40,7 +48,8 @@ function reports_sort_query_rows(string $column, string $direction) : array {
 
 		// The page reads the server version while it sanitizes the sort request.
 		private function server(string $query): string {
-			if (str_contains($query, 'ORDER BY')) {
+			// Cached table metadata can also trigger sorted settings lookups.
+			if (str_contains($query, 'FROM reports AS report') && str_contains($query, 'ORDER BY')) {
 				$this->orderedQueries[] = $query;
 			}
 
@@ -145,6 +154,7 @@ test('reports(): a sort column outside the allowlist falls back to the report na
 	$result = reports_sort_query_rows($column, 'ASC');
 
 	expect($result['rows'])->toBe(['reports_2', 'reports_1', 'reportit_5'])
+		->and($result['queries'])->toHaveCount(1)
 		->and($result['queries'][0])->toContain('ORDER BY name ASC, type, id LIMIT');
 })->with([
 	'joined credential column' => ['ua.password'],
