@@ -2914,18 +2914,13 @@ function get_ordered_index_type_list(int $host_id, int $data_query_id) : array {
 	if (isset($raw_xml['index_order_type'])) {
 		switch ($raw_xml['index_order_type']) {
 			case 'numeric':
-				$mustbenumeric = true;
-
-				break;
 			case 'alpha':
 			case 'alphabetic':
-				$mustbealpha = true;
-
-				break;
 			case 'alphanumeric':
+			case 'natural':
 				break;
 			default:
-				cacti_log('WARNING: Unknown index_order_type of ' . $raw_xml['index_order_type'] . " found for Device[$host_id], DQ[$data_query_id].  Permitted types are [alpha:numeric:alphanumeric].  Data collection can be impacted.", false, 'REINDEX');
+				cacti_log('WARNING: Unknown index_order_type of ' . $raw_xml['index_order_type'] . " found for Device[$host_id], DQ[$data_query_id].  Permitted types are [alpha:alphabetic:alphanumeric:natural:numeric].", false, 'REINDEX');
 				$order_unknown = true;
 		}
 
