@@ -43,10 +43,7 @@ $function = str_replace("__DIR__ . '/colors.csv'", var_export($colors, true), $m
 $function = str_replace('function import_colors(', 'function import_colors_under_test(', $function);
 eval('namespace InstallerColorImportBatchTest;' . $function);
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('installer_color_writes');
-});
+beforeEach()->saveGlobals('installer_color_writes');
 
 test('color import uses bounded upsert batches without existence reads', function () {
 	expect(import_colors_under_test())->toBeTrue()
@@ -65,8 +62,4 @@ test('color import uses bounded upsert batches without existence reads', functio
 	}
 
 	expect($total_params)->toBeGreaterThan(1000);
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

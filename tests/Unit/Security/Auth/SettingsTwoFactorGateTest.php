@@ -112,10 +112,10 @@ function stg_run() : array {
 	return [$result, $output];
 }
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('stg_auth_method', 'stg_fresh', 'stg_messages', 'stg_provider', 'stg_realm', 'stg_tfa', 'stg_validated', 'stg_validated_result');
-});
+beforeEach()->saveGlobals(
+	'stg_auth_method', 'stg_fresh', 'stg_messages', 'stg_provider', 'stg_realm', 'stg_tfa',
+	'stg_validated', 'stg_validated_result'
+);
 
 beforeEach(function () : void {
 	$GLOBALS['stg_auth_method']      = 1;
@@ -268,8 +268,4 @@ describe('the page to return to', function () : void {
 
 		expect($_SESSION['profile_referer'])->toBe('graph_view.php');
 	});
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

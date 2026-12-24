@@ -54,10 +54,7 @@ function nth_percentile_with_stats(array $stats, bool $peak) : mixed {
 	return nth_percentile_under_test([1 => ['traffic_in']], 0, 300, 95, 0, $peak);
 }
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('nth_percentile_stub_json');
-});
+beforeEach()->saveGlobals('nth_percentile_stub_json');
 
 test('peak request returns the MAX based statistics when present', function () {
 	$result = nth_percentile_with_stats([
@@ -89,8 +86,4 @@ test('non-peak request still returns the AVERAGE statistics', function () {
 	], false);
 
 	expect($result)->toBe(['traffic_in' => 100]);
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

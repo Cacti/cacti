@@ -288,10 +288,10 @@ namespace {
 		oidc_publish_jwks([$jwk]);
 	}
 
-	// Globals these tests write that CactiTestCase does not restore by itself.
-	beforeEach(function () : void {
-		$this->saveGlobals('__oidc_test_http_requests', '__oidc_test_http_responses', '__oidc_test_log', '__oidc_test_real_http');
-	});
+	beforeEach()->saveGlobals(
+		'__oidc_test_http_requests', '__oidc_test_http_responses', '__oidc_test_log',
+		'__oidc_test_real_http'
+	);
 
 	beforeEach(function () {
 		$GLOBALS['__oidc_test_http_responses'] = [];
@@ -1475,8 +1475,4 @@ namespace {
 		'Link Accounts Created Before Identity Linking' => ['link_legacy'],
 		'Link Existing Accounts'                        => ['link_existing'],
 	]);
-
-	afterEach(function () : void {
-		$this->restoreGlobals();
-	});
 }

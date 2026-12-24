@@ -121,7 +121,7 @@ function db_fetch_cell_prepared() {
 /** Capture the finished command and stop before RRDtool would run. */
 function api_plugin_hook_function($hook, $data) {
 	if ($hook === 'rrd_graph_graph_options') {
-		print json_encode($data['graph_defs'] . $data['txt_graph_items']) . PHP_EOL;
+		print json_encode(['command' => $data['graph_defs'] . $data['txt_graph_items']], JSON_THROW_ON_ERROR) . PHP_EOL;
 
 		exit;
 	}

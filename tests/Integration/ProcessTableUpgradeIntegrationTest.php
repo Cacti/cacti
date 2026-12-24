@@ -65,10 +65,7 @@ function processTableServer() : array {
 	];
 }
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('type');
-});
+beforeEach()->saveGlobals('type');
 
 beforeEach(function () {
 	global $database_sessions, $database_hostname, $database_port, $database_default;
@@ -453,8 +450,4 @@ test('a fresh install creates the processes table as InnoDB with the task key an
 		->and($match[0])->toContain('UNIQUE KEY `task` (`tasktype`,`taskname`,`taskid`)')
 		->and($match[0])->toContain('`hostname` varchar(100) NOT NULL default \'\'')
 		->and($match[0])->toContain('ENGINE=InnoDB');
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

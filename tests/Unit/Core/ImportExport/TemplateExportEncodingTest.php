@@ -12,13 +12,9 @@ require_once dirname(__DIR__, 4) . '/lib/export.php';
 require_once dirname(__DIR__, 4) . '/lib/xml.php';
 
 beforeEach(function (): void {
-	global $database_sessions, $database_hostname, $database_port, $database_default;
+	$this->saveGlobals('fields_data_query_edit', 'fields_data_query_item_edit');
 
-	$this->session = "$database_hostname:$database_port:$database_default";
-	$this->prior   = $database_sessions[$this->session] ?? null;
-	$this->fields  = [$GLOBALS['fields_data_query_edit'] ?? null, $GLOBALS['fields_data_query_item_edit'] ?? null];
-
-	$conn = new FakeMySQLPDO();
+	$conn = FakeMySQLPDO::forCurrentSession();
 	$conn->exec('CREATE TABLE snmp_query (id INTEGER PRIMARY KEY, hash TEXT, name TEXT)');
 	$conn->exec('CREATE TABLE snmp_query_graph (id INTEGER PRIMARY KEY, snmp_query_id INTEGER, hash TEXT, name TEXT)');
 	$conn->exec('CREATE TABLE snmp_query_graph_rrd (snmp_query_graph_id INTEGER, data_template_id INTEGER, data_template_rrd_id INTEGER, snmp_field_name TEXT)');
@@ -32,21 +28,8 @@ beforeEach(function (): void {
 	$conn->exec("INSERT INTO data_template VALUES (3, 'cccccccccccccccccccccccccccccccc')");
 	$conn->exec("INSERT INTO data_template_rrd VALUES (4, 'dddddddddddddddddddddddddddddddd')");
 
-	$database_sessions[$this->session]         = $conn;
-	$GLOBALS['fields_data_query_edit']         = ['name' => ['method' => 'textbox']];
-	$GLOBALS['fields_data_query_item_edit']    = ['name' => ['method' => 'textbox']];
-});
-
-afterEach(function (): void {
-	global $database_sessions;
-
-	if ($this->prior === null) {
-		unset($database_sessions[$this->session]);
-	} else {
-		$database_sessions[$this->session] = $this->prior;
-	}
-
-	[$GLOBALS['fields_data_query_edit'], $GLOBALS['fields_data_query_item_edit']] = $this->fields;
+	$GLOBALS['fields_data_query_edit']      = ['name' => ['method' => 'textbox']];
+	$GLOBALS['fields_data_query_item_edit'] = ['name' => ['method' => 'textbox']];
 });
 
 test('the data source field name of a data query mapping is encoded in the export', function (): void {

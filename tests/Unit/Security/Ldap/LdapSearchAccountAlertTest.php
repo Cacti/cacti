@@ -130,10 +130,7 @@ PHP;
 	return $result;
 }
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('debounce_calls', 'debounce_last', 'emails', 'logs', 'notification_enabled', 'settings');
-});
+beforeEach()->saveGlobals('debounce_calls', 'debounce_last', 'emails', 'logs', 'notification_enabled', 'settings');
 
 test('only a rejected or missing search account is treated as a configuration error', function () {
 	$result = ldap_search_account_alert_run(['attempts' => 0, 'last_alert' => '']);
@@ -198,8 +195,4 @@ test('a recent directory alert is not sent again', function () {
 
 	expect($recent['emails'])->toHaveCount(0)
 		->and($recent['logs'])->toHaveCount(1);
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

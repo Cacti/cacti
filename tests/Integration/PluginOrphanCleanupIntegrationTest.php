@@ -169,10 +169,7 @@ function plugin_cleanup_column(PDO $conn, string $sql) : array {
 	return array_map(static fn (array $row) => reset($row), $rows);
 }
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('database_total_queries');
-});
+beforeEach()->saveGlobals('database_total_queries');
 
 beforeEach(function () {
 	global $database_sessions, $database_hostname, $database_port, $database_default;
@@ -269,8 +266,4 @@ test('the plugin management page runs the cleanup', function () {
 	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 1) - $start);
 
 	expect($body)->toContain('plugin_clean_old_plugin_info();');
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

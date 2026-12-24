@@ -20,8 +20,10 @@ use PHPUnit\Framework\TestCase;
 
 /** Restore shared Cacti state after Pest's file-level teardown. */
 abstract class CactiTestCase extends TestCase {
+	/** @var array<string, array{bool, mixed}> */
 	private array $globalState = [];
 
+	/** @var array<string, array{bool, mixed}> */
 	private array $savedGlobals = [];
 
 	protected function setUp() : void {
@@ -39,14 +41,9 @@ abstract class CactiTestCase extends TestCase {
 	}
 
 	protected function tearDown() : void {
-		foreach ($this->globalState as $name => [$present, $value]) {
-			if ($present) {
-				$GLOBALS[$name] = $value;
-			} else {
-				unset($GLOBALS[$name]);
-			}
-		}
-
+		// Pest runs file-level afterEach hooks before calling this method in finally.
+		$this->restoreGlobals();
+		$this->restoreState($this->globalState);
 		$this->globalState = [];
 
 		// A child process that shares stdin can leave it non-blocking. A parallel
@@ -59,9 +56,10 @@ abstract class CactiTestCase extends TestCase {
 	}
 
 	/**
-	 * Remember globals a test file writes beyond the ones setUp() saves, so
-	 * restoreGlobals() can put them back. Call it first in beforeEach(),
-	 * before any setup writes them.
+	 * Save additional globals before the first test setup writes them.
+	 * tearDown() restores them after file cleanup, including absent keys.
+	 *
+	 * @param string ...$names Keys in $GLOBALS without the leading dollar sign.
 	 */
 	protected function saveGlobals(string ...$names) : void {
 		foreach ($names as $name) {
@@ -69,16 +67,20 @@ abstract class CactiTestCase extends TestCase {
 		}
 	}
 
-	/** Put back the globals saveGlobals() remembered; call it in afterEach(). */
+	/** Restore extra globals early when a test needs to observe the original state. */
 	protected function restoreGlobals() : void {
-		foreach ($this->savedGlobals as $name => [$present, $value]) {
+		$this->restoreState($this->savedGlobals);
+		$this->savedGlobals = [];
+	}
+
+	/** @param array<string, array{bool, mixed}> $state Presence and value before setup. */
+	private function restoreState(array $state) : void {
+		foreach ($state as $name => [$present, $value]) {
 			if ($present) {
 				$GLOBALS[$name] = $value;
 			} else {
 				unset($GLOBALS[$name]);
 			}
 		}
-
-		$this->savedGlobals = [];
 	}
 }

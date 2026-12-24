@@ -160,10 +160,7 @@ function disabled_plugin_run_auth_probe(array $scenario) : array {
 	];
 }
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('database_total_queries', 'plugins_integrated');
-});
+beforeEach()->saveGlobals('database_total_queries', 'plugins_integrated');
 
 test('api_plugin_get_script_plugin extracts plugin directories and ignores core or sibling paths (#1406)', function () : void {
 	expect(api_plugin_get_script_plugin('/var/www/cacti/plugins/monitor/monitor.php', '/plugins/monitor/monitor.php', '/var/www/cacti/plugins', '/'))->toBe('monitor')
@@ -341,8 +338,4 @@ test('include/auth.php blocks direct web, ajax, json, and text requests to disab
 	]);
 	expect($core_plugins['stdout'])->toBe('PROBE_ALLOWED_REACHED')
 		->and($core_settings['stdout'])->toBe('PROBE_ALLOWED_REACHED');
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

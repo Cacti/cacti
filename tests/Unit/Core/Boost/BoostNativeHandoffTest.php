@@ -16,10 +16,7 @@ class BoostNativeHandoffPDO extends FakeMySQLPDO {
 	}
 }
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('archive_table', 'get_memory');
-});
+beforeEach()->saveGlobals('archive_table', 'get_memory');
 
 test('Boost drains an empty archive without creating an RRD or leaving a temporary table', function (): void {
 	$keys  = ['database_sessions', 'config', '_SESSION', 'boost_stats_log', 'archive_table', 'get_memory'];
@@ -56,8 +53,4 @@ test('Boost drains an empty archive without creating an RRD or leaving a tempora
 			}
 		}
 	}
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

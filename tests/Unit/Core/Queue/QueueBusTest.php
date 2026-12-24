@@ -24,10 +24,7 @@
 
 require_once dirname(__DIR__, 4) . '/lib/api_queue.php';
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('cacti_queue_config_reader', 'cacti_queue_hook_provider', 'cacti_queue_log_writer');
-});
+beforeEach()->saveGlobals('cacti_queue_config_reader', 'cacti_queue_hook_provider', 'cacti_queue_log_writer');
 
 beforeEach(function () {
 	$this->saved_queue = [];
@@ -220,8 +217,4 @@ it('skips success events when middleware consumes the envelope', function () {
 	expect($bus->handle($input))->toBe($input)
 		->and($events)->toBe([])
 		->and($this->transport->sent)->toBe([]);
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

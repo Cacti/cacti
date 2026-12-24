@@ -66,10 +66,7 @@ if (preg_match('/function security_log_input_validation_failure\(.*?^}\R/ms', $s
 
 eval('namespace InputValidationSecurityLogTest;' . $matches[0]);
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('validation_client_addr', 'validation_security_logs');
-});
+beforeEach()->saveGlobals('validation_client_addr', 'validation_security_logs');
 
 beforeEach(function () : void {
 	$GLOBALS['validation_security_logs']  = [];
@@ -116,8 +113,4 @@ test('validation diagnostics include the structured event correlation ID', funct
 		->and(substr_count($source, "'Validation Error, Event: ' . \$event_id"))->toBe(3)
 		->and(substr_count($source, ". \$variable . \$value . ', Source: '"))->toBe(2)
 		->and($source)->toContain("\$source_address = CACTI_CLI ? '' : get_client_addr();");
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

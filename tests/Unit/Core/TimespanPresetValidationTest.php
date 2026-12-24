@@ -61,10 +61,7 @@ function srv(string $name, mixed $value) : void {
 	$GLOBALS['timespan_request'][$name] = $value;
 }
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('timespan_request');
-});
+beforeEach()->saveGlobals('timespan_request');
 
 beforeEach(function () : void {
 	$GLOBALS['timespan_request'] = [];
@@ -121,8 +118,4 @@ test('a stored default that is not a number is not used as the fallback', functi
 	process_span_shift('timespan', $presets);
 
 	expect($_SESSION['sess_current_timespan'])->toBe(7);
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

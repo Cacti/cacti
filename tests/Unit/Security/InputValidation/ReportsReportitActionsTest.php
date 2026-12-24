@@ -236,10 +236,11 @@ namespace {
 		return $GLOBALS['reportit_calls'];
 	}
 
-	// Globals these tests write that CactiTestCase does not restore by itself.
-	beforeEach(function () : void {
-		$this->saveGlobals('reportit_admin', 'reportit_calls', 'reportit_enabled', 'reportit_owners', 'reportit_realms', 'reportit_request', 'reportit_running', 'reports_actions', 'reports_list_access', 'reports_list_admin', 'reports_list_mail', 'reports_list_request', 'reports_list_sql');
-	});
+	beforeEach()->saveGlobals(
+		'reportit_admin', 'reportit_calls', 'reportit_enabled', 'reportit_owners', 'reportit_realms',
+		'reportit_request', 'reportit_running', 'reports_actions', 'reports_list_access',
+		'reports_list_admin', 'reports_list_mail', 'reports_list_request', 'reports_list_sql'
+	);
 
 	test('the list sorts by the column names every list selects', function (string $requested, string $column) {
 		$GLOBALS['reportit_request'] = ['sort_column' => $requested];
@@ -345,8 +346,4 @@ namespace {
 		'ReportIt 4.0' => [true, 'report.email, report.bcc, report.notify_list'],
 		'ReportIt 3.0' => [false, "'' AS email, '' AS bcc, report.notify_list"],
 	]);
-
-	afterEach(function () : void {
-		$this->restoreGlobals();
-	});
 }

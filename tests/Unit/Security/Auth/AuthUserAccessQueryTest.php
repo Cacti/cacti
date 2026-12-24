@@ -78,10 +78,7 @@ if (preg_match('/function auth_user_has_access\(.*?^}\R/ms', $source, $matches) 
 $function = str_replace('function auth_user_has_access(', 'function auth_user_has_access_under_test(', $matches[0]);
 eval('namespace AuthUserAccessQueryTest;' . $function);
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('auth_access_groups', 'auth_access_queries', 'auth_access_results', 'auth_guest_user');
-});
+beforeEach()->saveGlobals('auth_access_groups', 'auth_access_queries', 'auth_access_results', 'auth_guest_user');
 
 beforeEach(function () {
 	$GLOBALS['auth_access_results'] = [];
@@ -171,8 +168,4 @@ test('sign-in access follows realms and the guest view rights of enabled groups'
 		'restrict on one view, grant another'     => [true, []],
 		'failed group read uses account checkbox' => [true, []],
 	]);
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

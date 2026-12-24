@@ -132,10 +132,7 @@ function groups_of(int $user_id) : array {
 	return $groups;
 }
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('user_copy_state');
-});
+beforeEach()->saveGlobals('user_copy_state');
 
 beforeEach(function () : void {
 	$GLOBALS['user_copy_state'] = [
@@ -228,8 +225,4 @@ test('a caller can still set those columns for a new account through the overrid
 	user_copy('enrolled-template', 'fresh', 0, 0, false, ['locked' => 'on']);
 
 	expect($GLOBALS['user_copy_state']['user_auth'][99]['locked'])->toBe('on');
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

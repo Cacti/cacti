@@ -108,10 +108,7 @@ function lockout_csrf_integration_connect(): mixed {
 	return db_connect_real($database_hostname, $database_username, $database_password, $database_default, 'mysql', $database_port, 1);
 }
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('database_password', 'database_username', 'no_http_headers');
-});
+beforeEach()->saveGlobals('database_password', 'database_username', 'no_http_headers');
 
 beforeEach(function () {
 	global $no_http_headers, $config;
@@ -182,8 +179,4 @@ test('a locked, then unlocked, maintenance toggle round-trips through the real s
 		// Leave a developer's local database exactly as found.
 		set_config_option('cacti_lockout_status', (string) $original);
 	}
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

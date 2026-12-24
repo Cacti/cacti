@@ -104,10 +104,10 @@ function lnr_host(string $class, string $username, string $dn) : object {
 	return $host;
 }
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('lnr_compare_results', 'lnr_compares', 'lnr_errno', 'lnr_is_name', 'lnr_log', 'lnr_name_checks', 'lnr_read_counts', 'lnr_reads', 'lnr_resolved', 'lnr_search_counts', 'lnr_searches');
-});
+beforeEach()->saveGlobals(
+	'lnr_compare_results', 'lnr_compares', 'lnr_errno', 'lnr_is_name', 'lnr_log', 'lnr_name_checks',
+	'lnr_read_counts', 'lnr_reads', 'lnr_resolved', 'lnr_search_counts', 'lnr_searches'
+);
 
 beforeEach(function () : void {
 	$GLOBALS['lnr_log']             = [];
@@ -308,8 +308,4 @@ test('GetMask gives the quote mask for the HTML 4.01 escape', function () : void
 	$ldap = (new \ReflectionClass(\Ldap::class))->newInstanceWithoutConstructor();
 
 	expect($ldap->GetMask())->toBe(ENT_COMPAT | ENT_HTML401);
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

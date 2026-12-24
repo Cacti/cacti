@@ -35,10 +35,7 @@ if (preg_match('/function bandwidth_summation\(.*?^}\R/ms', $source, $matches) !
 
 eval('namespace BandwidthEffectiveStepTest;' . $matches[0]); // nosemgrep: php.lang.security.eval-use.eval-use
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('bandwidth_fetch_result');
-});
+beforeEach()->saveGlobals('bandwidth_fetch_result');
 
 beforeEach(function (): void {
 	$GLOBALS['bandwidth_fetch_result'] = [
@@ -69,8 +66,4 @@ test('bandwidth summation handles empty names values and samples', function (): 
 	];
 
 	expect(bandwidth_summation(1, 0, 3600, 300, 1))->toBe(['empty' => 0]);
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

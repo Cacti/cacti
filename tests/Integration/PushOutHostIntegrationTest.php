@@ -223,10 +223,7 @@ function push_out_host_wire(PDO $conn) : void {
 	$GLOBALS['database_sessions']      = ['push_out_host_test:0:push_out_host_test' => $conn];
 }
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('database_total_queries', 'settings');
-});
+beforeEach()->saveGlobals('database_total_queries', 'settings');
 
 beforeEach(function () {
 	$this->saved_globals = [];
@@ -354,8 +351,4 @@ test('push_out_host leaves non-empty template overrides alone while normalizing 
 		->and($rows[43])->toBe('192.0.2.10')
 		->and($rows[44])->toBe('s3cr3t-comm')
 		->and($rows[45])->toBe('keep-index');
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

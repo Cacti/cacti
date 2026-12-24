@@ -22,10 +22,7 @@ function secret_field_values(string $html) : array {
 	return $matches[1];
 }
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('menu', 'menu_glyphs', 'graph_sources');
-});
+beforeEach()->saveGlobals('menu', 'menu_glyphs', 'graph_sources');
 
 beforeEach(function () {
 	$this->secretRequest = $_REQUEST;
@@ -186,8 +183,4 @@ test('the SNMP community is a masked field on the forms and on the settings page
 	} finally {
 		[$fields_snmp_item, $settings, $settings_user] = $saved;
 	}
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

@@ -11,26 +11,10 @@ require_once dirname(__DIR__, 3) . '/Helpers/FakeMySQLPDO.php';
 require_once dirname(__DIR__, 4) . '/lib/api_automation.php';
 
 beforeEach(function (): void {
-	global $database_sessions, $database_hostname, $database_port, $database_default;
-
-	$this->session = "$database_hostname:$database_port:$database_default";
-	$this->prior   = $database_sessions[$this->session] ?? null;
-	$this->conn    = new FakeMySQLPDO();
+	$this->conn = FakeMySQLPDO::forCurrentSession();
 
 	foreach (['snmp_query', 'snmp_query_graph', 'host_template', 'automation_networks'] as $table) {
 		$this->conn->exec("CREATE TABLE $table (id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT, name TEXT)");
-	}
-
-	$database_sessions[$this->session] = $this->conn;
-});
-
-afterEach(function (): void {
-	global $database_sessions;
-
-	if ($this->prior === null) {
-		unset($database_sessions[$this->session]);
-	} else {
-		$database_sessions[$this->session] = $this->prior;
 	}
 });
 

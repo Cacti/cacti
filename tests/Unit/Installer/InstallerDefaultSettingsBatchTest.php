@@ -37,10 +37,7 @@ if (preg_match('/function prime_default_settings\(.*?^}\R/ms', $source, $matches
 $function = str_replace('function prime_default_settings(', 'function prime_default_settings_under_test(', $matches[0]);
 eval('namespace InstallerDefaultSettingsBatchTest;' . $function);
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('installer_default_writes', 'settings');
-});
+beforeEach()->saveGlobals('installer_default_writes', 'settings');
 
 beforeEach(function () {
 	$GLOBALS['installer_default_writes'] = [];
@@ -84,8 +81,4 @@ test('large setting collections are chunked and an existing prime marker skips w
 
 	prime_default_settings_under_test();
 	expect($GLOBALS['installer_default_writes'])->toHaveCount(2);
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

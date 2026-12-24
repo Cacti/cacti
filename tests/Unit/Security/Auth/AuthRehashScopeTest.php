@@ -87,8 +87,6 @@ afterEach(function () {
 	} else {
 		$database_sessions[$this->key] = $this->previous;
 	}
-
-	$this->restoreGlobals();
 });
 
 test('the rehash update is scoped to realm 0', function () {

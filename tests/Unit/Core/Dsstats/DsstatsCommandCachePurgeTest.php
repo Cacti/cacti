@@ -56,10 +56,7 @@ function dsstats_purge_check() : void {
 	dsstats_purge_fragment();
 }
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('dsstats_purge_settings', 'dsstats_purge_writes');
-});
+beforeEach()->saveGlobals('dsstats_purge_settings', 'dsstats_purge_writes');
 
 beforeEach(function () {
 	$GLOBALS['dsstats_purge_settings'] = ['dsstats_mode' => '1', 'dsstats_peak' => 'on', 'dsstats_temp_mode' => '0', 'dsstats_temp_peak' => 'on'];
@@ -85,8 +82,4 @@ test('building a stats command does not write settings', function () {
 
 	expect(\dsstats_get_stats_command(51, 'f.rrd', false, 1, true, $pipe))->toContain('DEF:aa_a="f.rrd":traffic:AVERAGE')
 		->and($pdo->statementsLike('INSERT INTO settings'))->toBe([]);
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

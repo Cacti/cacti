@@ -37,10 +37,7 @@ function form_selectable_cell($value, $id) : void {
 	$GLOBALS['user_log_realm'] = $value;
 }
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('user_log_realm');
-});
+beforeEach()->saveGlobals('user_log_realm');
 
 test('the User Log names the realm of each login', function (mixed $realm, string $expected) : void {
 	// Start request coverage before the source block loads so its lines are credited to user_log.php.
@@ -66,7 +63,3 @@ test('the User Log names the realm of each login', function (mixed $realm, strin
 
 	unset($GLOBALS['user_log_realm']);
 })->with([['0', 'Local'], ['3', 'LDAP'], ['9', 'N/A'], [null, 'N/A']]);
-
-afterEach(function () : void {
-	$this->restoreGlobals();
-});

@@ -35,10 +35,13 @@ namespace Cacti\Test\DataQuery;
 
 require_once dirname(__DIR__) . '/Helpers/DataQueryHarness.php';
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('benchmark_walks', 'clock_samples', 'dq_automation_callback', 'dq_begin_failure', 'dq_binary_session', 'dq_capture', 'dq_commit_failure', 'dq_failure', 'dq_failure_at', 'dq_get_values', 'dq_remote_db', 'dq_remote_response', 'dq_rollback_failure', 'dq_session_failure_size', 'dq_walk_result', 'dq_walk_status', 'dq_walk_warning', 'fail_second_walk', 'reverse', 'script', 'script_exit', 'xml');
-});
+beforeEach()->saveGlobals(
+	'benchmark_walks', 'clock_samples', 'dq_automation_callback', 'dq_begin_failure',
+	'dq_binary_session', 'dq_capture', 'dq_commit_failure', 'dq_failure', 'dq_failure_at',
+	'dq_get_values', 'dq_remote_db', 'dq_remote_response', 'dq_rollback_failure',
+	'dq_session_failure_size', 'dq_walk_result', 'dq_walk_status', 'dq_walk_warning',
+	'fail_second_walk', 'reverse', 'script', 'script_exit', 'xml'
+);
 
 beforeEach(function () {
 	$GLOBALS['dq_session_before_test'] = $_SESSION ?? null;
@@ -1069,7 +1072,3 @@ test('an index_order that the XML file does not name keeps the sort field in use
 	'not in XML'  => ['ifGone', 'ifIndex'],
 	'output only' => ['ifName', 'ifIndex', 'output'],
 ]);
-
-afterEach(function () : void {
-	$this->restoreGlobals();
-});

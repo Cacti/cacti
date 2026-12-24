@@ -62,10 +62,7 @@ function api_plugin_hook_function(string $name, mixed $parameter = null) : mixed
 	return $parameter;
 }
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('user_remove_messages', 'user_remove_request', 'user_remove_writes');
-});
+beforeEach()->saveGlobals('user_remove_messages', 'user_remove_request', 'user_remove_writes');
 
 beforeEach(function () : void {
 	$GLOBALS['user_remove_request']  = [];
@@ -93,8 +90,4 @@ test('an ordinary account is removed', function () : void {
 	expect($GLOBALS['user_remove_messages'])->toBe([])
 		->and($GLOBALS['user_remove_writes'])->not->toBe([])
 		->and(array_unique(array_merge(...$GLOBALS['user_remove_writes'])))->toBe([61]);
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

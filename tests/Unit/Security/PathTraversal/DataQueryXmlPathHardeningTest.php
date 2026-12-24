@@ -91,8 +91,6 @@ afterEach(function () {
 			rmdir($path);
 		}
 	}
-
-	$this->restoreGlobals();
 });
 
 test('a data query xml inside the Cacti base is loaded', function () {

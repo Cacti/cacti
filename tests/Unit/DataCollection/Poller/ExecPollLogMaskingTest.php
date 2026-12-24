@@ -51,10 +51,7 @@ function exec_mask_failing_command() : string {
 	return PHP_BINARY . ' -r ' . escapeshellarg($script) . ' ' . escapeshellarg('c0mmunity') . ' ' . escapeshellarg("auth'pass");
 }
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('exec_mask_log');
-});
+beforeEach()->saveGlobals('exec_mask_log');
 
 beforeEach(function () {
 	$GLOBALS['exec_mask_log'] = [];
@@ -92,8 +89,4 @@ test('every script data source caller passes the poller item to exec_poll', func
 		->and(file_get_contents($root . '/cmd.php'))->toContain('exec_poll($index_item[\'arg1\'], $script_timeout, $item)')
 		->and(file_get_contents($root . '/cmd_realtime.php'))->toContain('exec_poll($item[\'arg1\'], 2, $item)')
 		->and(file_get_contents($root . '/remote_agent.php'))->toContain('exec_poll($item[\'arg1\'], 5, $item)');
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

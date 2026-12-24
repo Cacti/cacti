@@ -46,10 +46,7 @@ function cacti_snmp_walk(mixed ...$args) : array {
 
 \cacti_fixture_source_function(dirname(__DIR__, 3) . '/scripts/ss_netsnmp_lmsensors.php', 'ss_netsnmp_lmsensors', __NAMESPACE__);
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('lmsensors_voltage_calls', 'lmsensors_voltage_raw');
-});
+beforeEach()->saveGlobals('lmsensors_voltage_calls', 'lmsensors_voltage_raw');
 
 test('lm-sensors preserves signed voltage readings from issue 7403', function (string $type, string $raw, float $expected, string $request) {
 	$GLOBALS['lmsensors_voltage_raw']   = $raw;
@@ -101,7 +98,3 @@ test('lm-sensors query leaves failed readings empty without arithmetic', functio
 	expect($query)->toBe('1:' . PHP_EOL)
 		->and($GLOBALS['lmsensors_voltage_calls'])->toBe(['cacti_snmp_walk', 'cacti_snmp_get']);
 })->with(['voltage', 'temperature', 'fan'])->with(['', 'No Such Instance currently exists at this OID', 'not numeric']);
-
-afterEach(function () : void {
-	$this->restoreGlobals();
-});

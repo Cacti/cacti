@@ -57,10 +57,7 @@ function open_answers($answers) {
 	return [$process, $pipes];
 }
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('rrdcheck_read_log', 'rrdcheck_read_messages', 'rrdcheck_read_rows');
-});
+beforeEach()->saveGlobals('rrdcheck_read_log', 'rrdcheck_read_messages', 'rrdcheck_read_rows');
 
 test('an answer is read up to its status line', function () {
 	$first  = "ds[LOOKUPS].index = 0\nds[ERRORS].index = 1\nOK u:0.00 s:0.00 r:0.00\n";
@@ -179,8 +176,4 @@ test('a Data Source that is stale for a day does not hide another one', function
 		"Stale values for last 24 hours, Data Source 'in'",
 		"Stale values for last hour, Data Source 'out'",
 	]);
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

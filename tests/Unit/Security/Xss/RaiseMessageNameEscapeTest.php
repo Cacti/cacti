@@ -93,10 +93,7 @@ function raise_message_9737_calls(string $root, string $function = 'raise_messag
 	return $calls;
 }
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('messages', 'no_http_headers');
-});
+beforeEach()->saveGlobals('messages', 'no_http_headers');
 
 beforeEach(function () {
 	global $messages, $no_http_headers;
@@ -214,8 +211,4 @@ test('raise_message_html callers are the reviewed set', function () use ($root) 
 		->and(file_get_contents($root . '/lib/plugins.php'))->toContain('$message = html_escape($message) . ')
 		->and(substr_count(file_get_contents($root . '/lib/api_device.php'), "str_replace(\"\\n\", '<br>', html_escape(\$debug))"))->toBe(2)
 		->and(file_get_contents($root . '/package.php'))->toContain("str_replace(\"\\n\", '<br>', html_escape(\$debug))");
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

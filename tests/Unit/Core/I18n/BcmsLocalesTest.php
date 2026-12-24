@@ -12,10 +12,7 @@
  +-------------------------------------------------------------------------+
 */
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('lang2locale');
-});
+beforeEach()->saveGlobals('lang2locale');
 
 test('get_list_of_locales registers Bosnian, Croatian, and Serbian in alphabetical language order', function () {
 	$locales = get_list_of_locales();
@@ -49,8 +46,4 @@ test('repair_locale resolves Bosnian, Croatian, and Serbian locale codes', funct
 	expect(repair_locale('hr_HR'))->toBe('hr-HR');
 	expect(repair_locale('sr'))->toBe('sr-RS');
 	expect(repair_locale('sr_RS'))->toBe('sr-RS');
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

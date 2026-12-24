@@ -52,10 +52,11 @@ function db_execute_prepared($sql, $params = [], $log = true, $db_conn = false, 
 	return $GLOBALS['installer_query_success'] ?? false;
 }
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('cacti_upgrade_version', 'database_last_error', 'database_upgrade_status', 'installer_diagnostic_logs', 'installer_query_log_enabled', 'installer_query_redacted', 'installer_query_success');
-});
+beforeEach()->saveGlobals(
+	'cacti_upgrade_version', 'database_last_error', 'database_upgrade_status',
+	'installer_diagnostic_logs', 'installer_query_log_enabled', 'installer_query_redacted',
+	'installer_query_success'
+);
 
 test('installer diagnostics preserve status without parameter or server error values', function () {
 	$GLOBALS['installer_query_success']   = false;
@@ -103,7 +104,3 @@ test('successful installer statements keep an empty diagnostic error', function 
 		->and($GLOBALS['installer_query_log_enabled'])->toBeTrue()
 		->and($GLOBALS['database_upgrade_status']['success'][0]['error'])->toBe('');
 })->with([[false], [null], ['']]);
-
-afterEach(function () : void {
-	$this->restoreGlobals();
-});

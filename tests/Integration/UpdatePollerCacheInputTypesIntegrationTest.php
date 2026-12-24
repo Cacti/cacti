@@ -138,10 +138,7 @@ function input_types_wire(PDO $conn) : void {
 	$GLOBALS['config'][OPTIONS_CLI] = [];
 }
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('data_query_xml_arrays', 'database_total_queries');
-});
+beforeEach()->saveGlobals('data_query_xml_arrays', 'database_total_queries');
 
 beforeEach(function () {
 	$this->global_state = [];
@@ -485,8 +482,4 @@ test('levelling rotates distinct sources and resets on a new device or when disa
 	// until the next reload from the settings table.
 	set_config_option('process_leveling', true);
 	expect(api_poller_get_rrd_next_step(8802, 600, 20))->toBe(300);
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

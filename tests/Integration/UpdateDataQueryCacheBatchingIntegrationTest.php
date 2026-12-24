@@ -84,10 +84,7 @@ function batching_seed_poller_item_table() : FakeMySQLPDO {
 	return $conn;
 }
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('database_total_queries');
-});
+beforeEach()->saveGlobals('database_total_queries');
 
 beforeEach(function () {
 	global $database_sessions, $database_hostname, $database_port, $database_default;
@@ -174,8 +171,4 @@ test('the batched flush leaves the same end-state as 3 per-row flushes would', f
 		['local_data_id' => 2, 'present' => 1],
 		['local_data_id' => 3, 'present' => 1],
 	]);
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

@@ -44,10 +44,7 @@ beforeAll(function () {
 	}
 });
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('graph_item_types', 'graph_variable_reads', 'graph_variable_resolution');
-});
+beforeEach()->saveGlobals('graph_item_types', 'graph_variable_reads', 'graph_variable_resolution');
 
 beforeEach(function () {
 	$GLOBALS['graph_item_types']     = [4 => 'LINE1', 7 => 'AREA', 9 => 'GPRINT'];
@@ -100,7 +97,3 @@ test('the total bandwidth counts and reads each Data Source once', function ($ba
 	[1024, 'auto', '3.00 GiB'],
 	[1000, '9', '3.22'],
 ]);
-
-afterEach(function () : void {
-	$this->restoreGlobals();
-});

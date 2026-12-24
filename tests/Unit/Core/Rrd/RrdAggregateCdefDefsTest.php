@@ -7,18 +7,13 @@
 
 namespace RrdAggregateCdefDefsTest;
 
+require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
+
 /** Run the real lib/rrd.php helpers in their own process, with fake database rows. */
-function results() {
+function results() : array {
 	static $results = null;
 
-	if ($results === null) {
-		$fixture = dirname(__DIR__, 3) . '/Fixtures/Core/Rrd/AggregateCdefDefs.php';
-		exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr ' . escapeshellarg($fixture), $output, $status);
-		expect($status)->toBe(0);
-		$results = json_decode(implode("\n", $output), true, 512, JSON_THROW_ON_ERROR);
-	}
-
-	return $results;
+	return $results ??= cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/Rrd/AggregateCdefDefs.php');
 }
 
 test('each member lists its own DEFs in the order its graph names them', function (): void {

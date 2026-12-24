@@ -125,10 +125,7 @@ if (preg_match('/function reset_group_perms\(.*?^}\R/ms', $source, $matches) !==
 $function = str_replace('function reset_group_perms(', 'function reset_group_perms_under_test(', $matches[0]);
 eval('namespace AuthCachePermissionInvalidationTest;' . $function);
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('auth_cache_group_users', 'auth_cache_queries', 'auth_cache_session_kills');
-});
+beforeEach()->saveGlobals('auth_cache_group_users', 'auth_cache_queries', 'auth_cache_session_kills');
 
 beforeEach(function () : void {
 	$GLOBALS['auth_cache_queries']       = [];
@@ -204,7 +201,3 @@ test('collector full-table replication (#8780)', function (string $scenario) : v
 	'given a failed read, when a class syncs, then the collector keeps that table and copies later tables' => 'failed',
 	'given an offline collector, when a sync is requested, then it returns failure before reading tables'  => 'offline'
 ]);
-
-afterEach(function () : void {
-	$this->restoreGlobals();
-});

@@ -78,10 +78,7 @@ function process_tables_define_probe(): void {
 
 process_tables_define_probe();
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('__test_process_hook', 'body', 'definitions');
-});
+beforeEach()->saveGlobals('__test_process_hook', 'body', 'definitions');
 
 beforeEach(function () {
 	unset($GLOBALS['__test_process_hook']);
@@ -156,8 +153,4 @@ test('poller_time timeout stays string typed for the UNION', function () {
 
 	expect($tables['poller_time']['select'])->toContain(" AS taskid, '")
 		->and($tables['poller_time']['select'])->toContain("' AS timeout");
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

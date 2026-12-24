@@ -31,6 +31,20 @@ class FakeMySQLPDO extends PDO {
 		$this->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
 	}
 
+	/**
+	 * Bind a fresh in-memory database to the current Cacti connection.
+	 * Use inside a CactiTestCase test or beforeEach hook. Its teardown
+	 * restores the previous database sessions, even if setup fails.
+	 */
+	public static function forCurrentSession() : self {
+		global $database_sessions, $database_hostname, $database_port, $database_default;
+
+		$connection = new self();
+		$database_sessions["$database_hostname:$database_port:$database_default"] = $connection;
+
+		return $connection;
+	}
+
 	public function prepare(string $query, array $options = []): PDOStatement|false {
 		return parent::prepare($this->translate($query), $options);
 	}

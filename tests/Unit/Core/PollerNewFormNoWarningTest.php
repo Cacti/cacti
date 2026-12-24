@@ -102,10 +102,7 @@ function render_poller_form(?int $id) : array {
 	return [$warnings, $GLOBALS['fixture_buttons']];
 }
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('fields_poller_edit', 'fixture_buttons', 'fixture_poller_id');
-});
+beforeEach()->saveGlobals('fields_poller_edit', 'fixture_buttons', 'fixture_poller_id');
 
 test('the new data collector form raises no PHP warning and has no Delete button (#9248)', function () : void {
 	[$warnings, $buttons] = render_poller_form(null);
@@ -119,8 +116,4 @@ test('an existing remote data collector keeps its Delete button', function () : 
 
 	expect($warnings)->toBe([])
 		->and($buttons)->toBe(['delete', 'return', 'save']);
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

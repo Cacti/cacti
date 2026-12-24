@@ -7,18 +7,13 @@
 
 namespace RrdCdefNoDataSourceTest;
 
+require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
+
 /** Run the real rrdtool_function_graph() in its own process and return the command it builds. */
 function command() : string {
 	static $command = null;
 
-	if ($command === null) {
-		$fixture = dirname(__DIR__, 3) . '/Fixtures/Core/Rrd/CdefNoDataSource.php';
-		exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr ' . escapeshellarg($fixture), $output, $status);
-		expect($status)->toBe(0);
-		$command = json_decode(implode("\n", $output), false, 512, JSON_THROW_ON_ERROR);
-	}
-
-	return $command;
+	return $command ??= cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/Rrd/CdefNoDataSource.php')['command'];
 }
 
 test('a CDEF of an item without a data source is unknown instead of the first data source', function (): void {

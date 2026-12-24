@@ -242,10 +242,11 @@ PHP;
 	return $result;
 };
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('after_copy_row', 'auth_success', 'claims', 'copied', 'copy_calls', 'domains', 'lockout', 'lockout_calls', 'provider_calls', 'provider_found', 'req', 'template_row', 'template_user', 'user_row');
-});
+beforeEach()->saveGlobals(
+	'after_copy_row', 'auth_success', 'claims', 'copied', 'copy_calls', 'domains', 'lockout',
+	'lockout_calls', 'provider_calls', 'provider_found', 'req', 'template_row', 'template_user',
+	'user_row'
+);
 
 test('a realm the dropdown never offered is rejected instead of falling through', function () use ($login) {
 	// GHSA candidate: realm=2 with any non-empty password used to match neither the
@@ -415,7 +416,3 @@ test('built-in sign-in uses the account realm of the selected method', function 
 	'Web Basic, no selection'          => [AUTH_METHOD_BASIC, 0, AUTH_METHOD_BASIC, AUTH_METHOD_BASIC],
 	'Web Basic, Web Basic selected'    => [AUTH_METHOD_BASIC, AUTH_METHOD_BASIC, AUTH_METHOD_BASIC, AUTH_METHOD_BASIC],
 ]);
-
-afterEach(function () : void {
-	$this->restoreGlobals();
-});

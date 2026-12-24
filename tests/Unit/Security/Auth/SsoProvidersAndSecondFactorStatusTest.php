@@ -48,10 +48,7 @@ foreach (['get_sso_login_providers', 'is_2fa_enabled'] as $function) {
 	cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/auth.php', $function, __NAMESPACE__);
 }
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('ssf_providers', 'ssf_row_params', 'ssf_settings', 'ssf_sql', 'ssf_users');
-});
+beforeEach()->saveGlobals('ssf_providers', 'ssf_row_params', 'ssf_settings', 'ssf_sql', 'ssf_users');
 
 beforeEach(function () : void {
 	$GLOBALS['ssf_settings']   = [];
@@ -145,8 +142,4 @@ describe('is_2fa_enabled', function () : void {
 		'no flag column'  => [[5 => ['id' => 5]]],
 		'unknown user'    => [[]],
 	]);
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

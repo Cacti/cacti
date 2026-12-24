@@ -110,10 +110,9 @@ foreach (['get_allowed_tree_content' => $source, 'get_allowed_branches' => $sour
 	eval('namespace AllowedTreeAndSiteFailClosedTest;' . $matches[0]);
 }
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('fc_auth_method', 'fc_device_calls', 'fc_devices', 'fc_queries', 'fc_simple_perms', 'fc_trees');
-});
+beforeEach()->saveGlobals(
+	'fc_auth_method', 'fc_device_calls', 'fc_devices', 'fc_queries', 'fc_simple_perms', 'fc_trees'
+);
 
 beforeEach(function () : void {
 	$GLOBALS['fc_trees']        = [];
@@ -205,8 +204,4 @@ test('sites honour an explicit user id instead of returning nothing', function (
 
 	expect($GLOBALS['fc_device_calls'])->toBe([12])
 		->and($GLOBALS['fc_queries'])->toHaveCount(1);
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

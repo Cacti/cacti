@@ -12,15 +12,11 @@
  +-------------------------------------------------------------------------+
 */
 
-require_once dirname(__DIR__, 4) . '/include/vendor/autoload.php';
-require_once dirname(__DIR__, 4) . '/lib/CactiValidator.php';
-require_once dirname(__DIR__, 4) . '/lib/api_automation.php';
+require_once dirname(__DIR__, 3) . '/Fixtures/Core/AutomationValidation.php';
 
 use Symfony\Component\Validator\Constraints as Assert;
 
-beforeEach(function (): void {
-	CactiValidator::reset();
-});
+beforeEach(fn () => CactiValidator::reset());
 
 it('validates automation name (NotBlank)', function (): void {
 	$constraints = [new Assert\NotBlank()];
@@ -74,24 +70,5 @@ it('validates bulk_walk_size (NotBlank + numeric)', function (): void {
 });
 
 it('verifies CactiValidator::validateInput behavior for SNMP', function (): void {
-	if (!defined('SESS_FIELD_VALUES')) define('SESS_FIELD_VALUES', 'sess_field_values');
-	if (!defined('SESS_ERROR_FIELDS')) define('SESS_ERROR_FIELDS', 'sess_error_fields');
-
-	// Mock raise_message if it doesn't exist (a full-suite run may have already
-	// loaded the real one from lib/functions.php; either is safe to call here).
-	if (!function_exists('raise_message')) {
-		function raise_message($id) {}
-	}
-
-	$_SESSION = [];
-	$constraints = [new Assert\NotBlank()];
-
-	CactiValidator::validateInput('snmp_opt', 'name', $constraints);
-	expect($_SESSION[SESS_FIELD_VALUES]['name'])->toBe('snmp_opt');
-	expect($_SESSION[SESS_ERROR_FIELDS] ?? [])->not->toHaveKey('name');
-
-	$_SESSION = [];
-	CactiValidator::validateInput('', 'name', $constraints, 3);
-	expect($_SESSION[SESS_FIELD_VALUES]['name'])->toBe('');
-	expect($_SESSION[SESS_ERROR_FIELDS]['name'])->toBe(3);
+	expect_automation_input('name', 'snmp_opt', [new Assert\NotBlank()]);
 });

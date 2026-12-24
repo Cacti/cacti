@@ -117,10 +117,9 @@ function automation_reports_automation_stubs(string $repoRoot) : string {
 		PHP;
 }
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('allowed', 'messages', 'mock_fields', 'mock_params', 'queries', 'updates', 'visible_templates');
-});
+beforeEach()->saveGlobals(
+	'allowed', 'messages', 'mock_fields', 'mock_params', 'queries', 'updates', 'visible_templates'
+);
 
 describe('automation credential column filtering', function () use ($repoRoot): void {
 	it('refuses all eight SNMP credential columns in api_automation_column_exists(), get_query_fields(), and build_rule_item_filter()', function () use ($repoRoot): void {
@@ -624,8 +623,4 @@ describe('reports standalone graph permissions', function () use ($repoRoot): vo
 			->and($result['tree'])->toContain('GRAPHS[101]')
 			->and($result['tree'])->not->toContain('102');
 	});
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

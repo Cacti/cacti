@@ -21,18 +21,11 @@ require_once dirname(__DIR__, 2) . '/Helpers/CactiStubs.php';
 require_once dirname(__DIR__, 3) . '/include/global.php';
 require_once dirname(__DIR__, 2) . '/Helpers/FakeMySQLPDO.php';
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('database_total_queries');
-});
+beforeEach()->saveGlobals(
+	'database_total_queries', 'database_log', 'database_last_error', 'affected_rows', 'error_logged'
+);
 
 test('plugin installation compares requirements against the installed dependency version (#7968)', function ($required, $installed, $status, $expected) {
-	$keys  = ['database_hostname', 'database_port', 'database_default', 'database_sessions', 'database_total_queries', 'config', 'database_log', 'database_last_error', 'affected_rows', 'error_logged'];
-	$saved = [];
-
-	foreach ($keys as $key) {
-		$saved[$key] = [array_key_exists($key, $GLOBALS), $GLOBALS[$key] ?? null];
-	}
 	$name      = 'dependency_test_' . bin2hex(random_bytes(6));
 	$directory = CACTI_PATH_PLUGINS . '/' . $name;
 	mkdir($directory);
@@ -56,13 +49,6 @@ test('plugin installation compares requirements against the installed dependency
 		expect(api_plugin_can_install($name, $message))->toBe($expected);
 		expect($message === '')->toBe($expected);
 	} finally {
-		foreach ($saved as $key => [$exists, $value]) {
-			if ($exists) {
-				$GLOBALS[$key] = $value;
-			} else {
-				unset($GLOBALS[$key]);
-			}
-		}
 		unlink($directory . '/INFO');
 		rmdir($directory);
 	}
@@ -77,7 +63,3 @@ test('plugin installation compares requirements against the installed dependency
 	['dependency_fixture:1.0.0', '1.2.0', 0, false],
 	['dependency_fixture:1.0.0', null, 0, false],
 ]);
-
-afterEach(function () : void {
-	$this->restoreGlobals();
-});

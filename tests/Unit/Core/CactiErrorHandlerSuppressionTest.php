@@ -80,10 +80,7 @@ $handler = preg_replace('/if \(defined\(\'IN_CACTI_INSTALL\'\)\) \{\s*return tru
 
 eval('namespace CactiErrorHandlerSuppressionTest;' . $handler);
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('ceh_backtrace_calls', 'ceh_log_calls', 'phperrors');
-});
+beforeEach()->saveGlobals('ceh_backtrace_calls', 'ceh_log_calls', 'phperrors');
 
 beforeEach(function (): void {
 	$GLOBALS['ceh_log_calls']       = [];
@@ -123,8 +120,4 @@ test('an enabled level is logged and reported to PHP as unhandled', function ():
 	expect($result)->toBeFalse()
 		->and($GLOBALS['ceh_log_calls'])->toContain('PHP NOTICE: genuine notice in file: /lib/example.php  on line: 20')
 		->and($GLOBALS['ceh_backtrace_calls'])->toContain('PHP ERROR NOTICE');
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

@@ -92,10 +92,9 @@ function save_branch(string $file, string $marker) : string {
 	return substr($file, $start, $end - $start);
 }
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('__automation_cached', '__automation_columns', '__automation_queries', '__automation_rule_queries');
-});
+beforeEach()->saveGlobals(
+	'__automation_cached', '__automation_columns', '__automation_queries', '__automation_rule_queries'
+);
 
 test('sensitive host SNMP credential columns are recognised with or without an alias', function () : void {
 	foreach (['snmp_community', 'snmp_username', 'snmp_password', 'snmp_auth_protocol', 'snmp_priv_passphrase', 'snmp_priv_protocol', 'snmp_context', 'snmp_engine_id'] as $column) {
@@ -187,8 +186,4 @@ test('#9084: tree creation joins sites, does not reapply the match filter, and t
 		->and($create[0])->not->toContain('build_matching_objects_filter(')
 		->and($create[0])->toContain('automation_tree_header_field_sql($tree_item[\'field\']')
 		->and($graphs[0])->toContain("\$sql_filter = ' WHERE gl.id=gtg.local_graph_id AND '");
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

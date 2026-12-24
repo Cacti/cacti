@@ -36,10 +36,7 @@ beforeAll(function () : void {
 	}
 });
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('debug', 'use_db');
-});
+beforeEach()->saveGlobals('debug', 'use_db');
 
 beforeEach(function () : void {
 	foreach (['use_db', 'db', 'debug'] as $name) {
@@ -313,8 +310,4 @@ describe('getMaxValue and getAvgValue', function () : void {
 
 		expect(getAvgValue($data))->toBe(0.0);
 	});
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

@@ -202,10 +202,7 @@ function registry_wire(PDO $conn) : void {
 	$GLOBALS['database_sessions']      = ['unittest:0:unittest' => $conn];
 }
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('database_total_queries');
-});
+beforeEach()->saveGlobals('database_total_queries');
 
 beforeEach(function () {
 	$this->db_globals = [];
@@ -405,8 +402,4 @@ test('a registration inside its timeout survives the sweep', function () {
 
 	proc_terminate($handle);
 	proc_close($handle);
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

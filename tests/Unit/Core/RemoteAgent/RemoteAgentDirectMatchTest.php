@@ -81,10 +81,9 @@ function authorized(array $pollers, string $client) : bool {
 	}
 }
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('poller_db_cnn_id', 'remote_agent_test_log', 'remote_agent_test_pollers', 'remote_agent_whitelist');
-});
+beforeEach()->saveGlobals(
+	'poller_db_cnn_id', 'remote_agent_test_log', 'remote_agent_test_pollers', 'remote_agent_whitelist'
+);
 
 test('a peer at a configured poller address is authorized', function (string $poller, string $client): void {
 	expect(authorized([$poller], $client))->toBeTrue();
@@ -110,8 +109,4 @@ test('a peer at any other address is refused', function (string $poller, string 
 test('a host name poller is not matched as an address', function (): void {
 	expect(authorized(['poller.example'], '192.0.2.5'))->toBeFalse()
 		->and($GLOBALS['remote_agent_test_log'])->toContain('Unauthorized remote agent access attempt from 192.0.2.5');
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

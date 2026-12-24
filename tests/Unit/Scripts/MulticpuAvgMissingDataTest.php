@@ -45,10 +45,7 @@ function multicpu_host() : array {
 	], '1');
 }
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('multicpu_host', 'multicpu_walk');
-});
+beforeEach()->saveGlobals('multicpu_host', 'multicpu_walk');
 
 test('a missing device reports an unknown value, not zero (#9226)', function () {
 	$GLOBALS['multicpu_host'] = [];
@@ -73,8 +70,4 @@ test('CPU rows are still averaged, and a real zero stays zero (#9226)', function
 	$GLOBALS['multicpu_walk'] = [['value' => '0'], ['value' => '0']];
 
 	expect(ss_multicpu_avg(1))->toBe("load:0\n");
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

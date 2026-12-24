@@ -27,10 +27,7 @@ if (!file_exists(dirname(__DIR__, 2) . '/lib/CactiProcess.php')) {
 require_once dirname(__DIR__, 2) . '/lib/database.php';
 require_once dirname(__DIR__, 2) . '/lib/functions.php';
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('database_password', 'database_username');
-});
+beforeEach()->saveGlobals('database_password', 'database_username');
 
 test('db_dump_data executes and handles output file via Symfony Process', function () {
 	// We need some Cacti globals to avoid fatal errors in db_dump_data
@@ -53,8 +50,4 @@ test('db_dump_data executes and handles output file via Symfony Process', functi
 
 	// nosemgrep: php.lang.security.unlink-use.unlink-use - tempnam() output, not user input
 	unlink($temp_file);
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

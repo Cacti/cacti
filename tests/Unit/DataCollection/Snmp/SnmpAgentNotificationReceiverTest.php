@@ -57,10 +57,7 @@ if (preg_match('/function snmpagent_notification\(.*?^}\R/ms', $source, $matches
 
 eval('namespace SnmpAgentNotificationReceiverTest;' . $matches[0]);
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('snmpagent_event_severity', 'snmpagent_notification_logs');
-});
+beforeEach()->saveGlobals('snmpagent_event_severity', 'snmpagent_notification_logs');
 
 beforeEach(function () {
 	$GLOBALS['snmpagent_notification_receiver_test_prior_config'] = $GLOBALS['config'] ?? null;
@@ -105,8 +102,4 @@ test('high-severity missing receiver notices are not suppressed', function () {
 
 	expect($GLOBALS['snmpagent_notification_logs'])->toHaveCount(2)
 		->and($GLOBALS['config']['snmpagent']['notifications']['ignore']['cactiNotifyDeviceDown'] ?? null)->toBeNull();
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

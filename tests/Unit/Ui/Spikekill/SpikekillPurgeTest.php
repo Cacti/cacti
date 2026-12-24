@@ -71,10 +71,7 @@ function spike_purge(string $folder, array $files, array|false $paths) : array {
 	return $left;
 }
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('spike_purge_folder', 'spike_purge_paths', 'spike_purge_queries');
-});
+beforeEach()->saveGlobals('spike_purge_folder', 'spike_purge_paths', 'spike_purge_queries');
 
 beforeEach(function () : void {
 	$this->base = dirname(CACTI_PATH_RRA);
@@ -217,8 +214,4 @@ test('the purge keeps plain RRDfiles when the RRA folder is missing', function (
 	rmdir($this->base . '/rra');
 
 	expect(spike_purge($this->base . '/spikekill', ['r_1.rrd' => '', 'r_1.backup.0123456789abcdef.rrd' => ''], ['<path_rra>/r_1.rrd']))->toBe(['r_1.rrd']);
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

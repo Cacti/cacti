@@ -34,10 +34,7 @@ if (preg_match('/function dsstats_fetch_statistics_totals\(.*?^}\R/ms', $source,
 $function = str_replace('function dsstats_fetch_statistics_totals(', 'function dsstats_fetch_statistics_totals_under_test(', $matches[0]);
 eval('namespace DsstatsStatisticsQueryTest;' . $function);
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('dsstats_statistics_queries', 'dsstats_statistics_row');
-});
+beforeEach()->saveGlobals('dsstats_statistics_queries', 'dsstats_statistics_row');
 
 beforeEach(function () {
 	$GLOBALS['dsstats_statistics_queries'] = [];
@@ -70,8 +67,4 @@ test('missing aggregate values are normalized to numeric zero', function () {
 		'rrd_user'  => 0.0, 'rrd_system' => 0.0, 'rrd_real' => 0.0,
 		'rrd_files' => 0.0, 'dsses' => 0.0,
 	]);
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

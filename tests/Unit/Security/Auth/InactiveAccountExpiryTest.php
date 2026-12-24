@@ -269,10 +269,11 @@ beforeAll(function () : void {
 	cacti_fixture_source_function(expiry_root() . '/user_admin.php', 'user', __NAMESPACE__);
 });
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('actions', 'auth_realms', 'error', 'expiry_cells', 'expiry_disable_before_stamp', 'expiry_filters', 'expiry_list_rows', 'expiry_list_sql', 'expiry_request', 'expiry_sign_in', 'expiry_upgrade_columns', 'item_rows');
-});
+beforeEach()->saveGlobals(
+	'actions', 'auth_realms', 'error', 'expiry_cells', 'expiry_disable_before_stamp', 'expiry_filters',
+	'expiry_list_rows', 'expiry_list_sql', 'expiry_request', 'expiry_sign_in',
+	'expiry_upgrade_columns', 'item_rows'
+);
 
 beforeEach(function () : void {
 	global $database_sessions, $database_hostname, $database_port, $database_default;
@@ -683,7 +684,3 @@ test('User Management marks and filters accounts disabled for inactivity and sho
 	'disabled' => [2, "WHERE  ua.enabled = ''\n"],
 	'inactive' => [3, "WHERE  ua.enabled = '' AND ua.disabled_reason = 'inactive'"],
 ]);
-
-afterEach(function () : void {
-	$this->restoreGlobals();
-});

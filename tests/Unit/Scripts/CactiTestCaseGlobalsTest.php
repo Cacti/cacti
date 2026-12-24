@@ -55,3 +55,24 @@ test('restoreGlobals() forgets what it restored', function () : void {
 
 	expect($GLOBALS['cacti_tc_saved_value'])->toBe('second');
 });
+
+test('test teardown restores extra globals without a file cleanup hook', function () : void {
+	$GLOBALS['cacti_tc_saved_value'] = null;
+	unset($GLOBALS['cacti_tc_absent']);
+
+	// Exercise a separate case so its teardown runs before these assertions.
+	$case = new class(__FUNCTION__) extends Cacti\Tests\Helpers\CactiTestCase {};
+	$case->setUp();
+
+	try {
+		$case->saveGlobals('cacti_tc_saved_value', 'cacti_tc_absent');
+		$GLOBALS['cacti_tc_saved_value'] = 'changed';
+		$GLOBALS['cacti_tc_absent']      = 'created';
+	} finally {
+		$case->tearDown();
+	}
+
+	expect($GLOBALS)->toHaveKey('cacti_tc_saved_value')
+		->and($GLOBALS['cacti_tc_saved_value'])->toBeNull()
+		->and($GLOBALS)->not->toHaveKey('cacti_tc_absent');
+});

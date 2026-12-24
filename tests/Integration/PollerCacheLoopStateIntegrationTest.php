@@ -181,10 +181,7 @@ function poller_cache_wire(PDO $conn) : void {
 	$GLOBALS['database_sessions']      = ['unittest:0:unittest' => $conn];
 }
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('data_query_xml_arrays', 'database_total_queries');
-});
+beforeEach()->saveGlobals('data_query_xml_arrays', 'database_total_queries');
 
 beforeEach(function () {
 	$this->global_state = [];
@@ -297,8 +294,4 @@ test('a script query output with no query_name mapping is not cached either', fu
 	expect($items)->toHaveCount(1)
 		->and($items[0])->toContain('withQueryName')
 		->and($items[0])->not->toContain('withoutQueryName');
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

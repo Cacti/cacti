@@ -145,10 +145,7 @@ function replicate_poller_item_sql(int $remote_rows, array $exclude) : string {
 	return $GLOBALS['rrd_next_step_fixture']['sql'][0];
 }
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('rrd_next_step_fixture');
-});
+beforeEach()->saveGlobals('rrd_next_step_fixture');
 
 test('an excluded column is inserted for new rows but never overwritten on existing rows', function () {
 	$sql = replicate_poller_item_sql(5, ['rrd_next_step']);
@@ -222,8 +219,4 @@ test('per-device replication keeps the remote rrd_next_step on existing poller i
 test('full replication excludes rrd_next_step from poller_item updates', function () {
 	expect(file_get_contents(dirname(__DIR__, 4) . '/lib/poller.php'))
 		->toMatch('/replicate_out_filtered_table\\(\\$rcnn_id, \'poller_item\', [^;]*\'rrd_next_step\'/');
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

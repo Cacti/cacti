@@ -57,10 +57,7 @@ function form_target_filter(string $format) : CactiTableFilter {
 	return $filter;
 }
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('form_id', 'form_open');
-});
+beforeEach()->saveGlobals('form_id', 'form_open');
 
 beforeEach(function () {
 	$GLOBALS['form_id']   = null;
@@ -140,8 +137,4 @@ test('a filter drawn after the page form is closed keeps its own form', function
 	expect(substr_count($html, '<form'))->toBe(2)
 		->and($html)->toContain("<form id='graphs'")
 		->and($html)->toContain("$('#graphs').submit(");
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

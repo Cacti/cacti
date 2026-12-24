@@ -12,10 +12,7 @@
 
 namespace RrdInterfaceSpeedQueryTest;
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('default_interface_speed', 'interface_speed_queries', 'interface_speed_rows');
-});
+beforeEach()->saveGlobals('default_interface_speed', 'interface_speed_queries', 'interface_speed_rows');
 
 beforeEach(function () {
 	$GLOBALS['interface_speed_queries'] = [];
@@ -86,8 +83,4 @@ test('interface speed falls back through ifSpeed and the configured default', fu
 	$GLOBALS['default_interface_speed'] = 0;
 
 	expect(rrdtool_function_interface_speed_under_test(['host_id' => 1, 'snmp_query_id' => 2, 'snmp_index' => 'eth3']))->toBe('10000000000000');
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

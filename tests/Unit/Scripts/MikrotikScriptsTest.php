@@ -36,10 +36,7 @@ function mikrotik_script_output(callable $call): string {
 	return (string) ob_get_clean();
 }
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('called_by_script_server');
-});
+beforeEach()->saveGlobals('called_by_script_server');
 
 test('device scripts return the collected values', function () {
 	mikrotik_script_database(function () {
@@ -232,8 +229,4 @@ test('the data query scripts answer without the plugin tables', function () {
 
 	expect($status)->toBe(0)
 		->and(implode("\n", $output))->toBe('{"passed":"mikrotik-scripts-missing-tables"}');
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

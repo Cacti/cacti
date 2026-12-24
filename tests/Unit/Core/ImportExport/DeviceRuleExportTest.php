@@ -11,12 +11,7 @@ require_once dirname(__DIR__, 3) . '/Helpers/FakeMySQLPDO.php';
 require_once dirname(__DIR__, 4) . '/lib/api_automation.php';
 
 beforeEach(function (): void {
-	global $database_sessions, $database_hostname, $database_port, $database_default;
-
-	$this->session = "$database_hostname:$database_port:$database_default";
-	$this->prior   = $database_sessions[$this->session] ?? null;
-
-	$conn = new FakeMySQLPDO();
+	$conn = FakeMySQLPDO::forCurrentSession();
 
 	$tables = [
 		'automation_templates'        => 'id INTEGER PRIMARY KEY, hash TEXT, host_template INTEGER',
@@ -46,18 +41,6 @@ beforeEach(function (): void {
 	$conn->exec('INSERT INTO plugin_thold_host_template VALUES (4, 6)');
 	$conn->exec("INSERT INTO thold_template VALUES (6, 'thold_template', 2, 8)");
 	$conn->exec("INSERT INTO data_template_rrd VALUES (8, 'data_source')");
-
-	$database_sessions[$this->session] = $conn;
-});
-
-afterEach(function (): void {
-	global $database_sessions;
-
-	if ($this->prior === null) {
-		unset($database_sessions[$this->session]);
-	} else {
-		$database_sessions[$this->session] = $this->prior;
-	}
 });
 
 test('a device rule export names tree rules and data sources by hash', function (): void {

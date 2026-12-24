@@ -44,10 +44,7 @@ function csrf_guard() : \CactiCsrfGuard {
 	return $GLOBALS['csrf_transition_guard'];
 }
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('csrf_transition_account', 'csrf_transition_guard');
-});
+beforeEach()->saveGlobals('csrf_transition_account', 'csrf_transition_guard');
 
 beforeEach(function () {
 	$_SESSION = [];
@@ -78,7 +75,3 @@ test('a refused auth transition leaves the session tokens alone', function (arra
 	'disabled account' => [['locked' => '', 'enabled' => '']],
 	'missing account'  => [false],
 ]);
-
-afterEach(function () : void {
-	$this->restoreGlobals();
-});

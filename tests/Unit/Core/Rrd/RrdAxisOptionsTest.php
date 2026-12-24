@@ -8,10 +8,7 @@ require_once dirname(__DIR__, 3) . '/Fixtures/Core/Rrd/AxisOptions.php';
 cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/rrd.php', 'rrd_function_process_graph_options', 'CactiAxisFixture');
 cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/template.php', 'push_out_graph', 'CactiAxisFixture');
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('axis_fixture_version', 'image_types');
-});
+beforeEach()->saveGlobals('axis_fixture_version', 'image_types');
 
 test('axis defaults and older configured versions preserve graph commands', function (): void {
 	$fields = ['vertical_label_angle' => '90', 'right_axis_label_angle' => '270', 'right_axis_range' => '0:100'];
@@ -108,8 +105,4 @@ test('new template fields propagate while per graph overrides remain intact', fu
 		$struct_graph = $previous;
 		unset($GLOBALS['axis_fixture_template'], $GLOBALS['axis_fixture_updates']);
 	}
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

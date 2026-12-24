@@ -17,10 +17,7 @@
  +-------------------------------------------------------------------------+
 */
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('messages');
-});
+beforeEach()->saveGlobals('messages');
 
 test('link.php filters external_links by enabled status in SQL and PHP', function () : void {
 	$source = file_get_contents(dirname(__DIR__, 4) . '/link.php');
@@ -147,8 +144,4 @@ PHP;
 		@rmdir($work . '/include');
 		@rmdir($work);
 	}
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

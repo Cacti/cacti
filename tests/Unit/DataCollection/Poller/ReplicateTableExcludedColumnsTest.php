@@ -95,10 +95,7 @@ PHP;
 	return implode("\n", $output);
 }
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('remote_rows', 'sql');
-});
+beforeEach()->saveGlobals('remote_rows', 'sql');
 
 test('an excluded column is inserted but left out of the update', function () {
 	$sql = _replicate_sql(5);
@@ -113,8 +110,4 @@ test('an empty collector table receives and updates every column', function () {
 
 	expect($sql)->toStartWith('INSERT INTO poller_reindex (host_id, data_query_id, assert_value, arg1) VALUES ')
 		->and($sql)->toContain('assert_value=VALUES(assert_value)');
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });

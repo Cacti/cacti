@@ -275,20 +275,18 @@ A file with tests in more than one group is listed in each. 224 files are listed
 
 ## Globals that tests write and restore
 
-Every Unit and Integration test runs on `CactiTestCase`, which saves and
-restores `$config`, the request superglobals, `$hash_type_codes`,
-`$cacti_version_codes` and the database connection globals around each test.
-Any other global a test writes stays set for every later test in the process.
+Unit, Integration and Fuzz tests run on `CactiTestCase`. It restores
+`$config`, request superglobals, `$hash_type_codes`, `$cacti_version_codes`
+and the database connection globals after each test.
 
-The files below write other globals, either directly through `$GLOBALS` or
-after a `global` statement. Each now saves those keys at the start of its own
-`beforeEach()` with `$this->saveGlobals(...)` and puts them back in an
-`afterEach()` declared last in the file with `$this->restoreGlobals()`. Pest
-runs a file's hooks in the order they are declared, so the keys are saved
-before any setup writes them and restored after every other cleanup. A key
-that did not exist before the test is removed again.
+List any other globals a file writes before its setup runs. For example,
+`beforeEach()->saveGlobals('import_messages');` saves the value before the
+test changes it. If a setup hook also writes the global, call
+`$this->saveGlobals('import_messages');` at the start of that hook.
 
-A file that writes a new global should add it to its `saveGlobals()` list.
+Pest runs file cleanup before the base test case restores these values.
+Keys that were absent are removed. Keys that held null remain present.
+No matching cleanup hook is needed.
 
 | Test file | Globals saved and restored |
 | --- | --- |
@@ -323,7 +321,9 @@ A file that writes a new global should add it to its `saveGlobals()` list.
 | `Unit/Core/ImportExport/ImportHashCodesTest.php` | `import_messages`, `legacy_template` |
 | `Unit/Core/ImportExport/ImportInvalidHashNoWarningTest.php` | `import_messages`, `preview_only` |
 | `Unit/Core/ImportExport/ImportPresetObjectsTest.php` | `ignorable_hashes`, `import_debug_info`, `import_messages`, `preview_only` |
+| `Unit/Core/ImportExport/TemplateExportEncodingTest.php` | `fields_data_query_edit`, `fields_data_query_item_edit` |
 | `Unit/Core/ImportExport/TemplateImportFailureTest.php` | `fields_data_input_edit`, `fields_data_input_field_edit`, `fields_data_input_field_edit_1`, `fields_data_query_edit`, `fields_data_query_item_edit`, `fields_host_template_edit`, `import_messages`, `preview_only` |
+| `Unit/Core/Package/PackageContentsDataQueryTest.php` | `fields_data_query_edit`, `fields_data_query_item_edit` |
 | `Unit/Core/PollerNewFormNoWarningTest.php` | `fields_poller_edit`, `fixture_buttons`, `fixture_poller_id` |
 | `Unit/Core/Queue/QueueApiTest.php` | `cacti_queue_clock`, `cacti_queue_config_reader`, `cacti_queue_hook_provider`, `cacti_queue_log_writer`, `cacti_queue_sleeper`, `cacti_queue_test_hooks`, `cacti_queue_test_log`, `cacti_queue_test_now`, `cacti_queue_test_settings`, `cacti_queue_transport_instances`, `cacti_queue_transport_routes` |
 | `Unit/Core/Queue/QueueBusTest.php` | `cacti_queue_config_reader`, `cacti_queue_hook_provider`, `cacti_queue_log_writer` |
@@ -365,10 +365,10 @@ A file that writes a new global should add it to its `saveGlobals()` list.
 | `Unit/Installer/InstallerMalformedTemplateTest.php` | `import_messages` |
 | `Unit/Installer/InstallerWriteRecoveryTest.php` | `installer_default_attempts`, `installer_default_fail_at`, `installer_saved_defaults`, `installer_write_fault`, `settings` |
 | `Unit/Plugin/DisabledPluginAccessTest.php` | `database_total_queries`, `plugins_integrated` |
-| `Unit/Plugin/PluginConfigurationLifecycleTest.php` | `database_total_queries` |
-| `Unit/Plugin/PluginDependencyVersionTest.php` | `database_total_queries` |
-| `Unit/Plugin/PluginInstallResultTest.php` | `database_total_queries` |
-| `Unit/Plugin/PluginRealmFilenameTest.php` | `database_total_queries` |
+| `Unit/Plugin/PluginConfigurationLifecycleTest.php` | `database_total_queries`, `database_log`, `database_last_error`, `affected_rows`, `error_logged` |
+| `Unit/Plugin/PluginDependencyVersionTest.php` | `database_total_queries`, `database_log`, `database_last_error`, `affected_rows`, `error_logged` |
+| `Unit/Plugin/PluginInstallResultTest.php` | `database_total_queries`, `database_log`, `database_last_error`, `affected_rows`, `error_logged` |
+| `Unit/Plugin/PluginRealmFilenameTest.php` | `database_total_queries`, `database_log`, `database_last_error`, `affected_rows`, `error_logged` |
 | `Unit/Plugin/PluginUpgradeTest.php` | `upgrade_calls`, `upgrade_schema` |
 | `Unit/Plugin/SupportProcessTablesHookTest.php` | `__test_process_hook`, `body`, `definitions` |
 | `Unit/Scripts/LmSensorsVoltageTest.php` | `lmsensors_voltage_calls`, `lmsensors_voltage_raw` |
@@ -379,7 +379,7 @@ A file that writes a new global should add it to its `saveGlobals()` list.
 | `Unit/Scripts/SsHstatsTest.php` | `called_by_script_server` |
 | `Unit/Scripts/SsUpsdTest.php` | `called_by_script_server` |
 | `Unit/Security/Auth/AllowedTreeAndSiteFailClosedTest.php` | `fc_auth_method`, `fc_device_calls`, `fc_devices`, `fc_queries`, `fc_simple_perms`, `fc_trees` |
-| `Unit/Security/Auth/AllowedTreeLevelAndGraphItemsTest.php` | `tlgi_device_checks`, `tlgi_devices`, `tlgi_graphs`, `tlgi_prepared`, `tlgi_rows`, `tlgi_sql`, `tlgi_valid` |
+| `Unit/Security/Auth/AllowedTreeLevelAndGraphItemsTest.php` | `tlgi_device_checks`, `tlgi_devices`, `tlgi_graphs`, `tlgi_prepared`, `tlgi_rows`, `tlgi_sql`, `tlgi_valid`, `tlgi_hide_disabled` |
 | `Unit/Security/Auth/AuthCachePermissionInvalidationTest.php` | `auth_cache_group_users`, `auth_cache_queries`, `auth_cache_session_kills` |
 | `Unit/Security/Auth/AuthRehashScopeTest.php` | `error`, `error_msg` |
 | `Unit/Security/Auth/AuthUserAccessQueryTest.php` | `auth_access_groups`, `auth_access_queries`, `auth_access_results`, `auth_guest_user` |

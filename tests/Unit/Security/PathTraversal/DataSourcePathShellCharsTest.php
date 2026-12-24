@@ -21,10 +21,7 @@
  * spaces.
  */
 
-// Globals these tests write that CactiTestCase does not restore by itself.
-beforeEach(function () : void {
-	$this->saveGlobals('dsp_test_rra');
-});
+beforeEach()->saveGlobals('dsp_test_rra');
 
 test('the file part of a data source path may not hold whitespace, quotes or control characters', function (string $path, bool $clean) {
 	expect(data_source_path_is_clean($path))->toBe($clean);
@@ -73,8 +70,4 @@ test('the save validator and the path resolver both apply the check', function (
 
 	expect($body)->toContain('!data_source_path_in_unavailable_folder($data_source_path)) || !data_source_path_is_clean($data_source_path)')
 		->and($body)->toContain('generate_data_source_path($local_data_id)');
-});
-
-afterEach(function () : void {
-	$this->restoreGlobals();
 });
