@@ -1015,6 +1015,7 @@ $settings['snmp'] = [
 		'friendly_name' => __('Community'),
 		'description'   => __('Default SNMP read community for all new Devices.'),
 		'method'        => 'textbox',
+		'type'          => 'masked',
 		'default'       => 'public',
 		'max_length'    => '100',
 	],
@@ -1783,6 +1784,14 @@ $settings['poller'] = [
 		'method'        => 'textbox',
 		'default'       => '25',
 		'max_length'    => '10',
+		'size'          => '5'
+	],
+	'http_poller_concurrency' => [
+		'friendly_name' => __('HTTP Request Concurrency'),
+		'description'   => __('The maximum number of HTTP requests cmd.php keeps in flight for one Device.  Data Sources that read the same endpoint on a Device share one request.  Settings between 1 and 64 are accepted.'),
+		'method'        => 'textbox',
+		'default'       => '8',
+		'max_length'    => '3',
 		'size'          => '5'
 	],
 	'reindex_header' => [
@@ -2804,10 +2813,10 @@ $settings['mail'] = [
 	],
 	'settings_proxy_server' => [
 		'friendly_name' => __('Internet Proxy Address'),
-		'description'   => __('For either core Cacti Services or Plugins that require internet access, enter the proxy server and port here in the following format IP:PORT.  For example 192.168.1.1:8080.'),
+		'description'   => __('For either core Cacti Services or Plugins that require internet access, enter the proxy server and port here in the following format IP:PORT.  For example 192.168.1.1:8080.  The proxy looks up the destination again itself, so Cacti cannot check or pin the address it connects to.  The proxy must enforce the address policy: it must refuse private, loopback and link-local addresses.  A Login Provider that may use a private address is contacted directly.'),
 		'method'        => 'textbox',
 		'default'       => '',
-		'max_length'    => '30',
+		'max_length'    => '255',
 		'size'          => '30'
 	],
 	'settings_proxy_user' => [
@@ -2815,7 +2824,7 @@ $settings['mail'] = [
 		'description'   => __('If your Internet Proxy requires a username, enter it here.'),
 		'method'        => 'textbox',
 		'default'       => '',
-		'max_length'    => '30',
+		'max_length'    => '255',
 		'size'          => '10'
 	],
 	'settings_proxy_password' => [
@@ -2823,7 +2832,7 @@ $settings['mail'] = [
 		'description'   => __('If your Internet Proxy requires a password, enter it here.'),
 		'method'        => 'textbox_password',
 		'default'       => '',
-		'max_length'    => '30',
+		'max_length'    => '255',
 		'size'          => '10'
 	],
 ];

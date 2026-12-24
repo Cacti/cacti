@@ -179,11 +179,14 @@ test('stored Stream paths resolve with the batch, and an escaping one through ge
 	global $database_sessions, $database_hostname, $database_port, $database_default;
 
 	$pdo = $database_sessions["$database_hostname:$database_port:$database_default"];
+	// get_data_source_path() caches the fallback by id across tests.
+	$pdo->exec("INSERT INTO data_template_data (local_data_id, name, data_source_path, data_input_id) VALUES (9107, 'stream', 'bare_9107.rrd', 2)");
 	$pdo->exec("UPDATE data_template_data SET data_source_path = 'bare_9101.rrd' WHERE local_data_id = 9101");
 
 	expect(boost_get_stream_rrd_metadata([9101])[9101]['rrd_path'])->toBe(CACTI_PATH_RRA . '/bare_9101.rrd')
 		->and(boost_expand_stream_rrd_path(9101, '<path_rra>/stream_9101.rrd'))->toBe(CACTI_PATH_RRA . '/stream_9101.rrd')
-		->and(boost_expand_stream_rrd_path(9101, '<path_rra>/../../www/9101.rrd'))->not->toContain('..');
+		->and(boost_expand_stream_rrd_path(9107, '<path_rra>/../../www/9107.rrd'))->not->toContain('..')
+		->and(boost_expand_stream_rrd_path(9107, '<path_rra>/../../www/9107.rrd'))->toBe(CACTI_PATH_RRA . '/bare_9107.rrd');
 });
 
 test('a failed Stream lookup yields no metadata, so Boost retains the rows instead of dropping them', function (): void {

@@ -86,13 +86,16 @@ class LdapLoginProvider extends AbstractLoginProvider implements CredentialLogin
 
 		$servers = preg_split('/\s+/', trim((string) $this->param('server')));
 
+		// No server to search is a configuration error, not a login attempt.
 		if (!is_array($servers) || $servers === ['']) {
-			return LoginResult::failure(__('Access Denied!  Login Failed.'));
+			return LoginResult::failure(auth_ldap_directory_error($this->getName(), 'No LDAP server is configured'));
 		}
 
 		// Resolve the bind DN first (anonymous/specific search modes need it).
 		$dn                 = '';
 		$searchAccountError = null;
+		$directoryError     = null;
+		$usernameOutcome    = false;
 
 		foreach ($servers as $server) {
 			$search           = $this->buildLdap($server);
@@ -108,15 +111,26 @@ class LdapLoginProvider extends AbstractLoginProvider implements CredentialLogin
 
 			if (auth_ldap_search_account_failed($response)) {
 				$searchAccountError = (string) ($response['error_text'] ?? '');
+			} elseif (auth_ldap_directory_failed($response)) {
+				$directoryError = (string) ($response['error_text'] ?? '');
+			} else {
+				$usernameOutcome = true;
 			}
 		}
 
-		// The search never checks the user's password, so no DN search failure
-		// counts toward the lockout counter. A rejected or missing search account
-		// is a configuration error the administrator has to fix.
+		// The search binds with the stored search account, never the user's
+		// password, so no DN search failure counts toward the lockout counter.
+		// A rejected or missing search account, or a directory that could not
+		// be searched at all, is a configuration error the administrator has
+		// to fix. A server that answered for this username keeps the ordinary
+		// failed login.
 		if ($dn === '') {
 			if ($searchAccountError !== null) {
 				return LoginResult::failure(auth_ldap_search_account_rejected($this->getName(), $searchAccountError));
+			}
+
+			if ($directoryError !== null && !$usernameOutcome) {
+				return LoginResult::failure(auth_ldap_directory_error($this->getName(), $directoryError));
 			}
 
 			return LoginResult::failure(__('Access Denied!  Login Failed.'));

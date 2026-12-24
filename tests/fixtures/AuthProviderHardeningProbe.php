@@ -85,6 +85,9 @@ function cacti_password_verify_login($password,$hash) {
 
 	return password_verify($password,$hash);
 }
+function cacti_password_matching_form($password,$hash) {
+	return cacti_password_verify_login($password,$hash) ? $password : null;
+}
 function cacti_log($message,$output = false,$environ = '',$level = 0) {
 }
 function cacti_decrypt_secret($value) {
@@ -115,7 +118,8 @@ if (str_starts_with($mode,'saml')) {
 	require $root . '/lib/Auth/CredentialLoginProviderInterface.php';
 	require $root . '/lib/Auth/LocalAuthLoginProvider.php';
 	$provider = new Cacti\Auth\LocalAuthLoginProvider();
-	$result   = (new ReflectionMethod($provider,'verifyCredential'))->invoke($provider,'fixture',str_starts_with($mode,'empty') ? '' : 'ordinary fixture password');
+	$password = str_starts_with($mode,'empty') ? '' : 'ordinary fixture password';
+	$result   = (new ReflectionMethod($provider,'verifyCredential'))->invokeArgs($provider,['fixture', &$password]);
 
 	if (str_starts_with($mode, 'rules')) {
 		print json_encode(['signed_in'=>$result !== [], 'message'=>$error_msg, 'writes'=>$GLOBALS['writes'] ?? [], 'raised'=>$GLOBALS['raised'] ?? []],JSON_THROW_ON_ERROR) . "\n";

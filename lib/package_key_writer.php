@@ -132,3 +132,30 @@ function package_key_write_private(mixed $private_key, string $destination_path)
 		umask($previous_umask);
 	}
 }
+
+/**
+ * Build the package.info file that holds the package author's details.
+ *
+ * @param string $author   The author's name
+ * @param string $homepage The author's home page
+ * @param string $email    The author's email address
+ *
+ * @return string The file contents
+ */
+function package_key_info_file(string $author, string $homepage, string $email) : string {
+	$contents = '[info]' . PHP_EOL;
+
+	foreach (['author' => $author, 'homepage' => $homepage, 'email' => $email] as $key => $value) {
+		$value = str_replace(["\r", "\n"], ' ', $value);
+
+		// The file is read in raw mode, where only a semicolon needs quoting.
+		// Raw mode has no escape for a double quote inside a quoted value.
+		if (str_contains($value, ';')) {
+			$value = '"' . str_replace('"', "'", $value) . '"';
+		}
+
+		$contents .= "$key = $value" . PHP_EOL;
+	}
+
+	return $contents;
+}

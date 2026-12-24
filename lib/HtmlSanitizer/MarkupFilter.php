@@ -81,6 +81,26 @@ final readonly class MarkupFilter {
 	 */
 	private const string CHARACTER_REFERENCE = '/&#(?:[xX]([0-9a-fA-F]+)|([0-9]+));?/';
 
+	/**
+	 * A '<' that cannot start a tag, end tag, comment, doctype or processing
+	 * instruction. The WHATWG parser reads it as text, but some libxml 2.9
+	 * builds drop it and everything after it up to the next '<', and libxml
+	 * before 2.14 reads '<_x' or '<:x' as an element; such a '<' becomes
+	 * '&lt;' before parsing (see escapeBareLessThan()). The reference is
+	 * always text, so the '<' itself never becomes markup. Markup after it
+	 * that libxml used to drop is then parsed as a browser parses it, and the
+	 * policy filters it like any other markup.
+	 */
+	private const string BARE_LESS_THAN = '/<(?![A-Za-z\/!?])/';
+
+	/**
+	 * libxml 2.14 tokenizes HTML as the WHATWG parser does: it keeps such a
+	 * '<' as text by itself and does not decode references in raw text
+	 * elements (xmp, iframe, noembed, noframes), where '&lt;' would be shown
+	 * literally. The rewrite is applied only before this version.
+	 */
+	private const int LIBXML_HTML5_TOKENIZER = 21400;
+
 	/** Attribute and element names the filter is prepared to emit. */
 	private const string NAME_PATTERN = '/^[a-z][a-z0-9_:-]*$/';
 
@@ -131,8 +151,8 @@ final readonly class MarkupFilter {
 	 * Steps, in this order:
 	 * 1. Cut the input at the policy's byte limit, on a UTF-8 character
 	 *    boundary. This comes first so that every later step, including the
-	 *    encoding check, works on bounded input (step 4 can at most triple it,
-	 *    replacing a 1 byte NUL with the 3 byte U+FFFD).
+	 *    encoding check, works on bounded input (step 4 can at most quadruple
+	 *    it, replacing a 1 byte '<' with the 4 byte '&lt;').
 	 * 2. Return '' for input that is not valid UTF-8, in every context. Cacti
 	 *    stores text as UTF-8, so invalid bytes mean the value is not what was
 	 *    written; guessing what was meant could change what the browser parses.
@@ -140,7 +160,10 @@ final readonly class MarkupFilter {
 	 * 4. Body and head: replace NUL and numeric references libxml cannot hold
 	 *    with U+FFFD (the WHATWG parser does the same for NUL, surrogates and
 	 *    code points beyond U+10FFFF), so libxml does not cut a value short at
-	 *    them; then parse and rebuild until the output is a fixed point.
+	 *    them; then parse and rebuild until the output is a fixed point. Before
+	 *    libxml 2.14, each '<' that cannot open markup is written as '&lt;'
+	 *    first, per prefix in step 5, so libxml keeps it as text (see
+	 *    BARE_LESS_THAN).
 	 * 5. Output longer than the limit (encoding lengthens it) is replaced by the
 	 *    output of a shorter input prefix that fits (see fittingPrefix() for
 	 *    its cost; fragments within the setting forms' caps of 512 and 1024
@@ -214,7 +237,25 @@ final readonly class MarkupFilter {
 	 * Produces the output for one (already normalised) input.
 	 */
 	private function render(string $html, SanitizerContext $context): string {
-		return $context === SanitizerContext::Text ? HtmlEncoder::encode($html) : $this->settle($html, $context);
+		return $context === SanitizerContext::Text ? HtmlEncoder::encode($html) : $this->settle(self::escapeBareLessThan($html), $context);
+	}
+
+	/**
+	 * Writes each '<' that cannot open markup as '&lt;' on libxml before 2.14
+	 * (see BARE_LESS_THAN). It runs on each prefix that fittingPrefix() tries,
+	 * so a prefix never ends inside an inserted '&lt;'.
+	 *
+	 * @param string $html          Normalised markup.
+	 * @param int    $libxmlVersion Version of the tokenizer that will read the markup.
+	 */
+	private static function escapeBareLessThan(string $html, int $libxmlVersion = LIBXML_VERSION): string {
+		if ($libxmlVersion >= self::LIBXML_HTML5_TOKENIZER) {
+			return $html;
+		}
+
+		// preg_replace() returns null only on a PCRE failure, impossible for this
+		// constant non-UTF-8-mode pattern; the coalesce satisfies the type.
+		return preg_replace(self::BARE_LESS_THAN, '&lt;', $html) ?? ''; // @pest-mutate-ignore: EmptyStringToNotEmpty
 	}
 
 	/**

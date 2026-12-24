@@ -873,7 +873,7 @@ function setupDefaultElements() {
 		// Turn file buttons into jQueryUI buttons
 		$('.import_label').button();
 		$('.import_button').rebind('change.theme', function () {
-			text = this.value;
+			const text = this.value;
 			setImportFile(text);
 		});
 

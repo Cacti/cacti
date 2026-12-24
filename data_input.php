@@ -139,6 +139,14 @@ function form_save() : void {
 		gfrv('input_output', FILTER_VALIDATE_REGEXP, ['options' => ['regexp' => '/^(in|out)$/']]);
 		// ====================================================
 
+		// a stale or altered form must not overwrite the row of another parent
+		if (!ierv('id') && !item_belongs_to_parent('data_input_fields', (int) grv('id'), ['data_input_id' => grv('data_input_id')], __('The Data Input Field no longer exists or does not belong to this Data Input Method.'))) {
+			cacti_redirect('data_input.php', [
+				'action' => 'edit',
+				'id'     => grv('data_input_id'),
+			]);
+		}
+
 		$save['id']            = grv('id');
 		$save['hash']          = get_hash_data_input(gnrv('id'), 'data_input_field');
 		$save['data_input_id'] = grv('data_input_id');
@@ -355,6 +363,10 @@ function field_remove() : void {
 	gfrv('id');
 	gfrv('data_input_id');
 	// ====================================================
+
+	if (!item_belongs_to_parent('data_input_fields', (int) grv('id'), ['data_input_id' => grv('data_input_id')], __('The Data Input Field no longer exists or does not belong to this Data Input Method.'))) {
+		return;
+	}
 
 	// get information about the field we're going to delete so we can re-order the seqs
 	$field = db_fetch_row_prepared('SELECT input_output, data_input_id

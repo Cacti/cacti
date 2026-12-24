@@ -78,11 +78,7 @@ if (CACTI_SERVER_OS == 'unix') {
 			}
 		}
 	} else {
-		if (isset($_SERVER['SERVER_SOFTWARE'])) {
-			$help = 'Upgrading-Cacti.html';
-		} else {
-			$help = 'Upgrading-Cacti.html';
-		}
+		$help = 'Upgrading-Cacti.html';
 	}
 } else {
 	if ($config['cacti_db_version'] == 'new_install') {

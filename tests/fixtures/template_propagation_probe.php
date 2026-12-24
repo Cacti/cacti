@@ -30,6 +30,13 @@ load_actual_functions($root . '/lib/functions.php', ['array_to_sql_or', 'get_has
 
 $mode = $argv[1];
 clear_fixture();
+
+// DELETE can leave the next generated ID in the range reserved for the second template.
+if (in_array($mode, ['switch', 'switch-atomic', 'switch-multiple', 'form-switch'], true)) {
+	$pdo->exec('ALTER TABLE data_template_data AUTO_INCREMENT = 1');
+	$pdo->exec('ALTER TABLE data_template_rrd AUTO_INCREMENT = 1');
+}
+
 $pdo->exec('DELETE FROM data_input_fields WHERE id >= 900001');
 $pdo->exec('DELETE FROM graph_template_input_defs');
 $pdo->exec('DELETE FROM graph_template_input');

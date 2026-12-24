@@ -257,6 +257,13 @@ if (cacti_sizeof($tables)) {
 			$canConvert = false;
 		}
 
+		// a table name cannot be bound, so only plain names are converted
+		if ($canConvert && !db_is_safe_identifier($table)) {
+			print_or_log($installer, 'WARNING: Skipping a table whose name is not a plain identifier' . PHP_EOL);
+
+			$canConvert = false;
+		}
+
 		if ($canConvert) {
 			if ($table_data['TABLE_ROWS'] < $size || $force) {
 				print_or_log($installer,  "Converting Table > '$table'");

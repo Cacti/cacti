@@ -284,55 +284,12 @@ function reports_add_graphs(int $report_id, int $local_graph_id, int $timespan, 
 }
 
 /**
- * reports_date_time_format - fetches the date/time formatting information for current user
+ * Return the site format used by Reports.
  *
- * @return string String defining the datetime format specific to this user
+ * @return string PHP date and time format
  */
 function reports_date_time_format() : string {
-	$datechar = [
-		GDC_HYPHEN => '-',
-		GDC_SLASH  => '/',
-		GDC_DOT    => '.'
-	];
-
-	$graph_date = '';
-
-	// setup date format
-	$date_fmt        = read_config_option('default_date_format');
-	$dateCharSetting = read_config_option('default_datechar');
-
-	if ($dateCharSetting == '') {
-		$dateCharSetting = GDC_SLASH;
-	}
-
-	$datecharacter = $datechar[$dateCharSetting];
-
-	switch ($date_fmt) {
-		case GD_MO_D_Y:
-			$graph_date = 'm' . $datecharacter . 'd' . $datecharacter . 'Y H:i:s';
-
-			break;
-		case GD_MN_D_Y:
-			$graph_date = 'M' . $datecharacter . 'd' . $datecharacter . 'Y H:i:s';
-
-			break;
-		case GD_D_MO_Y:
-			$graph_date = 'd' . $datecharacter . 'm' . $datecharacter . 'Y H:i:s';
-
-			break;
-		case GD_D_MN_Y:
-			$graph_date = 'd' . $datecharacter . 'M' . $datecharacter . 'Y H:i:s';
-
-			break;
-		case GD_Y_MO_D:
-			$graph_date = 'Y' . $datecharacter . 'm' . $datecharacter . 'd H:i:s';
-
-			break;
-		case GD_Y_MN_D:
-			$graph_date = 'Y' . $datecharacter . 'M' . $datecharacter . 'd H:i:s';
-
-			break;
-	}
+	$graph_date = date_time_format();
 
 	reports_log(__FUNCTION__ . ', datefmt: ' . $graph_date, false, 'REPORTS TRACE', POLLER_VERBOSITY_MEDIUM);
 
@@ -1156,7 +1113,15 @@ function reports_generate_html(int $reports_id, int $output = REPORTS_OUTPUT_STD
 					$outstr .= reports_expand_device($report, $item, $item['host_id'], $output, $format_ok, $theme);
 				}
 			} elseif ($item['item_type'] == REPORTS_ITEM_TREE) {
-				if (is_tree_allowed($item['tree_id'], $report['user_id'])) {
+				// the permission alone says nothing about whether the tree is published
+				$tree_enabled = db_fetch_cell_prepared('SELECT enabled
+					FROM graph_tree
+					WHERE id = ?',
+					[$item['tree_id']]);
+
+				if ($tree_enabled !== false && $tree_enabled != 'on') {
+					cacti_log(sprintf('NOTE: Report %d leaves out Tree %d because the Tree is not published', $reports_id, $item['tree_id']), false, 'REPORTS');
+				} elseif ($tree_enabled == 'on' && is_tree_allowed($item['tree_id'], $report['user_id'])) {
 					if ($item['tree_cascade'] == 'on') {
 						$outstr .= expand_branch($report, $item, $item['branch_id'], $output, $format_ok, $theme);
 					} elseif (reports_tree_has_graphs($item['tree_id'], $item['branch_id'], $report['user_id'], $item['graph_name_regexp'])) {
@@ -1481,6 +1446,24 @@ function reports_expand_tree(array &$report, array $item, int $parent, int $outp
 	$nested_graphs = [];
 	$nested_title  = '';
 
+	// the graphs on these leaves that the report owner may view, checked together
+	$allowed_graphs = [];
+	$leaf_graphs    = [];
+
+	foreach ($leaves as $leaf) {
+		if ($leaf['host_id'] == 0 && $leaf['local_graph_id'] > 0) {
+			$leaf_graphs[(int) $leaf['local_graph_id']] = (int) $leaf['local_graph_id'];
+		}
+	}
+
+	foreach (array_chunk($leaf_graphs, 1000) as $chunk) {
+		$total_rows = -1;
+
+		foreach (get_allowed_graphs('gl.id IN (' . implode(',', $chunk) . ')', '', '', $total_rows, $user) as $graph) {
+			$allowed_graphs[(int) $graph['local_graph_id']] = true;
+		}
+	}
+
 	if (cacti_sizeof($leaves)) {
 		foreach ($leaves as $leaf) {
 			$sql_where       = '';
@@ -1573,8 +1556,19 @@ function reports_expand_tree(array &$report, array $item, int $parent, int $outp
 					$sql_where
 					ORDER BY gti.position", [$tree_id, $parent]);
 
+				// the graphs below the branch are checked together, as the leaves above
+				$permitted = [];
+
+				foreach (array_chunk(array_map('intval', array_column($graphs, 'local_graph_id')), 1000) as $chunk) {
+					$total_rows = -1;
+
+					foreach (get_allowed_graphs('gl.id IN (' . implode(',', $chunk) . ')', '', '', $total_rows, $user) as $allowed) {
+						$permitted[(int) $allowed['local_graph_id']] = true;
+					}
+				}
+
 				foreach ($graphs as $graph) {
-					if (is_graph_allowed($graph['local_graph_id'], $user)) {
+					if (isset($permitted[(int) $graph['local_graph_id']])) {
 						$mygraphs[$graph['local_graph_id']] = $graph;
 					}
 				}
@@ -1608,12 +1602,12 @@ function reports_expand_tree(array &$report, array $item, int $parent, int $outp
 					WHERE local_graph_id = ?' . $gr_where, [$leaf['local_graph_id']]);
 
 				if (cacti_sizeof($graph)) {
-					if (is_graph_allowed($graph['local_graph_id'], $user)) {
+					if (isset($allowed_graphs[(int) $graph['local_graph_id']])) {
 						$nested_graphs[$graph['local_graph_id']] = $graph;
 						$nested_title                            = $title;
 					}
 				}
-			} elseif ($leaf_type == 'graph') {
+			} elseif ($leaf_type == 'graph' && isset($allowed_graphs[(int) $leaf['local_graph_id']])) {
 				$gr_where = '';
 
 				if ($item['graph_name_regexp'] != '') {

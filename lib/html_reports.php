@@ -1204,6 +1204,17 @@ function reports_item_edit() : void {
 		$branches = [];
 	}
 
+	// keep a saved tree or branch that is not in the list, or the form would select another one by itself
+	if ($report_item['item_type'] == REPORTS_ITEM_TREE && !empty($report_item['id'])) {
+		if ($report_item['tree_id'] > 0 && !isset($trees[$report_item['tree_id']])) {
+			$trees[$report_item['tree_id']] = reports_item_object_name('tree', (int) $report_item['tree_id']);
+		}
+
+		if ($report_item['branch_id'] > 0 && !isset($branches[$report_item['branch_id']])) {
+			$branches[$report_item['branch_id']] = reports_item_branch_exists((int) $report_item['branch_id']) ? __('Restricted') : __('Deleted');
+		}
+	}
+
 	// Prepare the form with all data
 	$fields_reports_item_edit = [
 		'item_type' => [
@@ -1838,6 +1849,97 @@ function reports_edit() : void {
 }
 
 /**
+ * Checks whether the current user may view the graph, device, graph template or tree a report
+ * item uses.
+ *
+ * @param string $type The object type: graph, device, graph_template or tree.
+ * @param int    $id   The id of the object.
+ *
+ * @return bool True when the user may view the object.
+ */
+function reports_item_object_allowed(string $type, int $id) : bool {
+	switch ($type) {
+		case 'graph':
+			return is_graph_allowed($id);
+		case 'device':
+			return is_device_allowed($id);
+		case 'graph_template':
+			return is_graph_template_allowed($id);
+		default:
+			return is_tree_allowed($id);
+	}
+}
+
+/**
+ * Checks whether the branch of a report item is still in a tree.
+ *
+ * @param int $branch_id The id of the branch.
+ *
+ * @return bool True when the branch exists.
+ */
+function reports_item_branch_exists(int $branch_id) : bool {
+	return db_fetch_cell_prepared('SELECT id
+		FROM graph_tree_items
+		WHERE id = ?',
+		[$branch_id]) > 0;
+}
+
+/**
+ * Names the graph, device, graph template or tree a report item uses, Restricted when the
+ * current user may not view it, or Deleted when it is gone.
+ *
+ * @param string $type The object type: graph, device, graph_template or tree.
+ * @param int    $id   The id of the object.
+ *
+ * @return string The name to show.
+ */
+function reports_item_object_name(string $type, int $id) : string {
+	if ($id <= 0) {
+		return $id == -1 ? __('Any') : __('None');
+	}
+
+	$sql = [
+		'graph'          => 'SELECT title_cache FROM graph_templates_graph WHERE local_graph_id = ?',
+		'device'         => 'SELECT description FROM host WHERE id = ?',
+		'graph_template' => 'SELECT name FROM graph_templates WHERE id = ?',
+		'tree'           => 'SELECT name FROM graph_tree WHERE id = ?',
+	];
+
+	$name = db_fetch_cell_prepared($sql[$type], [$id]);
+
+	if ($name === false || $name === null) {
+		return __('Deleted');
+	}
+
+	return reports_item_object_allowed($type, $id) ? (string) $name : __('Restricted');
+}
+
+/**
+ * Checks whether the current user may be told the name of a tree branch, by the
+ * rules that get_allowed_branches() applies to the branches it lists.
+ *
+ * @param array $branch The row of the branch in graph_tree_items.
+ *
+ * @return bool True when the name may be shown.
+ */
+function reports_branch_name_allowed(array $branch) : bool {
+	if ($branch['host_id'] > 0) {
+		return is_device_allowed((int) $branch['host_id']);
+	}
+
+	$user_id = (int) $_SESSION[SESS_USER_ID];
+
+	if (get_simple_device_perms($user_id) && get_simple_graph_perms($user_id)) {
+		return true;
+	}
+
+	// a site is listed wherever its parent branch is
+	$branch_id = (int) ($branch['site_id'] > 0 ? $branch['parent'] : $branch['id']);
+
+	return $branch_id == 0 || !is_tree_branch_empty((int) $branch['graph_tree_id'], $branch_id);
+}
+
+/**
  * Displays the items of a report based on the given report ID.
  *
  * This function fetches the report items from the database, formats them, and displays them in an HTML table.
@@ -1876,7 +1978,7 @@ function display_reports_items(int $report_id) : void {
 		foreach ($items as $item) {
 			switch ($item['item_type']) {
 				case REPORTS_ITEM_GRAPH:
-					$item_details = __('Graph: %s', get_graph_title($item['local_graph_id']));
+					$item_details = __('Graph: %s', reports_item_object_name('graph', (int) $item['local_graph_id']));
 
 					if ($css == 'on') {
 						$align = __('Using CSS');
@@ -1889,16 +1991,12 @@ function display_reports_items(int $report_id) : void {
 
 					break;
 				case REPORTS_ITEM_HOST:
-					$item_details = __('Device: %s', db_fetch_cell_prepared('SELECT description FROM host WHERE id = ?', [$item['host_id']]));
+					$item_details = __('Device: %s', reports_item_object_name('device', (int) $item['host_id']));
 
 					if ($item['graph_template_id'] == -1) {
 						$item_details .= __(', Graph Template: All Templates');
 					} else {
-						$item_details .= __(', Graph Template: %s', db_fetch_cell_prepared('SELECT name
-							FROM graph_templates
-							WHERE id = ?',
-							[$item['graph_template_id']]
-						));
+						$item_details .= __(', Graph Template: %s', reports_item_object_name('graph_template', (int) $item['graph_template_id']));
 					}
 
 					if ($item['graph_name_regexp'] != '') {
@@ -1940,23 +2038,20 @@ function display_reports_items(int $report_id) : void {
 						$branch_details = [];
 					}
 
-					$tree_name = db_fetch_cell_prepared('SELECT name
-						FROM graph_tree
-						WHERE id = ?',
-						[$item['tree_id']]
-					);
+					// a failed query names nothing
+					if (!is_array($branch_details)) {
+						$branch_details = [];
+					}
 
-					$item_details = __('Tree: %s', $tree_name);
+					$item_details = __('Tree: %s', reports_item_object_name('tree', (int) $item['tree_id']));
 
 					if ($item['branch_id'] > 0) {
-						if ($branch_details['host_id'] > 0) {
-							$description = db_fetch_cell_prepared('SELECT description
-								FROM host
-								WHERE id = ?',
-								[$branch_details['host_id']]
-							);
-
-							$item_details .= __(', Device: %s', $description);
+						if (!cacti_sizeof($branch_details)) {
+							$item_details .= __(', Branch: %s', __('Deleted'));
+						} elseif (!is_tree_allowed((int) $item['tree_id']) || $branch_details['graph_tree_id'] != $item['tree_id'] || !reports_branch_name_allowed($branch_details)) {
+							$item_details .= __(', Branch: %s', __('Restricted'));
+						} elseif ($branch_details['host_id'] > 0) {
+							$item_details .= __(', Device: %s', reports_item_object_name('device', (int) $branch_details['host_id']));
 						} else {
 							$item_details .= __(', Branch: %s', $branch_details['title']);
 
@@ -2363,8 +2458,11 @@ function reports() : void {
 	}
 
 	// form the 'where' clause for our main sql query
+	$sql_params = [];
+
 	if (grv('filter') != '') {
-		$sql_where = 'WHERE (report.name LIKE ' . db_qstr('%' . grv('filter') . '%') . ')';
+		$sql_where    = 'WHERE (report.name LIKE ?)';
+		$sql_params[] = '%' . grv('filter') . '%';
 	} else {
 		$sql_where = '';
 	}
@@ -2390,9 +2488,12 @@ function reports() : void {
 
 	$reports_list = [];
 
+	// the combined list repeats the filter once for each of its two selects
+	$sql_params_both = array_merge($sql_params, $sql_params);
+
 	if ($reportit) {
 		if (grv('report_type') == '-1') {
-			$total_rows = db_fetch_cell("SELECT SUM(row_count)
+			$total_rows = db_fetch_cell_prepared("SELECT SUM(row_count)
 				FROM (
 					SELECT COUNT(report.id) AS row_count
 					FROM reports AS report
@@ -2403,9 +2504,9 @@ function reports() : void {
 					FROM plugin_reportit_reports AS report
 					$rit_join
 					$rit_where
-				) AS rs");
+				) AS rs", $sql_params_both);
 
-			$reports_list = db_fetch_assoc("
+			$reports_list = db_fetch_assoc_prepared("
 				SELECT 'reports' AS type, ua.full_name, ua.username, report.id, report.user_id, report.name, report.enabled,
 				report.sched_type, report.last_runtime, report.last_started, report.run_limit,
 				report.from_email, report.from_name, report.email, report.bcc, report.notify_list, report.next_start
@@ -2420,14 +2521,14 @@ function reports() : void {
 				$rit_join
 				$rit_where
 				$sql_order" .
-				' LIMIT ' . ($rows * (grv('page') - 1)) . ',' . $rows);
+				' LIMIT ' . ($rows * (grv('page') - 1)) . ',' . $rows, $sql_params_both);
 		} elseif (grv('report_type') == 'reports') {
-			$total_rows = db_fetch_cell("SELECT COUNT(report.id)
+			$total_rows = db_fetch_cell_prepared("SELECT COUNT(report.id)
 				FROM reports AS report
 				$sql_join
-				$sql_where");
+				$sql_where", $sql_params);
 
-			$reports_list = db_fetch_assoc("SELECT
+			$reports_list = db_fetch_assoc_prepared("SELECT
 				'reports' AS type, ua.full_name, ua.username, report.id, report.user_id, report.name, report.enabled,
 				report.sched_type, report.last_runtime, report.last_started, report.run_limit,
 				report.from_email, report.from_name, report.email, report.bcc, report.notify_list, report.next_start
@@ -2435,14 +2536,14 @@ function reports() : void {
 				$sql_join
 				$sql_where
 				$sql_order" .
-				' LIMIT ' . ($rows * (grv('page') - 1)) . ',' . $rows);
+				' LIMIT ' . ($rows * (grv('page') - 1)) . ',' . $rows, $sql_params);
 		} else {
-			$total_rows = db_fetch_cell("SELECT COUNT(report.id)
+			$total_rows = db_fetch_cell_prepared("SELECT COUNT(report.id)
 				FROM plugin_reportit_reports AS report
 				$rit_join
-				$rit_where");
+				$rit_where", $sql_params);
 
-			$reports_list = db_fetch_assoc("SELECT
+			$reports_list = db_fetch_assoc_prepared("SELECT
 				'reportit' AS type, ua.full_name, ua.username, report.id, report.user_id, report.name, report.enabled,
 				report.sched_type, report.last_runtime, report.last_started, report.run_limit,
 				'' AS from_email, '' AS from_name, $rit_mail, report.notify_list, report.next_start
@@ -2450,18 +2551,18 @@ function reports() : void {
 				$rit_join
 				$rit_where
 				$sql_order" .
-				' LIMIT ' . ($rows * (grv('page') - 1)) . ',' . $rows);
+				' LIMIT ' . ($rows * (grv('page') - 1)) . ',' . $rows, $sql_params);
 		}
 	} elseif (grv('report_type') == 'reportit') {
 		// ReportIt's reports are not listed while the plugin is disabled
 		$total_rows = 0;
 	} else {
-		$total_rows = db_fetch_cell("SELECT COUNT(report.id)
+		$total_rows = db_fetch_cell_prepared("SELECT COUNT(report.id)
 			FROM reports AS report
 			$sql_join
-			$sql_where");
+			$sql_where", $sql_params);
 
-		$reports_list = db_fetch_assoc("SELECT
+		$reports_list = db_fetch_assoc_prepared("SELECT
 			'reports' AS type, ua.full_name, ua.username, report.id, report.user_id, report.name, report.enabled,
 			report.sched_type, report.last_runtime, report.last_started, report.run_limit,
 			report.from_email, report.from_name, report.email, report.bcc, report.notify_list, report.next_start
@@ -2469,7 +2570,7 @@ function reports() : void {
 			$sql_join
 			$sql_where
 			$sql_order" .
-			' LIMIT ' . ($rows * (grv('page') - 1)) . ',' . $rows);
+			' LIMIT ' . ($rows * (grv('page') - 1)) . ',' . $rows, $sql_params);
 	}
 
 	$display_text = [
@@ -2731,7 +2832,7 @@ function reports_get_branch_select(int $tree_id) : string {
 		'name'
 	);
 
-	$output = '<select id="branch_id">';
+	$output = '<select id="branch_id" name="branch_id">';
 
 	$output .= '<option value="0">' . __('All') . '</option>';
 

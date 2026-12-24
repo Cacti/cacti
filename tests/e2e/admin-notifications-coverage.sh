@@ -30,7 +30,8 @@ main=cacti_an_coverage
 remote=cacti_an_coverage_remote
 base="http://127.0.0.1:$web_port"
 work="$(mktemp -d)"
-config_backup=""
+config_backup="$work/config.php.orig"
+config_staged=false
 server=""
 
 cleanup() {
@@ -38,9 +39,12 @@ cleanup() {
 	if [[ -n "$server" ]]; then
 		kill "$server" > /dev/null 2>&1 || true
 	fi
-	if [[ -n "$config_backup" ]]; then
-		mv -f "$config_backup" include/config.php
-	else
+	if [[ -e "$config_backup" || -L "$config_backup" ]]; then
+		# A failed cross-filesystem move can leave a partial copy.
+		if [[ "$config_staged" == true || ( ! -e include/config.php && ! -L include/config.php ) ]]; then
+			mv -f "$config_backup" include/config.php || exit 1
+		fi
+	elif [[ "$config_staged" == true ]]; then
 		rm -f include/config.php
 	fi
 	rm -rf "$work"
@@ -67,11 +71,12 @@ seed_settings() {
 		('ldap_search_account_alert', UNIX_TIMESTAMP() - 30)"
 }
 
-# the configuration is kept before anything can fail, so cleanup always restores it
-if [[ -f include/config.php ]]; then
-	config_backup="$work/config.php.orig"
-	cp include/config.php "$config_backup"
+# A previous job may leave a read-only config. Move it aside so the
+# probe creates its own file and cleanup restores the original mode.
+if [[ -f include/config.php || -L include/config.php ]]; then
+	mv include/config.php "$config_backup"
 fi
+config_staged=true
 
 db -e "DROP DATABASE IF EXISTS $main; DROP DATABASE IF EXISTS $remote;
 	CREATE DATABASE $main CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -85,6 +90,9 @@ sed -e "s|\$database_default *= *'cacti'|\$database_default = '$main'|" \
 	-e "s|\$url_path *= *'/cacti/'|\$url_path = '/'|" \
 	include/config.php.dist > include/config.php
 mkdir -p log cache
+
+# db_connect_real() refuses a database without Cacti tables, so the remote collector needs the schema too.
+db "$remote" < cacti.sql
 
 printf 'Scenario: a 1.2.31 upgrade moves the debounce settings\n'
 git show release/1.2.31:cacti.sql | db "$main"
