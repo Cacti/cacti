@@ -38,6 +38,7 @@ Cacti CHANGELOG
 -issue#10055: Skip a Graph Template that cannot be cloned when cloning a Device Template instead of saving it as Graph Template 0
 -issue#10057: Duplicate a data query all or nothing, return U or a logged failure for SNMP calls the extension rejects, and poll a device whose hostname names its transport through the Net-SNMP binaries
 -issue#10063: Standardize the 1.2.x Pest 3 test suite, directory layout, parallel runner, and PHP 8.6 test compatibility
+-issue#10162: Preserve Pest worker exit codes on PHP 8.2 and fail when a suite directory contains no test files
 -feature#8169: Add a CLI command to show Max average and Max peak on existing interface traffic graphs and their templates
 -issue: Accept a Script Server data source that reports 0 when creating graphs
 -issue: Accept the GTG title fields that a Graph Tree Rule match item offers
