@@ -27,10 +27,15 @@ db_secret="$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')"
 container="cacti_installer_coverage_$$"
 work="$(mktemp -d)"
 config_backup=""
+package=""
+package_backup=""
 
 cleanup() {
 	result=$?
 	docker rm -f "$container" > /dev/null 2>&1 || true
+	if [[ -n "$package_backup" && -f "$package_backup" ]]; then
+		cp "$package_backup" "$package"
+	fi
 	if [[ -n "$config_backup" ]]; then
 		mv -f "$config_backup" include/config.php
 	else
@@ -147,8 +152,19 @@ sql 'UPDATE user_auth SET must_change_password = "" WHERE id = 1'
 sql 'REPLACE INTO settings (name, value) VALUES ("install_step", "5")'
 printf '%s\n' -d memory_limit=2G -d display_errors=0 -d "auto_prepend_file=$root/tests/Helpers/RequestCoverage.php" > "$work/server-flags"
 [[ "$(php_cacti tests/fixtures/Installer/StepJsonProbe.php "$work/server-flags")" == 'step=98 html=yes' ]] || fail 'a browser request chose the command line runtime'
+# Rendering completion clears the transient install state. Reopening the page must
+# still recognize the installed database.
+[[ "$(sql 'SELECT COUNT(*) FROM settings WHERE name IN ("install_step", "install_version")')" == 0 ]] || fail 'the completion screen did not clear installer state'
+[[ "$(php_cacti tests/fixtures/Installer/StepJsonProbe.php "$work/server-flags" revisit)" == 'page=complete step=98 html=yes' ]] || fail 'revisiting the installer reopened the wizard'
 sql 'REPLACE INTO settings (name, value) VALUES ("install_step", "5")'
 [[ "$(php_cacti tests/fixtures/Installer/StateProbe.php stale)" == 'step=98' ]] || fail 'a stale wizard step reopened the wizard'
+
+printf 'Scenario: revisiting the installer repairs run-time tables and finishes a web install left in the background\n'
+sql 'DROP TABLE poller_output_boost_failures'
+sql "REPLACE INTO settings (name, value) VALUES ('install_step', '98'), ('install_version', '$release'), ('install_started', '12345')"
+[[ "$(php_cacti tests/fixtures/Installer/StepJsonProbe.php "$work/server-flags" repair)" == 'page=complete' ]] || fail 'the install page did not show the completion step'
+[[ "$(sql "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = 'cacti' AND TABLE_NAME = 'poller_output_boost_failures'")" == 1 ]] || fail 'the install page did not repair a missing run-time table'
+[[ "$(sql 'SELECT COUNT(*) FROM settings WHERE name LIKE "install\\_%"')" == 0 ]] || fail 'the install page left the finished install state behind'
 
 printf 'Scenario: a database that has no version yet\n'
 sql 'DELETE FROM version'
@@ -166,5 +182,32 @@ printf 'Scenario: an abandoned install\n'
 sql 'UPDATE version SET cacti = "1.2.31"; DELETE FROM settings WHERE name LIKE "install%"; INSERT INTO settings (name, value) VALUES ("install_step", "97"), ("install_started", "12345"), ("install_updated", "12345")'
 install_cacti > /dev/null || fail 'an abandoned install stopped the upgrade'
 [[ "$(sql 'SELECT cacti FROM version')" == "$release" ]] || fail 'the upgrade after the abandoned step did not record the release'
+
+printf 'Scenario: a 1.2.31 upgrade with stale completion settings\n'
+reset_database release/1.2.31
+sql 'UPDATE user_auth SET must_change_password = "" WHERE id = 1'
+sql "REPLACE INTO settings (name, value) VALUES ('install_step', '98'), ('install_version', '$release')"
+[[ "$(php_cacti tests/fixtures/Installer/StepJsonProbe.php "$work/server-flags" upgrade)" == 'wizard=yes step=1 html=yes' ]] || fail 'stale completion prevented opening the upgrade wizard'
+[[ "$(sql 'SELECT cacti FROM version')" == 1.2.31 ]] || fail 'opening the wizard changed the database version'
+sql 'REPLACE INTO settings (name, value) VALUES ("install_step", "98"); DELETE FROM settings WHERE name = "install_version"'
+install_cacti > /dev/null || fail 'stale completion without a version marker stopped the upgrade'
+[[ "$(sql 'SELECT cacti FROM version')" == "$release" ]] || fail 'the 1.2.31 upgrade did not record the release'
+
+printf 'Scenario: an upgrade with a template package that fails to import\n'
+package=install/templates/Cisco_Router.xml.gz
+package_backup="$work/$(basename "$package")"
+cp "$package" "$package_backup"
+# Any change to the package content fails its signature check
+gzip -dc "$package_backup" | perl -0pe 's/<name>/<name>x/' | gzip > "$package"
+sql 'UPDATE version SET cacti = "1.2.31"; DELETE FROM settings WHERE name LIKE "install%"'
+install_status=0
+install_cacti --template="$(basename "$package"):1" > "$work/failed-import.out" 2>&1 || install_status=$?
+cp "$package_backup" "$package"
+grep -qF "$(basename "$package")" "$work/failed-import.out" || fail 'the command line did not name the package that failed to import'
+[[ "$install_status" != 0 ]] || fail 'the upgrade passed with a package that failed to import'
+[[ "$(sql 'SELECT cacti FROM version')" == 1.2.31 ]] || fail 'a failed template import stamped the running release'
+[[ "$(sql 'SELECT value FROM settings WHERE name = "install_error"')" == *"$(basename "$package")"* ]] || fail 'the failed package was not recorded'
+install_cacti --template="$(basename "$package"):1" > /dev/null || fail 'the retry with the intact package failed'
+[[ "$(sql 'SELECT cacti FROM version')" == "$release" ]] || fail 'the retry did not record the release'
 
 printf 'PASS installer scenarios\n'

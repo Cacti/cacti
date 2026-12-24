@@ -120,6 +120,7 @@ tests/vendor/
 tests/composer.lock
 .worktrees/
 tests/e2e/test-results/
+.phpunit.cache/
 
 # Dev tooling artifacts (never committed)
 .claude/

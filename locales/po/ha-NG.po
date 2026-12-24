@@ -151,9 +151,10 @@ msgstr "Soke"
 #: color_templates.php color_templates_items.php data_input.php
 #: data_queries.php data_source_profiles.php data_sources.php
 #: data_templates.php gprint_presets.php graph_templates.php graphs.php
-#: host.php host_templates.php lib/clog_webapi.php lib/html.php
-#: lib/html_reports.php links.php managers.php pollers.php sites.php tree.php
-#: user_admin.php user_domains.php user_group_admin.php vdef.php
+#: host.php host_templates.php install/install.php lib/clog_webapi.php
+#: lib/html.php lib/html_reports.php links.php managers.php pollers.php
+#: sites.php tree.php user_admin.php user_domains.php user_group_admin.php
+#: vdef.php
 msgid "Continue"
 msgstr "Ci gaba"
 
@@ -15544,6 +15545,12 @@ msgid "No templates were selected for import"
 msgstr "Ba a zaɓi kowane samfuri don shigowa ba"
 
 #: lib/installer.php
+#, fuzzy, php-format
+#| msgid "ERROR: Unable to query the installed database schema"
+msgid "ERROR: Unable to import the template packages: %s"
+msgstr "KUSKURE: Ba a iya bincika tsarin rumbun adana bayanai da aka shigar ba"
+
+#: lib/installer.php
 msgid "Updating remote configuration file"
 msgstr "Ana sabunta fayil ɗin saiti na nesa"
 
@@ -20957,6 +20964,12 @@ msgstr "Babu Sanarwowin SNMP"
 #| msgid "Always Off"
 msgid "Always Notify"
 msgstr "A Kashe Kullum"
+
+#: data_sources.php
+#, fuzzy
+#| msgid "Access Denied! User account locked."
+msgid "Access Denied to Data Source."
+msgstr "An hana shiga! An kulle asusun mai amfani."
 
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Wannan shi ne mafi yawan adadin kwanaki kafin a kashe asusai marasa aiki. An keɓe asusun Admin daga wannan manufa."

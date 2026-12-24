@@ -18,7 +18,7 @@
  * statements it sends. Mode "alignment" runs upgrade_1_2_32_schema_alignment(),
  * mode "upgrade" runs upgrade_to_1_2_32() with its other steps recorded.
  *
- *   php Upgrade1232SchemaAlignmentProbe.php '{"mode":"alignment","tables":[...],"columns":{...},"existing_columns":[...]}'
+ *   php Upgrade1232SchemaAlignmentProbe.php '{"mode":"alignment","tables":[...],"columns":{...},"boost":{...}}'
  */
 
 namespace Upgrade1232SchemaAlignmentProbe;
@@ -58,8 +58,35 @@ function db_install_drop_key($table, $type, $key) {
 	return 3;
 }
 
-function db_column_exists($table, $column) {
-	return in_array("$table.$column", $GLOBALS['scenario']['existing_columns'] ?? array(), true);
+/* the Boost work table as information_schema reports it, and whether Boost is running */
+function db_fetch_cell_prepared($sql, $params = array()) {
+	return $GLOBALS['scenario']['boost']['engine'] ?? 'MEMORY';
+}
+
+function db_fetch_assoc_prepared($sql, $params = array()) {
+	$boost = $GLOBALS['scenario']['boost'] ?? array();
+
+	return strpos($sql, 'information_schema.STATISTICS') !== false ? ($boost['keys'] ?? array()) : ($boost['columns'] ?? array());
+}
+
+function db_fetch_cell($sql) {
+	$boost = $GLOBALS['scenario']['boost'] ?? array();
+
+	if (strpos($sql, 'GET_LOCK') !== false) {
+		return $boost['locked'] ?? 1;
+	}
+
+	if (strpos($sql, 'RELEASE_LOCK') !== false) {
+		$GLOBALS['sql'][] = 'RELEASE_LOCK';
+
+		return 1;
+	}
+
+	return $boost['running'] ?? 0;
+}
+
+function cacti_log($message) {
+	$GLOBALS['sql'][] = "LOG $message";
 }
 
 function db_install_drop_table($table) {
@@ -97,6 +124,9 @@ function upgrade_1_2_32_admin_notifications() {
 $file = dirname(__DIR__, 3) . '/install/upgrades/1_2_32.php';
 
 \cacti_fixture_source_function($file, 'upgrade_1_2_32_schema_alignment', __NAMESPACE__);
+\cacti_fixture_source_function($file, 'upgrade_1_2_32_boost_work_table', __NAMESPACE__);
+\cacti_fixture_source_function($file, 'upgrade_1_2_32_boost_work_table_current', __NAMESPACE__);
+\cacti_fixture_source_function($file, 'upgrade_1_2_32_column_default', __NAMESPACE__);
 
 if ($scenario['mode'] == 'upgrade') {
 	\cacti_fixture_source_function($file, 'upgrade_to_1_2_32', __NAMESPACE__);

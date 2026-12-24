@@ -332,6 +332,12 @@ function automation_duplicate_snmp_option($id, $new_name) {
 		FROM automation_snmp
 		WHERE id = ?', array($id));
 
+	if ($name === false || $name === null) {
+		raise_message('missing_options', __('Automation Item does not exist.  Can not Duplicate.'), MESSAGE_LEVEL_ERROR);
+
+		return;
+	}
+
 	$new_name = str_replace('<name>', $name, $new_name);
 
 	$save['id'] = 0;
@@ -342,10 +348,10 @@ function automation_duplicate_snmp_option($id, $new_name) {
 	if ($newid > 0 && $id > 0) {
 		db_execute_prepared("INSERT INTO automation_snmp_items
 		(snmp_id, sequence, snmp_version, snmp_community, snmp_port, snmp_timeout,
-        snmp_retries, max_oids, snmp_username, snmp_password, snmp_auth_protocol,
+        snmp_retries, max_oids, bulk_walk_size, snmp_username, snmp_password, snmp_auth_protocol,
 		snmp_priv_passphrase, snmp_priv_protocol, snmp_context, snmp_engine_id)
 		SELECT $newid AS snmp_id, sequence, snmp_version, snmp_community, snmp_port, snmp_timeout,
-        snmp_retries, max_oids, snmp_username, snmp_password, snmp_auth_protocol,
+        snmp_retries, max_oids, bulk_walk_size, snmp_username, snmp_password, snmp_auth_protocol,
         snmp_priv_passphrase, snmp_priv_protocol, snmp_context, snmp_engine_id
 		FROM automation_snmp_items
 		WHERE snmp_id = ?",
@@ -539,8 +545,13 @@ function automation_snmp_item_edit() {
 		FROM automation_snmp
 		WHERE id = ?', array(get_request_var('id')));
 
-	# if an existing item was requested, fetch data for it
-	if (get_request_var('item_id', '') !== '') {
+	/* an item belongs to an existing SNMP option set */
+	if (!cacti_sizeof($snmp_option)) {
+		return;
+	}
+
+	# if an existing item was requested, fetch data for it, a new item has no id or id 0
+	if (!isempty_request_var('item_id')) {
 		$automation_snmp_item = db_fetch_row_prepared('SELECT *
 			FROM automation_snmp_items
 			WHERE id = ?', array(get_request_var('item_id')));
@@ -911,19 +922,24 @@ function automation_snmp() {
 		ON asnmp.id=anw.snmp_id
 		LEFT JOIN automation_snmp_items AS asnmpi
 		ON asnmp.id=asnmpi.snmp_id
-		$sql_where
-		GROUP BY asnmp.id");
+		$sql_where");
 
 	$sql_order = get_order_string();
 	$sql_limit = ' LIMIT ' . ($rows*(get_request_var('page')-1)) . ',' . $rows;
 
-	$snmp_groups = db_fetch_assoc("SELECT asnmp.*, COUNT(anw.id) AS networks,
+	/* count the networks of each option set before joining its items, which would repeat each network once per item */
+	$snmp_groups = db_fetch_assoc("SELECT asnmp.*,
+		COALESCE(MAX(anw.networks), 0) AS networks,
 		COUNT(asnmpi.snmp_id) AS totals,
 		SUM(CASE WHEN asnmpi.snmp_version=1 THEN 1 ELSE 0 END) AS v1entries,
 		SUM(CASE WHEN asnmpi.snmp_version=2 THEN 1 ELSE 0 END) AS v2entries,
 		SUM(CASE WHEN asnmpi.snmp_version=3 THEN 1 ELSE 0 END) AS v3entries
 		FROM automation_snmp AS asnmp
-		LEFT JOIN automation_networks AS anw
+		LEFT JOIN (
+			SELECT snmp_id, COUNT(*) AS networks
+			FROM automation_networks
+			GROUP BY snmp_id
+		) AS anw
 		ON asnmp.id=anw.snmp_id
 		LEFT JOIN automation_snmp_items AS asnmpi
 		ON asnmp.id=asnmpi.snmp_id

@@ -75,6 +75,15 @@ switch ($argv[1]) {
 		break;
 	case 'graphs':
 		cacti_fixture_source_function($root . '/graphs.php', 'form_actions', __NAMESPACE__);
+
+		/* the graph actions check permissions since #10065; the probe user may change every graph */
+		function is_graph_allowed($local_graph_id, $user_id = 0, $hide_disabled = true) {
+			return true;
+		}
+
+		function graph_management_require_allowed($local_graph_id, $host_id = 0) {
+		}
+
 		query('INSERT INTO graph_templates_graph (local_graph_id, title_cache) VALUES (1, ?)', [$name]);
 		$request = ['selected_items' => serialize([1]), 'drp_action' => '5', 'host_id' => 7];
 		foreach ([true, false] as $move_success) {

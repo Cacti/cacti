@@ -2341,20 +2341,11 @@ function html_location_filter($location = '', $call_back = 'applyFilter', $sql_w
 			<?php if (!$nonone) {?><option value='0'<?php if ($location == '0') {?> selected<?php }?>><?php print __('None');?></option><?php }?>
 			<?php
 
-			$locations = array_rekey(
-				db_fetch_assoc("SELECT DISTINCT location
-					FROM host
-					$sql_where
-					ORDER BY location ASC"),
-				'location', 'location'
-			);
+			/* the condition is a WHERE clause of the host table */
+			$locations = get_allowed_locations(preg_replace('/^\s*WHERE\s+/i', '', $sql_where));
 
 			if (cacti_sizeof($locations)) {
 				foreach ($locations as $l) {
-					if ($l == '') {
-						continue;
-					}
-
 					print "<option value='" . html_escape($l) . "'"; if ($location == $l) { print ' selected'; } print '>' . html_escape($l) . '</option>';
 				}
 			}

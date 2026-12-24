@@ -76,10 +76,10 @@ test('invalidate removes the stored entry from the file tier', function () {
 	try {
 		$writer = new \Cacti\Cache\SharedCache('sc_invalidate', array('cache_dir' => $dir, 'backends' => array('file')));
 		$writer->store(array('v' => 1), 'token');
-		expect(is_file($dir . '/sc_invalidate.cache'))->toBeTrue();
+		expect($dir . '/sc_invalidate.cache')->toBeFile();
 
 		$writer->invalidate();
-		expect(is_file($dir . '/sc_invalidate.cache'))->toBeFalse();
+		expect($dir . '/sc_invalidate.cache')->not->toBeFile();
 
 		$reader = new \Cacti\Cache\SharedCache('sc_invalidate', array('cache_dir' => $dir, 'backends' => array('file')));
 		expect($reader->fetch())->toBeFalse();

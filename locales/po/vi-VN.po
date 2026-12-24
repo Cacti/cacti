@@ -153,9 +153,10 @@ msgstr "Hủy"
 #: color_templates.php color_templates_items.php data_input.php
 #: data_queries.php data_source_profiles.php data_sources.php
 #: data_templates.php gprint_presets.php graph_templates.php graphs.php
-#: host.php host_templates.php lib/clog_webapi.php lib/html.php
-#: lib/html_reports.php links.php managers.php pollers.php sites.php tree.php
-#: user_admin.php user_domains.php user_group_admin.php vdef.php
+#: host.php host_templates.php install/install.php lib/clog_webapi.php
+#: lib/html.php lib/html_reports.php links.php managers.php pollers.php
+#: sites.php tree.php user_admin.php user_domains.php user_group_admin.php
+#: vdef.php
 msgid "Continue"
 msgstr "Tiếp tục"
 
@@ -15546,6 +15547,11 @@ msgid "No templates were selected for import"
 msgstr "Không có mẫu nào được chọn để nhập"
 
 #: lib/installer.php
+#, php-format
+msgid "ERROR: Unable to import the template packages: %s"
+msgstr ""
+
+#: lib/installer.php
 msgid "Updating remote configuration file"
 msgstr "Đang cập nhật tệp cấu hình từ xa"
 
@@ -20940,6 +20946,12 @@ msgstr "Không có thông báo SNMP"
 #| msgid "Always Off"
 msgid "Always Notify"
 msgstr "Luôn luôn tắt"
+
+#: data_sources.php
+#, fuzzy
+#| msgid "Access Denied!  User account disabled."
+msgid "Access Denied to Data Source."
+msgstr "Truy cập bị từ chối, tài khoản người dùng bị vô hiệu hóa."
 
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Đây là số ngày tối đa trước khi tài khoản không hoạt động bị vô hiệu hóa. Tài khoản quản trị được loại trừ khỏi chính sách này."

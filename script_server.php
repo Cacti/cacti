@@ -1,4 +1,3 @@
-#!/usr/bin/env php
 <?php
 /*
  +-------------------------------------------------------------------------+
@@ -23,6 +22,12 @@
  +-------------------------------------------------------------------------+
 */
 
+/* the script server runs only from the command line; refuse a web request before anything else */
+if (php_sapi_name() !== 'cli') {
+	http_response_code(404);
+	exit;
+}
+
 if (function_exists('pcntl_async_signals')) {
 	pcntl_async_signals(true);
 } else {
@@ -43,12 +48,6 @@ if (function_exists('pcntl_signal')) {
 }
 
 error_reporting(0);
-
-/* define STDOUT/STDIN file descriptors if not running under CLI */
-if (php_sapi_name() != 'cli') {
-	define('STDIN', fopen('php://stdin', 'r'));
-	define('STDOUT', fopen('php://stdout', 'w'));
-}
 
 /* make sure data is flushed immediately */
 ob_implicit_flush();
@@ -188,6 +187,7 @@ while (1) {
 	$result = '';
 
 	$input_string    = script_server_read_request(STDIN);
+	$include_file    = '';
 	$function        = '';
 	$parameters      = '';
 	$parameter_array = array();
@@ -202,7 +202,9 @@ while (1) {
 	}
 
 	$isParentRunning = true;
-	if (empty($input_string)) {
+
+	/* compare rather than test with empty(), which reads a request of "0" as no input */
+	if ($input_string === false || $input_string === '') {
 		if (!empty($parent_pid)) {
 			if (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN') {
 				$out = [];
@@ -226,7 +228,7 @@ while (1) {
 		}
 	}
 
-	if (!empty($input_string)) {
+	if ($input_string !== false && $input_string !== '') {
 		$input_string = trim($input_string);
 
 		if (substr($input_string,0,4) == 'quit') {
@@ -273,6 +275,14 @@ while (1) {
 				}
 
 				$i++;
+			}
+
+			/* a request without a space names no script file or function */
+			if ($include_file == '' || $function == '') {
+				cacti_log('WARNING: Script Server request does not name a script file and function', false, 'PHPSVR');
+				fputs(STDOUT, "U\n");
+				fflush(STDOUT);
+				continue;
 			}
 
 			if (!parseArgs($parameters, $parameter_array)) {

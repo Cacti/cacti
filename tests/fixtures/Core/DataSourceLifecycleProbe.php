@@ -93,6 +93,14 @@ function remote_poller_up($poller_id) {
 function raise_message($id, $text = '', $level = 0) {
 	$GLOBALS['calls']['messages'][] = $id;
 }
+
+/* the data source actions check permissions since #10065; the probe user may change every data source */
+function data_source_authorized($local_data_id) {
+	return true;
+}
+
+function data_source_require_authorized($local_data_id, $host_id = 0) {
+}
 function __($text, ...$args) {
 	return vsprintf($text, $args);
 }

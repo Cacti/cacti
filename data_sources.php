@@ -68,6 +68,8 @@ switch (get_request_var('action')) {
 
 		break;
 	case 'data_edit':
+		data_source_require_authorized(get_filter_request_var('id'));
+
 		top_header();
 
 		data_edit();
@@ -131,6 +133,13 @@ switch (get_request_var('action')) {
 function form_save() {
 	csrf_require_post();
 
+	/* ================= input validation ================= */
+	get_filter_request_var('local_data_id');
+	get_filter_request_var('host_id');
+	/* ==================================================== */
+
+	data_source_require_authorized(get_request_var('local_data_id'), get_request_var('host_id'));
+
 	if (isset_request_var('save_component_data') || isset_request_var('save_component_data_source')) {
 		/* ================= input validation ================= */
 		get_filter_request_var('local_data_id');
@@ -166,22 +175,26 @@ function form_save() {
 
 		$local_data_id = sql_save($save, 'data_local');
 
-		change_data_template($local_data_id, get_request_var('data_template_id'));
+		if ($local_data_id) {
+			change_data_template($local_data_id, get_request_var('data_template_id'));
 
-		/* update the title cache */
-		update_data_source_title_cache($local_data_id);
+			/* update the title cache */
+			update_data_source_title_cache($local_data_id);
 
-		/* update host data */
-		if (!isempty_request_var('host_id')) {
-			push_out_host(get_request_var('host_id'), $local_data_id);
-		}
+			/* update host data */
+			if (!isempty_request_var('host_id')) {
+				push_out_host(get_request_var('host_id'), $local_data_id);
+			}
 
-		if (empty($save['id'])) {
-			/**
-			 * Save the last time a data source was created/updated
-			 * for Caching.
-			 */
-			set_config_option('time_last_change_data_source', time());
+			if (empty($save['id'])) {
+				/**
+				 * Save the last time a data source was created/updated
+				 * for Caching.
+				 */
+				set_config_option('time_last_change_data_source', time());
+			}
+		} else {
+			raise_message(2);
 		}
 	}
 
@@ -274,25 +287,27 @@ function form_save() {
 		if (!is_error_message()) {
 			$local_data_id = sql_save($save1, 'data_local');
 
-			$save2['local_data_id'] = $local_data_id;
-			$data_template_data_id = sql_save($save2, 'data_template_data');
+			if ($local_data_id) {
+				$save2['local_data_id'] = $local_data_id;
+				$data_template_data_id  = sql_save($save2, 'data_template_data');
+
+				/**
+				 * Save the last time a data source was created/updated
+				 * for Caching.
+				 */
+				set_config_option('time_last_change_data_source', time());
+			} else {
+				$data_template_data_id = false;
+			}
 
 			if ($data_template_data_id) {
 				raise_message(1);
-
-				if (empty($save['id'])) {
-					/**
-					 * Save the last time a data source was created/updated
-					 * for Caching.
-					 */
-					set_config_option('time_last_change_data_source', time());
-				}
 			} else {
 				raise_message(2);
 			}
 		}
 
-		if (!is_error_message()) {
+		if (!is_error_message() && $local_data_id) {
 			/* if this is a new data source and a template has been selected, skip item creation this time
 			otherwise it throws off the template creation because of the NULL data */
 			if (!isempty_request_var('local_data_id') || isempty_request_var('data_template_id')) {
@@ -365,7 +380,7 @@ function form_save() {
 			}
 		}
 
-		if (!is_error_message()) {
+		if (!is_error_message() && $local_data_id) {
 			if (get_request_var('data_template_id') != get_request_var('_data_template_id')) {
 				/* update all necessary template information */
 				change_data_template($local_data_id, get_request_var('data_template_id'));
@@ -429,6 +444,21 @@ function form_actions() {
 		$selected_items = sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items'));
 
 		if ($selected_items != false) {
+			$allowed_items = array();
+			foreach ($selected_items as $local_data_id) {
+				if (data_source_authorized((int) $local_data_id)) {
+					$allowed_items[] = (int) $local_data_id;
+				}
+			}
+
+			if (cacti_sizeof($allowed_items) < cacti_sizeof($selected_items)) {
+				raise_message('permission_denied');
+			}
+
+			$selected_items = $allowed_items;
+		}
+
+		if (cacti_sizeof($selected_items)) {
 			if (get_nfilter_request_var('drp_action') == '1') { // delete
 				if (!isset_request_var('delete_type')) {
 					set_request_var('delete_type', 1);
@@ -493,6 +523,8 @@ function form_actions() {
 			} elseif (get_nfilter_request_var('drp_action') == '3') { // change host
 				get_filter_request_var('host_id');
 
+				data_source_require_authorized(0, get_request_var('host_id'));
+
 				api_data_source_change_host($selected_items, get_request_var('host_id'));
 			} elseif (get_nfilter_request_var('drp_action') == '6') { // data source enable
 				for ($i=0;($i<cacti_count($selected_items));$i++) {
@@ -526,7 +558,7 @@ function form_actions() {
 	}
 
 	/* setup some variables */
-	$ds_list = ''; $i = 0;
+	$ds_list = ''; $i = 0; $skipped = false;
 
 	/* loop through each of the graphs selected on the previous page and get more info about them */
 	foreach ($_POST as $var => $val) {
@@ -535,11 +567,22 @@ function form_actions() {
 			input_validate_input_number($matches[1]);
 			/* ==================================================== */
 
+			/* the action skips a data source the user may not change, so do not offer it */
+			if (!data_source_authorized((int) $matches[1])) {
+				$skipped = true;
+
+				continue;
+			}
+
 			$ds_list .= '<li>' . html_escape(get_data_source_title($matches[1])) . '</li>';
 			$ds_array[$i] = $matches[1];
 
 			$i++;
 		}
+	}
+
+	if ($skipped) {
+		raise_message('permission_denied');
 	}
 
 	top_header();
@@ -805,7 +848,7 @@ function ds_rrd_remove() {
 	get_filter_request_var('local_data_id');
 	/* ==================================================== */
 
-	if (!template_row_belongs_to('data_template_rrd', get_request_var('id'), get_request_var('local_data_id'), true)) {
+	if (!data_source_authorized((int) get_request_var('local_data_id')) || !template_row_belongs_to('data_template_rrd', get_request_var('id'), get_request_var('local_data_id'), true)) {
 		raise_message('data_source_mismatch', __('The Data Source Item no longer exists or does not belong to this Data Source.'), MESSAGE_LEVEL_ERROR);
 
 		header('Location: data_sources.php?header=false&action=ds_edit&id=' . get_request_var('local_data_id'));
@@ -835,7 +878,7 @@ function ds_rrd_add() {
 	get_filter_request_var('id');
 	/* ==================================================== */
 
-	if (!db_fetch_cell_prepared('SELECT COUNT(*) FROM data_local WHERE id = ?', array(get_request_var('id')))) {
+	if (!data_source_authorized((int) get_request_var('id')) || !db_fetch_cell_prepared('SELECT COUNT(*) FROM data_local WHERE id = ?', array(get_request_var('id')))) {
 		raise_message('data_source_missing', __('The Data Source no longer exists.'), MESSAGE_LEVEL_ERROR);
 
 		header('Location: data_sources.php?header=false');
@@ -870,7 +913,34 @@ function data_source_authorized($local_data_id) {
 		return true;
 	}
 
-	return is_device_allowed($host_id);
+	return is_device_allowed($host_id, 0, false);
+}
+
+/**
+ * Ends a request for a Data Source the current user may not modify, or one that would move a
+ * Data Source to a Device they may not use, and returns them to the Data Source list. Used as
+ * part of Cacti's data sources functionality.
+ *
+ * @param int $local_data_id The Data Source to change, or 0 for a new Data Source.
+ * @param int $host_id       The Device the Data Source is to use, or 0 when it does not change.
+ *
+ * @return void Returns only when the user may make the change.
+ */
+function data_source_require_authorized($local_data_id, $host_id = 0) {
+	$allowed      = data_source_authorized((int) $local_data_id);
+	$current_host = db_fetch_cell_prepared('SELECT host_id FROM data_local WHERE id = ?', array((int) $local_data_id));
+
+	if ($allowed && $host_id > 0 && $host_id != $current_host) {
+		$allowed = is_device_allowed($host_id, 0, false);
+	}
+
+	if (!$allowed) {
+		raise_message('data_source_denied', __('Access Denied to Data Source.'), MESSAGE_LEVEL_ERROR);
+
+		/* the full page, which the console's AJAX loader also takes its content from */
+		header('Location: data_sources.php');
+		exit;
+	}
 }
 
 /**
@@ -1017,6 +1087,8 @@ function ds_edit() {
 	$data_template     = array();
 
 	if (!isempty_request_var('id')) {
+		data_source_require_authorized(get_request_var('id'));
+
 		$data_local = db_fetch_row_prepared('SELECT id, host_id, data_template_id
 			FROM data_local
 			WHERE id = ?',
@@ -1164,17 +1236,9 @@ function ds_edit() {
 	}
 
 	if (get_request_var('host_id') > 0) {
-		$hostDescription = db_fetch_cell_prepared('SELECT description
-			FROM host
-			WHERE id = ?',
-			array(get_request_var('host_id'))
-		);
+		$hostDescription = get_allowed_device_description(get_request_var('host_id'));
 	} elseif (isset($data_local['host_id'])) {
-		$hostDescription = db_fetch_cell_prepared('SELECT description
-			FROM host
-			WHERE id = ?',
-			array($data_local['host_id'])
-		);
+		$hostDescription = get_allowed_device_description($data_local['host_id']);
 	} else {
 		$hostDescription = '';
 	}
@@ -1647,7 +1711,7 @@ function ds() {
 	} elseif (get_request_var('host_id') == 0) {
 		$header = __('Data Sources [ Non Device Based ]');
 	} else {
-		$description = db_fetch_cell_prepared('SELECT description FROM host WHERE id = ?', array(get_request_var('host_id')));
+		$description = get_allowed_device_description(get_request_var('host_id'));
 		$header = __esc('Data Sources [ %s ]', $description);
 	}
 

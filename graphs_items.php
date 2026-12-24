@@ -43,6 +43,11 @@ switch (get_request_var('action')) {
 		header('Location: graphs.php?header=false&action=graph_edit&id=' . get_request_var('local_graph_id'));
 		break;
 	case 'item_edit':
+		/* the graph id may come from the session, so check the one item_edit() will use */
+		validate_item_vars();
+
+		graph_management_require_allowed(get_request_var('local_graph_id'));
+
 		top_header();
 
 		item_edit();
@@ -109,6 +114,8 @@ function form_save() {
 		get_filter_request_var('graph_template_id');
 		get_filter_request_var('local_graph_template_item_id');
 		/* ==================================================== */
+
+		graph_management_require_allowed(get_request_var('local_graph_id'));
 
 		/* a stale or altered form must not overwrite an item of a template or another graph */
 		if (!isempty_request_var('graph_template_item_id') && !template_row_belongs_to('graph_templates_item', get_request_var('graph_template_item_id'), get_request_var('local_graph_id'), true)) {
@@ -305,6 +312,8 @@ function item_movedown() {
 	get_filter_request_var('local_graph_id');
 	/* ==================================================== */
 
+	graph_management_require_allowed(get_request_var('local_graph_id'));
+
 	if (!template_row_belongs_to('graph_templates_item', get_request_var('id'), get_request_var('local_graph_id'), true)) {
 		raise_message('graph_item_mismatch', __('The Graph Item no longer exists or does not belong to this Graph.'), MESSAGE_LEVEL_ERROR);
 
@@ -334,6 +343,8 @@ function item_moveup() {
 	get_filter_request_var('local_graph_id');
 	/* ==================================================== */
 
+	graph_management_require_allowed(get_request_var('local_graph_id'));
+
 	if (!template_row_belongs_to('graph_templates_item', get_request_var('id'), get_request_var('local_graph_id'), true)) {
 		raise_message('graph_item_mismatch', __('The Graph Item no longer exists or does not belong to this Graph.'), MESSAGE_LEVEL_ERROR);
 
@@ -360,6 +371,8 @@ function item_remove() {
 	get_filter_request_var('id');
 	get_filter_request_var('local_graph_id');
 	/* ==================================================== */
+
+	graph_management_require_allowed(get_request_var('local_graph_id'));
 
 	if (!template_row_belongs_to('graph_templates_item', get_request_var('id'), get_request_var('local_graph_id'), true)) {
 		raise_message('graph_item_mismatch', __('The Graph Item no longer exists or does not belong to this Graph.'), MESSAGE_LEVEL_ERROR);
@@ -499,10 +512,12 @@ function item_edit() {
 	}
 
 	if (!isempty_request_var('id')) {
+		/* only an item of the graph whose permission was checked; another one is drawn as a new item */
 		$template_item = db_fetch_row_prepared('SELECT *
 			FROM graph_templates_item
-			WHERE id = ?',
-			array(get_request_var('id')));
+			WHERE id = ?
+			AND local_graph_id = ?',
+			array(get_request_var('id'), (int) get_request_var('local_graph_id')));
 	} else {
 		$template_item = array();
 
@@ -521,6 +536,8 @@ function item_edit() {
 	html_start_box($header_label, '100%', true, '3', 'center', '');
 
 	/* by default, select the LAST DS chosen to make everyone's lives easier */
+	$task_item_callback = false;
+
 	if (!isempty_request_var('local_graph_id')) {
 		$struct_graph_item['task_item_id']['default'] = 0;
 
@@ -562,6 +579,8 @@ function item_edit() {
 				'id' => $task_item_id,
 				'value' => $value
 			);
+
+			$task_item_callback = true;
 		}
 
 		/* modifications to the default graph items array */
@@ -577,8 +596,9 @@ function item_edit() {
 
 		/* Make sure we don't limit the list so that the selected DS isn't in the list in edit mode */
 		if ($sql_where != '') {
-			if (!isempty_request_var('id')) {
-				$struct_graph_item['task_item_id']['sql'] .= " WHERE ($sql_where) OR (dtr.id=" . $template_item['task_item_id'] . ")";
+			/* an item id that does not exist is drawn as a new item */
+			if (isset($template_item['task_item_id'])) {
+				$struct_graph_item['task_item_id']['sql'] .= " WHERE ($sql_where) OR (dtr.id=" . (int) $template_item['task_item_id'] . ")";
 			} else {
 				$struct_graph_item['task_item_id']['sql'] .= " WHERE $sql_where";
 			}
@@ -592,11 +612,8 @@ function item_edit() {
 	foreach ($struct_graph_item as $field_name => $field_array) {
 		$form_array += array($field_name => $struct_graph_item[$field_name]);
 
-		if (get_selected_theme() != 'classic' && read_config_option('autocomplete_enabled')) {
-			if ($field_name != 'task_item_id') {
-				$form_array[$field_name]['value'] = (isset($template_item[$field_name]) ? $template_item[$field_name] : '');
-			}
-		} else {
+		/* the Data Source autocomplete brings its own value, every other field takes the item's */
+		if ($field_name != 'task_item_id' || !$task_item_callback) {
 			$form_array[$field_name]['value'] = (isset($template_item[$field_name]) ? $template_item[$field_name] : '');
 		}
 

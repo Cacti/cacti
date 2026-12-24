@@ -816,9 +816,11 @@ function template_edit() {
 			array(get_request_var('id')));
 	}
 
-	/* select the first "rrd" of this data source by default */
-	if (isempty_request_var('view_rrd')) {
-		set_request_var('view_rrd', (isset($template_data_rrds[0]['id']) ? $template_data_rrds[0]['id'] : '0'));
+	/* show the requested item when it belongs to this template, otherwise its first item */
+	$template_rrd_ids = (isset($template_data_rrds) && is_array($template_data_rrds) ? array_column($template_data_rrds, 'id') : array());
+
+	if (isempty_request_var('view_rrd') || !in_array(get_request_var('view_rrd'), $template_rrd_ids)) {
+		set_request_var('view_rrd', (isset($template_rrd_ids[0]) ? $template_rrd_ids[0] : '0'));
 	}
 
 	/* get more information about the rrd we chose */
@@ -986,7 +988,7 @@ function template_edit() {
 				}
 
 				if (preg_match('/^' . VALID_HOST_FIELDS . '$/i', $field['type_code']) && $old_tvalue  == '') {
-					$title = __esc('Value will be derived from the Device if this field is left empty.');
+					$title = __('Value will be derived from the Device if this field is left empty.');
 				} else {
 					$title = '';
 				}

@@ -671,23 +671,37 @@ function install_setup_get_templates() {
 			//Loading Template Information from package
 			$filename = "compress.zlib://$path/$xmlfile";
 
-			$xml    = file_get_contents($filename);;
-			$xmlget = simplexml_load_string($xml);
-			$data   = to_array($xmlget);
+			/* a missing or damaged package is listed by its name alone, its import then fails and says so */
+			$xml    = @file_get_contents($filename);
+			$xmlget = false;
 
-			if (is_array($data['info']['author'])) {
+			if (is_string($xml) && $xml !== '') {
+				$libxml_errors = libxml_use_internal_errors(true);
+				$xmlget        = simplexml_load_string($xml, 'SimpleXMLElement', LIBXML_NONET);
+
+				libxml_clear_errors();
+				libxml_use_internal_errors($libxml_errors);
+			}
+
+			$data = ($xmlget !== false ? to_array($xmlget) : array());
+
+			if (!isset($data['info']) || !is_array($data['info'])) {
+				$data['info'] = array();
+			}
+
+			if (isset($data['info']['author']) && is_array($data['info']['author'])) {
 				$data['info']['author'] = '1';
 			}
 
-			if (is_array($data['info']['email'])) {
+			if (isset($data['info']['email']) && is_array($data['info']['email'])) {
 				$data['info']['email'] = '2';
 			}
 
-			if (is_array($data['info']['description'])) {
+			if (isset($data['info']['description']) && is_array($data['info']['description'])) {
 				$data['info']['description'] = '3';
 			}
 
-			if (is_array($data['info']['homepage'])) {
+			if (isset($data['info']['homepage']) && is_array($data['info']['homepage'])) {
 				$data['info']['homepage'] = '4';
 			}
 

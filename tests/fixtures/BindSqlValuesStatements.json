@@ -2196,7 +2196,10 @@
 		],
 		"locals": {
 			"sql_where": "",
-			"hostId": 101
+			"hostId": 101,
+			"params": [
+				101
+			]
 		},
 		"function": "db_fetch_assoc_prepared",
 		"sql": "SELECT DISTINCT field_name FROM host_snmp_cache WHERE host_id = ? ORDER BY field_name",
@@ -2214,7 +2217,11 @@
 		"locals": {
 			"sql_where": "",
 			"hostId": 101,
-			"field": "o'field"
+			"field": "o'field",
+			"params": [
+				101,
+				"o'field"
+			]
 		},
 		"function": "db_fetch_assoc_prepared",
 		"sql": "SELECT field_value FROM host_snmp_cache WHERE host_id = ? AND field_name = ? ORDER BY field_value",
@@ -2805,29 +2812,6 @@
 		"sql": "SELECT RELEASE_LOCK(?)",
 		"params": [
 			"boost.single_ds.101"
-		]
-	},
-	{
-		"file": "poller_maintenance.php",
-		"needles": [
-			[
-				"$lgis = db_fetch_assoc_prepared('SELECT DISTINCT gl.id",
-				1
-			]
-		],
-		"locals": {
-			"remove_ldis": [
-				101,
-				102,
-				103
-			]
-		},
-		"function": "db_fetch_assoc_prepared",
-		"sql": "SELECT DISTINCT gl.id FROM graph_local AS gl INNER JOIN graph_templates_item AS gti ON gl.id=gti.local_graph_id INNER JOIN data_template_rrd AS dtr ON dtr.id=gti.task_item_id INNER JOIN data_local AS dl ON dtr.local_data_id=dl.id WHERE (local_data_id IN (?,?,?))",
-		"params": [
-			101,
-			102,
-			103
 		]
 	},
 	{

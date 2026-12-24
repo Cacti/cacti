@@ -116,6 +116,12 @@ function api_tree_copy_node($tree_id, $node_id, $new_parent, $new_position) {
 		return;
 	}
 
+	if (!api_tree_object_exists($data['host'], $data['graph'], $data['site'])) {
+		cacti_log("ERROR: Node '" . $node_id . "' names a device, graph or site that does not exist, Function copy_node", false);
+		http_response_code(404);
+		return;
+	}
+
 	// Check to see if the node already exists
 	$title = '';
 	if ($data['host'] > 0) {
@@ -173,6 +179,12 @@ function api_tree_copy_node($tree_id, $node_id, $new_parent, $new_position) {
 
 	$id = sql_save($save, 'graph_tree_items');
 
+	if (empty($id)) {
+		cacti_log("ERROR: Unable to save the tree item in TreeID: '$tree_id', Function copy_node", false);
+		http_response_code(500);
+		return;
+	}
+
 	api_tree_sort_branch($id, $tree_id, true, false);
 
 	/**
@@ -183,6 +195,33 @@ function api_tree_copy_node($tree_id, $node_id, $new_parent, $new_position) {
 
 	header('Content-Type: application/json; charset=utf-8');
 	print json_encode(array('id' => 'tbranch:' . $id));
+}
+
+/**
+ * Tells whether the device, graph or site that the tree editor places on a tree exists. Used as
+ * part of Cacti's lib functionality.
+ *
+ * @param int $host_id The device to place, or 0.
+ * @param int $local_graph_id The graph to place, or 0.
+ * @param int $site_id The site to place, or 0.
+ *
+ * @return bool True when every object given exists, or when no object is given.
+ */
+function api_tree_object_exists($host_id, $local_graph_id, $site_id) {
+	/* a combined node id can name several objects; every one must exist */
+	if ($host_id > 0 && !db_fetch_cell_prepared('SELECT COUNT(*) FROM host WHERE id = ?', array($host_id))) {
+		return false;
+	}
+
+	if ($local_graph_id > 0 && !db_fetch_cell_prepared('SELECT COUNT(*) FROM graph_local WHERE id = ?', array($local_graph_id))) {
+		return false;
+	}
+
+	if ($site_id > 0 && !db_fetch_cell_prepared('SELECT COUNT(*) FROM sites WHERE id = ?', array($site_id))) {
+		return false;
+	}
+
+	return true;
 }
 
 /**
@@ -292,6 +331,12 @@ function api_tree_create_node($tree_id, $node_id, $position, $title = '') {
 	$save['title']              = $title;
 
 	$id = sql_save($save, 'graph_tree_items');
+
+	if (empty($id)) {
+		cacti_log("ERROR: Unable to save the tree item in TreeID: '$tree_id', Function create_node", false);
+		http_response_code(500);
+		return;
+	}
 
 	api_tree_sort_branch($id, $tree_id, true, false);
 
@@ -440,7 +485,19 @@ function api_tree_delete_node($tree_id, $node_id) {
 	$data  = api_tree_parse_node_data($node_id);
 
 	if (isset($data['leaf_id']) && $data['leaf_id'] > 0) {
-		if ($data['host'] == 0 && $data['graph'] == 0 && $data['site'] == 0) {
+		/* the stored row, not the type tags in the submitted node id, decides
+		 * whether the node is a branch whose content goes with it */
+		$item = db_fetch_row_prepared('SELECT host_id, local_graph_id, site_id
+			FROM graph_tree_items
+			WHERE graph_tree_id = ?
+			AND id = ?',
+			array($tree_id, $data['leaf_id']));
+
+		if (!cacti_sizeof($item)) {
+			return;
+		}
+
+		if ($item['host_id'] == 0 && $item['local_graph_id'] == 0 && $item['site_id'] == 0) {
 			api_tree_delete_node_content($tree_id, $data['leaf_id'], false);
 		}
 
@@ -1059,6 +1116,32 @@ function api_tree_item_save($id, $tree_id, $type, $parent_tree_item_id, $title, 
 
 	input_validate_input_number($tree_id);
 	input_validate_input_number($parent_tree_item_id);
+
+	/* an item goes into an existing tree, below the tree itself or one of its own items */
+	if ($parent_tree_item_id < 0) {
+		return false;
+	} elseif ($parent_tree_item_id > 0) {
+		/* only a header branch shows stored children, see lib/html_tree.php */
+		$in_tree = db_fetch_cell_prepared('SELECT COUNT(*)
+			FROM graph_tree_items AS gti
+			INNER JOIN graph_tree AS gt
+			ON gt.id = gti.graph_tree_id
+			WHERE gti.id = ?
+			AND gti.graph_tree_id = ?
+			AND gti.host_id = 0
+			AND gti.local_graph_id = 0
+			AND gti.site_id = 0',
+			array($parent_tree_item_id, $tree_id));
+	} else {
+		$in_tree = db_fetch_cell_prepared('SELECT COUNT(*)
+			FROM graph_tree
+			WHERE id = ?',
+			array($tree_id));
+	}
+
+	if (empty($in_tree)) {
+		return false;
+	}
 
 	//api_tree_get_lock('tree-lock', 10);
 

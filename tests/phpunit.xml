@@ -2,10 +2,26 @@
 <phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:noNamespaceSchemaLocation="./vendor/phpunit/phpunit/phpunit.xsd"
          bootstrap="bootstrap-unit.php"
+         defaultTestSuite="Unit"
+         cacheDirectory="../.phpunit.cache"
+         executionOrder="depends,defects"
+         beStrictAboutOutputDuringTests="false"
          colors="true">
     <testsuites>
         <testsuite name="Unit">
             <directory suffix="Test.php">Unit</directory>
+        </testsuite>
+        <testsuite name="Integration">
+            <directory suffix="Test.php">Integration</directory>
+        </testsuite>
+        <testsuite name="Mutation">
+            <directory suffix="Test.php">Mutation</directory>
+        </testsuite>
+        <testsuite name="HandOff">
+            <directory suffix="Test.php">HandOff</directory>
+        </testsuite>
+        <testsuite name="Coverage">
+            <directory suffix="Test.php">Coverage</directory>
         </testsuite>
     </testsuites>
 </phpunit>

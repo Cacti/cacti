@@ -158,12 +158,32 @@ function automation_tree_rules_form_save() {
 		$save['operator']  = form_input_validate((isset_request_var('operator') ? get_nfilter_request_var('operator') : ''), 'operator', '^[0-9]+$', true, 3);
 		$save['pattern']   = form_input_validate((isset_request_var('pattern') ? get_nfilter_request_var('pattern') : ''), 'pattern', '', true, 3);
 
-		/* Test for SQL injections and sensitive credential columns */
-		$field_name = str_replace(array('ht.', 'h.', 'gt.'), '', $save['field']);
+		/* AND, OR and brackets may omit the field: build_rule_item_filter() then emits only the operator,
+		 * which joins or nests bracketed groups, as on Graph Rules. An item without an operation needs one. */
+		if ($save['field'] === '' && !in_array((int) $save['operation'], array(AUTOMATION_OPER_AND, AUTOMATION_OPER_OR, AUTOMATION_OPER_LEFT_BRACKET, AUTOMATION_OPER_RIGHT_BRACKET), true)) {
+			raise_message('field_invalid', __('A Field is required for a Rule Item without an Operation.'), MESSAGE_LEVEL_ERROR);
 
-		if (preg_match('/^(?:(?:ht|h|gt)\.)?[A-Za-z0-9_]+$/', $save['field']) !== 1 ||
-			cacti_automation_is_sensitive_host_field($save['field']) ||
-			(!db_column_exists('host', $field_name) && !db_column_exists('host_template', $field_name) && !db_column_exists('graph_templates', $field_name))) {
+			header('Location: automation_tree_rules.php?header=false&action=item_edit&id=' . get_request_var('id') . '&item_id=' . get_request_var('item_id') . '&rule_type=' . AUTOMATION_RULE_TYPE_TREE_MATCH);
+
+			exit;
+		}
+
+		/* Test for SQL injections and sensitive credential columns */
+		if (strpos($save['field'], 'gtg.') === 0) {
+			/* only a Graph Rule offers and joins the GTG title columns, see global_item_edit() */
+			$field_valid = in_array($save['field'], array('gtg.title', 'gtg.title_cache'), true) &&
+				(int) db_fetch_cell_prepared('SELECT leaf_type
+					FROM automation_tree_rules
+					WHERE id = ?',
+					array($save['rule_id'])) === TREE_ITEM_TYPE_GRAPH;
+			$field_name  = '';
+		} else {
+			$field_valid = ($save['field'] === '') || preg_match('/^(?:(?:ht|h|gt)\.)?[A-Za-z0-9_]+$/', $save['field']) === 1;
+			$field_name  = $field_valid ? preg_replace('/^(?:ht|h|gt)\./', '', $save['field']) : '';
+		}
+
+		if (!$field_valid || cacti_automation_is_sensitive_host_field($save['field']) || ($field_name !== '' &&
+			!db_column_exists('host', $field_name) && !db_column_exists('host_template', $field_name) && !db_column_exists('graph_templates', $field_name))) {
 			raise_message('sql_injection', __('An attempt was made to perform a SQL injection in Tree automation'), MESSAGE_LEVEL_ERROR);
 
 			cacti_log(sprintf('ERROR: An attempt was made to perform a SQL Injection in Tree automation from client address \'%s\'', get_client_addr()), false, 'SECURITY');
@@ -502,8 +522,9 @@ function automation_tree_rules_item_edit() {
 
 	if (!isempty_request_var('rule_type') && !isempty_request_var('item_id')) {
 		if (get_request_var('rule_type') == AUTOMATION_RULE_TYPE_TREE_ACTION) {
-		$item = db_fetch_row_prepared('SELECT * FROM automation_tree_rule_items WHERE id = ?', array(get_request_var('item_id')));
-			if ($item['field'] != AUTOMATION_TREE_ITEM_TYPE_STRING) {
+			$item = db_fetch_row_prepared('SELECT * FROM automation_tree_rule_items WHERE id = ?', array(get_request_var('item_id')));
+
+			if (cacti_sizeof($item) && $item['field'] != AUTOMATION_TREE_ITEM_TYPE_STRING) {
 				?>
 <table role='presentation' style='width:100%;text-align:center;'>
 	<tr>
@@ -517,7 +538,9 @@ function automation_tree_rules_item_edit() {
 		}
 	}
 
-	global_item_edit(get_request_var('id'), get_request_var('item_id'), get_request_var('rule_type'));
+	if (!global_item_edit(get_request_var('id'), get_request_var('item_id'), get_request_var('rule_type'))) {
+		return;
+	}
 
 	form_hidden_box('rule_type', get_request_var('rule_type'), get_request_var('rule_type'));
 	form_hidden_box('id', (isset_request_var('id') ? get_request_var('id') : '0'), '');
@@ -533,7 +556,7 @@ function automation_tree_rules_item_edit() {
 	/* display list of matching trees */
 	if (!isempty_request_var('rule_type') && !isempty_request_var('item_id')) {
 		if (get_request_var('rule_type') == AUTOMATION_RULE_TYPE_TREE_ACTION) {
-			if (isset($_SESSION['automation_tree_rules_show_trees']) && ($item['field'] != AUTOMATION_TREE_ITEM_TYPE_STRING)) {
+			if (isset($_SESSION['automation_tree_rules_show_trees']) && cacti_sizeof($item) && ($item['field'] != AUTOMATION_TREE_ITEM_TYPE_STRING)) {
 				if ($_SESSION['automation_tree_rules_show_trees']) {
 					display_matching_trees(get_request_var('id'), AUTOMATION_RULE_TYPE_TREE_ACTION, $item, 'automation_tree_rules.php?action=item_edit&id=' . get_request_var('id') . '&item_id=' . get_request_var('item_id') . '&rule_type=' . get_request_var('rule_type'));
 				}
@@ -562,7 +585,7 @@ function applyHeaderChange() {
 
 function toggle_operation() {
 	// right bracket ')' does not come with a field
-	if ($('operation').value == '<?php print AUTOMATION_OPER_RIGHT_BRACKET;?>') {
+	if ($('#operation').val() == '<?php print AUTOMATION_OPER_RIGHT_BRACKET;?>') {
 		//alert('Sequence is '' + document.getElementById('sequence').value + ''');
 		$('#field').val('');
 		$('#field').prop('disabled', true);

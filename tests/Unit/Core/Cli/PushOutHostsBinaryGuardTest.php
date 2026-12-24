@@ -19,7 +19,7 @@ $source = file_get_contents(__DIR__ . '/../../../../cli/push_out_hosts.php');
 test('dash-prefix guard reads $php_binary, not undefined $binary', function () use ($source) {
 	expect($source)->toContain("strpos(trim(\$php_binary), '-')");
 	expect(substr_count($source, '$php_binary'))->toBeGreaterThanOrEqual(4);
-	expect(preg_match('/\\$binary\\b/', $source))->toBe(0);
+	expect($source)->not->toMatch('/\\$binary\\b/');
 });
 
 test('dash-prefix branch exits non-zero (not return 1)', function () use ($source) {

@@ -151,9 +151,10 @@ msgstr "Khansela"
 #: color_templates.php color_templates_items.php data_input.php
 #: data_queries.php data_source_profiles.php data_sources.php
 #: data_templates.php gprint_presets.php graph_templates.php graphs.php
-#: host.php host_templates.php lib/clog_webapi.php lib/html.php
-#: lib/html_reports.php links.php managers.php pollers.php sites.php tree.php
-#: user_admin.php user_domains.php user_group_admin.php vdef.php
+#: host.php host_templates.php install/install.php lib/clog_webapi.php
+#: lib/html.php lib/html_reports.php links.php managers.php pollers.php
+#: sites.php tree.php user_admin.php user_domains.php user_group_admin.php
+#: vdef.php
 msgid "Continue"
 msgstr "Qhubeka"
 
@@ -15544,6 +15545,12 @@ msgid "No templates were selected for import"
 msgstr "Azikho izifanekiso ezikhethiwe ukungeniswa"
 
 #: lib/installer.php
+#, fuzzy, php-format
+#| msgid "ERROR: Unable to query the installed database schema"
+msgid "ERROR: Unable to import the template packages: %s"
+msgstr "IPHUTHA: Ayikwazanga ukubuza isikimu sesizindalwazi esifakiwe"
+
+#: lib/installer.php
 msgid "Updating remote configuration file"
 msgstr "Ibuyekeza ifayela lokumisa elikude"
 
@@ -20957,6 +20964,12 @@ msgstr "Azikho Izaziso ze-SNMP"
 #| msgid "Always Off"
 msgid "Always Notify"
 msgstr "Ivaliwe Njalo"
+
+#: data_sources.php
+#, fuzzy
+#| msgid "Access Denied! User account locked."
+msgid "Access Denied to Data Source."
+msgstr "Ukufinyelela Kwenqatshelwe! I-akhawunti yomsebenzisi ikhiyiwe."
 
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Leli inani eliphakeme lezinsuku ngaphambi kokuba ama-akhawunti angasebenzi akhutshazwe. I-akhawunti yoMlawuli ayifakiwe kule nqubomgomo."

@@ -251,6 +251,11 @@ switch ($scenario['mode']) {
 
 		break;
 	case 'choices':
+		/* the Site choices are covered by PermissionDisclosureTest */
+		function reports_item_sites($site_id = 0) {
+			return array(-1 => 'Any', 0 => 'None');
+		}
+
 		$vars = \cacti_fixture_source_block($root . '/lib/html_reports.php', __NAMESPACE__,
 			'/^(\t\/\* the classic theme lists every choice.*?^\t\$fields_reports_item_edit = array\(\n.*?^\t\);\n)/ms',
 			array(

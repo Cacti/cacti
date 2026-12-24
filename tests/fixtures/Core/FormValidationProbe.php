@@ -117,6 +117,10 @@ function raise_message($id, $message = '', $level = 0) {
 	$GLOBALS['probe']['messages'][] = $id;
 }
 
+/* the graph and data source saves check permissions since #10065; the probe user may change every one */
+function graph_management_require_allowed($local_graph_id, $host_id = 0) {
+}
+
 function probe_header($location) {
 	$GLOBALS['probe']['headers'][] = $location;
 }
@@ -500,6 +504,104 @@ try {
 			}
 
 			break;
+		case 'graph_item_edit':
+			function validate_store_request_vars($filters, $prefix) {
+			}
+
+			function validate_item_vars() {
+			}
+
+			function html_host_filter($host_id = '-1', $call_back = 'applyFilter', $sql_where = '', $noany = false, $nonone = false) {
+				return '';
+			}
+
+			function load_current_session_value($name, $session, $default) {
+			}
+
+			function kill_session_var($name) {
+			}
+
+			function get_selected_theme() {
+				return 'modern';
+			}
+
+			function html_end_box(...$args) {
+			}
+
+			$GLOBALS['struct_graph_item'] = array('graph_type_id' => array('method' => 'drop_array', 'array' => array(4 => 'LINE1', 10 => 'LEGEND', 15 => 'LEGEND_CAMM')),
+				'task_item_id' => array('method' => 'drop_sql'));
+
+			/* item 5 of graph 9 uses data source item 21, item 6 of graph 10 data source item 22 */
+			$pdo->exec('CREATE TABLE graph_templates_item (id INTEGER, graph_template_id INTEGER, local_graph_id INTEGER, task_item_id INTEGER, graph_type_id INTEGER, sequence INTEGER)');
+			$pdo->exec('INSERT INTO graph_templates_item VALUES (5, 0, 9, 21, 7, 1)');
+			$pdo->exec('INSERT INTO graph_templates_item VALUES (6, 0, 10, 22, 7, 1)');
+
+			probe_load('graphs_items.php', 'item_edit');
+
+			foreach (array('existing' => '5', 'missing' => '99999', 'other_graph' => '6') as $name => $id) {
+				probe_request(array('id' => $id, 'local_graph_id' => '9', 'host_id' => '3', 'data_template_id' => '-1'));
+
+				ob_start();
+
+				try {
+					\FormProbe\item_edit();
+				} catch (ProbeStop $e) {
+				}
+
+				ob_end_clean();
+
+				$GLOBALS['probe']['out'][$name] = $GLOBALS['probe']['out']['fields']['task_item_id']['sql'];
+			}
+
+			break;
+		case 'new_graphs_custom':
+			function graph_template_has_override($graph_template_id) {
+				return false;
+			}
+
+			function draw_nontemplated_fields_graph($graph_template_id, ...$args) {
+				$GLOBALS['probe']['out']['drawn'][] = 'graph ' . $graph_template_id;
+
+				return 0;
+			}
+
+			function draw_nontemplated_fields_graph_item($graph_template_id, ...$args) {
+				$GLOBALS['probe']['out']['drawn'][] = 'items ' . $graph_template_id;
+
+				return 0;
+			}
+
+			/* graph template 40, used by graph 300 of data query 7 */
+			$pdo->exec('CREATE TABLE graph_templates (id INTEGER, name TEXT)');
+			$pdo->exec("INSERT INTO graph_templates VALUES (40, 'Traffic')");
+			$pdo->exec('CREATE TABLE graph_templates_graph (graph_template_id INTEGER, local_graph_id INTEGER)');
+			$pdo->exec('INSERT INTO graph_templates_graph VALUES (40, 0)');
+			$pdo->exec('CREATE TABLE snmp_query (id INTEGER, name TEXT)');
+			$pdo->exec("INSERT INTO snmp_query VALUES (7, 'Interfaces')");
+			$pdo->exec('CREATE TABLE snmp_query_graph (id INTEGER, graph_template_id INTEGER)');
+			$pdo->exec('INSERT INTO snmp_query_graph VALUES (300, 40)');
+
+			probe_load('lib/html_graph.php', 'html_graph_custom_data');
+
+			$posts = array(
+				'template'         => array('cg', 40, array(40 => true)),
+				'missing_template' => array('cg', 999, array(999 => true)),
+				'query_graph'      => array('sg', 7, array(300 => array('hash' => true))),
+				'missing_graph'    => array('sg', 7, array(999 => array('hash' => true))),
+			);
+
+			foreach ($posts as $name => [$type, $id1, $array2]) {
+				$GLOBALS['probe']['out']['drawn'] = array();
+				$before = cacti_sizeof($GLOBALS['probe']['warnings']);
+
+				\FormProbe\html_graph_custom_data(1, 0, 0, $type, $id1, $array2);
+
+				$GLOBALS['probe']['out'][$name] = array('drawn' => $GLOBALS['probe']['out']['drawn'], 'warnings' => cacti_sizeof($GLOBALS['probe']['warnings']) - $before);
+			}
+
+			unset($GLOBALS['probe']['out']['drawn']);
+
+			break;
 		case 'in_use':
 			function sanitize_unserialize_selected_items($items) {
 				return array('1', '2');
@@ -656,6 +758,11 @@ try {
 			$pdo->exec('CREATE TABLE reports (id INTEGER, name TEXT, alignment INTEGER, font_size INTEGER)');
 			$pdo->exec("INSERT INTO reports VALUES (5, 'probe', 0, 10)");
 
+			/* the Site choices are covered by PermissionDisclosureTest */
+			function reports_item_sites($site_id = 0) {
+				return array(-1 => 'Any', 0 => 'None');
+			}
+
 			probe_load('lib/html_reports.php', 'reports_item_edit');
 			cacti_fixture_source_function($root . '/lib/html_form.php', 'form_dropdown', '');
 			cacti_fixture_source_function($root . '/lib/html.php', 'html_create_list', '');
@@ -723,6 +830,8 @@ try {
 				'garbage_time' => array('mailtime' => 'garbage'),
 				'blank_time'   => array('mailtime' => ''),
 				'count_zero'   => array('count' => '0'),
+				'intrvl_zero'  => array('intrvl' => '0'),
+				'intrvl_other' => array('intrvl' => '12'),
 				'valid'        => array(),
 				'graph_none'   => array('local_graph_id' => '0'),
 				'host_none'    => array('item_type' => '5', 'host_id' => '0'),

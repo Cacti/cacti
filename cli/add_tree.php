@@ -211,8 +211,10 @@ if (cacti_sizeof($parms)) {
 		}
 
 		$treeOpts = array();
-		$treeOpts['id']        = 0; # Zero means create a new one rather than save over an existing one
-		$treeOpts['name']      = $name;
+		$treeOpts['id']            = 0; # Zero means create a new one rather than save over an existing one
+		$treeOpts['name']          = $name;
+		$treeOpts['sequence']      = (int) db_fetch_cell('SELECT MAX(sequence) FROM graph_tree') + 1;
+		$treeOpts['last_modified'] = date('Y-m-d H:i:s', time());
 
 		if ($sortMethod == 'manual'||
 			$sortMethod == 'alpha' ||
@@ -232,6 +234,11 @@ if (cacti_sizeof($parms)) {
 		}
 
 		$treeId = sql_save($treeOpts, 'graph_tree');
+
+		if (!$treeId) {
+			print "ERROR: Failed to create tree ($name)\n";
+			exit(1);
+		}
 
 		api_tree_sort_branch(0, $treeId);
 

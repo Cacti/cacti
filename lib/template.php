@@ -352,10 +352,12 @@ function template_row_belongs_to($table, $id, $object_id, $live) {
 function change_data_template($local_data_id, $data_template_id, $profile = array()) {
 	global $struct_data_source, $struct_data_source_item;
 
-	/* always update tables to new data template (or no data template) */
-	db_execute_prepared('UPDATE data_local
-		SET data_template_id = ? WHERE id = ?',
-		array($data_template_id, $local_data_id));
+	/* the rows of local_data_id 0 belong to the data templates themselves */
+	if (empty($local_data_id)) {
+		cacti_log('ERROR: Unable to change the Data Template of a Data Source that was not saved');
+
+		return false;
+	}
 
 	/* get data about the template and the data source */
 	$data = db_fetch_row_prepared('SELECT *
@@ -372,6 +374,17 @@ function change_data_template($local_data_id, $data_template_id, $profile = arra
 			AND data_template_id = ?',
 			array($data_template_id));
 	}
+
+	if (!cacti_sizeof($template_data)) {
+		cacti_log(sprintf('ERROR: Data Template with ID %s does not exist', $data_template_id));
+
+		return false;
+	}
+
+	/* always update tables to new data template (or no data template) */
+	db_execute_prepared('UPDATE data_local
+		SET data_template_id = ? WHERE id = ?',
+		array($data_template_id, $local_data_id));
 
 	/* determine if we are here for the first time, or coming back */
 	$exists = db_fetch_cell_prepared('SELECT local_data_template_data_id
@@ -409,6 +422,12 @@ function change_data_template($local_data_id, $data_template_id, $profile = arra
 	$save['data_source_path'] = (isset($data['data_source_path']) ? $data['data_source_path']:'');;
 
 	$data_template_data_id = sql_save($save, 'data_template_data');
+
+	if (empty($data_template_data_id)) {
+		cacti_log(sprintf('ERROR: Unable to save the Data Source data for Data Source %s', $local_data_id));
+
+		return false;
+	}
 
 	$data_rrds_list = db_fetch_assoc_prepared('SELECT *
 		FROM data_template_rrd
@@ -519,6 +538,8 @@ function change_data_template($local_data_id, $data_template_id, $profile = arra
 			}
 		}
 	}
+
+	return true;
 }
 
 /**
@@ -540,7 +561,7 @@ function push_out_graph($graph_template_graph_id, $push_title = true) {
 		WHERE id = ?', array($graph_template_graph_id));
 
 	/* must be a graph template */
-	if ($graph_template_graph['graph_template_id'] == 0) {
+	if (!cacti_sizeof($graph_template_graph) || $graph_template_graph['graph_template_id'] == 0) {
 		return 0;
 	}
 
@@ -690,7 +711,7 @@ function push_out_graph_item($graph_template_item_id, $task_item_changed = false
 		array($graph_template_item_id));
 
 	/* must be a graph template */
-	if ($graph_template_item['graph_template_id'] == 0) {
+	if (!cacti_sizeof($graph_template_item) || $graph_template_item['graph_template_id'] == 0) {
 		return 0;
 	}
 
@@ -848,6 +869,30 @@ function graph_template_has_override($graph_template_id) {
 		}
 	}
 
+	/* the data source items drawn for the Data Templates can be overridden too */
+	$rrd_items = db_fetch_assoc_prepared('SELECT dtr.*
+		FROM data_template_rrd AS dtr
+		WHERE dtr.local_data_id = 0
+		AND dtr.data_template_id IN (
+			SELECT dtr2.data_template_id
+			FROM data_template_rrd AS dtr2
+			INNER JOIN graph_templates_item AS gti
+			ON dtr2.id = gti.task_item_id
+			WHERE gti.graph_template_id = ?
+			AND gti.local_graph_id = 0
+		)',
+		array($graph_template_id));
+
+	if (cacti_sizeof($rrd_items)) {
+		foreach ($rrd_items as $rrd_item) {
+			foreach ($rrd_item as $field => $value) {
+				if (substr($field, 0, 2) == 't_' && $value == 'on') {
+					return true;
+				}
+			}
+		}
+	}
+
 	$graph_template_inputs = db_fetch_cell_prepared('SELECT COUNT(*)
 		FROM graph_template_input
 		WHERE graph_template_id = ?
@@ -918,8 +963,7 @@ function resequence_graphs_simple($graph_template_id) {
  * @return bool True on success, false otherwise.
  */
 function resequence_graphs($graph_template_id, $local_graph_id = 0, $force = false, $log_mismatch = true) {
-	static $repairs = 0;
-	static $template_item_ids = array();
+	$repairs = 0;
 
 	$template_items = db_fetch_assoc_prepared('SELECT *
 		FROM graph_templates_item
@@ -944,12 +988,8 @@ function resequence_graphs($graph_template_id, $local_graph_id = 0, $force = fal
 	}
 
 	if (cacti_sizeof($local_graphs)) {
-		// Put all the template item ids into an array
-		if (!isset($template_item_ids[$graph_template_id])) {
-			foreach($template_items as $item) {
-				$template_item_ids[$graph_template_id][] = $item['id'];
-			}
-		}
+		// Put all the template item ids into an array, none when the template lost its items
+		$template_item_ids = array_column($template_items, 'id');
 
 		foreach($local_graphs as $lgid) {
 			if ($lgid > 0 && $force) {
@@ -968,7 +1008,7 @@ function resequence_graphs($graph_template_id, $local_graph_id = 0, $force = fal
 					foreach($graph_items as $gitem) {
 						$found = false;
 
-						if (!in_array($gitem['local_graph_template_item_id'], $template_item_ids[$graph_template_id], true)) {
+						if (!in_array($gitem['local_graph_template_item_id'], $template_item_ids, true)) {
 							$deletes[] = $gitem['id'];
 							$repairs++;
 						}
@@ -1036,7 +1076,10 @@ function resequence_graphs($graph_template_id, $local_graph_id = 0, $force = fal
 		}
 	}
 
-	$_SESSION['sess_gt_repairs'] = $repairs;
+	/* only a template sync reports repairs, see retemplate_graphs() */
+	if (!empty($GLOBALS['retemplate_graphs_running'])) {
+		$_SESSION['sess_gt_repairs'] = ($_SESSION['sess_gt_repairs'] ?? 0) + $repairs;
+	}
 
 	return true;
 }
@@ -1054,6 +1097,10 @@ function resequence_graphs($graph_template_id, $local_graph_id = 0, $force = fal
  * @return void No value is returned.
  */
 function retemplate_graphs($graph_template_id, $local_graph_id = 0, $sequence_only = false) {
+	/* count the repairs of this template only */
+	$_SESSION['sess_gt_repairs'] = 0;
+	$GLOBALS['retemplate_graphs_running'] = true;
+
 	if (!$sequence_only || $local_graph_id > 0) {
 		if ($local_graph_id == 0) {
 			$graphs = db_fetch_assoc_prepared('SELECT id
@@ -1097,6 +1144,8 @@ function retemplate_graphs($graph_template_id, $local_graph_id = 0, $sequence_on
 			}
 		}
 	}
+
+	$GLOBALS['retemplate_graphs_running'] = false;
 }
 
 /**
@@ -1110,12 +1159,20 @@ function retemplate_graphs($graph_template_id, $local_graph_id = 0, $sequence_on
  * @param bool $force If true and the target graph template has more or less graph items than the
  *   current graph, perform a deeper re-template activity, or a full repair.
  *
- * @return bool Bool.
+ * @return bool|null True on success, null when the graph template has no graph row to apply,
+ *   false when the graph is not saved or its graph row cannot be saved.
  */
 function change_graph_template($local_graph_id, $graph_template_id, $force = false) {
 	global $struct_graph, $struct_graph_item;
 
 	static $cols = array();
+
+	/* the rows of local_graph_id 0 belong to the graph templates themselves */
+	if (empty($local_graph_id)) {
+		cacti_log('ERROR: Unable to change the Graph Template of a Graph that was not saved');
+
+		return false;
+	}
 
 	$template_data     = parse_graph_template_id($graph_template_id);
 	$graph_template_id = $template_data['graph_template_id'];
@@ -1138,7 +1195,9 @@ function change_graph_template($local_graph_id, $graph_template_id, $force = fal
 
 	if (!cacti_sizeof($template_graph_list)) {
 		cacti_log(sprintf('WARNING: Graph Template with ID %s Does not have any Graph Items', $graph_template_id), false, 'AUTOM8');
-		return false;
+
+		/* nothing to apply, which graph creation tolerates; false means a failed save */
+		return null;
 	}
 
 	if (isset($template_data['output_type_id'])) {
@@ -1199,7 +1258,11 @@ function change_graph_template($local_graph_id, $graph_template_id, $force = fal
 		}
 	}
 
-	sql_save($save, 'graph_templates_graph');
+	if (empty(sql_save($save, 'graph_templates_graph'))) {
+		cacti_log(sprintf('ERROR: Unable to save the Graph data for Graph %s', $local_graph_id));
+
+		return false;
+	}
 
 	$graph_items_list = db_fetch_assoc_prepared('SELECT *
 		FROM graph_templates_item
@@ -1745,6 +1808,12 @@ function create_complete_graph_from_template($graph_template_id, $host_id, $snmp
 
 	$cache_array['local_graph_id'] = sql_save($save, 'graph_local');
 
+	if (empty($cache_array['local_graph_id'])) {
+		cacti_log(sprintf('ERROR: Unable to save a Graph for Graph Template %s and Device %s', $graph_template_id, $host_id));
+
+		return false;
+	}
+
 	/**
 	 * Save the last time a graph was created/deleted
 	 * for Caching.
@@ -1752,7 +1821,9 @@ function create_complete_graph_from_template($graph_template_id, $host_id, $snmp
 	set_config_option('time_last_change_graph', time());
 
 	/* apply graph items */
-	change_graph_template($cache_array['local_graph_id'], $graph_template_id, true);
+	if (change_graph_template($cache_array['local_graph_id'], $graph_template_id, true) === false) {
+		return false;
+	}
 
 	/* perform graph replacement based upon suggested values */
 	if (cacti_sizeof($snmp_query_array)) {
@@ -1820,6 +1891,10 @@ function create_complete_graph_from_template($graph_template_id, $host_id, $snmp
 			/* check if the data source already exists */
 			$previous_data_source = data_source_exists($graph_template_id, $host_id, $data_template, $snmp_query_array);
 
+			if (!is_array($previous_data_source)) {
+				$previous_data_source = array();
+			}
+
 			if (read_config_option('data_source_trace') == 'on') {
 				cacti_log('Data Source previous ' . ($previous_data_source ? 'exists':'does not exist'), false, 'DSTRACE');
 				cacti_log('Data Source keys "' . implode(', ', array_keys($previous_data_source)) . '"', false, 'DSTRACE');
@@ -1858,6 +1933,12 @@ function create_complete_graph_from_template($graph_template_id, $host_id, $snmp
 
 				$cache_array['local_data_id'][$data_template['id']] = sql_save($save, 'data_local');
 
+				if (empty($cache_array['local_data_id'][$data_template['id']])) {
+					cacti_log(sprintf('ERROR: Unable to save a Data Source for Data Template %s and Device %s', $data_template['id'], $host_id));
+
+					return false;
+				}
+
 				/**
 				 * Save the last time a data_source was created/deleted
 				 * for Caching.
@@ -1889,7 +1970,9 @@ function create_complete_graph_from_template($graph_template_id, $host_id, $snmp
 					$profile    = array();
 				}
 
-				change_data_template($cache_array['local_data_id'][$data_template['id']], $data_template['id'], $profile);
+				if (change_data_template($cache_array['local_data_id'][$data_template['id']], $data_template['id'], $profile) === false) {
+					return false;
+				}
 
 				$data_template_data_id = db_fetch_cell_prepared('SELECT id
 					FROM data_template_data
@@ -2158,6 +2241,11 @@ function create_graph_custom_data_compatible($suggested_vals, $previous_data_sou
 									cacti_log('Item Sub Element Value: "' . $vvalue . '"', false, 'DSTRACE');
 								}
 
+								/* only columns that graph creation may set are compared */
+								if (!template_suggested_field_is_allowed('data_template_data', $vkey, $vvalue)) {
+									continue;
+								}
+
 								$previous_value = db_fetch_cell_prepared("SELECT `$vkey`
 									FROM data_template_data
 									WHERE local_data_id = ?
@@ -2168,7 +2256,7 @@ function create_graph_custom_data_compatible($suggested_vals, $previous_data_sou
 									cacti_log('Previous Sub Element Value: "' . $previous_value . '"', false, 'DSTRACE');
 								}
 
-								if ($previous_value != $vvalue) {
+								if ($previous_value === false || $previous_value != $vvalue) {
 									if (read_config_option('data_source_trace') == 'on') {
 										cacti_log('Not Compatible', false, 'DSTRACE');
 									}
@@ -2189,6 +2277,11 @@ function create_graph_custom_data_compatible($suggested_vals, $previous_data_sou
 									cacti_log('Item Sub Element Value: "' . $vvalue . '"', false, 'DSTRACE');
 								}
 
+								/* only columns that graph creation may set are compared */
+								if (!template_suggested_field_is_allowed('data_template_rrd', $vkey, $vvalue)) {
+									continue;
+								}
+
 								$previous_value = db_fetch_cell_prepared("SELECT `$vkey`
 									FROM data_template_rrd
 									WHERE local_data_id = ?
@@ -2199,7 +2292,7 @@ function create_graph_custom_data_compatible($suggested_vals, $previous_data_sou
 									cacti_log('Previous Sub Element Value: "' . $previous_value . '"', false, 'DSTRACE');
 								}
 
-								if ($previous_value != $vvalue) {
+								if ($previous_value === false || $previous_value != $vvalue) {
 									if (read_config_option('data_source_trace') == 'on') {
 										cacti_log('Not Compatible', false, 'DSTRACE');
 									}
@@ -2215,9 +2308,9 @@ function create_graph_custom_data_compatible($suggested_vals, $previous_data_sou
 
 						if (is_array($values)) {
 							foreach($values as $vkey => $vvalue) {
+								/* a custom input can hold a credential, so its value is never traced */
 								if (read_config_option('data_source_trace') == 'on') {
 									cacti_log('Item Sub Element Key: "' . $vkey . '"', false, 'DSTRACE');
-									cacti_log('Item Sub Element Value: "' . $vvalue . '"', false, 'DSTRACE');
 								}
 
 								$data_template_data_id = db_fetch_cell_prepared('SELECT id
@@ -2233,10 +2326,10 @@ function create_graph_custom_data_compatible($suggested_vals, $previous_data_sou
 									array($data_template_data_id, $vkey, $vvalue));
 
 								if (read_config_option('data_source_trace') == 'on') {
-									cacti_log('Previous Sub Element Value: "' . $previous_value . '"', false, 'DSTRACE');
+									cacti_log('Previous Sub Element Matches: "' . ($previous_value !== false && $previous_value == $vvalue ? 'yes' : 'no') . '"', false, 'DSTRACE');
 								}
 
-								if ($previous_value != $vvalue) {
+								if ($previous_value === false || $previous_value != $vvalue) {
 									if (read_config_option('data_source_trace') == 'on') {
 										cacti_log('Not Compatible', false, 'DSTRACE');
 									}
@@ -2260,6 +2353,11 @@ function create_graph_custom_data_compatible($suggested_vals, $previous_data_sou
 												cacti_log('Item Sub Element Value: "' . $vvalue . '"', false, 'DSTRACE');
 											}
 
+											/* only columns that graph creation may set are compared */
+											if (!template_suggested_field_is_allowed('data_template_data', $vkey, $vvalue)) {
+												continue;
+											}
+
 											$previous_value = db_fetch_cell_prepared("SELECT `$vkey`
 												FROM data_template_data
 												WHERE local_data_id = ?
@@ -2270,7 +2368,7 @@ function create_graph_custom_data_compatible($suggested_vals, $previous_data_sou
 												cacti_log('Previous Sub Element Value: "' . $previous_value . '"', false, 'DSTRACE');
 											}
 
-											if ($previous_value != $vvalue) {
+											if ($previous_value === false || $previous_value != $vvalue) {
 												if (read_config_option('data_source_trace') == 'on') {
 													cacti_log('Not Compatible', false, 'DSTRACE');
 												}
@@ -2291,6 +2389,11 @@ function create_graph_custom_data_compatible($suggested_vals, $previous_data_sou
 												cacti_log('Item Sub Element Value: "' . $vvalue . '"', false, 'DSTRACE');
 											}
 
+											/* only columns that graph creation may set are compared */
+											if (!template_suggested_field_is_allowed('data_template_rrd', $vkey, $vvalue)) {
+												continue;
+											}
+
 											$previous_value = db_fetch_cell_prepared("SELECT `$vkey`
 												FROM data_template_rrd
 												WHERE local_data_id = ?
@@ -2301,7 +2404,7 @@ function create_graph_custom_data_compatible($suggested_vals, $previous_data_sou
 												cacti_log('Previous Sub Element Value: "' . $previous_value . '"', false, 'DSTRACE');
 											}
 
-											if ($previous_value != $vvalue) {
+											if ($previous_value === false || $previous_value != $vvalue) {
 												if (read_config_option('data_source_trace') == 'on') {
 													cacti_log('Not Compatible', false, 'DSTRACE');
 												}
@@ -2317,9 +2420,9 @@ function create_graph_custom_data_compatible($suggested_vals, $previous_data_sou
 
 									if (is_array($fitem)) {
 										foreach($fitem as $vkey => $vvalue) {
+											/* a custom input can hold a credential, so its value is never traced */
 											if (read_config_option('data_source_trace') == 'on') {
 												cacti_log('Item Sub Element Key: "' . $vkey . '"', false, 'DSTRACE');
-												cacti_log('Item Sub Element Value: "' . $vvalue . '"', false, 'DSTRACE');
 											}
 
 											$data_template_data_id = db_fetch_cell_prepared('SELECT id
@@ -2335,10 +2438,10 @@ function create_graph_custom_data_compatible($suggested_vals, $previous_data_sou
 												array($data_template_data_id, $vkey, $vvalue));
 
 											if (read_config_option('data_source_trace') == 'on') {
-												cacti_log('Previous Sub Element Value: "' . $previous_value . '"', false, 'DSTRACE');
+												cacti_log('Previous Sub Element Matches: "' . ($previous_value !== false && $previous_value == $vvalue ? 'yes' : 'no') . '"', false, 'DSTRACE');
 											}
 
-											if ($previous_value != $vvalue) {
+											if ($previous_value === false || $previous_value != $vvalue) {
 												if (read_config_option('data_source_trace') == 'on') {
 													cacti_log('Not Compatible', false, 'DSTRACE');
 												}
@@ -2505,8 +2608,8 @@ function data_source_exists($graph_template_id, $host_id, &$data_template, &$snm
 			array($data_template['id']));
 
 		// Interfaces are a special case where we can change from 32 to 64 bits on the fly
-		if (strpos($input_fields, 'ifHCInOctets,ifHCOutOctets') !== false ||
-			strpos($input_fields, 'ifInOctets,ifOutOctets') !== false) {
+		if (strpos((string) $input_fields, 'ifHCInOctets,ifHCOutOctets') !== false ||
+			strpos((string) $input_fields, 'ifInOctets,ifOutOctets') !== false) {
 			if (read_config_option('data_source_trace') == 'on') {
 				cacti_log('Data Source Exists Special Case "' . $input_fields . '"', false, 'DSTRACE');
 			}
@@ -2593,6 +2696,11 @@ function verify_data_input($hash, $input_string) {
 		FROM data_input
 		WHERE hash = ?',
 		array($hash));
+
+	/* a whitelist entry for a method that is not installed fails its audit */
+	if (!cacti_sizeof($input)) {
+		return array('id' => 0, 'name' => '', 'input_string' => '', 'status' => false);
+	}
 
 	if ($input['input_string'] == $input_string) {
 		$input['status'] = true;

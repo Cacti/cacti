@@ -6,31 +6,21 @@
  | This program is free software; you can redistribute it and/or           |
  | modify it under the terms of the GNU General Public License             |
  +-------------------------------------------------------------------------+
- */
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
 
+namespace InstallerCliTableOptionTest;
 
-require_once dirname(__DIR__, 2) . '/Helpers/CactiStubs.php';
-require_once dirname(__DIR__, 3) . '/include/global_constants.php';
-require_once dirname(__DIR__, 3) . '/lib/functions.php';
+require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 
-if (!function_exists('log_install_high')) {
-	function log_install_high($section, $text, $background = false) {
-	}
+function log_install_high($section, $text, $background = false) {
 }
 
-/*
- * cli/install_cacti.php runs the installer when it is included, so load only
- * its two option helpers.
- */
-if (!function_exists('set_install_multioption')) {
-	$cli    = file_get_contents(dirname(__DIR__, 3) . '/cli/install_cacti.php');
-	$start  = strpos($cli, 'function set_install_option(');
-	$end    = strpos($cli, "\n}\n", strpos($cli, 'function set_install_multioption(')) + 3;
-
-	$helpers = tempnam(sys_get_temp_dir(), 'cacti-cli-helpers');
-	file_put_contents($helpers, "<?php\n" . substr($cli, $start, $end - $start));
-	require_once $helpers;
-	unlink($helpers);
+if (!function_exists(__NAMESPACE__ . '\\set_install_multioption')) {
+	$cli = dirname(__DIR__, 3) . '/cli/install_cacti.php';
+	\cacti_fixture_source_function($cli, 'set_install_option', __NAMESPACE__);
+	\cacti_fixture_source_function($cli, 'set_install_multioption', __NAMESPACE__);
 }
 
 test('--table stores the selection under the key setTables() reads', function () {
@@ -40,12 +30,12 @@ test('--table stores the selection under the key setTables() reads', function ()
 	 * ignored: the table was listed as found but never converted.
 	 */
 	$cli     = file_get_contents(dirname(__DIR__, 3) . '/cli/install_cacti.php');
-	$options = array();
+	$options = [];
 
 	preg_match('/case \'--table\':\s*set_install_multioption\(\$options, \'Tables\', \'Table\', \$value, \'([^\']*)\'\);/', $cli, $call);
 	expect($call)->toHaveCount(2);
 
 	set_install_multioption($options, 'Tables', 'Table', 'plugin_config:1', $call[1]);
 
-	expect($options['Tables'])->toBe(array('chk_table_plugin_config' => '1'));
+	expect($options['Tables'])->toBe(['chk_table_plugin_config' => '1']);
 });

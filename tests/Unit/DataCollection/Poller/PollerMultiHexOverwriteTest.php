@@ -68,11 +68,9 @@ function getMultiCoercionBlocks(): array {
 test('no unconditional $matches[1] assignment after coercion guard', function () {
 	$blocks = getMultiCoercionBlocks();
 
-	expect(count($blocks))->toBeGreaterThanOrEqual(1,
-		'At least one MULTI coercion block must exist in process_poller_output'
-	);
+	expect($blocks)->not->toBeEmpty();
 
-	foreach ($blocks as $i => $block) {
+	foreach ($blocks as $block) {
 		/*
 		 * The bug was an unconditional assignment AFTER the else clause:
 		 *   } else {
@@ -94,9 +92,7 @@ test('no unconditional $matches[1] assignment after coercion guard', function ()
 		// There should be no $matches[1] assignment after the 'U' fallback
 		$pattern = '/\$rrd_update_array\[.*?\]\[\'times\'\]\[.*?\]\[.*?\]\s*=\s*\$matches\[1\]/';
 
-		expect(preg_match($pattern, $afterElse))->toBe(0,
-			"Block #{$i}: unconditional \$matches[1] assignment must not exist after coercion guard"
-		);
+		expect($afterElse)->not->toMatch($pattern);
 	}
 });
 
@@ -105,18 +101,10 @@ test('no unconditional $matches[1] assignment after coercion guard', function ()
 test('MULTI coercion blocks contain is_numeric, is_hexadecimal, and U fallback', function () {
 	$blocks = getMultiCoercionBlocks();
 
-	foreach ($blocks as $i => $block) {
-		expect(str_contains($block, 'is_numeric($matches[1])'))->toBeTrue(
-			"Block #{$i}: must check is_numeric(\$matches[1])"
-		);
-
-		expect(str_contains($block, 'is_hexadecimal($matches[1])'))->toBeTrue(
-			"Block #{$i}: must check is_hexadecimal(\$matches[1])"
-		);
-
-		expect(str_contains($block, "= 'U'"))->toBeTrue(
-			"Block #{$i}: must have 'U' fallback for non-numeric non-hex values"
-		);
+	foreach ($blocks as $block) {
+		expect($block)->toContain('is_numeric($matches[1])')
+			->toContain('is_hexadecimal($matches[1])')
+			->toContain("= 'U'");
 	}
 });
 
@@ -125,10 +113,8 @@ test('MULTI coercion blocks contain is_numeric, is_hexadecimal, and U fallback',
 test('MULTI coercion blocks use hexdec for hex values', function () {
 	$blocks = getMultiCoercionBlocks();
 
-	foreach ($blocks as $i => $block) {
-		expect(str_contains($block, 'hexdec($matches[1])'))->toBeTrue(
-			"Block #{$i}: hex values must be converted via hexdec()"
-		);
+	foreach ($blocks as $block) {
+		expect($block)->toContain('hexdec($matches[1])');
 	}
 });
 
@@ -138,7 +124,7 @@ test('process_poller_output has balanced direct and hexdec $matches[1] assignmen
 	$source = getPollerMultiBlock();
 
 	$funcStart = strpos($source, 'function process_poller_output');
-	$funcBody = substr($source, $funcStart);
+	$funcBody  = substr($source, $funcStart);
 
 	/*
 	 * Count all direct assignments of $matches[1] to rrd_update_array times
@@ -152,7 +138,5 @@ test('process_poller_output has balanced direct and hexdec $matches[1] assignmen
 	preg_match_all($hexdecAssignPattern, $funcBody, $hexdecAssigns);
 
 	// Direct assigns should equal number of hexdec assigns (one per coercion block)
-	expect(count($directAssigns[0]))->toBe(count($hexdecAssigns[0]),
-		'Number of direct $matches[1] assigns must equal number of hexdec($matches[1]) assigns (one per block)'
-	);
+	expect($directAssigns[0])->toHaveCount(count($hexdecAssigns[0]));
 });

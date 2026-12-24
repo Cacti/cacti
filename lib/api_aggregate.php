@@ -370,23 +370,8 @@ function aggregate_graphs_insert_graph_items($_new_graph_id, $_old_graph_id, $_g
 				continue;
 			}
 
-			// HRULES will only appear in the total one way or nother
-			if ($graph_item['graph_type_id'] == GRAPH_ITEM_TYPE_HRULE) {
+			if (!aggregate_graph_item_is_copied($graph_item)) {
 				continue;
-			}
-
-			if ($graph_item['graph_type_id'] == GRAPH_ITEM_TYPE_COMMENT) {
-				if (preg_match('/(:bits:|:bytes:|\|sum:)/', $graph_item['text_format'])) {
-					// Only skip nth percentile COMMENT values
-					$parts = explode('|', $graph_item['text_format']);
-
-					if (isset($parts[1])) {
-						$pparts = explode(':', $parts[1]);
-						if (is_numeric($pparts[0])) {
-							continue;
-						}
-					}
-				}
 			}
 
 			if ($_total == AGGREGATE_TOTAL_ONLY) {
@@ -791,6 +776,72 @@ function aggregate_validate_graph_items($posted, &$graph_items) {
 }
 
 /**
+ * Tells whether aggregate_graphs_insert_graph_items() copies a graph item that is not skipped
+ * into an aggregate graph. Used as part of Cacti's lib functionality.
+ *
+ * @param array $graph_item The graph item, with its graph_type_id and text_format.
+ *
+ * @return bool True when the item is copied.
+ */
+function aggregate_graph_item_is_copied($graph_item) {
+	// HRULES will only appear in the total one way or nother
+	if ($graph_item['graph_type_id'] == GRAPH_ITEM_TYPE_HRULE) {
+		return false;
+	}
+
+	if ($graph_item['graph_type_id'] == GRAPH_ITEM_TYPE_COMMENT) {
+		if (preg_match('/(:bits:|:bytes:|\|sum:)/', $graph_item['text_format'])) {
+			// Only skip nth percentile COMMENT values
+			$parts = explode('|', $graph_item['text_format']);
+
+			if (isset($parts[1])) {
+				$pparts = explode(':', $parts[1]);
+				if (is_numeric($pparts[0])) {
+					return false;
+				}
+			}
+		}
+	}
+
+	return true;
+}
+
+/**
+ * Tells whether an aggregate graph has a graph item that draws something, from the items the
+ * builder saved for it, so skipped items, items the builder drops and the totals that
+ * aggregate_handle_ptile_type() adds are all taken as they were saved. A line, area, stack or
+ * tick draws unless it carries the '_MAKE 0' CDEF that hides a member series under Totals Only,
+ * an HRULE or VRULE always draws, a GPRINT or legend item always prints, a COMMENT prints only
+ * with text, as the empty one is the spacer before the totals, and a TEXTALIGN never draws.
+ * Used as part of Cacti's lib functionality.
+ *
+ * @param int $local_graph_id The ID of the aggregate graph.
+ *
+ * @return bool True when at least one item draws, false when none does or the query failed.
+ */
+function aggregate_graph_has_visible_items($local_graph_id) {
+	$visible = db_fetch_cell_prepared('SELECT COUNT(*)
+		FROM graph_templates_item AS gti
+		LEFT JOIN cdef
+		ON cdef.id = gti.cdef_id
+		WHERE gti.local_graph_id = ?
+		AND ((gti.graph_type_id IN (?, ?, ?, ?, ?, ?, ?) AND COALESCE(cdef.name, \'\') != ?)
+			OR gti.graph_type_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?)
+			OR (gti.graph_type_id = ? AND gti.text_format != \'\'))',
+		array(
+			$local_graph_id,
+			GRAPH_ITEM_TYPE_LINE1, GRAPH_ITEM_TYPE_LINE2, GRAPH_ITEM_TYPE_LINE3, GRAPH_ITEM_TYPE_AREA,
+			GRAPH_ITEM_TYPE_STACK, GRAPH_ITEM_TYPE_LINESTACK, GRAPH_ITEM_TYPE_TIC, '_MAKE 0',
+			GRAPH_ITEM_TYPE_HRULE, GRAPH_ITEM_TYPE_VRULE, GRAPH_ITEM_TYPE_GPRINT, GRAPH_ITEM_TYPE_GPRINT_LAST,
+			GRAPH_ITEM_TYPE_GPRINT_MAX, GRAPH_ITEM_TYPE_GPRINT_MIN, GRAPH_ITEM_TYPE_GPRINT_AVERAGE,
+			GRAPH_ITEM_TYPE_LEGEND, GRAPH_ITEM_TYPE_LEGEND_CAMM,
+			GRAPH_ITEM_TYPE_COMMENT
+		));
+
+	return !empty($visible);
+}
+
+/**
  * Cleanup of graph items of the new graph. Used as part of Cacti's lib functionality.
  *
  * @param int $base Base graph id.
@@ -812,8 +863,10 @@ function aggregate_graphs_cleanup($base, $aggregate, $reorder) {
 /**
  * Reorder graph items. Used as part of Cacti's lib functionality.
  *
+ * $base, $graph_template_id and $aggregate are cast to integers before they are used in SQL.
+ *
  * @param int $base Base graph id.
- * @param string $graph_template_id The ID of the graph template.
+ * @param int $graph_template_id The ID of the graph template.
  * @param int $aggregate Graph id of aggregate.
  * @param int $reorder Type of reordering.
  * @param int $graph_type Type of graph.
@@ -829,6 +882,10 @@ function aggregate_reorder_ds_graph($base, $graph_template_id, $aggregate, $reor
 	$new_seq      = 1;
 	$base_handler = false;
 	$updates      = array();
+
+	$base              = (int) $base;
+	$aggregate         = (int) $aggregate;
+	$graph_template_id = (int) $graph_template_id;
 
 	// Get the order of items to re-arrange on the graph
 	if ($reorder == AGGREGATE_ORDER_NONE) {
@@ -911,7 +968,7 @@ function aggregate_reorder_ds_graph($base, $graph_template_id, $aggregate, $reor
 			AND dtr.local_data_id IN (" . implode(', ', $list) . ")
 			ORDER BY $sql_order";
 
-		if ($reorder != AGGREGATE_ORDER_NONE && $reorder != AGGREGATE_ORDER_DS_GRAPH) {
+		if ($reorder != AGGREGATE_ORDER_NONE && $reorder != AGGREGATE_ORDER_DS_GRAPH && cacti_sizeof($list)) {
 			$color_ids = db_fetch_assoc("SELECT color_id
 				FROM graph_templates_item AS gti
 				LEFT JOIN data_template_rrd AS dtr
@@ -925,7 +982,8 @@ function aggregate_reorder_ds_graph($base, $graph_template_id, $aggregate, $reor
 
 		cacti_log(__FUNCTION__ .  ' sql: ' . $sql, false, 'AGGREGATE', POLLER_VERBOSITY_DEBUG);
 
-		$items = db_fetch_assoc($sql);
+		/* without a data source there is nothing to reorder, and IN () is not valid SQL */
+		$items = cacti_sizeof($list) ? db_fetch_assoc($sql) : array();
 		$i = 0;
 
 		foreach($items as $item) {
@@ -1285,7 +1343,13 @@ function aggregate_create_update_graph(&$local_graph_id, $member_graphs, $attrib
 		$save1['aggregate_template_id'] = $aggregate_template;
 		$save1['template_propogation']  = $template_propogation;
 
-		if (isset($graph_title)) {
+		/* a templated rebuild has no title of its own, so keep the stored one */
+		if ($graph_title == '' && !$new_aggregate) {
+			$save1['title_format'] = (string) db_fetch_cell_prepared('SELECT title_format
+				FROM aggregate_graphs
+				WHERE id = ?',
+				array($save1['id']));
+		} else {
 			$save1['title_format'] = $graph_title;
 		}
 
@@ -1857,10 +1921,12 @@ function aggregate_get_data_sources(&$graph_array, &$data_sources, &$graph_templ
 /**
  * Draw graph item list. Used as part of Cacti's lib functionality.
  *
+ * Lists the items of graph $_graph_id when it is set, otherwise the items of graph template
+ * $_graph_template_id. Nothing is drawn when both are 0.
+ *
  * @param int $_graph_id The ID of the graph. Default is 0.
- * @param int $_graph_template_id Id of the graph for which the items shall be listed # @param int
- *   $_object - either the aggregate or aggregate_template.
- * @param array $_object An array of objects related to the graph. Default is an empty array.
+ * @param int $_graph_template_id The ID of the graph template. Default is 0.
+ * @param array $_object The aggregate graph or aggregate template row. Default is an empty array.
  *
  * @return void No value is returned.
  */
@@ -1879,25 +1945,24 @@ function draw_aggregate_graph_items_list($_graph_id = 0, $_graph_template_id = 0
 		return null;
 	}
 
-	$item_list_where = '';
-
-	/* fetch graph items */
+	/* fetch graph items, a graph takes precedence over its template */
 	if ($_graph_id == 0) {
-		$item_list_where = "gti.local_graph_id=0 AND graph_template_id=$_graph_template_id ";
+		$item_list_where  = 'gti.local_graph_id = 0 AND gti.graph_template_id = ?';
+		$item_list_params = array($_graph_template_id);
+	} else {
+		$item_list_where  = 'gti.local_graph_id = ?';
+		$item_list_params = array($_graph_id);
 	}
 
-	if ($_graph_template_id == 0) {
-		$item_list_where = "gti.local_graph_id=$_graph_id ";
-	}
-
-	$item_list = db_fetch_assoc("SELECT
+	$item_list = db_fetch_assoc_prepared("SELECT
 		gti.id, gti.text_format, gti.value, gti.hard_return, gti.graph_type_id,
 		gti.consolidation_function_id, cdef.name as cdef_name, colors.hex
 		FROM graph_templates_item AS gti
 		LEFT JOIN cdef ON (gti.cdef_id=cdef.id)
 		LEFT JOIN colors ON (gti.color_id=colors.id)
 		WHERE $item_list_where
-		ORDER BY gti.sequence");
+		ORDER BY gti.sequence",
+		$item_list_params);
 
 	/* fetch color templates */
 	$color_templates = db_fetch_assoc('SELECT color_template_id, name FROM color_templates ORDER BY name');

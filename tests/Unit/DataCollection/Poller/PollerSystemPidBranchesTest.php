@@ -37,6 +37,16 @@ require_once __DIR__ . '/../../../../lib/poller.php';
  */
 function poller_pid_branch_scenario($row, $procs, $action) {
 	$library = dirname(__DIR__, 4) . '/lib/poller.php';
+
+	/* rows are read with SELECT *, so each carries the id and task it is retired by */
+	if (is_array($row) && count($row)) {
+		$row += array('id' => 1, 'tasktype' => 'poller', 'taskname' => 'test', 'taskid' => 0);
+	}
+
+	foreach ($procs as $index => $proc) {
+		$procs[$index] += array('id' => $index + 1);
+	}
+
 	$invoke  = $action === 'register'
 		? '$result = register_process_start("poller", "test", 0, 300);'
 		: '$result = timeout_kill_registered_processes();';
@@ -48,7 +58,7 @@ function poller_pid_branch_scenario($row, $procs, $action) {
 		. 'function db_column_exists($table, $column) { return true; }'
 		. 'function db_execute_prepared($sql, $params = array()) { global $writes; $writes[] = array($sql, $params); return true; }'
 		. 'function db_fetch_row_prepared($sql, $params = array()) { global $row; return $row; }'
-		. 'function db_fetch_row($sql) { return array("engine" => "InnoDB", "task_key" => 3); }'
+		. 'function db_fetch_row($sql) { return array("engine" => "InnoDB", "task_key" => 3, "hostname_column" => 1); }'
 		. 'function db_affected_rows() { return 1; }'
 		. 'function db_fetch_assoc_prepared($sql, $params = array()) { global $procs; return $procs; }'
 		. 'require ' . var_export($library, true) . ';' . $invoke
@@ -140,7 +150,7 @@ test('timeout_kill_registered_processes skips a reserved system pid', function (
 
 	$joined = implode("\n", $out['log']);
 	expect($joined)->toContain('reserved system PID');
-	expect(count($out['writes']))->toBe(1);
+	expect($out['writes'])->toHaveCount(1);
 });
 
 test('stored pid control characters cannot inject timeout log lines', function () {

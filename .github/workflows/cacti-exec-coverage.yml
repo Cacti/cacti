@@ -6,16 +6,14 @@ on:
     paths:
       - '.github/workflows/cacti-exec-coverage.yml'
       - 'lib/functions.php'
-      - 'tests/Unit/CactiExecContractTest.php'
-      - 'tests/integration/CactiExecExitCodeTest.php'
+      - 'tests/Integration/CactiExecExitCodeTest.php'
       - 'tests/phpunit-cacti-exec.xml'
   pull_request:
     branches: [1.2.x]
     paths:
       - '.github/workflows/cacti-exec-coverage.yml'
       - 'lib/functions.php'
-      - 'tests/Unit/CactiExecContractTest.php'
-      - 'tests/integration/CactiExecExitCodeTest.php'
+      - 'tests/Integration/CactiExecExitCodeTest.php'
       - 'tests/phpunit-cacti-exec.xml'
   workflow_dispatch:
 

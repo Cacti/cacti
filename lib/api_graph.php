@@ -233,57 +233,33 @@ function api_graph_remove_multi($local_graph_ids) {
 	/* check for a bad local_graph_id = 0, and remove graphs */
 	api_graph_remove_bad_graphs($local_graph_ids);
 
+	$local_graph_ids = array_values(array_filter(array_map('intval', $local_graph_ids), function ($id) {
+		return $id > 0;
+	}));
+
 	if (!cacti_sizeof($local_graph_ids)) {
 		return;
 	}
 
-	/* initialize variables */
-	$ids_to_delete = '';
-	$i = 0;
+	api_plugin_hook_function('graphs_remove', $local_graph_ids);
 
-	/* build the array */
-	if (cacti_sizeof($local_graph_ids)) {
-		api_plugin_hook_function('graphs_remove', $local_graph_ids);
+	foreach (array_chunk($local_graph_ids, 1000) as $chunk) {
+		$placeholders = implode(', ', array_fill(0, cacti_sizeof($chunk), '?'));
 
-		foreach($local_graph_ids as $local_graph_id) {
-			if ($i == 0) {
-				$ids_to_delete .= $local_graph_id;
-			} else {
-				$ids_to_delete .= ', ' . $local_graph_id;
-			}
+		api_graph_remove_aggregate_items(implode(', ', $chunk));
 
-			$i++;
-
-			if (($i % 1000) == 0) {
-				api_graph_remove_aggregate_items($ids_to_delete);
-
-				db_execute("DELETE FROM graph_templates_graph WHERE local_graph_id IN ($ids_to_delete)");
-				db_execute("DELETE FROM graph_templates_item WHERE local_graph_id IN ($ids_to_delete)");
-				db_execute("DELETE FROM graph_tree_items WHERE local_graph_id IN ($ids_to_delete)");
-				db_execute("DELETE FROM reports_items WHERE local_graph_id IN ($ids_to_delete)");
-				db_execute("DELETE FROM graph_local WHERE id IN ($ids_to_delete)");
-
-				$i = 0;
-				$ids_to_delete = '';
-			}
-		}
-
-		if ($i > 0) {
-			api_graph_remove_aggregate_items($ids_to_delete);
-
-			db_execute("DELETE FROM graph_templates_graph WHERE local_graph_id IN ($ids_to_delete)");
-			db_execute("DELETE FROM graph_templates_item WHERE local_graph_id IN ($ids_to_delete)");
-			db_execute("DELETE FROM graph_tree_items WHERE local_graph_id IN ($ids_to_delete)");
-			db_execute("DELETE FROM reports_items WHERE local_graph_id IN ($ids_to_delete)");
-			db_execute("DELETE FROM graph_local WHERE id IN ($ids_to_delete)");
-		}
-
-		/**
-		 * Save the last time a graph was created/updated
-		 * for Caching.
-		 */
-		set_config_option('time_last_change_graph', time());
+		db_execute_prepared("DELETE FROM graph_templates_graph WHERE local_graph_id IN ($placeholders)", $chunk);
+		db_execute_prepared("DELETE FROM graph_templates_item WHERE local_graph_id IN ($placeholders)", $chunk);
+		db_execute_prepared("DELETE FROM graph_tree_items WHERE local_graph_id IN ($placeholders)", $chunk);
+		db_execute_prepared("DELETE FROM reports_items WHERE local_graph_id IN ($placeholders)", $chunk);
+		db_execute_prepared("DELETE FROM graph_local WHERE id IN ($placeholders)", $chunk);
 	}
+
+	/**
+	 * Save the last time a graph was created/updated
+	 * for Caching.
+	 */
+	set_config_option('time_last_change_graph', time());
 }
 
 /**
@@ -438,6 +414,10 @@ function api_duplicate_graph($_local_graph_id, $_graph_template_id, $graph_title
 			WHERE local_graph_id = ?',
 			array($_local_graph_id));
 
+		if (!cacti_sizeof($graph_template_graph)) {
+			return false;
+		}
+
 		$graph_template_items = db_fetch_assoc_prepared('SELECT *
 			FROM graph_templates_item
 			WHERE local_graph_id = ?',
@@ -481,6 +461,10 @@ function api_duplicate_graph($_local_graph_id, $_graph_template_id, $graph_title
 			WHERE graph_template_id = ?
 			AND local_graph_id=0',
 			array($_graph_template_id));
+
+		if (!cacti_sizeof($graph_template_graph)) {
+			return false;
+		}
 
 		$graph_template_items  = db_fetch_assoc_prepared('SELECT *
 			FROM graph_templates_item

@@ -116,8 +116,14 @@ function display_matching_hosts($rule, $rule_type, $url) {
 		unset_request_var('clear');
 	}
 
+	/* validate_store_request_vars() only corrects 'page' and 'rows', so keep
+	 * this list's own page and row count usable in the LIMIT clause */
+	if ((int) get_request_var('paged') < 1) {
+		set_request_var('paged', '1');
+	}
+
 	/* if the number of rows is -1, set it to the default */
-	if (get_request_var('rowsd') == -1) {
+	if ((int) get_request_var('rowsd') < 1) {
 		$rows = read_config_option('num_rows_table');
 	} else {
 		$rows = get_request_var('rowsd');
@@ -580,7 +586,7 @@ function display_matching_graphs($rule, $rule_type, $url) {
 	}
 
 	/* get the WHERE clause for matching graphs */
-	$sql_where .= ($sql_where != '' ? ' AND ':'WHERE ') . build_matching_objects_filter($rule['id'], $rule_type);
+	$sql_where .= ($sql_where != '' ? ' AND ':'WHERE ') . '(' . build_matching_objects_filter($rule['id'], $rule_type) . ')';
 
 	$total_rows = db_fetch_cell("SELECT COUNT(gtg.id)
 		FROM graph_local AS gl
@@ -828,6 +834,12 @@ function display_new_graphs($rule, $url) {
 	 * for a dropdown selection
 	 */
 	$xml_array = get_data_query_array($rule['snmp_query_id']);
+
+	/* a Data Query XML file without a <fields> element has no columns to show */
+	if (cacti_sizeof($xml_array) && (!isset($xml_array['fields']) || !is_array($xml_array['fields']))) {
+		$xml_array['fields'] = array();
+	}
+
 	if (cacti_sizeof($xml_array)) {
 		/* loop through once so we can find out how many input fields there are */
 		foreach ($xml_array['fields'] as $field_name => $field_array) {
@@ -1662,6 +1674,11 @@ function duplicate_automation_graph_rules($_id, $_title) {
 	global $fields_automation_graph_rules_edit1, $fields_automation_graph_rules_edit2, $fields_automation_graph_rules_edit3;
 
 	$rule        = db_fetch_row_prepared('SELECT * FROM automation_graph_rules WHERE id = ?', array($_id));
+
+	if (!cacti_sizeof($rule)) {
+		return;
+	}
+
 	$match_items = db_fetch_assoc_prepared('SELECT * FROM automation_match_rule_items WHERE rule_id = ? AND rule_type = ?', array($_id, AUTOMATION_RULE_TYPE_GRAPH_MATCH));
 	$rule_items  = db_fetch_assoc_prepared('SELECT * FROM automation_graph_rule_items WHERE rule_id = ?', array($_id));
 
@@ -1680,6 +1697,11 @@ function duplicate_automation_graph_rules($_id, $_title) {
 	$save['id'] = 0;
 	$rule_id = sql_save($save, 'automation_graph_rules');
 
+	/* never attach the copied items to rule id 0 */
+	if (empty($rule_id)) {
+		return;
+	}
+
 	/* create new match items */
 	if (cacti_sizeof($match_items) > 0) {
 		foreach ($match_items as $match_item) {
@@ -1687,6 +1709,10 @@ function duplicate_automation_graph_rules($_id, $_title) {
 			$save['id'] = 0;
 			$save['rule_id'] = $rule_id;
 			$match_item_id = sql_save($save, 'automation_match_rule_items');
+
+			if (empty($match_item_id)) {
+				cacti_log('WARNING: Rule[' . $rule_id . '] could not copy automation_match_rule_items item ' . $match_item['id'], false, 'AUTOM8');
+			}
 		}
 	}
 
@@ -1697,6 +1723,10 @@ function duplicate_automation_graph_rules($_id, $_title) {
 			$save['id'] = 0;
 			$save['rule_id'] = $rule_id;
 			$rule_item_id = sql_save($save, 'automation_graph_rule_items');
+
+			if (empty($rule_item_id)) {
+				cacti_log('WARNING: Rule[' . $rule_id . '] could not copy automation_graph_rule_items item ' . $rule_item['id'], false, 'AUTOM8');
+			}
 		}
 	}
 }
@@ -1715,6 +1745,11 @@ function duplicate_automation_tree_rules($_id, $_title) {
 	global $fields_automation_tree_rules_edit1, $fields_automation_tree_rules_edit2, $fields_automation_tree_rules_edit3;
 
 	$rule        = db_fetch_row_prepared('SELECT * FROM automation_tree_rules WHERE id = ?', array($_id));
+
+	if (!cacti_sizeof($rule)) {
+		return;
+	}
+
 	$match_items = db_fetch_assoc_prepared('SELECT * FROM automation_match_rule_items WHERE rule_id = ? AND rule_type = ?', array($_id, AUTOMATION_RULE_TYPE_TREE_MATCH));
 	$rule_items  = db_fetch_assoc_prepared('SELECT * FROM automation_tree_rule_items WHERE rule_id = ?', array($_id));
 
@@ -1733,6 +1768,11 @@ function duplicate_automation_tree_rules($_id, $_title) {
 	$save['id'] = 0;
 	$rule_id = sql_save($save, 'automation_tree_rules');
 
+	/* never attach the copied items to rule id 0 */
+	if (empty($rule_id)) {
+		return;
+	}
+
 	/* create new match items */
 	if (cacti_sizeof($match_items) > 0) {
 		foreach ($match_items as $rule_item) {
@@ -1740,6 +1780,10 @@ function duplicate_automation_tree_rules($_id, $_title) {
 			$save['id'] = 0;
 			$save['rule_id'] = $rule_id;
 			$rule_item_id = sql_save($save, 'automation_match_rule_items');
+
+			if (empty($rule_item_id)) {
+				cacti_log('WARNING: Rule[' . $rule_id . '] could not copy automation_match_rule_items item ' . $rule_item['id'], false, 'AUTOM8');
+			}
 		}
 	}
 
@@ -1753,6 +1797,10 @@ function duplicate_automation_tree_rules($_id, $_title) {
 			$save['id'] = 0;
 			$save['rule_id'] = $rule_id;
 			$rule_item_id = sql_save($save, 'automation_tree_rule_items');
+
+			if (empty($rule_item_id)) {
+				cacti_log('WARNING: Rule[' . $rule_id . '] could not copy automation_tree_rule_items item ' . $rule_item['id'], false, 'AUTOM8');
+			}
 		}
 	}
 }
@@ -2048,7 +2096,7 @@ function get_matching_graphs($rule, $rule_type, $sql_where = '') {
 		ON (h.host_template_id=ht.id)';
 
 	/* get the WHERE clause for matching graphs */
-	$sql_filter = 'WHERE gl.id=gtg.local_graph_id AND ' . build_matching_objects_filter($rule['id'], $rule_type);
+	$sql_filter = 'WHERE gl.id=gtg.local_graph_id AND (' . build_matching_objects_filter($rule['id'], $rule_type) . ')';
 
 	if ($sql_where != '') {
 		$sql_filter .= ' AND ' . $sql_where;
@@ -2272,7 +2320,14 @@ function array_minus($big_array, $small_array) {
  * @return array List<string> The resulting string after the replacements have been made.
  */
 function automation_string_replace($search, $replace, $target) {
-	$repl = preg_replace('/' . $search . '/i', $replace, $target);
+	$escaped_search = preg_replace('/(?<!\\\\)\//', '\\/', (string) $search);
+	$repl = preg_replace('/' . $escaped_search . '/i', (string) $replace, (string) $target);
+
+	/* an invalid search pattern makes preg_replace() return null */
+	if ($repl === null) {
+		return array();
+	}
+
 	return preg_split('/\\\\n/', $repl, -1, PREG_SPLIT_NO_EMPTY);
 }
 
@@ -2284,12 +2339,29 @@ function automation_string_replace($search, $replace, $target) {
  * @param int $rule_item_id The ID of the rule item to be edited.
  * @param int $rule_type The type of the rule to be edited.
  *
- * @return void No value is returned.
+ * @return bool False when the rule type is unknown or the rule does not exist, otherwise true.
  */
 function global_item_edit($rule_id, $rule_item_id, $rule_type) {
 	global $config, $fields_automation_match_rule_item_edit, $fields_automation_graph_rule_item_edit;
 	global $fields_automation_tree_rule_item_edit, $automation_tree_header_types;
 	global $automation_op_array;
+
+	$rule_tables = array(
+		AUTOMATION_RULE_TYPE_GRAPH_MATCH  => 'automation_graph_rules',
+		AUTOMATION_RULE_TYPE_GRAPH_ACTION => 'automation_graph_rules',
+		AUTOMATION_RULE_TYPE_TREE_MATCH   => 'automation_tree_rules',
+		AUTOMATION_RULE_TYPE_TREE_ACTION  => 'automation_tree_rules'
+	);
+
+	/* an unknown rule type has no item table, and a missing rule has nothing to edit */
+	$automation_rule = isset($rule_tables[$rule_type]) ? db_fetch_row_prepared('SELECT *
+		FROM ' . $rule_tables[$rule_type] . '
+		WHERE id = ?',
+		array($rule_id)) : array();
+
+	if (!cacti_sizeof($automation_rule)) {
+		return false;
+	}
 
 	switch ($rule_type) {
 		case AUTOMATION_RULE_TYPE_GRAPH_MATCH: // Graph Rules - Device Selection Criteria > Edit
@@ -2297,11 +2369,6 @@ function global_item_edit($rule_id, $rule_item_id, $rule_type) {
 			$item_table = 'automation_match_rule_items';
 			$sql_and    = ' AND rule_type=' . $rule_type;
 			$tables     = array ('host', 'host_templates');
-
-			$automation_rule = db_fetch_row_prepared('SELECT *
-				FROM automation_graph_rules
-				WHERE id = ?',
-				array($rule_id));
 
 			$_fields_rule_item_edit = $fields_automation_match_rule_item_edit;
 
@@ -2319,17 +2386,12 @@ function global_item_edit($rule_id, $rule_item_id, $rule_type) {
 			$item_table = 'automation_graph_rule_items';
 			$sql_and    = '';
 
-			$automation_rule = db_fetch_row_prepared('SELECT *
-				FROM automation_graph_rules
-				WHERE id = ?',
-				array($rule_id));
-
 			$_fields_rule_item_edit = $fields_automation_graph_rule_item_edit;
 
 			$xml_array = get_data_query_array($automation_rule['snmp_query_id']);
 			$fields    = array();
 
-			if (cacti_sizeof($xml_array) && cacti_sizeof($xml_array['fields'])) {
+			if (cacti_sizeof($xml_array) && isset($xml_array['fields']) && cacti_sizeof($xml_array['fields'])) {
 				foreach($xml_array['fields'] as $key => $value) {
 					# ... work on all input fields
 					if (isset($value['direction']) && ($value['direction'] == 'input' || $value['direction'] == 'input-output')) {
@@ -2346,11 +2408,6 @@ function global_item_edit($rule_id, $rule_item_id, $rule_type) {
 		case AUTOMATION_RULE_TYPE_TREE_MATCH: // Tree Rules - Object Selection > Edit
 			$item_table = 'automation_match_rule_items';
 			$sql_and    = ' AND rule_type=' . $rule_type;
-
-			$automation_rule = db_fetch_row_prepared('SELECT *
-				FROM automation_tree_rules
-				WHERE id = ?',
-				array($rule_id));
 
 			$_fields_rule_item_edit = $fields_automation_match_rule_item_edit;
 
@@ -2378,11 +2435,6 @@ function global_item_edit($rule_id, $rule_item_id, $rule_type) {
 		case AUTOMATION_RULE_TYPE_TREE_ACTION: // Tree Rules - Tree Creation Criteria > Edit
 			$item_table = 'automation_tree_rule_items';
 			$sql_and    = '';
-
-			$automation_rule = db_fetch_row_prepared('SELECT *
-				FROM automation_tree_rules
-				WHERE id = ?',
-				array($rule_id));
 
 			$_fields_rule_item_edit = $fields_automation_tree_rule_item_edit;
 
@@ -2462,6 +2514,8 @@ function global_item_edit($rule_id, $rule_item_id, $rule_type) {
 	);
 
 	html_end_box(true, true);
+
+	return true;
 }
 
 /**
@@ -2801,6 +2855,12 @@ function automation_execute_device_create_tree($host_id) {
 			if (cacti_sizeof($matches)) {
 				/* create the bunch of header nodes */
 				$parent = create_all_header_nodes($host_id, $rule);
+
+				if ($parent === false) {
+					cacti_log('WARNING: ' . $function . " Device[$host_id], rule: " . $rule['id'] . ', Tree Headers could not be created, Device not added', false, 'AUTOM8');
+					continue;
+				}
+
 				cacti_log($function . " Device[$host_id], rule: " . $rule['id'] . ', parent: ' . $parent, false, 'AUTOM8 TRACE', POLLER_VERBOSITY_HIGH);
 
 				/* now that all rule items have been executed, add the item itself */
@@ -2863,6 +2923,12 @@ function automation_execute_graph_create_tree($graph_id) {
 			if (cacti_sizeof($matches)) {
 				/* create the bunch of header nodes */
 				$parent = create_all_header_nodes($graph_id, $rule);
+
+				if ($parent === false) {
+					cacti_log('WARNING: ' . $function . ' Graph[' . $graph_id . '], Rule: ' . $rule['id'] . ', Tree Headers could not be created, Graph not added', false, 'AUTOM8');
+					continue;
+				}
+
 				cacti_log($function . ' Graph[' . $graph_id . '], Rule: ' . $rule['id'] . ', Parent: ' . $parent, false, 'AUTOM8 TRACE', POLLER_VERBOSITY_HIGH);
 
 				/* now that all rule items have been executed, add the item itself */
@@ -3107,6 +3173,11 @@ function create_all_header_nodes($item_id, $rule) {
 
 
 			$parent_tree_item_id = create_multi_header_node($target, $rule, $tree_item, $parent_tree_item_id);
+
+			/* a header that could not be saved ends the chain, the rest would land at the tree root */
+			if ($parent_tree_item_id === false) {
+				return false;
+			}
 		}
 	}
 
@@ -3134,6 +3205,10 @@ function create_multi_header_node($object, $rule, $tree_item, $parent_tree_item_
 	if ($tree_item['field'] === AUTOMATION_TREE_ITEM_TYPE_STRING) {
 		$parent_tree_item_id = create_header_node($tree_item['search_pattern'], $rule, $tree_item, $parent_tree_item_id);
 		cacti_log($function . " called - object: '" . $object . "', Header: '" . $tree_item['search_pattern'] . "', hooked at: " . $parent_tree_item_id, false, 'AUTOM8 TRACE', POLLER_VERBOSITY_HIGH);
+
+		if (empty($parent_tree_item_id)) {
+			return false;
+		}
 	} else {
 		$replacement = automation_string_replace($tree_item['search_pattern'], $tree_item['replace_pattern'], $object);
 		/* build multiline <td> entry */
@@ -3143,6 +3218,10 @@ function create_multi_header_node($object, $rule, $tree_item, $parent_tree_item_
 			$title = array_shift($replacement);
 			$parent_tree_item_id = create_header_node($title, $rule, $tree_item, $parent_tree_item_id);
 			cacti_log($function . " - object: '" . $object . "', Header: '" . $title . "', hooked at: " . $parent_tree_item_id, false, 'AUTOM8 TRACE', POLLER_VERBOSITY_HIGH);
+
+			if (empty($parent_tree_item_id)) {
+				return false;
+			}
 		}
 	}
 
@@ -4389,8 +4468,8 @@ function calculateNextStartForYear($net, $year, $now) {
 
 	switch($net['sched_type']) {
 	case '4':
-		$months = explode(',', $net['month']);
-		$days   = explode(',', $net['day_of_month']);
+		$months = array_filter(explode(',', (string) $net['month']), 'strlen');
+		$days   = array_filter(explode(',', (string) $net['day_of_month']), 'strlen');
 
 		foreach($months as $month) {
 			foreach($days as $day) {
@@ -4443,9 +4522,9 @@ function calculateNextStartForYear($net, $year, $now) {
 
 		break;
 	case '5':
-		$months = explode(',', $net['month']);
-		$weeks  = explode(',', $net['monthly_week']);
-		$days   = explode(',', $net['monthly_day']);
+		$months = array_filter(explode(',', (string) $net['month']), 'strlen');
+		$weeks  = array_filter(explode(',', (string) $net['monthly_week']), 'strlen');
+		$days   = array_filter(explode(',', (string) $net['monthly_day']), 'strlen');
 
 		foreach($months as $month) {
 			foreach($weeks as $week) {

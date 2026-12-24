@@ -1,7 +1,87 @@
 Cacti CHANGELOG
 
 1.2.x
+-issue#8787: Keep sub-zero readings in the Net-SNMP Device Thermal Sensor data source by setting its minimum to U
+-issue#8789: Plot ArubaOS switch memory in bytes on its base-1024 axis instead of dividing it by 1048576 under a bytes label
+-issue#8790: Draw Aruba Wireless Controller radio utilisation as the percentage the device reports instead of dividing it by 100
+-issue#8792: Return U instead of 0 from the Dell iDrac status script when the SNMP get fails, so a failed poll is not drawn as a status
+-issue#8793: Draw the Apache Thread Details % Busy area from the busy workers and compute its Average as a percentage of all workers
+-issue#8795: Show the SNMP Printer actual printed pages graph as pages per 5 minutes instead of pages per second labeled as pages
+-issue#8797: Return the value read by the HPE Nimble/Alletra volume script get request, and U instead of 0 when the totals script cannot poll
+-issue#8799: Look up the AKCP airflow, 4-20 mA and humidity sensor type by its SNMP index instead of the array position
+-issue#8800: Draw NetScaler server TCP Opening connections from the current gauge, and print the raw client connection total in the Min and Avg legend
+-issue#8801: Accept MikroTik queue traffic above 8 Gbit/s by removing the 1 Gbyte/s maximum from the queue traffic data sources
+-issue#8803: Draw the Advanced Ping 16 - 50 % loss band only for samples in that range
+-issue#9974: Keep command line values that contain an equals sign whole in the poller scripts
+-issue#9991: Close discarded RRDtool commands, make RRA delete and clone work, and stop queueing RRDfile repairs RRDtool cannot apply to COMPUTE Data Sources
+-issue#9992: Run RRDcheck under ONLY_FULL_GROUP_BY, skip a file whose RRDcheck profile has no steps, queue only Delete and Archive in RRDcleaner and require a POST to rescan, and show the error image for an unexpected graph JSON answer
+-issue#9993: Check tree permissions for the requested user, log sign-in results correctly, return empty lists from authentication helpers, and offer the Local realm when no domain is enabled
+-issue#10001: Stop graph creation when a row cannot be saved, reuse a data source only when it has every suggested value, and list the right templates and data sources in the template filters
+-issue#10002: Stop a template import when a row of an object is not saved, report a Data Source Profile that is not saved, and show a color template item only under its own template
+-issue#10003: Keep OR rule items grouped in graph matching, stop rule duplication and tree rules on a failed save, and bind the data query id in the automation tools
+-issue#10004: Finish discovery when a collector thread dies or the remote poller is offline, purge only the posted network, save Tree Rule items without a field for AND, OR and brackets, and add a device with an empty sysName under its hostname when a template matches and Add to Cacti is on, where before it was only listed
+-issue#10013: Bind the values the sequence, graph parent, remote purge and aggregate functions still wrote into SQL, and stop building invalid SQL for a missing row
+-issue#10017: Apply the order and limit given for tree content to the items the user may see, and refuse a password change for an account disabled while signed in
+-issue#10021: Stop malformed VRULE, Business Hours and proxy port values and a failed tune from raising errors, escape GPRINT percent signs once, and honour an SVG image request
+-issue#10023: End a poller run that is still going at the next start together with its data collectors, end the data collectors at the maximum runtime, limit the poller signal handler to its own collector, and read past early PHP Script Server output before answering U when it cannot be started
+-issue#10024: Delete only the samples on-demand Boost wrote, keep graph cache checks exact, and reuse RRDtool Proxy connections in Boost
+-issue#10025: Check the stored tree item when a tree node is deleted, stop node create and copy when the item save fails, and require a POST at the tree node and device template/query removal pages
+-issue#10026: Stop the graph and data source saves when the parent row cannot be saved, and refuse to duplicate a graph or graph template that has no graph settings row
+-issue#10030: Fix Data Collector page, maintenance reindex, purge and RRDproxy cleanup, poller_commands.php debug, and remote realtime polling defects
+-issue#10031: Do not retry a deadlock inside a transaction, report a failed replace as a failure, and fix database helper defects
+-issue#10039: Open an existing tree in the Trees editor only for a user who may manage it; trees with no owner open only for administrators
+-issue#10041: Refuse web requests to ss_apache_stats.php before loading Cacti, and let install_cacti.php and upgrade_database.php clear a stale registration with the new --clear-registration option
+-issue#10044: Stop the installer when a template package or the CSRF secret fails instead of recording the release
+-issue#10045: Show the configured Cacti log on the installer progress and completion pages
+-issue#10049: Skip plugin directories the poller cannot list, return no remote collectors for an empty id list, drop a settings replication clause that can never match, and fix poller debug, thread count and PHP binary escaping defects
+-issue#10052: List only the locations and sites of devices the user may view in the Location filter and report items, and name no hidden device in the Graph, Data Source and Data Debug headers
+-issue#10055: Skip a Graph Template that cannot be cloned when cloning a Device Template instead of saving it as Graph Template 0
+-issue#10057: Duplicate a data query all or nothing, return U or a logged failure for SNMP calls the extension rejects, and poll a device whose hostname names its transport through the Net-SNMP binaries
+-issue#10063: Standardize the 1.2.x Pest 3 test suite, directory layout, parallel runner, and PHP 8.6 test compatibility
 -feature#8169: Add a CLI command to show Max average and Max peak on existing interface traffic graphs and their templates
+-issue: Accept a Script Server data source that reports 0 when creating graphs
+-issue: Accept the GTG title fields that a Graph Tree Rule match item offers
+-issue: Answer the time zone autocomplete without an SQL error for 4-byte characters
+-issue: Check graph and data source permissions on the graph and data source edit pages, saves, graph items, lock and Change Device as the bulk actions do
+-issue: Close the Graph Properties page with the footer and repair its table tag
+-issue: Count each network and item once on the SNMP Options list
+-issue: Create the Device - Uptime graph before the first poll of a device that answers its SNMP sysUpTimeInstance
+-issue: Draw New Graphs fields that a Data Source item leaves open inside the form so Create works
+-issue: Draw New Graphs without fields or PHP warnings for a posted Graph Template or data query graph that does not exist
+-issue: Draw a graph item that does not exist as a new item in the graph item editor without a PHP warning
+-issue: Draw no SNMP item editor for an SNMP option that does not exist
+-issue: Escape device and graph names when the tree editor rebuilds its panes
+-issue: Fail the import of a damaged template package without an undefined key warning
+-issue: Give a tree made by add_tree.php the next sequence and a modified time, and report a failed save
+-issue: Give the graph item Data Source field a value when the editor draws no autocomplete
+-issue: Keep a location with quotes, brackets or other special characters selectable in the Device and graph List View Location filters
+-issue: Keep an empty page refresh or realtime graph window stored in the session from breaking the page
+-issue: Keep splice_rrd.php from failing when the new RRDfile has an extra Data Source
+-issue: Keep the New Graphs Graph Type and Set Default controls working on a fully loaded page, and save the default of the data query whose button was pressed
+-issue: Keep the original Graph Templates and Data Query mappings intact when a Device Template clone copies a Data Query
+-issue: Keep the title of an aggregate graph rebuilt from its template
+-issue: Let a user who hides disabled devices, the default, manage the graphs and data sources of a disabled device again
+-issue: Let every user with the Trees permission open and manage every tree again, whoever created it
+-issue: List a damaged or missing template package in the installer and install_cacti.php without PHP warnings
+-issue: List only the graphs and data sources a bulk action will change on its confirmation, and say when the action skips some
+-issue: Log DSStats and RRDcheck child launches and kills under their own log category
+-issue: Mask SNMP credentials in the Data Source trace
+-issue: Offer only the locations of devices the user may view in the device Location autocomplete
+-issue: Ping a Device whose hostname has an upper case transport prefix or an SNMP port instead of reporting it down
+-issue: Ping the address of a transport prefixed host in the Unix - Ping Host script instead of recording U
+-issue: Place a tree item only in an existing tree, below one of its own items
+-issue: Refuse a damaged bulk selection without unserialize warnings in the logs
+-issue: Refuse a device, graph or site that does not exist when the tree editor copies it onto a tree
+-issue: Refuse a report interval the schedule does not know, and name a stored one Invalid in the report list
+-issue: Refuse the automation rule item editor for an unknown rule type or missing rule
+-issue: Refuse to create an aggregate graph that skips every item
+-issue: Refuse web requests to script_server.php before it starts
+-issue: Say that another Boost run holds the lock instead of reporting retained work
+-issue: Show a valid item for missing ids in the Data Template, Graph Template item and CDEF item editors
+-issue: Show the full Data Sources page with its message when a data source edit is refused
+-issue: Start the configured number of collector processes on the main poller
+-issue: Stop poller_maintenance.php --force from removing Data Sources and graphs because their RRDfile is missing, which new and disabled Data Sources do not have yet
+-issue: Wrap long console submenu labels in every theme
 
 1.2.32
 -security#GHSA-227p-wv52-pjg5: Escape the spike-removal RRD path passed to the removespikes shell command
@@ -126,6 +206,7 @@ Cacti CHANGELOG
 -issue#3698: Record each registered background process's database connection, and end that connection when the process is killed for a timeout or found to have exited, so its statement stops running and its locks are released
 -issue#4311: Point a CDEF's DEF names (such as a,b,-) in an aggregate graph at each member graph's own data sources, and at their totals in a totalling item, instead of the first member's
 -issue#5454: List each orphaned graph once, including graphs whose graph item refers to a missing data source
+-issue#5461: Show Data Query graph mappings that are new, point to another Graph Template, or change their data source items or suggested values in the import preview
 -issue#5679: Attempt SNMP in Ping-OR-SNMP availability checks when ping fails
 -issue#6609: Return a controlled empty export when RRDtool XPORT omits metadata
 -issue#6684: Prevent VDEF-backed aggregate graph items from being emitted as XPORT data sources
@@ -151,6 +232,7 @@ Cacti CHANGELOG
 -issue#7429: Prevent monthly automation schedules from resetting next_start to 1970
 -issue#7430: Remove inert Automatically Trust Signer control from package import
 -issue#7456: Bind the selected operating system in automation discovery filters
+-issue#7458: Notify the administrator, without counting toward lockout, when an LDAP DN search fails because of the directory server or its configuration
 -issue#7490: Require complete graph template filter matches
 -issue#7493: SNMP walk for output_format fields used max OIDs instead of the device bulk walk size
 -issue#7506: Close open select menus when their scroll container moves
@@ -169,6 +251,7 @@ Cacti CHANGELOG
 -issue#7628: Reject incomplete selection payloads
 -issue#7630: Propagate background installation failures
 -issue#7666: cacti_exec() returned the wrong exit code and warned about a missing exit_code key
+-issue#7667: Keep the installer on the completion screen when revisiting a completed installation
 -issue#7699: Guard three divisors that PHP 8 makes fatal
 -issue#7702: CSP report endpoint size limit never triggers and rate-limit buckets accumulate
 -issue#7708: Bind the MIB column names in MibCache::select()
@@ -230,6 +313,7 @@ Cacti CHANGELOG
 -issue#8325: Fit the installer layout to narrow screens and restore heading font sizes
 -issue#8371: When drilling a Site Branch into a Device Template, the Tree view Graph Templates filter now lists only the Graph Templates present on that Device Template's devices
 -issue#8390: Reject dangling symlinks in validate_relative_path_within
+-issue#8395: Keep one issue per line in the Data Source Debug Issues tooltip
 -issue#8411: Compile gettext catalogs with portable basename arguments on FreeBSD
 -issue#8414: Restore tree-device and breadcrumb navigation from Time Graph View
 -issue#8415: Refresh the last-poll timestamp when selecting an automatic graph end time
@@ -255,7 +339,11 @@ Cacti CHANGELOG
 -issue#8581: Log the missing-RRD-file permission-assignment notice at medium poller verbosity instead of always
 -issue#8581: Bound Boost archive draining, isolate RRD failures, and make cleanup predictable
 -issue#8584: Only add the theme search filter icon when the filter input is visible
+-issue#8585: Fix Script Server performance issues with continual checks to the file include file path
+-issue#8588: Bound the Windows RRDtool acknowledgement read with the response deadline, and say when Boost discards queued samples for a removed, disabled or repointed data source
 -issue#8591: Keep a nested command substitution intact when a field follows it, and log and skip a script data source whose input string cannot be substituted safely
+-issue#8593: Add the filter search icon, placeholder and autocomplete setting to filters that are hidden by a collapsed panel when the page loads
+-issue#8594: Follow-up cleanups from #8559, #8572, #8574, #8578 and #8585 with no change in behavior
 -issue#8596: Discard stray output from Script Server functions and keep each response on one line
 -issue#8596: Keep device credentials out of cmd.php recache log messages
 -issue#8596: Keep host CPU and partition query values on one output line
@@ -296,6 +384,7 @@ Cacti CHANGELOG
 -issue#8745: Stop bracketing IPv4 and hostname SNMP targets on a non-default port so php-snmp gets and availability checks resolve them
 -issue#8763: Require canonical lists when decoding bulk-action selections
 -issue#8767: Require POST for maintenance utility mutations, bind poller synchronization intervals, and quote child paths and SNMP manager filters
+-issue#8774: Label every pinned setup-node action with its release
 -issue#8777: Keep RRDtool file permission rejections at the normal log level
 -issue#8777: Ignore RRDtool fetch lines without a numeric timestamp in RRDcheck
 -issue#8777: Report a failed session cleanup from the session garbage collector
@@ -370,9 +459,12 @@ Cacti CHANGELOG
 -issue#9269: Remove the data sources that have no graph when a device is deleted with its graphs and data sources, but keep one that a graph on another device still uses
 -issue#9270: Show the exact XML when a template export is output to the browser so it can be imported again
 -issue#9288: Pass one URI to ldap_connect() for each LDAP Server(s) entry, keeping a URI or port the entry names and never sending SSL in cleartext; close LDAP connections on every return, guard false LDAP results, read Getcn() attributes by their lower-case keys and pass the LDAP timeouts as integers
+-issue#9330: Create a template-provisioned user in the realm of the authentication method that signed them in, not the posted login realm, and refuse a Domains sign-in whose realm is not an enabled domain
 -issue#9344: Fix the user domain sort and page links, the user Groups tab form, the group settings tab, the group settings left after removing a group, the Preview View default view and the password-change prompt, edit a missing domain or group as new, and refuse a profile setting update or reset that names its setting with a list
 -issue#9352: Accept RRD updates sent through a write-only pipe, so realtime graphs stop logging "RRDtool did not acknowledge the update" and poller_output_empty.php no longer loops without draining poller_output
 -issue#9357: Note that translated strings formatted with arguments must now use %% for a literal percent sign instead of %%%, which requires Cacti 1.2.32 or later; plugins using %% in such strings should declare compat >= 1.2.32
+-issue#9359: Start the process registry empty when converting it from MEMORY to InnoDB, so Galera nodes do not carry their own rows into the replicated table
+-issue#9360: Record the host that registered each process, and only prune, signal or retire rows that this host registered
 -issue#9363: Escape the plugin author, version and requires values and the compatibility status on the Plugins page
 -issue#9364: Restrict filter links to http/https or relative URLs and escape the breadcrumb navigation URL
 -issue#9374: Bind the host and name filter values in poller_data_sources_reapply_names.php as query parameters; a host list with an entry that is not an id is now refused
@@ -380,6 +472,8 @@ Cacti CHANGELOG
 -issue#9374: Hex-escape markup characters in the raise_message JavaScript payload
 -issue#9374: Show the HTTP error dialog number, status and body as text
 -issue#9375: Include devices that have no device template when cli/add_device.php looks up existing descriptions, and resolve duplicate descriptions or addresses to the lowest device id that is not soft-deleted instead of the last one
+-issue#9376: Build valid SQL for the unrestricted tree branch list and leave out disabled and deleted devices
+-issue#9382: Rebuild the Boost work table during the 1.2.32 upgrade whenever its shape differs from a fresh install, but only when Boost is not running
 -issue#9386: The stock Test Network automation network no longer starts discovery on the first poller run after install
 -issue#9394: Mark the session, remember-me and CSRF cookies Secure and send HSTS when TLS ends at a reverse proxy (sites behind a TLS proxy with $proxy_headers enabled now receive HSTS), honour forwarded headers only from the addresses in the new $trusted_proxies setting when it is set, and do not treat an empty HTTPS server variable as HTTPS
 -issue#9394: Keep enforcing the inline Content-Security-Policy in Nonce Mode - Reporting Only and mark graph image, JSON and export responses private so shared caches do not store them
@@ -412,6 +506,7 @@ Cacti CHANGELOG
 -issue#9901: Keep encoded characters in page addresses, so that a filter with an ampersand survives a refresh
 -issue#9914: Refresh Device system information, including uptime, every 10 minutes instead of every 4 hours
 -issue#9914: Record the uptime an Uptime Goes Backwards check reads on the Device every poll, on the main server too from a Remote Data Collector
+-issue#9997: Let a Boost child take up to a minute to register before its archive is retained, and read the process registry shape without scanning every table, so a slow registration no longer replays the oldest archive every cycle
 -issue: Accept a main poller address resolved through the hosts file in remote_agent.php
 -issue: Accept a negative Unit Exponent Value when drawing a graph
 -issue: Accept only the offered aggregate graph types
@@ -463,7 +558,6 @@ Cacti CHANGELOG
 -issue: Fix Automation Graph and Tree Rule pages ending a form they never started, which broke their page script and posted rule saves twice
 -issue: Fix copy_user.php creating an enabled user with an empty name and exiting 0 on errors
 -issue: Fix rebuild_poller_cache.php rebuilding every Device when given --host-id and failing with --threads=0
--issue: Fix Script Server performance issues with continual checks to the file include file path
 -issue: Fix Spike Kill failing with a fatal error when an RRA holds only NaN samples
 -issue: Fix the Automation rule matching tables' sort links repeating the query string
 -issue: Fix the SNMP Agent notification log and RRDfile Checker searches, the SNMP receiver Logs tab search and paging, and the External Links Enabled sort

@@ -89,6 +89,8 @@ switch (get_request_var('action')) {
 
 		break;
 	case 'item':
+		graph_management_require_allowed(get_filter_request_var('id'));
+
 		top_header();
 		item();
 		bottom_footer();
@@ -128,9 +130,13 @@ switch (get_request_var('action')) {
 		break;
 	case 'lock':
 	case 'unlock':
+		graph_management_require_allowed(get_filter_request_var('id'));
+
 		$_SESSION['sess_graph_lock_id'] = get_filter_request_var('id');
 		$_SESSION['sess_graph_locked']  = (get_request_var('action') == 'lock' ? true:false);
 	case 'graph_edit':
+		graph_management_require_allowed(get_filter_request_var('id'));
+
 		top_header();
 		graph_edit();
 		bottom_footer();
@@ -227,6 +233,8 @@ function form_save() {
 		get_filter_request_var('host_id');
 	}
 
+	graph_management_require_allowed(get_request_var('local_graph_id'), get_request_var('host_id'));
+
 	$gt_id_unparsed      = get_nfilter_request_var('graph_template_id');
 	$gt_id_prev_unparsed = get_nfilter_request_var('graph_template_id_prev');
 	parse_validate_graph_template_id('graph_template_id');
@@ -318,14 +326,18 @@ function form_save() {
 		if (!is_error_message()) {
 			$local_graph_id = sql_save($save1, 'graph_local');
 
-			/**
-			 * Save the last time a graph was created/updated
-			 * for Caching.
-			 */
-			set_config_option('time_last_change_graph', time());
+			if ($local_graph_id) {
+				/**
+				 * Save the last time a graph was created/updated
+				 * for Caching.
+				 */
+				set_config_option('time_last_change_graph', time());
+			} else {
+				raise_message(2);
+			}
 		}
 
-		if (!is_error_message()) {
+		if (!is_error_message() && !empty($local_graph_id)) {
 			$save2['local_graph_id'] = $local_graph_id;
 			$graph_templates_graph_id = sql_save($save2, 'graph_templates_graph');
 
@@ -346,7 +358,7 @@ function form_save() {
 			}
 		}
 
-		if (!is_error_message()) {
+		if (!is_error_message() && !empty($local_graph_id)) {
 			$lg_template_id = db_fetch_cell_prepared('SELECT graph_template_id
 				FROM graph_local
 				WHERE id = ?',
@@ -836,6 +848,21 @@ function form_actions() {
 		$selected_items = sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items'));
 
 		if ($selected_items != false) {
+			$allowed_items = array();
+			foreach ($selected_items as $local_graph_id) {
+				if (is_graph_allowed((int) $local_graph_id, 0, false)) {
+					$allowed_items[] = (int) $local_graph_id;
+				}
+			}
+
+			if (cacti_sizeof($allowed_items) < cacti_sizeof($selected_items)) {
+				raise_message('permission_denied');
+			}
+
+			$selected_items = $allowed_items;
+		}
+
+		if (cacti_sizeof($selected_items)) {
 			if (get_request_var('drp_action') == '1') { // delete
 				if (!isset_request_var('delete_type')) {
 					set_request_var('delete_type', 1);
@@ -879,6 +906,8 @@ function form_actions() {
 				$failures = 0;
 				$success  = 0;
 				$host_id  = get_filter_request_var('host_id');
+
+				graph_management_require_allowed(0, $host_id);
 
 				for ($i=0;($i<cacti_count($selected_items));$i++) {
 					$local_graph_id = $selected_items[$i];
@@ -1082,6 +1111,14 @@ function form_actions() {
 					exit;
 				}
 
+				/* skipped items, items the builder drops and hidden Totals Only series can leave nothing to draw */
+				if (!aggregate_graph_has_visible_items($local_graph_id)) {
+					db_rollback_transaction();
+					$local_graph_id = $original_local_graph_id;
+					raise_message(5);
+					cacti_redirect('graphs.php');
+				}
+
 				if (!db_commit_transaction()) {
 					db_rollback_transaction();
 					$local_graph_id = $original_local_graph_id;
@@ -1136,6 +1173,7 @@ function form_actions() {
 	$i          = 0;
 	$graph_list = '';
 	$graph      = array();
+	$skipped    = false;
 
 	/* loop through each of the graphs selected on the previous page and get more info about them */
 	foreach ($_POST as $var => $val) {
@@ -1143,6 +1181,13 @@ function form_actions() {
 			/* ================= input validation ================= */
 			input_validate_input_number($matches[1]);
 			/* ==================================================== */
+
+			/* the action skips a graph the user may not manage, so do not offer it */
+			if (!is_graph_allowed((int) $matches[1], 0, false)) {
+				$skipped = true;
+
+				continue;
+			}
 
 			$graph_list .= '<li>' . html_escape(get_graph_title($matches[1])) . '</li>';
 			$graph_array[$i] = $matches[1];
@@ -1157,6 +1202,10 @@ function form_actions() {
 
 			$i++;
 		}
+	}
+
+	if ($skipped) {
+		raise_message('permission_denied');
 	}
 
 	top_header();
@@ -1387,7 +1436,8 @@ function form_actions() {
 
 					if ($data_query > 0) {
 						$data_query_info = get_data_query_array($data_query);
-						foreach($data_query_info['fields'] as $field_name => $field_array) {
+						/* a Data Query whose XML file can not be read has no fields */
+						foreach($data_query_info['fields'] ?? array() as $field_name => $field_array) {
 							if ($field_array['direction'] == 'input' || $field_array['direction'] == 'input-output') {
 								$helper_string .= ($helper_string != '' ? ', ':'') . '|query_' . $field_name . '|';
 							}
@@ -1946,7 +1996,7 @@ function graph_edit() {
 			'action' => 'ajax_hosts_noany',
 			'none_value' => __('None'),
 			'id' => $host_id,
-			'value' => db_fetch_cell_prepared('SELECT description FROM host WHERE id = ?', array($host_id)),
+			'value' => get_allowed_device_description($host_id),
 			),
 		'graph_template_graph_id' => array(
 			'method' => 'hidden',
@@ -2347,7 +2397,7 @@ function graph_management() {
 	} elseif (get_request_var('host_id') == 0) {
 		$header = __('Graph Management [ Non Device Based ]');
 	} else {
-		$description = db_fetch_cell_prepared('SELECT description FROM host WHERE id = ?', array(get_request_var('host_id')));
+		$description = get_allowed_device_description(get_request_var('host_id'));
 		$header = __esc('Graph Management [ %s ]', $description);
 	}
 

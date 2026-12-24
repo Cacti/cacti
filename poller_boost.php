@@ -38,6 +38,9 @@ require_once($config['base_path'] . '/lib/dsstats.php');
 require_once($config['base_path'] . '/lib/rrdcheck.php');
 require_once($config['base_path'] . '/lib/rrd.php');
 
+/* seconds a launched child may take to bootstrap and register before the parent presumes it lost */
+define('BOOST_CHILD_START_GRACE', 60);
+
 /* get the boost polling cycle */
 $max_run_duration = read_config_option('boost_rrd_update_max_runtime');
 
@@ -68,6 +71,9 @@ $boost_worker_accounting = array(
 	'discarded_samples' => 0,
 );
 
+/** @var array<int, array{archived: int, queued: int}> $boost_discarded_sources Per-child discards for sources with no poller item. */
+$boost_discarded_sources = array();
+
 /** @var array<string, int|bool> $boost_backend_circuit Per-child backend failure window. */
 $boost_backend_circuit = array(
 	'successes'            => 0,
@@ -80,7 +86,7 @@ $boost_backend_circuit = array(
 if (cacti_sizeof($parms)) {
 	foreach($parms as $parameter) {
 		if (strpos($parameter, '=')) {
-			[$arg, $value] = explode('=', $parameter);
+			[$arg, $value] = explode('=', $parameter, 2);
 		} else {
 			$arg = $parameter;
 			$value = '';
@@ -190,7 +196,7 @@ if ($child == false) {
 	$interval_minutes = (int) read_config_option('boost_rrd_update_interval');
 	$seconds_offset   = ($interval_minutes > 0 ? $interval_minutes : 120) * 60;
 
-	$run_now = boost_time_to_run($forcerun, $current_time, $last_run_time, $next_run_time);
+	$run_now = boost_time_to_run($forcerun, $current_time, $last_run_time, $next_run_time, $archive_busy);
 
 	if ($run_now) {
 		/**
@@ -224,6 +230,8 @@ if ($child == false) {
 
 		/* we will warn if the process is taking extra long */
 		if (!register_process_start('boost', 'master', $config['poller_id'], read_config_option('boost_rrd_update_max_runtime') * 3)) {
+			cacti_log('NOTE: Boost could not register its master process, so this run ends without processing.', $forcerun, 'BOOST', $forcerun ? POLLER_VERBOSITY_NONE : POLLER_VERBOSITY_MEDIUM);
+
 			exit(0);
 		}
 
@@ -337,7 +345,8 @@ if ($child == false) {
 
 		/* log the end time of the process */
 		set_config_option('boost_last_end_time', time());
-	} else {
+	} elseif (!$archive_busy) {
+		/* a run holding the archive lock is still processing, so its status is left alone */
 		set_config_option('boost_poller_status', 'complete');
 		set_config_option('boost_poller_started', 0);
 	}
@@ -463,8 +472,16 @@ function boost_kill_running_processes($wait_seconds = 10) {
 	}
 
 	$waiting = array();
+	$foreign = array();
 
 	foreach($processes as $p) {
+		/* another host's Boost process cannot be tested or signalled from here, so takeover waits
+		 * until it releases its row or its timeout retires it */
+		if (!cacti_process_registry_row_is_local($p)) {
+			$foreign[] = $p;
+			continue;
+		}
+
 		$pid = (int) $p['pid'];
 
 		if (is_system_pid($pid)) {
@@ -499,7 +516,13 @@ function boost_kill_running_processes($wait_seconds = 10) {
 			}
 		}
 
-		if (!cacti_sizeof($waiting)) {
+		foreach($foreign as $index => $p) {
+			if (!cacti_process_registry_row_held($p)) {
+				unset($foreign[$index]);
+			}
+		}
+
+		if (!cacti_sizeof($waiting) && !cacti_sizeof($foreign)) {
 			return true;
 		}
 
@@ -508,6 +531,10 @@ function boost_kill_running_processes($wait_seconds = 10) {
 
 	foreach($waiting as $p) {
 		cacti_log(sprintf('ERROR: Boost PID %d did not terminate before the takeover deadline.', $p['pid']), true, 'BOOST');
+	}
+
+	foreach($foreign as $p) {
+		cacti_log(sprintf('ERROR: Boost %s PID %d registered on host %s has neither ended nor timed out, so it cannot be taken over from here.', ucfirst($p['taskname']), $p['pid'], $p['hostname']), true, 'BOOST');
 	}
 
 	return false;
@@ -554,7 +581,10 @@ function boost_child_process_still_running($pid) {
  * @return int|false Active child count, or false when process state cannot be read.
  */
 function boost_processes_running() {
-	$processes = db_fetch_assoc('SELECT tasktype, taskname, taskid, pid
+	/* a child that died with the host this poller moved from would hold the drain open */
+	cacti_process_registry_retire_expired_foreign('boost', 'child');
+
+	$processes = db_fetch_assoc('SELECT *
 		FROM processes
 		WHERE tasktype = \'boost\'
 		AND taskname = \'child\'');
@@ -567,7 +597,8 @@ function boost_processes_running() {
 	}
 
 	foreach((array) $processes as $process) {
-		if (boost_child_process_still_running($process['pid'])) {
+		/* a child registered on another host is running until its timeout retires it */
+		if (!cacti_process_registry_row_is_local($process) || boost_child_process_still_running($process['pid'])) {
 			$running++;
 			continue;
 		}
@@ -984,6 +1015,7 @@ function boost_drain_archive($table) {
 	}
 
 	cacti_log('INFO: Boost spawning child processes for oldest archive ' . $table . '.', true, 'BOOST');
+	$launch_time       = time();
 	$expected_children = boost_launch_children();
 
 	if ($expected_children < 1) {
@@ -1003,6 +1035,16 @@ function boost_drain_archive($table) {
 		if ($running_children === 0) {
 			if ($completed_children >= $expected_children) {
 				break;
+			}
+
+			/* a launched child only becomes visible once it has bootstrapped and registered */
+			if (time() - $launch_time < BOOST_CHILD_START_GRACE) {
+				boost_debug(sprintf('Waiting for %s of %s launched children to register.',
+					$expected_children - $completed_children,
+					$expected_children));
+				sleep(2);
+
+				continue;
 			}
 
 			cacti_log('WARNING: Boost child exited without recording completion; retaining archive table ' . $table . '.', true, 'BOOST');
@@ -1068,11 +1110,14 @@ function boost_drain_archive($table) {
  * @param int $current_time The current time.
  * @param int $last_run_time The last run time.
  * @param int $next_run_time The next run time.
+ * @param bool $archive_busy Set to true when another session is confirmed to hold the archive
+ *   lock, so the caller leaves the status of that run alone.
  *
  * @return bool True on success, false otherwise.
  */
-function boost_time_to_run($forcerun, $current_time, $last_run_time, $next_run_time) {
-	$run_now = false;
+function boost_time_to_run($forcerun, $current_time, $last_run_time, $next_run_time, &$archive_busy = false) {
+	$run_now      = false;
+	$archive_busy = false;
 
 	boost_debug("Checking if Boost is ready to run.");
 
@@ -1123,12 +1168,39 @@ function boost_time_to_run($forcerun, $current_time, $last_run_time, $next_run_t
 		$due_failures = boost_failure_table_exists_uncached() ?
 			(bool) db_fetch_cell('SELECT 1 FROM poller_output_boost_failures WHERE next_retry <= NOW() LIMIT 1') : false;
 
-		if (cacti_sizeof($retained_archives) || $due_failures) {
+		/* a running Boost holds the archive lock while it writes its archive, which is not retained work;
+		   it can hold it before its archive table exists, so the lock is checked even without one */
+		$archive_busy = false;
+		$archive_lock = boost_acquire_archive_lifecycle_lock(0);
+
+		if ($archive_lock !== false) {
+			boost_release_archive_lifecycle_lock($archive_lock);
+		} else {
+			/* only a lock another session holds is contention, a failed lock query is not */
+			$archive_busy = (int) db_fetch_cell_prepared('SELECT IS_USED_LOCK(?)', array('boost.archive.lifecycle')) > 0;
+		}
+
+		if ($archive_busy) {
+			/* a forced run is started by hand, so say why the archive is left alone without --debug */
+			if ($forcerun) {
+				cacti_log('NOTE: Another session holds the Boost archive lock.', true, 'BOOST', POLLER_VERBOSITY_NONE);
+			} else {
+				boost_debug('Another session holds the Boost archive lock.');
+			}
+		}
+
+		if ((cacti_sizeof($retained_archives) && !$archive_busy) || $due_failures) {
 			$run_now = true;
 			set_config_option('boost_next_run_time', $next_run_time);
 			boost_debug('Retained Boost work found; scheduling bounded automatic recovery.');
 		} else {
-			$current_records = boost_get_total_rows($max_records);
+			/* the archive another run is writing is its work, so only the live rows count then */
+			if ($archive_busy) {
+				$current_records = (int) db_fetch_cell('SELECT COUNT(*)
+					FROM (SELECT 1 FROM poller_output_boost LIMIT ' . ($max_records + 1) . ') AS boost_rows');
+			} else {
+				$current_records = boost_get_total_rows($max_records);
+			}
 
 			boost_debug('Records Found:' . $current_records . ', Max Threshold:' . $max_records . '.');
 
@@ -1191,7 +1263,6 @@ function boost_output_rrd_data($child) {
 
 	$rrd_updates       = 0;
 	$processed_rows    = 0;
-	$rrdtool_pipe      = rrd_init(true, true);
 	$runtime_exceeded  = false;
 
 	if (!boost_is_valid_archive_table($archive_table) || !boost_dynamic_table_exists_uncached($archive_table)) {
@@ -1201,12 +1272,10 @@ function boost_output_rrd_data($child) {
 	}
 
 	if ($range_start <= 0 || $range_end < $range_start) {
-		if (is_resource($rrdtool_pipe) || is_array($rrdtool_pipe)) {
-			rrd_close($rrdtool_pipe);
-		}
-
 		return 0;
 	}
+
+	$rrdtool_pipe = rrd_init(true, true);
 
 	if (!is_resource($rrdtool_pipe) && !is_array($rrdtool_pipe)) {
 		cacti_log('ERROR: Boost could not initialize an acknowledged RRDtool worker.', true, 'BOOST');
@@ -1234,6 +1303,7 @@ function boost_output_rrd_data($child) {
 		$pass_rows = boost_process_local_data_ids($child, $rrdtool_pipe);
 
 		if ($pass_rows < 0) {
+			boost_report_discarded_sources();
 			rrd_close($rrdtool_pipe);
 
 			return -1;
@@ -1255,6 +1325,8 @@ function boost_output_rrd_data($child) {
 	}
 
 	boost_debug("Processing Complete for Boost Process $child.  It took $curpass passed to complete.");
+
+	boost_report_discarded_sources();
 
 	/* log memory usage */
 	if (function_exists('memory_get_peak_usage')) {
@@ -1641,7 +1713,7 @@ function boost_process_local_data_ids($child, $rrdtool_pipe) {
 								cacti_log("Parsed MULTI output field '" . $matches[0] . ':' . $field . "' [map " . $matches[0] . '->' . $field . ']', true, 'BOOST', ($debug ? POLLER_VERBOSITY_NONE:POLLER_VERBOSITY_HIGH));
 
 								if (trim(read_config_option('path_boost_log')) != '') {
-									print "DEBUG: Parsed MULTI output field in path 1 '" . $matches[0] . "' [map " . $field . '->' . $field . ']' . PHP_EOL;
+									print "DEBUG: Parsed MULTI output field in path 1 '" . $matches[0] . "' [map " . $matches[0] . '->' . $field . ']' . PHP_EOL;
 								}
 
 								$rrd_tmpl .= ($rrd_tmpl != '' ? ':':'') . $field;
@@ -1683,7 +1755,7 @@ function boost_process_local_data_ids($child, $rrdtool_pipe) {
 										cacti_log("Parsed MULTI output field in path 2 '" . $matches[0] . ':' . $matches[1] . "' [map " . $matches[0] . '->' . $field . ']', true, 'BOOST', ($debug ? POLLER_VERBOSITY_NONE:POLLER_VERBOSITY_HIGH));
 
 										if (trim(read_config_option('path_boost_log')) != '') {
-											print "DEBUG: Parsed MULTI output field '" . $matches[0] . "' [map " . $matches[1] . '->' . $field . ']' . PHP_EOL;
+											print "DEBUG: Parsed MULTI output field '" . $matches[0] . "' [map " . $matches[0] . '->' . $field . ']' . PHP_EOL;
 										}
 
 										$rrd_tmpl .= ($rrd_tmpl != '' ? ':':'') . $field;
@@ -1701,12 +1773,8 @@ function boost_process_local_data_ids($child, $rrdtool_pipe) {
 										$buflen += 2;
 									}
 
-									if (trim(read_config_option('path_boost_log')) != '') {
-										print "DEBUG: Parsed MULTI output field '" . $matches[0] . "' [map " . $matches[1] . '->' . $nt_rrd_field_names[$matches[1]] . ']' . PHP_EOL;
-									}
+									$vals_in_buffer++;
 								}
-
-								$vals_in_buffer++;
 							}
 						}
 					}
@@ -1875,7 +1943,7 @@ function boost_backend_circuit_open() {
  * @return bool True on success, false otherwise.
  */
 function boost_process_output($local_data_id, $outarray, $rrd_path, $rrd_tmplp, $rrdtool_pipe) {
-	global $boost_worker_accounting, $boost_backend_circuit;
+	global $boost_worker_accounting, $boost_backend_circuit, $boost_discarded_sources;
 
 	$outbuf = '';
 	if (cacti_sizeof($outarray)) {
@@ -1889,14 +1957,16 @@ function boost_process_output($local_data_id, $outarray, $rrd_path, $rrd_tmplp, 
 
 	if ($rrd_path == '') {
 		$boost_worker_accounting['discarded_samples'] += $measure['count'];
-		$superseded = boost_clear_superseded_rrd_failure($local_data_id, $measure['latest']);
+		$superseded = (int) boost_clear_superseded_rrd_failure($local_data_id, $measure['latest']);
+		$boost_worker_accounting['discarded_samples'] += $superseded;
 
-		if ($superseded > 0) {
-			$boost_worker_accounting['discarded_samples'] += $superseded;
-			cacti_log(sprintf('WARNING: Boost explicitly discarded %d queued failed sample update(s) after Local Data ID %d was removed.',
-				$superseded,
-				$local_data_id), true, 'BOOST');
+		/* reported once per child run by boost_report_discarded_sources() */
+		if (!isset($boost_discarded_sources[$local_data_id])) {
+			$boost_discarded_sources[$local_data_id] = array('archived' => 0, 'queued' => 0);
 		}
+
+		$boost_discarded_sources[$local_data_id]['archived'] += $measure['count'];
+		$boost_discarded_sources[$local_data_id]['queued']   += $superseded;
 
 		return true;
 	}
@@ -1958,6 +2028,50 @@ function boost_process_output($local_data_id, $outarray, $rrd_path, $rrd_tmplp, 
 	boost_record_backend_result(true);
 
 	return true;
+}
+
+/**
+ * Log one summary warning for archived and queued samples discarded because their data sources
+ * have no poller item (removed or disabled).
+ *
+ * The warning is emitted at most once per child run, whether or not a queued failure was also
+ * cleared, and lists at most $max_ids Local Data IDs so a mass disable cannot flood the log.
+ *
+ * @param int $max_ids Maximum number of Local Data IDs named in the warning.
+ *
+ * @return void No value is returned.
+ */
+function boost_report_discarded_sources($max_ids = 20) {
+	global $boost_discarded_sources;
+
+	if (!is_array($boost_discarded_sources) || !cacti_sizeof($boost_discarded_sources)) {
+		return;
+	}
+
+	$archived = 0;
+	$queued   = 0;
+
+	foreach($boost_discarded_sources as $counts) {
+		$archived += $counts['archived'];
+		$queued   += $counts['queued'];
+	}
+
+	$ids = array_keys($boost_discarded_sources);
+	sort($ids, SORT_NUMERIC);
+
+	$listed = implode(', ', array_slice($ids, 0, $max_ids));
+
+	if (cacti_sizeof($ids) > $max_ids) {
+		$listed .= sprintf(' and %d more', cacti_sizeof($ids) - $max_ids);
+	}
+
+	cacti_log(sprintf('WARNING: Boost explicitly discarded %d archived sample update(s) and %d queued failed sample update(s) for %d Local Data ID(s) that were removed or disabled (they have no poller item): %s.',
+		$archived,
+		$queued,
+		cacti_sizeof($ids),
+		$listed), true, 'BOOST');
+
+	$boost_discarded_sources = array();
 }
 
 /**

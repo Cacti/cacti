@@ -151,9 +151,10 @@ msgstr "Kanselleer"
 #: color_templates.php color_templates_items.php data_input.php
 #: data_queries.php data_source_profiles.php data_sources.php
 #: data_templates.php gprint_presets.php graph_templates.php graphs.php
-#: host.php host_templates.php lib/clog_webapi.php lib/html.php
-#: lib/html_reports.php links.php managers.php pollers.php sites.php tree.php
-#: user_admin.php user_domains.php user_group_admin.php vdef.php
+#: host.php host_templates.php install/install.php lib/clog_webapi.php
+#: lib/html.php lib/html_reports.php links.php managers.php pollers.php
+#: sites.php tree.php user_admin.php user_domains.php user_group_admin.php
+#: vdef.php
 msgid "Continue"
 msgstr "Gaan voort"
 
@@ -15544,6 +15545,12 @@ msgid "No templates were selected for import"
 msgstr "Geen sjablone is vir invoer gekies nie"
 
 #: lib/installer.php
+#, fuzzy, php-format
+#| msgid "ERROR: Unable to query the installed database schema"
+msgid "ERROR: Unable to import the template packages: %s"
+msgstr "FOUT: Kan nie navraag doen op die geïnstalleerde databasisskema nie"
+
+#: lib/installer.php
 msgid "Updating remote configuration file"
 msgstr "Werk afgeleë konfigurasielêer by"
 
@@ -20957,6 +20964,12 @@ msgstr "Geen SNMP-kennisgewings nie"
 #| msgid "Always Off"
 msgid "Always Notify"
 msgstr "Altyd af"
+
+#: data_sources.php
+#, fuzzy
+#| msgid "Access Denied! User account locked."
+msgid "Access Denied to Data Source."
+msgstr "Toegang Geweier! Gebruikersrekening gesluit."
 
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Dit is die maksimum aantal dae voordat onaktiewe rekeninge gedeaktiveer word. Die Admin-rekening is van hierdie beleid uitgesluit."

@@ -151,9 +151,10 @@ msgstr "Otkaži"
 #: color_templates.php color_templates_items.php data_input.php
 #: data_queries.php data_source_profiles.php data_sources.php
 #: data_templates.php gprint_presets.php graph_templates.php graphs.php
-#: host.php host_templates.php lib/clog_webapi.php lib/html.php
-#: lib/html_reports.php links.php managers.php pollers.php sites.php tree.php
-#: user_admin.php user_domains.php user_group_admin.php vdef.php
+#: host.php host_templates.php install/install.php lib/clog_webapi.php
+#: lib/html.php lib/html_reports.php links.php managers.php pollers.php
+#: sites.php tree.php user_admin.php user_domains.php user_group_admin.php
+#: vdef.php
 msgid "Continue"
 msgstr "Nastavi"
 
@@ -15583,6 +15584,12 @@ msgid "No templates were selected for import"
 msgstr "Nijedan šablon nije odabran za uvoz"
 
 #: lib/installer.php
+#, fuzzy, php-format
+#| msgid "ERROR: Unable to query the installed database schema"
+msgid "ERROR: Unable to import the template packages: %s"
+msgstr "GREŠKA: Nije moguće izvršiti upit nad instaliranom šemom baze podataka"
+
+#: lib/installer.php
 msgid "Updating remote configuration file"
 msgstr "Ažuriranje udaljene konfiguracijske datoteke"
 
@@ -21038,6 +21045,12 @@ msgstr "Nema SNMP obavještenja"
 #| msgid "Always Off"
 msgid "Always Notify"
 msgstr "Uvijek isključeno"
+
+#: data_sources.php
+#, fuzzy
+#| msgid "Access Denied! User account locked."
+msgid "Access Denied to Data Source."
+msgstr "Pristup odbijen! Korisnički račun je zaključan."
 
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Ovo je maksimalan broj dana prije nego što neaktivni računi budu onemogućeni. Administratorski račun je izuzet iz ove politike."

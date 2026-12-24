@@ -83,7 +83,7 @@ PHP;
 		expect($exitCode)->toBe(0, "Probe failed (stderr: $stderr, stdout: $stdout)");
 
 		$decoded = json_decode($stdout, true);
-		expect(is_array($decoded))->toBeTrue("Invalid JSON from probe: $stdout (stderr: $stderr)");
+		expect($decoded)->toBeArray();
 
 		return $decoded;
 	} finally {
@@ -762,6 +762,9 @@ function api_data_source_remove_multi(\$ds) {
 	\$GLOBALS['ds_removed'][] = array_values(\$ds);
 }
 function db_execute(\$sql) {}
+function db_execute_prepared(\$sql, \$params = []) {
+	\$GLOBALS['prepared'][] = ['sql' => \$sql, 'params' => \$params];
+}
 function db_fetch_assoc_prepared(\$sql, \$params = []) {
 	if (!str_contains(\$sql, 'aggregate_graphs_items')) {
 		return [];
@@ -785,12 +788,21 @@ echo json_encode([
 	'events'         => \$GLOBALS['events'],
 	'sql_log'        => \$GLOBALS['sql_log'],
 	'ds_removed'     => \$GLOBALS['ds_removed'],
+	'prepared'       => \$GLOBALS['prepared'] ?? [],
 ]);
 PHP);
 
 	expect($result['disassoc_calls'])->toBe(2);
 	expect(array_slice($result['events'], 0, 3))->toBe(['disassoc:10', 'disassoc:11', 'sql']);
 	expect($result['ds_removed'])->toBe([[500]]);
+
+	$graphDeletes = array_values(array_filter($result['prepared'], static fn (array $call) : bool => str_starts_with($call['sql'], 'DELETE FROM ')));
+	expect($graphDeletes)->toHaveCount(5);
+
+	foreach ($graphDeletes as $call) {
+		expect($call['sql'])->toContain('IN (?, ?)')
+			->and($call['params'])->toBe([10, 11]);
+	}
 
 	$countSql = $result['sql_log'][1];
 	expect($countSql)->toContain('WHERE dtd.local_data_id IN (500)');

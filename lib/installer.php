@@ -190,13 +190,19 @@ class Installer implements JsonSerializable {
 			}
 		} elseif ($step >= Installer::STEP_COMPLETE) {
 			$install_version = (string) read_config_option('install_version', true);
+
+			// A saved completion step may outlive the database version it belongs to.
+			$version_matches = $step == Installer::STEP_COMPLETE
+				? $this->shouldRedirectToHome()
+				: cacti_version_compare(CACTI_VERSION, $install_version, '==');
+
 			log_install_high('step', 'Previously complete: ' . clean_up_lines(var_export($install_version, true)));
 
 			if ($this->isFailedInstallBeingPolled($step, $install_params, read_config_option('install_error', true))) {
 				/* The install page is still polling a failed run: keep the error
 				 * report on screen instead of resetting the wizard underneath it. */
 				$install_params = array();
-			} elseif (!cacti_version_compare(CACTI_VERSION, $install_version, '==')) {
+			} elseif (!$version_matches) {
 				log_install_debug('step', 'Does not match: ' . clean_up_lines(var_export(CACTI_VERSION, true)));
 				db_execute('DELETE FROM settings WHERE name LIKE \'install_%\'');
 
@@ -891,7 +897,7 @@ class Installer implements JsonSerializable {
 	 * setCSRFSecret() - Initializes the installer-owned CSRF secret. Used as part of Cacti's lib
 	 * functionality.
 	 *
-	 * @return void No value is returned.
+	 * @return string The failure, or an empty string when the secret is in place.
 	 */
 	private function setCSRFSecret() {
 		global $config;
@@ -904,10 +910,9 @@ class Installer implements JsonSerializable {
 		if (!empty($config['path_csrf_secret'])) {
 			$path_csrf_secret = cacti_csrf_external_secret_path($config['path_csrf_secret']);
 			if (!cacti_csrf_external_path_is_safe($path_csrf_secret)) {
-				$this->addError(Installer::STEP_PERMISSION_CHECK, 'CSRF', $path_csrf_secret, __('The external CSRF secret must be outside the Cacti document root'));
 				$this->setProgress(Installer::PROGRESS_CSRF_END);
 
-				return;
+				return __('The external CSRF secret must be outside the Cacti document root');
 			}
 
 			$secret = cacti_csrf_read_external_secret($path_csrf_secret);
@@ -915,11 +920,10 @@ class Installer implements JsonSerializable {
 			if (!cacti_csrf_secret_is_valid($secret)) {
 				$secret = csrf_generate_secret();
 				if (!csrf_write_secret_atomic($path_csrf_secret, $secret)) {
-					$this->addError(Installer::STEP_PERMISSION_CHECK, 'CSRF', $path_csrf_secret, __('Unable to create the external CSRF secret'));
 					log_install_high('csrf', 'setCSRFSecret(): Unable to create external secret');
 					$this->setProgress(Installer::PROGRESS_CSRF_END);
 
-					return;
+					return __('Unable to create the external CSRF secret');
 				}
 			}
 		} else {
@@ -932,11 +936,10 @@ class Installer implements JsonSerializable {
 			set_config_option('csrf_secret', $secret, true);
 			$stored_secret = read_config_option('csrf_secret', true);
 			if (!is_string($stored_secret) || !hash_equals($secret, $stored_secret)) {
-				$this->addError(Installer::STEP_PERMISSION_CHECK, 'CSRF', 'settings', __('Unable to persist the CSRF secret'));
 				log_install_high('csrf', 'setCSRFSecret(): Unable to verify database secret');
 				$this->setProgress(Installer::PROGRESS_CSRF_END);
 
-				return;
+				return __('Unable to persist the CSRF secret');
 			}
 		}
 
@@ -945,6 +948,8 @@ class Installer implements JsonSerializable {
 		}
 
 		$this->setProgress(Installer::PROGRESS_CSRF_END);
+
+		return '';
 	}
 
 	/**
@@ -3714,7 +3719,6 @@ class Installer implements JsonSerializable {
 
 	private function install() {
 		global $config;
-		$failure = '';
 
 		switch ($this->mode) {
 			case Installer::MODE_UPGRADE:
@@ -3733,11 +3737,12 @@ class Installer implements JsonSerializable {
 		$this->setProgress(Installer::PROGRESS_START);
 
 		$this->convertDatabase();
-		$this->setCSRFSecret();
+		$failure = $this->setCSRFSecret();
 
-		if ($this->mode == Installer::MODE_POLLER) {
+		/* without a CSRF secret nothing else runs, so the run can be repeated once it is fixed */
+		if (empty($failure) && $this->mode == Installer::MODE_POLLER) {
 			$failure = $this->installPoller();
-		} else {
+		} elseif (empty($failure)) {
 			if ($this->mode == Installer::MODE_INSTALL) {
 				$failure = $this->installTemplate();
 				if (empty($failure)) {
@@ -3779,6 +3784,8 @@ class Installer implements JsonSerializable {
 			$this->setStep(Installer::STEP_COMPLETE);
 		} else {
 			log_install_always('', $failure);
+			/* the CLI prints getErrors() at the error step, so the reason has to be in the list */
+			$this->addError(Installer::STEP_ERROR, 'Install', 'Failure', $failure);
 			$this->setProgress(Installer::PROGRESS_COMPLETE);
 			$this->setStep(Installer::STEP_ERROR);
 		}
@@ -3864,6 +3871,8 @@ class Installer implements JsonSerializable {
 
 		$this->setProgress(Installer::PROGRESS_TEMPLATES_BEGIN);
 
+		$failed = array();
+
 		if (cacti_sizeof($templates)) {
 			log_install_always('', __('Found %s templates to install', cacti_sizeof($templates)));
 			$path = $config['base_path'] . '/install/templates/';
@@ -3881,7 +3890,8 @@ class Installer implements JsonSerializable {
 					set_install_config_option('install_updated', microtime(true));
 
 					$info = import_package_get_details($path . $package);
-					$result = import_package($path . $package, $this->profile, false, false, false, false, true, array(), array(), $info['class'], true);
+					/* a damaged package has no details, its import then fails */
+					$result = import_package($path . $package, $this->profile, false, false, false, false, true, array(), array(), $info['class'] ?? '', true);
 
 					if ($result !== false) {
 						log_install_always('', __('Import of Package #%s \'%s\' under Profile \'%s\' succeeded', $i, $package, $this->profile));
@@ -3891,7 +3901,7 @@ class Installer implements JsonSerializable {
 
 				if ($result === false) {
 					log_install_always('', __('Import of Package #%s \'%s\' under Profile \'%s\' failed', $i, $package, $this->profile));
-					$this->addError(Installer::STEP_ERROR, 'Package:'.$package, 'FAIL: XML version code error');
+					$failed[] = $package;
 				}
 			}
 
@@ -3926,6 +3936,11 @@ class Installer implements JsonSerializable {
 		}
 
 		$this->setProgress(Installer::PROGRESS_TEMPLATES_END);
+
+		if (cacti_sizeof($failed)) {
+			/* install() then leaves the version unchanged, so the import can be retried */
+			return __('ERROR: Unable to import the template packages: %s', implode(', ', $failed));
+		}
 
 		return '';
 	}
@@ -4465,11 +4480,9 @@ class Installer implements JsonSerializable {
 	 * @return string The resulting string.
 	 */
 	public static function getInstallLog() {
-		global $config;
-
 		$page_nr = 1;
 		$total_rows = 500;
-		$logcontents = tail_file($config['base_path'] . '/log/cacti.log', 100, -1, ' INSTALL:' , $page_nr, $total_rows);
+		$logcontents = tail_file(cacti_log_file(), 100, -1, ' INSTALL:' , $page_nr, $total_rows);
 
 		$output_log = '';
 		foreach ($logcontents as $logline) {

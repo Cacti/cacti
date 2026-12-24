@@ -4,8 +4,8 @@
         <testsuite name="Discovery">
             <directory suffix="Test.php">Unit/Core/Automation</directory>
             <file>Unit/Ui/Html/DrawEditFormChangeActionTest.php</file>
-            <file>integration/AutomationMonthlyScheduleIntegrationTest.php</file>
-            <file>integration/AutomationNextHostRangeIntegrationTest.php</file>
+            <file>Integration/AutomationMonthlyScheduleIntegrationTest.php</file>
+            <file>Integration/AutomationNextHostRangeIntegrationTest.php</file>
         </testsuite>
     </testsuites>
 </phpunit>

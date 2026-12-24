@@ -75,6 +75,11 @@ function read_config_option($name) {
 function set_config_option($name, $value) {
 }
 
+/* the save paths check graph permissions since #10065; the probe user may see every graph */
+function is_graph_allowed($local_graph_id, $user_id = 0) {
+	return true;
+}
+
 function cacti_sizeof($value) {
 	return is_array($value) ? count($value) : 0;
 }
@@ -130,6 +135,13 @@ function csrf_require_post() {
 
 function raise_message($id, $message = '', $level = MESSAGE_LEVEL_NONE) {
 	probe_call('raise_message:' . $id);
+}
+
+/* the graph and data source saves check permissions since #10065; the probe user may change every one */
+function graph_management_require_allowed($local_graph_id, $host_id = 0) {
+}
+
+function data_source_require_authorized($local_data_id, $host_id = 0) {
 }
 
 function raise_message_html($id, $message = '', $level = MESSAGE_LEVEL_NONE) {

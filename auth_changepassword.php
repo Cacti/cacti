@@ -91,11 +91,14 @@ $user = db_fetch_row_prepared('SELECT *
 
 $version = get_cacti_version();
 
-if (!cacti_sizeof($user) || $user['realm'] != 0) {
+if (!cacti_sizeof($user) || $user['realm'] != 0 || $user['enabled'] != 'on') {
 	if (!cacti_sizeof($user)) {
 		raise_message(44);
-	} else {
+	} elseif ($user['realm'] != 0) {
 		raise_message('nodomainpassword');
+	} else {
+		/* an account disabled while this session was open may not set a password */
+		raise_message('nopassword');
 	}
 
 	cacti_redirect($return);
@@ -198,22 +201,25 @@ case 'changepassword':
 				AND enabled = 'on'",
 				array($user_id));
 
-			$op = $h['password'];
-			$h = explode('|', $h['password_history']);
+			/* only an enabled local account keeps a history */
+			if (cacti_sizeof($h)) {
+				$op = $h['password'];
+				$h  = explode('|', $h['password_history']);
 
-			while (cacti_count($h) > $history - 1) {
-				array_shift($h);
+				while (cacti_count($h) > $history - 1) {
+					array_shift($h);
+				}
+
+				$h[] = $op;
+				$h   = implode('|', $h);
+
+				db_execute_prepared("UPDATE user_auth
+					SET password_history = ?
+					WHERE id = ?
+					AND realm = 0
+					AND enabled = 'on'",
+					array($h, $user_id));
 			}
-
-			$h[] = $op;
-			$h = implode('|', $h);
-
-			db_execute_prepared("UPDATE user_auth
-				SET password_history = ?
-				WHERE id = ?
-				AND realm = 0
-				AND enabled = 'on'",
-				array($h, $user_id));
 		}
 
 		db_execute_prepared('INSERT IGNORE INTO user_log
@@ -289,44 +295,71 @@ $secpass_tooltip .= $secpass_body;
 $selectedTheme = get_selected_theme();
 
 if (isset_request_var('ref')) {
-	$ref_parts   = parse_url(get_nfilter_request_var('ref'));
-	$valid       = true;
+	$ref       = (string) get_nfilter_request_var('ref');
+	$ref_parts = parse_url($ref);
+	$valid     = true;
 
-	if (isset($ref_parts['user']) || isset($ref_parts['pass'])) {
+	if (!is_array($ref_parts) || trim($ref) !== $ref || preg_match('/[\x00-\x1f\x7f\\\\]/', $ref)) {
+		/* unparseable, padded, CR/LF or other control characters, or a backslash that browsers read as '/' */
+		$valid = false;
+	} elseif (isset($ref_parts['user']) || isset($ref_parts['pass'])) {
+		$valid = false;
+	} elseif (isset($ref_parts['scheme']) && !in_array(strtolower($ref_parts['scheme']), array('http', 'https'), true)) {
 		$valid = false;
 	} elseif (!isset($ref_parts['host'])) {
-		$valid = true;
-	} elseif (isset($ref_parts['host'])) {
-		$server_addr = $_SERVER['SERVER_ADDR'];
-		if (!filter_var($_SERVER['SERVER_NAME'], FILTER_VALIDATE_IP)) {
-			$server_info = dns_get_record($_SERVER['SERVER_NAME'], DNS_ANY);
-			$server_ref  = gethostbyname($ref_parts['host']);
+		/* only a relative ref may omit the host, 'https:evil.test' is not relative */
+		$valid = !isset($ref_parts['scheme']) && strpos($ref, '//') !== 0;
+	} else {
+		/**
+		 * The ref may only name this server: the host the request was sent to,
+		 * or a name the server is known or configured by.  The ref host is
+		 * never resolved, so no attacker chosen name is looked up.
+		 */
+		$known_hosts = array();
+		$known_ports = array();
 
-			if ($server_ref != $server_addr) {
-				$valid = false;
+		$authorities = array(
+			isset($_SERVER['HTTP_HOST'])   ? $_SERVER['HTTP_HOST']   : '',
+			isset($_SERVER['SERVER_NAME']) ? $_SERVER['SERVER_NAME'] : '',
+			isset($_SERVER['SERVER_ADDR']) ? $_SERVER['SERVER_ADDR'] : '',
+			gethostname(),
+			preg_replace('#^[a-z][a-z0-9+.-]*://#i', '', trim((string) read_config_option('base_url'))),
+		);
+
+		foreach ($authorities as $authority) {
+			$authority = trim((string) $authority);
+
+			if ($authority === '') {
+				continue;
 			}
 
-			if (!$valid && cacti_sizeof($server_info)) {
-				foreach($server_info as $record) {
-					if (isset($record['host']) && $record['host'] == $server_ref) {
-						$valid = true;
-						break;
-					} elseif (isset($record['target']) && $record['target'] == $server_ref) {
-						$valid = true;
-						break;
-					} elseif (isset($record['ip']) && $record['ip'] == $server_addr) {
-						$valid = true;
-						break;
-					}
+			if (filter_var($authority, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false) {
+				$authority = '[' . $authority . ']';
+			}
+
+			$authority_parts = parse_url('//' . $authority);
+
+			if (is_array($authority_parts) && isset($authority_parts['host']) && $authority_parts['host'] !== '') {
+				$known_hosts[] = strtolower(rtrim(trim($authority_parts['host'], '[]'), '.'));
+
+				if (isset($authority_parts['port'])) {
+					$known_ports[] = (int) $authority_parts['port'];
 				}
 			}
-		} else {
-			$server_ip   = gethostbyname($_SERVER['SERVER_NAME']);
-			$server_ref  = gethostbyname($ref_parts['host']);
-			$valid       = ($server_ip == $server_ref);
 		}
-	} else {
-		$valid = false;
+
+		if (isset($_SERVER['SERVER_PORT']) && is_numeric($_SERVER['SERVER_PORT'])) {
+			$known_ports[] = (int) $_SERVER['SERVER_PORT'];
+		}
+
+		$valid = in_array(strtolower(rtrim(trim($ref_parts['host'], '[]'), '.')), $known_hosts, true);
+
+		/* an explicit port must be the scheme default or a port this server is reached on */
+		if ($valid && isset($ref_parts['port'])) {
+			$ref_scheme   = isset($ref_parts['scheme']) ? strtolower($ref_parts['scheme']) : '';
+			$default_port = ($ref_scheme == 'https' ? 443 : ($ref_scheme == 'http' ? 80 : 0));
+			$valid        = ((int) $ref_parts['port'] === $default_port || in_array((int) $ref_parts['port'], $known_ports, true));
+		}
 	}
 
 	if (!$valid) {
@@ -399,12 +432,12 @@ if ($skip_current) {
 			</form>
 			<div class='loginErrors'><?php print $errorMessage ?></div>
 		</div>
-		<div class='versionInfo'><?php __('Version %s | %s', $version, COPYRIGHT_YEARS_SHORT); ?></div>
+		<div class='versionInfo'><?php print __('Version %s | %s', $version, COPYRIGHT_YEARS_SHORT); ?></div>
 	</div>
 	<div class='loginRight'></div>
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 
-	var minChars=<?php print read_config_option('secpass_minlen');?>;
+	var minChars=<?php print json_encode((int) read_config_option('secpass_minlen'));?>;
 
 	function checkPassword() {
 		if ($('#password').val().length == 0) {

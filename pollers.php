@@ -238,15 +238,12 @@ switch (get_request_var('action')) {
 		break;
 	case 'ajax_tz':
 		header('Content-Type: application/json');
-		print json_encode(db_fetch_assoc_prepared('SELECT Name AS label, Name AS `value`
-			FROM mysql.time_zone_name
-			WHERE Name LIKE ?
-			ORDER BY Name
-			LIMIT ' . read_config_option('autocomplete_rows'),
-			array('%' . get_filter_request_var('term', FILTER_DEFAULT) . '%')));
+		print json_encode(cacti_time_zone_matches(get_filter_request_var('term', FILTER_DEFAULT)));
 
 		break;
 	case 'ping':
+		csrf_require_post();
+
 		/* the connection test takes the same permission as the fields it tests */
 		if (is_realm_allowed(15)) {
 			test_database_connection();
@@ -522,8 +519,26 @@ function form_actions() {
 
 		$selected_items = sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items'));
 
+		/* the action is read once, so the check below and the dispatch agree */
+		$drp_action = get_nfilter_request_var('drp_action');
+
 		if ($selected_items != false) {
-			if (get_nfilter_request_var('drp_action') == '1') { // delete
+			$valid = array();
+
+			/* keep plain positive ids only; the Main Data Collector is never deleted or disabled */
+			foreach ($selected_items as $item) {
+				$item = filter_var($item, FILTER_VALIDATE_INT, array('options' => array('min_range' => 1)));
+
+				if ($item !== false && !($item == 1 && ($drp_action == '1' || $drp_action == '2'))) {
+					$valid[] = $item;
+				}
+			}
+
+			$selected_items = $valid;
+		}
+
+		if ($selected_items != false) {
+			if ($drp_action == '1') { // delete
 				db_execute_prepared('DELETE FROM poller WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 				db_execute_prepared('UPDATE host SET poller_id=1 WHERE deleted="" AND poller_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 				db_execute_prepared('UPDATE automation_networks SET poller_id=1 WHERE poller_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
@@ -534,17 +549,17 @@ function form_actions() {
 				db_execute_prepared('UPDATE poller_time SET poller_id=1 WHERE poller_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 
 				cacti_log('NOTE: The poller(s) with the id(s): ' . implode(',', $selected_items) . ' deleted by user ' . $_SESSION['sess_user_id'], false, 'WEBUI');
-			} elseif (get_request_var('drp_action') == '2') { // disable
+			} elseif ($drp_action == '2') { // disable
 				db_execute_prepared('UPDATE poller SET disabled="on" WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 
 				cacti_log('NOTE: The poller(s) with the id(s): ' . implode(',', $selected_items) . ' disabled by user ' . $_SESSION['sess_user_id'], false, 'WEBUI');
-			} elseif (get_request_var('drp_action') == '3') { // enable
+			} elseif ($drp_action == '3') { // enable
 				db_execute_prepared('UPDATE poller SET disabled="" WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 
 				cacti_log('NOTE: The poller(s) with the id(s): ' . implode(',', $selected_items) . ' enabled by user ' . $_SESSION['sess_user_id'], false, 'WEBUI');
-			} elseif (get_request_var('drp_action') == '4' && !is_realm_allowed(15)) { // full sync
+			} elseif ($drp_action == '4' && !is_realm_allowed(15)) { // full sync
 				raise_message('poller_sync_permission', __('Full Sync requires the Settings permission.'), MESSAGE_LEVEL_ERROR);
-			} elseif (get_request_var('drp_action') == '4') { // full sync
+			} elseif ($drp_action == '4') { // full sync
 				cacti_session_close();
 
 				$success = array();
@@ -591,7 +606,7 @@ function form_actions() {
 				} else {
 					cacti_log('NOTE: All selected Remote Data Collectors in [' . implode(', ', $ids) . '] synchronized correctly by user ' . get_username($_SESSION['sess_user_id']), false, 'WEBUI');
 				}
-			} elseif (get_request_var('drp_action') == '5') { // clear statistics
+			} elseif ($drp_action == '5') { // clear statistics
 				foreach($selected_items as $item) {
 					db_execute_prepared('UPDATE poller
 						SET total_time = 0, max_time = 0, min_time = 9999999, avg_time = 0, total_polls = 0
@@ -954,6 +969,45 @@ function test_database_connection($poller = array()) {
 		}
 	}
 
+	/* Accept what db_connect_real() can connect to: a host name, an IPv4 or
+	 * unbracketed IPv6 address, or a path to an existing unix socket. Reject
+	 * anything that could alter the PDO DSN, such as ';' or '='. */
+	$dbhost_valid = false;
+
+	if (is_string($poller['dbhost']) && $poller['dbhost'] !== '') {
+		if (strpos($poller['dbhost'], '/') !== false) {
+			$dbhost_valid = preg_match('#^[A-Za-z0-9._/@+~-]+$#D', $poller['dbhost']) && file_exists($poller['dbhost']) && filetype($poller['dbhost']) === 'socket';
+		} else {
+			$dbhost_valid = filter_var($poller['dbhost'], FILTER_VALIDATE_IP) !== false || preg_match('/^[A-Za-z0-9._-]+$/D', $poller['dbhost']);
+		}
+	}
+
+	if (!$dbhost_valid) {
+		print __('Invalid database host specified');
+		return false;
+	}
+
+	if (filter_var($poller['dbport'], FILTER_VALIDATE_INT, array('options' => array('min_range' => 1, 'max_range' => 65535))) === false) {
+		print __('Invalid database port specified');
+		return false;
+	}
+
+	if (filter_var($poller['dbretries'], FILTER_VALIDATE_INT, array('options' => array('min_range' => 0, 'max_range' => 100))) === false) {
+		print __('Invalid database retry count specified');
+		return false;
+	}
+
+	foreach (array('dbsslkey', 'dbsslcert', 'dbsslca') as $ssl_field) {
+		if (!is_string($poller[$ssl_field])) {
+			print __('Invalid TLS certificate or key path specified');
+			return false;
+		}
+		if ($poller[$ssl_field] !== '' && (preg_match('/[\x00-\x1F\x7F]/', $poller[$ssl_field]) || (!empty($poller['dbssl']) && !is_file($poller[$ssl_field])))) {
+			print __('Invalid TLS certificate or key path specified');
+			return false;
+		}
+	}
+
 	$connection = db_connect_real(
 		$poller['dbhost'],
 		$poller['dbuser'],
@@ -1112,7 +1166,7 @@ function pollers() {
 
 	/* form the 'where' clause for our main sql query */
 	if (get_request_var('filter') != '') {
-		$sql_where = 'WHERE name LIKE ' . db_qstr('%' . get_request_var('filter') . '%');
+		$sql_where = 'WHERE name LIKE ' . db_qstr('%' . str_replace(array('\\', '%', '_'), array('\\\\', '\\%', '\\_'), get_request_var('filter')) . '%');
 	} else {
 		$sql_where = '';
 	}

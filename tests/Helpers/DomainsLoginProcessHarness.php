@@ -45,13 +45,14 @@ function cacti_test_load_cacti_ldap_filter(string $src) : void {
 	throw new RuntimeException('cacti_ldap_filter() is unbalanced');
 }
 
-function cacti_test_run_domains_login_process_1_2(array $scenario) : array {
-	$root = dirname(__DIR__, 2);
-	$src  = file_get_contents($root . '/lib/auth.php');
-	$start = strpos($src, 'function domains_login_process(');
+/**
+ * Returns the source of one top-level function in a PHP file.
+ */
+function cacti_test_slice_function(string $src, string $name) : string {
+	$start = strpos($src, 'function ' . $name . '(');
 
 	if ($start === false) {
-		throw new RuntimeException('domains_login_process() not found');
+		throw new RuntimeException($name . '() not found');
 	}
 
 	$depth = 0;
@@ -64,17 +65,18 @@ function cacti_test_run_domains_login_process_1_2(array $scenario) : array {
 			$depth--;
 
 			if ($depth === 0) {
-				$body = substr($src, $start, $i - $start + 1);
-
-				break;
+				return substr($src, $start, $i - $start + 1);
 			}
 		}
 	}
 
-	if (!isset($body)) {
-		throw new RuntimeException('domains_login_process() is unbalanced');
-	}
+	throw new RuntimeException($name . '() is unbalanced');
+}
 
+function cacti_test_run_domains_login_process_1_2(array $scenario) : array {
+	$root = dirname(__DIR__, 2);
+	$src  = file_get_contents($root . '/lib/auth.php');
+	$body = cacti_test_slice_function($src, 'domains_login_process');
 	$harness = <<<'PHP'
 <?php
 $scenario = json_decode($argv[1], true);
@@ -86,6 +88,7 @@ $GLOBALS['search_ok']        = $scenario['search_ok'];
 $GLOBALS['search_false']     = $scenario['search_false'];
 $GLOBALS['search_error_num'] = $scenario['search_error_num'];
 $GLOBALS['alert_calls']      = 0;
+$GLOBALS['directory_alert_calls'] = 0;
 $GLOBALS['auth_false']       = $scenario['auth_false'];
 $GLOBALS['auth_error_num']   = $scenario['auth_error_num'];
 $GLOBALS['user_row']         = $scenario['user_row'];
@@ -168,14 +171,16 @@ function domains_ldap_search_dn($username, $realm) {
 	return array('error_num' => '0', 'error_text' => '', 'dn' => 'uid=' . $username . ',dc=example,dc=com');
 }
 
-function auth_ldap_search_account_failed($response) {
-	return is_array($response) && in_array((int) $response['error_num'], array(1, 16), true);
-}
-
 function auth_ldap_search_account_rejected($source, $error_text) {
 	$GLOBALS['alert_calls']++;
 
 	return 'contact support';
+}
+
+function auth_ldap_directory_error($source, $error_text) {
+	$GLOBALS['directory_alert_calls']++;
+
+	return 'directory contact support';
 }
 
 function domains_ldap_auth($username, $password = '', $dn = '', $realm = 0) {
@@ -245,6 +250,8 @@ function db_fetch_cell_prepared($sql, $params = array()) {
 
 PHP;
 
+	$harness .= cacti_test_slice_function($src, 'auth_ldap_search_account_failed') . "\n\n";
+	$harness .= cacti_test_slice_function($src, 'auth_ldap_directory_failed') . "\n\n";
 	$harness .= $body . "\n\n";
 	$harness .= '$user = domains_login_process($scenario[\'username\']);' . "\n";
 	$harness .= 'print json_encode([' . "\n";
@@ -254,7 +261,8 @@ PHP;
 	$harness .= "\t'ldap_calls'    => \$GLOBALS['ldap_calls'],\n";
 	$harness .= "\t'lockout_calls' => \$GLOBALS['lockout_calls'],\n";
 	$harness .= "\t'copy_calls'    => \$GLOBALS['copy_calls'],\n";
-	$harness .= "\t'alert_calls'   => \$GLOBALS['alert_calls']\n";
+	$harness .= "\t'alert_calls'   => \$GLOBALS['alert_calls'],\n";
+	$harness .= "\t'directory_alert_calls' => \$GLOBALS['directory_alert_calls']\n";
 	$harness .= ']);' . "\n";
 
 	$file = tempnam(sys_get_temp_dir(), 'cacti_login_');

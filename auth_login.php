@@ -68,18 +68,20 @@ if (is_array($frv_realm)) {
 global $error, $error_msg;
 
 if (get_nfilter_request_var('action') == 'login' || $auth_method == 2) {
-	if ($auth_method > 2 && $frv_realm <= 1) {
+	if ($auth_method > 2 && is_numeric($frv_realm) && $frv_realm <= 1) {
 		// User picked 'local' from dropdown;
 		$auth_method = 1;
 	} else {
 		$auth_method = read_config_option('auth_method');
 	}
 
-	// Compensate as the dropdown for LDAP is off by one
-	if ($frv_realm == 2) {
-		$realm = 3;
+	// A new user takes the realm of the method that signs them in, not the posted realm
+	if ($auth_method == 1) {
+		$realm = 0;
 	} elseif ($auth_method == 2) {
-		$realm = $auth_method;
+		$realm = 2;
+	} elseif ($auth_method == 3) {
+		$realm = 3;
 	} else {
 		$realm = $frv_realm;
 	}
@@ -119,7 +121,14 @@ if (get_nfilter_request_var('action') == 'login' || $auth_method == 2) {
 		case '4': // LDAP Domains login
 			cacti_log("DEBUG: Domains User '" . $username . "' to attempt login.", false, 'AUTH', POLLER_VERBOSITY_DEBUG);
 
-			$user = domains_login_process($username);
+			if (!auth_login_is_valid_domain_realm($frv_realm)) {
+				$error     = true;
+				$error_msg = __('Access Denied!  Login Failed.');
+
+				cacti_log("LOGIN FAILED: Domains Login Failed for user '" . $username . "' with unknown realm '" . $frv_realm . "'.", false, 'AUTH');
+			} else {
+				$user = domains_login_process($username);
+			}
 
 			break;
 		default: // Login Realm not determined
@@ -181,11 +190,6 @@ if (get_nfilter_request_var('action') == 'login' || $auth_method == 2) {
 			cacti_log("LOGIN: Guest User '" . $user['username'] . "' in use from IP Address '" . $client_addr . "'", false, 'AUTH');
 		}
 
-		db_execute_prepared('INSERT IGNORE INTO user_log
-			(username, user_id, result, ip, time)
-			VALUES (?, ?, 1, ?, NOW())',
-			array($username, $user['id'], $client_addr));
-
 		/* check if the user account is enabled with the exception of guest users */
 		$user_enabled = true;
 		if (!$guest_user && isset($user['enabled'])) {
@@ -196,11 +200,6 @@ if (get_nfilter_request_var('action') == 'login' || $auth_method == 2) {
 		if (!$user_enabled) {
 			$error     = true;
 			$error_msg = __('Access Denied!  User account disabled.');
-
-			if ($auth_method == 2) {
-				auth_display_custom_error_message($error_msg);
-				exit;
-			}
 		}
 
 		if (!$error && !auth_user_has_access($user)) {
@@ -209,6 +208,14 @@ if (get_nfilter_request_var('action') == 'login' || $auth_method == 2) {
 			$error_msg = __('You do not have access to any area of Cacti.  Contact your administrator.');
 
 			cacti_log(sprintf("LOGIN FAILED: User %s with id %s does not have access to any area of Cacti.", $user['username'], $user['id']), false, 'AUTH');
+		}
+
+		/* a disabled account, or one without access to any area, did not sign in */
+		if ($error) {
+			db_execute_prepared('INSERT IGNORE INTO user_log
+				(username, user_id, result, ip, time)
+				VALUES (?, ?, ?, ?, NOW())',
+				array($username, $user['id'], 0, $client_addr));
 
 			if ($auth_method == 2) {
 				auth_display_custom_error_message($error_msg);
@@ -239,6 +246,12 @@ if (get_nfilter_request_var('action') == 'login' || $auth_method == 2) {
 					cacti_session_start();
 					cacti_session_regenerate();
 				}
+
+				/* the sign in counts once the session is bound to the account */
+				db_execute_prepared('INSERT IGNORE INTO user_log
+					(username, user_id, result, ip, time)
+					VALUES (?, ?, ?, ?, NOW())',
+					array($username, $user['id'], ($error ? 0 : 1), $client_addr));
 
 				if ($error && $auth_method == 2) {
 					auth_display_custom_error_message($error_msg);
@@ -273,18 +286,22 @@ if (get_nfilter_request_var('action') == 'login' || $auth_method == 2) {
 				}
 		}
 	} else {
+		/* the account is kept under the compensated realm, not the dropdown value */
 		$id = db_fetch_cell_prepared('SELECT id
 			FROM user_auth
 			WHERE username = ?
 			AND realm = ?',
-			array($username, $frv_realm));
+			array($username, $realm));
 
-		switch($frv_realm) {
+		switch($realm) {
 			case '0':
 			case '1':
 				$realm_name = 'Local';
 				break;
 			case '2':
+				$realm_name = 'Web Basic';
+				break;
+			case '3':
 				$realm_name = 'LDAP';
 				break;
 			default:

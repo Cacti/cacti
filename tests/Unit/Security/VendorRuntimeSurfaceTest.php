@@ -50,7 +50,7 @@ test('required vendor runtime files remain packaged', function () use ($vendorRo
 	);
 
 	foreach ($required as $path) {
-		expect(is_file($vendorRoot . '/' . $path))->toBeTrue($path . ' must remain available at runtime');
+		expect($vendorRoot . '/' . $path)->toBeFile();
 	}
 });
 

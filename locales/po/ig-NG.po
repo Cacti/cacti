@@ -151,9 +151,10 @@ msgstr "Kagbuo"
 #: color_templates.php color_templates_items.php data_input.php
 #: data_queries.php data_source_profiles.php data_sources.php
 #: data_templates.php gprint_presets.php graph_templates.php graphs.php
-#: host.php host_templates.php lib/clog_webapi.php lib/html.php
-#: lib/html_reports.php links.php managers.php pollers.php sites.php tree.php
-#: user_admin.php user_domains.php user_group_admin.php vdef.php
+#: host.php host_templates.php install/install.php lib/clog_webapi.php
+#: lib/html.php lib/html_reports.php links.php managers.php pollers.php
+#: sites.php tree.php user_admin.php user_domains.php user_group_admin.php
+#: vdef.php
 msgid "Continue"
 msgstr "Gaa n'ihu"
 
@@ -15505,6 +15506,12 @@ msgid "No templates were selected for import"
 msgstr "Enweghị ndebiri ahọpụtara maka mbubata"
 
 #: lib/installer.php
+#, fuzzy, php-format
+#| msgid "ERROR: Unable to query the installed database schema"
+msgid "ERROR: Unable to import the template packages: %s"
+msgstr "NJỌ: Enweghị ike ịjụ ajụjụ gbasara nhazi nchekwa data a wụnyere"
+
+#: lib/installer.php
 msgid "Updating remote configuration file"
 msgstr "Na-emelite faịlụ nhazi dị n'ebe dị anya"
 
@@ -20876,6 +20883,12 @@ msgstr "Enweghị Ọkwa SNMP"
 #| msgid "Always Off"
 msgid "Always Notify"
 msgstr "Gbanyụọ Mgbe Niile"
+
+#: data_sources.php
+#, fuzzy
+#| msgid "Access Denied! User account locked."
+msgid "Access Denied to Data Source."
+msgstr "A jụrụ nnweta! A kpọchiri akaụntụ onye ọrụ."
 
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Nke a bụ ọnụọgụgụ ụbọchị kachasị tupu agbanyụọ akaụntụ ndị anaghị arụ ọrụ. Ewepụrụ akaụntụ Admin n'iwu a."

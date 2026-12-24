@@ -60,16 +60,18 @@ test('a locked account returns before any bind', function () {
 		->and($result['ldap_calls'])->toBe(0);
 });
 
-test('a search that returns no LDAP row fails closed without page diagnostics', function () {
+test('a domain with no LDAP configuration fails closed and alerts the administrator without page diagnostics', function () {
 	$result = cacti_test_run_domains_login_process_1_2([
 		'request'      => ['realm' => '1001', 'login_password' => 'x'],
 		'search_false' => true,
 	]);
 
 	expect($result['error'])->toBeTrue()
-		->and($result['error_msg'])->toBe('Access Denied!  Login Failed.')
+		->and($result['error_msg'])->toBe('directory contact support')
 		->and($result['error_msg'])->not->toContain('Unable to find')
-		->and($result['lockout_calls'])->toBe(0);
+		->and($result['lockout_calls'])->toBe(0)
+		->and($result['directory_alert_calls'])->toBe(1)
+		->and($result['alert_calls'])->toBe(0);
 });
 
 test('a username the DN search cannot find fails closed without counting toward lockout', function () {
@@ -82,6 +84,23 @@ test('a username the DN search cannot find fails closed without counting toward 
 		->and($result['error_msg'])->toBe('Access Denied!  Login Failed.')
 		->and($result['lockout_calls'])->toBe(0)
 		->and($result['alert_calls'])->toBe(0);
+});
+
+test('only a directory server or configuration error alerts the administrator, and neither counts toward lockout', function () {
+	$directory = ['3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '18', '99'];
+
+	foreach (array_merge($directory, ['2', '13', '14', '15']) as $error_num) {
+		$result   = cacti_test_run_domains_login_process_1_2([
+			'request'          => ['realm' => '1001', 'login_password' => 'x'],
+			'search_ok'        => false,
+			'search_error_num' => $error_num,
+		]);
+		$notified = in_array($error_num, $directory, true);
+
+		expect([$result['error'], $result['lockout_calls'], $result['alert_calls'], $result['ldap_calls']])->toBe([true, 0, 0, 1])
+			->and($result['error_msg'])->toBe($notified ? 'directory contact support' : 'Access Denied!  Login Failed.')
+			->and($result['directory_alert_calls'])->toBe($notified ? 1 : 0);
+	}
 });
 
 test('a rejected or missing search account alerts the administrator instead of locking the user out', function () {

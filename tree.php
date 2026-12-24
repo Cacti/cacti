@@ -102,6 +102,13 @@ switch (get_request_var('action')) {
 		header('Location: tree.php?header=false');
 		break;
 	case 'edit':
+		/* an existing tree opens in the editor only for a user who may manage it */
+		if (get_filter_request_var('id') > 0 && !cacti_authorize_resource($_SESSION['sess_user_id'], (int) get_request_var('id'), 'graph_tree')) {
+			raise_message('tree_idor', __('You do not have permission to modify this tree.'), MESSAGE_LEVEL_ERROR);
+			header('Location: tree.php');
+			exit;
+		}
+
 		top_header();
 		tree_edit();
 		bottom_footer();
@@ -162,6 +169,7 @@ switch (get_request_var('action')) {
 		tree_edit(true);
 		break;
 	case 'copy_node':
+		csrf_require_post();
 		if (!cacti_authorize_resource($_SESSION['sess_user_id'], (int) get_request_var('tree_id'), 'graph_tree')) {
 			raise_message('tree_idor', __('You do not have permission to modify this tree.'), MESSAGE_LEVEL_ERROR);
 			header('Location: tree.php');
@@ -171,6 +179,7 @@ switch (get_request_var('action')) {
 		api_tree_copy_node(get_request_var('tree_id'), get_request_var('id'), get_request_var('parent'), get_request_var('position'));
 		break;
 	case 'create_node':
+		csrf_require_post();
 		if (!cacti_authorize_resource($_SESSION['sess_user_id'], (int) get_request_var('tree_id'), 'graph_tree')) {
 			raise_message('tree_idor', __('You do not have permission to modify this tree.'), MESSAGE_LEVEL_ERROR);
 			header('Location: tree.php');
@@ -180,6 +189,7 @@ switch (get_request_var('action')) {
 		api_tree_create_node(get_request_var('tree_id'), get_request_var('id'), get_request_var('position'), get_nfilter_request_var('text'));
 		break;
 	case 'delete_node':
+		csrf_require_post();
 		if (!cacti_authorize_resource($_SESSION['sess_user_id'], (int) get_request_var('tree_id'), 'graph_tree')) {
 			raise_message('tree_idor', __('You do not have permission to modify this tree.'), MESSAGE_LEVEL_ERROR);
 			header('Location: tree.php');
@@ -189,6 +199,7 @@ switch (get_request_var('action')) {
 		api_tree_delete_node(get_request_var('tree_id'), get_request_var('id'));
 		break;
 	case 'move_node':
+		csrf_require_post();
 		if (!cacti_authorize_resource($_SESSION['sess_user_id'], (int) get_request_var('tree_id'), 'graph_tree')) {
 			raise_message('tree_idor', __('You do not have permission to modify this tree.'), MESSAGE_LEVEL_ERROR);
 			header('Location: tree.php');
@@ -198,6 +209,7 @@ switch (get_request_var('action')) {
 		api_tree_move_node(get_request_var('tree_id'), get_request_var('id'), get_request_var('parent'), get_request_var('position'));
 		break;
 	case 'rename_node':
+		csrf_require_post();
 		if (!cacti_authorize_resource($_SESSION['sess_user_id'], (int) get_request_var('tree_id'), 'graph_tree')) {
 			raise_message('tree_idor', __('You do not have permission to modify this tree.'), MESSAGE_LEVEL_ERROR);
 			header('Location: tree.php');
@@ -751,8 +763,8 @@ function form_actions() {
 		$selected_items = sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items'));
 
 		/* Drop any tree id the current user is not authorised to mutate so
-		 * every action branch below runs only on rows owned by the caller or
-		 * accessible to a system admin (realm 1). */
+		 * every action branch below runs only on rows a tree manager, the
+		 * owner or a system admin (realm 1) may change. */
 		if (is_array($selected_items)) {
 			$selected_items = array_values(array_filter(
 				$selected_items,
@@ -842,54 +854,55 @@ function form_actions() {
 		}
 	}
 
+	/* return to the list before any of the page is drawn, so the redirect still works */
+	if (!isset($tree_array) || !cacti_sizeof($tree_array)) {
+		raise_message(40);
+		header('Location: tree.php?header=false');
+		exit;
+	}
+
 	top_header();
 
 	form_start('tree.php');
 
 	html_start_box(escape_page_action($tree_actions, get_nfilter_request_var('drp_action')), '60%', '', '3', 'center', '');
 
-	if (isset($tree_array) && cacti_sizeof($tree_array)) {
-		if (get_nfilter_request_var('drp_action') == '1') { // delete
-			print "<tr>
-				<td class='textArea' class='odd'>
-					<p>" . __n('Click \'Continue\' to delete the following Tree.', 'Click \'Continue\' to delete following Trees.', cacti_sizeof($tree_array)) . "</p>
-					<div class='itemlist'><ul>$tree_list</ul></div>
-				</td>
-			</tr>\n";
+	if (get_nfilter_request_var('drp_action') == '1') { // delete
+		print "<tr>
+			<td class='textArea' class='odd'>
+				<p>" . __n('Click \'Continue\' to delete the following Tree.', 'Click \'Continue\' to delete following Trees.', cacti_sizeof($tree_array)) . "</p>
+				<div class='itemlist'><ul>$tree_list</ul></div>
+			</td>
+		</tr>\n";
 
-			$save_html = "<input type='button' class='ui-button ui-corner-all ui-widget cactiReturnTo' value='" . __esc('Cancel') . "'>&nbsp;<input type='submit' class='ui-button ui-corner-all ui-widget' value='" . __esc('Continue') . "' title='" . __n('Delete Tree', 'Delete Trees', cacti_sizeof($tree_array)) . "'>";
-		} elseif (get_nfilter_request_var('drp_action') == '2') { // publish
-			print "<tr>
-				<td class='textArea' class='odd'>
-					<p>" . __n('Click \'Continue\' to publish the following Tree.', 'Click \'Continue\' to publish following Trees.', cacti_sizeof($tree_array)) . "</p>
-					<div class='itemlist'><ul>$tree_list</ul></div>
-				</td>
-			</tr>\n";
+		$save_html = "<input type='button' class='ui-button ui-corner-all ui-widget cactiReturnTo' value='" . __esc('Cancel') . "'>&nbsp;<input type='submit' class='ui-button ui-corner-all ui-widget' value='" . __esc('Continue') . "' title='" . __n('Delete Tree', 'Delete Trees', cacti_sizeof($tree_array)) . "'>";
+	} elseif (get_nfilter_request_var('drp_action') == '2') { // publish
+		print "<tr>
+			<td class='textArea' class='odd'>
+				<p>" . __n('Click \'Continue\' to publish the following Tree.', 'Click \'Continue\' to publish following Trees.', cacti_sizeof($tree_array)) . "</p>
+				<div class='itemlist'><ul>$tree_list</ul></div>
+			</td>
+		</tr>\n";
 
-			$save_html = "<input type='button' class='ui-button ui-corner-all ui-widget cactiReturnTo' value='" . __esc('Cancel') . "'>&nbsp;<input type='submit' class='ui-button ui-corner-all ui-widget' value='" . __esc('Continue') . "' title='" . __n('Publish Tree', 'Publish Trees', cacti_sizeof($tree_array)) . "'>";
-		} elseif (get_nfilter_request_var('drp_action') == '3') { // un-publish
-			print "<tr>
-				<td class='textArea' class='odd'>
-					<p>" . __n('Click \'Continue\' to un-publish the following Tree.', 'Click \'Continue\' to un-publish following Trees.', cacti_sizeof($tree_array)) . "</p>
-					<div class='itemlist'><ul>$tree_list</ul></div>
-				</td>
-			</tr>\n";
+		$save_html = "<input type='button' class='ui-button ui-corner-all ui-widget cactiReturnTo' value='" . __esc('Cancel') . "'>&nbsp;<input type='submit' class='ui-button ui-corner-all ui-widget' value='" . __esc('Continue') . "' title='" . __n('Publish Tree', 'Publish Trees', cacti_sizeof($tree_array)) . "'>";
+	} elseif (get_nfilter_request_var('drp_action') == '3') { // un-publish
+		print "<tr>
+			<td class='textArea' class='odd'>
+				<p>" . __n('Click \'Continue\' to un-publish the following Tree.', 'Click \'Continue\' to un-publish following Trees.', cacti_sizeof($tree_array)) . "</p>
+				<div class='itemlist'><ul>$tree_list</ul></div>
+			</td>
+		</tr>\n";
 
-			$save_html = "<input type='button' class='ui-button ui-corner-all ui-widget cactiReturnTo' value='" . __esc('Cancel') . "'>&nbsp;<input type='submit' class='ui-button ui-corner-all ui-widget' value='" . __esc('Continue') . "' title='" . __n('Un-publish Tree', 'Un-publish Trees', cacti_sizeof($tree_array)) . "'>";
-		} elseif (get_nfilter_request_var('drp_action') == '4') { // un-lock
-			print "<tr>
-				<td class='textArea' class='odd'>
-					<p>" . __n('Click \'Continue\' to un-lock the following Tree.', 'Click \'Continue\' to un-lock following Trees.', cacti_sizeof($tree_array)) . "</p>
-					<div class='itemlist'><ul>$tree_list</ul></div>
-				</td>
-			</tr>\n";
+		$save_html = "<input type='button' class='ui-button ui-corner-all ui-widget cactiReturnTo' value='" . __esc('Cancel') . "'>&nbsp;<input type='submit' class='ui-button ui-corner-all ui-widget' value='" . __esc('Continue') . "' title='" . __n('Un-publish Tree', 'Un-publish Trees', cacti_sizeof($tree_array)) . "'>";
+	} elseif (get_nfilter_request_var('drp_action') == '4') { // un-lock
+		print "<tr>
+			<td class='textArea' class='odd'>
+				<p>" . __n('Click \'Continue\' to un-lock the following Tree.', 'Click \'Continue\' to un-lock following Trees.', cacti_sizeof($tree_array)) . "</p>
+				<div class='itemlist'><ul>$tree_list</ul></div>
+			</td>
+		</tr>\n";
 
-			$save_html = "<input type='button' class='ui-button ui-corner-all ui-widget cactiReturnTo' value='" . __esc('Cancel') . "'>&nbsp;<input type='submit' class='ui-button ui-corner-all ui-widget' value='" . __esc('Continue') . "' title='" . __n('Un-lock Tree', 'Un-lock Trees', cacti_sizeof($tree_array)) . "'>";
-		}
-	} else {
-		raise_message(40);
-		header('Location: tree.php?header=false');
-		exit;
+		$save_html = "<input type='button' class='ui-button ui-corner-all ui-widget cactiReturnTo' value='" . __esc('Cancel') . "'>&nbsp;<input type='submit' class='ui-button ui-corner-all ui-widget' value='" . __esc('Continue') . "' title='" . __n('Un-lock Tree', 'Un-lock Trees', cacti_sizeof($tree_array)) . "'>";
 	}
 
 	print "<tr>
@@ -1673,7 +1686,8 @@ function tree_edit($partial = false) {
 			// as they would have been.
 			if ($(id).hasClass('jstree')) {
 				$(id).find('.jstree-node').each(function() {
-					var text   = DOMPurify.sanitize($(this).find('.jstree-anchor').text());
+					/* escapeString() leaves '&' alone, so escape it first for a literal entity in a name */
+					var text   = escapeString($(this).find('.jstree-anchor').text().replace(/&/g, '&amp;'));
 					var id     = $(this).attr('id');
 					var jsdata = $(this).attr('data-jstree');
 

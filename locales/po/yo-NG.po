@@ -151,9 +151,10 @@ msgstr "Fagilé"
 #: color_templates.php color_templates_items.php data_input.php
 #: data_queries.php data_source_profiles.php data_sources.php
 #: data_templates.php gprint_presets.php graph_templates.php graphs.php
-#: host.php host_templates.php lib/clog_webapi.php lib/html.php
-#: lib/html_reports.php links.php managers.php pollers.php sites.php tree.php
-#: user_admin.php user_domains.php user_group_admin.php vdef.php
+#: host.php host_templates.php install/install.php lib/clog_webapi.php
+#: lib/html.php lib/html_reports.php links.php managers.php pollers.php
+#: sites.php tree.php user_admin.php user_domains.php user_group_admin.php
+#: vdef.php
 msgid "Continue"
 msgstr "Tẹ̀síwájú"
 
@@ -15505,6 +15506,12 @@ msgid "No templates were selected for import"
 msgstr "Kò sí àwọn àdàkọ kankan tí a yàn láti gbé wọlé"
 
 #: lib/installer.php
+#, fuzzy, php-format
+#| msgid "ERROR: Unable to query the installed database schema"
+msgid "ERROR: Unable to import the template packages: %s"
+msgstr "ÀṢÌṢE: Kò ṣeé ṣe láti béèrè lọ́wọ́ ìtòlẹ́sẹẹsẹ ibi ìpamọ́ dátà tí a fi sílẹ̀"
+
+#: lib/installer.php
 msgid "Updating remote configuration file"
 msgstr "Ń ṣe àtúnṣe fáìlì ìṣètò òkèèrè"
 
@@ -20876,6 +20883,12 @@ msgstr "Kò Sí Àwọn Ìfitónilétí SNMP"
 #| msgid "Always Off"
 msgid "Always Notify"
 msgstr "Pípà Nígbà Gbogbo"
+
+#: data_sources.php
+#, fuzzy
+#| msgid "Access Denied! User account locked."
+msgid "Access Denied to Data Source."
+msgstr "A kọ̀ Ìwọlé! Àkọọ́lẹ̀ olùlò ti wà ní títìpa."
 
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Èyí ni iye ọjọ́ tí ó pọ̀ jùlọ kí a tó pa àwọn àkọọ́lẹ̀ tí kò ṣiṣẹ́. Àkọọ́lẹ̀ Olùṣàkóso kò sí nínú ìlànà yìí."

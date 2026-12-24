@@ -73,7 +73,7 @@ array_shift($parms);
 if (cacti_sizeof($parms)) {
 	foreach($parms as $parameter) {
 		if (strpos($parameter, '=')) {
-			[$arg, $value] = explode('=', $parameter);
+			[$arg, $value] = explode('=', $parameter, 2);
 		} else {
 			$arg = $parameter;
 			$value = '';
@@ -351,7 +351,7 @@ function commands_master_handler($forcerun, &$hosts, $threads) {
  * @return void No value is returned.
  */
 function commands_launch_child($host_id) {
-	global $config, $seebug;
+	global $config, $debug;
 
 	$php_binary = read_config_option('path_php_binary');
 
@@ -360,7 +360,7 @@ function commands_launch_child($host_id) {
 	cacti_log(sprintf('NOTE: Launching Commands Process Number %s for Type %s', $host_id, 'child'), false, 'CLEANUP', POLLER_VERBOSITY_MEDIUM);
 
 	/* the host id is parsed out of poller_command text, so pin it to an integer before the shell */
-	exec_background($php_binary, cacti_escapeshellarg($config['base_path'] . '/poller_commands.php') . ' --child=' . (int) $host_id . ($seebug ? ' --debug':''));
+	exec_background($php_binary, cacti_escapeshellarg($config['base_path'] . '/poller_commands.php') . ' --child=' . (int) $host_id . ($debug ? ' --debug':''));
 }
 
 /**
@@ -370,6 +370,8 @@ function commands_launch_child($host_id) {
  * @return int The number of running processes.
  */
 function commands_processes_running() {
+	cacti_process_registry_retire_expired_foreign('commands', 'child');
+
 	$running = db_fetch_cell('SELECT COUNT(*)
 		FROM processes
 		WHERE tasktype = "commands"
@@ -391,9 +393,9 @@ function commands_processes_running() {
  * @return void No value is returned.
  */
 function commands_debug($message) {
-	global $seebug;
+	global $debug;
 
-	if ($seebug) {
+	if ($debug) {
 		print 'COMMANDS: ' . $message . PHP_EOL;
 	}
 }
@@ -448,7 +450,7 @@ function commands_kill_running_processes() {
         array(getmypid()));
 
     if (cacti_sizeof($processes)) {
-        foreach($processes as $p) {
+        foreach(cacti_process_registry_local_rows($processes) as $p) {
             if (cacti_process_still_running($p['pid'])) {
                 cacti_log(sprintf('WARNING: Killing Commands %s PID %d due to another due to signal or overrun.', ucfirst($p['taskname']), $p['pid']), false, 'CLEANUP');
                 cacti_process_kill($p['pid'], SIGTERM, 'CLEANUP');

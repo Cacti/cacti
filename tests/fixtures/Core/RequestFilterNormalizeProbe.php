@@ -14,6 +14,7 @@ if (PHP_SAPI !== 'cli') {
 }
 
 require dirname(__DIR__, 2) . '/Helpers/RequestCoverage.php';
+require dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 
 $root = dirname(__DIR__, 3);
 
@@ -94,6 +95,33 @@ function probe_rows(array $filters, ?string $requested, ?string $stored = null) 
 	return get_request_var('rows');
 }
 
+/* the Location filter value that the Device list or the graph List View reads after a request */
+function probe_location(callable $validate, string $location) {
+	$_SESSION = [];
+	$_REQUEST = ['location' => $location];
+	$_GET     = $_REQUEST;
+
+	$GLOBALS['_CACTI_REQUEST'] = [];
+
+	$validate();
+
+	return get_request_var('location');
+}
+
+if (!function_exists('api_plugin_hook_function')) {
+	function api_plugin_hook_function($name, $data = null) {
+		return $data;
+	}
+}
+
+cacti_fixture_source_function($root . '/host.php', 'host_validate_vars', 'RequestFilterNormalizeProbe');
+
+$graph_list_filters = static function () use ($root) {
+	cacti_fixture_source_block($root . '/graph_view.php', 'RequestFilterNormalizeProbe', "/^(\t\/\* =+ input validation and session storage =+ \*\/\n\t\\\$filters = array\(.*?validate_store_request_vars\(\\\$filters, 'sess_gl'\);)$/ms");
+};
+
+$location = "Bob's rack (A) <1> & 2";
+
 foreach ($cases as $case => [$request, $session]) {
 	$_SESSION = $session;
 	$_REQUEST = $request;
@@ -112,6 +140,10 @@ foreach ($cases as $case => [$request, $session]) {
 }
 
 print json_encode(array_merge($result, [
+	'location' => [
+		'device'     => probe_location('RequestFilterNormalizeProbe\\host_validate_vars', $location),
+		'graph_list' => probe_location($graph_list_filters, $location),
+	],
 	'rows'  => [
 		'zero'     => probe_rows($filters, '0'),
 		'minus_2'  => probe_rows($filters, '-2'),
