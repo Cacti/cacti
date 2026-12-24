@@ -1,0 +1,1 @@
+Send cacti_http() through a guarded Guzzle client that refuses more non-public addresses and uses every checked address of a host, and send its requests through the Internet Proxy Settings instead of proxy environment variables

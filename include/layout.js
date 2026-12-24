@@ -1794,10 +1794,10 @@ function sessionMessageCountdown(time) {
 }
 
 function markFilterTDs(child, filterNum) {
-	trNum = 0;
+	var trNum = 0;
 
 	$('#' + child).find('tr').each(function () {
-		tdNum = 0;
+		var tdNum = 0;
 		$(this).find('td').each(function () {
 			$(this).attr('id', 'fn' + filterNum + 'tr' + trNum + 'td' + tdNum);
 			tdNum++;
@@ -1828,10 +1828,10 @@ function makeFiltersResponsive() {
 	if ($('div.cactiTableButton').closest('.cactiTable').not('#dqdebug').find('.filterTable').length) {
 		$('div.cactiTableButton').closest('.cactiTable').not('#dqdebug').each(function () {
 			if ($(this).find('.filterTable').length) {
-				filterHeader = $(this).closest('.cactiTable');
+				var filterHeader = $(this).closest('.cactiTable');
 				id = filterHeader.attr('id');
 				child = id + '_child';
-				filterContents = $('#' + child);
+				var filterContents = $('#' + child);
 
 				if (pageHasHidableColumnsAndProfile()) {
 					if (filterHeader.find('.cactiSwitchConstraints').length == 0) {
@@ -2588,7 +2588,7 @@ function tuneFilter(object, width) {
 				$(object).find('td').each(function () {
 					if ($(this).find('input[type="button"]').length == 0) {
 						if (!$(this).is(':visible')) {
-							showWidth = $(this).width();
+							var showWidth = $(this).width();
 							if ($(this).next('td').find('input, select').length > 0) {
 								showWidth += $(this).next('td').width();
 							}
@@ -3437,7 +3437,7 @@ function handleAjaxResponse(html, options) {
 		}
 
 		if (options.handle && options.redirect.trim() == '') {
-			elementId = '#' + options.elementId;
+			var elementId = '#' + options.elementId;
 
 			var htmlObject = null;
 			try {
@@ -4530,7 +4530,7 @@ function setSelectMenus() {
 		buttonWidth: 'auto',
 		noneSelectedText: allSelectedText,
 		selectedText: function(numChecked, numTotal, checkedItems) {
-			myReturn = numChecked + ' ' + templatesSelected;
+			var myReturn = numChecked + ' ' + templatesSelected;
 
 			$.each(checkedItems, function(index, value) {
 				if (value.value == '-1') {
@@ -4694,27 +4694,27 @@ function keepWindowSize() {
 					responsiveUI(myEvent);
 				}, resizeDelta);
 			}
-			heightPage = $(window).height();
+			var heightPage = $(window).height();
 
 			if ($('#cactiPageHead').is(':visible')) {
-				heightPageHead = $('#cactiPageHead').outerHeight();
+				var heightPageHead = $('#cactiPageHead').outerHeight();
 			} else {
 				heightPageHead = 0;
 			}
 
 			if ($('#breadCrumbBar').is(':visible')) {
-				heightBreadCrumbBar = $('#breadCrumbBar').outerHeight();
+				var heightBreadCrumbBar = $('#breadCrumbBar').outerHeight();
 			} else {
 				heightBreadCrumbBar = 0;
 			}
 
 			if ($('#cactiPageBottom').is(':visible')) {
-				heightPageBottom = $('#cactiPageBottom').outerHeight();
+				var heightPageBottom = $('#cactiPageBottom').outerHeight();
 			} else {
 				heightPageBottom = 0;
 			}
 
-			heightPageContent = heightPage - heightPageHead - heightPageBottom - heightBreadCrumbBar;
+			var heightPageContent = heightPage - heightPageHead - heightPageBottom - heightBreadCrumbBar;
 
 			$('body').css('height', heightPage);
 			$('#cactiContent, #navigation, #navigation_right').css('height', heightPageContent);
@@ -4757,8 +4757,8 @@ function keepWindowSize() {
 			}
 
 			if ($('.usertabs').length) {
-				mainTabHeight = tabHeight;
-				userTabPos = $('.usertabs').position();
+				var mainTabHeight = tabHeight;
+				var userTabPos = $('.usertabs').position();
 			} else if (mainTabPos != false) {
 				mainTabHeight = $('.maintabs:first nav').outerHeight();
 				userTabPos = mainTabPos;
