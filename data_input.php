@@ -282,7 +282,7 @@ function form_actions() : void {
 							'method'  => 'textbox',
 							'title'   => __('Input Name'),
 							'default' => '<input_title> (1)',
-							'width'   => 255,
+							'width'   => 200,
 							'size'    => 30
 						]
 					]

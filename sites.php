@@ -495,7 +495,7 @@ function form_actions() : void {
 							'method'  => 'textbox',
 							'title'   => __('Site Name'),
 							'default' => '<site> (1)',
-							'width'   => 255,
+							'width'   => 100,
 							'size'    => 30
 						]
 					]
