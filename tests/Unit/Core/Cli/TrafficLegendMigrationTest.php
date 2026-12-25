@@ -232,6 +232,28 @@ test('a repair names the aggregates whose overrides it changes', function (bool 
 	]]]);
 })->with(['preview' => false, 'update' => true]);
 
+test('only aggregates with settings of their own are warned about, with one query for a batch', function () {
+	seed_traffic_graphs();
+	database()->exec(MEMBERS . ";
+		INSERT INTO graph_local VALUES (9, 42);
+		INSERT INTO graph_templates_item SELECT id + 100, 42, 9, local_graph_template_item_id, hash, task_item_id, graph_type_id,
+			consolidation_function_id, cdef_id, text_format, hard_return, sequence FROM graph_templates_item WHERE local_graph_id = 8;
+		INSERT INTO aggregate_graph_templates VALUES (2, 'No settings');
+		INSERT INTO aggregate_graphs VALUES (3, 0, '', 'No settings'), (4, 1, 'on', 'From template'), (5, 2, 'on', 'From plain template');
+		INSERT INTO aggregate_graphs_graph_item SELECT 3, graph_templates_item_id, sequence, 0, '', 0, '', 0, '', '', '', '', '', ''
+			FROM aggregate_graphs_graph_item WHERE aggregate_graph_id = 1;
+		INSERT INTO aggregate_graphs_items VALUES (3, 8), (4, 9), (5, 8)");
+	$warned                       = [];
+	$GLOBALS['traffic_queries']   = [];
+
+	update_interface_traffic_legends(false, 100, null, function (int $id, string $name, array $graphs) use (&$warned) {
+		$warned[] = [$id, $graphs];
+	});
+
+	expect($warned)->toBe([[1, [8]], [4, [9]]])
+		->and(array_filter($GLOBALS['traffic_queries'], fn (string $sql) => str_contains($sql, 'aggregate_graphs_items')))->toHaveCount(1);
+});
+
 test('the command says that it repairs overrides and names the aggregates', function (string $mode, string $action) {
 	[$status, $output] = run_command([$mode], [], true, MEMBERS . "; UPDATE aggregate_graph_templates SET name = 'Totals \u{e9}'",
 		'seed_converted_by_previous_script');
