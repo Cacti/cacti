@@ -1263,13 +1263,14 @@ function graph_template_item_sources(int $local_graph_id, int $graph_template_id
  *   graph to a specific graph_template_id which can be considered a generic
  *   re-templating function.
  *
- * @param int  $local_graph_id    The id of the graph to change the graph template for.
- * @param int  $graph_template_id The id the of the graph template to change to. specify
- *                                '0' for no graph template.
- * @param bool $force             If true and the target graph template has more or less graph items than
- *                                the current graph, perform a deeper re-template activity, or a full repair.
+ * @param int        $local_graph_id    The id of the graph to change the graph template for.
+ * @param int|string $graph_template_id The id the of the graph template to change to. specify
+ *                                      '0' for no graph template. '5_77' is graph template 5 with
+ *                                      output type 77 of a data query.
+ * @param bool       $force             If true and the target graph template has more or less graph items than
+ *                                      the current graph, perform a deeper re-template activity, or a full repair.
  */
-function change_graph_template(int $local_graph_id, int $graph_template_id, bool $force = false) : bool {
+function change_graph_template(int $local_graph_id, int|string $graph_template_id, bool $force = false) : bool {
 	global $struct_graph, $struct_graph_item;
 
 	static $cols = [];
