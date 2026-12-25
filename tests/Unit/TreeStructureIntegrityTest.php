@@ -117,6 +117,21 @@ test('the tree path stops on a parent cycle', function () {
 	expect(get_tree_path())->toContain('tbranch-21');
 });
 
+test('the tree path names the selected graph template, data query or data query index', function (string $hgd, array $expected) {
+	$_REQUEST = ['node' => 'tbranch-4', 'hgd' => $hgd];
+
+	expect(get_tree_path())->toBe(['tree_anchor-1_anchor', 'tbranch-4', ...$expected]);
+})->with([
+	'graph template'     => ['gt:5', ['tbranch-4-gt-5']],
+	'data query'         => ['dq:3', ['tbranch-4-dq-3']],
+	'plain index'        => ['dqi:3:eth0', ['tbranch-4-dq-3', 'tbranch-4-dq-3-eth0-uid-']],
+	'IPv6 address index' => ['dqi:3:2001:db8::1', ['tbranch-4-dq-3', 'tbranch-4-dq-3-2001%3Adb8%3A%3A1-uid-']],
+	'MAC address index'  => ['dqi:3:00:1a:2b:3c:4d:5e', ['tbranch-4-dq-3', 'tbranch-4-dq-3-00%3A1a%3A2b%3A3c%3A4d%3A5e-uid-']],
+	'no index'           => ['dqi:3', ['tbranch-4-dq-3']],
+	'no id'              => ['dqi', []],
+	'nothing selected'   => ['', []],
+]);
+
 test('the branch dropdown stops on a parent cycle', function () {
 	cycle();
 
