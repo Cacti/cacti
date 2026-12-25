@@ -95,9 +95,14 @@ if (in_array(grv('action'), ['ajax_dnd'], true)) {
 switch (grv('action')) {
 	case 'save':
 		// form_save() uses the previous device when the form posts no device id
-		$host_id = (int) gfrv(is_numeric(gnrv('host_id')) ? 'host_id' : 'host_id_prev');
+		$host_id = max(0, (int) gfrv(is_numeric(gnrv('host_id')) ? 'host_id' : 'host_id_prev'));
 
-		graph_management_require_allowed((int) gfrv('local_graph_id'), $host_id);
+		if (isrv('save_component_graph') || isrv('save_component_graph_new')) {
+			graph_management_require_allowed((int) gfrv('local_graph_id'), $host_id, isrv('graph_template_id') ? (int) gnrv('graph_template_id') : null);
+		} else {
+			graph_management_require_allowed((int) gfrv('local_graph_id'));
+		}
+
 		graph_management_require_data_sources((int) gfrv('local_graph_id'), $host_id);
 
 		form_save();
@@ -1453,17 +1458,29 @@ function graph_management_allowed(int $local_graph_id) : bool {
 }
 
 /**
- * Ends a request for a graph the current user may not manage, or one that would move a graph to
- * a device they may not use, and returns them to the graph list.
+ * Ends a request for a graph the current user may not manage, or one that would leave them with
+ * a graph they may not manage or move a graph to a device they may not use, and returns them to
+ * the graph list.
  *
- * @param int $local_graph_id The graph to change, or 0 for a new one.
- * @param int $host_id        The device the graph is to use, or 0 when it does not change.
+ * @param int      $local_graph_id    The graph to change, or 0 for a new one.
+ * @param int|null $host_id           The device the graph is to use, 0 for none, or null when the
+ *                                    request does not save the graph itself.
+ * @param int|null $graph_template_id The graph template the graph is to use, or null to keep it.
  */
-function graph_management_require_allowed(int $local_graph_id, int $host_id = 0) : void {
+function graph_management_require_allowed(int $local_graph_id, ?int $host_id = null, ?int $graph_template_id = null) : void {
 	$allowed = $local_graph_id == 0 || graph_management_allowed($local_graph_id);
 
-	if ($allowed && $host_id > 0 && $host_id != db_fetch_cell_prepared('SELECT host_id FROM graph_local WHERE id = ?', [$local_graph_id])) {
-		$allowed = is_device_allowed($host_id, 0, false);
+	if ($allowed && $host_id !== null) {
+		$graph    = db_fetch_row_prepared('SELECT host_id, graph_template_id FROM graph_local WHERE id = ?', [$local_graph_id]);
+		$new_host = !is_array($graph) || !cacti_sizeof($graph) || $graph['host_id'] != $host_id;
+
+		if ($new_host && $host_id > 0) {
+			$allowed = cacti_sizeof(get_manageable_devices([$host_id], true)) > 0;
+		}
+
+		if ($allowed && ($new_host || ($graph_template_id !== null && $graph['graph_template_id'] != $graph_template_id))) {
+			$allowed = cacti_sizeof(get_manageable_graphs_after_change([$local_graph_id], $host_id, $graph_template_id)) > 0;
+		}
 	}
 
 	if (!$allowed) {
@@ -1475,7 +1492,7 @@ function graph_management_require_allowed(int $local_graph_id, int $host_id = 0)
 
 /**
  * Returns the graphs whose data sources the current user may also manage, for an action that
- * deletes or moves the data sources together with the graphs.
+ * deletes, moves or changes the data sources together with the graphs.
  *
  * @param array $local_graph_ids The graphs to check.
  * @param bool  $deleting        True to check only the data sources that api_delete_graphs()
@@ -1498,7 +1515,12 @@ function graph_management_with_data_sources(array $local_graph_ids, bool $deleti
 		WHERE dtr.local_data_id > 0' .
 		($deleting ? ' AND gti.local_graph_id NOT IN (SELECT local_graph_id FROM aggregate_graphs)' : '');
 
-	$links    = db_fetch_assoc_prepared("$sql_from AND gti.local_graph_id IN ($in)", $params);
+	$links = db_fetch_assoc_prepared("$sql_from AND gti.local_graph_id IN ($in)", $params);
+
+	if (!is_array($links)) {
+		return [];
+	}
+
 	$data_ids = array_column($links, 'local_data_id');
 	$refused  = array_diff($data_ids, get_manageable_data_sources($data_ids));
 
@@ -1507,7 +1529,7 @@ function graph_management_with_data_sources(array $local_graph_ids, bool $deleti
 
 		$users   = db_fetch_assoc_prepared("$sql_from AND dtr.local_data_id IN ($data_in)", $data_params);
 		$deleted = array_flip($params);
-		$others  = array_filter($users, static fn (array $link) : bool => !isset($deleted[$link['local_graph_id']]));
+		$others  = array_filter(is_array($users) ? $users : [], static fn (array $link) : bool => !isset($deleted[$link['local_graph_id']]));
 		$refused = array_diff($refused, array_column($others, 'local_data_id'));
 	}
 
@@ -1518,9 +1540,47 @@ function graph_management_with_data_sources(array $local_graph_ids, bool $deleti
 }
 
 /**
- * Ends a request to save a graph or graph item that would use, or move to another device, a data
- * source the current user may not manage, and returns them to the graph list. A graph item may
- * keep the data source it already holds.
+ * Returns the selected graphs that the current user may use the bulk action of the request on.
+ *
+ * @param array $local_graph_ids The selected graphs.
+ *
+ * @return array The ids of the graphs the action may change.
+ */
+function graph_management_selected_items(array $local_graph_ids) : array {
+	$allowed  = get_manageable_graphs($local_graph_ids);
+	$action   = grv('drp_action');
+	$template = (string) gnrv('graph_template_id');
+
+	if ($action == '5') { // the data sources move with the graphs
+		$allowed = graph_management_with_data_sources($allowed);
+
+		if (isrv('selected_items')) {
+			$host_id = (int) gfrv('host_id');
+
+			if ($host_id > 0 && !cacti_sizeof(get_manageable_devices([$host_id], true))) {
+				$allowed = [];
+			}
+
+			$allowed = get_manageable_graphs_after_change($allowed, $host_id);
+		}
+	} elseif ($action == '2' && isrv('selected_items')) {
+		// a value with an output type also changes the data source
+		if (str_contains($template, '_')) {
+			$allowed = graph_management_with_data_sources($allowed);
+		}
+
+		$allowed = get_manageable_graphs_after_change($allowed, null, (int) $template);
+	} elseif ($action == '1' && isrv('selected_items') && (!isrv('delete_type') || gfrv('delete_type') == 2)) {
+		$allowed = graph_management_with_data_sources($allowed, true);
+	}
+
+	return $allowed;
+}
+
+/**
+ * Ends a request to save a graph or graph item that would use, move to another device or change
+ * a data source the current user may not manage, and returns them to the graph list. A graph item
+ * may keep the data source it already holds.
  *
  * @param int $local_graph_id The graph to save, or 0 for a new one.
  * @param int $host_id        The device the graph is to use.
@@ -1562,17 +1622,21 @@ function graph_management_require_data_sources(int $local_graph_id, int $host_id
 
 	[$in, $params] = db_in_params($changed);
 
-	$data_ids = $in === '' ? [] : array_column(db_fetch_assoc_prepared("SELECT DISTINCT local_data_id
+	$data_ids = $in === '' ? [] : db_fetch_assoc_prepared("SELECT DISTINCT local_data_id
 		FROM data_template_rrd
 		WHERE id IN ($in)
 		AND local_data_id > 0",
-		$params), 'local_data_id');
+		$params);
 
-	$allowed = cacti_sizeof(get_manageable_data_sources($data_ids)) == cacti_sizeof($data_ids);
+	$allowed = is_array($data_ids) && cacti_sizeof(get_manageable_data_sources(array_column($data_ids, 'local_data_id'))) == cacti_sizeof($data_ids);
 
-	// form_save() moves the data sources of the graph when the device is not the previous one
-	if ($allowed && isrv('save_component_graph') && max($host_id, 0) != gnrv('host_id_prev')) {
-		$allowed = cacti_sizeof(graph_management_with_data_sources([$local_graph_id])) > 0;
+	// form_save() moves the data sources of the graph when the device is not the previous one, and changes one for another output type
+	if ($allowed && isrv('save_component_graph')) {
+		$template = (string) gnrv('graph_template_id');
+
+		if ($host_id != gnrv('host_id_prev') || (str_contains($template, '_') && $template != get_current_graph_template($local_graph_id))) {
+			$allowed = cacti_sizeof(graph_management_with_data_sources([$local_graph_id])) > 0;
+		}
 	}
 
 	if (!$allowed) {
@@ -1597,18 +1661,16 @@ function form_actions() : void {
 		$selected_items = sanitize_unserialize_selected_items(gnrv('selected_items'));
 
 		if (is_array($selected_items)) {
-			$allowed_items = get_manageable_graphs($selected_items);
-
-			// these actions also delete or move the data sources of the graphs
-			if (grv('drp_action') == '5' || (grv('drp_action') == '1' && (!isrv('delete_type') || gfrv('delete_type') == 2))) {
-				$allowed_items = graph_management_with_data_sources($allowed_items, grv('drp_action') == '1');
-			}
+			$allowed_items = graph_management_selected_items($selected_items);
 
 			if (cacti_sizeof($allowed_items) < cacti_sizeof($selected_items)) {
 				raise_message('permission_denied');
 			}
 
 			$selected_items = $allowed_items;
+
+			// a plugin reads the selection from the request
+			srv('selected_items', serialize(array_map(strval(...), $selected_items)));
 		}
 
 		if ($selected_items != false) {
@@ -1645,8 +1707,6 @@ function form_actions() : void {
 				$failures = 0;
 				$success  = 0;
 				$host_id  = gfrv('host_id');
-
-				graph_management_require_allowed(0, (int) $host_id);
 
 				for ($i = 0; ($i < cacti_count($selected_items)); $i++) {
 					$local_graph_id = $selected_items[$i];
@@ -1898,7 +1958,6 @@ function form_actions() : void {
 	} else {
 		$ilist  = '';
 		$iarray = [];
-		$i      = 0;
 
 		// global variables
 		$flist    = '';
@@ -1919,7 +1978,7 @@ function form_actions() : void {
 		// the Place on a Tree actions name the tree, as on the list
 		add_tree_names_to_actions_array();
 
-		$skipped = false;
+		$selected = [];
 
 		// loop through each of the graphs selected on the previous page and get more info about them
 		foreach ($_POST as $var => $val) {
@@ -1928,40 +1987,44 @@ function form_actions() : void {
 				input_validate_input_number($matches[1], 'chk[1]');
 				// ====================================================
 
-				$local_graph_id = intval($matches[1]);
-
-				// the action skips a graph the user may not manage, so do not offer it
-				if (!graph_management_allowed($local_graph_id)) {
-					$skipped = true;
-
-					continue;
-				}
-
-				$ilist .= '<li>' . htmle(get_graph_title($local_graph_id)) . '</li>';
-
-				$iarray[] = $matches[1];
-
-				if ($i == 0) {
-					$graph = db_fetch_row_prepared('SELECT id AS local_graph_id, graph_template_id
-						FROM graph_local
-						WHERE id = ?
-						LIMIT 1',
-						[$matches[1]]);
-
-					$gtsql = db_fetch_assoc(get_common_graph_templates($graph));
-
-					if (cacti_sizeof($gtsql)) {
-						$gtarray = array_rekey($gtsql, 'id', 'name');
-					}
-
-					$i++;
-				}
+				$selected[] = intval($matches[1]);
 			}
 		}
 
-		if ($skipped) {
+		// the action skips a graph the user may not change, so do not offer it
+		$allowed_items = graph_management_selected_items($selected);
+
+		if (cacti_sizeof($allowed_items)) {
+			$graph = db_fetch_row_prepared('SELECT id AS local_graph_id, graph_template_id
+				FROM graph_local
+				WHERE id = ?
+				LIMIT 1',
+				[$allowed_items[0]]);
+
+			$gtsql = db_fetch_assoc(get_common_graph_templates($graph));
+
+			if (cacti_sizeof($gtsql)) {
+				$gtarray = array_rekey($gtsql, 'id', 'name');
+			}
+
+			// a graph template with an output type also changes the data source
+			if (grv('drp_action') == '2' && str_contains(implode(',', array_keys($gtarray)), '_')) {
+				$allowed_items = graph_management_with_data_sources($allowed_items);
+			}
+		}
+
+		if (cacti_sizeof($allowed_items) < cacti_sizeof($selected)) {
 			raise_message('permission_denied');
 		}
+
+		foreach ($allowed_items as $local_graph_id) {
+			$ilist .= '<li>' . htmle(get_graph_title($local_graph_id)) . '</li>';
+
+			$iarray[] = (string) $local_graph_id;
+		}
+
+		// deleting the data sources too would skip some of the graphs, so offer only to leave them
+		$delete_sources = cacti_sizeof(graph_management_with_data_sources($iarray, true)) == cacti_sizeof($iarray);
 
 		if (cacti_sizeof($iarray)) {
 			if (grv('drp_action') == '1') { // delete
@@ -2175,8 +2238,8 @@ function form_actions() : void {
 						'delete_type' => [
 							'method'  => 'radio',
 							'title'   => __('Delete Method'),
-							'default' => read_config_option('ds_preselected_delete') == 'on' ? 2 : 1,
-							'items'   => [
+							'default' => $delete_sources && read_config_option('ds_preselected_delete') == 'on' ? 2 : 1,
+							'items'   => array_slice([
 								0 => [
 									'radio_value'   => '2',
 									'radio_caption' => __n('Delete the Data Sources referenced by this Graph', 'Delete the Data Sources reference by these Graphs', cacti_sizeof($iarray))
@@ -2185,7 +2248,7 @@ function form_actions() : void {
 									'radio_value'   => '1',
 									'radio_caption' => __n('Leave the Data Source Untouched', 'Leave the Data Sources Untouched', cacti_sizeof($data_sources))
 								]
-							]
+							], $delete_sources ? 0 : 1)
 						]
 					]
 				],
