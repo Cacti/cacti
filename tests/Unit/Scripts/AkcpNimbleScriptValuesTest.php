@@ -77,3 +77,26 @@ PHP;
 	'humidity index'    => ['query_akcp_humidity.php', '3', 'index', "5\n9\n"],
 	'humidity query'    => ['query_akcp_humidity.php', '3', 'query', "5!first\n9!second\n"],
 ]);
+
+test('the Nimble totals report a value that could not be read as unknown', function (string $host_id) {
+	$stubs = <<<'PHP'
+function cacti_sizeof($value) {
+	return is_array($value) ? count($value) : 0;
+}
+
+function db_fetch_row_prepared($sql, $params) {
+	return array_fill_keys(['hostname', 'snmp_community', 'snmp_version', 'snmp_username', 'snmp_password', 'snmp_auth_protocol',
+		'snmp_priv_passphrase', 'snmp_priv_protocol', 'snmp_context', 'snmp_port', 'snmp_timeout', 'snmp_retries', 'snmp_engine_id'], '1');
+}
+
+function cacti_snmp_get($host, $community, $oid, ...$rest) {
+	return str_ends_with($oid, '.4.0') ? '42' : 'U';
+}
+PHP;
+
+	$expected = $host_id === '0'
+		? 'iowrites:U iowritebytes:U ioreads:U ioreadbytes:U ioreadhits:U' . PHP_EOL
+		: 'iowrites:42 iowritebytes:U ioreads:U ioreadbytes:U ioreadhits:U ';
+
+	expect(run_stubbed_script('ss_nimble_alletra_total.php', $stubs, [$host_id]))->toBe($expected);
+})->with(['no device' => ['0'], 'failed reads' => ['3']]);

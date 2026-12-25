@@ -114,7 +114,7 @@ test('nimble scripts report unknown for a missing device or field', function () 
 });
 
 test('nimble scripts survive an unreachable device', function () {
-	expect(ss_nimble_alletra_total(1))->toBe('iowrites:0 iowritebytes:0 ioreads:0 ioreadbytes:0 ioreadhits:0 ')
+	expect(ss_nimble_alletra_total(1))->toBe('iowrites:U iowritebytes:U ioreads:U ioreadbytes:U ioreadhits:U ')
 		->and(ss_unknown_output(fn () => ss_nimble_alletra_volumes(1, 'index')))->toBe('')
 		->and(ss_unknown_output(fn () => ss_nimble_alletra_volumes(1, 'num_index')))->toBe('0')
 		->and(ss_unknown_output(fn () => ss_nimble_alletra_volumes(1, 'query', 'name')))->toBe('')
