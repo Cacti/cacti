@@ -45,7 +45,8 @@ it('lists commands without bootstrapping the database', function (): void {
 	$names = array_map(static fn (string $line): string => strstr($line, ' ', true), explode("\n", trim($run->output)));
 
 	expect($run->status)->toBe(0)
-		->and($names)->toContain('device:add', 'database:audit', 'poller:reindex', 'rrd:resize', 'help', 'list')
+		->and($names)->toContain('device:add', 'database:audit', 'poller:reindex', 'rrd:splice', 'help', 'list')
+		->and($names)->not->toContain('rrd:resize')
 		->and($names)->toHaveCount(count(LegacyCommandMap::commands()) + 2);
 });
 

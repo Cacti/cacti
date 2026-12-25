@@ -6,7 +6,6 @@ cmd_exec	./cli/audit_database.php				exec($cmd, $output, $error);
 cmd_exec	./cli/audit_database.php		exec('php ' . CACTI_PATH_CLI . '/upgrade_database.php --debug', $output, $return_var);
 cmd_exec	./cli/float_rrdfiles.php					$response = exec($command, $output, $return);
 cmd_exec	./cli/float_rrdfiles.php				$response = exec($command, $output, $return);
-cmd_exec	./cli/rrdresize.php		$process = proc_open([$path_rrdtool, '-'], $fds, $pipes);
 cmd_exec	./cli/splice_rrd.php		$result      = exec($command, $output, $return_var);
 cmd_exec	./cli/splice_rrd.php	$response = shell_exec(cacti_escapeshellarg($rrdtool));
 cmd_exec	./cli/splice_rrd.php	shell_exec(cacti_escapeshellarg($rrdtool) . ' dump ' . cacti_escapeshellarg($newrrd) . ' > ' . cacti_escapeshellarg($newxmlfile));
