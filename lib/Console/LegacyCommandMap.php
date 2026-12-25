@@ -70,7 +70,6 @@ final class LegacyCommandMap {
 		'repair_database'                   => 'database:repair',
 		'repair_graphs'                     => 'graph:repair',
 		'repair_templates'                  => 'template:repair',
-		'rrdresize'                         => 'rrd:resize',
 		'show_perms'                        => 'permissions:show',
 		'splice_rrd'                        => 'rrd:splice',
 		'sqltable_to_php'                   => 'developer:sql-table-to-php',
