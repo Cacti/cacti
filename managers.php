@@ -254,6 +254,8 @@ function manager_edit() : void {
 
 			html_start_box($header_label, '100%', true, 3, 'center', '');
 
+			form_snmp_secret_fields($fields_manager_edit, $manager['id'] ?? 0);
+
 			draw_edit_form(
 				[
 					'config' => ['no_form_tag' => true],
@@ -713,9 +715,9 @@ function form_save() : void {
 
 			if ($save['snmp_version'] == 3) {
 				$save['snmp_username']        = CactiValidator::validateInput(gnrv('snmp_username'), 'snmp_username', [], 3);
-				$save['snmp_password']        = CactiValidator::validateInput(gnrv('snmp_password'), 'snmp_password', [], 3);
+				$save['snmp_password']        = CactiValidator::validateInput(form_snmp_secret_value('snmp_password', 'snmpagent_managers', (int) $save['id']), 'snmp_password', [], 3);
 				$save['snmp_auth_protocol']   = CactiValidator::validateInput(gnrv('snmp_auth_protocol'), 'snmp_auth_protocol', [new Assert\Regex('/^(\[None\]|MD5|SHA|SHA224|SHA256|SHA392|SHA512)?$/')], 3);
-				$save['snmp_priv_passphrase'] = CactiValidator::validateInput(gnrv('snmp_priv_passphrase'), 'snmp_priv_passphrase', [], 3);
+				$save['snmp_priv_passphrase'] = CactiValidator::validateInput(form_snmp_secret_value('snmp_priv_passphrase', 'snmpagent_managers', (int) $save['id']), 'snmp_priv_passphrase', [], 3);
 				$save['snmp_priv_protocol']   = CactiValidator::validateInput(gnrv('snmp_priv_protocol'), 'snmp_priv_protocol', [new Assert\Regex('/^(\[None\]|DES|AES|AES128|AES192|AES192C|AES256|AES256C)?$/')], 3);
 				$save['snmp_engine_id']       = CactiValidator::validateInput(get_request_var_post('snmp_engine_id'), 'snmp_engine_id', [new Assert\NotBlank()], 3);
 			} else {
@@ -731,12 +733,12 @@ function form_save() : void {
 			$save['snmp_message_type'] = CactiValidator::validateInput(gnrv('snmp_message_type'), 'snmp_message_type', [new Assert\NotBlank(), new Assert\Regex('/^[1-2]$/')], 3);
 			$save['notes']             = CactiValidator::validateInput(gnrv('notes'), 'notes', [], 3);
 
-			if ($save['snmp_version'] == 3 && ($save['snmp_password'] != gnrv('snmp_password_confirm'))) {
+			if ($save['snmp_version'] == 3 && (gnrv('snmp_password') != gnrv('snmp_password_confirm'))) {
 				raise_message(4);
 				$_SESSION[SESS_ERROR_FIELDS]['snmp_password'] = 'snmp_password';
 			}
 
-			if ($save['snmp_version'] == 3 && ($save['snmp_priv_passphrase'] != gnrv('snmp_priv_passphrase_confirm'))) {
+			if ($save['snmp_version'] == 3 && (gnrv('snmp_priv_passphrase') != gnrv('snmp_priv_passphrase_confirm'))) {
 				raise_message(4);
 				$_SESSION[SESS_ERROR_FIELDS]['snmp_priv_passphrase'] = 'snmp_priv_passphrase';
 			}
@@ -746,6 +748,10 @@ function form_save() : void {
 			if (!is_error_message()) {
 				$manager_id = sql_save($save, 'snmpagent_managers');
 				raise_message(($manager_id) ? 1 : 2);
+
+				if ($manager_id) {
+					form_snmp_secret_forget();
+				}
 			}
 
 			break;

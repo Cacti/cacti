@@ -638,7 +638,8 @@ function api_device_snmpv3_short_passphrases(string $auth_passphrase, string $au
  * a field that is not ticked keeps the Device's stored value, so a short privacy pass
  * phrase is allowed on a Device whose privacy protocol is [None], and a Device that is
  * not SNMP version 3 is skipped.  One Device that would end up with a short pass phrase
- * that is in use refuses the whole submission.
+ * that is in use refuses the whole submission, and so does a ticked but empty pass
+ * phrase, which would otherwise replace the stored ones.
  *
  * @param array $device_ids An array of device ids.
  * @param array $post       An array representing the $_POST variable.
@@ -676,6 +677,12 @@ function api_device_change_snmpv3_valid(array $device_ids, array $post) : bool {
 		$value = static function (string $field) use ($ticked, $stored) : string {
 			return (string) ($ticked($field) ? gnrv($field) : $stored[$field]);
 		};
+
+		foreach ($pairs as $field => $protocol) {
+			if ($ticked($field) && preg_replace('/[\x00-\x1f\x7f]/', '', $value($field)) === '' && $value($protocol) !== '[None]') {
+				$short[$field] = true;
+			}
+		}
 
 		foreach (api_device_snmpv3_short_passphrases(
 			$value('snmp_password'), $value('snmp_auth_protocol'),
