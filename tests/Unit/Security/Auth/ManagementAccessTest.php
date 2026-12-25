@@ -567,3 +567,11 @@ test('changing the graph template of a data query graph checks the data source i
 	expect(management_access('graphs.php', MANAGEMENT_RESTRICTED, ['graph_template_id' => '6'] + $request, $template))->toBe(array_replace(management_refused('graphs.php'), ['location' => 'Location: graphs.php?template_id=-1']))
 		->and(management_access('graphs.php', MANAGEMENT_RESTRICTED, ['graph_template_id' => '5_77'] + $request, $template)['messages'])->toBe([]);
 });
+
+test('deleting the graph items of a data source also deletes them on its remote data collector', function () : void {
+	$delete = fn (array $sql) : array => management_access('data_sources.php', MANAGEMENT_ADMIN, ['action' => 'actions', 'drp_action' => '1', 'delete_type' => 2, 'selected_items' => '[1,3]'], ['sql' => $sql])['reached'];
+	$remote = static fn (array $reached) : array => array_values(array_filter($reached, static fn (array $call) : bool => str_starts_with($call[0], 'DELETE on ')));
+
+	expect($remote($delete([])))->toBe([])
+		->and($remote($delete(['UPDATE host SET poller_id = 4 WHERE id = 10'])))->toBe([['DELETE on poller 4', [21, 23]]]);
+});
