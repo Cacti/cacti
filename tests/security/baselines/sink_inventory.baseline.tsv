@@ -9,7 +9,6 @@ cmd_exec	./cli/float_rrdfiles.php					$response = exec($command, $output, $retur
 cmd_exec	./cli/float_rrdfiles.php				$response = exec($command, $output, $return);
 cmd_exec	./cli/push_out_hosts.php		passthru($command, $exit_code);
 cmd_exec	./cli/remove_broken_graphs.php		$stty  = shell_exec('stty size');
-cmd_exec	./cli/rrdresize.php		$process = proc_open([$path_rrdtool, '-'], $fds, $pipes);
 cmd_exec	./cli/splice_rrd.php		$result      = exec($command, $output, $return_var);
 cmd_exec	./cli/splice_rrd.php	$response = shell_exec(cacti_escapeshellarg($rrdtool));
 cmd_exec	./cli/splice_rrd.php	shell_exec(cacti_escapeshellarg($rrdtool) . ' dump ' . cacti_escapeshellarg($newrrd) . ' > ' . cacti_escapeshellarg($newxmlfile));
@@ -138,8 +137,6 @@ fs_write	./cli/import_template.php				$fp       = fopen($filename,'r');
 fs_write	./cli/input_whitelist.php				$filesystem->writeFile($config['input_whitelist'], json_encode($input));
 fs_write	./cli/md5sum.php			$filesystem->writeFile($md5_file, $output);
 fs_write	./cli/migrate_poller.php		$result = file_put_contents($migration_log_file, date('Y-m-d H:i:s') . " - $message" . PHP_EOL, FILE_APPEND);
-fs_write	./cli/rrdresize.php					if (!file_put_contents($tmp_xml_file, $rrd_new_header . $rrd_new_body . '</rrd>')) {
-fs_write	./cli/rrdresize.php		$log_handle = fopen($tmp_backup_folder . 'tmp_rrdresize.log', 'w');
 fs_write	./cli/splice_rrd.php				if (($f = @fopen($path, 'a'))) {
 fs_write	./cli/splice_rrd.php			if (($f = @fopen($path, 'w'))) {
 fs_write	./cli/splice_rrd.php		return file_put_contents($xmlfile, $output);
@@ -719,6 +716,5 @@ header_redirect	./utilities.php			header('Location: utilities.php');
 header_redirect	./utilities.php			header('Location: utilities.php?action=view_poller_cache');
 header_redirect	./utilities.php			header('Location: utilities.php?action=view_snmpagent_cache');
 xml_parse	./cli/genmanifest.php							$xmldata = simplexml_load_string($data);
-xml_parse	./cli/rrdresize.php						$rrd_data = json_decode((string) json_encode(simplexml_load_string($file_dump)), true);
 xml_parse	./install/functions.php				$xmlget = simplexml_load_string($xml);
 xml_parse	./lib/import.php		$parsed   = simplexml_load_string($xml);

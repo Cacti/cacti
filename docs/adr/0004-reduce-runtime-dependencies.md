@@ -20,19 +20,19 @@ non-test PHP files outside `include/vendor` that reference the package:
 
 | Package | Files | Use |
 |---|---|---|
-| `symfony/password-hasher` | 0 | none |
-| `symfony/security-core` | 0 | required by `symfony/security-csrf` |
+| `symfony/password-hasher` | 0 | none; removed in #10092 |
+| `symfony/security-core` | 0 | required by `symfony/security-csrf`; removed in #10092 |
 | `php-mqtt/client` | 0 | none |
 | `mikepultz/netdns2` | 0 | none |
 | `psr/log` | 0 | none as a direct requirement |
-| `symfony/finder` | 2 | `CactiMd5FileFinder`, `cli/md5sum.php` |
+| `symfony/finder` | 2 | `CactiMd5FileFinder`, `cli/md5sum.php`; now native, removed from `require` in #10092 |
 | `symfony/http-foundation` | 1 | `IpUtils::checkIp()` in `lib/client_address.php` |
 | `symfony/lock` | 1 | `CactiProcessLock` behind `register_process_start()` |
 | `symfony/filesystem` | 4 | `CactiFilesystem` and manifest CLIs |
 | `symfony/notifier` | 4 | email notifications in `lib/api_notification.php` |
 | `symfony/console` | 3 | the `CactiApplication` CLI wrapper |
 | `symfony/process` | 1 | `LegacyScriptCommand` |
-| `symfony/security-csrf` | 2 | `CactiCsrfGuard` behind `include/csrf.php` |
+| `symfony/security-csrf` | 2 | `CactiCsrfGuard` behind `include/csrf.php`; now native, removed in #10092 |
 | `symfony/validator` | 22 | `CactiValidator` and form definitions |
 | `slim/slim` | 1 | the REST API entry point `api/public/index.php` |
 
@@ -68,10 +68,11 @@ Reduce the runtime dependency set in three tiers, keep the names and signatures
 of the core functions plugins call, and add no package to replace a removed one.
 
 1. **Remove unused packages:** `php-mqtt/client`, `mikepultz/netdns2`, the
-   direct `psr/log` requirement, and `symfony/password-hasher`.
-   `symfony/security-core` goes with `symfony/security-csrf` in tier 3.
+   direct `psr/log` requirement, and `symfony/password-hasher` (done in #10092).
+   `symfony/security-core` goes with `symfony/security-csrf` in tier 3 (done in
+   #10092).
 2. **Replace small uses with native code:**
-   - `finder`: a directory iterator in `CactiMd5FileFinder`.
+   - `finder`: a directory iterator in `CactiMd5FileFinder` (done in #10092).
    - `http-foundation`: a `cacti_ip_in_cidr()` helper for IPv4 and IPv6.
    - `lock`: the 1.2.x process-table implementation of
      `register_process_start()`, or `flock()` where no database is available.
@@ -88,7 +89,7 @@ of the core functions plugins call, and add no package to replace a removed one.
      `exec_with_timeout()`, with array arguments where a shell is not needed.
    - `security-csrf`: a session-bound HMAC token with `random_bytes()` and
      `hash_equals()`, behind the existing `csrf_*` functions, that still accepts
-     the current token format during an upgrade window.
+     the current token format during an upgrade window (done in #10092).
    - `slim/slim`: a small dispatcher for the REST API routes, or removal of the
      REST API if ADR [0001](0001-rest-api-architecture.md) is not accepted.
 
