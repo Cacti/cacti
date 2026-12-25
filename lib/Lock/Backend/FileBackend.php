@@ -241,9 +241,8 @@ final class FileBackend implements LockBackend {
 		$mayCreate = !self::posix() || $this->runningAs === $checked['uid'];
 
 		return self::inside($this->directory, $checked, static function () use ($file, $path, $mayCreate) : mixed {
-			// A previous open may have resolved a link that another process
-			// has since replaced. PHP caches the absolute name even for fopen()
-			// relative to the checked directory.
+			// Another process may have replaced a link since the last claim.
+			// PHP caches the absolute path even when we open a relative name.
 			clearstatcache(true, getcwd() . DIRECTORY_SEPARATOR . $file);
 			$error = '';
 			$found = self::quietly(static fn () : array|false => lstat($file), $error);
