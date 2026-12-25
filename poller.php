@@ -713,9 +713,9 @@ while ($poller_runs_completed < $poller_runs) {
 			$issue_list .= ", Additional Issues Remain.  Only showing first $issues_limit";
 		}
 
-		if (debounce_run_notification('poller_output_not_empty:' . $poller_id, 3600)) {
-			cacti_log("WARNING: Poller Output Table not Empty.  Issues: $count, $issue_list", true, 'POLLER');
+		cacti_log("WARNING: Poller Output Table not Empty.  Issues: $count, $issue_list", true, 'POLLER');
 
+		if (debounce_run_notification('poller_output_not_empty:' . $poller_id, 3600)) {
 			admin_email(__('Cacti System Warning'),
 				__('WARNING: Poller Output Table not empty for Poller[%d].  Issues: %d, %s.',
 					$poller_id,
@@ -1087,12 +1087,13 @@ while ($poller_runs_completed < $poller_runs) {
 		set_config_option('poller_runtime_exceeded_count_' . $poller_id, $exceeds);
 		set_config_option('poller_runtime_exceeded_total_' . $poller_id, $exceedstot);
 
-		if (debounce_run_notification('poller_cycle_exceeded:' . $poller_id, 3600)) {
-			$message = 'Cacti Polling Cycle Exceeded Poller Interval by an average of %s seconds over the last %s polling cycles.';
-			$memail  = __($message, round($exceedstot / $exceeds, 2), $exceeds);
-			$mlog    = sprintf($message, round($exceedstot / $exceeds, 2), $exceeds);
+		$message = 'Cacti Polling Cycle Exceeded Poller Interval by an average of %s seconds over the last %s polling cycles.';
+		$mlog    = sprintf($message, round($exceedstot / $exceeds, 2), $exceeds);
 
-			cacti_log('WARNING:' . $mlog, true, 'POLLER', $level);
+		cacti_log('WARNING:' . $mlog, true, 'POLLER', $level);
+
+		if (debounce_run_notification('poller_cycle_exceeded:' . $poller_id, 3600)) {
+			$memail = __($message, round($exceedstot / $exceeds, 2), $exceeds);
 
 			admin_email(__('Cacti System Warning'), $memail);
 
@@ -1245,10 +1246,11 @@ function poller_heartbeat_check() : void {
 		foreach ($heartbeat_pollers as $p) {
 			db_execute_prepared('UPDATE poller SET status = 6 WHERE id = ?', [$p['id']]);
 
+			$log_message = sprintf('WARNING: Poller[%s] with Name:%s is in Heartbeat Status', $p['id'], $p['name']);
+			cacti_log($log_message, false, 'POLLER');
+
 			if (debounce_run_notification('poller_heartbeat_' . $p['id'], 1800)) {
-				$log_message   = sprintf('WARNING: Poller[%s] with Name:%s is in Heartbeat Status', $p['id'], $p['name']);
 				$email_message = __('WARNING: PollerID:%s with Name:%s is in Heartbeat Status', $p['id'], $p['name']);
-				cacti_log($log_message, false, 'POLLER');
 				admin_email(__('Poller in Heartbeat Mode'), $email_message);
 			}
 		}
