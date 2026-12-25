@@ -472,6 +472,8 @@ function form_save() : void {
  * Determines whether the current user is authorized to modify the given data source.
  * Data sources tied to a device (host_id > 0) require the caller to be authorized for
  * that device; host-independent data sources (host_id = 0) are not device-scoped.
+ * The "Hide Disabled Devices" setting is a display choice and does not apply, and a user
+ * without device restrictions may also manage the data sources of a deleted device.
  *
  * @param int $local_data_id The data source to check.
  *
@@ -484,7 +486,7 @@ function data_source_authorized(int $local_data_id) : bool {
 		return true;
 	}
 
-	return is_device_allowed((int) $host_id);
+	return get_simple_device_perms((int) $_SESSION[SESS_USER_ID]) || is_device_allowed((int) $host_id, 0, false);
 }
 
 function form_actions() : void {
