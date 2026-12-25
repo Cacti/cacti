@@ -12,6 +12,8 @@
  +-------------------------------------------------------------------------+
 */
 
+require_once dirname(__DIR__, 2) . '/Helpers/ScratchScriptCoverage.php';
+
 /*
  * Run a data collection script from a scratch tree whose include/ and lib/
  * answer the SNMP and database calls.
@@ -26,6 +28,7 @@ function run_stubbed_script(string $script, string $stubs, array $arguments) : s
 	file_put_contents("$root/include/cli_check.php", "<?php\n");
 	file_put_contents("$root/lib/snmp.php", "<?php\nconst SNMP_POLLER = 1;\n" . $stubs);
 	copy(dirname(__DIR__, 3) . "/scripts/$script", "$root/scripts/$script");
+	credit_scratch_script("$root/include/cli_check.php", "$root/scripts/$script", dirname(__DIR__, 3) . "/scripts/$script");
 
 	try {
 		$process = proc_open([PHP_BINARY, '-d', 'display_errors=stderr', "$root/scripts/$script", ...$arguments], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);

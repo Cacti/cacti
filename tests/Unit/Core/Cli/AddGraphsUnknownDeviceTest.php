@@ -12,6 +12,8 @@
  +-------------------------------------------------------------------------+
 */
 
+require_once dirname(__DIR__, 3) . '/Helpers/ScratchScriptCoverage.php';
+
 // The messages must name the requested id rather than print the variable's name.
 test('add_graphs.php names the Device it was given', function (array $arguments, string $message) {
 	$root = sys_get_temp_dir() . '/cacti-add-graphs-' . bin2hex(random_bytes(6));
@@ -38,6 +40,7 @@ test('add_graphs.php names the Device it was given', function (array $arguments,
 		function db_fetch_cell_prepared() { return 1; }
 		PHP);
 	copy(dirname(__DIR__, 4) . '/cli/add_graphs.php', "$root/cli/add_graphs.php");
+	credit_scratch_script("$root/include/cli_check.php", "$root/cli/add_graphs.php", dirname(__DIR__, 4) . '/cli/add_graphs.php');
 
 	try {
 		$process = proc_open([PHP_BINARY, "$root/cli/add_graphs.php", '--graph-template-id=2', ...$arguments], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
