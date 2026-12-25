@@ -215,7 +215,9 @@ final class FileBackend implements LockBackend {
 	public static function sameFile(mixed $handle, string $path) : bool {
 		$error  = '';
 		$opened = fstat($handle);
-		$named  = self::quietly(static fn () : array|false => lstat($path), $error);
+		// The name may have changed since the pre-open lstat().
+		clearstatcache();
+		$named = self::quietly(static fn () : array|false => lstat($path), $error);
 
 		// 0o170000 masks the file type in a stat() mode; 0o100000 is a regular file.
 		return $opened !== false
@@ -239,6 +241,10 @@ final class FileBackend implements LockBackend {
 		$mayCreate = !self::posix() || $this->runningAs === $checked['uid'];
 
 		return self::inside($this->directory, $checked, static function () use ($file, $path, $mayCreate) : mixed {
+			// A previous open may have resolved a link that another process
+			// has since replaced. PHP caches the absolute name even for fopen()
+			// relative to the checked directory.
+			clearstatcache(true, getcwd() . DIRECTORY_SEPARATOR . $file);
 			$error = '';
 			$found = self::quietly(static fn () : array|false => lstat($file), $error);
 

@@ -77,6 +77,24 @@ test('a process refuses a lock directory that other users can write to', functio
 		->and(glob($this->locks . '/*'))->toBe([]);
 });
 
+test('a claim uses the regular file restored by another process after a link was resolved', function () {
+	$backend = new FileBackend($this->locks);
+	$key     = Key::named('poller.1');
+	$path    = realpath($this->locks) . '/' . $backend->fileName($key);
+	$target  = $this->victim . '/target';
+	touch($target);
+	touch($path . '.new');
+	symlink($target, $path);
+
+	// A rename in this process would also invalidate PHP's cached resolution.
+	expect(realpath($path))->toBe(realpath($target));
+	$restore = new LockProcess([PHP_BINARY, '-r', 'exit(rename($argv[1], $argv[2]) ? 0 : 1);', $path . '.new', $path]);
+	expect($restore->wait())->toBe(0, $restore->output());
+
+	expect($backend->claim($key, Mode::Exclusive, Wait::no(), null))->not->toBeNull();
+	expect($backend->release($key))->toBeTrue();
+});
+
 test('a lock path swapped for a link after the check is never locked through the link', function () {
 	$backend = new FileBackend($this->locks);
 	$path    = $this->locks . '/' . $backend->fileName(Key::named('poller.1'));
