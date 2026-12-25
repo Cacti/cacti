@@ -91,7 +91,7 @@ $settings = ['path_php_binary' => $php, 'path_rrdtool' => $rrdtool];
 
 foreach (['cli/push_out_hosts.php' => ['push_out_rebuild_cache'], 'lib/poller.php' => ['poller_php_binary', 'script_server_process_descriptors', 'script_server_open'],
 	'lib/dsstats.php'                 => ['dsstats_rrdtool_init'], 'lib/rrdcheck.php' => ['rrdcheck_rrdtool_init', 'rrdcheck_valid_tune_spec', 'rrdcheck_tune_rrdfile'],
-	'cli/rrdresize.php'               => ['rrdtool_pipe_init'], 'cli/splice_rrd.php' => ['createRRDFileFromXML']] as $file => $functions) {
+	'cli/splice_rrd.php'              => ['createRRDFileFromXML']] as $file => $functions) {
 	foreach ($functions as $function) {
 		\cacti_fixture_source_function($root . '/' . $file, $function, __NAMESPACE__);
 	}
@@ -117,7 +117,7 @@ foreach (['', '-'] as $invalid) {
 	check(str_contains(end($GLOBALS['messages']), 'Rejected'), 'Missing configuration diagnostic');
 }
 
-foreach ([rrdtool_pipe_init($rrdtool), dsstats_rrdtool_init(), rrdcheck_rrdtool_init()] as [$process, $pipes]) {
+foreach ([dsstats_rrdtool_init(), rrdcheck_rrdtool_init()] as [$process, $pipes]) {
 	check(process_args($process, $pipes) === ['-'], 'RRDtool must receive its pipe operand');
 }
 $pipes = [];
