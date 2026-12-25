@@ -211,7 +211,8 @@ function exporter_command_endpoint_stop($process) : void {
 }
 
 test('the exporter script-server scripts read the endpoint saved for the device and answer from what it serves', function (string $script, array $arguments, string $setting, string $body, string $expected) {
-	[$server, $url] = exporter_command_endpoint($body);
+	// The parser rejects samples older than 60 seconds. Pest collects datasets before the suite runs.
+	[$server, $url] = exporter_command_endpoint(str_replace('{timestamp}', (string) time(), $body));
 
 	try {
 		$saved                     = [$setting => json_encode(['url' => $url, 'allow_http' => true], JSON_UNESCAPED_SLASHES)];
@@ -232,7 +233,7 @@ test('the exporter script-server scripts read the endpoint saved for the device 
 	return [
 		'gpu'        => ['scripts/ss_gpu_exporter.php', ['7', 'nvidia', 'query', 'utilization'], 'path_gpu_exporter_7_nvidia', "DCGM_FI_DEV_GPU_UTIL{UUID=\"GPU-a\",Hostname=\"node-a\",modelName=\"NVIDIA H100\"} 42\n", $gpu . '!42'],
 		'host'       => ['scripts/ss_host_exporter.php', ['7', 'node_disk', 'query', 'read_ops'], 'path_host_exporter_7_node_disk', "node_disk_info{device=\"nvme0n1\",wwn=\"eui.0123456789abcdef\",model=\"m\",serial=\"s\"} 1\nnode_disk_reads_completed_total{device=\"nvme0n1\"} 1000\n", $disk . '!1000'],
-		'infiniband' => ['scripts/ss_infiniband_exporter.php', ['7', 'local_ib', 'query', 'tx_packets'], 'path_ib_exporter_7_local_ib', 'cacti_infiniband_port_info{guid="0011223344556677",port="1",device="mlx5_0",link_layer="InfiniBand",node_type="CA"} 1' . "\ncacti_infiniband_collected_seconds$port " . time() . "\ncacti_infiniband_tx_packets_total$port 7\n", $ib . '!7'],
+		'infiniband' => ['scripts/ss_infiniband_exporter.php', ['7', 'local_ib', 'query', 'tx_packets'], 'path_ib_exporter_7_local_ib', 'cacti_infiniband_port_info{guid="0011223344556677",port="1",device="mlx5_0",link_layer="InfiniBand",node_type="CA"} 1' . "\ncacti_infiniband_collected_seconds$port {timestamp}\ncacti_infiniband_tx_packets_total$port 7\n", $ib . '!7'],
 	];
 });
 
