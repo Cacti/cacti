@@ -52,6 +52,9 @@ set_default_action();
 
 switch (grv('action')) {
 	case 'save':
+		// a negative device means none, and form_save() reads the same value
+		srv('host_id', max(0, (int) gfrv('host_id')));
+
 		data_source_require_authorized((int) gfrv('local_data_id'), (int) gfrv('host_id'));
 
 		form_save();
@@ -666,7 +669,9 @@ function form_actions() : void {
 					api_data_source_enable($local_data_id);
 				}
 			} elseif (gnrv('drp_action') == '4') { // change host
-				data_source_require_authorized(0, (int) gfrv('host_id'));
+				srv('host_id', max(0, (int) gfrv('host_id')));
+
+				data_source_require_authorized(0, (int) grv('host_id'));
 
 				api_data_source_change_host($selected_items, grv('host_id'));
 			} elseif (gnrv('drp_action') == '5') { // reapply suggested data source naming

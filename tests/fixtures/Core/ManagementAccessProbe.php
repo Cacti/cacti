@@ -25,8 +25,9 @@
  * which user 3 may use.
  *
  * The scenario adds rows with "sql", lets a save go on to the rows it writes with
- * "write", runs the template change of lib/template.php with "template", and makes
- * every query that contains the text in "fail" fail.
+ * "write", runs the template change of lib/template.php with "template", offers the
+ * graph template in "output_type" on the Change Graph Template confirmation, and
+ * makes every query that contains the text in "fail" fail.
  */
 
 namespace CactiManagementAccessProbe;
@@ -37,7 +38,7 @@ if (PHP_SAPI !== 'cli') {
 	exit;
 }
 
-require dirname(__DIR__, 2) . '/Helpers/RequestCoverage.php';
+require dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';
 require dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 
 $root = dirname(__DIR__, 3);
@@ -222,7 +223,7 @@ function get_data_source_title(int $id) : string {
 }
 
 function get_common_graph_templates(array $graph) : string {
-	return "SELECT 1 AS id, 'Template' AS name";
+	return "SELECT '" . ($GLOBALS['scenario']['output_type'] ?? '1') . "' AS id, 'Template' AS name";
 }
 
 function form_continue_confirmation(array $form_data) : void {
@@ -408,11 +409,11 @@ if (empty($scenario['draw_item'])) {
 
 $slices = [
 	'lib/html_utility.php' => ['grv', 'gfrv', 'gnrv', 'srv', 'isrv', 'ierv', 'get_request_var', 'get_filter_request_var', 'get_nfilter_request_var', 'set_request_var', 'isset_request_var', 'isempty_request_var'],
-	'lib/auth.php'         => ['is_graph_allowed', 'is_device_allowed', 'get_allowed_graphs', 'get_allowed_devices', 'get_allowed_devices_where', 'get_policies', 'get_policy_where', 'get_simple_graph_perms', 'get_simple_device_perms', 'get_fully_simple_perms', 'auth_valid_user', 'get_manageable_graphs', 'get_manageable_graphs_after_change', 'get_manageable_devices', 'get_manageable_data_sources'],
+	'lib/auth.php'         => ['is_graph_allowed', 'get_allowed_graphs', 'get_allowed_devices', 'get_allowed_devices_where', 'get_policies', 'get_policy_where', 'get_simple_graph_perms', 'get_simple_device_perms', 'get_fully_simple_perms', 'auth_valid_user', 'get_manageable_graphs', 'get_manageable_graphs_after_change', 'get_manageable_devices', 'get_manageable_data_sources'],
 	'lib/functions.php'    => ['sanitize_unserialize_selected_items'],
 	'lib/database.php'     => ['db_in_params', 'array_to_sql_or'],
 	'lib/graph_template_input.php' => ['graph_template_input_column_is_allowed', 'graph_template_input_value_is_allowed'],
-	'graphs.php'           => ['get_current_graph_template', 'form_save', 'form_actions', 'item_movedown', 'item_moveup', 'item_remove', 'graph_management_allowed', 'graph_management_require_allowed', 'graph_management_with_data_sources', 'graph_management_selected_items', 'graph_management_require_data_sources'],
+	'graphs.php'           => ['get_current_graph_template', 'form_save', 'form_actions', 'item_movedown', 'item_moveup', 'item_remove', 'graph_management_allowed', 'graph_management_require_allowed', 'graph_management_require_save', 'graph_management_with_data_sources', 'graph_management_selected_items', 'graph_management_require_data_sources'],
 	'data_sources.php'     => ['form_save', 'form_actions', 'ds_rrd_add', 'ds_rrd_remove', 'ds_enable', 'ds_disable', 'data_source_authorized', 'data_source_require_authorized', 'data_sources_with_manageable_graphs'],
 ];
 

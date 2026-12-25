@@ -94,17 +94,7 @@ if (in_array(grv('action'), ['ajax_dnd'], true)) {
 
 switch (grv('action')) {
 	case 'save':
-		// form_save() uses the previous device when the form posts no device id
-		$host_id = max(0, (int) gfrv(is_numeric(gnrv('host_id')) ? 'host_id' : 'host_id_prev'));
-
-		if (isrv('save_component_graph') || isrv('save_component_graph_new')) {
-			graph_management_require_allowed((int) gfrv('local_graph_id'), $host_id, isrv('graph_template_id') ? (int) gnrv('graph_template_id') : null);
-		} else {
-			graph_management_require_allowed((int) gfrv('local_graph_id'));
-		}
-
-		graph_management_require_data_sources((int) gfrv('local_graph_id'), $host_id);
-
+		graph_management_require_save();
 		form_save();
 
 		break;
@@ -1465,9 +1455,9 @@ function graph_management_allowed(int $local_graph_id) : bool {
  * @param int      $local_graph_id    The graph to change, or 0 for a new one.
  * @param int|null $host_id           The device the graph is to use, 0 for none, or null when the
  *                                    request does not save the graph itself.
- * @param int|null $graph_template_id The graph template the graph is to use, or null to keep it.
+ * @param int      $graph_template_id The graph template the graph is to use, or 0 for none.
  */
-function graph_management_require_allowed(int $local_graph_id, ?int $host_id = null, ?int $graph_template_id = null) : void {
+function graph_management_require_allowed(int $local_graph_id, ?int $host_id = null, int $graph_template_id = 0) : void {
 	$allowed = $local_graph_id == 0 || graph_management_allowed($local_graph_id);
 
 	if ($allowed && $host_id !== null) {
@@ -1475,10 +1465,10 @@ function graph_management_require_allowed(int $local_graph_id, ?int $host_id = n
 		$new_host = !is_array($graph) || !cacti_sizeof($graph) || $graph['host_id'] != $host_id;
 
 		if ($new_host && $host_id > 0) {
-			$allowed = cacti_sizeof(get_manageable_devices([$host_id], true)) > 0;
+			$allowed = cacti_sizeof(get_manageable_devices([$host_id])) > 0;
 		}
 
-		if ($allowed && ($new_host || ($graph_template_id !== null && $graph['graph_template_id'] != $graph_template_id))) {
+		if ($allowed && ($new_host || $graph['graph_template_id'] != $graph_template_id)) {
 			$allowed = cacti_sizeof(get_manageable_graphs_after_change([$local_graph_id], $host_id, $graph_template_id)) > 0;
 		}
 	}
@@ -1540,6 +1530,47 @@ function graph_management_with_data_sources(array $local_graph_ids, bool $deleti
 }
 
 /**
+ * Checks a save request, after writing the graph and device that form_save() is to use back to
+ * the request, so that the check and the save read the same values.
+ */
+function graph_management_require_save() : void {
+	if (isrv('save_component_graph_new') && !empty(explode('_', (string) gnrv('graph_template_id'))[0])) {
+		// form_save() creates a graph from the template, whatever graph the form names
+		srv('local_graph_id', 0);
+	}
+
+	$local_graph_id = (int) gfrv('local_graph_id');
+	$stored_host_id = db_fetch_cell_prepared('SELECT host_id FROM graph_local WHERE id = ?', [$local_graph_id]);
+
+	// a form without a device keeps the one the graph has
+	if (is_numeric(gnrv('host_id'))) {
+		$host_id = (int) gfrv('host_id');
+	} else {
+		$host_id = (int) ($stored_host_id === false ? gfrv('host_id_prev') : $stored_host_id);
+	}
+
+	// a negative device means none
+	$host_id = max(0, $host_id);
+
+	srv('host_id', $host_id);
+
+	// the stored device, and not the form, says whether the data sources move; a new graph has none to move
+	if ($local_graph_id == 0) {
+		srv('host_id_prev', $host_id);
+	} else {
+		srv('host_id_prev', $stored_host_id === false ? -1 : (int) $stored_host_id);
+	}
+
+	if (isrv('save_component_graph') || isrv('save_component_graph_new')) {
+		graph_management_require_allowed($local_graph_id, $host_id, (int) gnrv('graph_template_id'));
+	} else {
+		graph_management_require_allowed($local_graph_id);
+	}
+
+	graph_management_require_data_sources($local_graph_id, $host_id);
+}
+
+/**
  * Returns the selected graphs that the current user may use the bulk action of the request on.
  *
  * @param array $local_graph_ids The selected graphs.
@@ -1555,9 +1586,12 @@ function graph_management_selected_items(array $local_graph_ids) : array {
 		$allowed = graph_management_with_data_sources($allowed);
 
 		if (isrv('selected_items')) {
-			$host_id = (int) gfrv('host_id');
+			$host_id = max(0, (int) gfrv('host_id'));
 
-			if ($host_id > 0 && !cacti_sizeof(get_manageable_devices([$host_id], true))) {
+			// a negative device means none, and form_actions() reads the same value
+			srv('host_id', $host_id);
+
+			if ($host_id > 0 && !cacti_sizeof(get_manageable_devices([$host_id]))) {
 				$allowed = [];
 			}
 
