@@ -1541,15 +1541,14 @@ function auth_tree_permitted(int $tree_id, int $user_id) : bool {
 /**
  * Determines whether the current user is allowed to view a certain device
  *
- * @param int  $device_id     The ID of the device to check.
- * @param int  $user_id       The ID of the user to check.
- * @param bool $hide_disabled False to ignore the user's "Hide Disabled Devices" display setting.
+ * @param int $device_id The ID of the device to check.
+ * @param int $user_id   The ID of the user to check.
  *
  * @return bool True if the device is allowed for the user, false otherwise.
  */
-function is_device_allowed(int $device_id, int $user_id = 0, bool $hide_disabled = true) : bool {
+function is_device_allowed(int $device_id, int $user_id = 0) : bool {
 	$total_rows = -2;
-	get_allowed_devices('', '', '', $total_rows, $user_id, $device_id, [], $hide_disabled);
+	get_allowed_devices('', '', '', $total_rows, $user_id, $device_id);
 
 	return ($total_rows > 0);
 }
@@ -1638,15 +1637,14 @@ function get_manageable_graphs_after_change(array $local_graph_ids, ?int $host_i
  * is_device_allowed() finds a device through its graphs under Restrictive (2) and Graph
  * Template Based (4) graph permissions, so a device without a graph the user may view is not
  * allowed there. Device permission is enough here under Restrictive. Graph Template Based has
- * no device permissions to set, so there it only decides about a device without any graphs, or
- * about the device of a graph, which get_manageable_graphs_after_change() also checks.
+ * no device permissions to set, so there it only decides about a device without any graphs. A
+ * user must not reach a device by adding a graph to it when they may not view the graphs it has.
  *
- * @param array $host_ids  The devices to check.
- * @param bool  $for_graph True when the device is for a graph.
+ * @param array $host_ids The devices to check.
  *
  * @return array The ids of the devices the user may use.
  */
-function get_manageable_devices(array $host_ids, bool $for_graph = false) : array {
+function get_manageable_devices(array $host_ids) : array {
 	$user_id  = (int) $_SESSION[SESS_USER_ID];
 	$method   = (int) read_config_option('graph_auth_method');
 	$host_ids = array_unique(array_filter(array_map(intval(...), $host_ids), static fn (int $id) : bool => $id > 0));
@@ -1668,7 +1666,7 @@ function get_manageable_devices(array $host_ids, bool $for_graph = false) : arra
 
 		foreach (array_chunk($host_ids, 1000) as $chunk) {
 			$sql_where = "WHERE h.deleted = '' AND h.id IN (" . implode(',', $chunk) . ')' .
-				($method === 4 && !$for_graph ? ' AND NOT EXISTS (SELECT 1 FROM graph_local AS hg WHERE hg.host_id = h.id)' : '');
+				($method === 4 ? ' AND NOT EXISTS (SELECT 1 FROM graph_local AS hg WHERE hg.host_id = h.id)' : '');
 
 			$hosts = db_fetch_assoc('SELECT h.id
 				FROM host AS h
