@@ -102,7 +102,7 @@ jobs:
             "${targets[@]}"
 
       - name: Upload findings to code scanning
-        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         # Fork PRs get a read-only GITHUB_TOKEN without security-events: write,
         # so the upload would fail. Push and merge-group runs have no
         # pull_request payload, which this comparison treats as not a fork.
