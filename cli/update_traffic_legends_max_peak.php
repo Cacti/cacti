@@ -359,19 +359,27 @@ function traffic_legend_update_graph(int $tid, int $gid, array &$template_peaks,
 		$plan = traffic_legend_plan($rows, $template_peaks);
 
 		if ($plan === false || $updated_labels) {
+			$repair = false;
+
 			if ($updated_labels === 2 && $plan !== false) {
 				foreach ($plan as $entry) {
 					if (isset($entry['reuse'])) {
 						$template_peaks[$entry['peak']['id']] = $entry['reuse'];
 					}
 				}
+
+				$repair = traffic_legend_repair_overrides($tid, $rows, $plan, $apply);
 			}
 
 			if ($started) {
-				db_execute('ROLLBACK');
+				if (!$repair) {
+					db_execute('ROLLBACK');
+				} elseif (!db_execute('COMMIT')) {
+					throw new RuntimeException('Unable to commit traffic legend');
+				}
 			}
 
-			return false;
+			return $repair;
 		}
 		$sequence = 1;
 
@@ -463,6 +471,56 @@ function traffic_legend_update_overrides(int $item_id, int $sequence, int $maxim
 	}
 }
 
+/**
+ * Earlier versions of this command renumbered template items without their aggregate
+ * overrides.  Realign those of a converted template and add a missing peak override.
+ *
+ * @return bool Whether anything differs, saved only when $apply is set
+ */
+function traffic_legend_repair_overrides(int $tid, array $rows, array $plan, bool $apply) : bool {
+	$sequences = array_column($rows, 'sequence', 'id');
+	$peaks     = [];
+	$differ    = 0;
+
+	foreach ($plan as $entry) {
+		if (isset($entry['reuse'])) {
+			$peaks[$entry['reuse']] = $entry['peak']['id'];
+		}
+	}
+
+	foreach (['aggregate_graph_templates_item' => 'aggregate_template_id', 'aggregate_graphs_graph_item' => 'aggregate_graph_id'] as $table => $key) {
+		$queries = [["SELECT COUNT(*) AS id FROM $table AS a INNER JOIN graph_templates_item AS g ON g.id = a.graph_templates_item_id
+			WHERE g.graph_template_id = ? AND g.local_graph_id = 0 AND (a.sequence IS NULL OR a.sequence <> g.sequence)", [$tid]]];
+
+		foreach ($peaks as $peak_id => $maximum_id) {
+			$queries[] = ["SELECT COUNT(*) AS id FROM $table AS m WHERE m.graph_templates_item_id = ?
+				AND NOT EXISTS (SELECT 1 FROM $table AS p WHERE p.$key = m.$key AND p.graph_templates_item_id = ?)", [$maximum_id, $peak_id]];
+		}
+
+		foreach ($queries as [$sql, $params]) {
+			$count = db_fetch_cell_prepared($sql, $params);
+
+			if ($count === false) {
+				throw new RuntimeException('Unable to check aggregate traffic legends');
+			}
+
+			$differ += (int) $count;
+		}
+	}
+
+	if ($differ && $apply) {
+		foreach ($sequences as $item_id => $sequence) {
+			traffic_legend_update_overrides((int) $item_id, (int) $sequence);
+		}
+
+		foreach ($peaks as $peak_id => $maximum_id) {
+			traffic_legend_update_overrides((int) $peak_id, (int) $sequences[$peak_id], (int) $maximum_id);
+		}
+	}
+
+	return $differ > 0;
+}
+
 /** Explicit CLI operation: bounded ID batches and one graph's items at a time. */
 function update_interface_traffic_legends(bool $apply = false, int $batch_size = 100, ?callable $report = null) : array {
 	$hashes = [
@@ -546,6 +604,8 @@ function display_help() : void {
 
 		Covers the standard bits/sec, bits/sec (95th), bits/sec (BW), bytes/sec and
 		bytes/sec (BW) Graph Templates.  New Graphs inherit the updated Graph Template.
+		Running it again repairs aggregate item settings that an earlier version of
+		this command left on the wrong items.
 		Unknown layouts are skipped.  RRD history, Data Sources and polling are unchanged.
 		This command updates the installed definitions only.  Reimporting a stock
 		package may restore its original labels.  Preview again after an import.

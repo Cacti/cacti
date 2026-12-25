@@ -32,7 +32,7 @@ require_once dirname(__DIR__, 3) . '/Helpers/RequestCoverage.php';
 
 const SCRIPT = __DIR__ . '/../../../../cli/update_traffic_legends_max_peak.php';
 
-foreach (['traffic_legend_plan', 'traffic_legend_peak_hash', 'traffic_legend_update_graph', 'traffic_legend_update_overrides', 'update_interface_traffic_legends'] as $function) {
+foreach (['traffic_legend_plan', 'traffic_legend_peak_hash', 'traffic_legend_update_graph', 'traffic_legend_update_overrides', 'traffic_legend_repair_overrides', 'update_interface_traffic_legends'] as $function) {
 	cacti_fixture_source_function(SCRIPT, $function, __NAMESPACE__);
 }
 
@@ -120,6 +120,65 @@ function seed_traffic_graphs(string $dsn = 'sqlite::memory:') {
 				WHERE graph_templates_item_id = 5");
 	}
 }
+
+// The previous script converted the graph items and left both aggregate item tables as they were.
+function seed_converted_by_previous_script(): void {
+	seed_traffic_graphs();
+	$tables = ['aggregate_graph_templates_item', 'aggregate_graphs_graph_item'];
+	$saved  = array_map(fn ($table) => db_fetch_assoc_prepared("SELECT * FROM $table"), $tables);
+
+	update_interface_traffic_legends(true);
+
+	foreach ($tables as $index => $table) {
+		database()->exec("DELETE FROM $table");
+
+		foreach ($saved[$index] as $row) {
+			db_execute_prepared("INSERT INTO $table (" . implode(', ', array_keys($row)) . ') VALUES (' . implode(', ', array_fill(0, count($row), '?')) . ')', array_values($row));
+		}
+	}
+}
+
+test('a second run repairs the overrides of a template the previous script converted', function (string $table) {
+	seed_converted_by_previous_script();
+	$all    = "SELECT * FROM $table ORDER BY graph_templates_item_id";
+	$items  = 'SELECT * FROM graph_templates_item ORDER BY id';
+	$before = [db_fetch_assoc_prepared($all), db_fetch_assoc_prepared($items)];
+	$due    = ['templates' => 1, 'graphs' => 0, 'skipped' => 2];
+
+	expect(update_interface_traffic_legends(false))->toBe($due)
+		->and(db_fetch_assoc_prepared($all))->toBe($before[0]);
+
+	expect(update_interface_traffic_legends(true))->toBe($due)
+		->and(db_fetch_assoc_prepared($items))->toBe($before[1]);
+
+	$peak = (int) db_fetch_assoc_prepared("SELECT g.id FROM graph_templates_item AS g INNER JOIN graph_template_input_defs AS d
+		ON d.graph_template_item_id = g.id WHERE d.graph_template_input_id = 1 AND g.id <> 5")[0]['id'];
+
+	expect(overridden_items($table, 'a.color_template = 3'))->toBe([7])
+		->and(overridden_items($table, 'a.color_template = 4'))->toBe([2])
+		->and(overridden_items($table, "a.item_skip = 'on'"))->toBe([3])
+		->and(overridden_items($table, "a.item_total = 'on'"))->toBe([5, $peak]);
+
+	$rows = db_fetch_assoc_prepared($all);
+	expect($rows)->toHaveCount(12);
+
+	expect(update_interface_traffic_legends(true))->toBe(['templates' => 0, 'graphs' => 0, 'skipped' => 3])
+		->and(db_fetch_assoc_prepared($all))->toBe($rows);
+})->with(['aggregate_graph_templates_item', 'aggregate_graphs_graph_item']);
+
+test('a failed override repair changes neither aggregate table', function (string $event) {
+	seed_converted_by_previous_script();
+	$queries = [
+		'SELECT * FROM aggregate_graph_templates_item ORDER BY graph_templates_item_id',
+		'SELECT * FROM aggregate_graphs_graph_item ORDER BY graph_templates_item_id',
+	];
+	$before = array_map(__NAMESPACE__ . '\\db_fetch_assoc_prepared', $queries);
+	database()->exec("CREATE TRIGGER fail_repair BEFORE $event ON aggregate_graphs_graph_item
+		BEGIN SELECT RAISE(ABORT, 'override repair failed'); END");
+
+	expect(fn () => update_interface_traffic_legends(true))->toThrow(PDOException::class, 'override repair failed');
+	expect(array_map(__NAMESPACE__ . '\\db_fetch_assoc_prepared', $queries))->toBe($before);
+})->with(['UPDATE', 'INSERT']);
 
 // push_out_aggregates() applies an override to the item at its stored sequence, so resolve it the same way.
 function overridden_items(string $table, string $where): array {
