@@ -639,7 +639,7 @@ if ($mode === 'pages') {
 	load('graphs.php', 'form_actions');
 	run_until_exit('form_actions', ['selected_items' => 'a:2:{i:0;i:11;i:1;i:12;}', 'drp_action' => '9', 'title_format' => 'Totals', 'item_no' => '2', 'graph_template_id' => '6', 'aggregate_graph_type' => '1'], [
 		'sanitize_unserialize_selected_items' => [11, 12],
-		'graph_management_allowed'            => true,
+		'get_manageable_graphs'               => [11, 12],
 		'db_begin_transaction'                => true,
 		'aggregate_graph_save'                => 900,
 		'sql_save'                            => 77,
