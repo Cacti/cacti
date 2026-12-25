@@ -3301,7 +3301,6 @@ function postUrl(options, data) {
 	setCactiTabCookie();
 
 	statePushed = false;
-	var cont = false;
 
 	if (options.noState === undefined || options.noState == false) {
 		/* close all toasts */

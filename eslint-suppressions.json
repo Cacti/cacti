@@ -1,10 +1,10 @@
 {
   "include/layout.js": {
     "no-implicit-globals": {
-      "count": 219
+      "count": 198
     },
     "no-undef": {
-      "count": 86
+      "count": 9
     },
     "no-unused-vars": {
       "count": 70
