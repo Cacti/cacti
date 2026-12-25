@@ -319,6 +319,26 @@ test('a refused save does not ask for passphrases that the new record does not u
 		->and(submit($page, 0, ['snmp_version' => '2'] + $form))->not->toBeNull();
 })->with(array_keys(PAGES));
 
+test('every SNMPv3 protocol of the list is accepted', function (string $page) : void {
+	foreach (['MD5', 'SHA', 'SHA224', 'SHA256', 'SHA384', 'SHA512'] as $protocol) {
+		$GLOBALS['snmp_auth_protocols'][$protocol] = $protocol;
+
+		expect(submit($page, 7, ['snmp_auth_protocol' => $protocol] + passphrases('', '')))->toBe(['stored-auth', 'stored-priv'], $protocol);
+	}
+
+	expect(submit('managers', 7, ['snmp_auth_protocol' => 'SHA392'] + passphrases('', '')))->toBeNull();
+})->with(array_keys(PAGES));
+
+test('the help of add_device.php names the protocols that a Device accepts', function () : void {
+	eval('namespace ' . __NAMESPACE__ . '\\Cli; function display_version() {}');
+	\cacti_fixture_source_function(dirname(__DIR__, 4) . '/cli/add_device.php', 'display_help', __NAMESPACE__ . '\\Cli');
+
+	ob_start();
+	Cli\display_help();
+
+	expect((string) ob_get_clean())->toContain('[None]|MD5|SHA|SHA224|SHA256|SHA384|SHA512');
+});
+
 test('a mismatched confirmation is refused and does not lead to the global passphrases', function (string $page) : void {
 	expect(submit($page, 0, ['snmp_password_confirm' => 'other-auth'] + passphrases('typed-auth', 'typed-priv')))->toBeNull();
 
