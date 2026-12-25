@@ -103,17 +103,6 @@ if ($fixture_file === 'lib/functions.php') {
 	exit(0);
 }
 
-if ($fixture['closed_pipe'] ?? false) {
-	$fixture_pipe = fopen('php://memory', 'r+');
-	fclose($fixture_pipe);
-
-	cacti_fixture_source_function($fixture_root . '/' . $fixture_file, 'rrdtool_pipe_execute', '');
-
-	print rrdtool_pipe_execute("info a.rrd\r\n", [$fixture_pipe, $fixture_pipe]);
-
-	exit(0);
-}
-
 $heartbeats      = [600 => '10 Minutes', 900 => '15 Minutes'];
 $_SERVER['argv'] = array_merge([$fixture_file], array_slice($argv, 3));
 
@@ -124,8 +113,8 @@ $fixture_source = preg_replace(
 	file_get_contents($fixture_root . '/' . $fixture_file), -1, $fixture_count
 );
 
-// rrdresize changes its folder and loads Cacti, update_heartbeat only loads Cacti
-if ($fixture_count !== (['cli/rrdresize.php' => 2][$fixture_file] ?? 1)) {
+// update_heartbeat loads Cacti once
+if ($fixture_count !== 1) {
 	throw new RuntimeException('The script no longer loads Cacti as expected');
 }
 
