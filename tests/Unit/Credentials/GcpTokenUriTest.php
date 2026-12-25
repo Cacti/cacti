@@ -117,3 +117,29 @@ it('rejects untrusted or malformed token endpoints before sending the signed JWT
 			->and($provider->requests)->toBe([]);
 	}
 });
+
+it('rejects an empty reference before requesting a token', function () {
+	$provider = new CredentialsTokenUriTestProvider();
+
+	list($ok, $value, $error) = $provider->resolve(credentials_token_uri_test_config(null, false), '  ');
+
+	expect($ok)->toBeFalse()
+		->and($value)->toBeNull()
+		->and($error)->toBe('A Secret Manager secret name is required.')
+		->and($provider->requests)->toBe([]);
+});
+
+it('sends the access token as a bearer header when reading a secret', function () {
+	$provider = new CredentialsTokenUriTestProvider();
+	$provider->responses = array(
+		array(200, json_encode(array('access_token' => 'test-token')), ''),
+		array(200, json_encode(array('payload' => array('data' => base64_encode('test-secret')))), ''),
+	);
+
+	$provider->resolve(credentials_token_uri_test_config(null, false), 'secret-name');
+
+	$request = end($provider->requests);
+
+	expect($request['method'])->toBe('GET')
+		->and($request['headers'])->toBe(array('Authorization: Bearer test-token', 'Accept: application/json'));
+});

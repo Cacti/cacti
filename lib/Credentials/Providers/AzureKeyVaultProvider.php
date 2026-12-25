@@ -131,37 +131,15 @@ class AzureKeyVaultProvider extends DocumentProvider {
 		// listing a single secret proves data-plane access without naming one
 		$url = rtrim((string) $this->cfg($config, 'vault_url'), '/') . '/secrets?maxresults=1&api-version=' . rawurlencode((string) $this->cfg($config, 'api_version', '7.4'));
 
-		[$status, $body, $herr] = $this->http($config, 'GET', $url, ['Authorization: Bearer ' . $token, 'Accept: application/json']);
-
-		if ($status === null) {
-			return [false, $herr];
-		}
-
-		if ($status >= 200 && $status < 300) {
-			return [true, __('Successfully authenticated to Azure Key Vault.')];
-		}
-
-		return [false, $this->apiError($status, $body)];
+		return $this->bearerProbe($config, $url, $token, __('Successfully authenticated to Azure Key Vault.'));
 	}
 
 	public function fetchPayload(array $config, string $locator): array {
-		if ($locator === '') {
-			return [false, null, __('A Key Vault secret name is required.')];
-		}
+		[$token, $err] = $this->prepareFetch($config, $locator, __('A Key Vault secret name is required.'), function () use ($config) {
+			return $this->accessToken($config);
+		});
 
-		if (self::hasDotSegment($locator)) {
-			return [false, null, __('The secret reference must not contain \'.\' or \'..\' path segments.')];
-		}
-
-		$invalid = $this->configError($config);
-
-		if ($invalid !== '') {
-			return [false, null, $invalid];
-		}
-
-		[$token, $err] = $this->accessToken($config);
-
-		if ($token === null) {
+		if ($err !== null) {
 			return [false, null, $err];
 		}
 
@@ -173,27 +151,13 @@ class AzureKeyVaultProvider extends DocumentProvider {
 		$url = rtrim((string) $this->cfg($config, 'vault_url'), '/') . '/secrets/' . $name . $version
 			. '?api-version=' . rawurlencode((string) $this->cfg($config, 'api_version', '7.4'));
 
-		[$status, $body, $herr] = $this->http($config, 'GET', $url, ['Authorization: Bearer ' . $token, 'Accept: application/json']);
+		return $this->bearerRead($config, $url, $token, __('The Key Vault secret \'%s\' was not found.', $parts[0]), static function (?array $decoded): array {
+			if ($decoded === null || !is_string($decoded['value'] ?? null)) {
+				return [null, __('Azure returned an unexpected response reading the secret.')];
+			}
 
-		if ($status === null) {
-			return [false, null, $herr];
-		}
-
-		if ($status === 404) {
-			return [false, null, __('The Key Vault secret \'%s\' was not found.', $parts[0])];
-		}
-
-		if ($status < 200 || $status >= 300) {
-			return [false, null, $this->apiError($status, $body)];
-		}
-
-		$decoded = $this->decodeJson($body);
-
-		if ($decoded === null || !is_string($decoded['value'] ?? null)) {
-			return [false, null, __('Azure returned an unexpected response reading the secret.')];
-		}
-
-		return [true, (string) $decoded['value'], ''];
+			return [$decoded['value'], ''];
+		});
 	}
 
 	protected function urlFields(): array {
@@ -290,7 +254,7 @@ class AzureKeyVaultProvider extends DocumentProvider {
 	 *
 	 * @return string
 	 */
-	private function apiError(int $status, string $body): string {
+	protected function bearerError(int $status, string $body): string {
 		$decoded = json_decode($body, true);
 
 		if (is_array($decoded) && isset($decoded['error']['message'])) {
