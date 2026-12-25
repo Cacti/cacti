@@ -108,7 +108,8 @@ it('lists commands without bootstrapping the database', function (): void {
 	$names    = array_column($commands, 'name');
 
 	expect($status)->toBe(0)
-		->and($names)->toContain('device:add', 'database:audit', 'poller:reindex', 'rrd:resize');
+		->and($names)->toContain('device:add', 'database:audit', 'poller:reindex', 'rrd:splice')
+		->and($names)->not->toContain('rrd:resize');
 });
 
 it('reports an unknown version when the version file is unavailable', function (): void {
