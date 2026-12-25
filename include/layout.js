@@ -6625,7 +6625,8 @@ function toggleFields(fields, prefix = '#row_') {
 
 		var value = fields[index];
 
-		if (value) {
+		// a row of a collapsed section is shown when its section is opened
+		if (value && !$(prefix + index).prevAll('div.spacer').first().hasClass('collapsed')) {
 			$(prefix + index).show();
 		} else {
 			$(prefix + index).hide();
