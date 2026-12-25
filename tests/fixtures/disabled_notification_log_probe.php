@@ -14,6 +14,7 @@
 
 namespace DisabledNotificationLogFixture;
 
+require_once dirname(__DIR__) . '/Helpers/FixtureCoverage.php';
 require_once dirname(__DIR__) . '/Helpers/SourceSlice.php';
 
 $GLOBALS['send']   = $argv[2] === 'send';

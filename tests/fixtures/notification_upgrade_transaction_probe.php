@@ -14,6 +14,7 @@
 
 namespace NotificationUpgradeTransactionFixture;
 
+require_once dirname(__DIR__) . '/Helpers/FixtureCoverage.php';
 require_once dirname(__DIR__) . '/Helpers/SourceSlice.php';
 
 define('DB_STATUS_SUCCESS', 1);
