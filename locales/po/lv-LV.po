@@ -8,8 +8,8 @@ msgstr ""
 "Project-Id-Version: Cacti 1.2.20\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
 "POT-Creation-Date: 2024-12-11 09:12-0500\n"
-"PO-Revision-Date: 2026-11-26 19:34+0000\n"
-"Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
+"PO-Revision-Date: 2026-12-26 12:11+0000\n"
+"Last-Translator: \"ℂ𝕠𝕠𝕠𝕝 (𝕘𝕚𝕥𝕙𝕦𝕓.𝕔𝕠𝕞/ℂ𝕠𝕠𝕠𝕝)\" <coool@mail.lv>\n"
 "Language-Team: Latvian <https://translate.cacti.net/projects/cacti/core/lv/>"
 "\n"
 "Language: lv-LV\n"
@@ -3508,7 +3508,7 @@ msgstr "Pilns"
 #: changelog.php:99
 #, php-format
 msgid "Change Log [%s]"
-msgstr ""
+msgstr "Izmaiņu žurnāls [%s]"
 
 #: changelog.php:160 support.php:1018
 #, php-format
@@ -4848,7 +4848,6 @@ msgid_plural "Leave all Graphs untouched."
 msgstr[0] "Atstāt grafiku neskartu."
 msgstr[1] "Atstāt grafiku neskartu."
 msgstr[2] "Atstāt visus grafikus neskartus."
-
 
 #: data_sources.php:555
 msgid "Delete all Graph Items that reference this Data Source."
@@ -10473,7 +10472,6 @@ msgstr "Ja ierīce nedarbojas, izmantojiet šo SNMP opciju kopu, lai mēģinātu
 msgid "The type of ping packet to sent.  <br><i>NOTE: ICMP on Linux/UNIX requires root privileges.</i>  <br><i>NOTE: TCP Ping Closed - Even if the tcp ping is not successful, the device can be considered UP.</i>"
 msgstr "Nosūtāmās ping pakotnes veids.<br><i>PIEZĪME. ICMP operētājsistēmā Linux/UNIX ir nepieciešamas root tiesības.</i> <br><i>PIEZĪME. TCP Ping Closed - pat ja TCP ping nav veiksmīgs, ierīce var tikt uzskatīta par UP.</i>"
 
-
 #: include/global_form.php:1381 include/global_form.php:1931
 msgid "Additional Options"
 msgstr "Papildu opcijas"
@@ -14924,7 +14922,6 @@ msgstr "Fails"
 msgid "Head Lines"
 msgstr "Sākuma rindas"
 
-
 #: lib/clog_webapi.php:541 lib/clog_webapi.php:544 utilities.php:323
 #: utilities.php:326
 msgid "Tail Lines"
@@ -16526,7 +16523,6 @@ msgstr "Izmantotais faila formāts"
 msgid "Choose the custom html wrapper and CSS file to use.  This file contains both html and CSS to wrap around your report.  If it contains more than simply CSS, you need to place a special <REPORT> tag inside of the file.  This format tag will be replaced by the report content.  These files are located in the 'formats' directory."
 msgstr "Izvēlieties pielāgotu HTML noformējuma un CSS failu.  Šis fails satur gan HTML, gan CSS kodu, kas noformē jūsu atskaites izskatu.  Ja tas satur kaut ko vairāk par CSS kodu, tad failā jāievieto īpašs tags <REPORT>.  Šis formāta tags tiks aizstāts ar atskaites saturu.   Šie faili atrodas 'formats' mapē."
 
-
 #: lib/html_reports.php:72
 msgid "Default Text Font Size"
 msgstr "Noklusējuma teksta fonta lielums"
@@ -18054,7 +18050,7 @@ msgstr "Nav instalējamu ierīču pakotņu"
 #: lib/installer.php:3012
 #, php-format
 msgid "%d Tables to be Upgraded"
-msgstr ""
+msgstr "%d tabulas, kas tiks atjauninātas"
 
 #: lib/installer.php:3012 lib/installer.php:3014 lib/installer.php:3056
 msgid "Table Upgrades"
@@ -18272,7 +18268,7 @@ msgstr "Noklusējuma ierīce pievienota Cacti."
 #: lib/installer.php:3680
 #, php-format
 msgid "Output: %s."
-msgstr ""
+msgstr "Izvade: %s."
 
 #: lib/installer.php:3700
 msgid "Creating Graphs for Default Device"
@@ -19889,7 +19885,6 @@ msgstr "Vienas vai vairāku paku paraksts nav uzticams.<br>"
 #, php-format
 msgid "<b>Author:</b> &lt;%s&gt; %s.<br>"
 msgstr "<b>Autors:</b> &lt;%s&gt; %s.<br>"
-
 
 #: package_import.php:766
 #, php-format
@@ -23319,7 +23314,6 @@ msgstr "Meklēšanas filtrs"
 #: user_domains.php:439
 msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>\"(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))\"</i> or for OpenLDAP: <i>\"(&(objectClass=account)(uid=&lt;username&gt))\"</i>.  \"&lt;username&gt\" is replaced with the username that was supplied at the login prompt."
 msgstr "Meklēšanas filtrs, ko izmantot, lai atrastu lietotāju LDAP direktorijā, piemēram, logiem: <i>\"(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;lietotājvārds&gt;*))\"</i> vai OpenLDAP: <i>\"(&amp;(objectClass =konts)(uid=&lt;lietotājvārds&gt;))\"</i> . \"&lt;lietotājvārds&gt;\" tiek aizstāts ar lietotājvārdu, kas tika norādīts pieteikšanās uzvednē."
-
 
 #: user_domains.php:445
 msgid "Search Distinguished Name (DN)"
