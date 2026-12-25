@@ -1,0 +1,289 @@
+<?php
+// Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
+
+/*
+ * Runs one graphs.php or data_sources.php request through the unchanged action
+ * switch, form_save(), form_actions() and item functions of the page, with the
+ * unchanged permission functions of lib/auth.php reading an SQLite database.
+ * The pages, saves and bulk functions behind the checks only record that the
+ * request reached them. A refused request ends the process, so the verdict is
+ * printed on shutdown.
+ *
+ *   php ManagementAccessProbe.php '{"page": "graphs.php", "user": 3, "request": {...}}'
+ *
+ * Devices: 10 permitted, 11 permitted and disabled, 20 not permitted, 30
+ * deleted; 99 has no row. Graphs 1, 2, 3, 5 and 6 and data sources 1, 2, 3, 5
+ * and 6 are on devices 10, 20, 11, 30 and 99. Graph 4 and data source 4 have no
+ * device, and graph 7 is an aggregate graph without a device. User 1 is an
+ * administrator and user 3 may use only devices 10 and 11 and graph 7.
+ */
+
+namespace CactiManagementAccessProbe;
+
+if (PHP_SAPI !== 'cli') {
+	http_response_code(404);
+
+	exit;
+}
+
+require dirname(__DIR__, 2) . '/Helpers/RequestCoverage.php';
+require dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
+
+$root = dirname(__DIR__, 3);
+
+require $root . '/include/global_constants.php';
+
+$scenario = json_decode($argv[1], true, 512, JSON_THROW_ON_ERROR);
+$out      = ['reached' => [], 'messages' => [], 'location' => ''];
+$db       = new \PDO('sqlite::memory:');
+
+$_CACTI_REQUEST = [];
+$_REQUEST       = array_map(static fn (mixed $value) : mixed => is_int($value) ? (string) $value : $value, $scenario['request']);
+$_POST          = $_REQUEST;
+$_SESSION       = [SESS_USER_ID => $scenario['user']] + ($scenario['session'] ?? []);
+$actions        = [];
+$struct_aggregate = $alignment = $graph_timespans = $graph_item_types = [];
+
+register_shutdown_function(static function () : void {
+	print json_encode($GLOBALS['out'], JSON_THROW_ON_ERROR);
+});
+
+$db->sqliteCreateFunction('IF', static fn (mixed $test, mixed $yes, mixed $no) : mixed => $test ? $yes : $no, 3);
+$db->sqliteCreateFunction('CONCAT_WS', static fn (string $glue, mixed ...$parts) : string => implode($glue, array_filter($parts, static fn (mixed $part) : bool => $part !== null)));
+
+foreach ([
+	"CREATE TABLE host (id INTEGER, description TEXT, hostname TEXT DEFAULT '', disabled TEXT DEFAULT '', deleted TEXT DEFAULT '', site_id INTEGER DEFAULT 0, location TEXT, host_template_id INTEGER DEFAULT 0)",
+	"INSERT INTO host (id, description, disabled, deleted) VALUES (10, 'own', '', ''), (11, 'own disabled', 'on', ''), (20, 'other', '', ''), (30, 'gone', '', 'on')",
+	'CREATE TABLE graph_local (id INTEGER, host_id INTEGER, graph_template_id INTEGER DEFAULT 0, snmp_query_id INTEGER DEFAULT 0, snmp_index TEXT)',
+	'INSERT INTO graph_local (id, host_id) VALUES (1, 10), (2, 20), (3, 11), (4, 0), (5, 30), (6, 99), (7, 0)',
+	'CREATE TABLE graph_templates_graph (local_graph_id INTEGER, title_cache TEXT, width INTEGER, height INTEGER)',
+	"INSERT INTO graph_templates_graph SELECT id, 'Graph ' || id, 1, 1 FROM graph_local",
+	'CREATE TABLE graph_templates_item (id INTEGER, local_graph_id INTEGER, graph_template_id INTEGER, sequence INTEGER, task_item_id INTEGER)',
+	'INSERT INTO graph_templates_item VALUES (101, 1, 0, 9, 21), (102, 2, 0, 9, 22)',
+	'CREATE TABLE data_template_data (local_data_id INTEGER, name_cache TEXT)',
+	'CREATE TABLE data_template_rrd (id INTEGER, local_data_id INTEGER, data_source_name TEXT)',
+	'CREATE TABLE data_local (id INTEGER, host_id INTEGER, data_template_id INTEGER DEFAULT 0)',
+	'INSERT INTO data_local (id, host_id) SELECT id, host_id FROM graph_local WHERE id < 7',
+	'CREATE TABLE graph_templates (id INTEGER, name TEXT)',
+	'CREATE TABLE host_template (id INTEGER, name TEXT)',
+	'CREATE TABLE sites (id INTEGER, name TEXT)',
+	'CREATE TABLE graph_tree (id INTEGER, name TEXT)',
+	'CREATE TABLE data_template (id INTEGER, name TEXT)',
+	'CREATE TABLE user_auth (id INTEGER, policy_graphs INTEGER, policy_trees INTEGER, policy_hosts INTEGER, policy_graph_templates INTEGER)',
+	'INSERT INTO user_auth VALUES (1, 1, 1, 1, 1), (3, 2, 2, 2, 2)',
+	'CREATE TABLE user_auth_perms (user_id INTEGER, item_id INTEGER, type INTEGER)',
+	'INSERT INTO user_auth_perms VALUES (3, 10, 3), (3, 11, 3), (3, 7, 1)',
+	'CREATE TABLE user_auth_group (id INTEGER, name TEXT, enabled TEXT, policy_graphs INTEGER, policy_trees INTEGER, policy_hosts INTEGER, policy_graph_templates INTEGER)',
+	'CREATE TABLE user_auth_group_members (group_id INTEGER, user_id INTEGER)',
+	'CREATE TABLE user_auth_group_perms (group_id INTEGER, item_id INTEGER, type INTEGER)',
+] as $sql) {
+	$db->exec($sql);
+}
+
+function reached(string $name, mixed ...$args) : void {
+	$GLOBALS['out']['reached'][] = [$name, ...$args];
+}
+
+function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
+	$query = $GLOBALS['db']->prepare($sql);
+	$query->execute($params);
+
+	return $query->fetchAll(\PDO::FETCH_ASSOC);
+}
+
+function db_fetch_assoc(string $sql) : array {
+	return db_fetch_assoc_prepared($sql);
+}
+
+function db_fetch_row_prepared(string $sql, array $params = []) : array {
+	return db_fetch_assoc_prepared($sql, $params)[0] ?? [];
+}
+
+function db_fetch_cell_prepared(string $sql, array $params = []) : mixed {
+	return array_values(db_fetch_row_prepared($sql, $params))[0] ?? false;
+}
+
+function db_execute_prepared(string $sql, array $params = []) : bool {
+	reached(strtok(trim($sql), " \n"), array_map('intval', $params));
+
+	return true;
+}
+
+function read_config_option(string $name) : string {
+	return ['auth_method' => '1', 'graph_auth_method' => (string) ($GLOBALS['scenario']['method'] ?? 1)][$name] ?? '';
+}
+
+function read_user_setting(string $name, mixed $default = '', bool $force = false, int $user = 0) : mixed {
+	return $name === 'hide_disabled' ? ($GLOBALS['scenario']['hide_disabled'] ?? 'on') : $default;
+}
+
+function raise_message(mixed $id, string $message = '', int $level = 0) : void {
+	$GLOBALS['out']['messages'][] = $id;
+}
+
+function header(string $line) : void {
+	$GLOBALS['out']['location'] = $line;
+}
+
+function cacti_redirect(string $path) : never {
+	header('Location: ' . $path);
+
+	exit;
+}
+
+function cacti_sizeof(mixed $value) : int {
+	return is_array($value) ? count($value) : 0;
+}
+
+function cacti_count(mixed $value) : int {
+	return cacti_sizeof($value);
+}
+
+function sanitize_unserialize_selected_items(string $items) : array|false {
+	return json_decode($items, true) ?: false;
+}
+
+function api_plugin_hook_function(string $name, mixed $data = null) : mixed {
+	return $data;
+}
+
+function array_rekey(array $rows, string $key, mixed $column) : array {
+	return array_column($rows, $column, $key);
+}
+
+function __(string $text, mixed ...$args) : string {
+	return $text;
+}
+
+function __n(string $singular, string $plural, int $number) : string {
+	return $singular;
+}
+
+function htmle(mixed $text) : string {
+	return (string) $text;
+}
+
+function get_graph_title(int $id) : string {
+	return 'Graph ' . $id;
+}
+
+function get_data_source_title(int $id) : string {
+	return 'Data Source ' . $id;
+}
+
+function get_common_graph_templates(array $graph) : string {
+	return "SELECT 1 AS id, 'Template' AS name";
+}
+
+function form_continue_confirmation(array $form_data) : void {
+	reached('confirm', $form_data['general']['item_array'], $form_data['general']['item_list']);
+}
+
+/* the saves go on to these functions, which end the request */
+function parse_validate_graph_template_id(string $variable) : string {
+	reached('save');
+
+	exit;
+}
+
+function template_row_belongs_to(string $table, int $id, int $object_id, bool $live) : bool {
+	if (str_starts_with(grv('action'), 'item_') || grv('action') === 'rrd_remove') {
+		return true;
+	}
+
+	reached('save');
+
+	exit;
+}
+
+function sql_save(array $save, string $table) : int {
+	reached('save');
+
+	exit;
+}
+
+function get_graph_group(int|string $id) : array {
+	return [$id => [$id]];
+}
+
+function get_graph_parent(int|string $id, string $direction) : int {
+	return 1;
+}
+
+/* these functions only record that the request reached them */
+foreach ([
+	'top_header', 'bottom_footer', 'csrf_require_post', 'add_tree_names_to_actions_array', 'input_validate_input_number',
+	'snmpagent_graphs_action_bottom', 'snmpagent_data_source_action_bottom', 'update_graph_title_cache', 'update_data_source_title_cache',
+] as $name) {
+	eval('namespace ' . __NAMESPACE__ . '; function ' . $name . '(mixed ...$args) : void {}');
+}
+
+foreach ([
+	'item', 'graph_edit', 'graphs', 'move_graph_group', 'api_delete_graphs', 'api_graph_change_device', 'api_reapply_suggested_graph_title',
+	'data_edit', 'ds_edit', 'data_sources', 'api_data_source_remove_multi', 'api_data_source_change_host', 'api_data_source_enable',
+	'api_data_source_disable', 'api_reapply_suggested_data_source_data',
+] as $name) {
+	eval('namespace ' . __NAMESPACE__ . '; function ' . $name . '(mixed ...$args) : bool { reached(\'' . $name . '\', ...$args); return true; }');
+}
+
+function db_fetch_insert_id() : int {
+	return 1;
+}
+
+/* the item editor itself runs when the scenario asks for it, up to the form it draws */
+if (empty($scenario['draw_item'])) {
+	function item_edit() : void {
+		reached('item_edit');
+	}
+} else {
+	$struct_graph_item = ['task_item_id' => []];
+
+	function draw_item_filter(mixed ...$args) : void {
+	}
+
+	function validate_item_vars() : void {
+	}
+
+	function load_current_session_value(string $name, string $session, string $default) : void {
+	}
+
+	function kill_session_var(string $name) : void {
+	}
+
+	function __esc(string $text, mixed ...$args) : string {
+		return $text;
+	}
+
+	function form_start(string $action, string $id) : void {
+	}
+
+	function html_start_box(mixed ...$args) : void {
+	}
+
+	function draw_edit_form(array $form) : void {
+		$field = $form['fields']['task_item_id'];
+
+		reached('item_form', $field['form_id'], (string) strstr(preg_replace('/\s+/', ' ', $field['sql']), 'WHERE'));
+
+		exit;
+	}
+
+	\cacti_fixture_source_function($root . '/graphs.php', 'item_edit', __NAMESPACE__);
+}
+
+$slices = [
+	'lib/html_utility.php' => ['grv', 'gfrv', 'gnrv', 'srv', 'isrv', 'ierv', 'get_request_var', 'get_filter_request_var', 'get_nfilter_request_var', 'set_request_var', 'isset_request_var', 'isempty_request_var'],
+	'lib/auth.php'         => ['is_graph_allowed', 'is_device_allowed', 'get_allowed_graphs', 'get_allowed_devices', 'get_allowed_devices_where', 'get_policies', 'get_policy_where', 'get_simple_graph_perms', 'get_simple_device_perms', 'get_fully_simple_perms', 'auth_valid_user'],
+	'graphs.php'           => ['form_save', 'form_actions', 'item_movedown', 'item_moveup', 'item_remove', 'graph_management_allowed', 'graph_management_require_allowed'],
+	'data_sources.php'     => ['form_save', 'form_actions', 'ds_rrd_add', 'ds_rrd_remove', 'ds_enable', 'ds_disable', 'data_source_authorized', 'data_source_require_authorized'],
+];
+
+unset($slices[$scenario['page'] === 'graphs.php' ? 'data_sources.php' : 'graphs.php']);
+
+foreach ($slices as $file => $functions) {
+	foreach ($functions as $function) {
+		\cacti_fixture_source_function($root . '/' . $file, $function, __NAMESPACE__);
+	}
+}
+
+\cacti_fixture_source_block($root . '/' . $scenario['page'], __NAMESPACE__, "/^(switch \\(grv\\('action'\\)\\) \\{\n.*?^\\}\n)/ms");

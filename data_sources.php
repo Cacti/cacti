@@ -52,6 +52,8 @@ set_default_action();
 
 switch (grv('action')) {
 	case 'save':
+		data_source_require_authorized((int) gfrv('local_data_id'), (int) gfrv('host_id'));
+
 		form_save();
 
 		break;
@@ -60,14 +62,20 @@ switch (grv('action')) {
 
 		break;
 	case 'rrd_add':
+		data_source_require_authorized((int) gfrv('id'));
+
 		ds_rrd_add();
 
 		break;
 	case 'rrd_remove':
+		data_source_require_authorized((int) gfrv('local_data_id'));
+
 		ds_rrd_remove();
 
 		break;
 	case 'data_edit':
+		data_source_require_authorized((int) gfrv('id'));
+
 		top_header();
 
 		data_edit();
@@ -88,6 +96,8 @@ switch (grv('action')) {
 
 		break;
 	case 'ds_edit':
+		data_source_require_authorized((int) gfrv('id'));
+
 		ds_edit();
 
 		break;
@@ -489,6 +499,27 @@ function data_source_authorized(int $local_data_id) : bool {
 	return get_simple_device_perms((int) $_SESSION[SESS_USER_ID]) || is_device_allowed((int) $host_id, 0, false);
 }
 
+/**
+ * Ends a request for a data source the current user may not modify, or one that would move a
+ * data source to a device they may not use, and returns them to the data source list.
+ *
+ * @param int $local_data_id The data source to change, or 0 for a new one.
+ * @param int $host_id       The device the data source is to use, or 0 when it does not change.
+ */
+function data_source_require_authorized(int $local_data_id, int $host_id = 0) : void {
+	$allowed = data_source_authorized($local_data_id);
+
+	if ($allowed && $host_id > 0 && $host_id != db_fetch_cell_prepared('SELECT host_id FROM data_local WHERE id = ?', [$local_data_id])) {
+		$allowed = is_device_allowed($host_id, 0, false);
+	}
+
+	if (!$allowed) {
+		raise_message('permission_denied');
+
+		cacti_redirect('data_sources.php');
+	}
+}
+
 function form_actions() : void {
 	global $actions;
 
@@ -501,6 +532,16 @@ function form_actions() : void {
 		csrf_require_post();
 
 		$selected_items = sanitize_unserialize_selected_items(gnrv('selected_items'));
+
+		if (is_array($selected_items)) {
+			$allowed_items = array_values(array_filter($selected_items, static fn ($id) => data_source_authorized((int) $id)));
+
+			if (cacti_sizeof($allowed_items) < cacti_sizeof($selected_items)) {
+				raise_message('permission_denied');
+			}
+
+			$selected_items = $allowed_items;
+		}
 
 		if ($selected_items != false) {
 			if (gnrv('drp_action') == '1') { // delete
@@ -585,7 +626,7 @@ function form_actions() : void {
 					}
 				}
 			} elseif (gnrv('drp_action') == '4') { // change host
-				gfrv('host_id');
+				data_source_require_authorized(0, (int) gfrv('host_id'));
 
 				api_data_source_change_host($selected_items, grv('host_id'));
 			} elseif (gnrv('drp_action') == '5') { // reapply suggested data source naming
@@ -726,6 +767,8 @@ function form_actions() : void {
 			'id', 'name'
 		);
 
+		$skipped = false;
+
 		// loop through each of the graphs selected on the previous page and get more info about them
 		foreach ($_POST as $var => $val) {
 			if (preg_match('/^chk_([0-9]+)$/', $var, $matches)) {
@@ -733,10 +776,21 @@ function form_actions() : void {
 				input_validate_input_number($matches[1], 'chk[1]');
 				// ====================================================
 
+				// the action skips a data source the user may not change, so do not offer it
+				if (!data_source_authorized((int) $matches[1])) {
+					$skipped = true;
+
+					continue;
+				}
+
 				$ilist .= '<li>' . htmle(get_data_source_title(intval($matches[1]))) . '</li>';
 
 				$iarray[] = $matches[1];
 			}
+		}
+
+		if ($skipped) {
+			raise_message('permission_denied');
 		}
 
 		if (cacti_sizeof($iarray)) {

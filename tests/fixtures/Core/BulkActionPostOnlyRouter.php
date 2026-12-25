@@ -196,6 +196,10 @@ function cdef_is_in_use(int $id, array $ids) : bool {
 	return false;
 }
 
+function graph_management_allowed(int $id) : bool {
+	return true;
+}
+
 function data_source_authorized(int $id) : bool {
 	return true;
 }
