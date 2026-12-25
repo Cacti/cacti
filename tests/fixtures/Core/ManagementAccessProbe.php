@@ -11,6 +11,12 @@
  *
  *   php ManagementAccessProbe.php '{"page": "graphs.php", "user": 3, "request": {...}}'
  *
+ * With "serve" as the second argument the first one holds only the keys that
+ * decide which functions exist (page, write, template and draw_item). The probe
+ * loads them once, then reads one request a line from the standard input and
+ * forks for each, so a request that exits ends only its fork. That needs the
+ * pcntl and posix extensions.
+ *
  * Devices: 10 permitted, 11 permitted and disabled, 20 not permitted, 30
  * deleted; 99 has no row. Graphs 1, 2, 3, 5 and 6 and data sources 1, 2, 3, 5
  * and 6 are on devices 10, 20, 11, 30 and 99. Graph 4 and data source 4 have no
@@ -38,6 +44,50 @@ if (PHP_SAPI !== 'cli') {
 	exit;
 }
 
+$serving   = false;
+$linesFile = '';
+
+/* registered before the coverage helper, which must not write a report for every fork */
+register_shutdown_function(static function () : void {
+	if ($GLOBALS['serving'] === 'parent') {
+		return;
+	}
+
+	if (isset($GLOBALS['scenario']['fail'])) {
+		$GLOBALS['out']['cached'] = $_SESSION[SESS_SIMPLE_PERMS] ?? [];
+	}
+
+	if ($GLOBALS['serving'] === false) {
+		print json_encode($GLOBALS['out'], JSON_THROW_ON_ERROR);
+
+		return;
+	}
+
+	$map   = $GLOBALS['cacti_fixture_source_map'] ?? [];
+	$lines = [];
+
+	if (getenv('CACTI_PR_RAW_COVERAGE')) {
+		foreach (xdebug_get_code_coverage() as $file => $hits) {
+			if (!str_contains($file, "eval()'d")) {
+				$lines[$map[$file] ?? $file] = array_filter($hits, static fn (int $hit) : bool => $hit > 0) + ($lines[$map[$file] ?? $file] ?? []);
+			}
+		}
+	}
+
+	foreach (array_filter(array_keys($map), is_file(...)) as $file) {
+		unlink($file);
+	}
+
+	$error = error_get_last();
+	$fatal = $error !== null && ($error['type'] & (E_ERROR | E_PARSE | E_CORE_ERROR | E_COMPILE_ERROR | E_USER_ERROR | E_RECOVERABLE_ERROR));
+
+	file_put_contents($GLOBALS['linesFile'], json_encode($lines, JSON_THROW_ON_ERROR));
+	fwrite(STDOUT, json_encode($fatal ? ['error' => $error['message']] : ['verdict' => $GLOBALS['out']], JSON_THROW_ON_ERROR) . "\n");
+
+	/* the shutdown functions that follow belong to the parent */
+	posix_kill(getmypid(), SIGKILL);
+});
+
 require dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';
 require dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 
@@ -46,75 +96,6 @@ $root = dirname(__DIR__, 3);
 require $root . '/include/global_constants.php';
 
 $scenario = json_decode($argv[1], true, 512, JSON_THROW_ON_ERROR);
-$out      = ['reached' => [], 'messages' => [], 'location' => ''];
-$db       = new \PDO('sqlite::memory:');
-
-$_CACTI_REQUEST = [];
-$_REQUEST       = array_map(static fn (mixed $value) : mixed => is_int($value) ? (string) $value : $value, $scenario['request']);
-
-/* the tests give the selection as JSON, and the form sends it serialized */
-if (isset($_REQUEST['selected_items'])) {
-	$_REQUEST['selected_items'] = serialize(array_map(strval(...), json_decode($_REQUEST['selected_items'], true, 512, JSON_THROW_ON_ERROR)));
-}
-
-$_POST          = $_REQUEST;
-$_SESSION       = [SESS_USER_ID => $scenario['user']] + ($scenario['session'] ?? []);
-$actions        = [];
-$struct_aggregate = $alignment = $graph_timespans = [];
-$graph_item_types = [4 => 'AREA'];
-
-register_shutdown_function(static function () : void {
-	if (isset($GLOBALS['scenario']['fail'])) {
-		$GLOBALS['out']['cached'] = $_SESSION[SESS_SIMPLE_PERMS] ?? [];
-	}
-
-	print json_encode($GLOBALS['out'], JSON_THROW_ON_ERROR);
-});
-
-$db->sqliteCreateFunction('IF', static fn (mixed $test, mixed $yes, mixed $no) : mixed => $test ? $yes : $no, 3);
-$db->sqliteCreateFunction('CONCAT_WS', static fn (string $glue, mixed ...$parts) : string => implode($glue, array_filter($parts, static fn (mixed $part) : bool => $part !== null)));
-
-foreach ([
-	"CREATE TABLE host (id INTEGER, description TEXT, hostname TEXT DEFAULT '', disabled TEXT DEFAULT '', deleted TEXT DEFAULT '', site_id INTEGER DEFAULT 0, location TEXT, host_template_id INTEGER DEFAULT 0, poller_id INTEGER DEFAULT 1)",
-	"INSERT INTO host (id, description, disabled, deleted) VALUES (10, 'own', '', ''), (11, 'own disabled', 'on', ''), (12, 'own without graphs', '', ''), (20, 'other', '', ''), (30, 'gone', '', 'on')",
-	'CREATE TABLE graph_local (id INTEGER, host_id INTEGER, graph_template_id INTEGER DEFAULT 0, snmp_query_id INTEGER DEFAULT 0, snmp_index TEXT)',
-	'INSERT INTO graph_local (id, host_id) VALUES (1, 10), (2, 20), (3, 11), (4, 0), (5, 30), (6, 99), (7, 0)',
-	'CREATE TABLE graph_templates_graph (local_graph_id INTEGER, title_cache TEXT, width INTEGER, height INTEGER, id INTEGER DEFAULT 1, graph_template_id INTEGER DEFAULT 0, local_graph_template_graph_id INTEGER DEFAULT 1)',
-	"INSERT INTO graph_templates_graph (local_graph_id, title_cache, width, height) SELECT id, CONCAT_WS('', 'Graph ', id), 1, 1 FROM graph_local",
-	'CREATE TABLE graph_templates_item (id INTEGER, local_graph_id INTEGER, graph_template_id INTEGER, sequence INTEGER, task_item_id INTEGER, local_graph_template_item_id INTEGER DEFAULT 0)',
-	'INSERT INTO graph_templates_item (id, local_graph_id, graph_template_id, sequence, task_item_id) VALUES (101, 1, 0, 9, 21), (102, 2, 0, 9, 22)',
-	'CREATE TABLE data_template_data (local_data_id INTEGER, name_cache TEXT, id INTEGER DEFAULT 0, data_input_id INTEGER DEFAULT 0, data_template_id INTEGER DEFAULT 0, name TEXT)',
-	'CREATE TABLE data_template_rrd (id INTEGER, local_data_id INTEGER, data_source_name TEXT)',
-	'INSERT INTO data_template_rrd (id, local_data_id) VALUES (21, 1), (22, 2), (23, 3), (24, 4), (28, 8), (29, 0)',
-	'CREATE TABLE data_input_fields (id INTEGER, data_input_id INTEGER, input_output TEXT, type_code TEXT, sequence INTEGER)',
-	'CREATE TABLE data_input_data (data_template_data_id INTEGER, data_input_field_id INTEGER, value TEXT)',
-	'CREATE TABLE aggregate_graphs (local_graph_id INTEGER)',
-	'INSERT INTO aggregate_graphs VALUES (7)',
-	'CREATE TABLE graph_template_input (id INTEGER, graph_template_id INTEGER, column_name TEXT)',
-	"INSERT INTO graph_template_input VALUES (51, 5, 'task_item_id'), (61, 6, 'task_item_id')",
-	'CREATE TABLE graph_template_input_defs (graph_template_input_id INTEGER, graph_template_item_id INTEGER)',
-	'INSERT INTO graph_template_input_defs VALUES (51, 501), (61, 501)',
-	'CREATE TABLE data_local (id INTEGER, host_id INTEGER, data_template_id INTEGER DEFAULT 0)',
-	'INSERT INTO data_local (id, host_id) SELECT id, host_id FROM graph_local WHERE id < 7',
-	'INSERT INTO data_local (id, host_id) VALUES (8, 20), (9, 12)',
-	'CREATE TABLE graph_templates (id INTEGER, name TEXT)',
-	'CREATE TABLE host_template (id INTEGER, name TEXT)',
-	'CREATE TABLE sites (id INTEGER, name TEXT)',
-	'CREATE TABLE graph_tree (id INTEGER, name TEXT)',
-	'CREATE TABLE data_template (id INTEGER, name TEXT)',
-	'CREATE TABLE user_auth (id INTEGER, policy_graphs INTEGER, policy_trees INTEGER, policy_hosts INTEGER, policy_graph_templates INTEGER)',
-	'INSERT INTO user_auth VALUES (1, 1, 1, 1, 1), (3, 2, 2, 2, 2), (5, 2, 2, 2, 2), (6, 1, 1, 1, 1)',
-	'CREATE TABLE user_auth_perms (user_id INTEGER, item_id INTEGER, type INTEGER)',
-	'INSERT INTO user_auth_perms VALUES (3, 10, 3), (3, 11, 3), (3, 12, 3), (3, 7, 1), (6, 20, 3), (6, 2, 1)',
-	'CREATE TABLE user_auth_group (id INTEGER, name TEXT, enabled TEXT, policy_graphs INTEGER, policy_trees INTEGER, policy_hosts INTEGER, policy_graph_templates INTEGER)',
-	'CREATE TABLE user_auth_group_members (group_id INTEGER, user_id INTEGER)',
-	'CREATE TABLE user_auth_group_perms (group_id INTEGER, item_id INTEGER, type INTEGER)',
-	"INSERT INTO user_auth_group VALUES (1, 'all', 'on', 1, 1, 1, 1)",
-	'INSERT INTO user_auth_group_members VALUES (1, 5)',
-	...$scenario['sql'] ?? [],
-] as $sql) {
-	$db->exec($sql);
-}
 
 function reached(string $name, mixed ...$args) : void {
 	$GLOBALS['out']['reached'][] = [$name, ...$args];
@@ -423,6 +404,101 @@ foreach ($slices as $file => $functions) {
 	foreach ($functions as $function) {
 		\cacti_fixture_source_function($root . '/' . $file, $function, __NAMESPACE__);
 	}
+}
+
+if (($argv[2] ?? '') === 'serve') {
+	$serving   = 'parent';
+	$linesFile = tempnam(sys_get_temp_dir(), 'cacti-lines-');
+
+	while (($line = fgets(STDIN)) !== false) {
+		$child = pcntl_fork();
+
+		if ($child === 0) {
+			$serving  = 'child';
+			$scenario = json_decode($line, true, 512, JSON_THROW_ON_ERROR);
+
+			break;
+		}
+
+		if ($child < 0) {
+			throw new \RuntimeException('Cannot fork for a request');
+		}
+
+		pcntl_waitpid($child, $status);
+
+		/* RequestCoverage.php adds these lines to the report of this process */
+		foreach (json_decode((string) file_get_contents($linesFile), true) ?: [] as $file => $lines) {
+			$cacti_fixture_request_coverage[$file] = $lines + ($cacti_fixture_request_coverage[$file] ?? []);
+		}
+	}
+
+	if ($serving === 'parent') {
+		unlink($linesFile);
+
+		exit;
+	}
+}
+
+$out      = ['reached' => [], 'messages' => [], 'location' => ''];
+$db       = new \PDO('sqlite::memory:');
+
+$_CACTI_REQUEST = [];
+$_REQUEST       = array_map(static fn (mixed $value) : mixed => is_int($value) ? (string) $value : $value, $scenario['request']);
+
+/* the tests give the selection as JSON, and the form sends it serialized */
+if (isset($_REQUEST['selected_items'])) {
+	$_REQUEST['selected_items'] = serialize(array_map(strval(...), json_decode($_REQUEST['selected_items'], true, 512, JSON_THROW_ON_ERROR)));
+}
+
+$_POST          = $_REQUEST;
+$_SESSION       = [SESS_USER_ID => $scenario['user']] + ($scenario['session'] ?? []);
+$actions        = [];
+$struct_aggregate = $alignment = $graph_timespans = [];
+$graph_item_types = [4 => 'AREA'];
+
+$db->sqliteCreateFunction('IF', static fn (mixed $test, mixed $yes, mixed $no) : mixed => $test ? $yes : $no, 3);
+$db->sqliteCreateFunction('CONCAT_WS', static fn (string $glue, mixed ...$parts) : string => implode($glue, array_filter($parts, static fn (mixed $part) : bool => $part !== null)));
+
+foreach ([
+	"CREATE TABLE host (id INTEGER, description TEXT, hostname TEXT DEFAULT '', disabled TEXT DEFAULT '', deleted TEXT DEFAULT '', site_id INTEGER DEFAULT 0, location TEXT, host_template_id INTEGER DEFAULT 0, poller_id INTEGER DEFAULT 1)",
+	"INSERT INTO host (id, description, disabled, deleted) VALUES (10, 'own', '', ''), (11, 'own disabled', 'on', ''), (12, 'own without graphs', '', ''), (20, 'other', '', ''), (30, 'gone', '', 'on')",
+	'CREATE TABLE graph_local (id INTEGER, host_id INTEGER, graph_template_id INTEGER DEFAULT 0, snmp_query_id INTEGER DEFAULT 0, snmp_index TEXT)',
+	'INSERT INTO graph_local (id, host_id) VALUES (1, 10), (2, 20), (3, 11), (4, 0), (5, 30), (6, 99), (7, 0)',
+	'CREATE TABLE graph_templates_graph (local_graph_id INTEGER, title_cache TEXT, width INTEGER, height INTEGER, id INTEGER DEFAULT 1, graph_template_id INTEGER DEFAULT 0, local_graph_template_graph_id INTEGER DEFAULT 1)',
+	"INSERT INTO graph_templates_graph (local_graph_id, title_cache, width, height) SELECT id, CONCAT_WS('', 'Graph ', id), 1, 1 FROM graph_local",
+	'CREATE TABLE graph_templates_item (id INTEGER, local_graph_id INTEGER, graph_template_id INTEGER, sequence INTEGER, task_item_id INTEGER, local_graph_template_item_id INTEGER DEFAULT 0)',
+	'INSERT INTO graph_templates_item (id, local_graph_id, graph_template_id, sequence, task_item_id) VALUES (101, 1, 0, 9, 21), (102, 2, 0, 9, 22)',
+	'CREATE TABLE data_template_data (local_data_id INTEGER, name_cache TEXT, id INTEGER DEFAULT 0, data_input_id INTEGER DEFAULT 0, data_template_id INTEGER DEFAULT 0, name TEXT)',
+	'CREATE TABLE data_template_rrd (id INTEGER, local_data_id INTEGER, data_source_name TEXT)',
+	'INSERT INTO data_template_rrd (id, local_data_id) VALUES (21, 1), (22, 2), (23, 3), (24, 4), (28, 8), (29, 0)',
+	'CREATE TABLE data_input_fields (id INTEGER, data_input_id INTEGER, input_output TEXT, type_code TEXT, sequence INTEGER)',
+	'CREATE TABLE data_input_data (data_template_data_id INTEGER, data_input_field_id INTEGER, value TEXT)',
+	'CREATE TABLE aggregate_graphs (local_graph_id INTEGER)',
+	'INSERT INTO aggregate_graphs VALUES (7)',
+	'CREATE TABLE graph_template_input (id INTEGER, graph_template_id INTEGER, column_name TEXT)',
+	"INSERT INTO graph_template_input VALUES (51, 5, 'task_item_id'), (61, 6, 'task_item_id')",
+	'CREATE TABLE graph_template_input_defs (graph_template_input_id INTEGER, graph_template_item_id INTEGER)',
+	'INSERT INTO graph_template_input_defs VALUES (51, 501), (61, 501)',
+	'CREATE TABLE data_local (id INTEGER, host_id INTEGER, data_template_id INTEGER DEFAULT 0)',
+	'INSERT INTO data_local (id, host_id) SELECT id, host_id FROM graph_local WHERE id < 7',
+	'INSERT INTO data_local (id, host_id) VALUES (8, 20), (9, 12)',
+	'CREATE TABLE graph_templates (id INTEGER, name TEXT)',
+	'CREATE TABLE host_template (id INTEGER, name TEXT)',
+	'CREATE TABLE sites (id INTEGER, name TEXT)',
+	'CREATE TABLE graph_tree (id INTEGER, name TEXT)',
+	'CREATE TABLE data_template (id INTEGER, name TEXT)',
+	'CREATE TABLE user_auth (id INTEGER, policy_graphs INTEGER, policy_trees INTEGER, policy_hosts INTEGER, policy_graph_templates INTEGER)',
+	'INSERT INTO user_auth VALUES (1, 1, 1, 1, 1), (3, 2, 2, 2, 2), (5, 2, 2, 2, 2), (6, 1, 1, 1, 1)',
+	'CREATE TABLE user_auth_perms (user_id INTEGER, item_id INTEGER, type INTEGER)',
+	'INSERT INTO user_auth_perms VALUES (3, 10, 3), (3, 11, 3), (3, 12, 3), (3, 7, 1), (6, 20, 3), (6, 2, 1)',
+	'CREATE TABLE user_auth_group (id INTEGER, name TEXT, enabled TEXT, policy_graphs INTEGER, policy_trees INTEGER, policy_hosts INTEGER, policy_graph_templates INTEGER)',
+	'CREATE TABLE user_auth_group_members (group_id INTEGER, user_id INTEGER)',
+	'CREATE TABLE user_auth_group_perms (group_id INTEGER, item_id INTEGER, type INTEGER)',
+	"INSERT INTO user_auth_group VALUES (1, 'all', 'on', 1, 1, 1, 1)",
+	'INSERT INTO user_auth_group_members VALUES (1, 5)',
+	...$scenario['sql'] ?? [],
+] as $sql) {
+	$db->exec($sql);
 }
 
 \cacti_fixture_source_block($root . '/' . $scenario['page'], __NAMESPACE__, "/^(switch \\(grv\\('action'\\)\\) \\{\n.*?^\\}\n)/ms");
