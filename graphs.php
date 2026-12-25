@@ -94,6 +94,9 @@ if (in_array(grv('action'), ['ajax_dnd'], true)) {
 
 switch (grv('action')) {
 	case 'save':
+		// form_save() uses the previous device when the form posts no device id
+		graph_management_require_allowed((int) gfrv('local_graph_id'), (int) gfrv(is_numeric(gnrv('host_id')) ? 'host_id' : 'host_id_prev'));
+
 		form_save();
 
 		break;
@@ -110,6 +113,8 @@ switch (grv('action')) {
 
 		break;
 	case 'item':
+		graph_management_require_allowed((int) gfrv('id'));
+
 		top_header();
 		item();
 		bottom_footer();
@@ -150,6 +155,8 @@ switch (grv('action')) {
 
 		break;
 	case 'ajax_dnd':
+		graph_management_require_allowed((int) gfrv('id'));
+
 		$local_graph_id = gfrv('id');
 		$sequences      = gnrv('item_ids');
 
@@ -170,7 +177,7 @@ switch (grv('action')) {
 
 		break;
 	case 'item_remove':
-		gfrv('local_graph_id');
+		graph_management_require_allowed((int) gfrv('local_graph_id'));
 
 		item_remove();
 
@@ -178,6 +185,13 @@ switch (grv('action')) {
 
 		break;
 	case 'item_edit':
+		// the graph id may come from the session, so check the one item_edit() will use
+		if (!isrv('local_graph_id')) {
+			srv('local_graph_id', $_SESSION['sess_graphs_local_graph_id'] ?? '');
+		}
+
+		graph_management_require_allowed((int) gfrv('local_graph_id'));
+
 		top_header();
 
 		item_edit();
@@ -186,7 +200,7 @@ switch (grv('action')) {
 
 		break;
 	case 'item_movedown':
-		gfrv('local_graph_id');
+		graph_management_require_allowed((int) gfrv('local_graph_id'));
 
 		item_movedown();
 
@@ -194,7 +208,7 @@ switch (grv('action')) {
 
 		break;
 	case 'item_moveup':
-		gfrv('local_graph_id');
+		graph_management_require_allowed((int) gfrv('local_graph_id'));
 
 		item_moveup();
 
@@ -203,10 +217,14 @@ switch (grv('action')) {
 		break;
 	case 'lock':
 	case 'unlock':
+		graph_management_require_allowed((int) gfrv('id'));
+
 		$_SESSION['sess_graph_lock_id'] = gfrv('id');
 		$_SESSION['sess_graph_locked']  = (grv('action') == 'lock');
 		// Fall through: show the editor with the new lock state.
 	case 'graph_edit':
+		graph_management_require_allowed((int) gfrv('id'));
+
 		top_header();
 		graph_edit();
 		bottom_footer();
@@ -1032,8 +1050,9 @@ function item_edit() : void {
 	if (!ierv('id')) {
 		$template_item = db_fetch_row_prepared('SELECT *
 			FROM graph_templates_item
-			WHERE id = ?',
-			[grv('id')]
+			WHERE id = ?
+			AND local_graph_id = ?',
+			[grv('id'), (int) grv('local_graph_id')]
 		);
 	} else {
 		$template_item = [];
@@ -1111,7 +1130,7 @@ function item_edit() : void {
 
 		// Make sure we don't limit the list so that the selected DS isn't in the list in edit mode
 		if ($sql_where !== '') {
-			if (!ierv('id')) {
+			if (isset($template_item['task_item_id'])) {
 				$struct_graph_item['task_item_id']['sql'] .= " WHERE ($sql_where) OR (dtr.id=" . $template_item['task_item_id'] . ')';
 			} else {
 				$struct_graph_item['task_item_id']['sql'] .= " WHERE $sql_where";
@@ -1417,6 +1436,40 @@ function get_common_graph_templates(array &$graph) : string {
 	return $gtsql;
 }
 
+/**
+ * Determines whether the current user may manage the given graph. The "Hide Disabled Devices"
+ * setting is a display choice and does not apply, and a user without graph restrictions may
+ * also manage the graphs of a deleted device.
+ *
+ * @param int $local_graph_id The graph to check.
+ *
+ * @return bool True if the user may manage this graph.
+ */
+function graph_management_allowed(int $local_graph_id) : bool {
+	return $local_graph_id > 0 && (get_simple_graph_perms((int) $_SESSION[SESS_USER_ID]) || is_graph_allowed($local_graph_id, 0, false));
+}
+
+/**
+ * Ends a request for a graph the current user may not manage, or one that would move a graph to
+ * a device they may not use, and returns them to the graph list.
+ *
+ * @param int $local_graph_id The graph to change, or 0 for a new one.
+ * @param int $host_id        The device the graph is to use, or 0 when it does not change.
+ */
+function graph_management_require_allowed(int $local_graph_id, int $host_id = 0) : void {
+	$allowed = $local_graph_id == 0 || graph_management_allowed($local_graph_id);
+
+	if ($allowed && $host_id > 0 && $host_id != db_fetch_cell_prepared('SELECT host_id FROM graph_local WHERE id = ?', [$local_graph_id])) {
+		$allowed = is_device_allowed($host_id, 0, false);
+	}
+
+	if (!$allowed) {
+		raise_message('permission_denied');
+
+		cacti_redirect('graphs.php');
+	}
+}
+
 function form_actions() : void {
 	global $actions, $struct_aggregate;
 	global $alignment, $graph_timespans;
@@ -1430,6 +1483,16 @@ function form_actions() : void {
 		csrf_require_post();
 
 		$selected_items = sanitize_unserialize_selected_items(gnrv('selected_items'));
+
+		if (is_array($selected_items)) {
+			$allowed_items = array_values(array_filter($selected_items, static fn ($id) => graph_management_allowed((int) $id)));
+
+			if (cacti_sizeof($allowed_items) < cacti_sizeof($selected_items)) {
+				raise_message('permission_denied');
+			}
+
+			$selected_items = $allowed_items;
+		}
 
 		if ($selected_items != false) {
 			if (grv('drp_action') == '1') { // delete
@@ -1465,6 +1528,8 @@ function form_actions() : void {
 				$failures = 0;
 				$success  = 0;
 				$host_id  = gfrv('host_id');
+
+				graph_management_require_allowed(0, (int) $host_id);
 
 				for ($i = 0; ($i < cacti_count($selected_items)); $i++) {
 					$local_graph_id = $selected_items[$i];
@@ -1737,6 +1802,8 @@ function form_actions() : void {
 		// the Place on a Tree actions name the tree, as on the list
 		add_tree_names_to_actions_array();
 
+		$skipped = false;
+
 		// loop through each of the graphs selected on the previous page and get more info about them
 		foreach ($_POST as $var => $val) {
 			if (preg_match('/^chk_([0-9]+)$/', $var, $matches)) {
@@ -1745,6 +1812,13 @@ function form_actions() : void {
 				// ====================================================
 
 				$local_graph_id = intval($matches[1]);
+
+				// the action skips a graph the user may not manage, so do not offer it
+				if (!graph_management_allowed($local_graph_id)) {
+					$skipped = true;
+
+					continue;
+				}
 
 				$ilist .= '<li>' . htmle(get_graph_title($local_graph_id)) . '</li>';
 
@@ -1766,6 +1840,10 @@ function form_actions() : void {
 					$i++;
 				}
 			}
+		}
+
+		if ($skipped) {
+			raise_message('permission_denied');
 		}
 
 		if (cacti_sizeof($iarray)) {
