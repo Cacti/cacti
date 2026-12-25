@@ -1555,6 +1555,77 @@ function is_device_allowed(int $device_id, int $user_id = 0, bool $hide_disabled
 }
 
 /**
+ * Returns which of the given graphs the current user may manage. The "Hide Disabled Devices"
+ * setting is a display choice and does not apply, and a user without graph restrictions may
+ * also manage the graphs of a deleted device.
+ *
+ * @param array $local_graph_ids The graphs to check.
+ *
+ * @return array The ids of the graphs the user may manage, in the given order.
+ */
+function get_manageable_graphs(array $local_graph_ids) : array {
+	$user_id         = (int) $_SESSION[SESS_USER_ID];
+	$local_graph_ids = array_values(array_filter(array_map(intval(...), $local_graph_ids), static fn (int $id) : bool => $id > 0));
+
+	if (!cacti_sizeof($local_graph_ids) || get_simple_graph_perms($user_id)) {
+		return $local_graph_ids;
+	}
+
+	$allowed = [];
+
+	foreach (array_chunk(array_unique($local_graph_ids), 1000) as $chunk) {
+		$total_rows = -1;
+
+		foreach (get_allowed_graphs('gl.id IN(' . implode(',', $chunk) . ')', '', '', $total_rows, $user_id, 0, [], false) as $graph) {
+			$allowed[(int) $graph['local_graph_id']] = true;
+		}
+	}
+
+	return array_values(array_filter($local_graph_ids, static fn (int $id) : bool => isset($allowed[$id])));
+}
+
+/**
+ * Returns which of the given data sources the current user may manage. A data source of a
+ * device needs permission for that device, and one without a device does not. The "Hide
+ * Disabled Devices" setting is a display choice and does not apply, and a user without device
+ * restrictions may also manage the data sources of a deleted device.
+ *
+ * @param array $local_data_ids The data sources to check.
+ *
+ * @return array The ids of the data sources the user may manage, in the given order.
+ */
+function get_manageable_data_sources(array $local_data_ids) : array {
+	$user_id        = (int) $_SESSION[SESS_USER_ID];
+	$local_data_ids = array_values(array_filter(array_map(intval(...), $local_data_ids), static fn (int $id) : bool => $id > 0));
+
+	if (!cacti_sizeof($local_data_ids) || get_simple_device_perms($user_id)) {
+		return $local_data_ids;
+	}
+
+	$hosts = [];
+
+	foreach (array_chunk(array_unique($local_data_ids), 1000) as $chunk) {
+		[$in, $params] = db_in_params($chunk);
+
+		foreach (db_fetch_assoc_prepared("SELECT id, host_id FROM data_local WHERE id IN ($in) AND host_id > 0", $params) as $row) {
+			$hosts[(int) $row['id']] = (int) $row['host_id'];
+		}
+	}
+
+	$allowed = [];
+
+	foreach (array_chunk(array_unique($hosts), 1000) as $chunk) {
+		$total_rows = -1;
+
+		foreach (get_allowed_devices('h.id IN(' . implode(',', $chunk) . ')', '', '', $total_rows, $user_id, 0, [], false) as $host) {
+			$allowed[(int) $host['id']] = true;
+		}
+	}
+
+	return array_values(array_filter($local_data_ids, static fn (int $id) : bool => !isset($hosts[$id]) || isset($allowed[$hosts[$id]])));
+}
+
+/**
  * Determines whether the current user is allowed to view a certain graph template
  *
  * @param int $graph_template_id The ID of the graph template to check.

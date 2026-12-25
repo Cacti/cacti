@@ -95,7 +95,10 @@ if (in_array(grv('action'), ['ajax_dnd'], true)) {
 switch (grv('action')) {
 	case 'save':
 		// form_save() uses the previous device when the form posts no device id
-		graph_management_require_allowed((int) gfrv('local_graph_id'), (int) gfrv(is_numeric(gnrv('host_id')) ? 'host_id' : 'host_id_prev'));
+		$host_id = (int) gfrv(is_numeric(gnrv('host_id')) ? 'host_id' : 'host_id_prev');
+
+		graph_management_require_allowed((int) gfrv('local_graph_id'), $host_id);
+		graph_management_require_data_sources((int) gfrv('local_graph_id'), $host_id);
 
 		form_save();
 
@@ -1470,6 +1473,115 @@ function graph_management_require_allowed(int $local_graph_id, int $host_id = 0)
 	}
 }
 
+/**
+ * Returns the graphs whose data sources the current user may also manage, for an action that
+ * deletes or moves the data sources together with the graphs.
+ *
+ * @param array $local_graph_ids The graphs to check.
+ * @param bool  $deleting        True to check only the data sources that api_delete_graphs()
+ *                               deletes with the graphs. It keeps the data sources of an
+ *                               aggregate graph and those another graph still uses.
+ *
+ * @return array The ids of the graphs that can take their data sources with them.
+ */
+function graph_management_with_data_sources(array $local_graph_ids, bool $deleting = false) : array {
+	[$in, $params] = db_in_params($local_graph_ids);
+
+	if ($in === '' || get_simple_device_perms((int) $_SESSION[SESS_USER_ID])) {
+		return $local_graph_ids;
+	}
+
+	$sql_from = 'SELECT DISTINCT gti.local_graph_id, dtr.local_data_id
+		FROM graph_templates_item AS gti
+		INNER JOIN data_template_rrd AS dtr
+		ON dtr.id = gti.task_item_id
+		WHERE dtr.local_data_id > 0' .
+		($deleting ? ' AND gti.local_graph_id NOT IN (SELECT local_graph_id FROM aggregate_graphs)' : '');
+
+	$links    = db_fetch_assoc_prepared("$sql_from AND gti.local_graph_id IN ($in)", $params);
+	$data_ids = array_column($links, 'local_data_id');
+	$refused  = array_diff($data_ids, get_manageable_data_sources($data_ids));
+
+	if ($deleting && cacti_sizeof($refused)) {
+		[$data_in, $data_params] = db_in_params($refused);
+
+		$users   = db_fetch_assoc_prepared("$sql_from AND dtr.local_data_id IN ($data_in)", $data_params);
+		$deleted = array_flip($params);
+		$others  = array_filter($users, static fn (array $link) : bool => !isset($deleted[$link['local_graph_id']]));
+		$refused = array_diff($refused, array_column($others, 'local_data_id'));
+	}
+
+	$refused = array_flip($refused);
+	$skipped = array_filter($links, static fn (array $link) : bool => isset($refused[$link['local_data_id']]));
+
+	return array_values(array_diff($local_graph_ids, array_column($skipped, 'local_graph_id')));
+}
+
+/**
+ * Ends a request to save a graph or graph item that would use, or move to another device, a data
+ * source the current user may not manage, and returns them to the graph list. A graph item may
+ * keep the data source it already holds.
+ *
+ * @param int $local_graph_id The graph to save, or 0 for a new one.
+ * @param int $host_id        The device the graph is to use.
+ */
+function graph_management_require_data_sources(int $local_graph_id, int $host_id) : void {
+	$changed = [];
+
+	if (isrv('save_component_item')) {
+		$held = db_fetch_assoc_prepared('SELECT task_item_id
+			FROM graph_templates_item
+			WHERE id = ?
+			AND local_graph_id = ?',
+			[(int) gfrv('graph_template_item_id'), $local_graph_id]);
+
+		// a new item holds nothing yet
+		if (!cacti_sizeof($held) || $held[0]['task_item_id'] != (int) gnrv('task_item_id')) {
+			$changed[] = (int) gnrv('task_item_id');
+		}
+	}
+
+	if (isrv('save_component_input')) {
+		// the same request can change the graph template, so check every input that was sent
+		foreach (array_keys($_REQUEST) as $name) {
+			if (preg_match('/^task_item_id_(\d+)$/D', (string) $name, $matches)) {
+				$held = db_fetch_assoc_prepared('SELECT gti.task_item_id
+					FROM graph_template_input_defs AS gtid
+					INNER JOIN graph_templates_item AS gti
+					ON gtid.graph_template_item_id = gti.local_graph_template_item_id
+					WHERE gti.local_graph_id = ?
+					AND gtid.graph_template_input_id = ?',
+					[$local_graph_id, $matches[1]]);
+
+				if (!cacti_sizeof($held) || array_diff(array_column($held, 'task_item_id'), [(int) gnrv($name)]) !== []) {
+					$changed[] = (int) gnrv($name);
+				}
+			}
+		}
+	}
+
+	[$in, $params] = db_in_params($changed);
+
+	$data_ids = $in === '' ? [] : array_column(db_fetch_assoc_prepared("SELECT DISTINCT local_data_id
+		FROM data_template_rrd
+		WHERE id IN ($in)
+		AND local_data_id > 0",
+		$params), 'local_data_id');
+
+	$allowed = cacti_sizeof(get_manageable_data_sources($data_ids)) == cacti_sizeof($data_ids);
+
+	// form_save() moves the data sources of the graph when the device is not the previous one
+	if ($allowed && isrv('save_component_graph') && max($host_id, 0) != gnrv('host_id_prev')) {
+		$allowed = cacti_sizeof(graph_management_with_data_sources([$local_graph_id])) > 0;
+	}
+
+	if (!$allowed) {
+		raise_message('permission_denied');
+
+		cacti_redirect('graphs.php');
+	}
+}
+
 function form_actions() : void {
 	global $actions, $struct_aggregate;
 	global $alignment, $graph_timespans;
@@ -1485,7 +1597,12 @@ function form_actions() : void {
 		$selected_items = sanitize_unserialize_selected_items(gnrv('selected_items'));
 
 		if (is_array($selected_items)) {
-			$allowed_items = array_values(array_filter($selected_items, static fn ($id) => graph_management_allowed((int) $id)));
+			$allowed_items = get_manageable_graphs($selected_items);
+
+			// these actions also delete or move the data sources of the graphs
+			if (grv('drp_action') == '5' || (grv('drp_action') == '1' && (!isrv('delete_type') || gfrv('delete_type') == 2))) {
+				$allowed_items = graph_management_with_data_sources($allowed_items, grv('drp_action') == '1');
+			}
 
 			if (cacti_sizeof($allowed_items) < cacti_sizeof($selected_items)) {
 				raise_message('permission_denied');

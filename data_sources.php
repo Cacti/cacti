@@ -490,13 +490,37 @@ function form_save() : void {
  * @return bool True if the caller may modify this data source.
  */
 function data_source_authorized(int $local_data_id) : bool {
-	$host_id = db_fetch_cell_prepared('SELECT host_id FROM data_local WHERE id = ?', [$local_data_id]);
+	return cacti_sizeof(get_manageable_data_sources([$local_data_id])) > 0;
+}
 
-	if (empty($host_id)) {
-		return true;
+/**
+ * Returns the data sources that no graph outside the permissions of the current user uses, for
+ * an action that also deletes the graphs or graph items of the data sources.
+ *
+ * @param array $local_data_ids The data sources to check.
+ *
+ * @return array The ids of the data sources whose graphs the user may all manage.
+ */
+function data_sources_with_manageable_graphs(array $local_data_ids) : array {
+	[$in, $params] = db_in_params($local_data_ids);
+
+	if ($in === '' || get_simple_graph_perms((int) $_SESSION[SESS_USER_ID])) {
+		return $local_data_ids;
 	}
 
-	return get_simple_device_perms((int) $_SESSION[SESS_USER_ID]) || is_device_allowed((int) $host_id, 0, false);
+	$links = db_fetch_assoc_prepared("SELECT DISTINCT dtr.local_data_id, gl.id AS local_graph_id
+		FROM data_template_rrd AS dtr
+		INNER JOIN graph_templates_item AS gti
+		ON gti.task_item_id = dtr.id
+		INNER JOIN graph_local AS gl
+		ON gl.id = gti.local_graph_id
+		WHERE dtr.local_data_id IN ($in)",
+		$params);
+
+	$allowed = array_flip(get_manageable_graphs(array_column($links, 'local_graph_id')));
+	$skipped = array_filter($links, static fn (array $link) : bool => !isset($allowed[$link['local_graph_id']]));
+
+	return array_values(array_diff($local_data_ids, array_column($skipped, 'local_data_id')));
 }
 
 /**
@@ -507,7 +531,7 @@ function data_source_authorized(int $local_data_id) : bool {
  * @param int $host_id       The device the data source is to use, or 0 when it does not change.
  */
 function data_source_require_authorized(int $local_data_id, int $host_id = 0) : void {
-	$allowed = data_source_authorized($local_data_id);
+	$allowed = $local_data_id == 0 || data_source_authorized($local_data_id);
 
 	if ($allowed && $host_id > 0 && $host_id != db_fetch_cell_prepared('SELECT host_id FROM data_local WHERE id = ?', [$local_data_id])) {
 		$allowed = is_device_allowed($host_id, 0, false);
@@ -534,7 +558,12 @@ function form_actions() : void {
 		$selected_items = sanitize_unserialize_selected_items(gnrv('selected_items'));
 
 		if (is_array($selected_items)) {
-			$allowed_items = array_values(array_filter($selected_items, static fn ($id) => data_source_authorized((int) $id)));
+			$allowed_items = get_manageable_data_sources($selected_items);
+
+			// these delete options also change the graphs of the data sources
+			if (gnrv('drp_action') == '1' && isrv('delete_type') && in_array((int) gfrv('delete_type'), [2, 3], true)) {
+				$allowed_items = data_sources_with_manageable_graphs($allowed_items);
+			}
 
 			if (cacti_sizeof($allowed_items) < cacti_sizeof($selected_items)) {
 				raise_message('permission_denied');
