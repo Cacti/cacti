@@ -126,7 +126,7 @@ $warnings       = [];
 try {
 	$traffic_counts = update_interface_traffic_legends($traffic_apply, $traffic_batch_size, static function ($tid, $gid, $changed, $repaired = []) use ($traffic_apply) {
 		if ($repaired) {
-			$names = array_map(static fn ($aggregate) => "{$aggregate['type']} {$aggregate['id']} ({$aggregate['name']})", $repaired);
+			$names = array_map(static fn ($aggregate) => "{$aggregate['type']} {$aggregate['id']} (" . traffic_legend_printable($aggregate['name']) . ')', $repaired);
 
 			print ($traffic_apply ? 'Repaired' : 'Would repair') . " aggregate overrides of template $tid: " . implode(', ', $names) . "\n";
 
@@ -138,6 +138,7 @@ try {
 
 		print "$action: $target\n";
 	}, static function ($id, $name, $graphs) use (&$warnings) {
+		$name       = traffic_legend_printable($name);
 		$warnings[] = "WARNING: Aggregate graph $id ($name) has members with a custom layout that was not changed: graph " . implode(', graph ', $graphs) . '. Check its item settings.';
 	});
 
@@ -559,6 +560,11 @@ function traffic_legend_repair_overrides(int $tid, array $rows, array $plan, boo
 	}
 
 	return $repaired;
+}
+
+/** Names come from the database and go to a terminal: replace C0, DEL and C1 controls. */
+function traffic_legend_printable(string $name) : string {
+	return (string) preg_replace('/[\x{00}-\x{1F}\x{7F}-\x{9F}]/u', '?', mb_scrub($name, 'UTF-8'));
 }
 
 /** Explicit CLI operation: bounded ID batches and one graph's items at a time. */

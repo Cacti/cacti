@@ -32,7 +32,7 @@ require_once dirname(__DIR__, 3) . '/Helpers/RequestCoverage.php';
 
 const SCRIPT = __DIR__ . '/../../../../cli/update_traffic_legends_max_peak.php';
 
-foreach (['traffic_legend_plan', 'traffic_legend_peak_hash', 'traffic_legend_update_graph', 'traffic_legend_update_overrides', 'traffic_legend_repair_overrides', 'update_interface_traffic_legends'] as $function) {
+foreach (['traffic_legend_plan', 'traffic_legend_peak_hash', 'traffic_legend_update_graph', 'traffic_legend_update_overrides', 'traffic_legend_repair_overrides', 'traffic_legend_printable', 'update_interface_traffic_legends'] as $function) {
 	cacti_fixture_source_function(SCRIPT, $function, __NAMESPACE__);
 }
 
@@ -254,12 +254,22 @@ test('only aggregates with settings of their own are warned about, with one quer
 		->and(array_filter($GLOBALS['traffic_queries'], fn (string $sql) => str_contains($sql, 'aggregate_graphs_items')))->toHaveCount(1);
 });
 
+test('names are printed without control characters', function (string $name, string $printed) {
+	expect(traffic_legend_printable($name))->toBe($printed);
+})->with([
+	'C0 controls'          => ["a\x00b\x1b[2J\r\n\tc", 'a?b?[2J???c'],
+	'delete'               => ["a\x7fb", 'a?b'],
+	'C1 controls'          => ["\u{80}a\u{9b}b\u{9f}", '?a?b?'],
+	'other UTF-8 is kept'  => ["Z\u{fc}rich \u{a0}\u{6771}\u{4eac}", "Z\u{fc}rich \u{a0}\u{6771}\u{4eac}"],
+	'a byte outside UTF-8' => ["a\x9bb", 'a?b'],
+]);
+
 test('the command says that it repairs overrides and names the aggregates', function (string $mode, string $action) {
-	[$status, $output] = run_command([$mode], [], true, MEMBERS . "; UPDATE aggregate_graph_templates SET name = 'Totals \u{e9}'",
+	[$status, $output] = run_command([$mode], [], true, MEMBERS . "; UPDATE aggregate_graph_templates SET name = 'Totals\x1b[2J\u{9b}\u{e9}'",
 		'seed_converted_by_previous_script');
 
 	expect($status)->toBe(0)
-		->and($output)->toContain("$action aggregate overrides of template 42: aggregate template 1 (Totals \u{e9}), aggregate graph 1 (Core links)\n");
+		->and($output)->toContain("$action aggregate overrides of template 42: aggregate template 1 (Totals?[2J?\u{e9}), aggregate graph 1 (Core links)\n");
 })->with([
 	'a preview' => ['--dry-run', 'Would repair'],
 	'an update' => ['--apply', 'Repaired'],
