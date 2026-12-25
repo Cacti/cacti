@@ -383,6 +383,10 @@ function traffic_legend_update_graph(int $tid, int $gid, array &$template_peaks,
 				if ($apply && !db_execute_prepared('UPDATE graph_templates_item SET sequence = ?, text_format = ? WHERE id = ?', [$sequence, $text, $row['id']])) {
 					throw new RuntimeException('Unable to update traffic legend');
 				}
+
+				if ($apply && $gid == 0) {
+					traffic_legend_update_overrides((int) $row['id'], $sequence);
+				}
 				$sequence++;
 
 				continue;
@@ -419,6 +423,7 @@ function traffic_legend_update_graph(int $tid, int $gid, array &$template_peaks,
 							throw new RuntimeException('Unable to link traffic peak input');
 						}
 					}
+					traffic_legend_update_overrides((int) $id, $row['sequence'], (int) $source_id);
 				}
 			}
 		}
@@ -434,6 +439,27 @@ function traffic_legend_update_graph(int $tid, int $gid, array &$template_peaks,
 		}
 
 		throw $e;
+	}
+}
+
+/**
+ * Aggregates store item overrides by graph item but apply them by sequence.
+ * Move them with the template item. A new peak copies its maximum's settings, not its labels.
+ */
+function traffic_legend_update_overrides(int $item_id, int $sequence, int $maximum_id = 0) : void {
+	foreach (['aggregate_graph_templates_item' => 'aggregate_template_id', 'aggregate_graphs_graph_item' => 'aggregate_graph_id'] as $table => $key) {
+		if ($maximum_id && !db_execute_prepared("INSERT INTO $table ($key, graph_templates_item_id, sequence, color_template,
+				t_graph_type_id, graph_type_id, t_cdef_id, cdef_id, t_text_format, text_format, t_legend, legend, item_skip, item_total)
+			SELECT m.$key, ?, ?, m.color_template, m.t_graph_type_id, m.graph_type_id, m.t_cdef_id, m.cdef_id, '', '', '', '', m.item_skip, m.item_total
+			FROM $table AS m
+			WHERE m.graph_templates_item_id = ?
+			AND NOT EXISTS (SELECT 1 FROM $table AS p WHERE p.$key = m.$key AND p.graph_templates_item_id = ?)", [$item_id, $sequence, $maximum_id, $item_id])) {
+			throw new RuntimeException('Unable to add aggregate traffic peak');
+		}
+
+		if (!db_execute_prepared("UPDATE $table SET sequence = ? WHERE graph_templates_item_id = ?", [$sequence, $item_id])) {
+			throw new RuntimeException('Unable to update aggregate traffic legend');
+		}
 	}
 }
 
