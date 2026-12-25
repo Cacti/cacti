@@ -598,6 +598,8 @@ function update_interface_traffic_legends(bool $apply = false, int $batch_size =
 				throw new RuntimeException("Failed to read graphs for template $tid");
 			}
 
+			$custom_graphs = [];
+
 			foreach ($graphs as $graph) {
 				$after = (int) $graph['id'];
 				// A customized template cannot safely supply links to new items.
@@ -605,19 +607,32 @@ function update_interface_traffic_legends(bool $apply = false, int $batch_size =
 				$changed = count($template_peaks) === 2 && traffic_legend_update_graph($tid, $after, $template_peaks, $apply, $custom);
 				$counts[$changed ? 'graphs' : 'skipped']++;
 
-				if ($custom && $warn) {
-					$members = db_fetch_assoc_prepared('SELECT a.id, a.title_format FROM aggregate_graphs AS a
-						INNER JOIN aggregate_graphs_items AS i ON i.aggregate_graph_id = a.id
-						WHERE i.local_graph_id = ?', [$after]);
-
-					foreach ($members as $aggregate) {
-						$aggregates[$aggregate['id']]['name']     = $aggregate['title_format'];
-						$aggregates[$aggregate['id']]['graphs'][] = $after;
-					}
+				if ($custom) {
+					$custom_graphs[] = $after;
 				}
 
 				if ($report) {
 					$report($tid, $after, $changed);
+				}
+			}
+
+			if ($custom_graphs && $warn) {
+				// An aggregate reads its template's settings while propagation is on, otherwise its own.
+				$set = "(o.color_template > 0 OR o.item_skip = 'on' OR o.item_total = 'on' OR o.t_graph_type_id = 'on'
+					OR o.t_cdef_id = 'on' OR o.t_text_format = 'on' OR o.t_legend = 'on')";
+
+				$members = db_fetch_assoc_prepared('SELECT a.id, a.title_format, i.local_graph_id FROM aggregate_graphs AS a
+					INNER JOIN aggregate_graphs_items AS i ON i.aggregate_graph_id = a.id
+					WHERE i.local_graph_id IN (' . implode(', ', array_fill(0, count($custom_graphs), '?')) . ")
+					AND (EXISTS (SELECT 1 FROM aggregate_graph_templates_item AS o
+							WHERE a.template_propogation = 'on' AND o.aggregate_template_id = a.aggregate_template_id AND $set)
+						OR EXISTS (SELECT 1 FROM aggregate_graphs_graph_item AS o
+							WHERE NOT (a.template_propogation = 'on' AND a.aggregate_template_id > 0) AND o.aggregate_graph_id = a.id AND $set))
+					ORDER BY a.id, i.local_graph_id", $custom_graphs);
+
+				foreach ($members as $member) {
+					$aggregates[$member['id']]['name']     = $member['title_format'];
+					$aggregates[$member['id']]['graphs'][] = (int) $member['local_graph_id'];
 				}
 			}
 		} while (count($graphs) === $batch_size);
