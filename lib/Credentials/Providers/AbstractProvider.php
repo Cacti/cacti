@@ -284,6 +284,133 @@ abstract class AbstractProvider implements CredentialProvider {
 	}
 
 	/**
+	 * Common first half of fetchPayload() for the bearer-token REST stores:
+	 * require a locator without dot segments, validate the configuration and
+	 * obtain an access token.
+	 *
+	 * @param array    $config    The decrypted provider configuration.
+	 * @param string   $locator   The reference without its '#key' selector.
+	 * @param string   $missing   The error to return when no locator was given.
+	 * @param callable $get_token Returns a [string|null token, string error] pair.
+	 *
+	 * @return array A [string|null token, string|null error] pair. On success the
+	 *               token is a string and error is null; on any failure the token
+	 *               is null and error is the message.
+	 */
+	protected function prepareFetch(array $config, string $locator, string $missing, callable $get_token): array {
+		if ($locator === '') {
+			return [null, $missing];
+		}
+
+		if (self::hasDotSegment($locator)) {
+			return [null, __('The secret reference must not contain \'.\' or \'..\' path segments.')];
+		}
+
+		$invalid = $this->configError($config);
+
+		if ($invalid !== '') {
+			return [null, $invalid];
+		}
+
+		[$token, $err] = $get_token();
+
+		if ($token === null) {
+			return [null, $err];
+		}
+
+		return [$token, null];
+	}
+
+	/**
+	 * Issue an authenticated JSON GET with a bearer token.
+	 *
+	 * @param array  $config The decrypted provider configuration.
+	 * @param string $url    The absolute request URL.
+	 * @param string $token  The access token.
+	 *
+	 * @return array The http() [status, body, error] triple.
+	 */
+	protected function bearerGet(array $config, string $url, string $token): array {
+		return $this->http($config, 'GET', $url, ['Authorization: Bearer ' . $token, 'Accept: application/json']);
+	}
+
+	/**
+	 * Turn a non-2xx answer from a bearer-token store into a message. Drivers
+	 * override this to surface their store's error text.
+	 *
+	 * @param int    $status The HTTP status code.
+	 * @param string $body   The response body.
+	 *
+	 * @return string
+	 */
+	protected function bearerError(int $status, string $body): string {
+		return 'HTTP ' . $status;
+	}
+
+	/**
+	 * Probe a bearer-token store with a GET, for the drivers' test() methods.
+	 *
+	 * @param array  $config  The decrypted provider configuration.
+	 * @param string $url     The absolute URL that proves access.
+	 * @param string $token   The access token.
+	 * @param string $success The message to return when the store answers 2xx.
+	 *
+	 * @return array A [bool ok, string message] pair.
+	 */
+	protected function bearerProbe(array $config, string $url, string $token, string $success): array {
+		[$status, $body, $herr] = $this->bearerGet($config, $url, $token);
+
+		if ($status === null) {
+			return [false, $herr];
+		}
+
+		if ($status >= 200 && $status < 300) {
+			return [true, $success];
+		}
+
+		return [false, $this->bearerError($status, $body)];
+	}
+
+	/**
+	 * Read a secret document from a bearer-token store for the drivers'
+	 * fetchPayload() methods: GET the URL, map the transport and status
+	 * failures, decode the JSON answer and let the driver pull the payload out
+	 * of it.
+	 *
+	 * @param array    $config    The decrypted provider configuration.
+	 * @param string   $url       The absolute URL of the secret.
+	 * @param string   $token     The access token.
+	 * @param string   $not_found The message for a 404.
+	 * @param callable $extract   Receives the decoded answer (null when it was not
+	 *                            JSON) and returns a [string|null payload, string error] pair.
+	 *
+	 * @return array A [bool ok, string|null payload, string error] triple.
+	 */
+	protected function bearerRead(array $config, string $url, string $token, string $not_found, callable $extract): array {
+		[$status, $body, $herr] = $this->bearerGet($config, $url, $token);
+
+		if ($status === null) {
+			return [false, null, $herr];
+		}
+
+		if ($status === 404) {
+			return [false, null, $not_found];
+		}
+
+		if ($status < 200 || $status >= 300) {
+			return [false, null, $this->bearerError($status, $body)];
+		}
+
+		[$payload, $err] = $extract($this->decodeJson($body));
+
+		if ($payload === null) {
+			return [false, null, $err];
+		}
+
+		return [true, $payload, ''];
+	}
+
+	/**
 	 * Select the final secret value from a store payload. When a JSON key was
 	 * requested the payload is decoded and the key extracted; otherwise the raw
 	 * payload is returned unchanged. A requested key that is missing - or a

@@ -105,37 +105,15 @@ class GcpSecretManagerProvider extends DocumentProvider {
 		// listing secrets with a page size of 1 proves access to the project
 		$url = 'https://secretmanager.googleapis.com/v1/projects/' . rawurlencode((string) $this->cfg($config, 'project_id')) . '/secrets?pageSize=1';
 
-		[$status, $body, $herr] = $this->http($config, 'GET', $url, ['Authorization: Bearer ' . $token, 'Accept: application/json']);
-
-		if ($status === null) {
-			return [false, $herr];
-		}
-
-		if ($status >= 200 && $status < 300) {
-			return [true, __('Successfully authenticated to Google Cloud Secret Manager.')];
-		}
-
-		return [false, $this->apiError($status, $body)];
+		return $this->bearerProbe($config, $url, $token, __('Successfully authenticated to Google Cloud Secret Manager.'));
 	}
 
 	public function fetchPayload(array $config, string $locator): array {
-		if ($locator === '') {
-			return [false, null, __('A Secret Manager secret name is required.')];
-		}
+		[$token, $err] = $this->prepareFetch($config, $locator, __('A Secret Manager secret name is required.'), function () use ($config) {
+			return $this->accessToken($config);
+		});
 
-		if (self::hasDotSegment($locator)) {
-			return [false, null, __('The secret reference must not contain \'.\' or \'..\' path segments.')];
-		}
-
-		$invalid = $this->configError($config);
-
-		if ($invalid !== '') {
-			return [false, null, $invalid];
-		}
-
-		[$token, $err] = $this->accessToken($config);
-
-		if ($token === null) {
+		if ($err !== null) {
 			return [false, null, $err];
 		}
 
@@ -146,33 +124,19 @@ class GcpSecretManagerProvider extends DocumentProvider {
 		$url = 'https://secretmanager.googleapis.com/v1/projects/' . rawurlencode((string) $this->cfg($config, 'project_id'))
 			. '/secrets/' . $name . '/versions/' . $version . ':access';
 
-		[$status, $body, $herr] = $this->http($config, 'GET', $url, ['Authorization: Bearer ' . $token, 'Accept: application/json']);
+		return $this->bearerRead($config, $url, $token, __('The Secret Manager secret \'%s\' was not found.', $parts[0]), static function (?array $decoded): array {
+			if ($decoded === null || !is_string($decoded['payload']['data'] ?? null)) {
+				return [null, __('Google Cloud returned an unexpected response reading the secret.')];
+			}
 
-		if ($status === null) {
-			return [false, null, $herr];
-		}
+			$payload = base64_decode($decoded['payload']['data'], true);
 
-		if ($status === 404) {
-			return [false, null, __('The Secret Manager secret \'%s\' was not found.', $parts[0])];
-		}
+			if ($payload === false) {
+				return [null, __('The Secret Manager payload could not be decoded.')];
+			}
 
-		if ($status < 200 || $status >= 300) {
-			return [false, null, $this->apiError($status, $body)];
-		}
-
-		$decoded = $this->decodeJson($body);
-
-		if ($decoded === null || !is_string($decoded['payload']['data'] ?? null)) {
-			return [false, null, __('Google Cloud returned an unexpected response reading the secret.')];
-		}
-
-		$payload = base64_decode((string) $decoded['payload']['data'], true);
-
-		if ($payload === false) {
-			return [false, null, __('The Secret Manager payload could not be decoded.')];
-		}
-
-		return [true, $payload, ''];
+			return [$payload, ''];
+		});
 	}
 
 	protected function pathFields(): array {
@@ -349,7 +313,7 @@ class GcpSecretManagerProvider extends DocumentProvider {
 	 *
 	 * @return string
 	 */
-	private function apiError(int $status, string $body): string {
+	protected function bearerError(int $status, string $body): string {
 		$decoded = json_decode($body, true);
 
 		if (is_array($decoded) && isset($decoded['error']['message'])) {
