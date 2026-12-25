@@ -232,6 +232,11 @@ test('the page of a new record does not hold the global passphrases', function (
 })->with(array_keys(PAGES));
 
 test('a save keeps, replaces or empties the stored passphrases', function (string $page, array $change, array $expected) : void {
+	// an SNMP Option needs both passphrases of the protocols that it uses
+	if ($page === 'automation' && isset($change['snmp_priv_passphrase_clear'])) {
+		$expected = null;
+	}
+
 	expect(submit($page, 7, $change + passphrases('', '')))->toBe($expected);
 })->with(array_keys(PAGES))->with([
 	'blank keeps both'                   => [[], ['stored-auth', 'stored-priv']],
@@ -346,7 +351,23 @@ test('a mismatched confirmation is refused and does not lead to the global passp
 
 	expect($html)->not->toContain('A value is stored.')
 		->and(submit($page, 0, $form))->toBeNull();
-})->with(['host', 'managers']);
+})->with(array_keys(PAGES));
+
+test('an SNMP Option refuses mismatched and short passphrases of the protocols that it uses', function () : void {
+	foreach ([
+		['snmp_password', 'snmp_password_confirm', ['snmp_auth_protocol' => '[None]'], ['', 'typed-priv']],
+		['snmp_priv_passphrase', 'snmp_priv_passphrase_confirm', ['snmp_priv_protocol' => '[None]'], ['typed-auth', '']],
+	] as [$field, $confirm, $unused, $saved]) {
+		foreach ([[$confirm => 'other-value'], [$field => 'short', $confirm => 'short'], [$field => '1e1', $confirm => '10']] as $change) {
+			$change += passphrases('typed-auth', 'typed-priv');
+
+			expect(submit('automation', 7, $change))->toBeNull()
+				->and(array_keys($_SESSION[SESS_ERROR_FIELDS]))->toBe([$field])
+				->and(submit('automation', 7, $unused + $change))->toBe($saved)
+				->and(submit('automation', 7, ['snmp_version' => '2'] + $change))->not->toBeNull();
+		}
+	}
+});
 
 test('a passphrase that is not text is refused and the stored one is kept', function () : void {
 	$_REQUEST                  = ['snmp_version' => '3', 'snmp_auth_protocol' => 'SHA', 'snmp_password' => ['x']];

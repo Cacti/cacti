@@ -86,11 +86,17 @@ $GLOBALS['stored'] = [7 => $default, 8 => $default];
  * Submits a Change Device Settings form for two devices and tells what happened.
  *
  * @param array $request The submitted field values; each one is also ticked.
+ * @param array $confirm The confirmations that differ from the pass phrase.
  *
  * @return array The message ids raised and the database writes made.
  */
-function submit(array $request) : array {
-	$GLOBALS['request'] = $request;
+function submit(array $request, array $confirm = []) : array {
+	$GLOBALS['request'] = $request + $confirm;
+
+	foreach (array_intersect_key($request, ['snmp_password' => 1, 'snmp_priv_passphrase' => 1]) as $field => $value) {
+		$GLOBALS['request'] += [$field . '_confirm' => $value];
+	}
+
 	$GLOBALS['messages'] = $GLOBALS['writes'] = $GLOBALS['pushed'] = [];
 	$post = [];
 
@@ -161,11 +167,19 @@ check($messages === [] && count($writes) === 4, 'a [None] privacy protocol allow
 [$messages, $writes] = submit(['snmp_auth_protocol' => '[None]', 'snmp_password' => 'short']);
 check($messages === [] && count($writes) === 4, 'a [None] authentication protocol allows the short pass phrase');
 
+// a confirmation that differs refuses the whole action
+foreach (['snmp_password' => 14, 'snmp_priv_passphrase' => 13] as $field => $message) {
+	foreach (['', 'validpass2'] as $confirm) {
+		[$messages, $writes, $pushed] = submit(['description' => 'core', $field => 'validpass1'], [$field . '_confirm' => $confirm]);
+		check($messages === [$message] && $writes === [] && $pushed === [], "a $field that is not confirmed refuses the whole action");
+	}
+}
+
 // a submission without a pass phrase is written
 [$messages, $writes] = submit(['description' => 'core']);
 check($messages === [] && count($writes) === 2, 'a submission without pass phrases is written');
 
-$GLOBALS['request'] = ['snmp_priv_passphrase' => 'short', 'snmp_version' => '2'];
+$GLOBALS['request'] = ['snmp_priv_passphrase' => 'short', 'snmp_priv_passphrase_confirm' => 'short', 'snmp_version' => '2'];
 $GLOBALS['messages'] = $GLOBALS['writes'] = [];
 api_device_change_options([7], ['t_snmp_version' => 'on', 't_snmp_priv_passphrase' => 'on']);
 check($GLOBALS['messages'] === [] && count($GLOBALS['writes']) === 2, 'a version other than 3 skips the pass phrase checks');
