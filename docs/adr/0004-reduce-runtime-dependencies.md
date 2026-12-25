@@ -85,10 +85,8 @@ of the core functions plugins call, and add no package to replace a removed one.
      (choice, type, length, range), applied at the same boundaries.
    - `console` and `process`: the native CLI argument handling and
      `exec_with_timeout()`, with array arguments where a shell is not needed.
-     Done for `console`: `bin/cacti` runs on Cacti's own `Cacti\Console`
-     component (#9682), and that pull request also removed `symfony/console`
-     from `composer.json`; development tools still install it. `process` is
-     still used.
+     `bin/cacti` now runs on Cacti's own `Cacti\Console` component (#10120).
+     Cacti still uses `process`.
    - `security-csrf`: a session-bound HMAC token with `random_bytes()` and
      `hash_equals()`, behind the existing `csrf_*` functions, that still accepts
      the current token format during an upgrade window (done in #10092).

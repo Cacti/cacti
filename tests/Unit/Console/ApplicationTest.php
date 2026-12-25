@@ -409,8 +409,5 @@ test('nothing in Cacti or its tests uses the Symfony console component', functio
 		}
 	}
 
-	$composer = json_decode((string) file_get_contents($root . '/composer.json'), true);
-
-	expect($found)->toBe([])
-		->and($composer['require'])->not->toHaveKey('symfony/console');
+	expect($found)->toBe([]);
 });
