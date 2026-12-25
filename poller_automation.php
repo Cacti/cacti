@@ -52,14 +52,18 @@ global $rdatabase_hostname;
 if (POLLER_ID > 1) {
 	if (CACTI_CONNECTION == 'online') {
 		db_force_remote_cnn();
-	} elseif (debounce_run_notification('db_offline')) {
+	} else {
 		cacti_log(sprintf('WARNING: Main Cacti database %s offline or in recovery.  Can not run automation',
 			$rdatabase_hostname),
 			true,
 			'AUTOM8');
-		admin_email(__('Cacti System Warning'),
-			__('WARNING: Main Cacti database %s offline or in recovery',
-				$rdatabase_hostname));
+
+		// the debounce only throttles the email, automation must not run against the local database
+		if (debounce_run_notification('db_offline')) {
+			admin_email(__('Cacti System Warning'),
+				__('WARNING: Main Cacti database %s offline or in recovery',
+					$rdatabase_hostname));
+		}
 
 		exit(1);
 	}
