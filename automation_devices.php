@@ -103,6 +103,12 @@ function form_actions() : void {
 
 				foreach ($selected_items as $id) {
 					$d                        = db_fetch_row_prepared('SELECT * FROM automation_devices WHERE id = ?', [$id]);
+
+					// another session may have added or removed the row since the list was drawn
+					if (!cacti_sizeof($d)) {
+						continue;
+					}
+
 					$d['poller_id']           = gfrv('poller_id');
 					$d['host_template']       = gfrv('host_template');
 					$d['availability_method'] = gfrv('availability_method');
@@ -123,6 +129,15 @@ function form_actions() : void {
 					$description = (trim($d['hostname']) != '' ? $d['hostname'] : $d['ip']);
 
 					if ($host_id) {
+						// keep the discovered system information, then apply the rules that match on it
+						db_execute_prepared('UPDATE host
+							SET snmp_sysDescr = ?, snmp_sysName = ?, snmp_sysLocation = ?,
+								snmp_sysContact = ?, snmp_sysUpTimeInstance = ?
+							WHERE id = ?',
+							[$d['sysDescr'], $d['sysName'], $d['sysLocation'], $d['sysContact'], (int) $d['sysUptime'], $host_id]);
+
+						automation_update_device($host_id);
+
 						raise_message('automation_msg_' . $i, __('Device %s Added to Cacti', $description), MESSAGE_LEVEL_INFO);
 					} else {
 						raise_message('automation_msg_' . $i, __('Device %s Not Added to Cacti', $description), MESSAGE_LEVEL_ERROR);
