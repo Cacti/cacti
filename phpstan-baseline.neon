@@ -1021,36 +1021,6 @@ parameters:
 			path: cli/repair_templates.php
 
 		-
-			message: '#^Argument of an invalid type array\|bool supplied for foreach, only iterables are supported\.$#'
-			identifier: foreach.nonIterable
-			count: 1
-			path: cli/rrdresize.php
-
-		-
-			message: '#^Cannot access offset ''data_template_id'' on non\-empty\-array\|true\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: cli/rrdresize.php
-
-		-
-			message: '#^Parameter \#1 \$array of function array_flip expects array\<int\|string\>, list\<float\|int\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: cli/rrdresize.php
-
-		-
-			message: '#^Parameter \#1 \$value of function count expects array\|Countable, list\<string\>\|false given\.$#'
-			identifier: argument.type
-			count: 1
-			path: cli/rrdresize.php
-
-		-
-			message: '#^Variable \$calculated_index in isset\(\) always exists and is not nullable\.$#'
-			identifier: isset.variable
-			count: 1
-			path: cli/rrdresize.php
-
-		-
 			message: '#^Call to an undefined method object\:\:exec\(\)\.$#'
 			identifier: method.notFound
 			count: 4
