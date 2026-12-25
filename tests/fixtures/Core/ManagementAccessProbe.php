@@ -124,11 +124,6 @@ function db_fetch_assoc_prepared(string $sql, array $params = []) : array|false 
 		return false;
 	}
 
-	/* there are no remote pollers here */
-	if (str_contains($sql, 'poller_id > 1')) {
-		return [];
-	}
-
 	$query = $GLOBALS['db']->prepare($sql);
 	$query->execute($params);
 

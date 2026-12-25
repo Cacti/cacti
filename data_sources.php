@@ -609,7 +609,7 @@ function form_actions() : void {
 								INNER JOIN data_local AS dl
 								ON dl.host_id=h.id
 								WHERE poller_id > 1
-								AND id IN ($selected_in)",
+								AND dl.id IN ($selected_in)",
 								$selected_params);
 						} else {
 							$poller_ids = [];
@@ -628,7 +628,7 @@ function form_actions() : void {
 
 							if (cacti_sizeof($poller_ids)) {
 								foreach ($poller_ids as $poller_id) {
-									if (($rcnn_id = poller_push_to_remote_db_connect($poller_id, true)) !== false) {
+									if (($rcnn_id = poller_push_to_remote_db_connect($poller_id['poller_id'], true)) !== false) {
 										db_execute_prepared("DELETE FROM graph_templates_item
 											WHERE task_item_id IN ($rrds_in)
 											AND local_graph_id > 0",
