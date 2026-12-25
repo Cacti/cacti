@@ -5544,11 +5544,8 @@ function automation_tree_rule_create_tree(array $tree_data, array $branch_data) 
 					[$tree_id, $parent, $branch['title']]);
 
 				if (empty($branch_id)) {
-					$save = [];
-					$save = $branch;
-
-					// what we know from the imported object
-					$save['id']            = 0;
+					// Keep the generated key first, as in the other sql_save() inserts.
+					$save                  = ['id' => 0] + $branch;
 					$save['parent']        = $parent;
 					$save['graph_tree_id'] = $tree_id;
 

@@ -153,12 +153,13 @@ test('a tree rule that adds a branch drops the cached visibility result', functi
 
 	expect(is_tree_branch_empty(1, 1))->toBeFalse();
 
-	[$tree_id] = automation_tree_rule_create_tree(
+	[$tree_id, $branch_id] = automation_tree_rule_create_tree(
 		['name' => 'Fixture tree', 'sort_type' => 1],
 		[['title' => 'branch'], ['title' => 'rule branch']]
 	);
 
 	expect($tree_id)->toBe(1)
+		->and((int) $branch_id)->toBeGreaterThan(0)
 		->and(TreeSqliteFixture::childTitles(1))->toBe(['rule branch'])
 		->and(is_tree_branch_empty(1, 1))->toBeTrue();
 });
