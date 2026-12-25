@@ -1090,7 +1090,7 @@ while ($poller_runs_completed < $poller_runs) {
 		$message = 'Cacti Polling Cycle Exceeded Poller Interval by an average of %s seconds over the last %s polling cycles.';
 		$mlog    = sprintf($message, round($exceedstot / $exceeds, 2), $exceeds);
 
-		cacti_log('WARNING:' . $mlog, true, 'POLLER', $level);
+		cacti_log('WARNING:' . $mlog, true, 'POLLER');
 
 		if (debounce_run_notification('poller_cycle_exceeded:' . $poller_id, 3600)) {
 			$memail = __($message, round($exceedstot / $exceeds, 2), $exceeds);

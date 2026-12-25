@@ -24,7 +24,10 @@ function debounce_run_notification(string $id, int $frequency = 7200) : bool {
 	return $GLOBALS['send'];
 }
 function cacti_log(string $message, mixed ...$args) : void {
-	$GLOBALS['logs'][] = $message;
+	// the default log verbosity, Low, drops an entry of a higher level
+	if (($args[2] ?? 0) <= 2) {
+		$GLOBALS['logs'][] = $message;
+	}
 }
 function admin_email(string $subject, string $message) : void {
 	$GLOBALS['emails']++;
@@ -92,7 +95,7 @@ switch ($argv[1]) {
 
 		$poller_id       = 1;
 		$poller_interval = 300;
-		$level           = 1;
+		$level           = 3;
 		$loop_start      = 1000.0;
 		$loop_end        = 1360.0;
 
