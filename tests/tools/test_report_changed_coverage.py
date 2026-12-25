@@ -114,6 +114,22 @@ class CoverageEvidenceTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.evaluate_request({'3': 1}, stale=True)
 
+    def evaluate_without_clover(self, changed):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / 'lib').mkdir()
+            (root / 'lib/example.php').write_text('<?php\nfunction example() {\nreturn true;\n}\n')
+            arguments = ['gate', '--base', 'HEAD', '--clover', str(root / 'missing.xml')]
+            with patch.object(GATE.Path, 'cwd', return_value=root), patch.object(GATE, 'added_lines', return_value=changed), patch('sys.argv', arguments), redirect_stdout(io.StringIO()):
+                return GATE.main()
+
+    def test_a_change_that_only_removes_php_lines_needs_no_clover_report(self):
+        self.assertEqual(self.evaluate_without_clover({}), 0)
+
+    def test_added_php_lines_still_need_their_clover_report(self):
+        with self.assertRaises(FileNotFoundError):
+            self.evaluate_without_clover({'lib/example.php': {3}})
+
     def test_covered_statement_passes(self):
         self.assertEqual(self.evaluate({3: 1}), 0)
 

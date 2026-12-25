@@ -310,7 +310,12 @@ def main():
     # runs. Raw Xdebug evidence reported with it must come from the same
     # analyser (normalize_request_coverage.php) so both use one line model.
     analysed = set()
+    # PHPUnit writes no Clover report when a change only removes PHP lines, as
+    # then no file is in its scope. With PHP lines to measure it must exist.
+    measures_php = any(Path(name).suffix == '.php' for name in changed)
     for name in args.clover:
+        if not measures_php and not name.exists():
+            continue
         for file in ET.parse(name).iter('file'):
             path = str(Path(file.attrib['name']).resolve())
             analysed.add(path)

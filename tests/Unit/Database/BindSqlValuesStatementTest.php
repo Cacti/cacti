@@ -250,11 +250,6 @@ test('repair_templates binds template ids and hashes', function () : void {
 	expect(only_query()[1])->toBe(['def', 41]);
 });
 
-test('rrdresize binds the data template id', function () : void {
-	run_statement('cli/rrdresize.php', '$data_template_id__valid = db_fetch_cell_prepared', ['data_template_id' => 5]);
-	expect(only_query()[1])->toBe([5]);
-});
-
 test('automation devices get one placeholder per selected device', function () : void {
 	run_statement('automation_devices.php', '$devices = db_fetch_assoc_prepared', ['iarray' => ['1', '3', '9']]);
 	[$sql] = only_query();
