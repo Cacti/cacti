@@ -1585,6 +1585,106 @@ function get_manageable_graphs(array $local_graph_ids) : array {
 }
 
 /**
+ * Returns which of the given graphs the current user could manage after a change of the device
+ * or graph template, by the rules that get_allowed_graphs() applies to a stored graph. It lets
+ * a page refuse a change that would leave the user with a graph they may not open.
+ *
+ * @param array    $local_graph_ids   The graphs to change, or [0] for a new graph.
+ * @param int|null $host_id           The new device, 0 for none, or null to keep the device.
+ * @param int|null $graph_template_id The new graph template, 0 for none, or null to keep it.
+ *
+ * @return array The ids of the graphs the user could manage, in the given order.
+ */
+function get_manageable_graphs_after_change(array $local_graph_ids, ?int $host_id = null, ?int $graph_template_id = null) : array {
+	$user_id         = (int) $_SESSION[SESS_USER_ID];
+	$local_graph_ids = array_map(intval(...), array_values($local_graph_ids));
+
+	if (!cacti_sizeof($local_graph_ids) || get_simple_graph_perms($user_id)) {
+		return $local_graph_ids;
+	}
+
+	$sql_where = get_policy_where(read_config_option('graph_auth_method'), get_policies($user_id), "WHERE (gl.host_id = 0 OR (h.id > 0 AND h.deleted = ''))");
+	$allowed   = [];
+
+	foreach (array_chunk(array_unique($local_graph_ids), 1000) as $chunk) {
+		if ($chunk === [0]) {
+			$graphs = 'SELECT 0 AS id, ' . (int) $host_id . ' AS host_id, ' . (int) $graph_template_id . ' AS graph_template_id';
+		} else {
+			$graphs = 'SELECT id, ' . ($host_id ?? 'host_id') . ' AS host_id, ' . ($graph_template_id ?? 'graph_template_id') . ' AS graph_template_id
+				FROM graph_local
+				WHERE id IN (' . implode(',', $chunk) . ')';
+		}
+
+		$rows = db_fetch_assoc("SELECT gl.id
+			FROM ($graphs) AS gl
+			LEFT JOIN host AS h
+			ON h.id = gl.host_id
+			$sql_where");
+
+		if (cacti_sizeof($rows)) {
+			foreach ($rows as $row) {
+				$allowed[(int) $row['id']] = true;
+			}
+		}
+	}
+
+	return array_values(array_filter($local_graph_ids, static fn (int $id) : bool => isset($allowed[$id])));
+}
+
+/**
+ * Returns which of the given devices the current user may use for a graph or data source. The
+ * "Hide Disabled Devices" setting is a display choice and does not apply.
+ *
+ * is_device_allowed() finds a device through its graphs under Restrictive (2) and Graph
+ * Template Based (4) graph permissions, so a device without a graph the user may view is not
+ * allowed there. Device permission is enough here under Restrictive. Graph Template Based has
+ * no device permissions to set, so there it only decides about a device without any graphs, or
+ * about the device of a graph, which get_manageable_graphs_after_change() also checks.
+ *
+ * @param array $host_ids  The devices to check.
+ * @param bool  $for_graph True when the device is for a graph.
+ *
+ * @return array The ids of the devices the user may use.
+ */
+function get_manageable_devices(array $host_ids, bool $for_graph = false) : array {
+	$user_id  = (int) $_SESSION[SESS_USER_ID];
+	$method   = (int) read_config_option('graph_auth_method');
+	$host_ids = array_unique(array_filter(array_map(intval(...), $host_ids), static fn (int $id) : bool => $id > 0));
+	$allowed  = [];
+
+	foreach (array_chunk($host_ids, 1000) as $chunk) {
+		$total_rows = -1;
+
+		foreach (get_allowed_devices('h.id IN(' . implode(',', $chunk) . ')', '', '', $total_rows, $user_id, 0, [], false) as $host) {
+			$allowed[] = (int) $host['id'];
+		}
+	}
+
+	$host_ids = array_diff($host_ids, $allowed);
+
+	if (cacti_sizeof($host_ids) && ($method === 2 || $method === 4)) {
+		// Device Based rules without a graph to match leave the device permissions
+		$policies = array_map(static fn (mixed $policy) : array => ['policy_graphs' => 2] + (array) $policy, get_policies($user_id));
+
+		foreach (array_chunk($host_ids, 1000) as $chunk) {
+			$sql_where = "WHERE h.deleted = '' AND h.id IN (" . implode(',', $chunk) . ')' .
+				($method === 4 && !$for_graph ? ' AND NOT EXISTS (SELECT 1 FROM graph_local AS hg WHERE hg.host_id = h.id)' : '');
+
+			$hosts = db_fetch_assoc('SELECT h.id
+				FROM host AS h
+				INNER JOIN (SELECT 0 AS id) AS gl
+				' . get_policy_where(3, $policies, $sql_where));
+
+			if (is_array($hosts)) {
+				$allowed = array_merge($allowed, array_map(intval(...), array_column($hosts, 'id')));
+			}
+		}
+	}
+
+	return $allowed;
+}
+
+/**
  * Returns which of the given data sources the current user may manage. A data source of a
  * device needs permission for that device, and one without a device does not. The "Hide
  * Disabled Devices" setting is a display choice and does not apply, and a user without device
@@ -1592,7 +1692,8 @@ function get_manageable_graphs(array $local_graph_ids) : array {
  *
  * @param array $local_data_ids The data sources to check.
  *
- * @return array The ids of the data sources the user may manage, in the given order.
+ * @return array The ids of the data sources the user may manage, in the given order. It is
+ *               empty when their devices could not be read.
  */
 function get_manageable_data_sources(array $local_data_ids) : array {
 	$user_id        = (int) $_SESSION[SESS_USER_ID];
@@ -1607,20 +1708,18 @@ function get_manageable_data_sources(array $local_data_ids) : array {
 	foreach (array_chunk(array_unique($local_data_ids), 1000) as $chunk) {
 		[$in, $params] = db_in_params($chunk);
 
-		foreach (db_fetch_assoc_prepared("SELECT id, host_id FROM data_local WHERE id IN ($in) AND host_id > 0", $params) as $row) {
+		$rows = db_fetch_assoc_prepared("SELECT id, host_id FROM data_local WHERE id IN ($in) AND host_id > 0", $params);
+
+		if (!is_array($rows)) {
+			return [];
+		}
+
+		foreach ($rows as $row) {
 			$hosts[(int) $row['id']] = (int) $row['host_id'];
 		}
 	}
 
-	$allowed = [];
-
-	foreach (array_chunk(array_unique($hosts), 1000) as $chunk) {
-		$total_rows = -1;
-
-		foreach (get_allowed_devices('h.id IN(' . implode(',', $chunk) . ')', '', '', $total_rows, $user_id, 0, [], false) as $host) {
-			$allowed[(int) $host['id']] = true;
-		}
-	}
+	$allowed = array_flip(get_manageable_devices($hosts));
 
 	return array_values(array_filter($local_data_ids, static fn (int $id) : bool => !isset($hosts[$id]) || isset($allowed[$hosts[$id]])));
 }
@@ -2756,7 +2855,8 @@ function get_simple_device_perms(int $user) : bool {
 		AND type = 3',
 		[$user]);
 
-	if ($policy_hosts == 1 && $perm_count == 0) {
+	// a failed query returns false, which must not count as no exceptions
+	if ($policy_hosts == 1 && $perm_count !== false && $perm_count == 0) {
 		return true;
 	} else {
 		// a group without Device exceptions has no user_auth_group_perms rows
@@ -2812,7 +2912,8 @@ function get_simple_graph_perms(int $user_id) : bool {
 		AND type = 1',
 		[$user_id]);
 
-	if ($policy_graphs == 1 && $perm_count == 0) {
+	// a failed query returns false, which must not count as no exceptions
+	if ($policy_graphs == 1 && $perm_count !== false && $perm_count == 0) {
 		$_SESSION[SESS_SIMPLE_PERMS][$user_id] = true;
 
 		return true;
@@ -2840,7 +2941,10 @@ function get_simple_graph_perms(int $user_id) : bool {
 			}
 		}
 
-		$_SESSION[SESS_SIMPLE_PERMS][$user_id] = false;
+		// ask again next time when one of the queries failed
+		if ($policy_graphs !== false && $perm_count !== false && $policies !== false) {
+			$_SESSION[SESS_SIMPLE_PERMS][$user_id] = false;
+		}
 
 		return false;
 	}
