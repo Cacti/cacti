@@ -29,7 +29,43 @@ const MANAGEMENT_EXCEPTIONS = 6;
 function management_access(string $page, int $user, array $request, array $options = []) : array {
 	$scenario = ['page' => $page, 'user' => $user, 'request' => $request] + $options;
 
-	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/ManagementAccessProbe.php', [json_encode($scenario, JSON_THROW_ON_ERROR)]);
+	$probe    = dirname(__DIR__, 3) . '/fixtures/Core/ManagementAccessProbe.php';
+
+	/* Windows has neither extension, so there every request starts its own process */
+	if (!function_exists('pcntl_fork') || !function_exists('posix_kill') || getenv('CACTI_PROBE_ISOLATED') === '1') {
+		return cacti_test_isolated_probe($probe, [json_encode($scenario, JSON_THROW_ON_ERROR)]);
+	}
+
+	static $pipes = [];
+
+	/* the probe loads other functions for each of these keys */
+	$kind = json_encode(['page' => $page] + array_intersect_key($options, array_flip(['write', 'template', 'draw_item'])), JSON_THROW_ON_ERROR);
+
+	if (!isset($pipes[$kind])) {
+		$process = proc_open([PHP_BINARY, '-d', 'display_errors=stderr', $probe, $kind, 'serve'], [['pipe', 'r'], ['pipe', 'w'], STDERR], $opened);
+
+		if (!is_resource($process)) {
+			throw new RuntimeException('Cannot start ' . basename($probe));
+		}
+
+		$pipes[$kind] = $opened;
+
+		register_shutdown_function(static function () use ($process, $opened) : void {
+			fclose($opened[0]);
+			stream_get_contents($opened[1]);
+			proc_close($process);
+		});
+	}
+
+	fwrite($pipes[$kind][0], json_encode($scenario, JSON_THROW_ON_ERROR) . "\n");
+
+	$answer = json_decode((string) fgets($pipes[$kind][1]), true);
+
+	if (!is_array($answer) || !isset($answer['verdict'])) {
+		throw new RuntimeException(basename($probe) . ' failed: ' . ($answer['error'] ?? 'no verdict'));
+	}
+
+	return $answer['verdict'];
 }
 
 function management_refused(string $page) : array {
