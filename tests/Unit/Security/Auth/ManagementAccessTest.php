@@ -425,6 +425,14 @@ test('deleting data sources with their graphs or graph items skips one used by a
 /* template 5 is on graph 3 of device 11; the permissions of a user are added with sql */
 const MANAGEMENT_TEMPLATE = 'INSERT INTO user_auth_perms VALUES (3, 5, 4)';
 
+/* the device/template pairs that user 3 may create a graph with, without and with permission for template 5 */
+dataset('new graph permissions', [
+	'permissive'     => [1, ['10/0', '10/5', '12/0', '12/5'], ['10/0', '10/5', '12/0', '12/5', '0/5']],
+	'restrictive'    => [2, [], ['10/5', '12/5']],
+	'device'         => [3, ['10/0', '10/5', '12/0', '12/5'], ['10/0', '10/5', '12/0', '12/5']],
+	'graph template' => [4, [], ['12/5', '0/5']],
+]);
+
 test('a user can open every graph that a save let them create', function (int $method, array $device_only, array $with_template) : void {
 	$create = static function (int $user, int $host_id, int $template_id, array $sql) use ($method) : bool {
 		$options = ['method' => $method, 'write' => true, 'sql' => $sql];
@@ -461,12 +469,7 @@ test('a user can open every graph that a save let them create', function (int $m
 				->and($create(MANAGEMENT_GROUP, $host_id, $template_id, []))->toBeTrue();
 		}
 	}
-})->with([
-	'permissive'     => [1, ['10/0', '10/5', '12/0', '12/5'], ['10/0', '10/5', '12/0', '12/5', '0/5']],
-	'restrictive'    => [2, [], ['10/5', '12/5']],
-	'device'         => [3, ['10/0', '10/5', '12/0', '12/5'], ['10/0', '10/5', '12/0', '12/5']],
-	'graph template' => [4, [], ['12/5', '0/5']],
-]);
+})->with('new graph permissions');
 
 test('every permission method opens the data sources of a permitted device that has no graphs', function (int $method) : void {
 	$options = ['method' => $method, 'sql' => [MANAGEMENT_TEMPLATE]];
@@ -675,3 +678,87 @@ test('creating a graph does not open the data sources of its device', function (
 	/* the first graph of a permitted device stays possible */
 	expect($created)->toContain('denied 12', 'allowed 12');
 })->with([1, 2, 3, 4]);
+
+test('the New Graphs page needs the same permissions as a graph save', function (int $method, array $device_only, array $with_template) : void {
+	$first  = fn (int $user, int $host_id, array $graphs, array $options) : array => management_access('graphs_new.php', $user, ['action' => 'save', 'save_component_graph' => 1, 'host_id' => $host_id] + $graphs, $options);
+	$second = fn (int $user, int $host_id, array $selected, array $options) : array => management_access('graphs_new.php', $user, ['action' => 'save', 'save_component_new_graphs' => 1, 'host_id' => $host_id, 'selected_graphs_array' => serialize($selected)], $options);
+	$index  = str_repeat('a', 32);
+
+	/* graph template 5 itself, and data query 1 with the output type 77 of that template */
+	$kinds = [
+		'template'   => [['cg_5' => 'on'], ['cg' => [5 => [5 => true]]], ['cg', 5]],
+		'data query' => [["sg_1_$index" => 'on', 'sgg_1' => 77], ['sg' => [1 => [77 => [$index => true]]]], ['sg', 1]],
+	];
+
+	foreach ($kinds as $kind => [$graphs, $selected, $created]) {
+		foreach ([0, 10, 12, 20] as $host_id) {
+			foreach ([[MANAGEMENT_RESTRICTED, [], in_array("$host_id/5", $device_only, true)], [MANAGEMENT_RESTRICTED, [MANAGEMENT_TEMPLATE], in_array("$host_id/5", $with_template, true)], [MANAGEMENT_ADMIN, [], true], [MANAGEMENT_GROUP, [], true]] as [$user, $sql, $allowed]) {
+				$options = ['method' => $method, 'sql' => $sql];
+				$name    = "$kind, user $user, device $host_id, " . count($sql);
+
+				if ($allowed) {
+					expect($first($user, $host_id, $graphs, $options)['reached'])->toEqual([['form', $host_id, $selected]], $name)
+						->and($second($user, $host_id, $selected, $options))->toBe(['reached' => [['graph', $host_id, ...$created]], 'messages' => [], 'location' => 'Location: graphs_new.php?host_id=' . $host_id], $name);
+				} else {
+					expect($first($user, $host_id, $graphs, $options))->toBe(management_refused('graphs_new.php'), $name)
+						->and($second($user, $host_id, $selected, $options))->toBe(management_refused('graphs_new.php'), $name);
+				}
+			}
+		}
+	}
+
+	/* a negative device means none in both steps */
+	expect($first(MANAGEMENT_ADMIN, -5, ['cg_5' => 'on'], [])['reached'][0][1])->toBe(0)
+		->and($second(MANAGEMENT_ADMIN, -5, ['cg' => [5 => [5 => true]]], [])['reached'])->toBe([['graph', 0, 'cg', 5]]);
+})->with('new graph permissions');
+
+test('the New Graphs page creates nothing when one of the graphs is refused', function () : void {
+	$save = fn (array $selected, array $options = []) : array => management_access('graphs_new.php', MANAGEMENT_RESTRICTED, ['action' => 'save', 'save_component_new_graphs' => 1, 'host_id' => 10, 'selected_graphs_array' => serialize($selected)], ['method' => 2, 'sql' => [MANAGEMENT_TEMPLATE]] + $options);
+
+	expect($save(['cg' => [5 => [5 => true]]])['reached'])->toHaveCount(1)
+		->and($save(['cg' => [5 => [5 => true], 6 => [6 => true]]]))->toBe(management_refused('graphs_new.php'))
+		->and($save(['cg' => [5 => [5 => true]], 'sg' => [1 => [78 => ['a' => true]]]]))->toBe(management_refused('graphs_new.php'))
+		->and($save(['sg' => [1 => [77 => ['a' => true]]]], ['fail' => 'FROM snmp_query_graph'])['reached'])->toBe([]);
+});
+
+test('duplicating a graph needs permission for the copy', function () : void {
+	/* user 3 may manage graph 1 by its device, and graphs 2 and 7 only by the graph */
+	$options = ['sql' => ['INSERT INTO user_auth_perms VALUES (3, 2, 1)']];
+	$bulk    = fn (int $user, string $items) : array => management_access('graphs.php', $user, ['action' => 'actions', 'drp_action' => '3', 'title_format' => 'copy', 'selected_items' => $items], $options);
+
+	expect($bulk(MANAGEMENT_RESTRICTED, '[1,2,7]')['reached'])->toBe([['api_duplicate_graph', 1, 0, 'copy']])
+		->and($bulk(MANAGEMENT_RESTRICTED, '[2]'))->toBe(management_refused('graphs.php'))
+		->and($bulk(MANAGEMENT_ADMIN, '[1,2,7]')['reached'])->toHaveCount(3)
+		->and($bulk(MANAGEMENT_GROUP, '[1,2,7]')['reached'])->toHaveCount(3);
+
+	$confirm = management_access('graphs.php', MANAGEMENT_RESTRICTED, ['action' => 'actions', 'drp_action' => '3', 'chk_1' => 'on', 'chk_2' => 'on'], $options);
+
+	expect($confirm['reached'][0][1])->toBe(['1'])
+		->and($confirm['messages'])->toBe(['permission_denied']);
+});
+
+test('a graph whose device has no row can change its graph template', function () : void {
+	/* graph 6 is on device 99 */
+	$options = ['write' => true, 'sql' => ['INSERT INTO user_auth_perms VALUES (3, 6, 1)']];
+	$bulk    = ['action' => 'actions', 'drp_action' => '2', 'selected_items' => '[6]', 'graph_template_id' => '5', 'graph_template_id_prev' => '0'];
+	$save    = ['action' => 'save', 'save_component_graph' => 1, 'local_graph_id' => 6, 'graph_template_graph_id' => 1, 'graph_template_id' => 5, 'graph_template_id_prev' => 0, 'host_id_prev' => 99];
+
+	expect(management_access('graphs.php', MANAGEMENT_RESTRICTED, $bulk, $options)['messages'])->toBe([])
+		->and(management_access('graphs.php', MANAGEMENT_RESTRICTED, ['host_id' => 99] + $save, $options)['messages'])->toBe([1])
+		->and(management_access('graphs.php', MANAGEMENT_RESTRICTED, ['host_id' => 98] + $save, $options))->toBe(management_refused('graphs.php'));
+});
+
+test('a data source save stores no device for a negative one', function () : void {
+	$save = fn (int $host_id) : array => management_access('data_sources.php', MANAGEMENT_RESTRICTED, ['action' => 'save', 'save_component_data_source_new' => 1, 'local_data_id' => 0, 'data_template_id' => 1, 'host_id' => $host_id], ['saved_host' => true])['reached'];
+
+	expect($save(-5))->toBe([['save', 0]])
+		->and($save(10))->toBe([['save', 10]]);
+});
+
+test('a graph policy of Allow does not open the data sources of a refused device', function (int $method) : void {
+	/* the graph exception keeps the permissions from being simple, and device 12 has no graphs */
+	$open = fn (array $sql) : array => management_access('data_sources.php', MANAGEMENT_RESTRICTED, ['action' => 'ds_edit', 'id' => 9], ['method' => $method, 'sql' => ['UPDATE user_auth SET policy_graphs = 1 WHERE id = 3', ...$sql]]);
+
+	expect($open(['DELETE FROM user_auth_perms WHERE item_id = 12']))->toBe(management_refused('data_sources.php'))
+		->and($open([])['reached'])->toBe([['ds_edit']]);
+})->with([2, 4]);
