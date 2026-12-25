@@ -119,7 +119,14 @@ function seed_traffic_graphs(string $dsn = 'sqlite::memory:') {
 			UPDATE $table SET item_total = 'on', t_cdef_id = 'on', cdef_id = 2, t_text_format = 'on', text_format = 'Peak rate:'
 				WHERE graph_templates_item_id = 5");
 	}
+
+	$db->exec('CREATE TABLE aggregate_graphs (id INTEGER, title_format TEXT);
+		CREATE TABLE aggregate_graphs_items (aggregate_graph_id INTEGER, local_graph_id INTEGER)');
 }
+
+// Aggregate 1 holds the converted graph and the customised one, aggregate 2 only the converted one.
+const MEMBERS = "INSERT INTO aggregate_graphs VALUES (1, 'Core links'), (2, 'Edge links');
+	INSERT INTO aggregate_graphs_items VALUES (1, 7), (1, 8), (2, 7)";
 
 // The previous script converted the graph items and left both aggregate item tables as they were.
 function seed_converted_by_previous_script(): void {
@@ -179,6 +186,40 @@ test('a failed override repair changes neither aggregate table', function (strin
 	expect(fn () => update_interface_traffic_legends(true))->toThrow(PDOException::class, 'override repair failed');
 	expect(array_map(__NAMESPACE__ . '\\db_fetch_assoc_prepared', $queries))->toBe($before);
 })->with(['UPDATE', 'INSERT']);
+
+test('aggregates holding a graph with a custom layout are named', function () {
+	seed_traffic_graphs();
+	database()->exec(MEMBERS);
+
+	// preview, update and a later run, when the converted graph is skipped as well
+	foreach ([false, true, true] as $apply) {
+		$warned = [];
+		update_interface_traffic_legends($apply, 100, null, function (int $id, string $name, array $graphs) use (&$warned) {
+			$warned[] = [$id, $name, $graphs];
+		});
+
+		expect($warned)->toBe([[1, 'Core links', [8]]]);
+	}
+});
+
+test('no aggregate is named when the template itself is not changed', function () {
+	seed_traffic_graphs();
+	database()->exec(MEMBERS . "; UPDATE graph_templates_item SET text_format = 'Peak:' WHERE id = 5");
+	$warned = 0;
+
+	update_interface_traffic_legends(true, 100, null, function () use (&$warned) {
+		$warned++;
+	});
+
+	expect($warned)->toBe(0);
+});
+
+test('the command warns about an aggregate with a skipped custom graph', function () {
+	[$status, $output] = run_command(['--apply'], [], true, MEMBERS);
+
+	expect($status)->toBe(0)
+		->and($output)->toEndWith("Updated: 1 templates, 1 graphs. Skipped: 1.\nWARNING: Aggregate graph 1 (Core links) has members with a custom layout that was not changed: graph 8. Check its item settings.\n");
+});
 
 // push_out_aggregates() applies an override to the item at its stored sequence, so resolve it the same way.
 function overridden_items(string $table, string $where): array {
@@ -298,12 +339,16 @@ test('a failed graph rolls back and a second run resumes from the updated templa
  *
  * @return array{0: int, 1: string, 2: string} status, output and errors
  */
-function run_command(array $words, array $env = [], bool $seed = true): array {
+function run_command(array $words, array $env = [], bool $seed = true, string $extra = ''): array {
 	$file = tempnam(sys_get_temp_dir(), 'cacti-traffic-legend-');
 
 	try {
 		if ($seed) {
 			seed_traffic_graphs('sqlite:' . $file);
+
+			if ($extra !== '') {
+				database()->exec($extra);
+			}
 		}
 
 		// The request coverage run keeps Xdebug on, so the lines are credited to the script.
