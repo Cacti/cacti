@@ -18347,6 +18347,16 @@ msgstr ""
 
 #: lib/import.php
 #, php-format
+msgid "New Graph Suggested Value, Mapping: %s, Field: %s, Text: %s"
+msgstr ""
+
+#: lib/import.php
+#, php-format
+msgid "New Data Source Suggested Value, Mapping: %s, Field: %s, Text: %s"
+msgstr ""
+
+#: lib/import.php
+#, php-format
 msgid "New Graph Template: %s"
 msgstr ""
 
@@ -18357,6 +18367,16 @@ msgstr ""
 
 #: lib/import.php
 msgid "Unknown Field"
+msgstr ""
+
+#: lib/import.php
+#, php-format
+msgid "New Graph Template Mapping: %s, Graph Template: %s"
+msgstr ""
+
+#: lib/import.php
+#, php-format
+msgid "New Graph Template Mapping Data Source: %s, Mapping: %s, SNMP Field: %s"
 msgstr ""
 
 #: lib/import.php
