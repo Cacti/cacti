@@ -330,6 +330,27 @@ function form_save() : void {
 		$save['max_oids']             = CactiValidator::validateInput(gnrv('max_oids'), 'max_oids', [new Assert\NotBlank(), new Assert\Type('numeric'), new Assert\GreaterThan(0)]);
 		$save['bulk_walk_size']       = CactiValidator::validateInput(gnrv('bulk_walk_size'), 'bulk_walk_size', [new Assert\NotBlank(), new Assert\Type('numeric')]);
 
+		// the passphrase rules of the Device form, for the protocols that are used; a blank field keeps the stored one
+		if ($save['snmp_version'] == 3 && !in_array($save['snmp_auth_protocol'], ['', '[None]'], true)) {
+			if (gnrv('snmp_password') !== gnrv('snmp_password_confirm')) {
+				raise_message(14);
+				$_SESSION[SESS_ERROR_FIELDS]['snmp_password'] = 'snmp_password';
+			} elseif (strlen($save['snmp_password']) < 8) {
+				raise_message(32);
+				$_SESSION[SESS_ERROR_FIELDS]['snmp_password'] = 'snmp_password';
+			}
+		}
+
+		if ($save['snmp_version'] == 3 && !in_array($save['snmp_priv_protocol'], ['', '[None]'], true)) {
+			if (gnrv('snmp_priv_passphrase') !== gnrv('snmp_priv_passphrase_confirm')) {
+				raise_message(13);
+				$_SESSION[SESS_ERROR_FIELDS]['snmp_priv_passphrase'] = 'snmp_priv_passphrase';
+			} elseif (strlen($save['snmp_priv_passphrase']) < 8) {
+				raise_message('snmp_priv_length', __('SNMPv3 Privacy Passphrases must be 8 characters or greater.'), MESSAGE_LEVEL_ERROR);
+				$_SESSION[SESS_ERROR_FIELDS]['snmp_priv_passphrase'] = 'snmp_priv_passphrase';
+			}
+		}
+
 		$item_id = null;
 
 		if (!is_error_message()) {
