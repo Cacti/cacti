@@ -318,9 +318,9 @@ function form_save() : void {
 		$save['snmp_community']       = CactiValidator::validateInput(gnrv('snmp_community'), 'snmp_community', [new Assert\NotBlank()]);
 		$save['snmp_version']         = CactiValidator::validateInput(gnrv('snmp_version'), 'snmp_version', [new Assert\NotBlank(), new Assert\Choice(['1', '2', '3'])]);
 		$save['snmp_username']        = CactiValidator::validateInput(gnrv('snmp_username'), 'snmp_username', []);
-		$save['snmp_password']        = CactiValidator::validateInput(gnrv('snmp_password'), 'snmp_password', []);
+		$save['snmp_password']        = CactiValidator::validateInput(form_snmp_secret_value('snmp_password', 'automation_snmp_items', (int) grv('item_id')), 'snmp_password', []);
 		$save['snmp_auth_protocol']   = CactiValidator::validateInput(gnrv('snmp_auth_protocol'), 'snmp_auth_protocol', []);
-		$save['snmp_priv_passphrase'] = CactiValidator::validateInput(gnrv('snmp_priv_passphrase'), 'snmp_priv_passphrase', []);
+		$save['snmp_priv_passphrase'] = CactiValidator::validateInput(form_snmp_secret_value('snmp_priv_passphrase', 'automation_snmp_items', (int) grv('item_id')), 'snmp_priv_passphrase', []);
 		$save['snmp_priv_protocol']   = CactiValidator::validateInput(gnrv('snmp_priv_protocol'), 'snmp_priv_protocol', []);
 		$save['snmp_context']         = CactiValidator::validateInput(gnrv('snmp_context'), 'snmp_context', []);
 		$save['snmp_engine_id']       = CactiValidator::validateInput(gnrv('snmp_engine_id'), 'snmp_engine_id', []);
@@ -336,6 +336,7 @@ function form_save() : void {
 			$item_id = sql_save($save, 'automation_snmp_items');
 
 			if ($item_id) {
+				form_snmp_secret_forget();
 				raise_message(1);
 			} else {
 				raise_message(2);
@@ -706,6 +707,8 @@ function automation_snmp_item_edit() : void {
 			$fields_automation_snmp_item_edit['snmp_priv_protocol']['value'] = 'AES';
 		}
 	}
+
+	form_snmp_secret_fields($fields_automation_snmp_item_edit, $automation_snmp_item['id'] ?? 0);
 
 	draw_edit_form([
 		'config' => ['no_form_tag' => true],

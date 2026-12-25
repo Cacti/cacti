@@ -275,7 +275,7 @@ function draw_edit_control(string $field_name, array &$field_array) : void {
 			if (!empty($field_array['secret'])) {
 				// A stored secret is never written into the page. The save code
 				// reads it back with form_secret_value(), so a blank field keeps it.
-				$password_stored = form_secret_is_stored($field_array['value'], ($field_array['default'] ?? ''), ($field_array['form_id'] ?? ''));
+				$password_stored = empty($field_array['retype']) && form_secret_is_stored($field_array['value'], ($field_array['default'] ?? ''), ($field_array['form_id'] ?? ''));
 
 				$password_field['value']   = '';
 				$password_field['default'] = '';
@@ -311,10 +311,14 @@ function draw_edit_control(string $field_name, array &$field_array) : void {
 				);
 			}
 
+			if (!empty($field_array['retype'])) {
+				form_hidden_box($field_name . '_retype', 'on', '');
+			}
+
 			if ($password_stored) {
 				print '<br><span class="formSecretStored">' . __esc('A value is stored. Leave the field blank to keep it.') . '</span> ';
 
-				form_checkbox($field_name . '_clear', '', __('Clear the stored value'), '', 0, '', '', __('Clear the stored value'), true);
+				form_checkbox($field_name . '_clear', empty($field_array['cleared']) ? '' : 'on', __('Clear the stored value'), '', 0, '', '', __('Clear the stored value'), true);
 			}
 
 			break;
@@ -1013,13 +1017,118 @@ function form_secret_is_stored(mixed $value, mixed $default, mixed $current_id) 
  */
 function form_secret_value(string $field_name, string $stored) : string {
 	// no-validation: a password is an arbitrary secret with no format to enforce
-	$submitted = (string) gnrv($field_name);
+	$submitted = gnrv($field_name);
+
+	// a value sent as a list is refused like any other invalid field, and the stored value is kept
+	if (is_array($submitted)) {
+		$_SESSION[SESS_ERROR_FIELDS][$field_name] = $field_name;
+		raise_message(3);
+
+		return $stored;
+	}
+
+	$submitted = (string) $submitted;
 
 	if ($submitted !== '') {
 		return $submitted;
 	}
 
 	return isrv($field_name . '_clear') ? '' : $stored;
+}
+
+/**
+ * Draws the SNMPv3 passphrase fields of an SNMP form as secret fields, so a
+ * stored passphrase is never written into the page.
+ *
+ * A new record offers the global SNMP setting of the same name. When a save was
+ * refused after a passphrase was typed, the typed value is gone, so the field
+ * asks for it again instead of offering to keep the stored or global one. A
+ * ticked 'Clear the stored value' stays ticked.
+ *
+ * @param array $fields    The form fields, changed in place
+ * @param mixed $record_id The id of the record being edited, empty for a new one
+ */
+function form_snmp_secret_fields(array &$fields, mixed $record_id) : void {
+	foreach (['snmp_password', 'snmp_priv_passphrase'] as $field_name) {
+		if (!isset($fields[$field_name])) {
+			continue;
+		}
+
+		$fields[$field_name]['secret']  = true;
+		$fields[$field_name]['form_id'] = empty($record_id) ? '' : $record_id;
+
+		$refused = $_SESSION[SESS_FIELD_VALUES]['_snmp_secrets'][$field_name] ?? null;
+
+		$fields[$field_name]['retype']  = $refused === ['retype', (int) $record_id];
+		$fields[$field_name]['cleared'] = $refused === ['clear', (int) $record_id];
+
+		if ($fields[$field_name]['retype']) {
+			$_SESSION[SESS_ERROR_FIELDS][$field_name] = $field_name;
+		}
+	}
+
+	form_snmp_secret_forget();
+}
+
+/**
+ * Forgets what form_snmp_secret_value() noted about a submission. Called when
+ * the record is saved, so its form offers the stored passphrases again.
+ */
+function form_snmp_secret_forget() : void {
+	unset($_SESSION[SESS_FIELD_VALUES]['_snmp_secrets']);
+}
+
+/**
+ * Returns the SNMPv3 passphrase to save from a form drawn with
+ * form_snmp_secret_fields(). A blank field keeps the stored passphrase, or for
+ * a new record the global SNMP setting that the form offered. A passphrase
+ * whose protocol is not used is not kept.
+ *
+ * @param string $field_name 'snmp_password' or 'snmp_priv_passphrase'
+ * @param string $table      'host', 'automation_snmp_items' or 'snmpagent_managers'
+ * @param int    $record_id  The id of the record being saved, 0 for a new one
+ */
+function form_snmp_secret_value(string $field_name, string $table, int $record_id) : string {
+	$protocols = ['snmp_password' => 'snmp_auth_protocol', 'snmp_priv_passphrase' => 'snmp_priv_protocol'];
+
+	if (!isset($protocols[$field_name]) || !in_array($table, ['host', 'automation_snmp_items', 'snmpagent_managers'], true)) {
+		throw new InvalidArgumentException('Not an SNMP passphrase field: ' . $table . '.' . $field_name);
+	}
+
+	$retype = isrv($field_name . '_retype');
+
+	// form_snmp_secret_fields() reads this if the save is refused
+	if ($retype || gnrv($field_name) !== '') {
+		$_SESSION[SESS_FIELD_VALUES]['_snmp_secrets'][$field_name] = ['retype', $record_id];
+	} elseif (isrv($field_name . '_clear')) {
+		$_SESSION[SESS_FIELD_VALUES]['_snmp_secrets'][$field_name] = ['clear', $record_id];
+	}
+
+	if (in_array(gnrv($protocols[$field_name]), ['', '[None]'], true)) {
+		return '';
+	}
+
+	if ($retype) {
+		$stored = '';
+	} elseif ($record_id > 0) {
+		$stored = (string) db_fetch_cell_prepared("SELECT $field_name FROM $table WHERE id = ?", [$record_id]);
+	} else {
+		$stored = (string) read_config_option($field_name);
+	}
+
+	$value = form_secret_value($field_name, $stored);
+
+	if ($retype && $value === '' && gnrv('snmp_version') == 3) {
+		$_SESSION[SESS_ERROR_FIELDS][$field_name] = $field_name;
+
+		if ($field_name === 'snmp_password') {
+			raise_message(32);
+		} else {
+			raise_message('snmp_priv_length', __('SNMPv3 Privacy Passphrases must be 8 characters or greater.'), MESSAGE_LEVEL_ERROR);
+		}
+	}
+
+	return $value;
 }
 
 /**
