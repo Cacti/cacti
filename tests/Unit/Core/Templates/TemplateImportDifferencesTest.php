@@ -107,3 +107,37 @@ test('a Data Query preview lists new mappings, sources and suggested values', fu
 			'New Graph Template Mapping: Errors, Graph Template: New &lt;Template&gt;',
 		]);
 });
+
+test('a Data Template import keeps only fields of its Data Input Method', function () {
+	$this->conn->exec("INSERT INTO data_source_profiles VALUES (1, 300, 600, 'on');
+		INSERT INTO data_input_fields VALUES (10, 1, '', 'old'), (20, 2, '', 'current'), (21, 2, '', 'second');
+		INSERT INTO data_template VALUES (3, '" . str_repeat('c', 32) . "', 'Data');
+		INSERT INTO data_template_data (id, data_template_id, local_data_id, data_input_id, data_source_profile_id, rrd_step) VALUES (30, 3, 0, 2, 1, 300);
+		INSERT INTO data_input_data VALUES (10, 30, '', 'stale', 3, 0, 0), (21, 30, '', 'kept', 3, 0, 0)");
+
+	$field = fn (string $hash, string $value) => ['data_input_field_id' => preview_hash('data_input_field', $hash), 't_value' => '', 'value' => $value];
+	$xml   = ['name' => 'Data', 'ds' => ['data_input_id' => preview_hash('data_input_method', '8')], 'data' => [$field('6', 'old method'), $field('7', 'imported')]];
+	$cache = ['data_input_method' => [str_repeat('8', 32) => 2], 'data_input_field' => [str_repeat('6', 32) => 10, str_repeat('7', 32) => 20]];
+
+	xml_to_data_template(str_repeat('c', 32), $xml, $cache, false, 1);
+
+	expect($this->conn->query('SELECT data_input_field_id, value FROM data_input_data WHERE data_template_data_id = 30 ORDER BY data_input_field_id')->fetchAll(PDO::FETCH_NUM))
+		->toEqual([[20, 'imported'], [21, 'kept']]);
+});
+
+test('a Data Template import that names an unknown Data Input Method removes no input data', function () {
+	$this->conn->exec("INSERT INTO data_source_profiles VALUES (1, 300, 600, 'on');
+		INSERT INTO data_input_fields VALUES (20, 2, '', 'current'), (21, 2, '', 'second');
+		INSERT INTO data_template VALUES (3, '" . str_repeat('c', 32) . "', 'Data');
+		INSERT INTO data_template_data (id, data_template_id, local_data_id, data_input_id, data_source_profile_id, rrd_step) VALUES (30, 3, 0, 2, 1, 300);
+		INSERT INTO data_input_data VALUES (20, 30, '', 'old', 3, 0, 0), (21, 30, '', 'kept', 3, 0, 0)");
+
+	$xml   = ['name' => 'Data', 'ds' => ['data_input_id' => preview_hash('data_input_method', '9')],
+		'data' => [['data_input_field_id' => preview_hash('data_input_field', '7'), 't_value' => '', 'value' => 'imported']]];
+	$cache = ['data_input_field' => [str_repeat('7', 32) => 20]];
+
+	xml_to_data_template(str_repeat('c', 32), $xml, $cache, false, 1);
+
+	expect($this->conn->query('SELECT data_input_field_id, value FROM data_input_data WHERE data_template_data_id = 30 ORDER BY data_input_field_id')->fetchAll(PDO::FETCH_NUM))
+		->toEqual([[20, 'imported'], [21, 'kept']]);
+});
