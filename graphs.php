@@ -1469,7 +1469,7 @@ function graph_management_require_allowed(int $local_graph_id, ?int $host_id = n
 		}
 
 		if ($allowed && ($new_host || $graph['graph_template_id'] != $graph_template_id)) {
-			$allowed = cacti_sizeof(get_manageable_graphs_after_change([$local_graph_id], $host_id, $graph_template_id)) > 0;
+			$allowed = cacti_sizeof(get_manageable_graphs_after_change([$local_graph_id], $new_host ? $host_id : null, $graph_template_id)) > 0;
 		}
 	}
 
@@ -1597,6 +1597,8 @@ function graph_management_selected_items(array $local_graph_ids) : array {
 
 			$allowed = get_manageable_graphs_after_change($allowed, $host_id);
 		}
+	} elseif ($action == '3') { // the user must be able to open the copies
+		$allowed = get_manageable_graphs_after_change($allowed, null, null, true);
 	} elseif ($action == '2' && isrv('selected_items')) {
 		// a value with an output type also changes the data source
 		if (str_contains($template, '_')) {

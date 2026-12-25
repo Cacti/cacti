@@ -241,6 +241,24 @@ test('the Graph and Graph Template caches answer each user separately within one
 		->and($_SESSION[SESS_SIMPLE_TEMPLATE_PERMS])->toBe([7 => true, 8 => false]);
 });
 
+test('a failed count of the exceptions is not full access and is not cached', function () {
+	simple_perms_fixture([1, 1, 1, 1]);
+
+	/* reading this view fails when the query runs, as a lost connection does */
+	test()->conn->exec('ALTER TABLE user_auth_perms RENAME TO moved');
+	test()->conn->exec('CREATE VIEW user_auth_perms AS SELECT 7 AS user_id, 0 AS item_id, abs(-9223372036854775807 - 1) AS type');
+
+	expect(simple_graph_perms_uncached())->toBeFalse()
+		->and(simple_device_perms_for_method(1))->toBeFalse()
+		->and(simple_graph_template_perms_uncached())->toBeFalse();
+
+	test()->conn->exec('DROP VIEW user_auth_perms');
+	test()->conn->exec('ALTER TABLE moved RENAME TO user_auth_perms');
+
+	expect(get_simple_graph_perms(7))->toBeTrue()
+		->and(get_simple_graph_template_perms(7))->toBeTrue();
+});
+
 test('a cached answer stored without a user is not reused', function () {
 	simple_perms_fixture([2, 2, 2, 2]);
 

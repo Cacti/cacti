@@ -1591,10 +1591,12 @@ function get_manageable_graphs(array $local_graph_ids) : array {
  * @param array    $local_graph_ids   The graphs to change, or [0] for a new graph.
  * @param int|null $host_id           The new device, 0 for none, or null to keep the device.
  * @param int|null $graph_template_id The new graph template, 0 for none, or null to keep it.
+ * @param bool     $copy              True to check a copy of each graph, which has no permission
+ *                                    of its own yet, and not the graph itself.
  *
  * @return array The ids of the graphs the user could manage, in the given order.
  */
-function get_manageable_graphs_after_change(array $local_graph_ids, ?int $host_id = null, ?int $graph_template_id = null) : array {
+function get_manageable_graphs_after_change(array $local_graph_ids, ?int $host_id = null, ?int $graph_template_id = null, bool $copy = false) : array {
 	$user_id         = (int) $_SESSION[SESS_USER_ID];
 	$local_graph_ids = array_map(intval(...), array_values($local_graph_ids));
 
@@ -1602,19 +1604,20 @@ function get_manageable_graphs_after_change(array $local_graph_ids, ?int $host_i
 		return $local_graph_ids;
 	}
 
-	$sql_where = get_policy_where(read_config_option('graph_auth_method'), get_policies($user_id), "WHERE (gl.host_id = 0 OR (h.id > 0 AND h.deleted = ''))");
+	// a graph may keep a device that has no row, as get_allowed_graphs() lists it, but not move to one
+	$sql_where = get_policy_where(read_config_option('graph_auth_method'), get_policies($user_id), 'WHERE (' . ($host_id === null ? 'h.id IS NULL' : 'gl.host_id = 0') . " OR (h.id > 0 AND h.deleted = ''))");
 	$allowed   = [];
 
 	foreach (array_chunk(array_unique($local_graph_ids), 1000) as $chunk) {
 		if ($chunk === [0]) {
-			$graphs = 'SELECT 0 AS id, ' . (int) $host_id . ' AS host_id, ' . (int) $graph_template_id . ' AS graph_template_id';
+			$graphs = 'SELECT 0 AS id, 0 AS source_id, ' . (int) $host_id . ' AS host_id, ' . (int) $graph_template_id . ' AS graph_template_id';
 		} else {
-			$graphs = 'SELECT id, ' . ($host_id ?? 'host_id') . ' AS host_id, ' . ($graph_template_id ?? 'graph_template_id') . ' AS graph_template_id
+			$graphs = 'SELECT ' . ($copy ? '0 AS id' : 'id') . ', id AS source_id, ' . ($host_id ?? 'host_id') . ' AS host_id, ' . ($graph_template_id ?? 'graph_template_id') . ' AS graph_template_id
 				FROM graph_local
 				WHERE id IN (' . implode(',', $chunk) . ')';
 		}
 
-		$rows = db_fetch_assoc("SELECT gl.id
+		$rows = db_fetch_assoc("SELECT gl.source_id
 			FROM ($graphs) AS gl
 			LEFT JOIN host AS h
 			ON h.id = gl.host_id
@@ -1622,7 +1625,7 @@ function get_manageable_graphs_after_change(array $local_graph_ids, ?int $host_i
 
 		if (cacti_sizeof($rows)) {
 			foreach ($rows as $row) {
-				$allowed[(int) $row['id']] = true;
+				$allowed[(int) $row['source_id']] = true;
 			}
 		}
 	}
@@ -2976,7 +2979,8 @@ function get_simple_graph_template_perms(int $user_id) : bool {
 		AND type = 4',
 		[$user_id]);
 
-	if ($policy_graph_templates == 1 && $perm_count == 0) {
+	// a failed query returns false, which must not count as no exceptions
+	if ($policy_graph_templates == 1 && $perm_count !== false && $perm_count == 0) {
 		$_SESSION[SESS_SIMPLE_TEMPLATE_PERMS][$user_id] = true;
 
 		return true;
@@ -3004,7 +3008,10 @@ function get_simple_graph_template_perms(int $user_id) : bool {
 			}
 		}
 
-		$_SESSION[SESS_SIMPLE_TEMPLATE_PERMS][$user_id] = false;
+		// ask again next time when one of the queries failed
+		if ($policy_graph_templates !== false && $perm_count !== false && $policies !== false) {
+			$_SESSION[SESS_SIMPLE_TEMPLATE_PERMS][$user_id] = false;
+		}
 
 		return false;
 	}

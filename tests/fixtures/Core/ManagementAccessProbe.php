@@ -2,7 +2,7 @@
 // Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
 
 /*
- * Runs one graphs.php or data_sources.php request through the unchanged action
+ * Runs one graphs.php, graphs_new.php or data_sources.php request through the unchanged action
  * switch, form_save(), form_actions() and item functions of the page, with the
  * unchanged permission functions of lib/auth.php reading an SQLite database.
  * The pages, saves and bulk functions behind the checks only record that the
@@ -33,7 +33,8 @@
  * The scenario adds rows with "sql", lets a save go on to the rows it writes with
  * "write", runs the template change of lib/template.php with "template", offers the
  * graph template in "output_type" on the Change Graph Template confirmation, and
- * makes every query that contains the text in "fail" fail.
+ * makes every query that contains the text in "fail" fail. With "saved_host" a save
+ * also records its device.
  */
 
 namespace CactiManagementAccessProbe;
@@ -251,7 +252,7 @@ function sql_save(array $save, string $table) : int {
 		return (int) $save['id'] ?: 1;
 	}
 
-	reached('save');
+	reached('save', ...(isset($GLOBALS['scenario']['saved_host']) ? [(int) $save['host_id']] : []));
 
 	exit;
 }
@@ -260,6 +261,18 @@ function create_complete_graph_from_template(int $graph_template_id, int $host_i
 	reached('graph', $host_id, $graph_template_id);
 
 	return ['local_graph_id' => 50, 'local_data_id' => [1]];
+}
+
+function html_graph_new_graphs(string $page, int $host_id, int $host_template_id, array $selected) : void {
+	reached('form', $host_id, $selected);
+}
+
+function create_save_graph(int $host_id, string $form_type, int $form_id, array $selected, array $values) : void {
+	reached('graph', $host_id, $form_type, $form_id);
+}
+
+function cacti_js_encode(mixed $value) : string {
+	return '';
 }
 
 /* the connection to a remote data collector is its number */
@@ -328,7 +341,7 @@ function get_graph_parent(int|string $id, string $direction) : int {
 foreach ([
 	'top_header', 'bottom_footer', 'csrf_require_post', 'add_tree_names_to_actions_array', 'input_validate_input_number',
 	'snmpagent_graphs_action_bottom', 'snmpagent_data_source_action_bottom', 'update_graph_title_cache', 'update_data_source_title_cache',
-	'object_cache_get_totals', 'object_cache_update_totals', 'set_config_option', 'update_graph_data_query_cache', 'debug_log_insert', 'push_out_host', 'cacti_log', 'cacti_debug_backtrace',
+	'object_cache_get_totals', 'object_cache_update_totals', 'set_config_option', 'update_graph_data_query_cache', 'debug_log_insert', 'push_out_host', 'cacti_log', 'cacti_debug_backtrace', 'debug_log_clear',
 ] as $name) {
 	eval('namespace ' . __NAMESPACE__ . '; function ' . $name . '(mixed ...$args) : void {}');
 }
@@ -336,7 +349,7 @@ foreach ([
 foreach ([
 	'item', 'graph_edit', 'graphs', 'move_graph_group', 'api_delete_graphs', 'api_graph_change_device', 'api_reapply_suggested_graph_title',
 	'data_edit', 'ds_edit', 'data_sources', 'api_data_source_remove_multi', 'api_data_source_change_host', 'api_data_source_enable',
-	'api_data_source_disable', 'api_reapply_suggested_data_source_data', 'api_graph_remove_multi',
+	'api_data_source_disable', 'api_reapply_suggested_data_source_data', 'api_graph_remove_multi', 'api_duplicate_graph',
 ] as $name) {
 	eval('namespace ' . __NAMESPACE__ . '; function ' . $name . '(mixed ...$args) : bool { reached(\'' . $name . '\', ...$args); return true; }');
 }
@@ -391,14 +404,17 @@ if (empty($scenario['draw_item'])) {
 $slices = [
 	'lib/html_utility.php' => ['grv', 'gfrv', 'gnrv', 'srv', 'isrv', 'ierv', 'get_request_var', 'get_filter_request_var', 'get_nfilter_request_var', 'set_request_var', 'isset_request_var', 'isempty_request_var'],
 	'lib/auth.php'         => ['is_graph_allowed', 'get_allowed_graphs', 'get_allowed_devices', 'get_allowed_devices_where', 'get_policies', 'get_policy_where', 'get_simple_graph_perms', 'get_simple_device_perms', 'get_fully_simple_perms', 'auth_valid_user', 'get_manageable_graphs', 'get_manageable_graphs_after_change', 'get_manageable_devices', 'get_manageable_data_sources'],
-	'lib/functions.php'    => ['sanitize_unserialize_selected_items'],
+	'lib/functions.php'    => ['sanitize_unserialize_selected_items', 'cacti_unserialize'],
 	'lib/database.php'     => ['db_in_params', 'array_to_sql_or'],
 	'lib/graph_template_input.php' => ['graph_template_input_column_is_allowed', 'graph_template_input_value_is_allowed'],
 	'graphs.php'           => ['get_current_graph_template', 'form_save', 'form_actions', 'item_movedown', 'item_moveup', 'item_remove', 'graph_management_allowed', 'graph_management_require_allowed', 'graph_management_require_save', 'graph_management_with_data_sources', 'graph_management_selected_items', 'graph_management_require_data_sources'],
+	'graphs_new.php'       => ['form_save', 'host_new_graphs_save', 'store_get_selected_dq_index', 'new_graphs_require_allowed'],
 	'data_sources.php'     => ['form_save', 'form_actions', 'ds_rrd_add', 'ds_rrd_remove', 'ds_enable', 'ds_disable', 'data_source_authorized', 'data_source_require_authorized', 'data_sources_with_manageable_graphs'],
 ];
 
-unset($slices[$scenario['page'] === 'graphs.php' ? 'data_sources.php' : 'graphs.php']);
+foreach (array_diff(['graphs.php', 'graphs_new.php', 'data_sources.php'], [$scenario['page']]) as $page) {
+	unset($slices[$page]);
+}
 
 foreach ($slices as $file => $functions) {
 	foreach ($functions as $function) {
@@ -473,6 +489,8 @@ foreach ([
 	'INSERT INTO data_template_rrd (id, local_data_id) VALUES (21, 1), (22, 2), (23, 3), (24, 4), (28, 8), (29, 0)',
 	'CREATE TABLE data_input_fields (id INTEGER, data_input_id INTEGER, input_output TEXT, type_code TEXT, sequence INTEGER)',
 	'CREATE TABLE data_input_data (data_template_data_id INTEGER, data_input_field_id INTEGER, value TEXT)',
+	'CREATE TABLE snmp_query_graph (id INTEGER, snmp_query_id INTEGER, graph_template_id INTEGER)',
+	'INSERT INTO snmp_query_graph VALUES (77, 1, 5), (78, 1, 6)',
 	'CREATE TABLE aggregate_graphs (local_graph_id INTEGER)',
 	'INSERT INTO aggregate_graphs VALUES (7)',
 	'CREATE TABLE graph_template_input (id INTEGER, graph_template_id INTEGER, column_name TEXT)',
