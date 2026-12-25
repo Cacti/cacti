@@ -1079,7 +1079,7 @@ while ($poller_runs_completed < $poller_runs) {
 		}
 	} else {
 		$exceeds     = intval(read_config_option('poller_runtime_exceeded_count_' . $poller_id));
-		$exceedstot  = intval(read_config_option('poller_runtime_exceeded_time_' . $poller_id));
+		$exceedstot  = intval(read_config_option('poller_runtime_exceeded_total_' . $poller_id));
 
 		$exceeds++;
 		$exceedstot += $loop_end - $loop_start - $poller_interval;
@@ -1097,7 +1097,7 @@ while ($poller_runs_completed < $poller_runs) {
 			admin_email(__('Cacti System Warning'), $memail);
 
 			set_config_option('poller_runtime_exceeded_count_' . $poller_id, 0);
-			set_config_option('poller_runtime_exceeded_time_' . $poller_id, 0);
+			set_config_option('poller_runtime_exceeded_total_' . $poller_id, 0);
 		}
 	}
 
