@@ -17,6 +17,7 @@ declare(strict_types = 1);
 namespace Cacti\Auth;
 
 use Ldap;
+use LdapError;
 
 /**
  * LDAP Login Provider.
@@ -136,7 +137,7 @@ class LdapLoginProvider extends AbstractLoginProvider implements CredentialLogin
 			return LoginResult::failure(__('Access Denied!  Login Failed.'));
 		}
 
-		$lastErrorNum = null;
+		$credentialFailure = false;
 
 		foreach ($servers as $server) {
 			$ldap           = $this->buildLdap($server);
@@ -156,10 +157,13 @@ class LdapLoginProvider extends AbstractLoginProvider implements CredentialLogin
 			// LdapError::Failure (1) is the specific "invalid credentials" bind
 			// result; every other code here is a connection, protocol, or group
 			// membership failure and must not count toward the lockout counter.
-			$lastErrorNum = $response['error_num'] ?? null;
+			// A server that failed for another reason does not undo a refused password.
+			if (($response['error_num'] ?? null) === LdapError::Failure) {
+				$credentialFailure = true;
+			}
 		}
 
-		return LoginResult::failure(__('Access Denied!  Login Failed.'), isCredentialFailure: $lastErrorNum === 1);
+		return LoginResult::failure(__('Access Denied!  Login Failed.'), isCredentialFailure: $credentialFailure);
 	}
 
 	/**
