@@ -70,6 +70,13 @@ switch (grv('action')) {
 	case 'rrd_remove':
 		data_source_require_authorized((int) gfrv('local_data_id'));
 
+		// this also clears the graph items that use the item
+		if (!cacti_sizeof(data_sources_with_manageable_graphs([(int) gfrv('local_data_id')], (int) gfrv('id')))) {
+			raise_message('permission_denied');
+
+			cacti_redirect('data_sources.php');
+		}
+
 		ds_rrd_remove();
 
 		break;
@@ -498,10 +505,11 @@ function data_source_authorized(int $local_data_id) : bool {
  * an action that also deletes the graphs or graph items of the data sources.
  *
  * @param array $local_data_ids The data sources to check.
+ * @param int   $task_item_id   Check only the graphs that use this item, or 0 for every item.
  *
  * @return array The ids of the data sources whose graphs the user may all manage.
  */
-function data_sources_with_manageable_graphs(array $local_data_ids) : array {
+function data_sources_with_manageable_graphs(array $local_data_ids, int $task_item_id = 0) : array {
 	[$in, $params] = db_in_params($local_data_ids);
 
 	if ($in === '' || get_simple_graph_perms((int) $_SESSION[SESS_USER_ID])) {
@@ -514,8 +522,12 @@ function data_sources_with_manageable_graphs(array $local_data_ids) : array {
 		ON gti.task_item_id = dtr.id
 		INNER JOIN graph_local AS gl
 		ON gl.id = gti.local_graph_id
-		WHERE dtr.local_data_id IN ($in)",
-		$params);
+		WHERE dtr.local_data_id IN ($in)" . ($task_item_id > 0 ? ' AND dtr.id = ?' : ''),
+		$task_item_id > 0 ? [...$params, $task_item_id] : $params);
+
+	if (!is_array($links)) {
+		return [];
+	}
 
 	$allowed = array_flip(get_manageable_graphs(array_column($links, 'local_graph_id')));
 	$skipped = array_filter($links, static fn (array $link) : bool => !isset($allowed[$link['local_graph_id']]));
@@ -534,7 +546,7 @@ function data_source_require_authorized(int $local_data_id, int $host_id = 0) : 
 	$allowed = $local_data_id == 0 || data_source_authorized($local_data_id);
 
 	if ($allowed && $host_id > 0 && $host_id != db_fetch_cell_prepared('SELECT host_id FROM data_local WHERE id = ?', [$local_data_id])) {
-		$allowed = is_device_allowed($host_id, 0, false);
+		$allowed = cacti_sizeof(get_manageable_devices([$host_id])) > 0;
 	}
 
 	if (!$allowed) {
@@ -570,6 +582,9 @@ function form_actions() : void {
 			}
 
 			$selected_items = $allowed_items;
+
+			// a plugin reads the selection from the request
+			srv('selected_items', serialize(array_map(strval(...), $selected_items)));
 		}
 
 		if ($selected_items != false) {
@@ -644,15 +659,11 @@ function form_actions() : void {
 				api_data_source_remove_multi($selected_items);
 			} elseif (gnrv('drp_action') == '2') { // data source disable
 				foreach ($selected_items as $local_data_id) {
-					if (data_source_authorized((int) $local_data_id)) {
-						api_data_source_disable($local_data_id);
-					}
+					api_data_source_disable($local_data_id);
 				}
 			} elseif (gnrv('drp_action') == '3') { // data source enable
 				foreach ($selected_items as $local_data_id) {
-					if (data_source_authorized((int) $local_data_id)) {
-						api_data_source_enable($local_data_id);
-					}
+					api_data_source_enable($local_data_id);
 				}
 			} elseif (gnrv('drp_action') == '4') { // change host
 				data_source_require_authorized(0, (int) gfrv('host_id'));
@@ -674,10 +685,6 @@ function form_actions() : void {
 					$remote_conns = [];
 
 					foreach ($selected_items as $local_data_id) {
-						if (!data_source_authorized((int) $local_data_id)) {
-							continue;
-						}
-
 						$data = db_fetch_row_prepared('SELECT dl.host_id, h.poller_id
 							FROM host AS h
 							INNER JOIN data_local AS dl
@@ -774,10 +781,12 @@ function form_actions() : void {
 			}
 		}
 
-		// update snmpcache
-		snmpagent_data_source_action_bottom([gnrv('drp_action'), $selected_items]);
+		if ($selected_items != false) {
+			// update snmpcache
+			snmpagent_data_source_action_bottom([gnrv('drp_action'), $selected_items]);
 
-		api_plugin_hook_function('data_source_action_bottom', [gnrv('drp_action'), $selected_items]);
+			api_plugin_hook_function('data_source_action_bottom', [gnrv('drp_action'), $selected_items]);
+		}
 
 		header('Location: data_sources.php');
 
@@ -796,7 +805,7 @@ function form_actions() : void {
 			'id', 'name'
 		);
 
-		$skipped = false;
+		$selected = [];
 
 		// loop through each of the graphs selected on the previous page and get more info about them
 		foreach ($_POST as $var => $val) {
@@ -805,22 +814,25 @@ function form_actions() : void {
 				input_validate_input_number($matches[1], 'chk[1]');
 				// ====================================================
 
-				// the action skips a data source the user may not change, so do not offer it
-				if (!data_source_authorized((int) $matches[1])) {
-					$skipped = true;
-
-					continue;
-				}
-
-				$ilist .= '<li>' . htmle(get_data_source_title(intval($matches[1]))) . '</li>';
-
-				$iarray[] = $matches[1];
+				$selected[] = intval($matches[1]);
 			}
 		}
 
-		if ($skipped) {
+		// the action skips a data source the user may not change, so do not offer it
+		$allowed_items = get_manageable_data_sources($selected);
+
+		if (cacti_sizeof($allowed_items) < cacti_sizeof($selected)) {
 			raise_message('permission_denied');
 		}
+
+		foreach ($allowed_items as $local_data_id) {
+			$ilist .= '<li>' . htmle(get_data_source_title($local_data_id)) . '</li>';
+
+			$iarray[] = (string) $local_data_id;
+		}
+
+		// changing the graphs too would skip some of the data sources, so offer only to leave them
+		$delete_graphs = cacti_sizeof(data_sources_with_manageable_graphs($iarray)) == cacti_sizeof($iarray);
 
 		if (cacti_sizeof($iarray)) {
 			if (gnrv('drp_action') == '1') { // delete
@@ -868,7 +880,7 @@ function form_actions() : void {
 					'extra'     => [
 						'delete_type' => [
 							'method'  => 'radio_button',
-							'options' => [
+							'options' => array_slice([
 								'1' => [
 									'default' => 3,
 									'title'   => __n('Leave the Graph Untouched', 'Leave all Graphs untouched.', cacti_sizeof($graphs))
@@ -881,7 +893,7 @@ function form_actions() : void {
 									'default' => 3,
 									'title'   => __n('Delete all Graphs that reference this Data Source.', 'Delete all Graphs that reference these Data Sources', cacti_sizeof($iarray))
 								]
-							]
+							], 0, $delete_graphs ? null : 1, true)
 						]
 					]
 				],
