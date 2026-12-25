@@ -20192,6 +20192,10 @@ msgid "ERROR: RRD file does not exist: %s"
 msgstr ""
 
 #: lib/rrd.php
+msgid "WARNING: Cacti detected an RRDtool Crash and restarted the process.  See the Cacti Log for details."
+msgstr ""
+
+#: lib/rrd.php
 #, php-format
 msgid "The Graph requires %d Data Sources but the RRDfile only includes %d.  The missing Data Sources will be added."
 msgstr ""
