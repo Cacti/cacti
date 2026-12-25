@@ -56,6 +56,8 @@ function db_execute_prepared($sql, $params) {
 }
 
 function db_fetch_assoc_prepared($sql, $params = []) {
+	$GLOBALS['traffic_queries'][] = $sql;
+
 	$statement = database()->prepare(str_replace(' FOR UPDATE', '', $sql));
 	$statement->execute($params);
 
@@ -120,17 +122,19 @@ function seed_traffic_graphs(string $dsn = 'sqlite::memory:') {
 				WHERE graph_templates_item_id = 5");
 	}
 
-	$db->exec('CREATE TABLE aggregate_graphs (id INTEGER, title_format TEXT);
-		CREATE TABLE aggregate_graphs_items (aggregate_graph_id INTEGER, local_graph_id INTEGER)');
+	$db->exec("CREATE TABLE aggregate_graph_templates (id INTEGER, name TEXT);
+		CREATE TABLE aggregate_graphs (id INTEGER, aggregate_template_id INTEGER DEFAULT 0, template_propogation TEXT DEFAULT '', title_format TEXT);
+		CREATE TABLE aggregate_graphs_items (aggregate_graph_id INTEGER, local_graph_id INTEGER);
+		INSERT INTO aggregate_graph_templates VALUES (1, 'Traffic totals')");
 }
 
 // Aggregate 1 holds the converted graph and the customised one, aggregate 2 only the converted one.
-const MEMBERS = "INSERT INTO aggregate_graphs VALUES (1, 'Core links'), (2, 'Edge links');
+const MEMBERS = "INSERT INTO aggregate_graphs (id, title_format) VALUES (1, 'Core links'), (2, 'Edge links');
 	INSERT INTO aggregate_graphs_items VALUES (1, 7), (1, 8), (2, 7)";
 
 // The previous script converted the graph items and left both aggregate item tables as they were.
-function seed_converted_by_previous_script(): void {
-	seed_traffic_graphs();
+function seed_converted_by_previous_script(string $dsn = 'sqlite::memory:'): void {
+	seed_traffic_graphs($dsn);
 	$tables = ['aggregate_graph_templates_item', 'aggregate_graphs_graph_item'];
 	$saved  = array_map(fn ($table) => db_fetch_assoc_prepared("SELECT * FROM $table"), $tables);
 
@@ -186,6 +190,58 @@ test('a failed override repair changes neither aggregate table', function (strin
 	expect(fn () => update_interface_traffic_legends(true))->toThrow(PDOException::class, 'override repair failed');
 	expect(array_map(__NAMESPACE__ . '\\db_fetch_assoc_prepared', $queries))->toBe($before);
 })->with(['UPDATE', 'INSERT']);
+
+// Positions are 1..n after a conversion.  With a gap, an aggregate saved since then
+// holds its own positions, which the item sequences no longer describe.
+test('overrides are not repaired once the item positions of the template have a gap', function () {
+	seed_traffic_graphs();
+	database()->exec("INSERT INTO graph_templates_item VALUES
+		(11, 42, 0, 0, '', 1, 4, 1, 2, '', '', 11), (12, 42, 0, 0, '', 1, 4, 1, 2, '', '', 12)");
+	update_interface_traffic_legends(true);
+	database()->exec('DELETE FROM graph_templates_item WHERE id = 11;
+		DELETE FROM aggregate_graphs_graph_item');
+
+	$position = 0;
+
+	foreach (db_fetch_assoc_prepared('SELECT id FROM graph_templates_item WHERE graph_template_id = 42 AND local_graph_id = 0 ORDER BY sequence') as $item) {
+		db_execute_prepared("INSERT INTO aggregate_graphs_graph_item VALUES (1, ?, ?, ?, '', 0, '', 0, '', '', '', '', '', '')",
+			[$item['id'], ++$position, $item['id'] == 12 ? 5 : 0]);
+	}
+
+	$sql    = 'SELECT * FROM aggregate_graphs_graph_item ORDER BY graph_templates_item_id';
+	$before = db_fetch_assoc_prepared($sql);
+
+	expect(update_interface_traffic_legends(true)['templates'])->toBe(0)
+		->and(db_fetch_assoc_prepared($sql))->toBe($before);
+});
+
+test('a repair names the aggregates whose overrides it changes', function (bool $apply) {
+	seed_converted_by_previous_script();
+	database()->exec(MEMBERS);
+	$reported = [];
+
+	update_interface_traffic_legends($apply, 100, function ($tid, $gid, $changed, $repaired = []) use (&$reported) {
+		if ($repaired) {
+			$reported[] = [$gid, $repaired];
+		}
+	});
+
+	expect($reported)->toBe([[0, [
+		['type' => 'aggregate template', 'id' => 1, 'name' => 'Traffic totals'],
+		['type' => 'aggregate graph', 'id' => 1, 'name' => 'Core links'],
+	]]]);
+})->with(['preview' => false, 'update' => true]);
+
+test('the command says that it repairs overrides and names the aggregates', function (string $mode, string $action) {
+	[$status, $output] = run_command([$mode], [], true, MEMBERS . "; UPDATE aggregate_graph_templates SET name = 'Totals \u{e9}'",
+		'seed_converted_by_previous_script');
+
+	expect($status)->toBe(0)
+		->and($output)->toContain("$action aggregate overrides of template 42: aggregate template 1 (Totals \u{e9}), aggregate graph 1 (Core links)\n");
+})->with([
+	'a preview' => ['--dry-run', 'Would repair'],
+	'an update' => ['--apply', 'Repaired'],
+]);
 
 test('aggregates holding a graph with a custom layout are named', function () {
 	seed_traffic_graphs();
@@ -339,12 +395,12 @@ test('a failed graph rolls back and a second run resumes from the updated templa
  *
  * @return array{0: int, 1: string, 2: string} status, output and errors
  */
-function run_command(array $words, array $env = [], bool $seed = true, string $extra = ''): array {
+function run_command(array $words, array $env = [], bool $seed = true, string $extra = '', string $seeder = 'seed_traffic_graphs'): array {
 	$file = tempnam(sys_get_temp_dir(), 'cacti-traffic-legend-');
 
 	try {
 		if ($seed) {
-			seed_traffic_graphs('sqlite:' . $file);
+			(__NAMESPACE__ . '\\' . $seeder)('sqlite:' . $file);
 
 			if ($extra !== '') {
 				database()->exec($extra);
