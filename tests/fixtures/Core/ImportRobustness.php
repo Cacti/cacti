@@ -499,8 +499,8 @@ $cases['cdef-inherit'] = function () : void {
 $cases['default-profile'] = function () : void {
 	$conn = database(template_tables([
 		'data_source_profiles'                => "id INTEGER PRIMARY KEY, hash TEXT DEFAULT '', name TEXT DEFAULT '', step INTEGER, heartbeat INTEGER, `default` TEXT DEFAULT ''",
-		'data_template_data'                  => 'id INTEGER PRIMARY KEY AUTOINCREMENT, data_template_id INTEGER, local_data_id INTEGER DEFAULT 0, data_source_profile_id INTEGER, rrd_step INTEGER',
-		'data_input_fields'                   => 'id INTEGER PRIMARY KEY, hash TEXT, type_code TEXT',
+		'data_template_data'                  => 'id INTEGER PRIMARY KEY AUTOINCREMENT, data_template_id INTEGER, local_data_id INTEGER DEFAULT 0, data_source_profile_id INTEGER, rrd_step INTEGER, data_input_id INTEGER',
+		'data_input_fields'                   => 'id INTEGER PRIMARY KEY, hash TEXT, type_code TEXT, data_input_id INTEGER',
 		'data_input_data'                     => 'data_template_data_id INTEGER, data_input_field_id INTEGER, data_template_id INTEGER, local_data_id INTEGER, host_id INTEGER, t_value TEXT, value TEXT, PRIMARY KEY (data_template_data_id, data_input_field_id)',
 		'poller_data_template_field_mappings' => 'data_template_id INTEGER PRIMARY KEY, data_name TEXT, data_source_names TEXT, last_updated TEXT',
 	]));
@@ -517,7 +517,9 @@ $cases['default-profile'] = function () : void {
 	$xml['ds']['data_source_profile_id'] = ['unexpected' => 'nested'];
 
 	// A malformed field must not prevent a later valid input from being stored.
-	$conn->exec("INSERT INTO data_input_fields VALUES (8, '" . str_repeat('b', 32) . "', 'custom')");
+	$conn->exec("INSERT INTO data_input_fields VALUES (8, '" . str_repeat('b', 32) . "', 'custom', 2)");
+	$cache['data_input_method'][str_repeat('d', 32)] = 2;
+	$xml['ds']['data_input_id']                      = object_hash('data_input_method', 'd');
 	$cache['data_input_field'][str_repeat('b', 32)] = 8;
 	$xml['data']                                    = [
 		['data_input_field_id' => []],
