@@ -32,7 +32,7 @@ require_once dirname(__DIR__, 3) . '/Helpers/RequestCoverage.php';
 
 const SCRIPT = __DIR__ . '/../../../../cli/update_traffic_legends_max_peak.php';
 
-foreach (['traffic_legend_plan', 'traffic_legend_peak_hash', 'traffic_legend_update_graph', 'update_interface_traffic_legends'] as $function) {
+foreach (['traffic_legend_plan', 'traffic_legend_peak_hash', 'traffic_legend_update_graph', 'traffic_legend_update_overrides', 'update_interface_traffic_legends'] as $function) {
 	cacti_fixture_source_function(SCRIPT, $function, __NAMESPACE__);
 }
 
@@ -104,7 +104,76 @@ function seed_traffic_graphs(string $dsn = 'sqlite::memory:') {
 				t.consolidation_function_id, t.cdef_id, t.text_format, t.hard_return, t.sequence
 			FROM graph_templates_item AS t CROSS JOIN graph_local AS g;
 		UPDATE graph_templates_item SET text_format = 'Local maximum:' WHERE id = 805");
+
+	// An aggregate template and a standalone aggregate, one override row per template item.
+	foreach (['aggregate_graph_templates_item' => 'aggregate_template_id', 'aggregate_graphs_graph_item' => 'aggregate_graph_id'] as $table => $key) {
+		$db->exec("CREATE TABLE $table ($key INTEGER, graph_templates_item_id INTEGER, sequence INTEGER, color_template INTEGER,
+				t_graph_type_id TEXT, graph_type_id INTEGER, t_cdef_id TEXT, cdef_id INTEGER, t_text_format TEXT,
+				text_format TEXT, t_legend TEXT, legend TEXT, item_skip TEXT, item_total TEXT,
+				PRIMARY KEY ($key, graph_templates_item_id));
+			INSERT INTO $table
+				SELECT 1, id, sequence, 0, '', 0, '', 0, '', '', '', '', '', '' FROM graph_templates_item WHERE local_graph_id = 0;
+			UPDATE $table SET color_template = 3 WHERE graph_templates_item_id = 7;
+			UPDATE $table SET color_template = 4 WHERE graph_templates_item_id = 2;
+			UPDATE $table SET item_skip = 'on' WHERE graph_templates_item_id = 3;
+			UPDATE $table SET item_total = 'on', t_cdef_id = 'on', cdef_id = 2, t_text_format = 'on', text_format = 'Peak rate:'
+				WHERE graph_templates_item_id = 5");
+	}
 }
+
+// push_out_aggregates() applies an override to the item at its stored sequence, so resolve it the same way.
+function overridden_items(string $table, string $where): array {
+	$rows = db_fetch_assoc_prepared("SELECT g.id FROM $table AS a INNER JOIN graph_templates_item AS g
+		ON g.sequence = a.sequence AND g.graph_template_id = 42 AND g.local_graph_id = 0 WHERE $where ORDER BY g.id");
+
+	return array_map('intval', array_column($rows, 'id'));
+}
+
+test('aggregate overrides follow their graph items to the new positions', function (string $table, string $key) {
+	seed_traffic_graphs();
+	$all    = "SELECT * FROM $table ORDER BY graph_templates_item_id";
+	$before = db_fetch_assoc_prepared($all);
+
+	update_interface_traffic_legends(false);
+	expect(db_fetch_assoc_prepared($all))->toBe($before);
+
+	update_interface_traffic_legends(true);
+	$peak = (int) db_fetch_assoc_prepared("SELECT g.id FROM graph_templates_item AS g INNER JOIN graph_template_input_defs AS d
+		ON d.graph_template_item_id = g.id WHERE d.graph_template_input_id = 1 AND g.id <> 5")[0]['id'];
+
+	expect(overridden_items($table, 'a.color_template = 3'))->toBe([7])
+		->and(overridden_items($table, 'a.color_template = 4'))->toBe([2])
+		->and(overridden_items($table, "a.item_skip = 'on'"))->toBe([3])
+		->and(overridden_items($table, "a.item_total = 'on'"))->toBe([5, $peak]);
+
+	$rows = db_fetch_assoc_prepared($all);
+	expect($rows)->toHaveCount(12);
+
+	// The new item takes the settings of the maximum it was copied from, but not its custom label.
+	$added = db_fetch_assoc_prepared("SELECT $key, t_cdef_id, cdef_id, t_text_format, text_format FROM $table WHERE graph_templates_item_id = ?", [$peak]);
+	expect($added)->toBe([[$key => 1, 't_cdef_id' => 'on', 'cdef_id' => 2, 't_text_format' => '', 'text_format' => '']]);
+
+	update_interface_traffic_legends(true);
+	expect(db_fetch_assoc_prepared($all))->toBe($rows);
+})->with([
+	'an aggregate template'  => ['aggregate_graph_templates_item', 'aggregate_template_id'],
+	'a standalone aggregate' => ['aggregate_graphs_graph_item', 'aggregate_graph_id'],
+]);
+
+test('a failed aggregate remap rolls back the whole graph template', function (string $event) {
+	seed_traffic_graphs();
+	$queries = [
+		'SELECT * FROM graph_templates_item ORDER BY id',
+		'SELECT * FROM aggregate_graph_templates_item ORDER BY graph_templates_item_id',
+		'SELECT * FROM aggregate_graphs_graph_item ORDER BY graph_templates_item_id',
+	];
+	$before = array_map(__NAMESPACE__ . '\\db_fetch_assoc_prepared', $queries);
+	database()->exec("CREATE TRIGGER fail_remap BEFORE $event ON aggregate_graphs_graph_item
+		BEGIN SELECT RAISE(ABORT, 'aggregate remap failed'); END");
+
+	expect(fn () => update_interface_traffic_legends(true))->toThrow(PDOException::class, 'aggregate remap failed');
+	expect(array_map(__NAMESPACE__ . '\\db_fetch_assoc_prepared', $queries))->toBe($before);
+})->with(['UPDATE', 'INSERT']);
 
 test('traffic legends preview without writes, keep the two series distinct and skip custom layouts', function () {
 	seed_traffic_graphs();
