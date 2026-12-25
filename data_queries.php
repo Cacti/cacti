@@ -417,7 +417,7 @@ function form_actions() : void {
 							'method'  => 'textbox',
 							'title'   => __('Name Format'),
 							'default' => '<dataquery_name> (1)',
-							'width'   => 255,
+							'width'   => 100,
 							'size'    => 30
 						]
 					]

@@ -3,9 +3,10 @@
 
 /*
  * Runs DuplicateNameFormatProbe.php once per page and checks that every name
- * or title format the Duplicate dialogs offer accepts 255 characters, as the
- * 1.2.x dialogs did. form_continue_confirmation() renders 'width' as the
- * input's maxlength. Prints a JSON verdict and exits 1 on any failure.
+ * or title format the Duplicate dialogs offer accepts as many characters as
+ * the name column in cacti.sql holds. form_continue_confirmation() renders
+ * 'width' as the input's maxlength. Prints a JSON verdict and exits 1 on any
+ * failure.
  */
 
 if (PHP_SAPI !== 'cli') {
@@ -13,7 +14,10 @@ if (PHP_SAPI !== 'cli') {
 	exit;
 }
 
+require dirname(__DIR__, 2) . '/Helpers/CactiSqlSchema.php';
+
 $pages     = require __DIR__ . '/DuplicateNameFormatPages.php';
+$schema    = Cacti\Tests\Helpers\CactiSqlSchema::parse(file_get_contents(dirname(__DIR__, 3) . '/cacti.sql'));
 $arguments = ['-d', 'display_errors=stderr'];
 
 if (getenv('CACTI_PR_XDEBUG_EXTENSION')) {
@@ -58,9 +62,12 @@ foreach (array_keys($pages) as $index => $page) {
 		$verdict['failures'][] = $page . ': no name format was offered';
 	}
 
+	$type = $schema[$pages[$page]['table']]['columns']['name']['type'];
+	$size = (int) filter_var($type, FILTER_SANITIZE_NUMBER_INT);
+
 	foreach ($formats as $field) {
-		if ($field['width'] < 255) {
-			$verdict['failures'][] = $page . ': ' . $field['name'] . ' accepts only ' . $field['width'] . ' characters';
+		if ($field['width'] !== $size) {
+			$verdict['failures'][] = $page . ': ' . $field['name'] . ' accepts ' . $field['width'] . " characters, its column is $type";
 		}
 	}
 }
