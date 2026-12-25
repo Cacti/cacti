@@ -1323,15 +1323,16 @@ function auth_realm_allows_cookies(int $realm) : bool {
 /**
  * Determines whether the current user is allowed to view a certain graph
  *
- * @param int $local_graph_id The ID of the local graph to check.
- * @param int $user_id        The ID of the user to check permissions for.
+ * @param int  $local_graph_id The ID of the local graph to check.
+ * @param int  $user_id        The ID of the user to check permissions for.
+ * @param bool $hide_disabled  False to ignore the user's "Hide Disabled Devices" display setting.
  *
  * @return bool True if the graph is allowed for the user, false otherwise.
  */
-function is_graph_allowed(int $local_graph_id, int $user_id = 0) : bool {
+function is_graph_allowed(int $local_graph_id, int $user_id = 0, bool $hide_disabled = true) : bool {
 	$rows  = 0;
 
-	get_allowed_graphs('', '', '', $rows, $user_id, $local_graph_id);
+	get_allowed_graphs('', '', '', $rows, $user_id, $local_graph_id, [], $hide_disabled);
 
 	return ($rows > 0);
 }
@@ -1540,14 +1541,15 @@ function auth_tree_permitted(int $tree_id, int $user_id) : bool {
 /**
  * Determines whether the current user is allowed to view a certain device
  *
- * @param int $device_id The ID of the device to check.
- * @param int $user_id   The ID of the user to check.
+ * @param int  $device_id     The ID of the device to check.
+ * @param int  $user_id       The ID of the user to check.
+ * @param bool $hide_disabled False to ignore the user's "Hide Disabled Devices" display setting.
  *
  * @return bool True if the device is allowed for the user, false otherwise.
  */
-function is_device_allowed(int $device_id, int $user_id = 0) : bool {
+function is_device_allowed(int $device_id, int $user_id = 0, bool $hide_disabled = true) : bool {
 	$total_rows = -2;
-	get_allowed_devices('', '', '', $total_rows, $user_id, $device_id);
+	get_allowed_devices('', '', '', $total_rows, $user_id, $device_id, [], $hide_disabled);
 
 	return ($total_rows > 0);
 }
@@ -2317,15 +2319,16 @@ function get_allowed_tree_header_graphs(int $tree_id, int $leaf_id = 0, string $
  *                          'measure'     => average | peak | sum | p25n | p50n | p75n | p90n | p95n
  *                      )
  *
- * @param string $sql_limit   SQL LIMIT clause.
- * @param int    &$total_rows Reference to a variable to store the total number of rows.
- * @param int    $user_id     User ID for which to retrieve the graphs.
- * @param int    $graph_id    Specific graph ID to retrieve.
- * @param array  $sql_params  Values bound to the placeholders in $sql_where, in order.
+ * @param string $sql_limit     SQL LIMIT clause.
+ * @param int    &$total_rows   Reference to a variable to store the total number of rows.
+ * @param int    $user_id       User ID for which to retrieve the graphs.
+ * @param int    $graph_id      Specific graph ID to retrieve.
+ * @param array  $sql_params    Values bound to the placeholders in $sql_where, in order.
+ * @param bool   $hide_disabled False to include graphs of disabled devices even when the user hides them.
  *
  * @return array An array of allowed graphs.
  */
-function get_allowed_graphs(string $sql_where = '', mixed $sql_order = 'gtg.title_cache', string $sql_limit = '', int &$total_rows = 0, int $user_id = 0, int $graph_id = 0, array $sql_params = []) : array {
+function get_allowed_graphs(string $sql_where = '', mixed $sql_order = 'gtg.title_cache', string $sql_limit = '', int &$total_rows = 0, int $user_id = 0, int $graph_id = 0, array $sql_params = [], bool $hide_disabled = true) : array {
 	if (!auth_valid_user($user_id)) {
 		return [];
 	}
@@ -2407,7 +2410,7 @@ function get_allowed_graphs(string $sql_where = '', mixed $sql_order = 'gtg.titl
 		$sql_params[] = $graph_id;
 	}
 
-	if (read_user_setting('hide_disabled', false, false, $user_id) == 'on') {
+	if ($hide_disabled && read_user_setting('hide_disabled', false, false, $user_id) == 'on') {
 		$sql_where .= ($sql_where != '' ? ' AND ' : '') . '(h.disabled = "" OR h.disabled IS NULL)';
 	}
 
@@ -3775,13 +3778,14 @@ function get_allowed_branches(string $sql_where = '', string $sql_order = 'name'
  * host_template AS ht, joined as get_allowed_devices() joins them. It leaves out
  * deleted devices, and disabled ones when the user hides them.
  *
- * @param int    $user_id   The user whose permissions apply.
- * @param string $sql_where An extra condition, already in parentheses.
+ * @param int    $user_id       The user whose permissions apply.
+ * @param string $sql_where     An extra condition, already in parentheses.
+ * @param bool   $hide_disabled False to include disabled devices even when the user hides them.
  *
  * @return string The clause, starting with WHERE.
  */
-function get_allowed_devices_where(int $user_id, string $sql_where = '') : string {
-	if (read_user_setting('hide_disabled', false, false, $user_id) == 'on') {
+function get_allowed_devices_where(int $user_id, string $sql_where = '', bool $hide_disabled = true) : string {
+	if ($hide_disabled && read_user_setting('hide_disabled', false, false, $user_id) == 'on') {
 		$sql_where .= ($sql_where != '' ? ' AND ' : '') . '(h.disabled = "" OR h.disabled IS NULL)';
 	}
 
@@ -3802,17 +3806,18 @@ function get_allowed_devices_where(int $user_id, string $sql_where = '') : strin
  * Returns the list of devices that the user is allowed to access.
  * This function is generally intended for both listbox and table displays as well as other tasks.
  *
- * @param string $sql_where   Additional SQL WHERE conditions to filter devices.
- * @param string $sql_order   SQL ORDER BY clause to sort the results. Default is 'description'.
- * @param string $sql_limit   SQL LIMIT clause to limit the number of results. Default is no limit.
- * @param int    &$total_rows Reference to a variable to store the total number of rows found.
- * @param int    $user_id     The ID of the user for whom to retrieve allowed devices. Default is 0.
- * @param int    $device_id   The ID of a specific device to retrieve. Default is 0.
- * @param array  $sql_params  Values bound to the placeholders in $sql_where, in order.
+ * @param string $sql_where     Additional SQL WHERE conditions to filter devices.
+ * @param string $sql_order     SQL ORDER BY clause to sort the results. Default is 'description'.
+ * @param string $sql_limit     SQL LIMIT clause to limit the number of results. Default is no limit.
+ * @param int    &$total_rows   Reference to a variable to store the total number of rows found.
+ * @param int    $user_id       The ID of the user for whom to retrieve allowed devices. Default is 0.
+ * @param int    $device_id     The ID of a specific device to retrieve. Default is 0.
+ * @param array  $sql_params    Values bound to the placeholders in $sql_where, in order.
+ * @param bool   $hide_disabled False to include disabled devices even when the user hides them.
  *
  * @return array An array of allowed devices for the user.
  */
-function get_allowed_devices(string $sql_where = '', string $sql_order = 'description', string $sql_limit = '', int &$total_rows = 0, int $user_id = 0, int $device_id = 0, array $sql_params = []) : array {
+function get_allowed_devices(string $sql_where = '', string $sql_order = 'description', string $sql_limit = '', int &$total_rows = 0, int $user_id = 0, int $device_id = 0, array $sql_params = [], bool $hide_disabled = true) : array {
 	if (!auth_valid_user($user_id)) {
 		return [];
 	}
@@ -3846,7 +3851,7 @@ function get_allowed_devices(string $sql_where = '', string $sql_order = 'descri
 		$sql_order = "ORDER BY $sql_order";
 	}
 
-	$sql_where = get_allowed_devices_where($user_id, $sql_where);
+	$sql_where = get_allowed_devices_where($user_id, $sql_where, $hide_disabled);
 
 	if ($device_id > 0) {
 		$sql_where .= ' AND h.id = ?';
