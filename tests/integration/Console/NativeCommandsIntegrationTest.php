@@ -38,7 +38,7 @@ describe('migrated native DB commands via bin/cacti and cli/', function (): void
 	// Standalone parsers and the installer preflight have separate compatibility tests.
 	$separate = [
 		'add_device', 'add_graphs', 'audit_database', 'float_rrdfiles', 'rebuild_poller_cache',
-		'repair_database', 'repair_graphs', 'rrdresize', 'splice_rrd', 'install_cacti', 'upgrade_database', 'health',
+		'repair_database', 'repair_graphs', 'splice_rrd', 'install_cacti', 'upgrade_database', 'health',
 	];
 
 	// These scripts still parse their own options and print their own help;

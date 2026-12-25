@@ -1,0 +1,1 @@
+Remove cli/rrdresize.php and its rrd:resize console command: it read archive settings from tables that no longer exist and could not rebuild an RRDfile

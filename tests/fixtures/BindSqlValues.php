@@ -181,10 +181,6 @@ check(db_fetch_cell_prepared('SELECT hash FROM data_template_rrd WHERE id = ?', 
 statement($command, "db_execute_prepared('UPDATE graph_template_input", ['hash' => 'def', 'template' => ['id' => 41]]);
 check(db_fetch_cell_prepared('SELECT hash FROM graph_template_input WHERE id = ?', [41]) === 'def', 'repair_templates graph input hash update');
 
-// cli/rrdresize.php: data template validation.
-check(statement('cli/rrdresize.php', '$data_template_id__valid = db_fetch_cell_prepared', ['data_template_id' => 5])['data_template_id__valid'] == 5, 'rrdresize accepted template');
-check(empty(statement('cli/rrdresize.php', '$data_template_id__valid = db_fetch_cell_prepared', ['data_template_id' => 6])['data_template_id__valid']), 'rrdresize accepted a missing template');
-
 // automation_devices.php: the selected device list, as the chk_ regex leaves it.
 check(array_column(statement('automation_devices.php', '$devices = db_fetch_assoc_prepared', ['iarray' => ['1', '3']])['devices'], 'sysName') == ['a1', 'c1'], 'automation device list selected the wrong rows');
 
