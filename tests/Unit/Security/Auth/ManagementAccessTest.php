@@ -143,9 +143,10 @@ test('a save may keep the device of its object but not move it to a device the u
 			->and(management_access($page, MANAGEMENT_RESTRICTED, ['host_id' => 20] + $request))->toBe(management_refused($page));
 	}
 
-	/* form_save() takes the previous device when the device is not a number */
-	expect(management_access('graphs.php', MANAGEMENT_RESTRICTED, ['action' => 'save', 'save_component_graph' => 1, 'local_graph_id' => 1, 'host_id' => 'own', 'host_id_prev' => 20]))->toBe(management_refused('graphs.php'))
-		->and(management_access('graphs.php', MANAGEMENT_RESTRICTED, ['action' => 'save', 'save_component_graph' => 1, 'local_graph_id' => 1, 'host_id' => 'own', 'host_id_prev' => 10])['reached'])->toBe([['save']]);
+	/* without a device number a graph keeps its own device, and a new one takes the previous device of the form */
+	foreach ([[1, 10, true], [1, 20, true], [0, 10, true], [0, 20, false]] as [$id, $previous, $saved]) {
+		expect(management_access('graphs.php', MANAGEMENT_RESTRICTED, ['action' => 'save', 'save_component_graph' => 1, 'local_graph_id' => $id, 'host_id' => 'own', 'host_id_prev' => $previous])['reached'])->toBe($saved ? [['save']] : []);
+	}
 
 	/* the device of this data source has no row, and an administrator may still save it */
 	expect(management_access('data_sources.php', MANAGEMENT_ADMIN, ['action' => 'save', 'save_component_data_source' => 1, 'local_data_id' => 6, 'host_id' => 99])['reached'])->toBe([['save']]);
@@ -336,13 +337,10 @@ test('changing the device of a graph needs permission for the data sources that 
 			->and(management_access('graphs.php', $user, ['host_id' => 11, 'host_id_prev' => 10] + $save, $options)['reached'])->toBe([['api_graph_change_device', 1, 11]]);
 	}
 
-	/* form_save() moves the data sources whenever the two device fields differ */
-	foreach ([[11, 10], [10, 11]] as [$host_id, $previous]) {
-		$request = ['host_id' => $host_id, 'host_id_prev' => $previous] + $save;
+	$request = ['host_id' => 11, 'host_id_prev' => 10] + $save;
 
-		expect(management_access('graphs.php', MANAGEMENT_RESTRICTED, $request, $options))->toBe(management_refused('graphs.php'), "device $host_id")
-			->and(management_access('graphs.php', MANAGEMENT_RESTRICTED, $request, ['write' => true])['reached'])->toEqual([['api_graph_change_device', 1, $host_id]]);
-	}
+	expect(management_access('graphs.php', MANAGEMENT_RESTRICTED, $request, $options))->toBe(management_refused('graphs.php'))
+		->and(management_access('graphs.php', MANAGEMENT_RESTRICTED, $request, ['write' => true])['reached'])->toEqual([['api_graph_change_device', 1, 11]]);
 
 	/* the user could not open the graph again without a device */
 	expect(management_access('graphs.php', MANAGEMENT_RESTRICTED, ['host_id' => 0, 'host_id_prev' => 10] + $save, ['write' => true]))->toBe(management_refused('graphs.php'))
@@ -431,7 +429,7 @@ test('a user can open every graph that a save let them create', function (int $m
 	'permissive'     => [1, ['10/0', '10/5', '12/0', '12/5'], ['10/0', '10/5', '12/0', '12/5', '0/5']],
 	'restrictive'    => [2, [], ['10/5', '12/5']],
 	'device'         => [3, ['10/0', '10/5', '12/0', '12/5'], ['10/0', '10/5', '12/0', '12/5']],
-	'graph template' => [4, [], ['10/5', '12/5', '0/5']],
+	'graph template' => [4, [], ['12/5', '0/5']],
 ]);
 
 test('every permission method opens the data sources of a permitted device that has no graphs', function (int $method) : void {
@@ -520,6 +518,13 @@ test('a confirmation leaves out what a linked object would stop', function () : 
 		->and($move['messages'])->toBe(['permission_denied'])
 		->and($confirm('graphs.php', MANAGEMENT_ADMIN, '5', [management_link(1, 22)])['reached'][0][1])->toBe(['1', '3']);
 
+	/* only a graph template with an output type changes the data source */
+	$template = fn (int $user, string $offered) : array => management_access('graphs.php', $user, ['action' => 'actions', 'drp_action' => '2', 'chk_1' => 'on', 'chk_3' => 'on'], ['sql' => [management_link(1, 22)], 'output_type' => $offered])['reached'][0][1];
+
+	expect($template(MANAGEMENT_RESTRICTED, '5_77'))->toBe(['3'])
+		->and($template(MANAGEMENT_RESTRICTED, '5'))->toBe(['1', '3'])
+		->and($template(MANAGEMENT_ADMIN, '5_77'))->toBe(['1', '3']);
+
 	/* Delete can leave the linked objects, so it stays possible and offers only that */
 	foreach ([
 		['graphs.php', management_link(1, 28), [1], [2, 1]],
@@ -575,3 +580,62 @@ test('deleting the graph items of a data source also deletes them on its remote 
 	expect($remote($delete([])))->toBe([])
 		->and($remote($delete(['UPDATE host SET poller_id = 4 WHERE id = 10'])))->toBe([['DELETE on poller 4', [21, 23]]]);
 });
+
+test('a graph save checks and uses the same device', function () : void {
+	$save = fn (int $user, int $id, int $host_id, int $previous, array $sql = []) : array => management_access('graphs.php', $user, ['action' => 'save', 'save_component_graph' => 1, 'local_graph_id' => $id, 'graph_template_graph_id' => 1, 'graph_template_id' => 0, 'graph_template_id_prev' => 0, 'host_id' => $host_id, 'host_id_prev' => $previous], ['write' => true, 'sql' => $sql]);
+	$held = fn (int $id) : array => [management_link($id, 22)];
+
+	/* a negative device means none, which is the device that graph 7 has, so nothing moves */
+	expect($save(MANAGEMENT_RESTRICTED, 7, -5, 0, $held(7)))->toBe(['reached' => [], 'messages' => [1], 'location' => 'Location: graphs.php?action=graph_edit&id=7'])
+		->and($save(MANAGEMENT_ADMIN, 1, -5, 10)['reached'])->toEqual([['api_graph_change_device', 1, 0]]);
+
+	/* the stored device decides whether the data sources move, whatever the form says it was */
+	expect($save(MANAGEMENT_RESTRICTED, 1, 11, 11, $held(1)))->toBe(management_refused('graphs.php'))
+		->and($save(MANAGEMENT_RESTRICTED, 1, 11, 11)['reached'])->toEqual([['api_graph_change_device', 1, 11]])
+		->and($save(MANAGEMENT_RESTRICTED, 1, 10, 0, $held(1)))->toBe(['reached' => [], 'messages' => [1], 'location' => 'Location: graphs.php?action=graph_edit&id=1']);
+
+	/* the bulk actions also treat a negative device as none */
+	foreach (['graphs.php' => ['5', ['api_graph_change_device', 1, 0]], 'data_sources.php' => ['4', ['api_data_source_change_host', [1], 0]]] as $page => [$action, $change]) {
+		expect(management_access($page, MANAGEMENT_ADMIN, ['action' => 'actions', 'selected_items' => '[1]', 'drp_action' => $action, 'host_id' => -5])['reached'])->toEqual([$change]);
+	}
+});
+
+test('a graph from a template needs permission for the new graph and not for a posted one', function (int $method) : void {
+	/* graph 2 is on device 20, and the user has permission for the graph only */
+	$request = ['action' => 'save', 'save_component_graph_new' => 1, 'graph_template_id' => 5, 'graph_template_id_prev' => 0, 'host_id' => 20, 'host_id_prev' => 20];
+	$options = ['method' => $method, 'write' => true, 'sql' => ['INSERT INTO user_auth_perms VALUES (3, 2, 1)']];
+
+	foreach ([0, 2] as $posted) {
+		foreach ([[], ['save_component_graph' => 1, 'save_component_input' => 1, 'graph_template_graph_id' => 1]] as $more) {
+			expect(management_access('graphs.php', MANAGEMENT_RESTRICTED, ['local_graph_id' => $posted] + $more + $request, $options))->toBe(management_refused('graphs.php'))
+				->and(management_access('graphs.php', MANAGEMENT_ADMIN, ['local_graph_id' => $posted] + $more + $request, $options)['reached'][0])->toBe(['graph', 20, 5]);
+		}
+	}
+})->with([1, 2, 3, 4]);
+
+test('creating a graph does not open the data sources of its device', function (int $method) : void {
+	/* data sources 1, 2, 3 and 9 are on devices 10, 20, 11 and 12, and device 12 has no graphs */
+	$created = [];
+
+	foreach (['denied' => 'UPDATE user_auth SET policy_hosts = 2 WHERE id = 3', 'allowed' => 'UPDATE user_auth SET policy_hosts = 1 WHERE id = 3'] as $name => $policy) {
+		$sql = [MANAGEMENT_TEMPLATE, $policy, ...($name === 'allowed' ? ['DELETE FROM user_auth_perms WHERE type = 3'] : [])];
+
+		foreach ([10 => 1, 20 => 2, 11 => 3, 12 => 9] as $host_id => $data_id) {
+			$options = ['method' => $method, 'write' => true, 'sql' => $sql];
+			$open    = static fn (array $graphs) : bool => management_access('data_sources.php', MANAGEMENT_RESTRICTED, ['action' => 'ds_edit', 'id' => $data_id], ['sql' => [...$sql, ...$graphs]] + $options)['reached'] === [['ds_edit']];
+			$graph   = management_access('graphs.php', MANAGEMENT_RESTRICTED, ['action' => 'save', 'save_component_graph_new' => 1, 'local_graph_id' => 0, 'graph_template_id' => 5, 'graph_template_id_prev' => 0, 'host_id' => $host_id, 'host_id_prev' => 0], $options);
+
+			if ($graph === management_refused('graphs.php')) {
+				continue;
+			}
+
+			$created[] = "$name $host_id";
+			$before    = $open([]);
+
+			expect($open(["INSERT INTO graph_local (id, host_id, graph_template_id) VALUES (50, $host_id, 5)"]))->toBe($before, "$name device $host_id");
+		}
+	}
+
+	/* the first graph of a permitted device stays possible */
+	expect($created)->toContain('denied 12', 'allowed 12');
+})->with([1, 2, 3, 4]);
