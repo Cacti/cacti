@@ -108,6 +108,24 @@ test('a Data Query preview lists new mappings, sources and suggested values', fu
 		]);
 });
 
+test('a Data Query preview escapes a reference that is not a hash', function () {
+	$this->conn->exec("INSERT INTO snmp_query (id, hash, name) VALUES (6, '" . str_repeat('1', 32) . "', 'Interfaces')");
+
+	$xml = ['name' => 'Interfaces', 'graphs' => [
+		preview_hash('data_query_graph', '5') => ['name' => 'Errors', 'graph_template_id' => '<b>not a hash</b>', 'rrd' => [], 'sv_graph' => [], 'sv_data_source' => []],
+	]];
+	$cache = [];
+	$files = [];
+
+	$GLOBALS['preview_only'] = true;
+
+	xml_to_data_query(str_repeat('1', 32), $xml, $cache, $files);
+
+	expect($GLOBALS['import_debug_info']['differences'])->toBe([
+		'New Graph Template Mapping: Errors, Graph Template: &lt;b&gt;not a hash&lt;/b&gt;',
+	]);
+});
+
 test('a Data Template import keeps only fields of its Data Input Method', function () {
 	$this->conn->exec("INSERT INTO data_source_profiles VALUES (1, 300, 600, 'on');
 		INSERT INTO data_input_fields VALUES (10, 1, '', 'old'), (20, 2, '', 'current'), (21, 2, '', 'second');
