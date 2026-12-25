@@ -14,6 +14,7 @@
 
 namespace AutomationSnmpPingFixture;
 
+require_once dirname(__DIR__) . '/Helpers/FixtureCoverage.php';
 require_once dirname(__DIR__) . '/Helpers/SourceSlice.php';
 
 foreach (['PING_SNMP' => 2, 'AVAIL_PING' => 3, 'POLLER_VERBOSITY_MEDIUM' => 3] as $name => $value) {

@@ -14,6 +14,7 @@
 
 namespace AutomationOfflineFixture;
 
+require_once dirname(__DIR__) . '/Helpers/FixtureCoverage.php';
 require_once dirname(__DIR__) . '/Helpers/SourceSlice.php';
 
 define('POLLER_ID', (int) $argv[1]);
