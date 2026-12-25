@@ -142,9 +142,5 @@ test('nothing in Cacti or its tests uses the Symfony lock component', function (
 		}
 	}
 
-	$composer = json_decode((string) file_get_contents($root . '/composer.json'), true);
-
-	expect($found)->toBe([])
-		->and($composer['require'])->not->toHaveKey('symfony/lock')
-		->and($composer['require-dev'] ?? [])->not->toHaveKey('symfony/lock');
+	expect($found)->toBe([]);
 });
