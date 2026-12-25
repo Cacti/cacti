@@ -1,1 +1,1 @@
-Accept hyphens in Data Source names and spaces in the RRDtool path throughout Cacti, stop rrdresize.php from waiting forever after an RRDtool error, and refresh cached graph images when only some Boost updates succeed
+Accept hyphens in Data Source names and spaces in the RRDtool path throughout Cacti, stop the RRD update path from waiting forever after an RRDtool error, and refresh cached graph images when only some Boost updates succeed
