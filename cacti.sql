@@ -2727,7 +2727,7 @@ CREATE TABLE `processes` (
 
 CREATE TABLE `process_locks` (
   `key_id` varchar(64) NOT NULL,
-  `key_token` varchar(44) NOT NULL,
+  `key_token` varchar(44) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
   `key_expiration` int(10) unsigned NOT NULL,
   PRIMARY KEY (`key_id`)
 ) ENGINE=InnoDB COMMENT='Serializes Cacti Process Registry Mutations';

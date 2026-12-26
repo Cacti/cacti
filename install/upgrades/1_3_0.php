@@ -26,7 +26,7 @@ function upgrade_to_1_3_0() : void {
 	upgrade_aggregate_item_overrides();
 	db_install_execute("CREATE TABLE IF NOT EXISTS process_locks (
 		key_id varchar(64) NOT NULL,
-		key_token varchar(44) NOT NULL,
+		key_token varchar(44) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
 		key_expiration int(10) unsigned NOT NULL,
 		PRIMARY KEY (key_id)
 	) ENGINE=InnoDB COMMENT='Serializes Cacti Process Registry Mutations'");

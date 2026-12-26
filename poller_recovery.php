@@ -229,7 +229,21 @@ $transfer_failed  = false;
 
 debug('About to start recovery processing');
 
-if (!empty($recovery_pid)) {
+/* The run lock closes the window in which two runs starting together both
+   find no pid. The stored pid is still probed, since a run started by an
+   older version during an upgrade holds no lock. A lock that cannot be
+   taken safely stops the run. */
+$recovery_lock = cacti_run_lock('recovery');
+
+if ($recovery_lock === null) {
+	cacti_log('RECOVERY ERROR: Unable to take the recovery lock for Poller ' . $poller_id . ', exiting', false, 'POLLER');
+
+	exit(1);
+}
+
+if ($recovery_lock === false) {
+	$run = false;
+} elseif (!empty($recovery_pid)) {
 	/* A stored pid wider than pid_t narrows to -1 inside posix_kill(), which
 	   reads as "someone is running" and leaves the stale row in place forever;
 	   on PHP 8.5 the same value throws instead. Either way recovery never runs
@@ -280,6 +294,14 @@ if ($run) {
 	}
 
 	while (true) {
+		/* A run that lost its only lock stops; what it has not sent is sent by
+		   the next run. It removes its pid only if no newer run replaced it. */
+		if (!cacti_run_lock_kept($recovery_lock, 'recovery')) {
+			db_execute_prepared("DELETE FROM settings WHERE name = 'recovery_pid' AND value = ?", [$my_pid], false, $local_db_cnn_id);
+
+			exit(1);
+		}
+
 		cacti_log('RECOVERY: Getting max_time for ' . $record_limit . ' records.', false, 'POLLER');
 
 		$max_time = db_fetch_cell_prepared(sprintf('SELECT MAX(time)
