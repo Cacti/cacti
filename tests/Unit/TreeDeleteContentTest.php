@@ -148,5 +148,5 @@ test('a branch whose content could not be removed is kept', function () {
 	$source = (string) file_get_contents(dirname(__DIR__, 2) . '/lib/api_tree.php');
 
 	expect(preg_match('/^function api_tree_delete_node\(.*?^}$/ms', $source, $delete))->toBe(1)
-		->and($delete[0])->toMatch('/if \(!api_tree_delete_node_content\(\$tree_id, \$data\[\'leaf_id\'\], false\)\) \{\s*return;/');
+		->and($delete[0])->toMatch('/!api_tree_delete_node_content\(\$tree_id, \$leaf_id, false\)\) \{\s*return;/');
 });

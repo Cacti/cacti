@@ -35,6 +35,7 @@
 
 require_once dirname(__DIR__) . '/Helpers/FakeMySQLPDO.php';
 require_once dirname(__DIR__, 2) . '/lib/api_tree.php';
+require_once dirname(__DIR__, 2) . '/lib/api_automation.php';
 require_once dirname(__DIR__, 2) . '/lib/data_query.php';
 require_once dirname(__DIR__, 2) . '/lib/html_tree.php';
 require_once dirname(__DIR__, 2) . '/lib/api_aggregate.php';
@@ -155,6 +156,69 @@ test('new branches, copies and saved items are placed by the tree ordering (#901
 		->and($treeRows($this->db, 0))->toBe(['Alpha', 'Bravo', 'Charlie', 'Delta', '']);
 });
 
+test('the editor rejects stale parents and missing copy sources without inserting rows', function () use ($seedTree) : void {
+	$seedTree($this->db, TREE_ORDERING_NONE, [[1, 0, 1, 'Main'], [2, 1, 1, '', 7]]);
+	$this->db->exec("INSERT INTO host (id, deleted) VALUES (7, ''), (8, 'on');
+		CREATE TABLE graph_local (id INTEGER PRIMARY KEY);
+		INSERT INTO graph_tree (id, name) VALUES (2, 'Other');
+		INSERT INTO graph_tree_items (id, graph_tree_id, title) VALUES (3, 2, 'Other')");
+
+	foreach (['tbranch:2', 'tbranch:3', 'tbranch:99', 'thost:7'] as $parent) {
+		expect(api_tree_create_node(1, $parent, 0, 'Orphan'))->toBeFalse()
+			->and(api_tree_copy_node(1, 'thost:7', $parent, 0))->toBeFalse();
+	}
+
+	foreach (['tbranch:3', 'thost:7_tsite:5', 'thost:8', 'thost:99', 'tsite:99', 'tgraph:99'] as $source) {
+		expect(api_tree_copy_node(1, $source, '#', 0))->toBeFalse();
+	}
+
+	expect((int) $this->db->query('SELECT COUNT(*) FROM graph_tree_items')->fetchColumn())->toBe(3);
+});
+
+test('manual creation and repeated copies preserve jsTree indexes and sibling identities', function () use ($seedTree, $treeRows) : void {
+	$seedTree($this->db, TREE_ORDERING_NONE, [[1, 0, 1, 'A'], [2, 0, 2, 'B'], [3, 1, 2, '', 8], [4, 1, 3, '', 9]]);
+	$this->db->exec('INSERT INTO host (id) VALUES (7), (8), (9);
+		INSERT INTO sites (id) VALUES (5);
+		CREATE TABLE graph_local (id INTEGER PRIMARY KEY);
+		INSERT INTO graph_local VALUES (6);
+		INSERT INTO graph_templates_graph (local_graph_id) VALUES (6)');
+
+	ob_start();
+	api_tree_create_node(1, '#', 1, 'A');
+	api_tree_copy_node(1, 'thost:7', 'tbranch:1', 1);
+	api_tree_copy_node(1, 'thost:7', 'tbranch:1', 0);
+	api_tree_copy_node(1, 'tbranch:1', 'tbranch:2', 0);
+	api_tree_copy_node(1, 'tsite:5', 'tbranch:2', 1);
+	api_tree_copy_node(1, 'tgraph:6', 'tbranch:2', 2);
+	ob_end_clean();
+
+	expect($treeRows($this->db, 0))->toBe(['A', 'A (1)', 'B'])
+		->and($this->db->query('SELECT host_id FROM graph_tree_items WHERE parent = 1 ORDER BY position')->fetchAll(PDO::FETCH_COLUMN))->toBe([8, 7, 9])
+		->and($treeRows($this->db, 2))->toBe(['A', '', ''])
+		->and((int) $this->db->query('SELECT SUM(site_id + local_graph_id) FROM graph_tree_items WHERE parent = 2')->fetchColumn())->toBe(11);
+});
+
+test('the editor preserves unique siblings and reorders a renamed header', function () use ($seedTree, $treeRows) : void {
+	$seedTree($this->db, TREE_ORDERING_ALPHABETIC, [
+		[1, 0, 1, 'East'], [2, 0, 2, 'West'], [3, 1, 1, 'Site'], [4, 2, 1, 'Site'],
+		[5, 1, 2, '', 7], [6, 2, 2, '', 7],
+	]);
+
+	expect(api_tree_move_node(1, 'tbranch:4', 'tbranch:1', 0))->toBeFalse()
+		->and(api_tree_move_node(1, 'tbranch:6_thost:7', 'tbranch:1', 0))->toBeFalse();
+
+	ob_start();
+	api_tree_rename_node(1, 'tbranch:2', 'East');
+	$reply = json_decode(ob_get_clean(), true, flags: JSON_THROW_ON_ERROR);
+	expect($reply['result'])->toBe('false')->and($reply['text'])->toBe('West');
+
+	ob_start();
+	api_tree_rename_node(1, 'tbranch:2', 'Central');
+	ob_end_clean();
+	expect($treeRows($this->db, 0))->toBe(['Central', 'East'])
+		->and($treeRows($this->db, 2))->toBe(['Site', '']);
+});
+
 test('deleting a branch removes every nested branch and leaf beneath it (#9018)', function () use ($seedTree) : void {
 	$seedTree($this->db, TREE_ORDERING_NONE, [
 		[10, 0, 1, 'Doomed'], [11, 0, 2, 'Kept'],
@@ -162,9 +226,65 @@ test('deleting a branch removes every nested branch and leaf beneath it (#9018)'
 		[40, 11, 1, 'Kept child'],
 	]);
 
+	$this->db->exec('CREATE TABLE reports_items (id INTEGER PRIMARY KEY, item_type INTEGER, tree_id INTEGER, branch_id INTEGER)');
+	$this->db->exec('INSERT INTO reports_items VALUES (1,3,1,10), (2,3,1,30), (3,3,1,40), (4,3,1,0), (5,3,2,0), (6,1,1,10)');
+
 	api_tree_delete_node(1, 'tbranch:10');
 
+	expect($this->db->query('SELECT id FROM reports_items ORDER BY id')->fetchAll(PDO::FETCH_COLUMN))->toBe([3, 4, 5, 6]);
+
 	expect(array_map('intval', $this->db->query('SELECT id FROM graph_tree_items ORDER BY id')->fetchAll(PDO::FETCH_COLUMN)))->toBe([11, 40]);
+
+	expect(api_tree_delete_tree(1))->toBeTrue()
+		->and($this->db->query('SELECT id FROM reports_items ORDER BY id')->fetchAll(PDO::FETCH_COLUMN))->toBe([5, 6])
+		->and((int) $this->db->query('SELECT COUNT(*) FROM graph_tree_items')->fetchColumn())->toBe(0)
+		->and((int) $this->db->query('SELECT COUNT(*) FROM graph_tree')->fetchColumn())->toBe(0);
+});
+
+test('a failed deletion rolls back both the subtree and its report items', function () use ($seedTree) : void {
+	$seedTree($this->db, TREE_ORDERING_NONE, [[1, 0, 1, 'Parent'], [2, 1, 1, 'Child']]);
+	$this->db->exec("CREATE TABLE reports_items (item_type INTEGER, tree_id INTEGER, branch_id INTEGER);
+		INSERT INTO reports_items VALUES (3, 1, 1), (3, 1, 2);
+		CREATE TRIGGER prevent_delete BEFORE DELETE ON graph_tree_items WHEN OLD.id = 1
+		BEGIN SELECT RAISE(ABORT, 'parent in use'); END");
+
+	api_tree_delete_node(1, 'tbranch:1');
+
+	expect($this->db->inTransaction())->toBeFalse()
+		->and((int) $this->db->query('SELECT COUNT(*) FROM graph_tree_items')->fetchColumn())->toBe(2)
+		->and((int) $this->db->query('SELECT COUNT(*) FROM reports_items')->fetchColumn())->toBe(2)
+		->and(api_tree_delete_tree(1))->toBeFalse()
+		->and($this->db->inTransaction())->toBeFalse()
+		->and((int) $this->db->query('SELECT COUNT(*) FROM graph_tree_items')->fetchColumn())->toBe(2)
+		->and((int) $this->db->query('SELECT COUNT(*) FROM reports_items')->fetchColumn())->toBe(2);
+});
+
+test('a failed position update rolls back the deletion and its report reference', function () use ($seedTree, $treeRows) : void {
+	$seedTree($this->db, TREE_ORDERING_NONE, [[1, 0, 1, 'First'], [2, 0, 2, 'Second']]);
+	$this->db->exec("CREATE TABLE reports_items (item_type INTEGER, tree_id INTEGER, branch_id INTEGER);
+		INSERT INTO reports_items VALUES (3, 1, 1);
+		CREATE TRIGGER keep_position BEFORE UPDATE OF position ON graph_tree_items
+		BEGIN SELECT RAISE(ABORT, 'position is locked'); END");
+
+	api_tree_delete_node(1, 'tbranch:1');
+	expect($this->db->inTransaction())->toBeFalse()
+		->and($treeRows($this->db, 0))->toBe(['First', 'Second'])
+		->and($this->db->query('SELECT branch_id FROM reports_items')->fetchColumn())->toBe(1);
+});
+
+test('a failed descendant write preserves the entire branch and its reports', function () use ($seedTree) : void {
+	$seedTree($this->db, TREE_ORDERING_NONE, [[1, 0, 1, 'A'], [2, 1, 1, 'B'], [3, 2, 1, 'C']]);
+	$this->db->exec("CREATE TABLE reports_items (item_type INTEGER, tree_id INTEGER, branch_id INTEGER);
+		INSERT INTO reports_items VALUES (3, 1, 3);
+		CREATE TRIGGER keep_child BEFORE DELETE ON graph_tree_items WHEN OLD.id = 3
+		BEGIN SELECT RAISE(ABORT, 'preserve child'); END");
+
+	api_tree_delete_node(1, 'tbranch:1');
+	api_tree_delete_node(1, 'tbranch:99');
+
+	expect((int) $this->db->query('SELECT COUNT(*) FROM graph_tree_items')->fetchColumn())->toBe(3)
+		->and((int) $this->db->query('SELECT branch_id FROM reports_items')->fetchColumn())->toBe(3)
+		->and($this->db->inTransaction())->toBeFalse();
 });
 
 test('moving a node renumbers its new siblings and re-sorts inheriting subtrees by the new parent ordering (#9018)', function () use ($seedTree, $treeRows) : void {
@@ -188,6 +308,201 @@ test('moving a node renumbers its new siblings and re-sorts inheriting subtrees 
 		->and($treeRows($this->db, 5))->toBe(['9', '10', '100'])
 		->and($treeRows($this->db, 8))->toBe(['1', '3', '20'])
 		->and($treeRows($this->db, 14))->toBe(['2', '1']);
+});
+
+test('api_tree_move_node renumbers siblings within the same tree only (#9018)', function () use ($seedTree) : void {
+	$seedTree($this->db, TREE_ORDERING_NONE, [[10, 0, 3, 'Last'], [20, 0, 1, 'First'], [21, 0, 2, 'Second']]);
+	$this->db->exec("INSERT INTO graph_tree (id, name) VALUES (2, 'Other')");
+	$this->db->exec("INSERT INTO graph_tree_items (id, graph_tree_id, title, position) VALUES (22, 2, 'Unrelated', 1)");
+
+	api_tree_move_node(1, 'tbranch:10', 'tbranch:0', 0);
+
+	expect($this->db->query('SELECT id, position FROM graph_tree_items ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR))
+		->toBe([10 => 1, 20 => 2, 21 => 3, 22 => 1]);
+});
+
+test('manual moves retain the requested index in both directions', function () use ($seedTree, $treeRows) : void {
+	$seedTree($this->db, TREE_ORDERING_NONE, [[1, 0, 1, 'A'], [2, 0, 2, 'B'], [3, 0, 3, 'C'], [4, 0, 4, 'D']]);
+
+	foreach (range(0, 3) as $from) {
+		foreach (range(0, 3) as $to) {
+			$this->db->exec('UPDATE graph_tree_items SET position = id');
+			$expected = ['A', 'B', 'C', 'D'];
+			$moved    = array_splice($expected, $from, 1);
+			array_splice($expected, $to, 0, $moved);
+			api_tree_move_node(1, 'tbranch:' . ($from + 1), '#', $to);
+
+			expect($treeRows($this->db, 0))->toBe($expected);
+		}
+	}
+});
+
+test('delete then insert preserves every manual jsTree index', function (string $operation) use ($seedTree, $treeRows) : void {
+	$seedTree($this->db, TREE_ORDERING_NONE, []);
+	$this->db->exec('CREATE TABLE reports_items (item_type INTEGER, tree_id INTEGER, branch_id INTEGER)');
+	$this->db->exec("INSERT INTO host (id, description) VALUES (7, 'Device')");
+	$insert = $this->db->prepare('INSERT INTO graph_tree_items (id, graph_tree_id, title, position) VALUES (?, 1, ?, ?)');
+
+	for ($size = 2; $size <= 6; $size++) {
+		$ids = range(1, $size);
+
+		foreach ($ids as $deleted) {
+			for ($index = 0; $index < $size; $index++) {
+				$this->db->exec('DELETE FROM graph_tree_items');
+				$expected = [];
+
+				foreach ($ids as $id) {
+					$insert->execute([$id, 'Branch ' . $id, $id]);
+
+					if ($id !== $deleted) {
+						$expected[] = 'Branch ' . $id;
+					}
+				}
+
+				api_tree_delete_node(1, 'tbranch:' . $deleted);
+				$positions = fn () => $this->db->query('SELECT position FROM graph_tree_items ORDER BY position')->fetchAll(PDO::FETCH_COLUMN);
+				expect($positions())->toBe(range(1, $size - 1));
+
+				// Existing trees can also have gaps from earlier edits.
+				$this->db->exec('UPDATE graph_tree_items SET position = 2 * position');
+				ob_start();
+
+				if ($operation === 'create') {
+					api_tree_create_node(1, '#', $index, 'New');
+				} else {
+					api_tree_copy_node(1, 'thost:7', '#', $index);
+				}
+
+				ob_end_clean();
+				array_splice($expected, $index, 0, [$operation === 'create' ? 'New' : '']);
+				expect($treeRows($this->db, 0))->toBe($expected)
+					->and($positions())->toBe($ids);
+			}
+		}
+	}
+})->with(['create', 'copy']);
+
+test('moving between manual parents closes the old gap and keeps mixed item order', function () use ($seedTree, $treeRows) : void {
+	$seedTree($this->db, TREE_ORDERING_NONE, [
+		[1, 0, 1, 'Source'], [2, 0, 2, 'Destination'],
+		[3, 1, 1, '', 7], [4, 1, 2, 'Remaining'], [5, 2, 1, 'Last'],
+	]);
+	$this->db->exec("INSERT INTO host (id, description) VALUES (7, 'Device')");
+	expect(api_tree_move_node(1, 'tbranch:3_thost:7', 'tbranch:2', 0))->toBeTrue()
+		->and($treeRows($this->db, 2))->toBe(['', 'Last'])
+		->and($this->db->query('SELECT position FROM graph_tree_items WHERE id = 4')->fetchColumn())->toBe(1);
+});
+
+test('a failed alphabetical sort rolls back the new branch', function () use ($seedTree, $treeRows) : void {
+	$seedTree($this->db, TREE_ORDERING_ALPHABETIC, [[1, 0, 1, 'B'], [2, 0, 2, 'C']]);
+	$this->db->exec("CREATE TRIGGER keep_position BEFORE UPDATE OF position ON graph_tree_items WHEN OLD.id = 1
+		BEGIN SELECT RAISE(ABORT, 'position is locked'); END");
+
+	expect(api_tree_create_node(1, '#', 2, 'A'))->toBeFalse()
+		->and($this->db->inTransaction())->toBeFalse()
+		->and($treeRows($this->db, 0))->toBe(['B', 'C']);
+});
+
+test('a failed sibling update rolls back inserts and cross-parent moves', function () use ($seedTree) : void {
+	$seedTree($this->db, TREE_ORDERING_NONE, [
+		[1, 0, 1, 'Source'], [2, 0, 2, 'Destination'], [3, 1, 1, 'Moved'], [4, 1, 2, 'Kept'],
+	]);
+	$this->db->exec("INSERT INTO host (id, description) VALUES (7, 'Device');
+		CREATE TRIGGER keep_position BEFORE UPDATE OF position ON graph_tree_items WHEN OLD.id = 4
+		BEGIN SELECT RAISE(ABORT, 'position is locked'); END");
+	$snapshot = fn () => $this->db->query('SELECT * FROM graph_tree_items ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+	$before   = $snapshot();
+
+	expect(api_tree_create_node(1, 'tbranch:1', 0, 'New'))->toBeFalse()
+		->and(api_tree_copy_node(1, 'thost:7', 'tbranch:1', 0))->toBeFalse()
+		->and(api_tree_move_node(1, 'tbranch:3', 'tbranch:2', 0))->toBeFalse()
+		->and($this->db->inTransaction())->toBeFalse()
+		->and($snapshot())->toBe($before);
+});
+
+test('tree moves reject cyclic, stale, leaf and foreign destinations without changing siblings', function () use ($seedTree) : void {
+	$seedTree($this->db, TREE_ORDERING_NONE, [
+		[1, 0, 1, 'A', 0, TREE_ORDERING_NONE], [2, 1, 1, 'B', 0, TREE_ORDERING_NONE],
+		[3, 2, 1, 'C', 0, TREE_ORDERING_NONE], [4, 0, 2, 'Device', 8],
+	]);
+	$this->db->exec("INSERT INTO graph_tree (id, name) VALUES (2, 'Other')");
+	$this->db->exec("INSERT INTO graph_tree_items (id, graph_tree_id, title) VALUES (5, 2, 'Elsewhere')");
+	$rows   = fn () => $this->db->query('SELECT id, parent, position FROM graph_tree_items ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+	$before = $rows();
+
+	foreach ([3, 1, 4, 5, 999] as $parent) {
+		api_tree_move_node(1, 'tbranch:1', 'tbranch:' . $parent, 0);
+		expect($rows())->toBe($before);
+	}
+
+	api_tree_move_node(1, 'tbranch:5', '#', 0);
+	expect($rows())->toBe($before);
+});
+
+test('imported branches round trip within the target tree even when root names repeat', function () use ($seedTree) : void {
+	$seedTree($this->db, TREE_ORDERING_NONE, [[1, 0, 1, 'Region']]);
+	$this->db->exec("INSERT INTO graph_tree (id, name) VALUES (2, 'Other')");
+	$path            = [['title' => 'Region'], ['title' => 'West']];
+	[$tree, $branch] = automation_tree_rule_create_tree(['name' => 'Other'], $path);
+
+	expect((int) $tree)->toBe(2)
+		->and(api_tree_valid_parent($tree, $branch))->toBeTrue()
+		->and(array_column(automation_device_rule_export_branches($tree, $branch), 'title'))->toBe(['Region', 'West'])
+		->and(automation_tree_rule_create_tree(['name' => 'Other'], $path))->toEqual([$tree, $branch]);
+});
+
+test('automation rejects partial, cyclic and ambiguous paths but keeps a real root', function () use ($seedTree) : void {
+	$seedTree($this->db, TREE_ORDERING_NONE, [
+		[1, 99, 1, 'Detached'], [2, 3, 1, 'Cycle'], [3, 2, 1, 'Cycle child'],
+		[4, 0, 1, '', 7], [5, 0, 2, 'Repeated'], [6, 0, 3, 'Repeated'],
+	]);
+
+	foreach ([1, 2, 4, 99] as $id) {
+		$path = automation_device_rule_export_branches(1, $id);
+		$rule = ['hash' => 'detached', 'name' => 'Detached', 'tree_item_id' => $id,
+			'tree_data'    => ['name' => 'Main'], 'tree_branch_data' => $path];
+
+		expect($path)->toBeEmpty()
+			->and(automation_tree_rule_import(['tree_rules' => [$rule]], true)['failure'])->not->toBeEmpty();
+	}
+
+	expect(automation_tree_rule_create_tree(['name' => 'Main'], [['title' => 'Repeated']]))->toBe([0, 0])
+		->and(automation_import_tree_path(['tree_item_id' => 0, 'tree_data' => ['name' => 'Main'], 'tree_branch_data' => []]))->toEqual([1, 0]);
+
+	$this->db->exec("INSERT INTO graph_tree (id, name) VALUES (2, 'Main')");
+	expect(automation_tree_rule_create_tree(['name' => 'Main'], [['title' => 'New']]))->toBe([0, 0])
+		->and((int) $this->db->query('SELECT COUNT(*) FROM graph_tree_items')->fetchColumn())->toBe(6);
+});
+
+test('an imported branch takes its requested rank exactly once', function () use ($seedTree, $treeRows) : void {
+	$seedTree($this->db, TREE_ORDERING_NONE, [[1, 0, 1, 'A'], [2, 0, 2, 'C']]);
+
+	foreach ([1, 2] as $pass) {
+		automation_tree_rule_create_tree(['name' => 'Main'], [['title' => 'B', 'position' => 2]]);
+		expect($treeRows($this->db, 0))->toBe(['A', 'B', 'C'])
+			->and($this->db->query('SELECT position FROM graph_tree_items ORDER BY position')->fetchAll(PDO::FETCH_COLUMN))->toBe([1, 2, 3]);
+	}
+});
+
+test('a failed tree import leaves the existing device rule mapping intact', function () : void {
+	$this->db->exec("CREATE TABLE host_template (id INTEGER PRIMARY KEY, hash TEXT, name TEXT);
+		INSERT INTO host_template VALUES (1, 'host', 'Router');
+		CREATE TABLE automation_templates (id INTEGER PRIMARY KEY, hash TEXT, host_template INTEGER);
+		INSERT INTO automation_templates VALUES (2, 'template', 1);
+		CREATE TABLE automation_tree_rules (id INTEGER PRIMARY KEY, hash TEXT);
+		CREATE TABLE automation_templates_rules (id INTEGER PRIMARY KEY, hash TEXT, template_id INTEGER, rule_type INTEGER, rule_id INTEGER);
+		INSERT INTO automation_templates_rules VALUES (3, 'mapping', 2, 2, 123)");
+
+	$result = automation_template_import(['device' => [[
+		'hash'          => 'template',
+		'host_template' => 'host',
+		'graph_rules'   => [],
+		'tree_rules'    => [['hash' => 'missing', 'name' => 'Missing', 'tree_item_id' => 99, 'tree_data' => ['name' => 'Main'], 'tree_branch_data' => []]],
+		'device_rules'  => [['hash' => 'mapping', 'rule_type' => 2, 'rule_id' => 'missing']],
+	]]], true);
+
+	expect($result['failure'])->not->toBeEmpty()
+		->and((int) $this->db->query('SELECT rule_id FROM automation_templates_rules WHERE id = 3')->fetchColumn())->toBe(123);
 });
 
 test('sorting a branch that no longer exists changes nothing (#9018)', function () use ($seedTree) : void {

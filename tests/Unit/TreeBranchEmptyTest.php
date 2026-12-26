@@ -315,8 +315,8 @@ test('the permission resets clear the per-request visibility cache', function (s
 test('moving an item to another parent records the change and clears the cache', function () {
 	$move = function_body('lib/api_tree.php', 'api_tree_move_node');
 
-	expect(preg_match("/if \\(\\\$data\\['parent'\\] != \\\$pdata\\['leaf_id'\\]\\) \\{(.*?)\\n\\t\\} elseif/s", $move, $reparent))->toBe(1)
-		->and($reparent[1])->toMatch("/set_config_option\\('time_last_change_branch', time\\(\\)\\);\\s*reset_tree_visible_branches\\(\\);/");
+	// the move commits a new parent or position in one transaction, then records it
+	expect($move)->toMatch("/db_commit_transaction\\(\\)\\) \\{\\s*return false;\\s*\\}\\s*\\\$transaction = false;\\s*(?:\\/\\/[^\\n]*\\s*)*set_config_option\\('time_last_change_branch', time\\(\\)\\);\\s*reset_tree_visible_branches\\(\\);/");
 });
 
 test('an edited tree item clears the cache as a new one does', function () {

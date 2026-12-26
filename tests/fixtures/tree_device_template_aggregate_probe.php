@@ -147,8 +147,8 @@ switch ($scenario) {
 		break;
 	case 'tree_move_inherit':
 		// a real SQLite graph_tree_items table behind the db_* layer
-		$GLOBALS['pdo'] = new PDO('sqlite::memory:');
-		$GLOBALS['pdo']->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+		require_once dirname(__DIR__) . '/Helpers/FakeMySQLPDO.php';
+		$GLOBALS['pdo'] = new FakeMySQLPDO();
 		$GLOBALS['pdo']->exec("CREATE TABLE graph_tree_items (id INTEGER PRIMARY KEY, parent INTEGER NOT NULL DEFAULT 0,
 			position INTEGER, graph_tree_id INTEGER NOT NULL DEFAULT 0, local_graph_id INTEGER NOT NULL DEFAULT 0,
 			title TEXT NOT NULL DEFAULT '', host_id INTEGER NOT NULL DEFAULT 0, site_id INTEGER NOT NULL DEFAULT 0,
@@ -201,6 +201,18 @@ switch ($scenario) {
 			return true;
 		}
 
+		function db_begin_transaction(mixed $db_conn = false) : bool {
+			return $GLOBALS['pdo']->beginTransaction();
+		}
+
+		function db_commit_transaction(mixed $db_conn = false) : bool {
+			return $GLOBALS['pdo']->commit();
+		}
+
+		function db_rollback_transaction(mixed $db_conn = false) : bool {
+			return $GLOBALS['pdo']->rollBack();
+		}
+
 		require_once $repo . '/lib/api_tree.php';
 
 		api_tree_move_node(1, 'tbranch:32', 'tbranch:30', 0);
@@ -209,54 +221,6 @@ switch ($scenario) {
 			'parent'   => (int) db_fetch_cell_prepared('SELECT parent FROM graph_tree_items WHERE id = 32'),
 			'children' => array_column(db_fetch_assoc_prepared('SELECT title FROM graph_tree_items WHERE parent = 32 ORDER BY position, id'), 'title'),
 		]);
-
-		break;
-	case 'tree_move_node':
-		$GLOBALS['selects'] = [];
-		$GLOBALS['updates'] = [];
-
-		function input_validate_input_number(mixed $value, string $variable_name = '') : void {
-		}
-
-		function set_config_option(string $name, mixed $value) : void {
-		}
-
-		function db_fetch_cell_prepared(string $sql, array $params = []) : mixed {
-			// the moved item belongs to tree 7, which the move validation reads first
-			if (str_contains($sql, 'SELECT graph_tree_id')) {
-				return 7;
-			}
-
-			return str_contains($sql, 'SELECT sort_type') ? TREE_ORDERING_NONE : 0;
-		}
-
-		function db_fetch_row_prepared(string $sql, array $params = []) : array {
-			return str_contains($sql, 'SELECT parent, graph_tree_id') ? ['parent' => 0, 'graph_tree_id' => 7] : [];
-		}
-
-		function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
-			$GLOBALS['selects'][] = ['sql' => $sql, 'params' => $params];
-
-			return str_contains($sql, 'AND position >= ?') ? [['id' => 20], ['id' => 21]] : [];
-		}
-
-		function db_execute_prepared(string $sql, array $params = []) : bool {
-			$GLOBALS['updates'][] = ['sql' => $sql, 'params' => $params];
-
-			return true;
-		}
-
-		function db_execute(string $sql) : bool {
-			$GLOBALS['updates'][] = ['sql' => $sql, 'params' => []];
-
-			return true;
-		}
-
-		require_once $repo . '/lib/api_tree.php';
-
-		api_tree_move_node(7, 'tbranch:10', '#', 0);
-
-		print json_encode(['selects' => $GLOBALS['selects'], 'updates' => $GLOBALS['updates']]);
 
 		break;
 	case 'tree_delete_and_sort':

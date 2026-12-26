@@ -5468,9 +5468,14 @@ function automation_device_rule_export(mixed $template_ids) : array {
  */
 function automation_tree_rule_create_tree(array $tree_data, array $branch_data) : array {
 	if (cacti_sizeof($tree_data)) {
-		$tree_id = db_fetch_cell_prepared('SELECT id FROM graph_tree WHERE name = ?', [$tree_data['name']]);
+		$trees = db_fetch_assoc_prepared('SELECT id FROM graph_tree WHERE name = ? LIMIT 2', [$tree_data['name']]);
 
-		$parent = 0;
+		if ($trees === false || cacti_sizeof($trees) > 1) {
+			return [0, 0];
+		}
+
+		$tree_id = $trees[0]['id'] ?? 0;
+		$parent  = 0;
 
 		if (empty($tree_id)) {
 			$save       = [];
@@ -5487,43 +5492,60 @@ function automation_tree_rule_create_tree(array $tree_data, array $branch_data) 
 			$tree_id = sql_save($save, 'graph_tree');
 		}
 
-		if (!empty($tree_id)) {
-			if (cacti_sizeof($branch_data)) {
-				$parent = 0;
-
-				foreach ($branch_data as $branch) {
-					$branch_id = db_fetch_cell_prepared('SELECT id
-						FROM graph_tree_items
-						WHERE parent = ?
-						AND title = ?',
-						[$parent, $branch['title']]);
-
-					if (empty($branch_id)) {
-						$save = [];
-						$save = $branch;
-
-						// what we know from the imported object
-						$save['id']            = 0;
-						$save['parent']        = $parent;
-						$save['graph_tree_id'] = $tree_id;
-
-						// since we are only dealing with branches
-						$save['local_graph_id'] = 0;
-						$save['host_id']        = 0;
-						$save['site_id']        = 0;
-
-						$parent = sql_save($save, 'graph_tree_items');
-					} else {
-						$parent = $branch_id;
-					}
-				}
-			}
+		if (!$tree_id || !api_tree_acquire_write_lock($tree_id)) {
+			return [0, 0];
 		}
 
-		// branches may have been added to the tree
-		reset_tree_visible_branches();
+		try {
+			if (!api_tree_valid_parent($tree_id, 0)) {
+				return [0, 0];
+			}
 
-		return [$tree_id, $parent];
+			foreach ($branch_data as $branch) {
+				$branch_id = api_tree_find_sibling($tree_id, $parent, 0, $branch['title']);
+
+				// An older tree can have two headers with this name. Neither is a safe match.
+				if ($branch_id && api_tree_find_sibling($tree_id, $parent, $branch_id, $branch['title'])) {
+					return [0, 0];
+				}
+
+				if (!$branch_id) {
+					$save                   = ['id' => 0] + $branch;
+					$save['parent']         = $parent;
+					$save['graph_tree_id']  = $tree_id;
+					$save['local_graph_id'] = 0;
+					$save['host_id']        = 0;
+					$save['site_id']        = 0;
+					// The source rank may already be occupied in the destination.
+					$save['position'] = max(1, (int) ($branch['position'] ?? 0));
+
+					if (empty($branch['position'])) {
+						$save['position'] = 1 + (int) db_fetch_cell_prepared('SELECT COUNT(*) FROM graph_tree_items
+							WHERE graph_tree_id = ? AND parent = ?', [$tree_id, $parent]);
+					}
+
+					$branch_id        = sql_save($save, 'graph_tree_items');
+
+					if ($branch_id) {
+						api_tree_renumber_siblings($tree_id, $parent, $branch_id, $save['position']);
+						api_tree_sort_branch($branch_id, $tree_id, true, false);
+						set_config_option('time_last_change_branch', time());
+					}
+				}
+
+				if (!$branch_id || !api_tree_valid_parent($tree_id, $branch_id)) {
+					return [0, 0];
+				}
+
+				$parent = $branch_id;
+			}
+
+			return [$tree_id, $parent];
+		} finally {
+			// branches may have been added to the tree, even on a later failure
+			reset_tree_visible_branches();
+			api_tree_release_write_lock($tree_id);
+		}
 	} else {
 		return [0, 0];
 	}
@@ -5537,39 +5559,28 @@ function automation_tree_rule_create_tree(array $tree_data, array $branch_data) 
  * @return array The exported branches.
  */
 function automation_device_rule_export_branches(int $tree_id, int $branch_id) : array {
-	if ($branch_id == 0) {
-		return [];
-	}
-
 	$branches = [];
+	$seen     = [];
 
-	while (true) {
-		$branch = db_fetch_row_prepared('SELECT *
+	while ($branch_id != 0) {
+		if (isset($seen[$branch_id])) {
+			return [];
+		}
+
+		$seen[$branch_id] = true;
+		$branch           = db_fetch_row_prepared('SELECT *
 			FROM graph_tree_items
-			WHERE graph_tree_id = ?
-			AND id = ?',
+			WHERE graph_tree_id = ? AND id = ?
+			AND local_graph_id = 0 AND host_id = 0 AND site_id = 0',
 			[$tree_id, $branch_id]);
 
-		if (cacti_sizeof($branch)) {
-			$parent = $branch['parent'];
-
-			unset($branch['id']);
-			unset($branch['parent']);
-			unset($branch['graph_tree_id']);
-			unset($branch['local_graph_id']);
-			unset($branch['host_id']);
-			unset($branch['site_id']);
-
-			$branches[] = $branch;
-
-			if ($parent == 0) {
-				break;
-			} else {
-				$branch_id = $parent;
-			}
-		} else {
-			break;
+		if (!is_array($branch) || !$branch) {
+			return [];
 		}
+
+		$branch_id = (int) $branch['parent'];
+		unset($branch['id'], $branch['parent'], $branch['graph_tree_id'], $branch['local_graph_id'], $branch['host_id'], $branch['site_id']);
+		$branches[] = $branch;
 	}
 
 	return array_reverse($branches);
@@ -6295,6 +6306,16 @@ function automation_graph_rule_import(mixed $json_data) : array {
 	return $debug_data;
 }
 
+/** An empty path represents the root only when the exported rule actually targeted it. */
+function automation_import_tree_path(array $rule) : array {
+	if (!is_array($rule['tree_data'] ?? null) || !is_array($rule['tree_branch_data'] ?? null) ||
+		(!empty($rule['tree_item_id']) && !$rule['tree_branch_data'])) {
+		return [0, 0];
+	}
+
+	return automation_tree_rule_create_tree($rule['tree_data'], $rule['tree_branch_data']);
+}
+
 /**
  * Imports automation tree rules from JSON data.
  *
@@ -6339,8 +6360,14 @@ function automation_tree_rule_import(mixed $json_data, bool $tree_branches = fal
 			unset($save['tree_branch_data']);
 
 			if ($tree_branches) {
-				if (isset($rule['tree_data']) && isset($rule['tree_branch_data'])) {
-					[$save['tree_id'], $save['tree_item_id']] = automation_tree_rule_create_tree($rule['tree_data'], $rule['tree_branch_data']);
+				[$save['tree_id'], $save['tree_item_id']] = automation_import_tree_path($rule);
+
+				if (!$save['tree_id']) {
+					$debug_data['failure'][] = CACTI_WEB
+						? __esc('Automation Tree Device Rule \'%s\' %s Failed!', $name, __('Import'))
+						: __('Automation Tree Device Rule \'%s\' %s Failed!', $name, __('Import'));
+
+					continue;
 				}
 			}
 
@@ -6664,6 +6691,8 @@ function automation_template_import(mixed $json_data, bool $tree_branches = fals
 					}
 				}
 
+				$failed_tree_rules = [];
+
 				if (cacti_sizeof($data['tree_rules'])) {
 					foreach ($data['tree_rules'] as $rule) {
 						$hash = $rule['hash'];
@@ -6684,8 +6713,15 @@ function automation_template_import(mixed $json_data, bool $tree_branches = fals
 						unset($save['tree_branch_data']);
 
 						if ($tree_branches) {
-							if (isset($rule['tree_data']) && isset($rule['tree_branch_data'])) {
-								[$save['tree_id'], $save['tree_item_id']] = automation_tree_rule_create_tree($rule['tree_data'], $rule['tree_branch_data']);
+							[$save['tree_id'], $save['tree_item_id']] = automation_import_tree_path($rule);
+
+							if (!$save['tree_id']) {
+								$failed_tree_rules[$hash] = true;
+								$debug_data['failure'][]  = CACTI_WEB
+									? __esc('Automation Tree Device Rule \'%s\' %s Failed!', $name, __('Import'))
+									: __('Automation Tree Device Rule \'%s\' %s Failed!', $name, __('Import'));
+
+								continue;
 							}
 						}
 
@@ -6802,14 +6838,17 @@ function automation_template_import(mixed $json_data, bool $tree_branches = fals
 								WHERE hash = ?',
 								[$rule['rule_id']]);
 						} elseif ($rule['rule_type'] == 2) { // Tree Rules
+							if (isset($failed_tree_rules[$rule['rule_id']])) {
+								continue;
+							}
+
 							$save['rule_id'] = db_fetch_cell_prepared('SELECT id
 								FROM automation_tree_rules
 								WHERE hash = ?',
 								[$rule['rule_id']]);
 						}
 
-						// save the automation network first
-						$id = sql_save($save, 'automation_templates_rules');
+						$id = $save['rule_id'] ? sql_save($save, 'automation_templates_rules') : false;
 
 						if ($id) {
 							if (CACTI_WEB) {

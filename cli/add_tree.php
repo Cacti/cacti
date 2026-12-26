@@ -361,6 +361,12 @@ if (cacti_sizeof($parms)) {
 			$sortMethods[$sortMethod],
 			false);
 
+		if ($nodeId === false) {
+			print "ERROR: Unable to add node to tree $treeId under parent $parentNode" . PHP_EOL;
+
+			exit(1);
+		}
+
 		print "Added Node node-id: ($nodeId)" . PHP_EOL;
 
 		exit(0);

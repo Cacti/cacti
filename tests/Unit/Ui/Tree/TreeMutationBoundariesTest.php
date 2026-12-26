@@ -65,8 +65,9 @@ test('creating and copying a branch sort only the destination siblings', functio
 	} finally {
 		ob_end_clean();
 	}
-	expect($copy['id'])->toMatch('/^tbranch:\d+$/')
-		->and(TreeSqliteFixture::childTitles(0))->toBe(['A', 'B', 'B', 'C'])
+	// a copy onto a parent that already has a branch of that title reuses it
+	expect($copy['id'])->toBe($response['id'])
+		->and(TreeSqliteFixture::childTitles(0))->toBe(['A', 'B', 'C'])
 		->and(TreeSqliteFixture::childTitles(1))->toBe(['B'])
 		->and(TreeSqliteFixture::childTitles(0, 2))->toBe(['D']);
 });

@@ -129,6 +129,7 @@ function api_data_source_disable_multi($ids) {
 require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 
 \cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/api_device.php', 'api_device_remove_ungraphed_data_sources', __NAMESPACE__);
+\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/api_device.php', 'api_device_tree_report_cleanup', __NAMESPACE__);
 \cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/api_device.php', 'api_device_remove', __NAMESPACE__);
 \cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/api_device.php', 'api_device_remove_multi', __NAMESPACE__);
 

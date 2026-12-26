@@ -181,7 +181,9 @@ switch (grv('action')) {
 			exit;
 		}
 
-		api_tree_copy_node(grv('tree_id'), grv('id'), grv('parent'), grv('position'));
+		if (!api_tree_copy_node(grv('tree_id'), grv('id'), grv('parent'), grv('position'))) {
+			http_response_code(409);
+		}
 
 		break;
 	case 'create_node':
@@ -192,7 +194,9 @@ switch (grv('action')) {
 			exit;
 		}
 
-		api_tree_create_node(grv('tree_id'), grv('id'), grv('position'), gnrv('text'));
+		if (!api_tree_create_node(grv('tree_id'), grv('id'), grv('position'), gnrv('text'))) {
+			http_response_code(409);
+		}
 
 		break;
 	case 'delete_node':
@@ -214,7 +218,9 @@ switch (grv('action')) {
 			exit;
 		}
 
-		api_tree_move_node(grv('tree_id'), grv('id'), grv('parent'), grv('position'));
+		if (!api_tree_move_node(grv('tree_id'), grv('id'), grv('parent'), grv('position'))) {
+			http_response_code(409);
+		}
 
 		break;
 	case 'rename_node':
@@ -630,15 +636,6 @@ function form_save() : void {
 			tree_require_edit_permission((int) grv('id'));
 		}
 
-		if (gfrv('id') > 0) {
-			$prev_order = db_fetch_cell_prepared('SELECT sort_type
-				FROM graph_tree
-				WHERE id = ?',
-				[grv('id')]);
-		} else {
-			$prev_order = 1;
-		}
-
 		$save['id']            = grv('id');
 		$save['name']          = form_input_validate(gnrv('name'), 'name', '', false, 3);
 		$save['sort_type']     = form_input_validate(gnrv('sort_type'), 'sort_type', '', true, 3);
@@ -657,17 +654,28 @@ function form_save() : void {
 		}
 
 		if (!is_error_message()) {
-			$tree_id = sql_save($save, 'graph_tree');
+			$existing = (int) $save['id'];
+			$tree_id  = false;
+
+			if (!$existing || api_tree_acquire_write_lock($existing)) {
+				try {
+					$prev_order = $existing ? db_fetch_cell_prepared('SELECT sort_type FROM graph_tree WHERE id = ?', [$existing]) : null;
+					$tree_id    = sql_save($save, 'graph_tree');
+
+					if ($tree_id && $existing && $save['sort_type'] != $prev_order && $save['sort_type'] != TREE_ORDERING_NONE) {
+						api_tree_sort_branch(0, $tree_id);
+						set_config_option('time_last_change_branch', time());
+						reset_tree_visible_branches();
+					}
+				} finally {
+					if ($existing) {
+						api_tree_release_write_lock($existing);
+					}
+				}
+			}
 
 			if ($tree_id) {
 				raise_message(1);
-
-				// sort the tree using the algorithm chosen by the user
-				if ($save['sort_type'] != $prev_order) {
-					if ($save['sort_type'] != TREE_ORDERING_NONE) {
-						api_tree_sort_branch(0, $tree_id);
-					}
-				}
 
 				if (empty($save['id'])) {
 					/**
@@ -717,8 +725,11 @@ function form_actions() : void {
 
 		if ($selected_items != false && $tree_in !== '') {
 			if (gnrv('drp_action') == '1') { // delete
-				db_execute_prepared("DELETE FROM graph_tree WHERE id IN ($tree_in)", $tree_params);
-				db_execute_prepared("DELETE FROM graph_tree_items WHERE graph_tree_id IN ($tree_in)", $tree_params);
+				foreach ($tree_params as $tree_id) {
+					if (!api_tree_delete_tree((int) $tree_id)) {
+						raise_message(2);
+					}
+				}
 
 				/**
 				 * Save the last time a tree or branch was created/updated
@@ -1395,7 +1406,10 @@ function tree_edit(bool $partial = false) : void {
 			})
 			.on('move_node.jstree', function (e, data) {
 				$.post('?action=move_node', { 'id' : data.node.id, 'tree_id' : $('#id').val(), 'parent' : data.parent, 'position' : data.position, '__csrf_magic' : csrfMagicToken })
-					.always(function () {
+					.fail(function () {
+						data.instance.refresh();
+					})
+					.done(function () {
 						var st = data.instance.get_state();
 						data.instance.load_node(data.instance.get_parent(data.node.id), function () { this.set_state(st); });
 					});

@@ -30,7 +30,7 @@ $root   = dirname(__DIR__, 3);
 $slices = [
 	$root . '/lib/aggregate.php'     => ['api_aggregate_remove_multi', 'api_aggregate_convert_to_graph'],
 	$root . '/lib/api_aggregate.php' => ['aggregate_create_update'],
-	$root . '/lib/api_device.php'    => ['api_device_remove', 'api_device_remove_multi'],
+	$root . '/lib/api_device.php'    => ['api_device_tree_report_cleanup', 'api_device_remove', 'api_device_remove_multi'],
 ];
 
 foreach ($slices as $file => $functions) {

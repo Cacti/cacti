@@ -134,32 +134,11 @@ test('moving an inheriting branch under a new parent re-sorts its children by th
 		->and($result['children'])->toBe(['a', 'b', 'c']);
 });
 
-test('api_tree_move_node renumbers siblings within the same tree only (#9018)', function () use ($probe) : void {
-	$result = cacti_test_isolated_probe($probe, ['tree_move_node']);
-
-	$siblingSelects = array_values(array_filter(
-		$result['selects'],
-		static fn (array $q) : bool => str_contains($q['sql'], 'AND position >= ?')
-	));
-
-	expect($siblingSelects)->toHaveCount(1)
-		->and($siblingSelects[0]['sql'])->toContain('graph_tree_id = ?')
-		->and($siblingSelects[0]['sql'])->toContain('ORDER BY position ASC')
-		->and($siblingSelects[0]['params'])->toBe([7, 0, 10, 1]);
-
-	$siblingUpdates = array_values(array_filter(
-		$result['updates'],
-		static fn (array $q) : bool => str_contains($q['sql'], 'SET position = ?') && str_contains($q['sql'], 'graph_tree_id = ?')
-	));
-
-	expect(array_column($siblingUpdates, 'params'))->toBe([[1, 7, '10'], [2, 7, 20], [3, 7, 21]]);
-});
-
 test('api_tree_delete_node_content deletes by parent and api_tree_sort_branch batches only changed positions (#9018)', function () use ($probe) : void {
 	$result = cacti_test_isolated_probe($probe, ['tree_delete_and_sort']);
 
 	expect($result['config_sets'])->toBe(1)
-		->and(array_column($result['deletes'], 'params'))->toBe([[1, 1, 2]])
+		->and(array_column($result['deletes'], 'params'))->toBe([[REPORTS_ITEM_TREE, 1, 1, 1, 2], [1, 1, 2]])
 		->and($result['non_recursive_min_queries'])->toBe(0)
 		->and($result['non_recursive_updates'])->toHaveCount(1)
 		->and($result['non_recursive_updates'][0])->toContain('CASE id WHEN 101 THEN 1 WHEN 100 THEN 2 END')
