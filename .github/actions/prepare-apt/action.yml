@@ -1,0 +1,16 @@
+name: Prepare apt
+description: Limit apt to the Ubuntu archives and retry failed downloads, before a job installs packages.
+
+runs:
+  using: composite
+  steps:
+    # Hosted runners list packages.microsoft.com, which no job installs from.
+    # When that server refuses a request, "apt-get update" fails the whole job.
+    # Workflows that check out a pull request head, or that other repositories
+    # call, repeat these commands: their checkout may not contain this action.
+    - name: Use only the Ubuntu package archives
+      shell: bash
+      run: |
+        set -euo pipefail
+        sudo find /etc/apt/sources.list.d -type f -exec grep -q 'packages\.microsoft\.com' {} \; -delete
+        echo 'Acquire::Retries "3";' | sudo tee /etc/apt/apt.conf.d/80-ci-retries > /dev/null

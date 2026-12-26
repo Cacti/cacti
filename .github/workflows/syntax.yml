@@ -447,6 +447,9 @@ jobs:
         cp -p ${{ github.workspace }}/plugins/syslog/config.php.dist ${{ github.workspace }}/plugins/syslog/config.php
         sed -i 's/\/\/\$/\$/g' ${{ github.workspace }}/plugins/syslog/config.php
 
+    - name: Prepare apt
+      uses: ./.github/actions/prepare-apt
+
     - name: Run apt-get update
       run: sudo apt-get -y update
 

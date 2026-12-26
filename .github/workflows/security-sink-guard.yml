@@ -33,6 +33,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Prepare apt
+        uses: ./.github/actions/prepare-apt
+
       - name: Install ripgrep
         run: |
           set -euo pipefail

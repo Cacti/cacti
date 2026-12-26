@@ -82,6 +82,13 @@ jobs:
         with:
           python-version: '3.12'
 
+      # Same commands as .github/actions/prepare-apt, which this checkout may lack.
+      - name: Prepare apt
+        run: |
+          set -euo pipefail
+          sudo find /etc/apt/sources.list.d -type f -exec grep -q 'packages\.microsoft\.com' {} \; -delete
+          echo 'Acquire::Retries "3";' | sudo tee /etc/apt/apt.conf.d/80-ci-retries > /dev/null
+
       - name: Install dependencies
         run: |
           set -euo pipefail
