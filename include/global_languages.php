@@ -144,8 +144,14 @@ if (!isempty_request_var('language') && language_request_applies() && !empty($la
 	unset($_SESSION['sess_current_date1']);
 	unset($_SESSION['sess_current_date2']);
 
-	// save customized language setting (authenticated users only)
-	set_user_setting('language', $user_locale);
+	// save customized language setting (authenticated users only), under the name that the next sign-in
+	// reads. A language that the configuration forces is not the choice of the user, and the guest
+	// account is shared, so what one guest picks must not become the language of the next.
+	$user_id = (int) ($_SESSION[SESS_USER_ID] ?? 0);
+
+	if (empty($config['i18n_force_language']) && $user_id > 0 && $user_id !== get_guest_account()) {
+		set_user_setting('user_language', $user_locale);
+	}
 } elseif (!empty($_SESSION['sess_user_language']) && !empty($lang2locale[$_SESSION['sess_user_language']])) {
 	// language definition stored in the SESSION
 	$user_locale = apply_locale($_SESSION[SESS_USER_LANGUAGE]);
