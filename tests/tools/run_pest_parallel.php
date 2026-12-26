@@ -71,6 +71,12 @@ foreach ($iterator as $file) {
 		$files[] = substr($file->getPathname(), strlen($testsDir) + 1);
 	}
 }
+
+if ($files === []) {
+	fwrite(STDERR, "No test files found in $suiteDir\n");
+	exit(1);
+}
+
 sort($files, SORT_STRING);
 
 $total   = count($files);
@@ -121,7 +127,11 @@ while ($index < $total || !empty($running)) {
 			$job['err'] .= stream_get_contents($job['stderr']);
 			fclose($job['stdout']);
 			fclose($job['stderr']);
-			$code = proc_close($job['process']);
+
+			// On PHP 8.2 proc_get_status() can reap the child, leaving
+			// proc_close() with -1 even when the worker exited normally.
+			$closed = proc_close($job['process']);
+			$code   = $status['exitcode'] >= 0 ? $status['exitcode'] : $closed;
 
 			if ($code === 0) {
 				$passed++;
