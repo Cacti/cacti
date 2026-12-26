@@ -66,17 +66,9 @@ function cacti_log($message, $output, $environ, $level) {
 	return true;
 }
 
-$source = file_get_contents(dirname(__DIR__, 4) . '/lib/snmpagent.php');
+require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 
-if ($source === false) {
-	throw new \RuntimeException('Unable to read lib/snmpagent.php for the notification receiver test.');
-}
-
-if (preg_match('/function snmpagent_notification\(.*?^}\R/ms', $source, $matches) !== 1) {
-	throw new \RuntimeException('Unable to extract snmpagent_notification() for the notification receiver test.');
-}
-
-eval('namespace SnmpAgentNotificationReceiverTest;' . $matches[0]);
+\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/snmpagent.php', 'snmpagent_notification', __NAMESPACE__);
 
 beforeEach(function () {
 	$GLOBALS['snmpagent_notification_receiver_test_prior_config'] = $GLOBALS['config'] ?? null;
