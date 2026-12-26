@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
 "POT-Creation-Date: 2024-12-11 09:12-0500\n"
-"PO-Revision-Date: 2026-12-26 12:23+0000\n"
+"PO-Revision-Date: 2026-12-27 13:18+0000\n"
 "Last-Translator: Daniel Nylander <daniel@danielnylander.se>\n"
 "Language-Team: Swedish <https://translate.cacti.net/projects/cacti/core/sv/>"
 "\n"
@@ -2414,7 +2414,7 @@ msgstr "Tredje"
 
 #: automation_networks.php:969
 msgid "Day(s) of Week"
-msgstr "Veckodagar"
+msgstr "Veckodag(ar)"
 
 #: automation_networks.php:985
 msgid "Notification Settings"
@@ -2527,7 +2527,7 @@ msgstr "Välj veckor i månaden"
 
 #: automation_networks.php:1126
 msgid "Select the day(s) of the week"
-msgstr "Välj veckodagar"
+msgstr "Välj veckodag(ar)"
 
 #: automation_networks.php:1196 automation_networks.php:1203
 msgid "every X Days"
