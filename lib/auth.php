@@ -1610,18 +1610,22 @@ function get_manageable_graphs_after_change(array $local_graph_ids, ?int $host_i
 
 	foreach (array_chunk(array_unique($local_graph_ids), 1000) as $chunk) {
 		if ($chunk === [0]) {
-			$graphs = 'SELECT 0 AS id, 0 AS source_id, ' . (int) $host_id . ' AS host_id, ' . (int) $graph_template_id . ' AS graph_template_id';
+			$graphs = 'SELECT 0 AS id, 0 AS source_id, CAST(? AS UNSIGNED) AS host_id, CAST(? AS UNSIGNED) AS graph_template_id';
+			$params = [(int) $host_id, (int) $graph_template_id];
 		} else {
-			$graphs = 'SELECT ' . ($copy ? '0 AS id' : 'id') . ', id AS source_id, ' . ($host_id ?? 'host_id') . ' AS host_id, ' . ($graph_template_id ?? 'graph_template_id') . ' AS graph_template_id
+			[$in, $ids] = db_in_params($chunk);
+
+			$graphs = 'SELECT ' . ($copy ? '0 AS id' : 'id') . ', id AS source_id, ' . ($host_id === null ? 'host_id' : 'CAST(? AS UNSIGNED)') . ' AS host_id, ' . ($graph_template_id === null ? 'graph_template_id' : 'CAST(? AS UNSIGNED)') . " AS graph_template_id
 				FROM graph_local
-				WHERE id IN (' . implode(',', $chunk) . ')';
+				WHERE id IN ($in)";
+			$params = [...array_filter([$host_id, $graph_template_id], is_int(...)), ...$ids];
 		}
 
-		$rows = db_fetch_assoc("SELECT gl.source_id
+		$rows = db_fetch_assoc_prepared("SELECT gl.source_id
 			FROM ($graphs) AS gl
 			LEFT JOIN host AS h
 			ON h.id = gl.host_id
-			$sql_where");
+			$sql_where", $params);
 
 		if (cacti_sizeof($rows)) {
 			foreach ($rows as $row) {
@@ -1668,13 +1672,15 @@ function get_manageable_devices(array $host_ids) : array {
 		$policies = array_map(static fn (mixed $policy) : array => ['policy_graphs' => 2] + (array) $policy, get_policies($user_id));
 
 		foreach (array_chunk($host_ids, 1000) as $chunk) {
-			$sql_where = "WHERE h.deleted = '' AND h.id IN (" . implode(',', $chunk) . ')' .
+			[$in, $params] = db_in_params($chunk);
+
+			$sql_where = "WHERE h.deleted = '' AND h.id IN ($in)" .
 				($method === 4 ? ' AND NOT EXISTS (SELECT 1 FROM graph_local AS hg WHERE hg.host_id = h.id)' : '');
 
-			$hosts = db_fetch_assoc('SELECT h.id
+			$hosts = db_fetch_assoc_prepared('SELECT h.id
 				FROM host AS h
 				INNER JOIN (SELECT 0 AS id) AS gl
-				' . get_policy_where(3, $policies, $sql_where));
+				' . get_policy_where(3, $policies, $sql_where), $params);
 
 			if (is_array($hosts)) {
 				$allowed = array_merge($allowed, array_map(intval(...), array_column($hosts, 'id')));
