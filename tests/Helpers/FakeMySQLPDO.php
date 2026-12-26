@@ -63,6 +63,10 @@ class FakeMySQLPDO extends PDO {
 			return 'SELECT 1' . str_repeat(', ?', substr_count($trim, '?'));
 		}
 
+		// SCHEMA() / DATABASE() name the current MySQL schema. A test that
+		// attaches an information_schema database files its rows under 'cacti'.
+		$trim = preg_replace('/\b(?:SCHEMA|DATABASE)\(\s*\)/i', "'cacti'", $trim);
+
 		// FLOOR(RAND() * n), as reset_user_perms() uses it, is a random integer below n.
 		$trim = preg_replace('/FLOOR\(\s*RAND\(\)\s*\*\s*(\d+)\s*\)/i', '(ABS(RANDOM()) % $1)', $trim);
 
