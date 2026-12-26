@@ -32,7 +32,7 @@ async function setup(page, index) {
 			<li id="tbranch-4-host-7-uid-1"><a href="?action=tree&amp;node=tbranch-4">Device</a><ul>
 				<li id="tbranch-4-dq-3-uid-2"><a href="?action=tree&amp;hgd=dq:3">Query</a><ul>
 					<li id="tbranch-4-dq-3-${encode(index)}0-uid-3"><a href="?action=tree&amp;hgd=other">Longer index</a></li>
-					<li id="tbranch-4-dq-3-${encode(index)}-uid-4"><a href="?action=tree&amp;hgd=dqi:3:${index}">Index</a></li>
+					<li id="tbranch-4-dq-3-${encode(index)}-uid-4"><a href="?action=tree&amp;hgd=dqi:3:${encodeURIComponent(index)}">Index</a></li>
 				</ul></li>
 			</ul></li>
 		</ul></li>
@@ -49,8 +49,8 @@ async function setup(page, index) {
 	await page.evaluate(() => new Promise(resolve => $('#jstree').on('ready.jstree', resolve).jstree({ core: { animation: 0 } })));
 }
 
-for (const index of ['eth0', 'Gi0/1', '2001:db8::1', '00:1a:2b:3c:4d:5e']) {
-	const content = [`?action=tree_content&hgd=dqi:3:${index}&hyper=true`];
+for (const index of ['eth0', 'Gi0/1', '2001:db8::1', '00:1a:2b:3c:4d:5e', 'Research & Dev']) {
+	const content = [`?action=tree_content&hgd=dqi:3:${encodeURIComponent(index)}&hyper=true`];
 
 	test(`selecting the index ${index} in the tree loads its graphs`, async ({ page }) => {
 		await setup(page, index);
