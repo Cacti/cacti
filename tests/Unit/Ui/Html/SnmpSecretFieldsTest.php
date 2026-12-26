@@ -12,6 +12,7 @@
 namespace Cacti\Test\SnmpSecretFields;
 
 use FakeMySQLPDO;
+use InvalidArgumentException;
 use PHPUnit\Framework\Assert as Check;
 use RuntimeException;
 
@@ -397,3 +398,18 @@ test('Change Device Settings does not hold the global passphrases', function () 
 		->and($html)->toContain("name='t_snmp_password'")
 		->and($html)->not->toContain('global-');
 });
+
+test('a form that has only one of the passphrase fields gets no other field', function () {
+	$fields = ['snmp_password' => ['method' => 'textbox_password']];
+	form_snmp_secret_fields($fields, 7);
+
+	expect(array_keys($fields))->toBe(['snmp_password'])
+		->and($fields['snmp_password']['secret'])->toBeTrue();
+});
+
+test('only the SNMP passphrase fields of the three SNMP forms can be read', function (string $field, string $table) {
+	expect(fn () => form_snmp_secret_value($field, $table, 7))->toThrow(InvalidArgumentException::class);
+})->with([
+	'another field' => ['snmp_community', 'host'],
+	'another table' => ['snmp_password', 'user_auth'],
+]);
