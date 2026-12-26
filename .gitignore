@@ -45,6 +45,7 @@
 
 # Ignore Cacti config
 include/config.php
+include/.config.*.backup.php
 
 # Ignore Cacti log files/folders
 log/**
