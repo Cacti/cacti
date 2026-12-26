@@ -169,7 +169,7 @@ updates:
   # workflow image pins; tests/tools/test_ci_image_digests.py fails when those
   # drift from the compose and Dockerfile pins, so update them in the same PR.
   - package-ecosystem: docker
-    directories: [/docker, /tests/e2e, /tests/e2e/ldap, /tests/fixtures/snmp-coverage, /tests/snmpv3]
+    directories: [/docker, /tests/e2e, /tests/e2e/ldap, /tests/e2e/queue, /tests/fixtures/snmp-coverage]
     schedule: {interval: weekly, day: monday}
     open-pull-requests-limit: 5
     cooldown: {default-days: 7}
@@ -189,7 +189,7 @@ updates:
       - dependency-name: node
         update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
-    directories: [/tests/e2e, /tests/e2e/discovery, /tests/e2e/docker]
+    directories: [/tests/e2e, /tests/e2e/discovery, /tests/e2e/docker, /tests/e2e/docker/ldap]
     target-branch: 1.2.x
     schedule: {interval: weekly, day: monday}
     open-pull-requests-limit: 5
@@ -205,7 +205,7 @@ updates:
       - dependency-name: php
         update-types: ["version-update:semver-minor"]
   - package-ecosystem: docker-compose
-    directories: [/, /tests/e2e, /tests/snmpv3]
+    directories: [/, /tests/e2e]
     schedule: {interval: weekly, day: monday}
     open-pull-requests-limit: 5
     cooldown: {default-days: 7}

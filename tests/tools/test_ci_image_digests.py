@@ -34,7 +34,7 @@ def references(path):
 
 def pinned_sources():
     """Compose files and Dockerfiles, the pins Dependabot keeps current."""
-    patterns = ('**/docker-compose*.yml', '**/compose*.yml', '**/Dockerfile*')
+    patterns = ('**/docker-compose*.yml', '**/compose*.yml', '**/Dockerfile*', '**/*.Dockerfile')
     for pattern in patterns:
         for path in sorted(ROOT.glob(pattern)):
             if 'vendor' in path.parts or 'node_modules' in path.parts:
@@ -67,6 +67,9 @@ class CiImageDigestTest(unittest.TestCase):
         for name, uses in self.pinned.items():
             with self.subTest(image=name):
                 self.assertEqual(len({digest for digest, _ in uses}), 1, uses)
+
+    def test_suffixed_dockerfiles_are_checked(self):
+        self.assertIn(ROOT / 'tests/e2e/queue/Database.Dockerfile', set(pinned_sources()))
 
     def test_ci_images_match_compose_pins(self):
         for name, (digest, where) in self.mirror.items():
