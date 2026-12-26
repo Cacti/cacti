@@ -128,6 +128,11 @@ namespace CactiFixture\Rrd {
 	}
 
 	function posix_getuid() : int {
+		// as undefined as the function it stands in for when PHP runs without it
+		if (!\function_exists('posix_getuid')) {
+			throw new \Error('Call to undefined function posix_getuid()');
+		}
+
 		return 0;
 	}
 

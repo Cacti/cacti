@@ -1628,13 +1628,47 @@ function rrdtool_valid_ds_name(string $name) : bool {
 }
 
 function rrdtool_function_create(int $local_data_id, bool $show_source, mixed $rrdtool_pipe = null) : mixed {
+	return rrdtool_create_file($local_data_id, $show_source, $rrdtool_pipe, [
+		'log_context'           => 'POLLER',
+		'check_context'         => 'RRDTOOL',
+		'log_to_stdout'         => true,
+		'log_missing_rras'      => true,
+		'quote_preview_path'    => true,
+		'empty_maximum_unknown' => false,
+		'gauge_maximum_unknown' => true,
+	]);
+}
+
+/**
+ * Create an RRDfile, or return the create command when $show_source is set.
+ *
+ * Call rrdtool_function_create() or boost_rrdtool_function_create(), which fix
+ * these options for the poller and for Boost:
+ * - log_context: log category of the RRDtool commands and ownership warnings
+ * - check_context: log category of a refused path and of invalid Data Source settings
+ * - log_to_stdout: whether the create command is echoed to the console
+ * - log_missing_rras: whether a Data Source without RRAs is logged
+ * - quote_preview_path: whether the path in the returned create command is quoted
+ * - empty_maximum_unknown: whether an empty maximum becomes 'U'
+ * - gauge_maximum_unknown: whether a GAUGE or ABSOLUTE maximum not above the minimum
+ *   becomes 'U' rather than the minimum plus one
+ *
+ * @internal
+ *
+ * @param array{log_context: string, check_context: string, log_to_stdout: bool, log_missing_rras: bool, quote_preview_path: bool, empty_maximum_unknown: bool, gauge_maximum_unknown: bool} $options
+ *
+ * @return mixed false on failure, -1 if the RRDfile exists, the create command, or the RRDtool output
+ */
+function rrdtool_create_file(int $local_data_id, bool $show_source, mixed $rrdtool_pipe, array $options) : mixed {
 	global $data_source_types, $consolidation_functions, $encryption;
+
+	$context = $options['log_context'];
 
 	include(CACTI_PATH_INCLUDE . '/global_arrays.php');
 
 	$data_source_path = get_data_source_path($local_data_id, true);
 
-	if (!rrd_path_is_writable_location($data_source_path, 'RRDTOOL')) {
+	if (!rrd_path_is_writable_location($data_source_path, $options['check_context'])) {
 		return false;
 	}
 
@@ -1674,7 +1708,9 @@ function rrdtool_function_create(int $local_data_id, bool $show_source, mixed $r
 
 	// if we find that this DS has no RRA associated; get out
 	if (cacti_sizeof($rras) <= 0) {
-		cacti_log("ERROR: There are no RRA's assigned to local_data_id: $local_data_id.");
+		if ($options['log_missing_rras']) {
+			cacti_log("ERROR: There are no RRA's assigned to local_data_id: $local_data_id.");
+		}
 
 		return false;
 	}
@@ -1697,7 +1733,7 @@ function rrdtool_function_create(int $local_data_id, bool $show_source, mixed $r
 			FROM data_template_rrd AS dtr
 			INNER JOIN graph_templates_item AS gti
 			ON dtr.id = gti.task_item_id
-			WHERE local_data_id = ?
+			WHERE dtr.local_data_id = ?
 			ORDER BY local_data_template_rrd_id',
 			[$local_data_id]
 		);
@@ -1705,7 +1741,7 @@ function rrdtool_function_create(int $local_data_id, bool $show_source, mixed $r
 		$data_sources = db_fetch_assoc_prepared('SELECT DISTINCT dtr.id, dtr.data_source_name, dtr.rrd_heartbeat,
 			dtr.rrd_minimum, dtr.rrd_maximum, dtr.data_source_type_id
 			FROM data_template_rrd AS dtr
-			WHERE local_data_id = ?
+			WHERE dtr.local_data_id = ?
 			ORDER BY local_data_template_rrd_id',
 			[$local_data_id]
 		);
@@ -1718,41 +1754,45 @@ function rrdtool_function_create(int $local_data_id, bool $show_source, mixed $r
 	 * - There are only one data source (then use it)
 	 */
 	if (cacti_sizeof($data_sources)) {
-		$data_local = db_fetch_row_prepared('SELECT host_id,
-			snmp_query_id, snmp_index
-			FROM data_local
-			WHERE id = ?',
-			[$local_data_id]
-		);
-
-		$speed = is_array($data_local) ? rrdtool_function_interface_speed($data_local) : (string) intval(read_config_option('default_interface_speed')) * 1000000;
+		$metadata_loaded = false;
+		$data_local      = false;
 
 		foreach ($data_sources as $data_source) {
+			// Trim the data source maximum; a NULL column reads as an empty maximum
+			$data_source['rrd_maximum'] = trim((string) ($data_source['rrd_maximum'] ?? ''));
+
+			if (!$metadata_loaded && str_contains($data_source['rrd_maximum'], '|query_')) {
+				$metadata_loaded = true;
+				$data_local      = db_fetch_row_prepared('SELECT host_id, snmp_query_id, snmp_index
+					FROM data_local WHERE id = ?', [$local_data_id]);
+			}
+
 			// use the cacti ds name by default or the user defined one, if entered
 			$data_source_name = get_data_source_item_name($data_source['id']);
 
 			if (!rrdtool_valid_ds_name($data_source_name)) {
-				cacti_log("ERROR: Invalid Data Source name for local_data_id $local_data_id", false, 'RRDTOOL');
+				cacti_log("ERROR: Invalid Data Source name for local_data_id $local_data_id", false, $options['check_context']);
 
 				return false;
 			}
 
-			// Trim the data source maximum
-			$data_source['rrd_maximum'] = trim($data_source['rrd_maximum']);
-
-			if ($data_source['rrd_maximum'] == 'U') {
+			if ($data_source['rrd_maximum'] == 'U' || ($options['empty_maximum_unknown'] && empty($data_source['rrd_maximum']))) {
 				// in case no maximum is given, use "Undef" value
 				$data_source['rrd_maximum'] = 'U';
 			} elseif (str_contains($data_source['rrd_maximum'], '|query_')) {
 				// in case a query variable is given, evaluate it
 				if ($data_source['rrd_maximum'] == '|query_ifSpeed|' || $data_source['rrd_maximum'] == '|query_ifHighSpeed|') {
+					if (!isset($speed)) {
+						$speed = is_array($data_local) ? rrdtool_function_interface_speed($data_local) : (string) (intval(read_config_option('default_interface_speed')) * 1000000);
+					}
+
 					$data_source['rrd_maximum'] = $speed;
 				} elseif (is_array($data_local)) {
 					$data_source['rrd_maximum'] = substitute_snmp_query_data($data_source['rrd_maximum'], $data_local['host_id'], $data_local['snmp_query_id'], $data_local['snmp_index']);
 				}
 			} elseif ($data_source['rrd_maximum'] != 'U' && (float) $data_source['rrd_maximum'] <= (float) $data_source['rrd_minimum']) {
 				// max > min required, but take care of an "Undef" value
-				if ($data_source['data_source_type_id'] == 1 || $data_source['data_source_type_id'] == 4) {
+				if ($options['gauge_maximum_unknown'] && ($data_source['data_source_type_id'] == 1 || $data_source['data_source_type_id'] == 4)) {
 					$data_source['rrd_maximum'] = 'U';
 				} else {
 					$data_source['rrd_maximum'] = (float) $data_source['rrd_minimum'] + 1;
@@ -1768,7 +1808,7 @@ function rrdtool_function_create(int $local_data_id, bool $show_source, mixed $r
 			// never let anything but a number or the literal 'U' reach that sink
 			foreach (['rrd_minimum', 'rrd_maximum'] as $bound) {
 				if ($data_source[$bound] !== 'U' && !is_numeric($data_source[$bound])) {
-					cacti_log("ERROR: Non-numeric $bound '" . $data_source[$bound] . "' for data source '$data_source_name' local_data_id " . $local_data_id, false, 'RRDTOOL');
+					cacti_log("ERROR: Non-numeric $bound '" . $data_source[$bound] . "' for data source '$data_source_name' local_data_id " . $local_data_id, false, $options['check_context']);
 
 					$data_source[$bound] = 'U';
 				}
@@ -1799,8 +1839,8 @@ function rrdtool_function_create(int $local_data_id, bool $show_source, mixed $r
 	 */
 	if (read_config_option('extended_paths') == 'on') {
 		if (read_config_option('storage_location')) {
-			if (rrdtool_execute('is_dir ' . cacti_escapeshellarg(dirname($data_source_path)), true, RRDTOOL_OUTPUT_BOOLEAN, $rrdtool_pipe, 'POLLER') === false) {
-				if (rrdtool_execute('mkdir ' . cacti_escapeshellarg(dirname($data_source_path)), true, RRDTOOL_OUTPUT_BOOLEAN, $rrdtool_pipe, 'POLLER') === false) {
+			if (rrdtool_execute('is_dir ' . cacti_escapeshellarg(dirname($data_source_path)), true, RRDTOOL_OUTPUT_BOOLEAN, $rrdtool_pipe, $context) === false) {
+				if (rrdtool_execute('mkdir ' . cacti_escapeshellarg(dirname($data_source_path)), true, RRDTOOL_OUTPUT_BOOLEAN, $rrdtool_pipe, $context) === false) {
 					cacti_log("ERROR: Unable to create directory '" . dirname($data_source_path) . "'", false);
 				}
 			}
@@ -1808,7 +1848,7 @@ function rrdtool_function_create(int $local_data_id, bool $show_source, mixed $r
 			if (CACTI_WEB == false || is_writable(CACTI_PATH_RRA)) {
 				// another process may create the directory between the check and this call
 				if (@mkdir(dirname($data_source_path), 0775, true) || is_dir(dirname($data_source_path))) {
-					if (CACTI_SERVER_OS != 'win32' && posix_getuid() == 0) {
+					if (CACTI_SERVER_OS != 'win32' && function_exists('posix_getuid') && posix_getuid() == 0) {
 						$success  = true;
 						$paths    = explode('/', str_replace(CACTI_PATH_RRA, '/', dirname($data_source_path)));
 						$spath    = '';
@@ -1848,11 +1888,11 @@ function rrdtool_function_create(int $local_data_id, bool $show_source, mixed $r
 	}
 
 	if ($show_source == true) {
-		return read_config_option('path_rrdtool') . ' create' . RRD_NL . cacti_escapeshellarg($data_source_path) . $create_ds . $create_rra;
+		return read_config_option('path_rrdtool') . ' create' . RRD_NL . ($options['quote_preview_path'] ? cacti_escapeshellarg($data_source_path) : $data_source_path) . $create_ds . $create_rra;
 	} else {
-		$success = rrdtool_execute('create ' . cacti_escapeshellarg($data_source_path) . " $create_ds$create_rra", true, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'POLLER');
+		$success = rrdtool_execute('create ' . cacti_escapeshellarg($data_source_path) . " $create_ds$create_rra", $options['log_to_stdout'], RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, $context);
 
-		if (CACTI_SERVER_OS != 'win32' && posix_getuid() == 0) {
+		if (CACTI_SERVER_OS != 'win32' && function_exists('posix_getuid') && posix_getuid() == 0) {
 			clearstatcache(true, $data_source_path);
 
 			$stat = @lstat($data_source_path);
@@ -1863,10 +1903,10 @@ function rrdtool_function_create(int $local_data_id, bool $show_source, mixed $r
 					lchown($data_source_path, $owner_id);
 					lchgrp($data_source_path, $group_id);
 				} else {
-					cacti_log("WARNING: The owner of '$data_source_path' was not set because it is not a regular file or the RRA directory could not be read.", false, 'POLLER');
+					cacti_log("WARNING: The owner of '$data_source_path' was not set because it is not a regular file or the RRA directory could not be read.", false, $context);
 				}
 			} else {
-				cacti_log('WARNING: RRDCreate failed for ' . rrdtool_command_log_context('create ' . $data_source_path), false, 'POLLER');
+				cacti_log('WARNING: RRDCreate failed for ' . rrdtool_command_log_context('create ' . $data_source_path), false, $context);
 			}
 		}
 
@@ -1903,11 +1943,17 @@ function rrdtool_function_update(array $update_cache_array, mixed $rrdtool_pipe 
 
 			ksort($rrd_fields['times']);
 
-			if ($file_exists === false) {
-				rrdtool_function_create($rrd_fields['local_data_id'], false, $rrdtool_pipe);
+			// without an RRDfile every update fails, so leave the samples queued for the next pass
+			if ($file_exists === false && rrdtool_function_create($rrd_fields['local_data_id'], false, $rrdtool_pipe) === false) {
+				continue;
 			}
 
 			foreach ($rrd_fields['times'] as $update_time => $field_array) {
+				// RRDtool rejects an update without values, which would stop the samples after it
+				if (!cacti_sizeof($field_array)) {
+					continue;
+				}
+
 				if (empty($update_time)) {
 					// default the rrdupdate time to now
 					$rrd_update_values = 'N:';
@@ -1963,6 +2009,18 @@ function rrdtool_function_update(array $update_cache_array, mixed $rrdtool_pipe 
 	}
 
 	return $rrds_processed;
+}
+
+/** Retry the identical update once if adding a missing data source succeeded. */
+function rrdtool_update_values(int $id, string $path, string $template, string|object $command, mixed $pipe, bool $boost) : mixed {
+	$context = $boost ? 'BOOST' : 'POLLER';
+	$result  = rrdtool_execute($command, !$boost, RRDTOOL_OUTPUT_STDOUT, $pipe, $context);
+
+	if ($result === false && $template !== '' && rrdtool_add_missing_ds($id, $path, $template, $context)) {
+		return rrdtool_execute($command, !$boost, RRDTOOL_OUTPUT_STDOUT, $pipe, $context);
+	}
+
+	return $result;
 }
 
 function rrdtool_function_tune(array $rrd_tune_array) : void {
@@ -4774,9 +4832,9 @@ function rrdtool_function_get_resstep(mixed $local_data_ids, int $graph_start, i
  *
  * @return bool A boolean to tell if the file exists
  */
-function rrdtool_file_exists(string $data_source_path, mixed $rrdtool_pipe = null) : bool {
+function rrdtool_file_exists(string $data_source_path, mixed $rrdtool_pipe = null, string $context = 'POLLER') : bool {
 	if (read_config_option('storage_location')) {
-		if (!rrdtool_execute('file_exists ' . cacti_escapeshellarg($data_source_path), true, RRDTOOL_OUTPUT_BOOLEAN, $rrdtool_pipe, 'POLLER')) {
+		if (!rrdtool_execute('file_exists ' . cacti_escapeshellarg($data_source_path), true, RRDTOOL_OUTPUT_BOOLEAN, $rrdtool_pipe, $context)) {
 			return false;
 		}
 	} elseif (!file_exists($data_source_path)) {
