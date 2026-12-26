@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit bootstrap="bootstrap-unit.php" beStrictAboutOutputDuringTests="false">
+	<php>
+		<ini name="error_reporting" value="-1"/>
+		<env name="CACTI_TEST_BOOTSTRAP" value="1"/>
+	</php>
+	<testsuites>
+		<testsuite name="Telemetry Ingest">
+			<file>Unit/Core/TelemetryIngestTest.php</file>
+			<file>integration/OpenMetricsScrapeE2ETest.php</file>
+		</testsuite>
+	</testsuites>
+</phpunit>
