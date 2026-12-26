@@ -121,17 +121,33 @@ if ((int) db_fetch_cell_prepared('SELECT GET_LOCK(?, 0)', ['cacti_traffic_legend
 }
 
 $traffic_status = 0;
+$warnings       = [];
 
 try {
-	$traffic_counts = update_interface_traffic_legends($traffic_apply, $traffic_batch_size, static function ($tid, $gid, $changed) use ($traffic_apply) {
+	$traffic_counts = update_interface_traffic_legends($traffic_apply, $traffic_batch_size, static function ($tid, $gid, $changed, $repaired = []) use ($traffic_apply) {
+		if ($repaired) {
+			$names = array_map(static fn ($aggregate) => "{$aggregate['type']} {$aggregate['id']} (" . traffic_legend_printable($aggregate['name']) . ')', $repaired);
+
+			print ($traffic_apply ? 'Repaired' : 'Would repair') . " aggregate overrides of template $tid: " . implode(', ', $names) . "\n";
+
+			return;
+		}
+
 		$action = $changed ? ($traffic_apply ? 'Updated' : 'Would update') : 'Skipped (already updated or unsupported layout)';
 		$target = $gid ? "graph $gid (template $tid)" : "template $tid";
 
 		print "$action: $target\n";
+	}, static function ($id, $name, $graphs) use (&$warnings) {
+		$name       = traffic_legend_printable($name);
+		$warnings[] = "WARNING: Aggregate graph $id ($name) has members with a custom layout that was not changed: graph " . implode(', graph ', $graphs) . '. Check its item settings.';
 	});
 
 	$action = $traffic_apply ? 'Updated' : 'Would update';
 	print "$action: {$traffic_counts['templates']} templates, {$traffic_counts['graphs']} graphs. Skipped: {$traffic_counts['skipped']}.\n";
+
+	foreach ($warnings as $warning) {
+		print "$warning\n";
+	}
 } catch (Throwable $error) {
 	fwrite(STDERR, $error->getMessage() . PHP_EOL);
 
@@ -327,7 +343,7 @@ function traffic_legend_peak_hash(string $source) : ?string {
 }
 
 /** Update one template or graph. Transactions never span multiple graphs. */
-function traffic_legend_update_graph(int $tid, int $gid, array &$template_peaks, bool $apply) : bool {
+function traffic_legend_update_graph(int $tid, int $gid, array &$template_peaks, bool $apply, bool &$custom = false, array &$repaired = []) : bool {
 	$started = false;
 
 	try {
@@ -347,31 +363,40 @@ function traffic_legend_update_graph(int $tid, int $gid, array &$template_peaks,
 		// Recheck its entire layout before reusing either direction's link.
 		$updated_labels = 0;
 
-		if (!$gid) {
-			foreach ($rows as $key => $item) {
-				if ($item['text_format'] === 'Max average:') {
-					$rows[$key]['text_format'] = 'Maximum:';
-					$updated_labels++;
-				}
+		foreach ($rows as $key => $item) {
+			if ($item['text_format'] === 'Max average:') {
+				$rows[$key]['text_format'] = 'Maximum:';
+				$updated_labels++;
 			}
 		}
 
 		$plan = traffic_legend_plan($rows, $template_peaks);
 
 		if ($plan === false || $updated_labels) {
-			if ($updated_labels === 2 && $plan !== false) {
+			$converted = $updated_labels === 2 && $plan !== false;
+
+			if ($converted && !$gid) {
 				foreach ($plan as $entry) {
 					if (isset($entry['reuse'])) {
 						$template_peaks[$entry['peak']['id']] = $entry['reuse'];
 					}
 				}
+
+				$repaired = traffic_legend_repair_overrides($tid, $rows, $plan, $apply);
 			}
+
+			// A converted layout has a peak for each direction.  Any other was left as it is.
+			$custom = !$converted || count(array_column($plan, 'reuse')) !== 2;
 
 			if ($started) {
-				db_execute('ROLLBACK');
+				if (!$repaired) {
+					db_execute('ROLLBACK');
+				} elseif (!db_execute('COMMIT')) {
+					throw new RuntimeException('Unable to commit traffic legend');
+				}
 			}
 
-			return false;
+			return $repaired !== [];
 		}
 		$sequence = 1;
 
@@ -382,6 +407,10 @@ function traffic_legend_update_graph(int $tid, int $gid, array &$template_peaks,
 
 				if ($apply && !db_execute_prepared('UPDATE graph_templates_item SET sequence = ?, text_format = ? WHERE id = ?', [$sequence, $text, $row['id']])) {
 					throw new RuntimeException('Unable to update traffic legend');
+				}
+
+				if ($apply && $gid == 0) {
+					traffic_legend_update_overrides((int) $row['id'], $sequence);
 				}
 				$sequence++;
 
@@ -419,6 +448,7 @@ function traffic_legend_update_graph(int $tid, int $gid, array &$template_peaks,
 							throw new RuntimeException('Unable to link traffic peak input');
 						}
 					}
+					traffic_legend_update_overrides((int) $id, $row['sequence'], (int) $source_id);
 				}
 			}
 		}
@@ -437,8 +467,108 @@ function traffic_legend_update_graph(int $tid, int $gid, array &$template_peaks,
 	}
 }
 
+/**
+ * Aggregates store item overrides by graph item but apply them by sequence.
+ * Move them with the template item. A new peak copies its maximum's settings, not its labels.
+ */
+function traffic_legend_update_overrides(int $item_id, int $sequence, int $maximum_id = 0) : void {
+	foreach (['aggregate_graph_templates_item' => 'aggregate_template_id', 'aggregate_graphs_graph_item' => 'aggregate_graph_id'] as $table => $key) {
+		if ($maximum_id && !db_execute_prepared("INSERT INTO $table ($key, graph_templates_item_id, sequence, color_template,
+				t_graph_type_id, graph_type_id, t_cdef_id, cdef_id, t_text_format, text_format, t_legend, legend, item_skip, item_total)
+			SELECT m.$key, ?, ?, m.color_template, m.t_graph_type_id, m.graph_type_id, m.t_cdef_id, m.cdef_id, '', '', '', '', m.item_skip, m.item_total
+			FROM $table AS m
+			WHERE m.graph_templates_item_id = ?
+			AND NOT EXISTS (SELECT 1 FROM $table AS p WHERE p.$key = m.$key AND p.graph_templates_item_id = ?)", [$item_id, $sequence, $maximum_id, $item_id])) {
+			throw new RuntimeException('Unable to add aggregate traffic peak');
+		}
+
+		if (!db_execute_prepared("UPDATE $table SET sequence = ? WHERE graph_templates_item_id = ?", [$sequence, $item_id])) {
+			throw new RuntimeException('Unable to update aggregate traffic legend');
+		}
+	}
+}
+
+/**
+ * Earlier versions of this command renumbered template items without their aggregate
+ * overrides.  Realign those of a converted template and add a missing peak override.
+ *
+ * Only a template whose positions still run from 1 to n is repaired.  Aggregates
+ * saved after an item was removed hold positions that its sequences do not.
+ *
+ * @return list<array{type: string, id: int, name: string}> The aggregates that differ, saved only when $apply is set
+ */
+function traffic_legend_repair_overrides(int $tid, array $rows, array $plan, bool $apply) : array {
+	$sequences = array_column($rows, 'sequence', 'id');
+
+	if (array_map('intval', array_values($sequences)) !== range(1, count($rows))) {
+		return [];
+	}
+
+	$peaks    = [];
+	$repaired = [];
+
+	foreach ($plan as $entry) {
+		if (isset($entry['reuse'])) {
+			$peaks[$entry['reuse']] = $entry['peak']['id'];
+		}
+	}
+
+	$tables = [
+		'aggregate template' => ['aggregate_graph_templates_item', 'aggregate_template_id', 'aggregate_graph_templates', 'name'],
+		'aggregate graph'    => ['aggregate_graphs_graph_item', 'aggregate_graph_id', 'aggregate_graphs', 'title_format']
+	];
+
+	foreach ($tables as $type => [$table, $key, $parent, $name]) {
+		$queries = [["SELECT DISTINCT a.$key AS id, p.$name AS name FROM $table AS a
+			INNER JOIN graph_templates_item AS g ON g.id = a.graph_templates_item_id
+			LEFT JOIN $parent AS p ON p.id = a.$key
+			WHERE g.graph_template_id = ? AND g.local_graph_id = 0 AND (a.sequence IS NULL OR a.sequence <> g.sequence)", [$tid]]];
+
+		foreach ($peaks as $peak_id => $maximum_id) {
+			$queries[] = ["SELECT m.$key AS id, p.$name AS name FROM $table AS m
+				LEFT JOIN $parent AS p ON p.id = m.$key
+				WHERE m.graph_templates_item_id = ?
+				AND NOT EXISTS (SELECT 1 FROM $table AS n WHERE n.$key = m.$key AND n.graph_templates_item_id = ?)", [$maximum_id, $peak_id]];
+		}
+
+		$differ = [];
+
+		foreach ($queries as [$sql, $params]) {
+			$found = db_fetch_assoc_prepared($sql, $params);
+
+			if (!is_array($found)) {
+				throw new RuntimeException('Unable to check aggregate traffic legends');
+			}
+
+			foreach ($found as $row) {
+				$differ[$row['id']] = ['type' => $type, 'id' => (int) $row['id'], 'name' => (string) $row['name']];
+			}
+		}
+
+		ksort($differ);
+		$repaired = array_merge($repaired, array_values($differ));
+	}
+
+	if ($repaired && $apply) {
+		foreach ($sequences as $item_id => $sequence) {
+			traffic_legend_update_overrides((int) $item_id, (int) $sequence);
+		}
+
+		foreach ($peaks as $peak_id => $maximum_id) {
+			traffic_legend_update_overrides((int) $peak_id, (int) $sequences[$peak_id], (int) $maximum_id);
+		}
+	}
+
+	return $repaired;
+}
+
+/** Names come from the database and go to a terminal: replace C0, DEL and C1 controls. */
+function traffic_legend_printable(string $name) : string {
+	return (string) preg_replace('/[\x{00}-\x{1F}\x{7F}-\x{9F}]/u', '?', mb_scrub($name, 'UTF-8'));
+}
+
 /** Explicit CLI operation: bounded ID batches and one graph's items at a time. */
-function update_interface_traffic_legends(bool $apply = false, int $batch_size = 100, ?callable $report = null) : array {
+function update_interface_traffic_legends(bool $apply = false, int $batch_size = 100, ?callable $report = null, ?callable $warn = null) : array {
 	$hashes = [
 		'5deb0d66c81262843dce5f3861be9966',
 		'1742b2066384637022d178cc5072905a',
@@ -448,6 +578,7 @@ function update_interface_traffic_legends(bool $apply = false, int $batch_size =
 	];
 	$batch_size = max(1, min(1000, (int) $batch_size));
 	$counts     = ['templates' => 0, 'graphs' => 0, 'skipped' => 0];
+	$aggregates = [];
 
 	foreach ($hashes as $hash) {
 		$tid = db_fetch_cell_prepared('SELECT id FROM graph_templates WHERE hash = ?', [$hash]);
@@ -456,11 +587,13 @@ function update_interface_traffic_legends(bool $apply = false, int $batch_size =
 			continue;
 		}
 		$template_peaks = [];
-		$changed        = traffic_legend_update_graph($tid, 0, $template_peaks, $apply);
+		$custom         = false;
+		$repaired       = [];
+		$changed        = traffic_legend_update_graph($tid, 0, $template_peaks, $apply, $custom, $repaired);
 		$counts[$changed ? 'templates' : 'skipped']++;
 
 		if ($report) {
-			$report($tid, 0, $changed);
+			$report($tid, 0, $changed, $repaired);
 		}
 		$after = 0;
 
@@ -471,17 +604,52 @@ function update_interface_traffic_legends(bool $apply = false, int $batch_size =
 				throw new RuntimeException("Failed to read graphs for template $tid");
 			}
 
+			$custom_graphs = [];
+
 			foreach ($graphs as $graph) {
 				$after = (int) $graph['id'];
 				// A customized template cannot safely supply links to new items.
-				$changed = count($template_peaks) === 2 && traffic_legend_update_graph($tid, $after, $template_peaks, $apply);
+				$custom  = false;
+				$changed = count($template_peaks) === 2 && traffic_legend_update_graph($tid, $after, $template_peaks, $apply, $custom);
 				$counts[$changed ? 'graphs' : 'skipped']++;
+
+				if ($custom) {
+					$custom_graphs[] = $after;
+				}
 
 				if ($report) {
 					$report($tid, $after, $changed);
 				}
 			}
+
+			if ($custom_graphs && $warn) {
+				// An aggregate reads its template's settings while propagation is on, otherwise its own.
+				$set = "(o.color_template > 0 OR o.item_skip = 'on' OR o.item_total = 'on' OR o.t_graph_type_id = 'on'
+					OR o.t_cdef_id = 'on' OR o.t_text_format = 'on' OR o.t_legend = 'on')";
+
+				$members = db_fetch_assoc_prepared('SELECT a.id, a.title_format, i.local_graph_id FROM aggregate_graphs AS a
+					INNER JOIN aggregate_graphs_items AS i ON i.aggregate_graph_id = a.id
+					WHERE i.local_graph_id IN (' . implode(', ', array_fill(0, count($custom_graphs), '?')) . ")
+					AND (EXISTS (SELECT 1 FROM aggregate_graph_templates_item AS o
+							WHERE a.template_propogation = 'on' AND o.aggregate_template_id = a.aggregate_template_id AND $set)
+						OR EXISTS (SELECT 1 FROM aggregate_graphs_graph_item AS o
+							WHERE NOT (a.template_propogation = 'on' AND a.aggregate_template_id > 0) AND o.aggregate_graph_id = a.id AND $set))
+					ORDER BY a.id, i.local_graph_id", $custom_graphs);
+
+				foreach ($members as $member) {
+					$aggregates[$member['id']]['name']     = $member['title_format'];
+					$aggregates[$member['id']]['graphs'][] = (int) $member['local_graph_id'];
+				}
+			}
 		} while (count($graphs) === $batch_size);
+	}
+
+	if ($warn) {
+		ksort($aggregates);
+
+		foreach ($aggregates as $id => $aggregate) {
+			$warn((int) $id, (string) $aggregate['name'], $aggregate['graphs']);
+		}
 	}
 
 	return $counts;
@@ -520,6 +688,8 @@ function display_help() : void {
 
 		Covers the standard bits/sec, bits/sec (95th), bits/sec (BW), bytes/sec and
 		bytes/sec (BW) Graph Templates.  New Graphs inherit the updated Graph Template.
+		Running it again repairs aggregate item settings that an earlier version of
+		this command left on the wrong items.
 		Unknown layouts are skipped.  RRD history, Data Sources and polling are unchanged.
 		This command updates the installed definitions only.  Reimporting a stock
 		package may restore its original labels.  Preview again after an import.
