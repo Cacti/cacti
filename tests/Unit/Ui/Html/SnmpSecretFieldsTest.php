@@ -370,6 +370,33 @@ test('an SNMP Option refuses mismatched and short passphrases of the protocols t
 	}
 });
 
+test('an SNMP Option without a stored passphrase does not offer to keep one after the length error', function (int $id, string $stored, string $typed) : void {
+	db_execute("UPDATE automation_snmp_items SET snmp_password = $stored, snmp_priv_passphrase = $stored");
+
+	if ($id === 0) {
+		foreach (['snmp_password', 'snmp_priv_passphrase'] as $field) {
+			$GLOBALS[CACTI_WEB ? '_SESSION' : 'config'][CACTI_WEB ? OPTIONS_WEB : OPTIONS_CLI][$field] = '';
+			$GLOBALS['fields_snmp_item_with_retry'][$field]['default']                                 = '';
+		}
+	}
+
+	// the second save is refused for the page that the first one led to
+	foreach ([$typed, ''] as $value) {
+		expect(submit('automation', $id, passphrases($value, $value) + ($form ?? [])))->toBeNull()
+			->and(array_keys($_SESSION[SESS_ERROR_FIELDS]))->toBe(['snmp_password', 'snmp_priv_passphrase']);
+
+		[$html, $form] = open('automation', $id);
+
+		expect($html)->not->toContain('A value is stored.')
+			->and($html)->not->toContain('_clear');
+	}
+})->with([
+	'empty'                      => [7, "''", ''],
+	'null'                       => [7, 'NULL', ''],
+	'empty, short one typed'     => [7, "''", 'short'],
+	'new, no global passphrases' => [0, "''", ''],
+]);
+
 test('a passphrase that is not text is refused and the stored one is kept', function () : void {
 	$_REQUEST                  = ['snmp_version' => '3', 'snmp_auth_protocol' => 'SHA', 'snmp_password' => ['x']];
 	$GLOBALS['_CACTI_REQUEST'] = [];
@@ -396,6 +423,8 @@ test('Change Device Settings does not hold the global passphrases', function () 
 
 	expect($html)->toContain("name='snmp_password'")
 		->and($html)->toContain("name='t_snmp_password'")
+		->and($html)->toMatch("/<input(?![^>]*disabled)[^>]* name='snmp_password_confirm'/")
+		->and($html)->toMatch("/<input(?![^>]*disabled)[^>]* name='snmp_priv_passphrase_confirm'/")
 		->and($html)->not->toContain('global-');
 });
 

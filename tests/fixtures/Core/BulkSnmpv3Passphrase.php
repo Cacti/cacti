@@ -184,6 +184,21 @@ $GLOBALS['messages'] = $GLOBALS['writes'] = [];
 api_device_change_options([7], ['t_snmp_version' => 'on', 't_snmp_priv_passphrase' => 'on']);
 check($GLOBALS['messages'] === [] && count($GLOBALS['writes']) === 2, 'a version other than 3 skips the pass phrase checks');
 
+// the version may go back to 3 later, so a pass phrase must be confirmed and must not empty one in use
+foreach (['snmp_password' => [14, 32], 'snmp_priv_passphrase' => [13, $priv]] as $field => [$unconfirmed, $empty]) {
+	[$messages, $writes] = submit(['snmp_version' => '2', $field => 'validpass1'], [$field . '_confirm' => 'validpass2']);
+	check($messages === [$unconfirmed] && $writes === [], "a $field that is not confirmed is refused with a version other than 3");
+
+	[$messages, $writes] = submit(['snmp_version' => '2', $field => '']);
+	check($messages === [$empty] && $writes === [], "an empty $field in use is refused with a version other than 3");
+
+	[$messages, $writes] = submit(['snmp_version' => '2', $field => 'short']);
+	check($messages === [] && count($writes) === 4, "a short $field is written with a version other than 3");
+}
+
+[$messages, $writes] = submit(['snmp_version' => '2', 'snmp_priv_protocol' => '[None]', 'snmp_priv_passphrase' => '']);
+check($messages === [] && count($writes) === 6, 'an empty pass phrase is written with a version other than 3 and its protocol set to [None]');
+
 // a device whose stored privacy protocol is [None] takes a short privacy pass phrase when only the pass phrase changes
 $GLOBALS['stored'] = [7 => ['snmp_priv_protocol' => '[None]'] + $default, 8 => ['snmp_priv_protocol' => '[None]'] + $default];
 [$messages, $writes] = submit(['snmp_priv_passphrase' => 'short']);
