@@ -1,0 +1,43 @@
+<interface>
+	<name>SNMP UPS - Battery Health</name>
+	<oid_index>.1.3.6.1.2.1.33.1.2.1</oid_index>
+	<oid_index_parse>OID/REGEXP:^\.?1\.3\.6\.1\.2\.1\.33\.1\.2\.[0-9]+\.(.*)$</oid_index_parse>
+	<index_order>index</index_order>
+	<index_order_type>alphabetic</index_order_type>
+	<index_title_format>|chosen_order_field|</index_title_format>
+	<fields>
+		<index>
+			<name>Index</name>
+			<source>index</source>
+			<direction>input</direction>
+		</index>
+		<statusSample>
+			<name>statusSample</name>
+			<method>walk</method>
+			<source>value</source>
+			<direction>input</direction>
+			<oid>.1.3.6.1.2.1.33.1.2.1</oid>
+		</statusSample>
+		<status>
+			<name>status</name>
+			<method>walk</method>
+			<source>value</source>
+			<direction>output</direction>
+			<oid>.1.3.6.1.2.1.33.1.2.1</oid>
+		</status>
+		<chargeSample>
+			<name>chargeSample</name>
+			<method>walk</method>
+			<source>value</source>
+			<direction>input</direction>
+			<oid>.1.3.6.1.2.1.33.1.2.4</oid>
+		</chargeSample>
+		<charge>
+			<name>charge</name>
+			<method>walk</method>
+			<source>value</source>
+			<direction>output</direction>
+			<oid>.1.3.6.1.2.1.33.1.2.4</oid>
+		</charge>
+	</fields>
+</interface>

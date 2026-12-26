@@ -15,11 +15,15 @@
  */
 
 $called_by_script_server = true;
+
 if (!defined('SNMP_POLLER')) {
 	define('SNMP_POLLER', 'SNMP');
 }
+
 if (!function_exists('cacti_count')) {
-	function cacti_count(mixed $a): int { return is_array($a) ? count($a) : 0; }
+	function cacti_count(mixed $a): int {
+		return is_array($a) ? count($a) : 0;
+	}
 }
 require_once dirname(__DIR__, 4) . '/scripts/ss_juniper_operating.php';
 
@@ -100,4 +104,22 @@ test('flatten keys rows by the full suffix after the base and skips foreign rows
 		['oid' => $OIDS['cpu'],              'value' => 'y'],   // exactly the base, no suffix, dropped
 	];
 	expect(ss_juniper_operating_flatten($OIDS['cpu'], $rows))->toBe(['9.1.0.0' => '12']);
+});
+
+test('Juniper malformed samples are unknown', function () use ($OIDS) {
+	foreach (['cpu', 'temp', 'buffer'] as $field) {
+		foreach (['U', 'invalid', ''] as $value) {
+			expect(ss_juniper_operating('h', 1, '', 'get', $field, '9.1.0.0', _jnx_walker([
+				$OIDS[$field] => ['9.1.0.0' => $value],
+			])))->toBe('U');
+		}
+	}
+});
+
+test('an idle Juniper component keeps reporting zero while a zero temperature is unavailable', function () use ($OIDS) {
+	foreach (['cpu' => '0', 'buffer' => '0', 'temp' => 'U'] as $field => $expected) {
+		expect(ss_juniper_operating('h', 1, '', 'get', $field, '9.1.0.0', _jnx_walker([
+			$OIDS[$field] => ['9.1.0.0' => '0'],
+		])))->toBe($expected);
+	}
 });

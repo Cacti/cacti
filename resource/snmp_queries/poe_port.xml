@@ -1,0 +1,43 @@
+<interface>
+	<name>SNMP - PoE Port</name>
+	<oid_index>.1.3.6.1.2.1.105.1.1.1.3</oid_index>
+	<oid_index_parse>OID/REGEXP:^\.?1\.3\.6\.1\.2\.1\.105\.1\.1\.1\.[0-9]+\.(.*)$</oid_index_parse>
+	<index_order>index</index_order>
+	<index_order_type>alphabetic</index_order_type>
+	<index_title_format>|chosen_order_field|</index_title_format>
+	<fields>
+		<index>
+			<name>Index</name>
+			<source>index</source>
+			<direction>input</direction>
+		</index>
+		<admin>
+			<name>admin</name>
+			<method>walk</method>
+			<source>value</source>
+			<direction>input</direction>
+			<oid>.1.3.6.1.2.1.105.1.1.1.3</oid>
+		</admin>
+		<classification>
+			<name>classification</name>
+			<method>walk</method>
+			<source>value</source>
+			<direction>input</direction>
+			<oid>.1.3.6.1.2.1.105.1.1.1.10</oid>
+		</classification>
+		<detectionSample>
+			<name>detectionSample</name>
+			<method>walk</method>
+			<source>value</source>
+			<direction>input</direction>
+			<oid>.1.3.6.1.2.1.105.1.1.1.6</oid>
+		</detectionSample>
+		<detection>
+			<name>detection</name>
+			<method>walk</method>
+			<source>value</source>
+			<direction>output</direction>
+			<oid>.1.3.6.1.2.1.105.1.1.1.6</oid>
+		</detection>
+	</fields>
+</interface>

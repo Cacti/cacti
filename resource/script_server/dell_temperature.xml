@@ -1,0 +1,57 @@
+<interface>
+	<name>Dell iDRAC - Temperature Celsius</name>
+	<script_path>|path_cacti|/scripts/ss_server_sensor.php</script_path>
+	<script_function>ss_server_sensor</script_function>
+	<script_server>php</script_server>
+	<arg_prepend>|host_id| dell_temperature</arg_prepend>
+	<arg_index>index</arg_index>
+	<arg_query>query</arg_query>
+	<arg_get>get</arg_get>
+	<arg_num_indexes>num_indexes</arg_num_indexes>
+	<output_delimiter>!</output_delimiter>
+	<index_order>identity</index_order>
+	<index_order_type>numeric</index_order_type>
+	<index_title_format>|query_name| (chassis |query_chassis|)</index_title_format>
+	<fields>
+		<index>
+			<name>index</name>
+			<direction>input</direction>
+			<query_name>index</query_name>
+		</index>
+		<identity>
+			<name>Measurement identity</name>
+			<direction>input</direction>
+			<query_name>identity</query_name>
+		</identity>
+		<chassis>
+			<name>Chassis</name>
+			<direction>input</direction>
+			<query_name>chassis</query_name>
+		</chassis>
+		<name>
+			<name>name</name>
+			<direction>input</direction>
+			<query_name>name</query_name>
+		</name>
+		<temperatureSample>
+			<name>temperatureSample</name>
+			<direction>input</direction>
+			<query_name>temperature</query_name>
+		</temperatureSample>
+		<statusSample>
+			<name>statusSample</name>
+			<direction>input</direction>
+			<query_name>status</query_name>
+		</statusSample>
+		<temperature>
+			<name>temperature</name>
+			<direction>output</direction>
+			<query_name>temperature</query_name>
+		</temperature>
+		<status>
+			<name>status</name>
+			<direction>output</direction>
+			<query_name>status</query_name>
+		</status>
+	</fields>
+</interface>

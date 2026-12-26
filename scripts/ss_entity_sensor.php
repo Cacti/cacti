@@ -1,5 +1,6 @@
 #!/usr/bin/env php
 <?php
+declare(strict_types = 1);
 /*
  +-------------------------------------------------------------------------+
  | Copyright (C) 2004-2026 The Cacti Group                                 |
@@ -18,7 +19,7 @@
  +-------------------------------------------------------------------------+
 */
 
-error_reporting(0);
+global $config;
 
 // @codeCoverageIgnoreStart
 // Entry-point glue: CLI invocation versus in-process script-server dispatch.
@@ -27,6 +28,7 @@ if (!isset($called_by_script_server)) {
 	include_once(__DIR__ . '/../lib/snmp.php');
 
 	array_shift($_SERVER['argv']);
+	$_SERVER['argv'][1] = isset($_SERVER['argv'][1]) && ctype_digit($_SERVER['argv'][1]) ? (int) $_SERVER['argv'][1] : 0;
 
 	print call_user_func_array(ss_entity_sensor(...), $_SERVER['argv']);
 } else {
@@ -113,7 +115,7 @@ function ss_entity_sensor_scale(int|float $value, int $scale, int $precision) : 
 function ss_entity_sensor(string $hostname = '', int $host_id = 0, mixed $snmp_auth = '', string $cmd = 'index', string $arg1 = '', string $arg2 = '', ?callable $walker = null) : mixed {
 	$oids = ss_entity_sensor_oids();
 
-	$walker ??= ss_entity_sensor_snmp_walker($hostname, snmp_script_auth_fields($host_id, (string) $snmp_auth));
+	$walker ??= ss_entity_sensor_snmp_walker($hostname, snmp_script_auth_fields($host_id, (string) $snmp_auth), $cmd === 'get' ? $arg2 : '');
 
 	if ($cmd === 'index') {
 		$rows = $walker($oids['type']);
@@ -159,17 +161,31 @@ function ss_entity_sensor(string $hostname = '', int $host_id = 0, mixed $snmp_a
  *
  * @return callable fn(string $oid): array<string,string>
  */
-function ss_entity_sensor_snmp_walker(string $hostname, array $snmp) : callable {
-	return static function (string $oid) use ($hostname, $snmp) : array {
+function ss_entity_sensor_snmp_walker(string $hostname, array $snmp, string $index = '') : callable {
+	return static function (string $oid) use ($hostname, $snmp, $index) : array {
 		/** @codeCoverageIgnoreStart */
 		$version = $snmp[0] ?? '1';
+
+		if ($index !== '') {
+			if (!ctype_digit($index) || (int) $index < 1) {
+				return [];
+			}
+
+			$value = cacti_snmp_get($hostname, $version == 3 ? '' : ($snmp[5] ?? ''), $oid . '.' . $index,
+				$version, $snmp[6] ?? '', $snmp[7] ?? '', $snmp[8] ?? '', $snmp[9] ?? '',
+				$snmp[10] ?? '', $snmp[11] ?? '', $snmp[1] ?? 161, $snmp[2] ?? 500,
+				$snmp[3] ?? 0, SNMP_POLLER, $snmp[12] ?? '');
+
+			return [$index => (string) $value];
+		}
+
 		$results = cacti_snmp_walk(
 			$hostname,
 			$version == 3 ? '' : ($snmp[5] ?? ''),
 			$oid,
 			$version,
 			$snmp[6] ?? '', $snmp[7] ?? '', $snmp[8] ?? '', $snmp[9] ?? '', $snmp[10] ?? '', $snmp[11] ?? '',
-			$snmp[1] ?? 161, $snmp[2] ?? 500, $snmp[3] ?? 0, $snmp[4] ?? 10, SNMP_POLLER
+			$snmp[1] ?? 161, $snmp[2] ?? 500, $snmp[3] ?? 0, $snmp[4] ?? 10, SNMP_POLLER, $snmp[12] ?? ''
 		);
 
 		return ss_entity_sensor_flatten($oid, $results);
@@ -187,17 +203,21 @@ function ss_entity_sensor_snmp_walker(string $hostname, array $snmp) : callable 
  * @param string                                      $base    The walked base OID.
  * @param array<int,array{oid?:string,value?:string}> $results Rows from cacti_snmp_walk().
  *
- * @return array<string,string> entPhysicalIndex to value.
+ * @return array<int|string,string> entPhysicalIndex to value.
  */
 function ss_entity_sensor_flatten(string $base, array $results) : array {
-	$map = [];
+	$map    = [];
+	$prefix = trim($base, '.') . '.';
 
 	foreach ($results as $row) {
-		$oid   = $row['oid'] ?? '';
-		$parts = explode('.', trim($oid, '.'));
-		$index = end($parts);
+		$oid = trim($row['oid'] ?? '', '.');
 
-		if ($index !== '') {
+		if (!str_starts_with($oid, $prefix)) {
+			continue;
+		}
+		$index = substr($oid, strlen($prefix));
+
+		if (ctype_digit($index) && (int) $index > 0) {
 			$map[$index] = trim((string) ($row['value'] ?? ''));
 		}
 	}
@@ -215,21 +235,79 @@ function ss_entity_sensor_flatten(string $base, array $results) : array {
  * @param callable             $walker Walk callable: fn(string $oid): array.
  * @param array<string,string> $oids   The base OID map from ss_entity_sensor_oids().
  * @param string               $field  Requested field name.
+ * @param array<int,string>    $extra  Sensor types beyond RFC 3433 types 3-12, as type => 'field suffix|base units'.
+ *                                     Only the Cisco table passes one (14 => 'dbm|dBm'); RFC 3433 has no type 14.
  *
  * @return array<string,string> entPhysicalIndex to field value.
  */
-function ss_entity_sensor_field(callable $walker, array $oids, string $field) : array {
+function ss_entity_sensor_field(callable $walker, array $oids, string $field, array $extra = []) : array {
+	if (str_starts_with($field, 'value_')) {
+		$types = ['volts_ac' => 3, 'volts_dc' => 4, 'amperes' => 5, 'watts' => 6, 'hertz' => 7,
+			'celsius'           => 8, 'humidity' => 9, 'rpm' => 10, 'flow' => 11, 'truth' => 12];
+
+		foreach ($extra as $extra_type => $definition) {
+			$types[explode('|', $definition)[0]] = $extra_type;
+		}
+		$type = $types[substr($field, 6)] ?? null;
+
+		if ($type === null) {
+			return [];
+		}
+		$values        = ss_entity_sensor_field($walker, $oids, 'value', $extra);
+		$current_types = $walker($oids['type']);
+
+		foreach ($values as $index => $value) {
+			if (!is_scalar($current_types[$index] ?? '') || (string) ($current_types[$index] ?? '') !== (string) $type) {
+				$values[$index] = 'U';
+			}
+		}
+
+		return $values;
+	}
+
+	if ($field === 'eligible') {
+		return array_map(static fn (string $value): string => $value === 'U' ? '0' : '1', ss_entity_sensor_field($walker, $oids, 'value', $extra));
+	}
+
+	if ($field === 'base_units') {
+		$units = [3 => 'Volts AC', 4 => 'Volts DC', 5 => 'Amperes', 6 => 'Watts', 7 => 'Hertz',
+			8          => 'Celsius', 9 => 'percent RH', 10 => 'RPM', 11 => 'cubic metres/minute', 12 => 'TruthValue'];
+
+		foreach ($extra as $extra_type => $definition) {
+			$units[$extra_type] = explode('|', $definition)[1] ?? '';
+		}
+
+		return array_map(static fn ($type): string => $units[(int) $type] ?? '', $walker($oids['type']));
+	}
+
 	if ($field === 'value') {
 		$values     = $walker($oids['value']);
 		$scales     = $walker($oids['scale']);
 		$precisions = $walker($oids['precision']);
+		$statuses   = $walker($oids['status']);
+		$types      = $walker($oids['type']);
 		$out        = [];
 
 		foreach ($values as $index => $raw) {
+			$scale     = $scales[$index] ?? '';
+			$precision = $precisions[$index] ?? '';
+			$type      = $types[$index] ?? '';
+
+			if ((!is_string($raw) && !is_int($raw)) || !is_scalar($scale) || !is_scalar($precision) || !is_scalar($type) || !is_scalar($statuses[$index] ?? '') || !preg_match('/^-?[0-9]+$/D', (string) $raw) ||
+				!preg_match('/^[0-9]+$/D', (string) $scale) || (int) $scale < 1 || (int) $scale > 17 ||
+				!preg_match('/^-?[0-9]+$/D', (string) $precision) || (int) $precision < -8 || (int) $precision > 9 ||
+				!preg_match('/^[0-9]+$/D', (string) $type) || ((int) $type < 3 || ((int) $type > 12 && !isset($extra[(int) $type]))) ||
+				(string) ($statuses[$index] ?? '') !== '1' || abs((float) $raw) >= 1000000000 ||
+				((int) $type === 12 && (!in_array((string) $raw, ['1', '2'], true) || (int) $scale !== 9 || (int) $precision !== 0))) {
+				$out[$index] = 'U';
+
+				continue;
+			}
+
 			$out[$index] = (string) ss_entity_sensor_scale(
-				is_numeric($raw) ? $raw + 0 : 0,
-				(int) ($scales[$index] ?? 9),
-				(int) ($precisions[$index] ?? 0)
+				(float) $raw,
+				(int) $scale,
+				(int) $precision
 			);
 		}
 
@@ -243,7 +321,8 @@ function ss_entity_sensor_field(callable $walker, array $oids, string $field) : 
 	}
 
 	if (isset($oids[$field])) {
-		return $walker($oids[$field]);
+		// a line break or "!" in a device's text would read as another row
+		return array_map(static fn ($text): string => is_scalar($text) ? trim(preg_replace('/[!\x00-\x1f\x7f]/', ' ', (string) $text) ?? '') : '', $walker($oids[$field]));
 	}
 
 	return [];
