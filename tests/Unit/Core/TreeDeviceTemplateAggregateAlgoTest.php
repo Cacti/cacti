@@ -361,3 +361,9 @@ test('the tree pane titles and filters site graphs by each host grouping selecto
 		'dqi:x:1'    => [$title, ''],
 	]);
 });
+
+test('the pager of the tree pane keeps the whole host grouping selector', function () use ($probe) : void {
+	foreach (cacti_test_isolated_probe($probe, ['pager_link']) as $selected => $linked) {
+		expect($linked)->toBe($selected);
+	}
+});
