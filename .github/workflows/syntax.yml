@@ -123,7 +123,7 @@ jobs:
         FILTER_DB_HOST: 127.0.0.1
         FILTER_DB_USER: root
         FILTER_DB_PASSWORD: cactiroot
-      run: php vendor/bin/pest --configuration=phpunit.xml Unit/Security/Authorization/PermissionDisclosureTest.php Integration/GraphFilterPermissionsMariaDbTest.php Mutation/GraphFilterPermissionsMutationTest.php --fail-on-skipped --colors=never
+      run: php vendor/bin/pest --configuration=phpunit.xml Unit/Security/Authorization/PermissionDisclosureTest.php Integration/GraphFilterPermissionsMariaDbTest.php Integration/DeviceBulkActionsMariaDbTest.php Mutation/GraphFilterPermissionsMutationTest.php --fail-on-skipped --colors=never
 
   boost-contracts:
     name: Boost contracts

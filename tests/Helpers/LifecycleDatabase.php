@@ -3,14 +3,14 @@
 
 /*
  * Disposable MariaDB database for the device, graph and data source lifecycle
- * probes. PROCESS_DB_* or else BOOST_DB_* (HOST, PORT, USER, PASSWORD) select a
- * server where the account may create a database. The tables are created from
+ * probes. PROCESS_DB_*, BOOST_DB_* or else FILTER_DB_* (HOST, PORT, USER,
+ * PASSWORD) select a server where the account may create a database. The tables are created from
  * cacti.sql, so the probes run against the installer schema, and the database
  * is dropped when the probe exits.
  */
 
 function lifecycle_db_env(string $name) : string {
-	return (string) (getenv('PROCESS_DB_' . $name) ?: (getenv('BOOST_DB_' . $name) ?: ''));
+	return (string) (getenv('PROCESS_DB_' . $name) ?: (getenv('BOOST_DB_' . $name) ?: (getenv('FILTER_DB_' . $name) ?: '')));
 }
 
 function lifecycle_db_available() : bool {
