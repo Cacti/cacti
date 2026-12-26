@@ -36,6 +36,7 @@ final class LegacyCommandMap {
 		'batchgapfix'                       => 'rrd:batch-gap-fix',
 		'change_device'                     => 'device:change',
 		'clone_device_template'             => 'device-template:clone',
+		'config_as_code'                    => 'system:config-as-code',
 		'convert_tables'                    => 'database:convert-tables',
 		'copy_user'                         => 'user:copy',
 		'fetch_plugins'                     => 'plugin:fetch',
