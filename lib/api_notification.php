@@ -50,6 +50,7 @@ if (api_notification_dependencies_available()) {
 	require_once __DIR__ . '/CactiNotification.php';
 	require_once __DIR__ . '/CactiRecipient.php';
 	require_once __DIR__ . '/CactiEmailChannel.php';
+	require_once __DIR__ . '/CactiWebhookChannel.php';
 }
 
 function api_notification_assert_dependencies() : void {
@@ -74,7 +75,10 @@ function api_notification_assert_dependencies() : void {
 function api_notification_channels() : array {
 	api_notification_assert_dependencies();
 
-	$channels = ['email' => new CactiEmailChannel()];
+	$channels = [
+		'email'   => new CactiEmailChannel(),
+		'webhook' => new CactiWebhookChannel(),
+	];
 
 	if (function_exists('api_plugin_hook_function')) {
 		$channels = api_plugin_hook_function('notification_channels', $channels);
@@ -142,13 +146,29 @@ function api_notification_recipients(array|string|RecipientInterface $recipients
  *
  * The options array accepts `importance` plus channel-specific arrays. Email
  * options are: from, cc, bcc, reply_to, html, text, attachments, headers and
- * expand_ids.
+ * expand_ids. A webhook uses one endpoint per send, regardless of the number
+ * of recipients for the other channels.
  *
- * @param list<string>         $channels
- * @param array<string, mixed> $options
+ * Each channel is delivered on its own, so a failing channel neither stops
+ * nor hides delivery through the others. Every failure is logged with its
+ * channel name.
+ *
+ * @param list<string>                                   $channels
+ * @param array<string, mixed>                           $options
+ * @param null|array<string, array<string, bool|string>> $delivered Set to the outcome of each
+ *                                                                  channel: 'delivered' (bool) and
+ *                                                                  any details the channel reported,
+ *                                                                  such as a PagerDuty 'dedup_key'.
+ *
+ * @param-out array<string, array<string, bool|string>> $delivered
+ *
+ * @return bool True only when every requested channel delivered.
  */
 function api_notification_send(string $subject, string $content, array|string|RecipientInterface $recipients,
-	array $channels = ['email'], array $options = [], ?NotifierInterface $notifier = null) : bool {
+	array $channels = ['email'], array $options = [], ?NotifierInterface $notifier = null, ?array &$delivered = null) : bool {
+	$delivered  = [];
+	$logSubject = str_replace(["\r", "\n"], ' ', $subject);
+
 	try {
 		api_notification_assert_dependencies();
 
@@ -158,17 +178,37 @@ function api_notification_send(string $subject, string $content, array|string|Re
 			throw new InvalidArgumentException('At least one notification recipient is required.');
 		}
 
-		$notification = new CactiNotification($subject, $content, $channels, $options);
+		if ($channels === []) {
+			throw new InvalidArgumentException('At least one notification channel is required.');
+		}
 
 		$notifier ??= new Notifier(api_notification_channels());
-		$notifier->send($notification, ...$normalized);
-
-		return true;
 	} catch (Throwable $e) {
-		$logSubject = str_replace(["\r", "\n"], ' ', $subject);
-		$logError   = str_replace(["\r", "\n"], ' ', $e->getMessage());
+		$logError = str_replace(["\r", "\n"], ' ', $e->getMessage());
 		cacti_log(sprintf("ERROR: Notification '%s' failed: %s", $logSubject, $logError), false, 'NOTIFIER');
 
 		return false;
 	}
+
+	foreach (array_values(array_unique($channels)) as $channel) {
+		// Symfony calls a channel once per recipient. A webhook has one fixed
+		// endpoint, so it gets a single recipient.
+		$targets = $channel === 'webhook' ? [$normalized[0]] : $normalized;
+
+		$notification = new CactiNotification($subject, $content, [$channel], $options);
+
+		try {
+			$notifier->send($notification, ...$targets);
+
+			$delivered[$channel] = ['delivered' => true] + $notification->getDeliveryDetails();
+		} catch (Throwable $e) {
+			$delivered[$channel] = ['delivered' => false];
+
+			$logChannel = str_replace(["\r", "\n"], ' ', $channel);
+			$logError   = str_replace(["\r", "\n"], ' ', $e->getMessage());
+			cacti_log(sprintf("ERROR: Notification '%s' failed on channel '%s': %s", $logSubject, $logChannel, $logError), false, 'NOTIFIER');
+		}
+	}
+
+	return $delivered !== [] && !in_array(false, array_column($delivered, 'delivered'), true);
 }
