@@ -5,11 +5,15 @@ const { test, expect } = require('@playwright/test');
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '../../..');
+require('./fixture-coverage').collectCoverage(test);
 
 const source = fs.readFileSync(path.join(root, 'lib/html_tree.php'), 'utf8').split('\n');
 
-// Return the lines from the first one that equals start up to the next one that equals end.
-function slice(start, end) {
+// The script lines of the page that the tests run, at their own line numbers so coverage maps back to the file.
+const script = source.map(() => '');
+
+// Copy the lines from the first one that equals start up to the next one that equals end.
+function keep(start, end) {
 	const first = source.indexOf(start);
 	const last = source.indexOf(end, first);
 
@@ -17,11 +21,17 @@ function slice(start, end) {
 		throw new Error(`Missing in lib/html_tree.php: ${start.trim()}`);
 	}
 
-	return source.slice(first, last + 1).join('\n');
+	for (let line = first; line <= last; line++) {
+		script[line] = source[line];
+	}
+
+	return first;
 }
 
-const openNodes = slice('\tfunction openNodes() {', '\t}');
-const onSelect = slice("\t\t\t.on('select_node.jstree', function(e, data) {", '\t\t\t})');
+keep('\tfunction openNodes() {', '\t}');
+const onSelect = keep("\t\t\t.on('select_node.jstree', function(e, data) {", '\t\t\t})');
+script[onSelect - 1] = "$('#jstree')";
+script.push('//# sourceURL=http://cacti-fixture/lib/html_tree.php');
 
 // urlencode() as lib/html_tree.php writes an index into the id of its node
 const encode = index => encodeURIComponent(index).replace(/%20/g, '+');
@@ -45,7 +55,7 @@ async function setup(page, index) {
 		window.resizeTreePanel = () => {};
 		window.loadUrl = options => window.loaded.push(options.url);
 	});
-	await page.addScriptTag({ content: `${openNodes}\n$('#jstree')\n${onSelect};` });
+	await page.addScriptTag({ content: script.join('\n') });
 	await page.evaluate(() => new Promise(resolve => $('#jstree').on('ready.jstree', resolve).jstree({ core: { animation: 0 } })));
 }
 
