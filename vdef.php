@@ -702,7 +702,7 @@ function vdef_edit() : void {
 			event.preventDefault();
 
 			id = $(this).attr('id').split('_');
-			request = 'vdef.php?action=item_remove_confirm&id='+id[0]+'&vdef_id='+id[1];
+			var request = 'vdef.php?action=item_remove_confirm&id='+id[0]+'&vdef_id='+id[1];
 			$.get(request)
 				.done(function(data) {
 					$('#cdialog').html(data);

@@ -70,6 +70,9 @@ var hoverTimer = false;
 var previousMainWidth = null;
 var previousColumns = null;
 var pinnedTooltipElement = null;
+// the start and end of the graph range, set by initializeGraphs() and read by redrawGraph()
+var graph_start;
+var graph_end;
 var faIcons = {
 	open: {
 		icon: '<i class="ti ti-caret-down-filled" aria-hidden="true"></i>'
@@ -1830,7 +1833,7 @@ function makeFiltersResponsive() {
 			if ($(this).find('.filterTable').length) {
 				var filterHeader = $(this).closest('.cactiTable');
 				id = filterHeader.attr('id');
-				child = id + '_child';
+				var child = id + '_child';
 				var filterContents = $('#' + child);
 
 				if (pageHasHidableColumnsAndProfile()) {
@@ -1864,7 +1867,7 @@ function makeFiltersResponsive() {
 				}
 
 				if (filterContents.find('#export').length) {
-					title = $('#export').attr('title');
+					var title = $('#export').attr('title');
 					filterHeader.find('div.cactiTableButton').append($('<span style="display:none;" class="cactiFilterExport"><i class="ti ti-table-export"></i></span>').attr('title', title));
 
 					$('.cactiFilterExport').rebind('click', function (event) {
@@ -1897,7 +1900,7 @@ function makeFiltersResponsive() {
 				toggleFilterAndIcon(id, child, true);
 
 				if (storage.isSet('filterVisibility')) {
-					state = storage.get('filterVisibility');
+					var state = storage.get('filterVisibility');
 				} else {
 					state = 'visible';
 				}
@@ -1932,7 +1935,7 @@ function makeFiltersResponsive() {
 	} else if ($('#dqdebug').length) {
 		$('#dqdebug').find('div.cactiTableButton').each(function () {
 			if ($(this).find('a').length) {
-				anchors = $('div.cactiTableButton').find('a');
+				var anchors = $('div.cactiTableButton').find('a');
 				anchors.each(function () {
 					$(this).attr('title', $(this).text());
 				});
@@ -1954,7 +1957,7 @@ function toggleFilterAndIcon(id, child, initial) {
 	var storage = Storages.sessionStorage;
 
 	if (storage.isSet('filterVisibility')) {
-		state = storage.get('filterVisibility');
+		var state = storage.get('filterVisibility');
 	} else {
 		state = 'visible';
 	}
@@ -1980,7 +1983,7 @@ function toggleFilterAndIcon(id, child, initial) {
 }
 
 function setGraphTabs() {
-	page = window.location.href;
+	var page = window.location.href;
 
 	if (page.indexOf('graph_view.php') >= 0) {
 		$('.lefttab').removeClass('selected');
@@ -2005,7 +2008,7 @@ function setupResponsiveMenuAndTabs() {
 			return;
 		}
 
-		page = basename($(this).attr('href'));
+		var page = basename($(this).attr('href'));
 
 		if (page == 'logout.php' || page == 'auth_changepassword.php') {
 			return;
@@ -3210,7 +3213,7 @@ function loadUrl(options) {
 	clearAllTimeouts();
 
 	statePushed = false;
-	cont = false;
+	var cont = false;
 
 	/* get rid of old selectmenu's */
 	$('.ui-selectmenu-menu').empty();
@@ -3298,7 +3301,6 @@ function postUrl(options, data) {
 	setCactiTabCookie();
 
 	statePushed = false;
-	cont = false;
 
 	if (options.noState === undefined || options.noState == false) {
 		/* close all toasts */
@@ -3341,7 +3343,7 @@ function findElement(htmlObject, element) {
 }
 
 function sanitizeAjaxOptions(check) {
-	options = {
+	var options = {
 		force: false,
 		scroll: false,
 		json: false,
@@ -5197,7 +5199,7 @@ function redrawGraph(graph_id) {
 	$.getJSON(href, function(data) {
 		if (data.status === undefined) {
 			if (myWidth < data.image_width) {
-				ratio = myWidth / data.image_width;
+				var ratio = myWidth / data.image_width;
 				data.image_width = Number.parseInt(data.image_width * ratio);
 				data.image_height = Number.parseInt(data.image_height * ratio);
 				data.graph_width = Number.parseInt(data.graph_width * ratio);
@@ -5573,7 +5575,7 @@ function initializeGraphs(disable_cache) {
 		$.getJSON(url)
 			.done(function (data) {
 				if (myWidth < data.image_width) {
-					ratio = myWidth / data.image_width;
+					var ratio = myWidth / data.image_width;
 
 					data.image_width = Number.parseInt(data.image_width * ratio);
 					data.image_height = Number.parseInt(data.image_height * ratio);
@@ -5907,7 +5909,7 @@ $.widget('custom.dropcolor', {
 						var label = item.label;
 
 						if (hex !== null) {
-							color = hex[1];
+							var color = hex[1];
 							return $('<li>').attr('data-value', item.value).append($('<div>').append($('<span class="ui-icon color-icon">').css('background-color', '#' + color), document.createTextNode(label))).appendTo(ul);
 						} else {
 							return $('<li>').attr('data-value', item.value).append($('<div>').append($('<span class="ui-icon color-icon"></span>'), document.createTextNode(label))).appendTo(ul);
@@ -5939,7 +5941,7 @@ $.widget('custom.dropcolor', {
 		$(ui.item.option).attr('value');
 
 		if (hex !== null) {
-			color = hex[1];
+			var color = hex[1];
 			this.wrapper.find('#bgc').css('background-color', '#' + color);
 			this.wrapper.find('input').val(ui.item.value);
 		} else {
@@ -5973,7 +5975,7 @@ $.widget('custom.dropcolor', {
 
 	_source: function (request, response) {
 		var matcher = new RegExp($.ui.autocomplete.escapeRegex(request.term), 'i');
-		results = this.element.children('option').map(function () {
+		var results = this.element.children('option').map(function () {
 			var text = $(this).text();
 			if (this.value && (!request.term || matcher.test(text))) {
 				return {

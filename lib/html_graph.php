@@ -1580,9 +1580,9 @@ function html_graph_list_view() : void {
 		}
 
 		function viewGraphs() {
-			graphList = $('#graph_list').val();
+			var graphList = $('#graph_list').val();
 			$('input[id^=chk_]').each(function(data) {
-				graphID = $(this).attr('id').replace('chk_','');
+				var graphID = $(this).attr('id').replace('chk_','');
 				if ($(this).is(':checked')) {
 					graphList += (graphList.length > 0 ? ',':'') + graphID;
 				}
@@ -1624,7 +1624,7 @@ function html_graph_list_view() : void {
 				var strAdd = '';
 				var strDel = '';
 				$('input[id^=chk_]').each(function(data) {
-					graphID = $(this).attr('id').replace('chk_','');
+					var graphID = $(this).attr('id').replace('chk_','');
 					if ($(this).is(':checked')) {
 						strAdd += (strAdd.length > 0 ? ',':'') + graphID;
 					} else if (graphChecked(graphID)) {
@@ -1668,9 +1668,9 @@ function html_graph_list_view() : void {
 					{
 						text: <?php print json_encode(__('Ok')); ?>,
 						click: function() {
-							graphList = $('#graph_list').val();
+							var graphList = $('#graph_list').val();
 							$('input[id^=chk_]').each(function(data) {
-								graphID = $(this).attr('id').replace('chk_','');
+								var graphID = $(this).attr('id').replace('chk_','');
 								if ($(this).is(':checked')) {
 									graphList += (graphList.length > 0 ? ',':'') + graphID;
 								}
@@ -1999,7 +1999,7 @@ function html_graph_single_view() : void {
 					'&business_hours=' + $('#business_hours').val() +
 					($('#thumbnails').val() == 'true' ? '&graph_nolegend=true' : ''))
 				.done(function(data) {
-					wrapper = $('#wrapper_' + data.local_graph_id + '[rra_id=\'' + data.rra_id + '\']');
+					var wrapper = $('#wrapper_' + data.local_graph_id + '[rra_id=\'' + data.rra_id + '\']');
 					wrapper.html(
 						"<img class='graphimage' id='graph_" + data.local_graph_id +
 						"' src='data:image/" + data.type + ";base64," + data.image +

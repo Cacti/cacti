@@ -380,8 +380,8 @@ if (isset($xport_array['meta']['start'])) {
 			});
 
 			function resizeWrapper() {
-				mainWidth = $(window).width() - $('#navigation').outerWidth() - 40;
-				csvWidth = $('.wrapperMain').outerWidth();
+				var mainWidth = $(window).width() - $('#navigation').outerWidth() - 40;
+				var csvWidth = $('.wrapperMain').outerWidth();
 
 				if (csvWidth > mainWidth) {
 					$('.wrapperMain, .wrapperTop').css('width', mainWidth).css('overflow-x', 'scroll');

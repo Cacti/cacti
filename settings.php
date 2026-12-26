@@ -623,7 +623,7 @@ function display_settings() : void {
 					$('#form_settings').find('div[id^="settings_"]').hide();
 					$('#form_settings').find('[id^="row"]').hide();
 
-					for (index of data.tabs) {
+					for (var index of data.tabs) {
 						$('#settings').find('#'+index+'.subTab').show();
 						$('#form_settings').find('div[id^="settings_'+index+'"]').show();
 					}
