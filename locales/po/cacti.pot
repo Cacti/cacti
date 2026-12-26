@@ -4946,6 +4946,10 @@ msgid "Has Data Sources"
 msgstr ""
 
 #: gprint_presets.php
+msgid "One or more GPRINT Presets are in use and cannot be deleted."
+msgstr ""
+
+#: gprint_presets.php
 msgid "Click 'Continue' to Delete the following GPRINT Preset."
 msgstr ""
 
