@@ -30,7 +30,7 @@ test('tune works without a Data Source type and asks the proxy for a remote RRDf
 	expect($result['warnings'])->toBe([])
 		->and($result['commands'])->toBe([
 			"file_exists '/host/ds_1.rrd'",
-			"tune '/host/ds_1.rrd' --heartbeat 'traffic_in:700'",
-			"tune '/host/ds_1.rrd' --heartbeat 'traffic_in:700' --data-source-type 'traffic_in:COUNTER'"
+			"tune '/host/ds_1.rrd' '--heartbeat' 'traffic_in:700'",
+			"tune '/host/ds_1.rrd' '--heartbeat' 'traffic_in:700' '--data-source-type' 'traffic_in:COUNTER'"
 		]);
 });

@@ -19,6 +19,7 @@ require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 
 $root = dirname(__DIR__, 3);
 require_once $root . '/include/global_constants.php';
+require_once $root . '/include/vendor/autoload.php';
 
 $GLOBALS['data_source_types'] = [1 => 'GAUGE', 2 => 'COUNTER', 3 => 'DERIVE', 4 => 'ABSOLUTE', 5 => 'COMPUTE', 6 => 'DCOUNTER', 7 => 'DDERIVE'];
 
@@ -40,7 +41,14 @@ function unquote(string $value) : string {
  * Simulated RRDtool: 'info' lists a file's Data Sources, 'tune ... DS:' adds one unless the file is
  * read-only, and 'update' succeeds only when every template Data Source is in the file.
  */
-function rrdtool_execute(string $command, bool $log_to_stdout, int $output_flag, mixed $rrdtool_pipe = null, string $logopt = 'WEBLOG') : mixed {
+function rrdtool_execute(string|\Cacti\Rrd\RrdCommand $command, bool $log_to_stdout, int $output_flag, mixed $rrdtool_pipe = null, string $logopt = 'WEBLOG') : mixed {
+	// The poller update passes a command object; render it as the quoted-path string the simulation parses.
+	if ($command instanceof \Cacti\Rrd\RrdCommand) {
+		$arguments = $command->arguments;
+		$path      = array_shift($arguments);
+		$command   = implode(' ', array_merge([$command->operation, cacti_escapeshellarg((string) $path)], $arguments));
+	}
+
 	$GLOBALS['fixture_commands'][] = $command;
 	$parts                         = explode(' ', $command);
 	$file                          = unquote($parts[1] ?? '');
@@ -224,7 +232,7 @@ function rrd_path_is_writable_location(string $path, string $logopt = 'POLLER') 
 	return true;
 }
 
-foreach (['rrdtool_valid_ds_name', 'rrdtool_function_update', 'rrdtool_file_ds_names', 'rrdtool_missing_ds_spec', 'rrdtool_restore_file_ownership', 'rrdtool_add_missing_ds', 'rrdtool_tune_ds_add_spec', 'rrdtool_function_interface_speed'] as $function) {
+foreach (['rrdtool_valid_ds_name', 'rrdtool_update_values', 'rrdtool_function_update', 'rrdtool_file_ds_names', 'rrdtool_missing_ds_spec', 'rrdtool_restore_file_ownership', 'rrdtool_add_missing_ds', 'rrdtool_tune_ds_add_spec', 'rrdtool_function_interface_speed'] as $function) {
 	\cacti_fixture_source_function($root . '/lib/rrd.php', $function, __NAMESPACE__);
 }
 
