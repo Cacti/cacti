@@ -296,6 +296,11 @@ function raise_message($id, $msg = '', $level = 0) {
 	$GLOBALS['bulk_messages'][] = $id;
 }
 
+/* The per-template check runs first; this probe exercises the column allowlist behind it. */
+function graph_creation_overrides_allowed($graph_template_id, $overrides) {
+	return true;
+}
+
 function is_error_message() {
 	return !empty($_SESSION['sess_error_fields']);
 }

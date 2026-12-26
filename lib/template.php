@@ -22,6 +22,8 @@
  +-------------------------------------------------------------------------+
 */
 
+require_once __DIR__ . '/graph_creation_fields.php';
+
 /**
  * Pushes out the "custom data" associated with a data template to all of its children. this
  * includes all fields inherited from the host and the data template. Used as part of Cacti's lib
@@ -1763,6 +1765,12 @@ function create_complete_graph_from_template($graph_template_id, $host_id, $snmp
 		return false;
 	}
 
+	if (!graph_creation_overrides_allowed($graph_template_id, $suggested_vals[$graph_template_id] ?? array())) {
+		raise_message(3);
+		cacti_log('WARNING: Graph not created from Graph Template ' . (int) $graph_template_id . ', a suggested value is not editable in the template or not valid for its field', false, 'TEMPLATE');
+		return false;
+	}
+
 	/* don't create a graph for a bad template */
 	if (empty($graph_template_id)) {
 		raise_message('bad_template', __('Attempting to Create Graph from Non-Template'), MESSAGE_LEVEL_ERROR);
@@ -1839,7 +1847,7 @@ function create_complete_graph_from_template($graph_template_id, $host_id, $snmp
 			}
 
 			db_execute_prepared("UPDATE graph_templates_graph
-				SET $field_name = ?
+				SET `$field_name` = ?
 				WHERE local_graph_id = ?",
 				array($field_value, $cache_array['local_graph_id']));
 		}
@@ -1865,7 +1873,7 @@ function create_complete_graph_from_template($graph_template_id, $host_id, $snmp
 				}
 
 				db_execute_prepared("UPDATE graph_templates_item
-					SET $field_name = ?
+					SET `$field_name` = ?
 					WHERE id = ?",
 					array($field_value, $graph_item_id));
 			}
@@ -2049,7 +2057,7 @@ function create_complete_graph_from_template($graph_template_id, $host_id, $snmp
 						}
 
 						db_execute_prepared("UPDATE data_template_data
-							SET $field_name = ?
+							SET `$field_name` = ?
 							WHERE local_data_id = ?",
 							array($field_value, $cache_array['local_data_id'][$data_template['id']]));
 					}
@@ -2075,7 +2083,7 @@ function create_complete_graph_from_template($graph_template_id, $host_id, $snmp
 							}
 
 							db_execute_prepared("UPDATE data_template_rrd
-								SET $field_name = ?
+								SET `$field_name` = ?
 								WHERE id = ?",
 								array($field_value, $data_source_item_id));
 						}

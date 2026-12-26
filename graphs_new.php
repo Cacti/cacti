@@ -197,7 +197,9 @@ function form_save() {
 	}
 
 	if (isset_request_var('save_component_new_graphs')) {
-		host_new_graphs_save(get_filter_request_var('host_id'));
+		if (host_new_graphs_save(get_filter_request_var('host_id')) === false) {
+			return;
+		}
 
 		header('Location: graphs_new.php?host_id=' . get_filter_request_var('host_id') . '&header=false');
 	}
@@ -242,23 +244,30 @@ function host_new_graphs_save($host_id) {
 
 	/* form an array that contains all of the data on the previous form */
 	foreach ($_POST as $var => $val) {
-		if (preg_match('/^g_(\d+)_(\d+)_(\w+)/', $var, $matches)) { // 1: snmp_query_id, 2: graph_template_id, 3: field_name
+		if (preg_match('/^(?:g|gi|d|di|c)_/', $var) && !is_scalar($val)) {
+			http_response_code(400);
+			return false;
+		}
+		if (preg_match('/^g_(\d+)_(\d+)_(\w+)$/D', $var, $matches)) { // 1: snmp_query_id, 2: graph_template_id, 3: field_name
 			if (empty($matches[1])) { // this is a new graph from template field
 				$values['cg'][$matches[2]]['graph_template'][$matches[3]] = $val;
 			} else { // this is a data query field
 				$values['sg'][$matches[1]][$matches[2]]['graph_template'][$matches[3]] = $val;
 			}
-		} elseif (preg_match('/^gi_(\d+)_(\d+)_(\d+)_(\w+)/', $var, $matches)) { // 1: snmp_query_id, 2: graph_template_id, 3: graph_template_input_id, 4:field_name
+		} elseif (preg_match('/^gi_(\d+)_(\d+)_(\d+)_(\w+)$/D', $var, $matches)) { // 1: snmp_query_id, 2: graph_template_id, 3: graph_template_input_id, 4:field_name
 			/* ================= input validation ================= */
 			input_validate_input_number($matches[3]);
 			/* ==================================================== */
 
 			/* we need to find out which graph items will be affected by saving this particular item */
-			$item_list = db_fetch_assoc_prepared('SELECT
-				graph_template_item_id
-				FROM graph_template_input_defs
-				WHERE graph_template_input_id = ?',
-				array($matches[3]));
+			$item_list = db_fetch_assoc_prepared('SELECT d.graph_template_item_id FROM graph_template_input_defs AS d
+				INNER JOIN graph_template_input AS i ON i.id = d.graph_template_input_id
+				WHERE i.id = ? AND i.graph_template_id = ? AND i.column_name = ?',
+				array($matches[3], $matches[2], $matches[4]));
+			if (!$item_list) {
+				http_response_code(400);
+				return false;
+			}
 
 			/* loop through each item affected and update column data */
 			if (cacti_sizeof($item_list)) {
@@ -270,13 +279,13 @@ function host_new_graphs_save($host_id) {
 					}
 				}
 			}
-		} elseif (preg_match('/^d_(\d+)_(\d+)_(\d+)_(\w+)/', $var, $matches)) { // 1: snmp_query_id, 2: graph_template_id, 3: data_template_id, 4:field_nam
+		} elseif (preg_match('/^d_(\d+)_(\d+)_(\d+)_(\w+)$/D', $var, $matches)) { // 1: snmp_query_id, 2: graph_template_id, 3: data_template_id, 4:field_nam
 			if (empty($matches[1])) { // this is a new graph from template field
 				$values['cg'][$matches[2]]['data_template'][$matches[3]][$matches[4]] = $val;
 			} else { // this is a data query field
 				$values['sg'][$matches[1]][$matches[2]]['data_template'][$matches[3]][$matches[4]] = $val;
 			}
-		} elseif (preg_match('/^c_(\d+)_(\d+)_(\d+)_(\d+)/', $var, $matches)) {
+		} elseif (preg_match('/^c_(\d+)_(\d+)_(\d+)_(\d+)$/D', $var, $matches)) {
 			/**
 			 * Custom Data.  Need to validate these against the input regular expressions
 			 *
@@ -289,6 +298,10 @@ function host_new_graphs_save($host_id) {
 				WHERE id = ?',
 				array($input_field_id));
 
+			if (!$idata) {
+				http_response_code(400);
+				return false;
+			}
 			$val = form_input_validate($val, $var, $idata['regexp_match'], $idata['allow_nulls'], 3);
 
 			if (empty($matches[1])) { // this is a new graph from template field
@@ -296,11 +309,31 @@ function host_new_graphs_save($host_id) {
 			} else { // this is a data query field
 				$values['sg'][$matches[1]][$matches[2]]['custom_data'][$matches[3]][$matches[4]] = $val;
 			}
-		} elseif (preg_match('/^di_(\d+)_(\d+)_(\d+)_(\d+)_(\w+)/', $var, $matches)) { // 1: snmp_query_id, 2: graph_template_id, 3: data_template_id, 4:local_data_template_rrd_id, 5:field_name
+		} elseif (preg_match('/^di_(\d+)_(\d+)_(\d+)_(\d+)_(\w+)$/D', $var, $matches)) { // 1: snmp_query_id, 2: graph_template_id, 3: data_template_id, 4:local_data_template_rrd_id, 5:field_name
 			if (empty($matches[1])) { // this is a new graph from template field
 				$values['cg'][$matches[2]]['data_template_item'][$matches[4]][$matches[5]] = $val;
 			} else { // this is a data query field
 				$values['sg'][$matches[1]][$matches[2]]['data_template_item'][$matches[4]][$matches[5]] = $val;
+			}
+		} elseif (preg_match('/^(?:g|gi|d|di|c)_/', $var)) {
+			http_response_code(400);
+			return false;
+		}
+	}
+
+	$groups = isset($values['cg']) ? array($values['cg']) : array();
+	foreach ($values['sg'] ?? array() as $query_templates) {
+		$groups[] = $query_templates;
+	}
+	/* a field that failed its own check above already sends the form back */
+	if (!is_error_message()) {
+		foreach ($groups as $templates) {
+			foreach ($templates as $template_id => $overrides) {
+				if (!graph_creation_overrides_allowed($template_id, $overrides)) {
+					raise_message('graph_creation_fields', __('One or more values are not allowed by the Graph Template.  Check the values and try again.'), MESSAGE_LEVEL_ERROR);
+					$_SESSION['sess_error_fields']['graph_template_id'] = 'graph_template_id';
+					break 2;
+				}
 			}
 		}
 	}
@@ -317,6 +350,12 @@ function host_new_graphs_save($host_id) {
 			}
 		}
 	} else {
+		/* only the form keeps a copy to send back */
+		if (!isset($_SESSION['sess_graphs_new_form'])) {
+			http_response_code(400);
+			return false;
+		}
+
 		$form_data = $_SESSION['sess_graphs_new_form'];
 		kill_session_var('sess_graphs_new_form');
 

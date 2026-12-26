@@ -313,6 +313,9 @@ try {
 			$GLOBALS['answer'] = probe_rules(array(
 				probe_common('graph_template'),
 				array('cell', 'SELECT dif.id', 12),
+				/* the suggested input value is the template's own default */
+				array('row', 'FROM data_input_fields AS f', array('regexp_match' => '', 'allow_nulls' => '', 'value' => 'eth0')),
+				array('row', 'SELECT dt.*', array('id' => 40, 'data_input_id' => 2)),
 				probe_common('data_template'),
 				probe_common('data_row'),
 				probe_common('graph_local'),
