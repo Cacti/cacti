@@ -1,3 +1,3 @@
-if [[ -f tests/fixtures/Core/HttpTransportCoverage.php ]]; then
+if [[ -f tests/Fixtures/Core/HttpTransportCoverage.php ]]; then
 	run_probe HttpTransportCoverage.php HttpTransportCoverage
 fi

@@ -69,10 +69,10 @@ test('logout clears the remember-me and otp cookies by their actual names', func
 test('basic auth shortcut checks disabled accounts and effective access before creating a session', function () use ($root) {
 	$auth = file_get_contents($root . '/include/auth.php');
 
-	expect($auth)->toContain("if (\$current_user['enabled'] != 'on')")
-		->and($auth)->toContain('if (!auth_user_has_access($current_user))')
-		->and(strpos($auth, "if (\$current_user['enabled'] != 'on')"))->toBeLessThan(strpos($auth, '$_SESSION[SESS_USER_ID]     = $current_user[\'id\'];'))
-		->and(strpos($auth, 'if (!auth_user_has_access($current_user))'))->toBeLessThan(strpos($auth, '$_SESSION[SESS_USER_ID]     = $current_user[\'id\'];'));
+	$session = '$_SESSION[SESS_USER_ID]     = $current_user[\'id\'];';
+
+	expect($auth)->toContainInOrder("if (\$current_user['enabled'] != 'on')", $session)
+		->toContainInOrder('if (!auth_user_has_access($current_user))', $session);
 });
 
 test('2fa profile mutations require post requests and csrf-bearing ajax calls', function () use ($root) {

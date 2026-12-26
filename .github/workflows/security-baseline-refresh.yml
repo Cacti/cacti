@@ -10,8 +10,8 @@ name: Security Baseline Refresh
 # change.
 #
 # Baselines covered:
-#   tests/security/baselines/sink_inventory.baseline.tsv
-#   tests/security/baselines/architectural_hotspots.baseline.tsv
+#   tests/Security/baselines/sink_inventory.baseline.tsv
+#   tests/Security/baselines/architectural_hotspots.baseline.tsv
 #   tests/tools/sql_interpolation_baseline.json
 #
 # Loop safety: the branch this pushes to (ci/auto-refresh-baselines) is not
@@ -69,8 +69,8 @@ jobs:
       - name: Regenerate baselines
         run: |
           set -euo pipefail
-          tests/security/build_sink_inventory.sh | tr -d '\r' | LC_ALL=C sort > tests/security/baselines/sink_inventory.baseline.tsv
-          tests/security/build_architectural_helper_report.sh --hotspots | tr -d '\r' | LC_ALL=C sort > tests/security/baselines/architectural_hotspots.baseline.tsv
+          tests/Security/build_sink_inventory.sh | tr -d '\r' | LC_ALL=C sort > tests/Security/baselines/sink_inventory.baseline.tsv
+          tests/Security/build_architectural_helper_report.sh --hotspots | tr -d '\r' | LC_ALL=C sort > tests/Security/baselines/architectural_hotspots.baseline.tsv
           php tests/tools/sql_interpolation_audit.php --write-baseline
 
       # refresh-pr.sh skips the push when the refresh branch already holds the
@@ -89,8 +89,8 @@ jobs:
           Automated baseline refresh, triggered by a push to develop.
 
           Regenerates:
-          - tests/security/baselines/sink_inventory.baseline.tsv
-          - tests/security/baselines/architectural_hotspots.baseline.tsv
+          - tests/Security/baselines/sink_inventory.baseline.tsv
+          - tests/Security/baselines/architectural_hotspots.baseline.tsv
           - tests/tools/sql_interpolation_baseline.json
 
           If your open PR is blocked on one of these baselines, rebase onto
@@ -102,6 +102,6 @@ jobs:
             --title 'ci: refresh security/SQL-interpolation baselines' \
             --body-file "$body_file" \
             -- \
-            tests/security/baselines/sink_inventory.baseline.tsv \
-            tests/security/baselines/architectural_hotspots.baseline.tsv \
+            tests/Security/baselines/sink_inventory.baseline.tsv \
+            tests/Security/baselines/architectural_hotspots.baseline.tsv \
             tests/tools/sql_interpolation_baseline.json

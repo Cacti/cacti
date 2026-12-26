@@ -19,7 +19,7 @@
  * must update only a row that is already there.
  *
  * Two PDO connections to one SQLite file stand in for two processes here;
- * tests/integration/DbPluginHelpersMariaDbTest.php repeats the cross-connection
+ * tests/Integration/DbPluginHelpersMariaDbTest.php repeats the cross-connection
  * read against MariaDB.
  */
 

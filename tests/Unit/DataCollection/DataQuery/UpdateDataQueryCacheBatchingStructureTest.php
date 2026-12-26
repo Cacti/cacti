@@ -34,6 +34,8 @@ $source = file_get_contents(dirname(__DIR__, 4) . '/lib/data_query.php');
 
 preg_match('/\tif \(cacti_sizeof\(\$data_sources\) > 0\) \{.*?\n\t\}\n/s', $source, $block);
 
+beforeEach()->saveGlobals('__changed_check_calls', '__changed_ids', '__flush_calls', '__update_poller_cache_calls');
+
 test('the batched update_data_query_cache() loop body is present in lib/data_query.php', function () use ($block) {
 	expect($block)->not->toBeEmpty();
 });

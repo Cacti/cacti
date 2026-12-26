@@ -16,6 +16,8 @@ namespace CactiTests\AggregateItemLegend;
 require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 \cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/api_aggregate.php', 'aggregate_apply_item_legend', __NAMESPACE__);
 
+beforeEach()->saveGlobals('aggregate_upgrade_columns', 'aggregate_upgrade_sql');
+
 test('aggregate item legend overrides accept empty text without changing bindings', function () {
 	$item = ['text_format' => 'Traffic', 'legend' => 'Bytes', 'task_item_id' => 42, 'sequence' => 4];
 	expect(aggregate_apply_item_legend($item, ['t_text_format' => 'on', 'text_format' => '', 'task_item_id' => 99]))

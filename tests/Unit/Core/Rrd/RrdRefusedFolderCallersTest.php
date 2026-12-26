@@ -25,7 +25,7 @@
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 test('Boost does not create an RRDfile in a folder that is not listed', function (): void {
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/Rrd/RefusedCreate.php');
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/Rrd/RefusedCreate.php');
 
 	expect($result['refused']['result'])->toBeFalse()
 		->and($result['refused']['commands'])->toBe([])
@@ -37,7 +37,7 @@ test('Boost does not create an RRDfile in a folder that is not listed', function
 });
 
 test('Spike Kill skips an RRDfile in a folder that is not listed and goes on with the next', function (): void {
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/Rrd/SpikekillFolders.php');
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/Rrd/SpikekillFolders.php');
 
 	expect($result['page'])->toBe(['local_graph_id' => 5, 'results' => 'processed ds_2.rrd'])
 		->and($result['log'])->toHaveCount(1)

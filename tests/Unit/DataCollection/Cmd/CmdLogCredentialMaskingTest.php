@@ -43,6 +43,11 @@ if (!function_exists(__NAMESPACE__ . '\\collect_device_data')) {
 	\cacti_fixture_source_function(dirname(__DIR__, 4) . '/cmd.php', 'ping_and_reindex_check', __NAMESPACE__);
 }
 
+beforeEach()->saveGlobals(
+	'cactiphp', 'cmd_device_reindex', 'cmd_device_reply', 'cmd_mask_log', 'pipes', 'poller_id',
+	'print_data_to_stdout', 'set_spike_kill', 'using_proc_function'
+);
+
 beforeEach(function () {
 	$GLOBALS['cmd_mask_log']           = [];
 	$GLOBALS['cmd_device_reindex']     = [];
@@ -172,7 +177,7 @@ test('cmd.php log arguments ignore empty credentials', function () {
 
 /*
  * CACTI_SERVER_OS is a constant, so the win32 escaping forms are built and
- * masked in a separate process by tests/fixtures/PollerRedactSecretsWin32Probe.php.
+ * masked in a separate process by tests/Fixtures/PollerRedactSecretsWin32Probe.php.
  */
 test('cmd.php log arguments mask a credential in its win32 escaped forms', function () {
 	$secrets = [
@@ -186,7 +191,7 @@ test('cmd.php log arguments mask a credential in its win32 escaped forms', funct
 
 	$root    = dirname(__DIR__, 4);
 	$process = proc_open(
-		[PHP_BINARY, $root . '/tests/fixtures/PollerRedactSecretsWin32Probe.php'],
+		[PHP_BINARY, $root . '/tests/Fixtures/PollerRedactSecretsWin32Probe.php'],
 		[0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
 		$pipes,
 		$root

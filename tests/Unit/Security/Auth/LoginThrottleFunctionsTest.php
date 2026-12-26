@@ -15,7 +15,7 @@
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 beforeEach(function () {
-	$this->result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/LoginThrottleFunctionsProbe.php');
+	$this->result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/LoginThrottleFunctionsProbe.php');
 });
 
 test('throttling counts IPv4 addresses singly and IPv6 addresses per /64 network', function () {

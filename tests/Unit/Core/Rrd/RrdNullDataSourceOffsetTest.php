@@ -12,7 +12,7 @@ require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 function nullDataSourceOffsetResults() : array {
 	static $results = null;
 
-	return $results ??= cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/Rrd/NullDataSourceOffset.php');
+	return $results ??= cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/Rrd/NullDataSourceOffset.php');
 }
 
 test('graph items without a data source use no NULL array key', function (): void {

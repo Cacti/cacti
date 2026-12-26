@@ -228,10 +228,10 @@ if ($mode === 'exec') {
 	exit(0);
 }
 
-foreach (['SQL_NO_CACHE' => '', 'POLLER_VERBOSITY_HIGH' => 4, 'POLLER_VERBOSITY_NONE' => 0, 'CACTI_PATH_LIBRARY' => __DIR__ . '/fixtures'] as $name => $value) {
+foreach (['SQL_NO_CACHE' => '', 'POLLER_VERBOSITY_HIGH' => 4, 'POLLER_VERBOSITY_NONE' => 0, 'CACTI_PATH_LIBRARY' => dirname(__DIR__) . '/Fixtures/Performance'] as $name => $value) {
 	define($name, $value);
 }
-$config = ['library_path' => __DIR__ . '/fixtures'];
+$config = ['library_path' => dirname(__DIR__) . '/Fixtures/Performance'];
 $debug  = false;
 perf_assert(perf_load($root . '/lib/functions.php', 'is_hexadecimal'), 'Production hex parser is missing');
 

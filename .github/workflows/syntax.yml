@@ -200,7 +200,8 @@ jobs:
         composer install --no-scripts --prefer-dist --no-progress --no-interaction
 
     - name: Run unit tests
-      run: include/vendor/bin/pest --configuration=tests/phpunit.xml --display-warnings --testsuite=Unit
+      # Parallel workers start in include/, so the configuration path must be absolute.
+      run: include/vendor/bin/pest --configuration="$PWD/tests/phpunit.xml" --display-warnings --testsuite=Architecture,Unit --parallel
 
   architecture:
     name: Architecture boundaries (advisory)

@@ -174,12 +174,9 @@ describe('DatePoint helpers', function () {
 	});
 
 	it('throws with the parse errors when the date does not match the format', function (string $datetime, string $message) {
-		try {
-			DatePoint::createFromFormat('Y-m-d', $datetime);
-			$this->fail('A date that does not match the format was accepted.');
-		} catch (DateMalformedStringException $error) {
+		expect(fn () => DatePoint::createFromFormat('Y-m-d', $datetime))->toThrow(function (DateMalformedStringException $error) use ($message) {
 			expect($error->getMessage())->toBe($message);
-		}
+		});
 	})->with([
 		'leading junk' => ['x2026', 'Unexpected data found. Not enough data available to satisfy format'],
 		'too short'    => ['2026-05', 'Not enough data available to satisfy format'],

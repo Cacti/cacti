@@ -15,7 +15,7 @@
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 function login_throttle_probe(string $mode) : array {
-	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/LoginThrottleProbe.php', [$mode]);
+	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/LoginThrottleProbe.php', [$mode]);
 }
 
 test('a throttled password sign-in gets the generic failure without a credential check', function () {

@@ -24,6 +24,8 @@
 
 require_once dirname(__DIR__, 4) . '/lib/api_queue.php';
 
+beforeEach()->saveGlobals('cacti_queue_config_reader', 'cacti_queue_hook_provider', 'cacti_queue_log_writer');
+
 beforeEach(function () {
 	$this->saved_queue = [];
 

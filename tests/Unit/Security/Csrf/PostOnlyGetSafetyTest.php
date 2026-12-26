@@ -509,7 +509,7 @@ namespace {
 
 	test('a failed CSRF check of a POST redirects without the POST-only action', function () {
 		$root    = dirname(__DIR__, 4);
-		$process = proc_open([PHP_BINARY, $root . '/tests/fixtures/Core/CsrfTimeoutRedirectProbe.php', '/cacti/host.php?action=query_reload&id=3&host_id=9'],
+		$process = proc_open([PHP_BINARY, $root . '/tests/Fixtures/Core/CsrfTimeoutRedirectProbe.php', '/cacti/host.php?action=query_reload&id=3&host_id=9'],
 			[1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $root);
 
 		expect(is_resource($process))->toBeTrue();

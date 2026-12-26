@@ -36,7 +36,7 @@ const OAUTH_CALLBACK = ['code' => 'the-code', 'state' => 'the-state'];
  * @return array<string, mixed> What the page sent, logged and kept.
  */
 function oauth_page(array $scenario) : array {
-	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/OAuthCallbackProbe.php', [json_encode($scenario, JSON_THROW_ON_ERROR)]);
+	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/OAuthCallbackProbe.php', [json_encode($scenario, JSON_THROW_ON_ERROR)]);
 }
 
 describe('a working provider', function () : void {

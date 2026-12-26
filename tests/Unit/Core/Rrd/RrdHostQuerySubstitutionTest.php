@@ -25,7 +25,7 @@
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 test('one graph text can use several kinds of variables', function (): void {
-	expect(cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/Rrd/HostQuerySubstitution.php'))->toBe([
+	expect(cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/Rrd/HostQuerySubstitution.php'))->toBe([
 		'input',
 		'router input poller site',
 		'',

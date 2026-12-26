@@ -69,6 +69,8 @@ function lockout_csrf_define_probe(): void {
 
 lockout_csrf_define_probe();
 
+beforeEach()->saveGlobals('no_http_headers');
+
 beforeEach(function () {
 	global $no_http_headers, $config;
 

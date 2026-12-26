@@ -111,7 +111,7 @@ php_cacti cli/upgrade_database.php --forcever=1.2.31 > "$work/upgrade.log" 2>&1 
 [[ "$(sql "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = '$main' AND (TABLE_NAME, COLUMN_NAME) IN (('admin_notifications', 'discovered'), ('admin_notifications_state', 'instance'), ('admin_notifications_state', 'last_logged'))")" == 3 ]] || fail 'the columns of an earlier build were not added'
 
 printf 'Scenario: the helpers and plugin API, with a remote Data Collector database\n'
-CACTI_ADMIN_NOTIFICATIONS_REMOTE_DB="$remote" php_cacti tests/fixtures/Core/AdminNotifications/AdminNotificationsProbe.php > "$work/probe.log" 2>&1 || true
+CACTI_ADMIN_NOTIFICATIONS_REMOTE_DB="$remote" php_cacti tests/Fixtures/Core/AdminNotifications/AdminNotificationsProbe.php > "$work/probe.log" 2>&1 || true
 grep -q '^ALL PASSED' "$work/probe.log" || { cat "$work/probe.log"; fail 'the probe failed'; }
 
 printf 'Scenario: the Admin Notifications page\n'

@@ -19,7 +19,7 @@ NATIVE = (
 )
 DEPENDENCIES = (
     'tests/Helpers/RequestCoverage.php', 'tests/Helpers/SourceSlice.php',
-    'tests/Helpers/PhpSource.php', 'tests/Helpers/IsolatedProbe.php', 'tests/fixtures/automation_matching_cases.php',
+    'tests/Helpers/PhpSource.php', 'tests/Helpers/IsolatedProbe.php', 'tests/Fixtures/automation_matching_cases.php',
 )
 # Executed Pest cases from run_discovery_request_coverage.sh; update with those tests.
 NATIVE_CASES = 79
@@ -34,14 +34,14 @@ SCENARIOS = (
     'tests/e2e/discovery/coverage.ini', 'tests/e2e/Dockerfile',
     'tests/e2e/docker-compose.yml', 'tests/e2e/entrypoint.sh',
     'tests/e2e/playwright.config.ts', 'tests/e2e/package.json', 'tests/e2e/package-lock.json',
-    'tests/fixtures/snmp-coverage/Dockerfile',
+    'tests/Fixtures/snmp-coverage/Dockerfile',
     *(f'tests/e2e/discovery/{agent}.conf' for agent in
       ('known', 'partial', 'unknown', 'excluded', 'interior255')),
     *(f'tests/Unit/Core/Automation/{test}.php' for test in
       ('AutomationFindOsTest', 'DiscoveryAddressDatabaseTest', 'DiscoveryAddressTest',
        'DiscoveryNetworkTest', 'DiscoveryLaunchTest', 'DiscoveryWorkerAddressTest')),
     'tests/Coverage/DiscoveryWorkerPingCoverageTest.php',
-    *DEPENDENCIES, *('tests/fixtures/' + name for name in NATIVE), *SOURCES,
+    *DEPENDENCIES, *('tests/Fixtures/' + name for name in NATIVE), *SOURCES,
 )
 
 
@@ -78,8 +78,8 @@ def verify(directory, native_only=False, root=ROOT):
             raise ValueError(f'Missing native discovery assertion: {marker}')
     expected = {name: hashlib.sha256((root / name).read_bytes()).hexdigest()
                 for name in (*SOURCES, *DEPENDENCIES)}
-    expected.update({'tests/fixtures/' + name:
-                     hashlib.sha256((root / 'tests/fixtures' / name).read_bytes()).hexdigest()
+    expected.update({'tests/Fixtures/' + name:
+                     hashlib.sha256((root / 'tests/Fixtures' / name).read_bytes()).hexdigest()
                      for name in NATIVE})
     executed = set()
     hits = {name: set() for name in SOURCES}
@@ -102,7 +102,7 @@ def verify(directory, native_only=False, root=ROOT):
             if name in hits:
                 hits[name].update(positive)
     for name in NATIVE:
-        if 'tests/fixtures/' + name not in executed:
+        if 'tests/Fixtures/' + name not in executed:
             raise ValueError(f'Missing executed native producer: {name}')
     for name in DEPENDENCIES:
         if name not in executed:

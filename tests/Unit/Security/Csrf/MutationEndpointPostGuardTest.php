@@ -17,7 +17,7 @@ dataset('mutation request methods', function () {
 
 test('mutation endpoint guards reject other methods before dispatch', function (string $file, string $action, string $method) {
 	$root    = dirname(__DIR__, 4);
-	$fixture = dirname(__DIR__, 2) . '/fixtures/mutation_guard_probe.php';
+	$fixture = dirname(__DIR__, 3) . '/Fixtures/Unit/mutation_guard_probe.php';
 	$process = proc_open([PHP_BINARY, $fixture, $root, $file, $action, $method], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 	expect($process)->not->toBeFalse();
 	$output = stream_get_contents($pipes[1]);
@@ -32,6 +32,5 @@ test('mutation endpoint guards reject other methods before dispatch', function (
 
 test('the web bootstrap validates CSRF tokens before page handlers dispatch', function () {
 	$source = file_get_contents(dirname(__DIR__, 4) . '/include/global.php');
-	expect($source)->toContain('csrf_startup();');
-	expect(strpos($source, 'csrf_startup();'))->toBeLessThan(strpos($source, '$bad_actions ='));
+	expect($source)->toContainInOrder('csrf_startup();', '$bad_actions =');
 });

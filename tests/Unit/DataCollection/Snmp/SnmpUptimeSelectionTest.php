@@ -51,21 +51,17 @@ test('prefer_engine_time matches spine\'s own unconditional engine-OID preferenc
 		->and(cacti_snmp_select_uptime('U', 'U', $now, true))->toBeFalse();
 });
 
-test('every system uptime consumer delegates to the shared selector', function () use ($root): void {
-	$callCounts = [
-		'cmd.php'                => 2,
-		'lib/poller.php'         => 1,
-		'lib/api_device.php'     => 1,
-		'lib/api_automation.php' => 1,
-	];
+test('every system uptime consumer delegates to the shared selector', function (string $path, int $count) use ($root): void {
+	$source = file_get_contents($root . '/' . $path);
 
-	foreach ($callCounts as $path => $count) {
-		$source = file_get_contents($root . '/' . $path);
-
-		expect($source)->not->toBeFalse("$path must be readable")
-			->and(substr_count($source, 'cacti_snmp_select_uptime('))->toBeGreaterThanOrEqual($count);
-	}
-});
+	expect($source)->not->toBeFalse("$path must be readable")
+		->and(substr_count($source, 'cacti_snmp_select_uptime('))->toBeGreaterThanOrEqual($count);
+})->with([
+	['cmd.php', 2],
+	['lib/poller.php', 1],
+	['lib/api_device.php', 1],
+	['lib/api_automation.php', 1],
+]);
 
 test('the recache baseline and cmd.php reindex re-check opt into spine-compatible engine preference', function () use ($root): void {
 	$pollerSource = file_get_contents($root . '/lib/poller.php');

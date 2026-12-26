@@ -20,7 +20,7 @@ on:
       - 'lib/Psr/**'
       - 'tests/phpunit-psr-contracts.xml'
       - 'tests/Unit/Psr/**'
-      - 'tests/fixtures/Psr/LegacyEventHook.php'
+      - 'tests/Fixtures/Psr/LegacyEventHook.php'
       - 'tests/bootstrap-unit.php'
   pull_request:
     branches: [develop]
@@ -32,7 +32,7 @@ on:
       - 'lib/Psr/**'
       - 'tests/phpunit-psr-contracts.xml'
       - 'tests/Unit/Psr/**'
-      - 'tests/fixtures/Psr/LegacyEventHook.php'
+      - 'tests/Fixtures/Psr/LegacyEventHook.php'
       - 'tests/bootstrap-unit.php'
   workflow_dispatch:
 

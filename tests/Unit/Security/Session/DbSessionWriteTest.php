@@ -23,7 +23,7 @@
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 test('the database session handler stores a sign-in session and skips an empty one', function () : void {
-	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/DbSessionWrite.php', [], true);
+	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/DbSessionWrite.php', [], true);
 
 	expect($verdict['sessions'])->toBe(['anonymous']);
 });

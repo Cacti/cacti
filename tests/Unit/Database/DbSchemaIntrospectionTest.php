@@ -28,19 +28,19 @@ beforeEach(function () {
 });
 
 it('reports an existing table as present', function () {
-	expect(db_table_exists('host', false, $this->conn))->toBe(true);
+	expect(db_table_exists('host', false, $this->conn))->toBeTrue();
 });
 
 it('reports a missing table as absent', function () {
-	expect(db_table_exists('does_not_exist', false, $this->conn))->toBe(false);
+	expect(db_table_exists('does_not_exist', false, $this->conn))->toBeFalse();
 });
 
 it('reports an existing column as present', function () {
-	expect(db_column_exists('host', 'hostname', false, $this->conn))->toBe(true);
+	expect(db_column_exists('host', 'hostname', false, $this->conn))->toBeTrue();
 });
 
 it('reports a missing column as absent', function () {
-	expect(db_column_exists('host', 'missing', false, $this->conn))->toBe(false);
+	expect(db_column_exists('host', 'missing', false, $this->conn))->toBeFalse();
 });
 
 it('matches column names exactly when they contain LIKE wildcard characters', function () {

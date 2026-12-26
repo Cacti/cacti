@@ -30,7 +30,7 @@ beforeEach(function () use ($basePath) {
 });
 
 // Create minimal 1x1 PNG using GD
-function createMinimalPng() : string {
+function reportsImageMinimalPng() : string {
 	$im = imagecreate(1, 1);
 	if ($im === false) {
 		throw new RuntimeException('imagecreate failed');
@@ -44,7 +44,7 @@ function createMinimalPng() : string {
 }
 
 test('png2jpeg returns non-empty string for valid PNG', function () {
-	$png = createMinimalPng();
+	$png = reportsImageMinimalPng();
 	$jpeg = png2jpeg($png);
 
 	expect($jpeg)->toBeString()
@@ -60,7 +60,7 @@ test('png2jpeg returns empty string for empty input', function () {
 });
 
 test('png2gif returns non-empty string for valid PNG', function () {
-	$png = createMinimalPng();
+	$png = reportsImageMinimalPng();
 	$gif = png2gif($png);
 
 	expect($gif)->toBeString()

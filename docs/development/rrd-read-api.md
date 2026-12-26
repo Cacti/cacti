@@ -124,7 +124,7 @@ instead of a positional column and compare unknowns to null explicitly.
 ## Verification
 
 Use `include/vendor/bin/pest --configuration=tests/phpunit.xml
-tests/Unit/Core/Rrd/CactiRRDTest.php tests/integration/CactiRRDReadTest.php`.
+tests/Unit/Core/Rrd/CactiRRDTest.php tests/Integration/CactiRRDReadTest.php`.
 Native tests use `/usr/bin/rrdtool`. The Boost and permission test also needs
 a disposable MySQL or MariaDB database named `rrd_read`, initialized with
 `cacti.sql`. Set `CACTI_RRD_TEST_HOST` to its host and supply the `rrd`

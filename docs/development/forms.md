@@ -33,7 +33,7 @@ $form = (new CactiForm($definition['fields']))->named('probe');
 During installation the extension calls
 `api_plugin_register_hook('example', 'probe_form_fields', 'example_form_fields', 'setup.php')`.
 In its setup.php it defines the callback shown below. The integration suite
-runs the [example callback](../../tests/fixtures/Core/CactiFormPlugin.php)
+runs the [example callback](../../tests/Fixtures/Core/CactiFormPlugin.php)
 through Cacti's hook dispatcher with two editor names.
 
 ```php

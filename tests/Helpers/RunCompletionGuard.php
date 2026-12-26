@@ -16,6 +16,7 @@ declare(strict_types = 1);
 
 namespace Cacti\Tests\Helpers;
 
+use PHPUnit\Event\EventFacadeIsSealedException;
 use PHPUnit\Event\Facade;
 use PHPUnit\Event\TestRunner\BootstrapFinished;
 use PHPUnit\Event\TestRunner\BootstrapFinishedSubscriber;
@@ -62,11 +63,17 @@ final class RunCompletionGuard {
 
 		$facade = Facade::instance();
 
-		$facade->registerSubscriber(new class () implements BootstrapFinishedSubscriber {
-			public function notify(BootstrapFinished $event) : void {
-				RunCompletionGuard::watch();
-			}
-		});
+		try {
+			$facade->registerSubscriber(new class () implements BootstrapFinishedSubscriber {
+				public function notify(BootstrapFinished $event) : void {
+					RunCompletionGuard::watch();
+				}
+			});
+		} catch (EventFacadeIsSealedException) {
+			// Parallel runs load the bootstrap after PHPUnit stops taking subscribers.
+			// They need no guard: ParaTest fails the run when a worker exits early.
+			return;
+		}
 
 		$facade->registerSubscriber(new class () implements LoadedSubscriber {
 			public function notify(Loaded $event) : void {

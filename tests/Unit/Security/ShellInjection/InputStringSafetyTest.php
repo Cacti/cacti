@@ -60,11 +60,10 @@ test('the data input save and the template import both call the guard before sto
 
 	$body = substr($save, strpos($save, 'function form_save()'), 2500);
 
-	expect(strpos($body, "cacti_input_string_is_safe(\$save['input_string'])"))->toBeLessThan(strpos($body, "sql_save(\$save, 'data_input')"));
+	expect($body)->toContainInOrder("cacti_input_string_is_safe(\$save['input_string'])", "sql_save(\$save, 'data_input')");
 
 	$start = strpos($import, 'function xml_to_data_input_method(');
 	$body  = substr($import, $start, 6000);
 
-	expect(strpos($body, '!cacti_input_string_is_safe($save[$field_name])'))->not->toBeFalse()
-		->and(strpos($body, '!cacti_input_string_is_safe($save[$field_name])'))->toBeLessThan(strpos($body, "sql_save(\$save, 'data_input')"));
+	expect($body)->toContainInOrder('!cacti_input_string_is_safe($save[$field_name])', "sql_save(\$save, 'data_input')");
 });

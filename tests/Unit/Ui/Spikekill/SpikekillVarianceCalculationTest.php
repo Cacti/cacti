@@ -26,48 +26,17 @@
  * The fix uses '**' for exponentiation and guards on $ds['stddev'] itself:
  *   ($ds['stddev'] != 'N/A' ? round($ds['stddev'] ** 2, 2) : 'N/A')
  *
- * The expression is pulled directly out of the real source file and
- * wrapped in a throwaway function, following the extract-and-eval pattern
- * used in Issue7070PercentileContractTest.php.
+ * The variance column is read from the table outputStatistics() prints for a
+ * given stddev, by calling the method through reflection.
  */
 
 require_once __DIR__ . '/../../../../lib/spikekill.php';
 
-$source = file_get_contents(__DIR__ . '/../../../../lib/spikekill.php');
-
-preg_match(
-	'/\(\$ds\[\'stddev\'\]\s*!=\s*\'N\/A\'\s*\?\s*round\(\$ds\[\'stddev\'\]\s*\*\*\s*2,\s*2\)\s*:\s*\'N\/A\'\)/',
-	$source,
-	$matches
-);
-
-test('the fixed variance expression is present in the source', function () use ($matches) {
-	expect($matches)->not->toBeEmpty();
-});
-
-$variance_of = function (mixed $stddev) use ($matches) {
-	// eval() here only wraps an expression regex-extracted from this
-	// repo's own lib/spikekill.php (not external/user input) into a
-	// throwaway named function. Test-only.
-	$name = 'spikekill_variance_' . str_replace('.', '_', uniqid('', true));
-	eval("function $name(\$ds) { return {$matches[0]}; }");
-
-	return $name(['stddev' => $stddev]);
-};
-
-test('variance is stddev squared, not stddev XOR 2', function () use ($variance_of) {
-	expect($variance_of(3))->toEqual(9.0);
-	expect($variance_of(4))->toEqual(16.0);
-
-	// The pre-fix '^' operator gave 3 ^ 2 === 1, nowhere near 9.
-	expect($variance_of(3))->not->toEqual(1);
-});
-
-test('variance is N/A when stddev is N/A, without throwing', function () use ($variance_of) {
-	expect($variance_of('N/A'))->toBe('N/A');
-});
-
-test('outputStatistics renders variance in its own aligned column', function () {
+/**
+ * Run the private outputStatistics() for one data source and return the text
+ * rows it printed, header first.
+ */
+function spikekill_statistics_lines(mixed $stddev) : array {
 	$spikekill = (new ReflectionClass(spikekill::class))->newInstanceWithoutConstructor();
 	$set       = static function (string $property, mixed $value) use ($spikekill): void {
 		$reflection = new ReflectionProperty(spikekill::class, $property);
@@ -83,7 +52,7 @@ test('outputStatistics renders variance in its own aligned column', function () 
 		'totalsamples'    => 10,
 		'numsamples'      => 9,
 		'average'         => 5,
-		'stddev'          => 3,
+		'stddev'          => $stddev,
 		'max_value'       => 12,
 		'min_value'       => 1,
 		'max_cutoff'      => 8,
@@ -95,7 +64,35 @@ test('outputStatistics renders variance in its own aligned column', function () 
 	$method = new ReflectionMethod(spikekill::class, 'outputStatistics');
 	$method->invoke($spikekill, $statistics);
 
-	$lines = array_values(array_filter(explode("\n", $spikekill->get_output()), static fn (string $line): bool => trim($line) !== ''));
+	return array_values(array_filter(explode("\n", $spikekill->get_output()), static fn (string $line): bool => trim($line) !== ''));
+}
+
+/**
+ * The Variance cell of the data row printed for a stddev.
+ */
+$variance_of = function (mixed $stddev) : string {
+	$lines  = spikekill_statistics_lines($stddev);
+	$header = preg_split('/\s+/', trim($lines[0]));
+	$row    = preg_split('/\s+/', trim($lines[2]));
+
+	// the Size cell prints as two words ('0 secs'), so the row has one more token
+	return $row[array_search('Variance', $header, true) + 1];
+};
+
+test('variance is stddev squared, not stddev XOR 2', function () use ($variance_of) {
+	expect($variance_of(3))->toBe('9');
+	expect($variance_of(4))->toBe('16');
+
+	// The pre-fix '^' operator gave 3 ^ 2 === 1, nowhere near 9.
+	expect($variance_of(3))->not->toBe('1');
+});
+
+test('variance is N/A when stddev is N/A, without throwing', function () use ($variance_of) {
+	expect($variance_of('N/A'))->toBe('N/A');
+});
+
+test('outputStatistics renders variance in its own aligned column', function () {
+	$lines = spikekill_statistics_lines(3);
 
 	expect($lines)->toHaveCount(3)
 		->and(preg_split('/\s+/', trim($lines[0])))->toBe([

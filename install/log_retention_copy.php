@@ -27,7 +27,7 @@
  * as a registered background process. The upgrade and poller_maintenance.php
  * start it through log_retention_launch_copy(); all of its work is done by
  * log_retention_copy_pending() in lib/log_retention.php. The bootstrap needs a
- * live database, so tests/fixtures/Installer/RrdcheckUserLogKeys.php runs the
+ * live database, so tests/Fixtures/Installer/RrdcheckUserLogKeys.php runs the
  * lines after it.
  */
 

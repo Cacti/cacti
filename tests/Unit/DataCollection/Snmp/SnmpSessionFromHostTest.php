@@ -9,57 +9,53 @@
 
 /*
  * Guards cacti_snmp_session_from_host()'s mapping from a $host row to the
- * positional cacti_snmp_session() arguments. Source-scan (no DB): a drift in
+ * positional cacti_snmp_session() arguments, with no DB and no SNMP: a drift in
  * the field order or a dropped default would silently change SNMPv3 sessions.
  */
 
-function _snmp_source() {
-	$src = file_get_contents(dirname(__DIR__, 4) . '/lib/snmp.php');
-	expect($src)->not->toBeFalse('Failed to read lib/snmp.php');
+use Cacti\Tests\Helpers\PhpSource;
 
-	return $src;
-}
+require_once dirname(__DIR__, 3) . '/Helpers/PhpSource.php';
+require_once dirname(__DIR__, 4) . '/lib/snmp.php';
 
-function _from_host_body() {
-	$src   = _snmp_source();
-	$start = strpos($src, 'function cacti_snmp_session_from_host(');
-	expect($start)->not->toBeFalse('cacti_snmp_session_from_host() must exist');
+/*
+ * Load the shipped cacti_snmp_session_from_host() into its own namespace next to
+ * a cacti_snmp_session() that returns the arguments it was given, so the test
+ * sees exactly what the real helper passes on without opening an SNMP session.
+ */
+if (!function_exists('CactiTest\SnmpFromHost\cacti_snmp_session_from_host')) {
+	$definition = PhpSource::functionDefinition((string) file_get_contents(dirname(__DIR__, 4) . '/lib/snmp.php'), 'cacti_snmp_session_from_host');
 
-	$end = strpos($src, "\nfunction ", $start + 1);
-
-	return substr($src, $start, ($end === false ? strlen($src) : $end) - $start);
+	eval('namespace CactiTest\SnmpFromHost; function cacti_snmp_session(mixed ...$args) : array { return $args; } ' . $definition['code']);
 }
 
 test('maps the host columns in cacti_snmp_session parameter order', function () {
-	$body = _from_host_body();
-
-	$order = array(
+	$order = [
 		'hostname', 'snmp_community', 'snmp_version', 'snmp_username', 'snmp_password',
 		'snmp_auth_protocol', 'snmp_priv_passphrase', 'snmp_priv_protocol',
 		'snmp_context', 'snmp_engine_id', 'snmp_port', 'snmp_timeout',
 		'ping_retries', 'max_oids',
-	);
+	];
 
-	$pos = -1;
-	foreach ($order as $key) {
-		$at = strpos($body, "\$host['$key']");
-		expect($at)->not->toBeFalse("mapping must reference \$host['$key']");
-		expect($at)->toBeGreaterThan($pos, "\$host['$key'] must appear after the previous column");
-		$pos = $at;
-	}
+	// give every column a value naming itself, so any swap shows up
+	$host = array_combine($order, $order);
+
+	expect(\CactiTest\SnmpFromHost\cacti_snmp_session_from_host($host, 25))->toBe([...$order, 25]);
 });
 
 test('falls back to the cacti_snmp_session defaults for optional columns', function () {
-	$body = _from_host_body();
+	$args = \CactiTest\SnmpFromHost\cacti_snmp_session_from_host([]);
 
-	// The default numbers must match cacti_snmp_session()'s own defaults.
-	expect($body)->toContain("?? 161");   // snmp_port
-	expect($body)->toContain("?? 500");   // snmp_timeout
-	expect($body)->toContain("?? 0");     // ping_retries
-	expect($body)->toContain("?? 10");    // max_oids
+	// the default numbers must match cacti_snmp_session()'s own defaults
+	$defaults = array_slice((new ReflectionFunction('cacti_snmp_session'))->getParameters(), 10);
+
+	expect(array_slice($args, 10))->toBe([161, 500, 0, 10, 10])
+		->and(array_map(static fn (ReflectionParameter $parameter) : mixed => $parameter->getDefaultValue(), $defaults))->toBe([161, 500, 0, 10, 10])
+		->and(array_slice($args, 0, 10))->toBe(array_fill(0, 10, ''));
 });
 
 test('delegates to cacti_snmp_session rather than reimplementing it', function () {
-	$body = _from_host_body();
-	expect($body)->toContain('return cacti_snmp_session(');
+	// the stand-in's return value comes back unchanged, so the helper returns the session it was given
+	expect(\CactiTest\SnmpFromHost\cacti_snmp_session_from_host(['hostname' => 'h']))->toBeArray()
+		->and(\CactiTest\SnmpFromHost\cacti_snmp_session_from_host(['hostname' => 'h'])[0])->toBe('h');
 });

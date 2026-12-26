@@ -1,2 +1,2 @@
 # dispatch: data_templates.php
-run_php_probe tests/fixtures/Core/DuplicateNameFormat.php '^((automation_(graph_rules|snmp|tree_rules)|cdef|color_templates|data_input|data_queries|data_source_profiles|data_templates|graph_templates|host_templates|sites|vdef)\.php|lib/html_reports\.php|tests/fixtures/Core/DuplicateNameFormat)'
+run_php_probe tests/Fixtures/Core/DuplicateNameFormat.php '^((automation_(graph_rules|snmp|tree_rules)|cdef|color_templates|data_input|data_queries|data_source_profiles|data_templates|graph_templates|host_templates|sites|vdef)\.php|lib/html_reports\.php|tests/Fixtures/Core/DuplicateNameFormat)'

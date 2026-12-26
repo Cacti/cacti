@@ -35,5 +35,5 @@ test('the web keeps telling a live install from a dead one by its timestamps', f
 test('the installer takes the process lock before it reasons about a stored install step', function () {
 	$cli = file_get_contents(CACTI_PATH_BASE . '/cli/install_cacti.php');
 
-	expect(strpos($cli, "register_process_start('install', 'master'"))->toBeLessThan(strpos($cli, 'new Installer('));
+	expect($cli)->toContainInOrder("register_process_start('install', 'master'", 'new Installer(');
 });

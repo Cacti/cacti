@@ -22,8 +22,8 @@ strict=("${pest[@]}" --fail-on-skipped)
 ) | tee "$out/coverage-summary.txt"
 
 CACTI_PR_RAW_COVERAGE="$out/raw" CACTI_BIND_REAL_DB=1 "${strict[@]}" --configuration=tests/phpunit.xml \
-	tests/integration/DbLockRetryMariaDbTest.php tests/integration/DbPluginHelpersMariaDbTest.php \
-	tests/integration/BindSqlValuesMariaDbTest.php --log-junit="$out/database.junit.xml" --coverage-clover="$out/database.xml"
+	tests/Integration/DbLockRetryMariaDbTest.php tests/Integration/DbPluginHelpersMariaDbTest.php \
+	tests/Integration/BindSqlValuesMariaDbTest.php --log-junit="$out/database.junit.xml" --coverage-clover="$out/database.xml"
 CACTI_PR_RAW_COVERAGE="$out/raw" "${strict[@]}" --configuration=tests/phpunit.xml \
 	tests/Unit/Core/ManagementSaveTest.php --log-junit="$out/management.junit.xml"
 php tests/tools/normalize_request_coverage.php "$out/raw" "$out/normalized" "$out/baseline.xml"

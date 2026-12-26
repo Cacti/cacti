@@ -8,8 +8,8 @@
 		<testsuite name="Cacti HTTP and REST">
 			<file>Unit/Http/CactiHttpRouterTest.php</file>
 			<file>Unit/Http/HttpEntryPointsTest.php</file>
-			<file>Unit/ApiDenyByDefaultTest.php</file>
-			<file>integration/RestHttpRouterE2ETest.php</file>
+			<file>Unit/Security/Auth/ApiDenyByDefaultTest.php</file>
+			<file>Integration/RestHttpRouterE2ETest.php</file>
 		</testsuite>
 	</testsuites>
 </phpunit>

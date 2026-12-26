@@ -14,7 +14,7 @@ declare(strict_types = 1);
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 function discoveryNetworkVerdict(string $range, array $offsets = []): array {
-	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/discovery_network_probe.php',
+	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/discovery_network_probe.php',
 		[json_encode(['range' => $range, 'offsets' => $offsets], JSON_THROW_ON_ERROR)]);
 }
 

@@ -4,9 +4,11 @@ require_once dirname(__DIR__, 4) . '/lib/CactiValidator.php';
 require_once dirname(__DIR__, 4) . '/lib/rrd.php';
 require_once dirname(__DIR__, 4) . '/lib/api_aggregate.php';
 require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
-require_once dirname(__DIR__, 3) . '/fixtures/Core/Rrd/AxisOptions.php';
+require_once dirname(__DIR__, 3) . '/Fixtures/Core/Rrd/AxisOptions.php';
 cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/rrd.php', 'rrd_function_process_graph_options', 'CactiAxisFixture');
 cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/template.php', 'push_out_graph', 'CactiAxisFixture');
+
+beforeEach()->saveGlobals('axis_fixture_version', 'image_types');
 
 test('axis defaults and older configured versions preserve graph commands', function (): void {
 	$fields = ['vertical_label_angle' => '90', 'right_axis_label_angle' => '270', 'right_axis_range' => '0:100'];

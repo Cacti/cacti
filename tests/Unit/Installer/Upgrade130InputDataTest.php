@@ -34,7 +34,7 @@
 require_once dirname(__DIR__, 2) . '/Helpers/IsolatedProbe.php';
 
 function upgrade_input_data_probe(string $scenario) : array {
-	return cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Installer/Upgrade130InputDataProbe.php', [$scenario], true);
+	return cacti_test_isolated_probe(dirname(__DIR__, 2) . '/Fixtures/Installer/Upgrade130InputDataProbe.php', [$scenario], true);
 }
 
 test('orphaned and inherited input data is removed, and every value a data source uses is kept', function () {

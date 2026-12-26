@@ -62,6 +62,8 @@ function api_plugin_hook_function(string $name, mixed $parameter = null) : mixed
 	return $parameter;
 }
 
+beforeEach()->saveGlobals('user_remove_messages', 'user_remove_request', 'user_remove_writes');
+
 beforeEach(function () : void {
 	$GLOBALS['user_remove_request']  = [];
 	$GLOBALS['user_remove_writes']   = [];

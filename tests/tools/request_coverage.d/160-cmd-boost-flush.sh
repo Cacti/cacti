@@ -1,2 +1,2 @@
 # dispatch: cmd.php
-run_php_probe tests/fixtures/CmdBoostFlushRedirectCoverage.php '^(cmd\.php|tests/fixtures/CmdBoostFlushRedirectCoverage\.php)'
+run_php_probe tests/Fixtures/CmdBoostFlushRedirectCoverage.php '^(cmd\.php|tests/Fixtures/CmdBoostFlushRedirectCoverage\.php)'

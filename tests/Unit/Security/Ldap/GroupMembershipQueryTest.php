@@ -31,23 +31,15 @@ function gmq_build(string $group, bool $is_ad, string $user_dn = 'CN=bob,CN=User
 }
 
 test('a bare group name on Active Directory issues a direct and nested member-chain query', function () {
-	if (!function_exists('ldap_escape')) {
-		$this->markTestSkipped('ldap extension not loaded');
-	}
-
 	$filters = implode("\n", array_column(gmq_build('Cacti Admins', true), 'filter'));
 
 	expect($filters)->toContain('objectClass=group');
 	expect($filters)->toContain('member:1.2.840.113556.1.4.1941:=');
 	// The AD probe is cn-scoped to the raw name, not a DN the admin had to know.
 	expect($filters)->toContain('cn=Cacti Admins');
-});
+})->skip(fn () => !function_exists('ldap_escape'), 'ldap extension not loaded');
 
 test('a bare group name still covers posixGroup and groupOfNames shapes', function () {
-	if (!function_exists('ldap_escape')) {
-		$this->markTestSkipped('ldap extension not loaded');
-	}
-
 	$filters = implode("\n", array_column(gmq_build('Cacti Admins', false), 'filter'));
 
 	expect($filters)->toContain('objectClass=posixGroup');
@@ -56,13 +48,9 @@ test('a bare group name still covers posixGroup and groupOfNames shapes', functi
 	expect($filters)->toContain('groupOfUniqueNames');
 	// No AD-only matching rule is sent to a non-AD directory.
 	expect($filters)->not->toContain('1.2.840.113556.1.4.1941');
-});
+})->skip(fn () => !function_exists('ldap_escape'), 'ldap extension not loaded');
 
 test('a full group DN uses exact base-scope reads including the AD nested memberOf rule', function () {
-	if (!function_exists('ldap_escape')) {
-		$this->markTestSkipped('ldap extension not loaded');
-	}
-
 	$queries = gmq_build('CN=Cacti Admins,OU=Groups,DC=example,DC=com', true);
 	$filters = implode("\n", array_column($queries, 'filter'));
 
@@ -70,16 +58,12 @@ test('a full group DN uses exact base-scope reads including the AD nested member
 	expect($filters)->toContain('memberOf:1.2.840.113556.1.4.1941:=');
 	// DN mode reads exact entries rather than subtree-searching.
 	expect(array_column($queries, 'read'))->toContain(true);
-});
+})->skip(fn () => !function_exists('ldap_escape'), 'ldap extension not loaded');
 
 test('an unresolved user DN still yields a posixGroup probe but no member/uniqueMember probe', function () {
-	if (!function_exists('ldap_escape')) {
-		$this->markTestSkipped('ldap extension not loaded');
-	}
-
 	$filters = implode("\n", array_column(gmq_build('Cacti Admins', false, ''), 'filter'));
 
 	expect($filters)->toContain('objectClass=posixGroup');
 	// member/uniqueMember checks require a resolved user DN.
 	expect($filters)->not->toContain('uniqueMember=');
-});
+})->skip(fn () => !function_exists('ldap_escape'), 'ldap extension not loaded');

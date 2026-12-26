@@ -9,7 +9,7 @@ if (PHP_SAPI !== 'cli') {
 }
 
 require_once dirname(__DIR__) . '/bootstrap-unit.php';
-require_once dirname(__DIR__) . '/fixtures/Core/Rrd/ReadSeries.php';
+require_once dirname(__DIR__) . '/Fixtures/Core/Rrd/ReadSeries.php';
 
 cacti_rrd_read_fixture(function (int $id, string $path): void {
 	global $database_total_queries;

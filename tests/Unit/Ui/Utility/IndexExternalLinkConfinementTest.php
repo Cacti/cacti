@@ -40,7 +40,7 @@ test('the content include is confined to include/content before it is required',
 });
 
 test('external links render contained files, URLs and missing-file messages', function () {
-	require_once dirname(__DIR__, 3) . '/fixtures/ExternalLinkRendering.php';
+	require_once dirname(__DIR__, 3) . '/Fixtures/ExternalLinkRendering.php';
 	$result = \Cacti\Test\ExternalLinks\render_fixture();
 
 	expect($result['html'])->toContain('Contained fixture content')

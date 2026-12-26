@@ -82,7 +82,7 @@ test('a group that defers to the user keeps the user login option', function () 
 
 // #9421: auth_2fa.php runs as a child process with its user in a group whose Login Option is 3
 test('two-factor sign-in applies the group login option (#9421)', function (string $mode, int $login_opts) {
-	$r = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/AuthSecondFactorProbe.php', [$mode]);
+	$r = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/AuthSecondFactorProbe.php', [$mode]);
 
 	expect($r['authenticated'])->toBeTrue()->and($r['login_opts'])->toBe($login_opts);
 })->with([

@@ -7,18 +7,13 @@
 
 namespace RrdAggregateCdefDefsTest;
 
+require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
+
 /** Run the real lib/rrd.php helpers in their own process, with fake database rows. */
-function results() {
+function results() : array {
 	static $results = null;
 
-	if ($results === null) {
-		$fixture = dirname(__DIR__, 3) . '/fixtures/Core/Rrd/AggregateCdefDefs.php';
-		exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr ' . escapeshellarg($fixture), $output, $status);
-		expect($status)->toBe(0);
-		$results = json_decode(implode("\n", $output), true, 512, JSON_THROW_ON_ERROR);
-	}
-
-	return $results;
+	return $results ??= cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/Rrd/AggregateCdefDefs.php');
 }
 
 test('each member lists its own DEFs in the order its graph names them', function (): void {
@@ -88,7 +83,7 @@ test('rrdtool_function_graph applies the member mapping to a CDEF that names DEF
 test('RRDtool evaluates member CDEFs and their total using distinct member values', function (): void {
 	$output  = [];
 	$status  = 0;
-	$fixture = dirname(__DIR__, 3) . '/fixtures/Core/Rrd/AggregateCdefDefs.php';
+	$fixture = dirname(__DIR__, 3) . '/Fixtures/Core/Rrd/AggregateCdefDefs.php';
 
 	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($fixture) . ' real-rrd 2>&1', $output, $status);
 

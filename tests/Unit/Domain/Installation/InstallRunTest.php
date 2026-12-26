@@ -111,14 +111,9 @@ it('reports ready and running as non-terminal states', function () {
 it('names the offending run in the transition error message', function () {
 	$run = new InstallRun(new InstallRunId('run-123'));
 
-	try {
-		$run->succeed();
-		$this->fail('expected InvalidInstallRunTransition');
-	} catch (InvalidInstallRunTransition $e) {
-		expect($e->getMessage())->toContain('run-123')
-			->and($e->getMessage())->toContain('ready')
-			->and($e->getMessage())->toContain('succeeded');
-	}
+	expect(fn () => $run->succeed())->toThrow(function (InvalidInstallRunTransition $e) {
+		expect($e->getMessage())->toContain('run-123', 'ready', 'succeeded');
+	});
 });
 
 it('exposes the run identifier as readonly', function () {

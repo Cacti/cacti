@@ -83,6 +83,6 @@ test('Last Login is the last sign-in, not a failure or a password change', funct
 test('a purge keeps only the last sign-in of each kind', function () : void {
 	$rows = [[7, 1, 1], [7, 1, 2], [7, 2, 3], [7, 2, 4], [7, 0, 5], [7, 3, 6], [7, 3, 7], [0, 3, 8], [9, 1, 9]];
 
-	expect(cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/UserLogPurgeProbe.php', [json_encode($rows, JSON_THROW_ON_ERROR)])['rows'])
+	expect(cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/UserLogPurgeProbe.php', [json_encode($rows, JSON_THROW_ON_ERROR)])['rows'])
 		->toBe([[7, 1, 2], [7, 2, 4]]);
 });

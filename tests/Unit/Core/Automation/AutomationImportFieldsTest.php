@@ -24,13 +24,13 @@
  * is enough to break an unrelated test that fakes db_execute_prepared().
  *
  * Probe scripts sidestep the whole problem by owning their own process. They
- * live under a fixtures/ directory so PHPUnit does not collect them, declare
+ * live under a Fixtures/ directory so PHPUnit does not collect them, declare
  * their fakes freely, and print a JSON verdict the parent asserts against.
  */
 
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 test('automation imports reject malformed fields before writes and preserve exported identifiers (#7470)', function (): void {
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/AutomationImportFields.php');
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/AutomationImportFields.php');
 	expect($result['cases'])->toBe(242);
 });
 

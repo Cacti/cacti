@@ -18,7 +18,7 @@ namespace CactiBindSqlValuesUnit;
  * Runs each statement that moved to a *_prepared() call against recording
  * database stubs, without a database. The unchanged statement text is served
  * at its own path and line numbers, so coverage is credited to the production
- * file. tests/integration/BindSqlValuesMariaDbTest.php runs the same
+ * file. tests/Integration/BindSqlValuesMariaDbTest.php runs the same
  * statements against MariaDB.
  */
 
@@ -159,6 +159,8 @@ function only_query() : array {
 
 	return [$sql, $params];
 }
+
+beforeEach()->saveGlobals('bind_sql_unit');
 
 beforeEach(function () : void {
 	$GLOBALS['bind_sql_unit'] = ['queries' => [], 'results' => [], 'commands' => []];

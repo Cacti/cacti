@@ -1,3 +1,3 @@
-if [[ -f tests/fixtures/Core/DeviceRepositoryContracts.php ]]; then
+if [[ -f tests/Fixtures/Core/DeviceRepositoryContracts.php ]]; then
 	run_probe DeviceRepositoryContracts.php DeviceRepositoryContracts
 fi

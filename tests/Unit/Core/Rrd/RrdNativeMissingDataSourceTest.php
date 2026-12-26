@@ -26,7 +26,7 @@ require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 test('RRDtool stores the samples of a hyphenated Data Source that was missing', function () : void {
 	$rrdtool = trim((string) shell_exec('command -v rrdtool'));
-	$result  = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/Rrd/NativeMissingDataSource.php', [$rrdtool]);
+	$result  = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/Rrd/NativeMissingDataSource.php', [$rrdtool]);
 
 	expect($result)
 		->processed->toBe(2)

@@ -30,7 +30,7 @@
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 test('a cached image is used only when no Data Source changed', function (array $results, bool $rejected) : void {
-	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/Boost/CachedImageAfterUpdate.php', [json_encode($results, JSON_FORCE_OBJECT)]);
+	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/Boost/CachedImageAfterUpdate.php', [json_encode($results, JSON_FORCE_OBJECT)]);
 
 	expect($verdict['rejected'])->toBe($rejected);
 })->with([

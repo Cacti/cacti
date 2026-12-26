@@ -88,5 +88,5 @@ The SMTP fixture uses one ephemeral loopback listener per submission and
 temporary TLS certificates. Authentication uses synthetic values.
 
 ```sh
-php include/vendor/bin/pest --configuration=tests/phpunit.xml tests/Unit/Core/Mailer tests/integration/MailerBinaryAttachmentTest.php tests/integration/MailerSmtpTest.php
+php include/vendor/bin/pest --configuration=tests/phpunit.xml tests/Unit/Core/Mailer tests/Integration/MailerBinaryAttachmentTest.php tests/Integration/MailerSmtpTest.php
 ```

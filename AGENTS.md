@@ -116,7 +116,7 @@ Keep maintenance fixes focused on the reported defect and preserve branch compat
 - Run poller: `php poller.php --poller=1 --force --debug` (daemon debug: `./cactid.php --foreground --debug`).
 - Repo checks: `composer lint`, `composer phpstan`, `composer phpcsfixer` (dry-run).
 - Refresh security baselines when the sink or hotspot guard reports drift:
-  `tests/security/build_sink_inventory.sh | tr -d '\r' | LC_ALL=C sort > tests/security/baselines/sink_inventory.baseline.tsv`
+  `tests/Security/build_sink_inventory.sh | tr -d '\r' | LC_ALL=C sort > tests/Security/baselines/sink_inventory.baseline.tsv`
   and the matching `build_architectural_helper_report.sh --hotspots` for
   `architectural_hotspots.baseline.tsv`. Use the command the verifier prints
   rather than editing the file. The verifiers strip `:LINE` before comparing, so
@@ -209,17 +209,24 @@ avoid introducing repeated includes, launches or network requests per sample.
 
 ## Unit test organization (Pest)
 - Unit tests live in `tests/Unit/` and use [Pest](https://pestphp.com/) (`test()` / `it()` functions, not PHPUnit classes). The Pest bootstrap is `tests/Pest.php`; a lightweight source-scan bootstrap is `tests/bootstrap-unit.php`.
+- Suite folders are `Unit/`, `Integration/`, `Architecture/`, `Behaviour/` and `Coverage/`. Shared code is in `Helpers/`, test data in `Fixtures/`. Use PascalCase for new folders and end test files in `Test.php`; `tests/Architecture/TestLayoutTest.php` checks this.
 - Tests are organized into category subfolders by domain. New tests **must** follow this structure — do not add flat files to `tests/Unit/` root:
   - `Security/` — security-related tests, subfoldered by vulnerability class (`SqlInjection/`, `Xss/`, `Shell/`, `Auth/`, `Csrf/`, `Csp/`, `Redirect/`, `PathTraversal/`, `Ssrf/`, `Crypto/`, `InputValidation/`, `Session/`, `Ldap/`, `Type/`, `ShellInjection/`, `Misc/`).
   - `DataCollection/` — poller/SNMP/cmd/data-query tests (`Poller/`, `Snmp/`, `Cmd/`, `DataQuery/`, `DataInput/`).
   - `Ui/` — front-end/graph rendering tests (`Aggregate/`, `Graph/`, `Html/`, `Theme/`, `Colour/`, `Tree/`, `Spikekill/`, `Utility/`).
-  - `Core/` — core library tests, with subfolders for distinct subsystems (`Rrd/`, `RemoteAgent/`, `Automation/`, `Cli/`, `Mailer/`, `Boost/`, `Availability_Tests/`).
+  - `Core/` — core library tests, with subfolders for distinct subsystems (`Rrd/`, `RemoteAgent/`, `Automation/`, `Cli/`, `Mailer/`, `Boost/`, `Availability/`).
   - `Database/`, `Installer/`, `Scripts/`, `Plugin/` — domain-specific folders at the top level.
 - When adding a new test, place it in the matching category folder. If a new domain is needed, create a folder for it rather than leaving the file flat in `tests/Unit/`.
 - **File naming:** do not encode GitHub issue or GHSA numbers in filenames. Name the file after the behavior it tests (e.g. `PercentileContractTest.php`, not `Issue7070PercentileContractTest.php`). The GHSA/issue ID belongs in the test's `test('...')` description string or a file-level docblock, not the filename.
+- **Cases:** give a table of inputs to `->with()` instead of looping over it inside the test, so every case runs and is named in the output. Name the cases when the values are empty, binary or hard to read.
+- **Order checks:** to test that one piece of source comes before another, use `expect($source)->toContainInOrder('guard();', 'write();')`. Do not compare `strpos()` results with `toBeLessThan()`: a missing first fragment gives `false`, which sorts before any offset, so the test passes after the guard is deleted. Shared expectations are in `tests/Expectations.php`.
+- **Groups:** `tests/Pest.php` names component groups, for example `include/vendor/bin/pest --configuration=tests/phpunit.xml --group=csrf`. The `tests/phpunit-*.xml` files are for runs that need their own coverage scope or bootstrap.
+- **Parallel runs:** `composer test:unit` runs the Unit suite in parallel. Workers start in `include/`, so pass an absolute `--configuration` path when you call Pest yourself. Tests that share a database, a port or a fixed file name belong in `tests/Integration/`, which runs serially. `--shard` does not work here: Pest finds no files outside `include/` and runs everything.
+- **Hostile input:** take SQL, HTML, shell and URL payloads from `tests/Datasets/SecurityPayloads.php`, for example `->with(SecurityPayloads::sql())`, and check the effect instead of the source text. `expect($html)->toBeEscapedHtml()` checks output for an element or a quoted attribute.
+- **Mutation testing:** `composer test:mutate -- --path=lib/csrf.php tests/Unit/Security/Csrf`; see `docs/development/mutation-testing.md`.
 - **`__DIR__` path depth:** the depth depends on both the folder's nesting level and on what the path points at. Paths that reach the repository root need one more level than paths that stop at `tests/`, so a single file often needs two different depths.
 
-  | test file location | to reach repo root (`lib/`, `include/`) | to reach `tests/` (`Helpers/`, `fixtures/`, `tools/`) |
+  | test file location | to reach repo root (`lib/`, `include/`) | to reach `tests/` (`Helpers/`, `Fixtures/`, `tools/`) |
   | --- | --- | --- |
   | `tests/Unit/` | `dirname(__DIR__, 2)` | `dirname(__DIR__)` |
   | `tests/Unit/<Category>/` | `dirname(__DIR__, 3)` | `dirname(__DIR__, 2)` |
@@ -299,7 +306,7 @@ file to `tests/Unit/` root.
 - `Ui/` — `Aggregate/`, `Graph/`, `Html/`, `Theme/`, `Colour/`, `Tree/`,
   `Spikekill/`, `Utility/`
 - `Core/` — `Rrd/`, `RemoteAgent/`, `Automation/`, `Cli/`, `Mailer/`, `Boost/`,
-  `Availability_Tests/`
+  `Availability/`
 - `Database/`, `Installer/`, `Scripts/`, `Plugin/` at the top level
 
 If a new domain is needed, create a folder for it. Name the file after the
@@ -313,7 +320,7 @@ The depth depends on the folder's nesting level and on what the path points at.
 Paths that reach the repository root need one more level than paths that stop at
 `tests/`, so one file often needs two different depths.
 
-| test file location | repo root (`lib/`, `include/`) | `tests/` (`Helpers/`, `fixtures/`, `tools/`) |
+| test file location | repo root (`lib/`, `include/`) | `tests/` (`Helpers/`, `Fixtures/`, `tools/`) |
 | --- | --- | --- |
 | `tests/Unit/` | `dirname(__DIR__, 2)` | `dirname(__DIR__)` |
 | `tests/Unit/<Category>/` | `dirname(__DIR__, 3)` | `dirname(__DIR__, 2)` |

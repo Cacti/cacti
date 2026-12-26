@@ -1,3 +1,3 @@
-if [[ -f tests/fixtures/Core/CsrfNativeCoverage.php ]]; then
+if [[ -f tests/Fixtures/Core/CsrfNativeCoverage.php ]]; then
 	run_probe CsrfNativeCoverage.php csrf-native
 fi

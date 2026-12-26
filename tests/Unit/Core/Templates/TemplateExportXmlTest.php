@@ -23,7 +23,7 @@
  * VDEF form fields and the data query suggested values.
  */
 
-require_once __DIR__ . '/TemplateExchangeFixture.php';
+require_once dirname(__DIR__, 3) . '/Fixtures/Core/TemplateExchangeFixture.php';
 require_once dirname(__DIR__, 4) . '/lib/export.php';
 require_once dirname(__DIR__, 4) . '/lib/vdef.php';
 
@@ -76,6 +76,8 @@ function template_export_form_tables(PDO $conn) : void {
 	template_exchange_table($conn, 'snmp_query', ['id INTEGER PRIMARY KEY', 'hash TEXT'], $fields_data_query_edit);
 	template_exchange_table($conn, 'snmp_query_graph', ['id INTEGER PRIMARY KEY', 'hash TEXT', 'snmp_query_id INTEGER'], $fields_data_query_item_edit);
 }
+
+beforeEach()->saveGlobals('export_errors');
 
 beforeEach(function () {
 	$this->conn           = template_export_seed();

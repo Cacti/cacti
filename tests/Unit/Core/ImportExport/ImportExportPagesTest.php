@@ -3,13 +3,13 @@
 
 /*
  * The import and export pages cannot be included in the test process, so each
- * scenario runs tests/fixtures/Core/ImportExportPages.php in a child process,
+ * scenario runs tests/Fixtures/Core/ImportExportPages.php in a child process,
  * which loads the page functions from the checked-in source.
  */
 
 test('import and export page scenario passes', function (string $mode): void {
 	$pipes   = [];
-	$process = proc_open([PHP_BINARY, dirname(__DIR__, 3) . '/fixtures/Core/ImportExportPages.php', $mode], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+	$process = proc_open([PHP_BINARY, dirname(__DIR__, 3) . '/Fixtures/Core/ImportExportPages.php', $mode], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 	expect(is_resource($process))->toBeTrue();
 	$output = stream_get_contents($pipes[1]);
 	$errors = stream_get_contents($pipes[2]);
@@ -40,7 +40,7 @@ test('import and export page scenario passes', function (string $mode): void {
 
 test('the results of every template file of a package are kept', function (): void {
 	$pipes   = [];
-	$process = proc_open([PHP_BINARY, dirname(__DIR__, 3) . '/fixtures/Core/PackageTemplateResults.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+	$process = proc_open([PHP_BINARY, dirname(__DIR__, 3) . '/Fixtures/Core/PackageTemplateResults.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 	expect(is_resource($process))->toBeTrue();
 	$output = stream_get_contents($pipes[1]);
 	$errors = stream_get_contents($pipes[2]);
@@ -54,7 +54,7 @@ test('the results of every template file of a package are kept', function (): vo
 
 test('a package is not built when a dependent file is missing', function (): void {
 	$pipes   = [];
-	$process = proc_open([PHP_BINARY, dirname(__DIR__, 3) . '/fixtures/Core/PackageMissingFile.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+	$process = proc_open([PHP_BINARY, dirname(__DIR__, 3) . '/Fixtures/Core/PackageMissingFile.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 	expect(is_resource($process))->toBeTrue();
 	$output = stream_get_contents($pipes[1]);
 	$errors = stream_get_contents($pipes[2]);
@@ -68,7 +68,7 @@ test('a package is not built when a dependent file is missing', function (): voi
 
 test('command line import arguments are handled', function (string $mode): void {
 	$pipes   = [];
-	$process = proc_open([PHP_BINARY, dirname(__DIR__, 3) . '/fixtures/Core/CliImportArguments.php', $mode], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+	$process = proc_open([PHP_BINARY, dirname(__DIR__, 3) . '/Fixtures/Core/CliImportArguments.php', $mode], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 	expect(is_resource($process))->toBeTrue();
 	$output = stream_get_contents($pipes[1]);
 	$errors = stream_get_contents($pipes[2]);
@@ -87,7 +87,7 @@ test('command line import arguments are handled', function (string $mode): void 
 
 test('the import and export libraries keep their results and encode what they report', function (): void {
 	$pipes   = [];
-	$process = proc_open([PHP_BINARY, dirname(__DIR__, 3) . '/fixtures/Core/ImportExportLibraries.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+	$process = proc_open([PHP_BINARY, dirname(__DIR__, 3) . '/Fixtures/Core/ImportExportLibraries.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 	expect(is_resource($process))->toBeTrue();
 	$output = stream_get_contents($pipes[1]);
 	$errors = stream_get_contents($pipes[2]);

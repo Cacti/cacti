@@ -31,7 +31,7 @@
  * @return array{0: int, 1: string} The exit status and the output of the script
  */
 function splice_rrd_run(string ...$arguments) : array {
-	exec(implode(' ', array_map(escapeshellarg(...), [PHP_BINARY, '-d', 'display_errors=stderr', dirname(__DIR__, 3) . '/fixtures/Core/Cli/SpliceRrdBinary.php', ...$arguments])) . ' 2>&1', $output, $status);
+	exec(implode(' ', array_map(escapeshellarg(...), [PHP_BINARY, '-d', 'display_errors=stderr', dirname(__DIR__, 3) . '/Fixtures/Core/Cli/SpliceRrdBinary.php', ...$arguments])) . ' 2>&1', $output, $status);
 
 	return [$status, implode("\n", $output)];
 }

@@ -30,6 +30,8 @@ $source = file_get_contents(dirname(__DIR__, 4) . '/lib/utility.php');
 
 preg_match('/\$poller_id \?\?= .*?\]\);\n/s', $source, $block);
 
+beforeEach()->saveGlobals('__update_poller_cache_derive_calls', '__update_poller_cache_derive_last_params');
+
 test('the poller_id derivation block is present in update_poller_cache()', function () use ($block) {
 	expect($block)->not->toBeEmpty();
 });

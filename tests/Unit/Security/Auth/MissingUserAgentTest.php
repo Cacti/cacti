@@ -20,14 +20,14 @@
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 test('a session restored from a remember-me cookie needs no User-Agent header', function () : void {
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/ForcedPasswordChangeProbe.php',
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/ForcedPasswordChangeProbe.php',
 		[json_encode(['cookie_user' => 7, 'users' => [[7, 0, '', 'on']], 'no_agent' => true], JSON_THROW_ON_ERROR)]);
 
 	expect($result)->toMatchArray(['user' => 7, 'agent' => '', 'warnings' => []]);
 });
 
 test('a password sign-in needs no User-Agent header', function () : void {
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/LoginThrottleProbe.php', ['login-success', '192.0.2.10', 'secret', 'memory', 'alice', '', 'no-agent']);
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/LoginThrottleProbe.php', ['login-success', '192.0.2.10', 'secret', 'memory', 'alice', '', 'no-agent']);
 
 	expect($result)->toMatchArray(['session_user' => 7, 'redirected' => true, 'warnings' => []]);
 });

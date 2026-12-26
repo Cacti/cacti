@@ -26,14 +26,14 @@
  * Tree, device, graph, template and aggregate fixes ported from #9018.
  *
  * Behavioural checks run the real production functions in a child process
- * (tests/fixtures/tree_device_template_aggregate_probe.php) so the Cacti
+ * (tests/Fixtures/tree_device_template_aggregate_probe.php) so the Cacti
  * runtime fakes they need never reach the Pest collection process.
  */
 
 require_once dirname(__DIR__, 2) . '/Helpers/IsolatedProbe.php';
 
 $repoRoot = dirname(__DIR__, 3);
-$probe    = dirname(__DIR__, 2) . '/fixtures/tree_device_template_aggregate_probe.php';
+$probe    = dirname(__DIR__, 2) . '/Fixtures/tree_device_template_aggregate_probe.php';
 
 $functionBody = static function (string $relPath, string $signature) use ($repoRoot) : string {
 	$source = (string) file_get_contents($repoRoot . '/' . $relPath);

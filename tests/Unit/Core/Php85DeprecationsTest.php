@@ -56,8 +56,8 @@ test('lib/rrd.php contains no imagedestroy calls', function () use ($basePath): 
 	expect($contents)->not->toContain('imagedestroy(');
 });
 
-test('tests/integration/ContentSecurityPolicyTest.php contains no curl_close calls', function () use ($basePath): void {
-	$path = $basePath . '/tests/integration/ContentSecurityPolicyTest.php';
+test('tests/Integration/ContentSecurityPolicyTest.php contains no curl_close calls', function () use ($basePath): void {
+	$path = $basePath . '/tests/Integration/ContentSecurityPolicyTest.php';
 	$contents = file_get_contents($path);
 
 	expect($contents)->not->toContain('curl_close(');
@@ -70,10 +70,6 @@ test('lib/database.php does not reference PDO::MYSQL_ATTR_* constants directly',
 });
 
 test('lib/database.php resolves every MySQL driver attribute on this runtime', function () use ($basePath): void {
-	if (!extension_loaded('pdo_mysql')) {
-		$this->markTestSkipped('pdo_mysql extension is not loaded');
-	}
-
 	preg_match_all('/\$mysql_attr\s*\.\s*\'(\w+)\'/', file_get_contents($basePath . '/lib/database.php'), $matches);
 	$suffixes = array_unique($matches[1]);
 
@@ -84,4 +80,4 @@ test('lib/database.php resolves every MySQL driver attribute on this runtime', f
 	foreach ($suffixes as $suffix) {
 		expect(defined($prefix . $suffix))->toBeTrue("$prefix$suffix is not defined");
 	}
-});
+})->skip(fn () => !extension_loaded('pdo_mysql'), 'pdo_mysql extension is not loaded');

@@ -7,7 +7,7 @@
  */
 
 test('missing Data Sources are added and the update retried only when the setting is enabled', function () : void {
-	$fixture = dirname(__DIR__, 3) . '/fixtures/Core/RrdAddMissingDataSource.php';
+	$fixture = dirname(__DIR__, 3) . '/Fixtures/Core/RrdAddMissingDataSource.php';
 	exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr ' . escapeshellarg($fixture) . ' 2>&1', $output, $status);
 
 	expect($status)->toBe(0, implode("\n", $output))

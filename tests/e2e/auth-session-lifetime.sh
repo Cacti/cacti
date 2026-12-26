@@ -18,7 +18,7 @@ UPDATE user_auth SET password='$hash', must_change_password='', password_change=
 REPLACE INTO settings(name,value) VALUES ('auth_method','1'),('secpass_2fa_enabled','on'),('secpass_2fatime','1');
 SQL
 cd "$root"
-php include/vendor/bin/pest --configuration tests/phpunit.xml --do-not-cache-result --fail-on-skipped --fail-on-empty-test-suite tests/integration/AuthSessionLifetimeTest.php
+php include/vendor/bin/pest --configuration tests/phpunit.xml --do-not-cache-result --fail-on-skipped --fail-on-empty-test-suite tests/Integration/AuthSessionLifetimeTest.php
 if [[ "${CACTI_TEST_COVERAGE:-0}" == 1 ]]; then
 	mkdir -p "${CACTI_PR_COVERAGE_OUTPUT:?Coverage directory is required}"
 	"${compose[@]}" cp cacti:/tmp/cacti-pr-coverage/. "$CACTI_PR_COVERAGE_OUTPUT"

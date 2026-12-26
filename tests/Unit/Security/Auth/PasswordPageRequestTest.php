@@ -14,7 +14,7 @@
 
 /*
  * One request to the password reset page or the change password page.
- * tests/fixtures/Core/PasswordPageProbe.php runs the unchanged page in its own
+ * tests/Fixtures/Core/PasswordPageProbe.php runs the unchanged page in its own
  * process, so these tests see what it answers, stores and mails.
  */
 
@@ -37,7 +37,7 @@ const CHANGE_REQUEST   = ['action' => 'changepassword', 'current_password' => 'c
  * @return array<string, mixed> What the page answered and stored.
  */
 function password_page(string $page, array $request, array $options = []) : array {
-	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/PasswordPageProbe.php',
+	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/PasswordPageProbe.php',
 		[json_encode(['page' => $page, 'request' => $request] + $options, JSON_THROW_ON_ERROR)]);
 }
 

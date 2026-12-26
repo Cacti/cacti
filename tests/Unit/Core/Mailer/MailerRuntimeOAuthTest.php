@@ -14,7 +14,7 @@
  * refreshes the token through the real provider and the delivery fails.
  */
 test('the mailer runtime fixture delivers through the local Azure provider stub', function (): void {
-	$fixture = dirname(__DIR__, 3) . '/fixtures/Core/MailerRuntime.php';
+	$fixture = dirname(__DIR__, 3) . '/Fixtures/Core/MailerRuntime.php';
 	$process = proc_open([PHP_BINARY, '-d', 'memory_limit=2G', '-d', 'display_errors=stderr', $fixture], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 
 	expect($process)->toBeResource();

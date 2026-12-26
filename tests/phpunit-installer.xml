@@ -12,9 +12,9 @@
             <file>Unit/Ui/Utility/MysqlCapabilityMatrixTest.php</file>
         </testsuite>
         <testsuite name="Installer Integration">
-            <file>integration/InstallerComposerContractTest.php</file>
-            <file>integration/InstallerVendorRefreshContractTest.php</file>
-            <file>integration/Issue7343InstallerCsrfRecoveryIntegrationTest.php</file>
+            <file>Integration/InstallerComposerContractTest.php</file>
+            <file>Integration/InstallerVendorRefreshContractTest.php</file>
+            <file>Integration/InstallerCsrfRecoveryIntegrationTest.php</file>
         </testsuite>
     </testsuites>
     <source>

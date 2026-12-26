@@ -144,7 +144,7 @@ test('a non Stream data source without poller items stays unresolved', function 
 test('bulk Boost skips the ungraphed fields of templated Stream data sources, as their update template leaves them out', function (): void {
 	require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
-	$names = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/Boost/StreamUnusedNamesProbe.php');
+	$names = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/Boost/StreamUnusedNamesProbe.php');
 
 	expect($names)->toBe(['21' => ['spare' => 'spare'], '22' => ['drops' => 'drops'], '23' => []]);
 });

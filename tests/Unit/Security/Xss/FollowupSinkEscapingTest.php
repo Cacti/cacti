@@ -17,7 +17,7 @@
 
 test('login provider, confirmation form and graph wrapper output stays inert', function () {
 	$root = dirname(__DIR__, 4);
-	$out  = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($root . '/tests/fixtures/Core/FollowupSinkMarkup.php') . ' 2>&1');
+	$out  = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($root . '/tests/Fixtures/Core/FollowupSinkMarkup.php') . ' 2>&1');
 
 	expect($out)->toContain('"passed":4');
 });

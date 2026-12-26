@@ -40,6 +40,8 @@ function ss_state_test_remove(string $path) : void {
 	}
 }
 
+beforeEach()->saveGlobals('called_by_script_server');
+
 beforeEach(function () {
 	global $config;
 
@@ -206,7 +208,7 @@ test('standalone disk scripts initialize their helpers before dispatch', functio
 	$process = proc_open([
 		PHP_BINARY,
 		'-d',
-		'auto_prepend_file=' . dirname(__DIR__, 2) . '/fixtures/script_server_bootstrap.php',
+		'auto_prepend_file=' . dirname(__DIR__, 2) . '/Fixtures/script_server_bootstrap.php',
 		dirname(__DIR__, 3) . '/scripts/' . $script,
 		'-1'
 	], [

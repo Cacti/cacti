@@ -10,14 +10,7 @@
 test('the unified CLI entrypoint loads the CLI-only guard before autoloading', function () : void {
 	$source = file_get_contents(dirname(__DIR__, 4) . '/bin/cacti');
 
-	expect($source)->not->toBeFalse()
-		->and($source)->toContain("require_once \$root . '/include/cli_only.php';");
-
-	if ($source === false) {
-		return;
-	}
-
-	expect(strpos($source, 'include/cli_only.php'))->toBeLessThan(strpos($source, 'require $autoload'));
+	expect($source)->toContainInOrder("require_once \$root . '/include/cli_only.php';", 'require $autoload');
 });
 
 test('the CLI-only guard rejects non-CLI SAPIs before application bootstrap', function () : void {
@@ -39,7 +32,7 @@ test('the bin directory denies web access under supported Apache versions', func
 });
 
 test('every executable Console fixture loads the CLI-only guard', function () : void {
-	$fixtures = glob(dirname(__DIR__, 3) . '/fixtures/Console/cli/*.php');
+	$fixtures = glob(dirname(__DIR__, 3) . '/Fixtures/Console/cli/*.php');
 
 	expect($fixtures)->not->toBeFalse()->not->toBeEmpty();
 

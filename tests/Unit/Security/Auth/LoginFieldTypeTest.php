@@ -35,6 +35,8 @@ function sanitize_search_string(string $string) : string {
 	return $string;
 }
 
+beforeEach()->saveGlobals('login_field_username');
+
 test('a username posted as a list is read as empty', function () : void {
 	$GLOBALS['login_field_username'] = ['alice'];
 
@@ -49,7 +51,7 @@ test('a username posted as text is unchanged', function () : void {
 
 test('a password posted as a list gets the normal login failure', function (string $mode) : void {
 	$pipes   = [];
-	$process = proc_open([PHP_BINARY, dirname(__DIR__, 3) . '/fixtures/LoginThrottleProbe.php', $mode], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+	$process = proc_open([PHP_BINARY, dirname(__DIR__, 3) . '/Fixtures/LoginThrottleProbe.php', $mode], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 	$output  = (string) stream_get_contents($pipes[1]);
 
 	fclose($pipes[1]);
@@ -67,7 +69,7 @@ test('a password posted as a list gets the normal login failure', function (stri
 
 test('a realm posted as a list is read as the local realm', function (string $password, ?int $session_user) : void {
 	$pipes   = [];
-	$process = proc_open([PHP_BINARY, '-d', 'display_errors=stderr', '-d', 'error_reporting=-1', dirname(__DIR__, 3) . '/fixtures/LoginThrottleProbe.php', 'login-dropdown-list-realm', '192.0.2.10', $password], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+	$process = proc_open([PHP_BINARY, '-d', 'display_errors=stderr', '-d', 'error_reporting=-1', dirname(__DIR__, 3) . '/Fixtures/LoginThrottleProbe.php', 'login-dropdown-list-realm', '192.0.2.10', $password], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 	$output  = (string) stream_get_contents($pipes[1]);
 	$errors  = (string) stream_get_contents($pipes[2]);
 

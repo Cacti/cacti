@@ -3,7 +3,7 @@
 
 test('collector, discovered device and network statuses render as centred theme pills', function () {
 	$pipes   = [];
-	$process = proc_open([PHP_BINARY, dirname(__DIR__, 3) . '/fixtures/Core/StatusPillMarkup.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+	$process = proc_open([PHP_BINARY, dirname(__DIR__, 3) . '/Fixtures/Core/StatusPillMarkup.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 	expect(is_resource($process))->toBeTrue();
 	$output = stream_get_contents($pipes[1]);
 	$errors = stream_get_contents($pipes[2]);

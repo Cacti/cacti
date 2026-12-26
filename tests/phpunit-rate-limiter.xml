@@ -13,8 +13,8 @@
             <directory>Unit/RateLimiter</directory>
         </testsuite>
         <testsuite name="Rate limiter integration">
-            <file>integration/RateLimiterDatabaseStorageTest.php</file>
-            <file>integration/LoginThrottleDatabaseTest.php</file>
+            <file>Integration/RateLimiterDatabaseStorageTest.php</file>
+            <file>Integration/LoginThrottleDatabaseTest.php</file>
         </testsuite>
         <testsuite name="Behaviour">
             <directory>Behaviour/RateLimiter</directory>

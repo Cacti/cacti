@@ -12,7 +12,7 @@ const methods = ['stddev', 'fill', 'float'];
 if (htmlSource.includes("$('.rabsolute')")) methods.push('absolute');
 const preferences = [['skmethod', 'method_avg', 'ravgnan', 'avg'], ['skills', 'kills_5', 'rkills', '5'], ['skstddev', 'stddev_2', 'rstddev', '2']];
 if (htmlSource.includes("$('.skabsmax')")) preferences.push(['skabsmax', 'absmax_3', 'rabsmax', '3']);
-const markup = execFileSync(process.env.CACTI_TEST_PHP || 'php', [path.join(root, 'tests/fixtures/Core/GraphDrilldownMarkup.php'), 'browser'], { encoding: 'utf8' });
+const markup = execFileSync(process.env.CACTI_TEST_PHP || 'php', [path.join(root, 'tests/Fixtures/Core/GraphDrilldownMarkup.php'), 'browser'], { encoding: 'utf8' });
 
 function sourceFunction(source, name, next) {
 	const start = source.indexOf('function ' + name + '(');

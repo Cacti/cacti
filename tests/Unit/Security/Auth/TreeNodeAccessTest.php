@@ -21,7 +21,7 @@ require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
  */
 
 function tree_node_access_probe(array $scenario) : array {
-	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/TreeNodeAccessProbe.php', [json_encode($scenario, JSON_THROW_ON_ERROR)]);
+	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/TreeNodeAccessProbe.php', [json_encode($scenario, JSON_THROW_ON_ERROR)]);
 }
 
 test('a node value names a tree or a branch by a whole number', function () : void {

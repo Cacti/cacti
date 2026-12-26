@@ -132,6 +132,8 @@ function groups_of(int $user_id) : array {
 	return $groups;
 }
 
+beforeEach()->saveGlobals('user_copy_state');
+
 beforeEach(function () : void {
 	$GLOBALS['user_copy_state'] = [
 		'user_auth' => [

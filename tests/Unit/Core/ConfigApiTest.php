@@ -167,8 +167,8 @@ test('spikekill call-site fallbacks match the registered setting defaults', func
 
 	// read_config_option() already returns the registered default for a missing
 	// setting; the call-site fallbacks only replace an invalid stored value. They
-	// still duplicate include/global_settings.php, so pin them to it.
-	$source  = (string) file_get_contents(dirname(__DIR__, 3) . '/include/global_settings.php');
+	// still duplicate include/global_settings.php, so pin them to the registered
+	// $settings that file loads.
 	$columns = [
 		'dmethod'   => 'spikekill_method',
 		'davgnan'   => 'spikekill_avgnan',
@@ -179,19 +179,28 @@ test('spikekill call-site fallbacks match the registered setting defaults', func
 	];
 
 	$saved     = $settings ?? null;
-	$settings  = [];
 	$savedUser = $_SESSION[SESS_USER_ID] ?? null;
 	unset($_SESSION[SESS_USER_ID]);
 
 	try {
-		$spiker = new spikekill();
+		require dirname(__DIR__, 3) . '/include/global_settings.php';
+
+		$registered = [];
+
+		foreach ($settings as $group) {
+			$registered += $group;
+		}
+
+		$settings = [];
+		$spiker   = new spikekill();
 
 		foreach ($columns as $property => $name) {
-			expect(preg_match("/'" . $name . "' => \\[.*?'default'\\s*=> '([^']*)'/s", $source, $match))->toBe(1);
+			expect($registered)->toHaveKey($name)
+				->and($registered[$name])->toHaveKey('default');
 
 			$fallback = (new ReflectionProperty(spikekill::class, $property))->getValue($spiker);
 
-			expect((string) $fallback)->toBe($match[1], $name);
+			expect((string) $fallback)->toBe((string) $registered[$name]['default'], $name);
 		}
 	} finally {
 		$settings = $saved;

@@ -24,10 +24,10 @@ $GLOBALS['snmp_coverage_config'] = [
 	'snmp_retries'                 => 0,
 	'max_get_size'                 => 0,
 	'snmp_timeout'                 => 0,
-	'path_snmpget'                 => dirname(__DIR__, 3) . '/fixtures/snmp_command_probe.php',
-	'path_snmpgetnext'             => dirname(__DIR__, 3) . '/fixtures/snmp_command_probe.php',
-	'path_snmpwalk'                => dirname(__DIR__, 3) . '/fixtures/snmp_command_probe.php',
-	'path_snmpbulkwalk'            => dirname(__DIR__, 3) . '/fixtures/snmp_command_probe.php'
+	'path_snmpget'                 => dirname(__DIR__, 3) . '/Fixtures/snmp_command_probe.php',
+	'path_snmpgetnext'             => dirname(__DIR__, 3) . '/Fixtures/snmp_command_probe.php',
+	'path_snmpwalk'                => dirname(__DIR__, 3) . '/Fixtures/snmp_command_probe.php',
+	'path_snmpbulkwalk'            => dirname(__DIR__, 3) . '/Fixtures/snmp_command_probe.php'
 ];
 $GLOBALS['snmp_coverage_logs']   = [];
 $GLOBALS['snmp_coverage_debug']  = [];
@@ -178,6 +178,13 @@ if (!function_exists('cacti_decrypt_secret')) {
 
 require_once dirname(__DIR__, 4) . '/lib/snmp.php';
 
+beforeEach()->saveGlobals(
+	'banned_snmp_strings', 'snmp_auth_cache_loaded', 'snmp_auth_cache_map', 'snmp_auth_protocols',
+	'snmp_coverage_config', 'snmp_coverage_debug', 'snmp_coverage_host_by_id',
+	'snmp_coverage_host_queries', 'snmp_coverage_host_rows', 'snmp_coverage_item_rows',
+	'snmp_coverage_logs', 'snmp_coverage_reject_ip', 'snmp_error', 'snmp_priv_protocols'
+);
+
 test('uptime selection rejects wall-clock engine times and preserves wrap handling', function () : void {
 	$now = 1784363931;
 
@@ -257,7 +264,7 @@ beforeEach(function () : void {
 	$GLOBALS['snmp_coverage_logs']                                   = [];
 	$GLOBALS['snmp_coverage_debug']                                  = [];
 	$GLOBALS['snmp_coverage_config']['oid_increasing_check_disable'] = 'off';
-	$GLOBALS['snmp_coverage_config']['path_snmpbulkwalk']            = dirname(__DIR__, 3) . '/fixtures/snmp_command_probe.php';
+	$GLOBALS['snmp_coverage_config']['path_snmpbulkwalk']            = dirname(__DIR__, 3) . '/Fixtures/snmp_command_probe.php';
 	$GLOBALS['snmp_coverage_reject_ip']                              = false;
 	unset($_SESSION);
 	putenv('CACTI_SNMP_PROBE_MODE=get');
@@ -654,7 +661,7 @@ test('native and binary walks cover parsing, filtering, and diagnostics', functi
 	cacti_snmp_walk($host, 'public', $oid, 1, port: $port, timeout_ms: 500, retries: 1);
 	array_pop($GLOBALS['banned_snmp_strings']);
 
-	$GLOBALS['snmp_coverage_config']['path_snmpbulkwalk']            = dirname(__DIR__, 3) . '/fixtures/snmp_command_probe.php';
+	$GLOBALS['snmp_coverage_config']['path_snmpbulkwalk']            = dirname(__DIR__, 3) . '/Fixtures/snmp_command_probe.php';
 	$GLOBALS['snmp_coverage_config']['oid_increasing_check_disable'] = 'on';
 	putenv('CACTI_SNMP_PROBE_MODE=walk');
 	$_SESSION = [];

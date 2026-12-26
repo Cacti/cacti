@@ -3,6 +3,7 @@
     <testsuites>
         <testsuite name="Discovery">
             <directory suffix="Test.php">Unit/Core/Automation</directory>
+            <file>Coverage/DiscoveryWorkerPingCoverageTest.php</file>
         </testsuite>
     </testsuites>
     <source>

@@ -17,7 +17,7 @@
  * class, option values, hidden action fields and the cancel target they
  * write, so a caller-supplied string stays text in its HTML or JavaScript
  * context. form_callback() and form_continue_confirmation() need the database
- * and the page shell, so tests/fixtures/Core/FormHelperEscaping.php checks
+ * and the page shell, so tests/Fixtures/Core/FormHelperEscaping.php checks
  * them, and the other helpers again, with those replaced.
  */
 
@@ -75,7 +75,7 @@ test('a template_drop_array field writes its display value as text', function ()
 
 test('the form helper escaping fixture passes every check', function () {
 	$pipes   = [];
-	$process = proc_open([PHP_BINARY, dirname(__DIR__, 3) . '/fixtures/Core/FormHelperEscaping.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+	$process = proc_open([PHP_BINARY, dirname(__DIR__, 3) . '/Fixtures/Core/FormHelperEscaping.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 	expect(is_resource($process))->toBeTrue();
 	$output = stream_get_contents($pipes[1]);
 	$errors = stream_get_contents($pipes[2]);

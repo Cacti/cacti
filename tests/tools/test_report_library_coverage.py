@@ -68,16 +68,16 @@ class LibraryCoverageTest(unittest.TestCase):
         """Write one management and one bound child report that child_hits accepts."""
         files = {'tests/tools/normalize_request_coverage.php': 'normalizer', 'composer.lock': 'lock',
                  'lib/api_device.php': 'device', 'lib/database.php': 'database',
-                 'tests/fixtures/Core/ManagementSave.php': 'save',
-                 'tests/fixtures/BindSqlValues.php': 'bind'}
+                 'tests/Fixtures/Core/ManagementSave.php': 'save',
+                 'tests/Fixtures/BindSqlValues.php': 'bind'}
         for name, text in files.items():
             (self.root / name).parent.mkdir(parents=True, exist_ok=True)
             (self.root / name).write_text(text)
         for name in ('normalized', 'raw'):
             shutil.rmtree(self.root / name, ignore_errors=True)
             (self.root / name).mkdir()
-        for child, covered in (('management.json', ('tests/fixtures/Core/ManagementSave.php', 'lib/api_device.php')),
-                               ('bound.json', ('tests/fixtures/BindSqlValues.php', 'lib/database.php'))):
+        for child, covered in (('management.json', ('tests/Fixtures/Core/ManagementSave.php', 'lib/api_device.php')),
+                               ('bound.json', ('tests/Fixtures/BindSqlValues.php', 'lib/database.php'))):
             absolute = [str(self.root / name) for name in covered]
             (self.root / 'raw' / child).write_text(child)
             (self.root / 'normalized' / child).write_text(json.dumps({

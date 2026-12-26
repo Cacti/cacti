@@ -96,8 +96,8 @@ def child_hits(directory, root, scope, management_cases):
         sources = set()
         for absolute, lines in data['coverage'].items():
             name = Path(absolute).relative_to(data['root']).as_posix()
-            if name not in scope and name not in ('tests/fixtures/Core/ManagementSave.php',
-                                                   'tests/fixtures/BindSqlValues.php'):
+            if name not in scope and name not in ('tests/Fixtures/Core/ManagementSave.php',
+                                                   'tests/Fixtures/BindSqlValues.php'):
                 continue
             if hashlib.sha256((root / name).read_bytes()).hexdigest() != data['hashes'].get(absolute):
                 raise ValueError(f'{path.name}: source mismatch for {name}')
@@ -106,9 +106,9 @@ def child_hits(directory, root, scope, management_cases):
                     sources.add(name)
                     if name in scope and int(line) in scope[name]:
                         hits.add((name, int(line)))
-        if 'tests/fixtures/Core/ManagementSave.php' in sources:
+        if 'tests/Fixtures/Core/ManagementSave.php' in sources:
             management += 1
-        elif {'tests/fixtures/BindSqlValues.php', 'lib/database.php'} <= sources:
+        elif {'tests/Fixtures/BindSqlValues.php', 'lib/database.php'} <= sources:
             bound += 1
         else:
             raise ValueError(f'{path.name}: unrecognized or empty child report')

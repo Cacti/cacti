@@ -11,7 +11,7 @@ require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 function child_row_probe(string $page, string $handler, array $request) : array {
 	return cacti_test_isolated_probe(
-		dirname(__DIR__, 3) . '/fixtures/Core/TemplateLiveRowProbe.php',
+		dirname(__DIR__, 3) . '/Fixtures/Core/TemplateLiveRowProbe.php',
 		[$page, $handler, json_encode($request)]
 	);
 }

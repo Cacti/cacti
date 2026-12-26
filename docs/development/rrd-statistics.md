@@ -134,7 +134,7 @@ arithmetic throws `OverflowException`. PHP argument type checks still apply.
 
 Run `include/vendor/bin/pest --configuration=tests/phpunit.xml
 tests/Unit/Core/Rrd/CactiRRDStatisticsTest.php
-tests/integration/CactiRRDStatisticsTest.php`. The integration test uses
+tests/Integration/CactiRRDStatisticsTest.php`. The integration test uses
 `/usr/bin/rrdtool` and the percentile substitution shared by graph legends
 and export metadata. Run `php tests/performance/rrd_statistics.php` for an
 in-memory comparison. The legacy graph calculation also computes individual

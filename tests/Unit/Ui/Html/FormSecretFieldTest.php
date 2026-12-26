@@ -22,6 +22,8 @@ function secret_field_values(string $html) : array {
 	return $matches[1];
 }
 
+beforeEach()->saveGlobals('menu', 'menu_glyphs', 'graph_sources');
+
 beforeEach(function () {
 	$this->secretRequest = $_REQUEST;
 	$this->secretSession = $_SESSION ?? [];
@@ -133,7 +135,7 @@ describe('login provider secrets', function () {
 
 test('settings and data collector pages keep, replace or clear the stored password', function () {
 	$pipes   = [];
-	$process = proc_open([PHP_BINARY, dirname(__DIR__, 3) . '/fixtures/Core/SecretFieldSaveMatrix.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+	$process = proc_open([PHP_BINARY, dirname(__DIR__, 3) . '/Fixtures/Core/SecretFieldSaveMatrix.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 	expect(is_resource($process))->toBeTrue();
 	$output = stream_get_contents($pipes[1]);
 	$errors = stream_get_contents($pipes[2]);
@@ -155,10 +157,30 @@ test('a masked text box keeps its value and gets a button that shows it', functi
 });
 
 test('the SNMP community is a masked field on the forms and on the settings page', function () {
-	foreach (['global_form.php', 'global_settings.php'] as $file) {
-		$source = file_get_contents(dirname(__DIR__, 4) . '/include/' . $file);
+	global $fields_snmp_item, $settings, $settings_user;
 
-		expect(preg_match("/^\t'snmp_community' => \[\n(.*?)^\t\],/ms", $source, $field))->toBe(1)
-			->and($field[1])->toMatch("/'type' +=> 'masked'/");
+	$saved = [$fields_snmp_item ?? null, $settings ?? null, $settings_user ?? null];
+
+	try {
+		require dirname(__DIR__, 4) . '/include/global_arrays.php';
+		require dirname(__DIR__, 4) . '/include/global_form.php';
+		require dirname(__DIR__, 4) . '/include/global_settings.php';
+
+		$entries = [
+			'global_form.php'     => $fields_snmp_item['snmp_community'],
+			'global_settings.php' => $settings['snmp']['snmp_community'],
+		];
+
+		foreach ($entries as $file => $field) {
+			expect($field['method'])->toBe('textbox', $file)
+				->and($field['type'])->toBe('masked', $file);
+
+			// the masked type is what draw_edit_control() turns into a password input
+			$html = secret_field_render($field + ['value' => 'public-community'], 'snmp_community');
+
+			expect($html)->toStartWith("<input type='password'", $file);
+		}
+	} finally {
+		[$fields_snmp_item, $settings, $settings_user] = $saved;
 	}
 });

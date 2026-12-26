@@ -22,7 +22,7 @@
 
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
-$win32_escape_probe = dirname(__DIR__, 3) . '/fixtures/Core/CollectorCleanupGates.php';
+$win32_escape_probe = dirname(__DIR__, 3) . '/Fixtures/Core/CollectorCleanupGates.php';
 
 test('the Windows escaper keeps a value with embedded quotes as one argument', function () use ($win32_escape_probe) {
 	$result = cacti_test_isolated_probe($win32_escape_probe, ['escape']);

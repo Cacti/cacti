@@ -37,6 +37,8 @@ if (preg_match('/function prime_default_settings\(.*?^}\R/ms', $source, $matches
 $function = str_replace('function prime_default_settings(', 'function prime_default_settings_under_test(', $matches[0]);
 eval('namespace InstallerDefaultSettingsBatchTest;' . $function);
 
+beforeEach()->saveGlobals('installer_default_writes', 'settings');
+
 beforeEach(function () {
 	$GLOBALS['installer_default_writes'] = [];
 	$GLOBALS['settings']                 = [];

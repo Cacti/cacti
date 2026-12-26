@@ -3,6 +3,6 @@
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 test('Boost distinguishes deleted sources from failed metadata reads', function ($scenario, $result): void {
-	$r = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/BoostSourceExistenceProbe.php', [$scenario]);
+	$r = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/BoostSourceExistenceProbe.php', [$scenario]);
 	expect($r['result'])->toBe($result)->and($r['queries'])->toBe(1);
 })->with([['deleted', 'OK'], ['query-failed', 'ERROR: Unable to verify data source']]);

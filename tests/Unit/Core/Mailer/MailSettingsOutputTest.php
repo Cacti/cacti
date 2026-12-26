@@ -81,7 +81,7 @@ function mail_test_page() : string {
 }
 
 // The decoded plain-text and HTML parts of the stored message
-function mail_parts(string $file) : array {
+function mail_settings_parts(string $file) : array {
 	$parts = [];
 
 	foreach (['plain', 'html'] as $type) {
@@ -237,7 +237,7 @@ test('the test page shows a server reply that is not UTF-8', function () {
 test('an administrative e-mail keeps a message that is not UTF-8', function () {
 	expect(admin_email("Arr\xEAt", "D\xE9faut <i>"))->toBeTrue();
 
-	[$text, $html] = mail_parts($this->directory . '/message');
+	[$text, $html] = mail_settings_parts($this->directory . '/message');
 
 	expect($html)->toContain('<h2>Arr?t</h2>', '<p>D?faut &lt;i&gt;</p>');
 	expect($text)->toContain('Arr?t', 'D?faut <i>');
@@ -246,7 +246,7 @@ test('an administrative e-mail keeps a message that is not UTF-8', function () {
 test('the plain-text part of an administrative e-mail is readable', function () {
 	admin_email("Poller 'a'", "Device \"b\" isn't <b>up</b> & running\nSee log");
 
-	[$text, $html] = mail_parts($this->directory . '/message');
+	[$text, $html] = mail_settings_parts($this->directory . '/message');
 
 	expect($html)->toContain('Device &quot;b&quot; isn&apos;t &lt;b&gt;up&lt;/b&gt; &amp; running');
 	expect($text)->toContain("\nPoller 'a'\n", "\nDevice \"b\" isn't <b>up</b> & running\nSee log")
@@ -256,7 +256,7 @@ test('the plain-text part of an administrative e-mail is readable', function () 
 	// Text that a plugin has escaped reads the same in both parts
 	admin_email('Notice', 'Protocol is &lt;b&gt;x&lt;/b&gt;');
 
-	[$text, $html] = mail_parts($this->directory . '/message');
+	[$text, $html] = mail_settings_parts($this->directory . '/message');
 
 	expect($html)->toContain('<p>Protocol is &lt;b&gt;x&lt;/b&gt;</p>');
 	expect($text)->toContain('Protocol is <b>x</b>');

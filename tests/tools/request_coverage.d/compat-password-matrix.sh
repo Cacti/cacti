@@ -1,2 +1,2 @@
 # dispatch: lib/auth.php
-run_php_probe tests/fixtures/Core/CompatPasswordMatrix.php '^(lib/auth\.php|tests/fixtures/Core/CompatPasswordMatrix\.php)'
+run_php_probe tests/Fixtures/Core/CompatPasswordMatrix.php '^(lib/auth\.php|tests/Fixtures/Core/CompatPasswordMatrix\.php)'

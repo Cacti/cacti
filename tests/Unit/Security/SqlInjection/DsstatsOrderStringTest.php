@@ -31,12 +31,10 @@ test('valid measure and order pass through unchanged', function () {
 		->toBe('ORDER BY rs.p95n DESC');
 });
 
-test('every legal measure value is accepted', function () {
-	foreach (['average', 'peak', 'p25n', 'p50n', 'p75n', 'p90n', 'p95n', 'sum'] as $measure) {
-		expect(get_dsstats_order_string(['measure' => $measure, 'order' => 'asc']))
-			->toBe('ORDER BY rs.' . $measure . ' ASC');
-	}
-});
+test('every legal measure value is accepted', function (string $measure) {
+	expect(get_dsstats_order_string(['measure' => $measure, 'order' => 'asc']))
+		->toBe('ORDER BY rs.' . $measure . ' ASC');
+})->with(['average', 'peak', 'p25n', 'p50n', 'p75n', 'p90n', 'p95n', 'sum']);
 
 test('order is case-insensitive', function () {
 	expect(get_dsstats_order_string(['measure' => 'sum', 'order' => 'DESC']))->toBe('ORDER BY rs.sum DESC');

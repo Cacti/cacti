@@ -110,6 +110,10 @@ foreach (['get_allowed_tree_content' => $source, 'get_allowed_branches' => $sour
 	eval('namespace AllowedTreeAndSiteFailClosedTest;' . $matches[0]);
 }
 
+beforeEach()->saveGlobals(
+	'fc_auth_method', 'fc_device_calls', 'fc_devices', 'fc_queries', 'fc_simple_perms', 'fc_trees'
+);
+
 beforeEach(function () : void {
 	$GLOBALS['fc_trees']        = [];
 	$GLOBALS['fc_devices']      = [];

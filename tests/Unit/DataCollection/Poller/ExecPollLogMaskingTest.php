@@ -51,6 +51,8 @@ function exec_mask_failing_command() : string {
 	return PHP_BINARY . ' -r ' . escapeshellarg($script) . ' ' . escapeshellarg('c0mmunity') . ' ' . escapeshellarg("auth'pass");
 }
 
+beforeEach()->saveGlobals('exec_mask_log');
+
 beforeEach(function () {
 	$GLOBALS['exec_mask_log'] = [];
 });

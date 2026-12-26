@@ -78,6 +78,8 @@ if (preg_match('/function auth_user_has_access\(.*?^}\R/ms', $source, $matches) 
 $function = str_replace('function auth_user_has_access(', 'function auth_user_has_access_under_test(', $matches[0]);
 eval('namespace AuthUserAccessQueryTest;' . $function);
 
+beforeEach()->saveGlobals('auth_access_groups', 'auth_access_queries', 'auth_access_results', 'auth_guest_user');
+
 beforeEach(function () {
 	$GLOBALS['auth_access_results'] = [];
 	$GLOBALS['auth_access_queries'] = [];
@@ -147,7 +149,7 @@ test('with a guest user, the view rights of enabled groups are read', function (
 });
 
 test('sign-in access follows realms and the guest view rights of enabled groups', function () {
-	$result = \cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/AuthUserAccessProbe.php', [], true);
+	$result = \cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/AuthUserAccessProbe.php', [], true);
 
 	expect($result['cases'])->toBe([
 		'direct realm'                            => [true, []],

@@ -139,7 +139,7 @@ test('every user_log and rrdcheck writer names its columns', function () use ($r
 		$src = file_get_contents($root . '/' . $file);
 
 		// A positional VALUES list would now be one column short.
-		expect(preg_match('/INSERT\s+(IGNORE\s+)?INTO\s+(user_log|rrdcheck)\s+VALUES/i', $src))->toBe(0);
+		expect($src)->not->toMatch('/INSERT\s+(IGNORE\s+)?INTO\s+(user_log|rrdcheck)\s+VALUES/i');
 
 		$inserts += preg_match_all('/INSERT\s+(IGNORE\s+)?INTO\s+(user_log|rrdcheck)\s*\(/i', $src);
 	}

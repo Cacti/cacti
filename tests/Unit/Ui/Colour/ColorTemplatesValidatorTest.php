@@ -52,7 +52,7 @@ it('verifies CactiValidator::validateInput behavior', function () {
     // Test valid input
     CactiValidator::validateInput('valid', 'name', $constraints);
     expect($_SESSION[SESS_FIELD_VALUES]['name'])->toBe('valid');
-    expect(isset($_SESSION[SESS_ERROR_FIELDS]['name']))->toBeFalse();
+    expect($_SESSION[SESS_ERROR_FIELDS] ?? [])->not->toHaveKey('name');
 
     // Test invalid input
     $_SESSION = [];

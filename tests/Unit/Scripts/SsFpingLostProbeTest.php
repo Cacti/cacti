@@ -30,7 +30,7 @@
 
 function ss_fping_lost_probe_results() : array {
 	$pipes   = [];
-	$process = proc_open([PHP_BINARY, dirname(__DIR__, 2) . '/fixtures/SsFpingLostProbeCoverage.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+	$process = proc_open([PHP_BINARY, dirname(__DIR__, 2) . '/Fixtures/SsFpingLostProbeCoverage.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 	expect(is_resource($process))->toBeTrue();
 	$output = stream_get_contents($pipes[1]);
 	$errors = stream_get_contents($pipes[2]);

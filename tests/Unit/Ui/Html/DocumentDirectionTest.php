@@ -22,7 +22,7 @@ require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
  * themes hide content when the page is mirrored.
  *
  * No shipped theme ships that file yet, so the theme that does is the
- * rtl-fixture theme under tests/fixtures/Ui/RtlTheme. The probe arguments are
+ * rtl-fixture theme under tests/Fixtures/Ui/RtlTheme. The probe arguments are
  * the i18n setting, the session language and the configured theme.
  */
 
@@ -36,7 +36,7 @@ function document_direction_verdict(array $scenario = ['0']) : array {
 	$key = implode(' ', $scenario);
 
 	if (!isset($verdicts[$key])) {
-		$verdicts[$key] = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/document_direction_probe.php', $scenario);
+		$verdicts[$key] = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Unit/document_direction_probe.php', $scenario);
 	}
 
 	return $verdicts[$key];

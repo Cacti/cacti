@@ -64,6 +64,8 @@ PHP;
 	return implode("\n", $output);
 }
 
+beforeEach()->saveGlobals('stored_hex');
+
 test('form_color_dropdown escapes the stored color in the style attribute', function () {
 	$html = _render_color_dropdown("FF0000;' onmouseover='x");
 

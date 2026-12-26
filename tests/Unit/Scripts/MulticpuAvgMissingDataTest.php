@@ -45,6 +45,8 @@ function multicpu_host() : array {
 	], '1');
 }
 
+beforeEach()->saveGlobals('multicpu_host', 'multicpu_walk');
+
 test('a missing device reports an unknown value, not zero (#9226)', function () {
 	$GLOBALS['multicpu_host'] = [];
 	$GLOBALS['multicpu_walk'] = [];

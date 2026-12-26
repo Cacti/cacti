@@ -18,7 +18,7 @@
  * Both scripts report server status from SHOW GLOBAL STATUS over Cacti's own
  * database connection, so neither may start a client process or touch the
  * database password.  Their output is checked in
- * tests/fixtures/Core/MysqlClientCredentials.php.
+ * tests/Fixtures/Core/MysqlClientCredentials.php.
  */
 
 dataset('sql scripts', [

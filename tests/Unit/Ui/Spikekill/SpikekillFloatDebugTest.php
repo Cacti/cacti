@@ -2,7 +2,7 @@
 // Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
 
 test('float debug guards preserve enabled messages and keep normal runs silent', function () {
-	$fixture = dirname(__DIR__, 3) . '/fixtures/Core/SpikekillFloatDebug.php';
+	$fixture = dirname(__DIR__, 3) . '/Fixtures/Core/SpikekillFloatDebug.php';
 	$process = proc_open([PHP_BINARY, $fixture], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 	expect(is_resource($process))->toBeTrue();
 	$output = stream_get_contents($pipes[1]);

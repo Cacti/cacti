@@ -84,6 +84,8 @@ function basic_map_lookup(string $remote_user, string $map) : array {
 	return [$username, $messages];
 }
 
+beforeEach()->saveGlobals('basic_map_log');
+
 beforeEach(function () : void {
 	$GLOBALS['basic_map_log'] = [];
 	$_SESSION[SESS_USER_ID]   = 1;

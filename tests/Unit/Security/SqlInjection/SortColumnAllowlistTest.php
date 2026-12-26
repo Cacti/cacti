@@ -24,20 +24,20 @@ require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
  * definitions of real pages.
  */
 
-function sort_probe(string $mode, string $case = ''): array {
-	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/SortLookupChecks.php', [$mode, $case]);
+function sort_allowlist_probe(string $mode, string $case = ''): array {
+	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/SortLookupChecks.php', [$mode, $case]);
 }
 
 /*
  * Runs requests one after another, each starting from the session the previous
  * one left behind, and returns the ORDER BY clause of every request.
  */
-function sort_requests(array $page, array $requests): array {
+function sort_allowlist_requests(array $page, array $requests): array {
 	$orders  = [];
 	$session = [];
 
 	foreach ($requests as $request) {
-		$result   = sort_probe('request', json_encode($page + ['request' => $request, 'session' => $session], JSON_THROW_ON_ERROR));
+		$result   = sort_allowlist_probe('request', json_encode($page + ['request' => $request, 'session' => $session], JSON_THROW_ON_ERROR));
 		$orders[] = $result['order'];
 		$session  = $result['session'];
 	}
@@ -46,7 +46,7 @@ function sort_requests(array $page, array $requests): array {
 }
 
 test('a table request applies the sort column rules', function (string $scenario, string $order) {
-	expect(sort_probe('sort', $scenario)['order'])->toBe($order);
+	expect(sort_allowlist_probe('sort', $scenario)['order'])->toBe($order);
 })->with([
 	'first view uses the default sort'             => ['first-view', 'ORDER BY `name` ASC'],
 	'page without a column list uses its default'  => ['unregistered-page', 'ORDER BY `name` ASC'],
@@ -71,7 +71,7 @@ test('a table request applies the sort column rules', function (string $scenario
 ]);
 
 test('the CDEF list keeps its default, multiple column and single column sorts across requests', function () {
-	expect(sort_requests(['script' => 'cdef.php', 'columns' => 'cdef.php'], [
+	expect(sort_allowlist_requests(['script' => 'cdef.php', 'columns' => 'cdef.php'], [
 		[],
 		['sort_column' => 'graphs', 'sort_direction' => 'DESC'],
 		['sort_column' => 'nosort', 'sort_direction' => 'DESC'],
@@ -91,7 +91,7 @@ test('the CDEF list keeps its default, multiple column and single column sorts a
 });
 
 test('the device list sorts on its listed columns and uses its default for columns it does not show', function () {
-	expect(sort_requests(['script' => 'host.php', 'columns' => 'host.php', 'default' => 'description', 'natural' => true], [
+	expect(sort_allowlist_requests(['script' => 'host.php', 'columns' => 'host.php', 'default' => 'description', 'natural' => true], [
 		[],
 		['sort_column' => 'hostname', 'sort_direction' => 'DESC'],
 		['sort_column' => 'snmp_community'],
@@ -107,7 +107,7 @@ test('the device list sorts on its listed columns and uses its default for colum
 });
 
 test('the data collector list uses its default instead of a credential column before and after its header is drawn', function () {
-	expect(sort_requests(['script' => 'pollers.php', 'columns' => 'pollers.php'], [
+	expect(sort_allowlist_requests(['script' => 'pollers.php', 'columns' => 'pollers.php'], [
 		['sort_column' => 'dbpass'],
 		['sort_column' => 'dbpass'],
 		['sort_column' => 'dbsslkey', 'add' => 'reset'],
@@ -133,7 +133,7 @@ test('the plugin list keeps its default sort and earlier columns when the filter
 		['plugins.php:loaded', []],
 		['plugins.php:loaded', ['sort_column' => 'pi.version', 'sort_direction' => 'ASC', 'add' => 'reset']],
 	] as [$header, $request]) {
-		$result   = sort_probe('request', json_encode($page + ['columns' => $header, 'request' => $request, 'session' => $session], JSON_THROW_ON_ERROR));
+		$result   = sort_allowlist_probe('request', json_encode($page + ['columns' => $header, 'request' => $request, 'session' => $session], JSON_THROW_ON_ERROR));
 		$orders[] = $result['order'];
 		$session  = $result['session'];
 	}
@@ -149,5 +149,5 @@ test('the plugin list keeps its default sort and earlier columns when the filter
 });
 
 test('column checks refuse unlisted and credential columns and the group list query sorts on listed columns', function () {
-	expect(sort_probe('helpers'))->toBe(['columns' => 37, 'group_queries' => 11]);
+	expect(sort_allowlist_probe('helpers'))->toBe(['columns' => 37, 'group_queries' => 11]);
 });

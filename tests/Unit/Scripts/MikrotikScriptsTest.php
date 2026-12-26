@@ -36,6 +36,8 @@ function mikrotik_script_output(callable $call): string {
 	return (string) ob_get_clean();
 }
 
+beforeEach()->saveGlobals('called_by_script_server');
+
 test('device scripts return the collected values', function () {
 	mikrotik_script_database(function () {
 		expect(ss_mikrotik_cpu(1))->toBe('cpu:20 max:30')
@@ -222,7 +224,7 @@ test('health sensors are indexed by name and report their value', function () {
 });
 
 test('the data query scripts answer without the plugin tables', function () {
-	$fixture = dirname(__DIR__, 2) . '/fixtures/Core/MikrotikScriptsMissingTables.php';
+	$fixture = dirname(__DIR__, 2) . '/Fixtures/Core/MikrotikScriptsMissingTables.php';
 	exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr ' . escapeshellarg($fixture), $output, $status);
 
 	expect($status)->toBe(0)

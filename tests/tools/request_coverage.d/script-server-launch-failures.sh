@@ -1,2 +1,2 @@
 # dispatch: lib/poller.php
-run_php_probe tests/fixtures/Core/ScriptServerLaunchFailures.php '^(lib/poller\.php|tests/fixtures/Core/ScriptServerLaunchFailures\.php)'
+run_php_probe tests/Fixtures/Core/ScriptServerLaunchFailures.php '^(lib/poller\.php|tests/Fixtures/Core/ScriptServerLaunchFailures\.php)'

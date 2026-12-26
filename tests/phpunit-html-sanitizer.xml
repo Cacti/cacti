@@ -17,7 +17,7 @@
         </testsuite>
         <!-- Needs the disposable stack of tests/e2e/html_sanitizer_docker.sh; skipped without it. -->
         <testsuite name="HTML sanitizer integration">
-            <file>integration/HtmlSanitizerPageIntegrationTest.php</file>
+            <file>Integration/HtmlSanitizerPageIntegrationTest.php</file>
         </testsuite>
     </testsuites>
 </phpunit>

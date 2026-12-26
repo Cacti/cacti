@@ -21,7 +21,7 @@
 
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
-$collector_gate_probe = dirname(__DIR__, 3) . '/fixtures/Core/CollectorCleanupGates.php';
+$collector_gate_probe = dirname(__DIR__, 3) . '/Fixtures/Core/CollectorCleanupGates.php';
 
 $remote_database_fields = ['dbdefault', 'dbhost', 'dbuser', 'dbpass', 'dbport', 'dbretries', 'dbssl', 'dbsslkey', 'dbsslcert', 'dbsslca', 'dbsslcapath', 'dbsslverifyservercert'];
 

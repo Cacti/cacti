@@ -42,5 +42,5 @@ test('relay forwards only protocol fields and escapes HTML without changing thei
 
 test('the relay runs before the authentication bootstrap opens a session', function () {
 	$source = file_get_contents(dirname(__DIR__, 4) . '/login_sso.php');
-	expect(strpos($source, 'SamlPostRelay::relay('))->toBeLessThan(strpos($source, "require_once('./include/auth.php')"));
+	expect($source)->toContainInOrder('SamlPostRelay::relay(', "require_once('./include/auth.php')");
 });

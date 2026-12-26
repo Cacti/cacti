@@ -514,7 +514,7 @@ async function prepareInventoryFixture(page: Page, info: TestInfo) {
 for (const theme of ['cacti', 'dark', 'deepness', 'emerald', 'modern', 'paw', 'raspberry', 'sunrise', 'paper-plane']) {
 	test(`${theme} seeded device inventory and details work with desktop and narrow dialogs`, async ({ page }, info) => {
 		await page.setViewportSize({ width: 1100, height: 380 });
-		await page.setContent(readFileSync(resolve(root, 'tests/fixtures/Ui/cacti-theme.html'), 'utf8').replaceAll('Cacti theme', `${theme[0].toUpperCase() + theme.slice(1)} theme`));
+		await page.setContent(readFileSync(resolve(root, 'tests/Fixtures/Ui/cacti-theme.html'), 'utf8').replaceAll('Cacti theme', `${theme[0].toUpperCase() + theme.slice(1)} theme`));
 		if (['sunrise', 'paper-plane'].includes(theme)) await page.locator('main').evaluate(element => element.classList.add('cactiTable'));
 		await installThemeCss(page, `include/themes/${theme}/jquery-ui.css`);
 		await installThemeCss(page, `include/themes/${theme}/main.css`);
@@ -536,7 +536,7 @@ for (const theme of ['cacti', 'dark', 'deepness', 'emerald', 'modern', 'paw', 'r
 	});
 }
 
-const files: string[] = JSON.parse(readFileSync(resolve(__dirname, '../../fixtures/Ui/theme-correctness-files.json'), 'utf8'));
+const files: string[] = JSON.parse(readFileSync(resolve(__dirname, '../../Fixtures/Ui/theme-correctness-files.json'), 'utf8'));
 
 for (const file of files) {
 	test(`${file} parses repaired declarations in Chromium`, async ({ page }) => {
@@ -923,7 +923,7 @@ for (const palette of ['dark', 'light']) {
 	});
 	test(`midwinter ${palette} seeded inventory opens and closes narrow details`, async ({ page }, info) => {
 		await page.setViewportSize({ width: 1100, height: 420 });
-		let html = readFileSync(resolve(root, 'tests/fixtures/Ui/cacti-theme.html'), 'utf8')
+		let html = readFileSync(resolve(root, 'tests/Fixtures/Ui/cacti-theme.html'), 'utf8')
 			.replaceAll('Cacti theme', `Midwinter ${palette} theme`);
 		// Midwinter's native toolbar spans contain links; plain labels are hidden by design.
 		html = html.replace('<span>4 devices</span>', '<span><a href="#devices" aria-label="Four devices">4</a></span>')

@@ -22,7 +22,7 @@
 
 function db_session_clean_results() : array {
 	$pipes   = [];
-	$process = proc_open([PHP_BINARY, '-d', 'display_errors=0', dirname(__DIR__, 3) . '/fixtures/DbSessionCleanCoverage.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+	$process = proc_open([PHP_BINARY, '-d', 'display_errors=0', dirname(__DIR__, 3) . '/Fixtures/DbSessionCleanCoverage.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 	expect(is_resource($process))->toBeTrue();
 	$output = stream_get_contents($pipes[1]);
 	$errors = stream_get_contents($pipes[2]);

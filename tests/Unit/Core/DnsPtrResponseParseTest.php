@@ -71,7 +71,7 @@ test('RDATA declared longer than the reply is rejected', function (): void {
 });
 
 test('get_dns_from_ip resolves a PTR answer and falls back to the IP on a short REFUSED reply', function (): void {
-	$responder = proc_open([PHP_BINARY, dirname(__DIR__, 2) . '/fixtures/DnsResponder.php', 'ptr', 'refused'], [1 => ['pipe', 'w']], $pipes);
+	$responder = proc_open([PHP_BINARY, dirname(__DIR__, 2) . '/Fixtures/DnsResponder.php', 'ptr', 'refused'], [1 => ['pipe', 'w']], $pipes);
 	$server    = trim((string) fgets($pipes[1]));
 
 	try {

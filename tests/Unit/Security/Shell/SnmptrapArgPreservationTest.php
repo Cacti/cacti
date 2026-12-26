@@ -36,7 +36,7 @@ function snmptrap_escape_args(array $args): string {
 // Count the arguments a POSIX shell would parse from a command line built out
 // of single-quoted tokens. Quoted '' counts as one argument; runs of bare
 // whitespace collapse, so an unquoted empty token disappears entirely.
-function shell_argc(string $command_line): int {
+function snmptrap_shell_argc(string $command_line): int {
 	$argc     = 0;
 	$len      = strlen($command_line);
 	$in_word  = false;
@@ -76,14 +76,14 @@ test('built v1 trap command line keeps the correct argument count', function () 
 	// -v 1 -c comm host:port enterprise "" 6 trap "" oid type value
 	$args = ['-v', '1', '-c', 'public', 'h:162', 'ENT', '', '6', '99', '', 'oid', 's', 'val'];
 
-	expect(shell_argc(snmptrap_escape_args($args)))->toBe(count($args));
+	expect(snmptrap_shell_argc(snmptrap_escape_args($args)))->toBe(count($args));
 });
 
 test('built v2c trap command line keeps the correct argument count', function () {
 	// -v 2c -c comm host:port "" enterprise oid type value
 	$args = ['-v', '2c', '-c', 'public', 'h:162', '', 'ENT', 'oid', 's', 'val'];
 
-	expect(shell_argc(snmptrap_escape_args($args)))->toBe(count($args));
+	expect(snmptrap_shell_argc(snmptrap_escape_args($args)))->toBe(count($args));
 });
 
 test('the old space-join would drop the empty positions', function () {
@@ -94,5 +94,5 @@ test('the old space-join would drop the empty positions', function () {
 		return $arg === '' ? '' : "'" . $arg . "'";
 	}, $args));
 
-	expect(shell_argc($broken))->toBeLessThan(count($args));
+	expect(snmptrap_shell_argc($broken))->toBeLessThan(count($args));
 });

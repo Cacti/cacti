@@ -127,7 +127,7 @@ test('installer command-line adapters propagate failures and release locks', fun
 test('installer CLI handoff bypasses the shell and preserves output and status', function () {
 	$installer = (new ReflectionClass(Installer::class))->newInstanceWithoutConstructor();
 	$method    = new ReflectionMethod(Installer::class, 'runCliCommand');
-	$script    = dirname(__DIR__, 2) . '/fixtures/InstallerCliProbe.php';
+	$script    = dirname(__DIR__, 2) . '/Fixtures/InstallerCliProbe.php';
 
 	$result = $method->invoke($installer, $script, ['value with spaces', '--exit=7'], PHP_BINARY);
 

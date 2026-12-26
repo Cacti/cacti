@@ -17,7 +17,7 @@ GROUPS = Path(__file__).with_name('request_coverage.d')
 # file to that directory and leaves these lists and expectations alone.
 SHELL_PROBES = {'tests/e2e/queue/run.sh': 'queue', 'tests/e2e/accessibility-coverage.sh': 'accessibility',
                 'tests/e2e/installer-coverage.sh': 'installer'}
-PHP_PROBES = ['tests/fixtures/' + script for script in [
+PHP_PROBES = ['tests/Fixtures/' + script for script in [
     'Core/Auth/BoundaryContracts.php', 'Core/Rrd/FallbackSourceIdentity.php',
     'UserAdministrationAuditCoverage.php', 'Core/ScriptSubstitutionMatrix.php', 'Core/ReportMessageDelivery.php', 'Core/DeviceCollectorMessages.php',
     'Core/MessageFormatting.php', 'Core/ExternalLinkMessage.php', 'Core/TrustedActionMessages.php',
@@ -25,7 +25,7 @@ PHP_PROBES = ['tests/fixtures/' + script for script in [
     'Core/PackageSaveMatrix.php', 'Core/PackageArchive.php', 'Core/PackageDiffBoundary.php',
     'Core/PackageRepositoryWorkspace.php', 'Core/PackageImportFileStatus.php',
     'Installer/RetiredThemeCleanup.php', 'ScriptServerLogMaskingCoverage.php', 'BoostBulkDrainCoverage.php']
-] + ['tests/Unit/fixtures/graph_group_probe.php']
+] + ['tests/Fixtures/Unit/graph_group_probe.php']
 
 
 def probes_run(changed, shell_probes, php_probes):
@@ -103,7 +103,7 @@ def group_probes(group):
 class RequestDispatchTest(unittest.TestCase):
     def test_package_change_runs_the_signed_archive_probe(self):
         self.dispatch('lib/package.php', ['MessageFormatting.php', 'PackageArchive.php', 'PackageRepositoryWorkspace.php', 'PackageImportFileStatus.php'])
-        self.dispatch('tests/fixtures/Core/PackageArchive.php', 'PackageArchive.php')
+        self.dispatch('tests/Fixtures/Core/PackageArchive.php', 'PackageArchive.php')
 
     def test_queue_change_runs_the_queue_probe_without_ripgrep(self):
         self.dispatch('cli/queue_worker.php', 'queue')
@@ -112,14 +112,14 @@ class RequestDispatchTest(unittest.TestCase):
         self.dispatch('lib/html.php', ['accessibility', 'CardWidgetMarkup.php'])
 
     def test_card_markup_fixture_change_runs_its_probe(self):
-        self.dispatch('tests/fixtures/Core/CardWidgetMarkup.php', 'CardWidgetMarkup.php')
+        self.dispatch('tests/Fixtures/Core/CardWidgetMarkup.php', 'CardWidgetMarkup.php')
 
     def test_form_helper_change_runs_the_browser_and_escaping_probes(self):
         self.dispatch('lib/html_form.php', ['accessibility', 'SecretFieldSaveMatrix.php', 'FormHelperEscaping.php', 'SelectedItemsCoverage.php'])
-        self.dispatch('tests/fixtures/Core/FormHelperEscaping.php', 'FormHelperEscaping.php')
+        self.dispatch('tests/Fixtures/Core/FormHelperEscaping.php', 'FormHelperEscaping.php')
 
     def test_poller_entrypoint_change_runs_the_argument_and_query_probe(self):
-        for path in ['poller.php', 'poller_commands.php', 'tests/fixtures/Core/PollerHardening.php']:
+        for path in ['poller.php', 'poller_commands.php', 'tests/Fixtures/Core/PollerHardening.php']:
             with self.subTest(path=path):
                 expected = ['PollerHardening.php']
                 if path == 'poller_commands.php':
@@ -130,7 +130,7 @@ class RequestDispatchTest(unittest.TestCase):
         self.dispatch('include/global_languages.php', 'document_direction_probe.php')
 
     def test_page_request_id_change_runs_its_probe(self):
-        for path in ['vdef.php', 'tests/fixtures/Core/PageRequestIdOutput.php']:
+        for path in ['vdef.php', 'tests/Fixtures/Core/PageRequestIdOutput.php']:
             with self.subTest(path=path):
                 self.dispatch(path, 'PageRequestIdOutput.php')
 
@@ -141,7 +141,7 @@ class RequestDispatchTest(unittest.TestCase):
         self.dispatch('lib/installer.php', ['installer', 'RrdcheckUserLogKeys.php'])
 
     def test_log_retention_change_runs_the_upgrade_and_retention_probe(self):
-        for path in ['lib/log_retention.php', 'install/log_retention_copy.php', 'tests/fixtures/Installer/LogRetentionInstallerStubs.php']:
+        for path in ['lib/log_retention.php', 'install/log_retention_copy.php', 'tests/Fixtures/Installer/LogRetentionInstallerStubs.php']:
             with self.subTest(path=path):
                 self.dispatch(path, 'RrdcheckUserLogKeys.php')
 
@@ -152,8 +152,8 @@ class RequestDispatchTest(unittest.TestCase):
         for path, expected in [
                 ('install/functions.php', ['installer', 'RetiredThemeCleanup.php', 'RrdcheckUserLogKeys.php']),
                 ('install/upgrades/1_3_0.php', ['queue', 'RetiredThemeCleanup.php', 'LoginThrottleMatrix.php', 'RrdcheckUserLogKeys.php']),
-                ('tests/fixtures/Installer/RetiredThemeCleanup.php', ['RetiredThemeCleanup.php']),
-                ('tests/fixtures/Installer/RrdcheckUserLogKeys.php', ['RrdcheckUserLogKeys.php'])]:
+                ('tests/Fixtures/Installer/RetiredThemeCleanup.php', ['RetiredThemeCleanup.php']),
+                ('tests/Fixtures/Installer/RrdcheckUserLogKeys.php', ['RrdcheckUserLogKeys.php'])]:
             with self.subTest(path=path):
                 self.dispatch(path, expected)
 
@@ -166,7 +166,7 @@ class RequestDispatchTest(unittest.TestCase):
 
 
     def test_graph_item_change_runs_the_tick_fraction_probe(self):
-        for path in ['lib/rrd_graph_item.php', 'tests/fixtures/Core/Rrd/TickFraction.php']:
+        for path in ['lib/rrd_graph_item.php', 'tests/Fixtures/Core/Rrd/TickFraction.php']:
             with self.subTest(path=path):
                 self.dispatch(path, 'TickFraction.php')
 
@@ -183,24 +183,24 @@ class RequestDispatchTest(unittest.TestCase):
         expected = ['HardeningCoreBulkMatrix.php', 'float-sig', 'genkey-dir-fail', 'genkey-info-fail', 'genkey-tighten-fail', 'genkey-write-fail']
         for path in ['auth_login.php', 'help.php', 'cli/float_rrdfiles.php', 'cli/genkey.php', 'lib/Auth/RememberMePolicy.php',
                      'lib/float_rrd_temp.php', 'lib/help_error_guard.php', 'lib/package_key_writer.php',
-                     'tests/fixtures/Core/HardeningCoreBulkMatrix.php']:
+                     'tests/Fixtures/Core/HardeningCoreBulkMatrix.php']:
             with self.subTest(path=path):
                 # the sign-in page also runs the login throttle probe, whose group sorts after the hardening group
                 self.dispatch(path, expected + ['LoginThrottleMatrix.php'] if path == 'auth_login.php' else expected)
 
     def test_host_change_runs_the_reindex_command_probe(self):
         self.dispatch('host.php', ['accessibility', 'HostReindexCommand.php', 'MessageFormatting.php'])
-        self.dispatch('tests/fixtures/Core/HostReindexCommand.php', 'HostReindexCommand.php')
+        self.dispatch('tests/Fixtures/Core/HostReindexCommand.php', 'HostReindexCommand.php')
 
     def test_plugin_page_change_runs_the_setup_scope_probe(self):
         self.dispatch('plugins.php', ['accessibility', 'PluginSetupConfigScope.php', 'MessageFormatting.php'])
-        self.dispatch('tests/fixtures/Core/PluginSetupConfigScope.php', 'PluginSetupConfigScope.php')
+        self.dispatch('tests/Fixtures/Core/PluginSetupConfigScope.php', 'PluginSetupConfigScope.php')
 
     def test_account_change_runs_the_native_audit_probe(self):
         self.dispatch('lib/functions.php', ['BoundaryContracts.php', 'ScriptSubstitutionMatrix.php', 'ReportMessageDelivery.php', 'MessageFormatting.php', 'RrdVersionFallback.php', 'UserAdministrationAuditCoverage.php', 'graph_group_probe.php'])
 
     def test_user_and_group_page_change_runs_the_hardening_probe(self):
-        for path in ['auth_profile.php', 'tests/fixtures/UsersGroupsPageProbe.php', 'tests/fixtures/UserPasswordSessionProbe.php']:
+        for path in ['auth_profile.php', 'tests/Fixtures/UsersGroupsPageProbe.php', 'tests/Fixtures/UserPasswordSessionProbe.php']:
             with self.subTest(path=path):
                 self.dispatch(path, 'UsersGroupsHardeningCoverage.php')
 
@@ -213,7 +213,7 @@ class RequestDispatchTest(unittest.TestCase):
                                     'genkey-dir-fail', 'genkey-info-fail', 'genkey-tighten-fail', 'genkey-write-fail', 'LoginThrottleMatrix.php']),
                 ('auth_resetpassword.php', ['accessibility', 'ConstantTimeGuardMatrix.php', 'LoginThrottleMatrix.php']),
                 ('poller_maintenance.php', ['LoginThrottleMatrix.php', 'RrdcheckUserLogKeys.php']),
-                ('tests/fixtures/LoginThrottleProbe.php', ['LoginThrottleMatrix.php'])]:
+                ('tests/Fixtures/LoginThrottleProbe.php', ['LoginThrottleMatrix.php'])]:
             with self.subTest(path=path):
                 self.dispatch(path, expected)
 
@@ -239,8 +239,8 @@ class RequestDispatchTest(unittest.TestCase):
         for path, expected in [
                 ('script_server.php', ['ScriptServerLogMaskingCoverage.php', 'work', 'standalone']),
                 ('lib/poller.php', ['CollectorResourceContentsTest.php', 'ResourceCacheRetryMariaDbTest.php', 'ScriptServerLogMaskingCoverage.php', 'RemoteRrdNextStepReplicationTest.php', 'data-query']),
-                ('tests/fixtures/ScriptServerLogMaskingCoverage.php', ['ScriptServerLogMaskingCoverage.php']),
-                ('tests/fixtures/Core/ScriptServerRequestLoop.php', ['work', 'standalone'])]:
+                ('tests/Fixtures/ScriptServerLogMaskingCoverage.php', ['ScriptServerLogMaskingCoverage.php']),
+                ('tests/Fixtures/Core/ScriptServerRequestLoop.php', ['work', 'standalone'])]:
             with self.subTest(path=path):
                 self.dispatch(path, expected)
 
@@ -248,23 +248,23 @@ class RequestDispatchTest(unittest.TestCase):
         for path, expected in [
                 ('lib/data_query.php', ['MessageFormatting.php', 'data-query']),
                 ('poller_commands.php', ['data-query', 'PollerHardening.php']),
-                ('tests/integration/DataQueryReindexTest.php', ['data-query']),
+                ('tests/Integration/DataQueryReindexTest.php', ['data-query']),
                 ('lib/data_query_extra.php', [])]:
             with self.subTest(path=path):
                 self.dispatch(path, expected)
 
     def test_advanced_ping_change_runs_the_lost_probe_fixture(self):
-        for path in ['scripts/ss_fping.php', 'tests/fixtures/SsFpingLostProbeCoverage.php']:
+        for path in ['scripts/ss_fping.php', 'tests/Fixtures/SsFpingLostProbeCoverage.php']:
             with self.subTest(path=path):
                 self.dispatch(path, 'SsFpingLostProbeCoverage.php')
 
     def test_session_change_runs_the_session_cleanup_fixture(self):
-        for path in ['include/session.php', 'tests/fixtures/DbSessionCleanCoverage.php']:
+        for path in ['include/session.php', 'tests/Fixtures/DbSessionCleanCoverage.php']:
             with self.subTest(path=path):
                 self.dispatch(path, 'DbSessionCleanCoverage.php')
 
     def test_dsstats_change_runs_the_hourly_rollup_fixture(self):
-        for path in ['poller_dsstats.php', 'tests/fixtures/DsstatsHourlyRollupCoverage.php']:
+        for path in ['poller_dsstats.php', 'tests/Fixtures/DsstatsHourlyRollupCoverage.php']:
             with self.subTest(path=path):
                 self.dispatch(path, 'DsstatsHourlyRollupCoverage.php')
 
@@ -275,7 +275,7 @@ class RequestDispatchTest(unittest.TestCase):
         self.dispatch('auth_2fa.php', 'ConstantTimeGuardMatrix.php')
 
     def test_boost_drain_change_runs_the_drain_probe(self):
-        for path in ['poller_boost.php', 'lib/boost.php', 'tests/fixtures/ProbeLoader.php', 'tests/fixtures/BoostOnDemandFailureProbe.php']:
+        for path in ['poller_boost.php', 'lib/boost.php', 'tests/Fixtures/ProbeLoader.php', 'tests/Fixtures/BoostOnDemandFailureProbe.php']:
             with self.subTest(path=path):
                 self.dispatch(path, ['BoostSkipPastUpdates.php', 'BoostBulkDrainCoverage.php', 'GraphDebugOutput.php'] if path == 'lib/boost.php'
                               else ['BoostSkipPastUpdates.php', 'BoostBulkDrainCoverage.php'] if path == 'poller_boost.php'
@@ -288,17 +288,17 @@ class RequestDispatchTest(unittest.TestCase):
         self.dispatch('lib/import.php', ['PackageManifestMatrix.php', 'PackageImportFileStatus.php'])
 
     def test_package_import_change_runs_the_diff_boundary_probe(self):
-        self.dispatch('tests/fixtures/Core/PackageDiffBoundary.php', 'PackageDiffBoundary.php')
+        self.dispatch('tests/Fixtures/Core/PackageDiffBoundary.php', 'PackageDiffBoundary.php')
 
     def test_boost_flush_change_runs_the_skip_past_updates_probe(self):
-        for path in ['lib/boost.php', 'poller_boost.php', 'tests/fixtures/Core/BoostSkipPastUpdates.php']:
+        for path in ['lib/boost.php', 'poller_boost.php', 'tests/Fixtures/Core/BoostSkipPastUpdates.php']:
             with self.subTest(path=path):
                 self.dispatch(path, ['BoostSkipPastUpdates.php', 'BoostBulkDrainCoverage.php', 'GraphDebugOutput.php'] if path == 'lib/boost.php'
                               else ['BoostSkipPastUpdates.php', 'BoostBulkDrainCoverage.php'] if path == 'poller_boost.php'
                               else 'BoostSkipPastUpdates.php')
 
     def test_rrd_version_fallback_probe_change_runs_itself(self):
-        self.dispatch('tests/fixtures/Core/RrdVersionFallback.php', 'RrdVersionFallback.php')
+        self.dispatch('tests/Fixtures/Core/RrdVersionFallback.php', 'RrdVersionFallback.php')
 
     def test_automation_rule_change_runs_every_field_check_scenario(self):
         # the stub records a probe's last argument, which is the scenario here
@@ -310,7 +310,7 @@ class RequestDispatchTest(unittest.TestCase):
         for path, expected in [
                 ('settings.php', ['MessageFormatting.php', 'SecretFieldSaveMatrix.php']),
                 ('pollers.php', ['MessageFormatting.php', 'SecretFieldSaveMatrix.php']),
-                ('tests/fixtures/Core/SecretFieldSaveMatrix.php', ['SecretFieldSaveMatrix.php'])]:
+                ('tests/Fixtures/Core/SecretFieldSaveMatrix.php', ['SecretFieldSaveMatrix.php'])]:
             with self.subTest(path=path):
                 self.dispatch(path, expected)
     def dispatch(self, changed, expected):
@@ -355,7 +355,7 @@ class RequestDispatchTest(unittest.TestCase):
                            'Core/AutomationRuleFieldMatrix.php', 'Core/CardWidgetMarkup.php', 'Core/FormHelperEscaping.php',
                            'Core/PluginSetupConfigScope.php', 'Core/ScriptServerRequestLoop.php',
                            'Core/LoginThrottleMatrix.php', 'Installer/RrdcheckUserLogKeys.php', 'Core/SelectedItemsCoverage.php', 'DbSessionCleanCoverage.php', 'DsstatsHourlyRollupCoverage.php', 'Core/PageRequestIdOutput.php']:
-                path = repository / 'tests/fixtures' / script
+                path = repository / 'tests/Fixtures' / script
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text('<?php // dispatch fixture\n')
             runner = repository / 'tests/tools/run_data_query_coverage.sh'
@@ -363,10 +363,10 @@ class RequestDispatchTest(unittest.TestCase):
             runner.write_text('printf "%s\\n" data-query >> "$1/probes"\n')
             runner = repository / 'tests/tools/run_rate_limiter_coverage.sh'
             runner.write_text('printf "%s\\n" rate-limiter >> "$CACTI_PR_RAW_COVERAGE/probes"\n')
-            probe = repository / 'tests/Unit/fixtures/graph_group_probe.php'
+            probe = repository / 'tests/Fixtures/Unit/graph_group_probe.php'
             probe.parent.mkdir(parents=True, exist_ok=True)
             probe.write_text('<?php // dispatch fixture\n')
-            probe = repository / 'tests/Unit/fixtures/document_direction_probe.php'
+            probe = repository / 'tests/Fixtures/Unit/document_direction_probe.php'
             probe.write_text('<?php // dispatch fixture\n')
             helper = repository / 'tests/Helpers/RequestCoverage.php'
             helper.parent.mkdir(parents=True, exist_ok=True)
@@ -383,9 +383,9 @@ if (in_array('tests/Unit/DataCollection/Poller/CollectorResourceContentsTest.php
                          'tests/Unit/Database/AuditColumnDefaultCompareTest.php',
                          'tests/Unit/DataCollection/Poller/RemoteRrdNextStepReplicationTest.php',
                          'tests/Unit/DataCollection/Poller/CollectorResourceContentsTest.php',
-                         'tests/integration/ResourceCacheRetryMariaDbTest.php',
+                         'tests/Integration/ResourceCacheRetryMariaDbTest.php',
                          'tests/Unit/Plugin/PluginInstallerTest.php',
-                         'tests/integration/PluginOperationLockConnectionMariaDbTest.php']:
+                         'tests/Integration/PluginOperationLockConnectionMariaDbTest.php']:
                 fixture = repository / test
                 fixture.parent.mkdir(parents=True, exist_ok=True)
                 fixture.write_text('<?php // dispatch fixture\n')

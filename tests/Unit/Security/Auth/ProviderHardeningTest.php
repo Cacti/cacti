@@ -14,14 +14,14 @@
 
 require_once dirname(__DIR__,3) . '/Helpers/IsolatedProbe.php';
 test('disabled, missing and wrong-password local logins have the same generic failure and one verification of the same cost',function () {
-	$probe    = dirname(__DIR__,3) . '/fixtures/AuthProviderHardeningProbe.php';
+	$probe    = dirname(__DIR__,3) . '/Fixtures/AuthProviderHardeningProbe.php';
 	$disabled = cacti_test_isolated_probe($probe,['disabled']);
 	$missing  = cacti_test_isolated_probe($probe,['missing']);
 	$wrong    = cacti_test_isolated_probe($probe,['wrong']);
 	expect($disabled)->toBe($missing)->and($wrong)->toBe($missing)->and($disabled['result'])->toBe([])->and($disabled['message'])->toBe('Access Denied!  Login Failed.')->and($disabled['verifications'])->toBe(1)->and($wrong['costs'])->toBe([password_get_info(compat_password_hash('x', PASSWORD_DEFAULT))['options']['cost']]);
 });
 test('an empty password reveals nothing about whether the local username exists',function () {
-	$probe   = dirname(__DIR__,3) . '/fixtures/AuthProviderHardeningProbe.php';
+	$probe   = dirname(__DIR__,3) . '/Fixtures/AuthProviderHardeningProbe.php';
 	$known   = cacti_test_isolated_probe($probe,['empty']);
 	$missing = cacti_test_isolated_probe($probe,['empty-missing']);
 	expect($known)->toBe($missing)->and($known['result'])->toBe([])->and($known['message'])->toBe('Access Denied!  Login Failed.')->and($known['verifications'])->toBe(0);
@@ -30,11 +30,11 @@ test('SAML settings never require a signed outer message, so assertion-only IdPs
 	// php-saml rejects a Response with neither signature regardless of these flags
 	// (NO_SIGNATURE_FOUND); wantMessagesSigned would only reject IdPs that sign
 	// the assertion alone.
-	$r = cacti_test_isolated_probe(dirname(__DIR__,3) . '/fixtures/AuthProviderHardeningProbe.php',[$mode]);
+	$r = cacti_test_isolated_probe(dirname(__DIR__,3) . '/Fixtures/AuthProviderHardeningProbe.php',[$mode]);
 	expect($r['wantAssertionsSigned'])->toBe($assertion)->and($r['wantMessagesSigned'] ?? false)->toBeFalse();
 })->with([['saml-default', true], ['saml-assertion', true], ['saml-message', false]]);
 test('a password below the rules signs the user in to change it, or is refused when the user may not change it',function () {
-	$probe   = dirname(__DIR__,3) . '/fixtures/AuthProviderHardeningProbe.php';
+	$probe   = dirname(__DIR__,3) . '/Fixtures/AuthProviderHardeningProbe.php';
 	$change  = cacti_test_isolated_probe($probe,['rules-change']);
 	$refused = cacti_test_isolated_probe($probe,['rules-refused']);
 

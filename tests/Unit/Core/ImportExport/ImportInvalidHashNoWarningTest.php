@@ -18,6 +18,8 @@ if (empty($GLOBALS['hash_type_codes'])) {
 	})();
 }
 
+beforeEach()->saveGlobals('import_messages', 'preview_only');
+
 test('a top-level element that is not an object hash raises no PHP warning (#9224)', function () {
 	$GLOBALS['import_messages'] = [];
 	$GLOBALS['preview_only']    = true;

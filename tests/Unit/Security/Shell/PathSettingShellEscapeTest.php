@@ -13,7 +13,7 @@
 */
 
 test('configured executable paths and operands survive spaces', function (string $mode) {
-	$fixture = dirname(__DIR__, 3) . '/fixtures/Core/ConfiguredCommands.php';
+	$fixture = dirname(__DIR__, 3) . '/Fixtures/Core/ConfiguredCommands.php';
 	$process = proc_open([PHP_BINARY, $fixture, $mode], [1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes);
 	expect($process)->toBeResource();
 	$output = stream_get_contents($pipes[1]);

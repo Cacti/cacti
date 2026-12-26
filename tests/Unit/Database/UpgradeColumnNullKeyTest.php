@@ -22,8 +22,7 @@ test('upgrade column definitions spell the NULL key in upper case', function () 
 
 		expect($contents)->not->toBeFalse();
 
-		expect(preg_match('/[\'\"]null[\'\"]\s*=>/', $contents))
-			->toBe(0);
+		expect($contents)->not->toMatch('/[\'\"]null[\'\"]\s*=>/');
 	}
 });
 

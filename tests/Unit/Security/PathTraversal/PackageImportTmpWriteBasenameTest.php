@@ -34,17 +34,13 @@ function getPackageImportSource(): string {
 test('package_import temp write applies basename to the package file', function () {
 	$source  = getPackageImportSource();
 	$pattern = '/\$xmlfile = \$tmp_dir \. \'\/\' \. basename\(\$package_file\);/';
-	expect(preg_match($pattern, $source))->toBe(1,
-		'the temp write must build the path with basename($package_file)'
-	);
+	expect($source)->toMatch($pattern, 'the temp write must build the path with basename($package_file)');
 });
 
 test('package_import no temp write uses a raw unprefixed package file', function () {
 	$source  = getPackageImportSource();
 	$pattern = '/\$xmlfile = \$tmp_dir \. \'\/\' \. \$package_file;/';
-	expect(preg_match($pattern, $source))->toBe(0,
-		'no temp write site may concatenate the raw $package_file'
-	);
+	expect($source)->not->toMatch($pattern, 'no temp write site may concatenate the raw $package_file');
 });
 
 // --- basename() leaf containment, exercised directly ---

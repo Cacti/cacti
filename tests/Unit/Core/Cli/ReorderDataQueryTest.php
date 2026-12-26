@@ -29,7 +29,7 @@ test('each data source gets its own index, and none is written for ID 0', functi
 		$this->markTestSkipped('Set CACTI_PROCESS_TEST_DSN to a disposable server');
 	}
 
-	$fixture = dirname(__DIR__, 3) . '/fixtures/Core/ReorderDataQuery.php';
+	$fixture = dirname(__DIR__, 3) . '/Fixtures/Core/ReorderDataQuery.php';
 	$process = proc_open([PHP_BINARY, '-d', 'xdebug.mode=off', $fixture, '--qid=all'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, ['CACTI_PROCESS_TEST_DSN' => $dsn] + getenv());
 	$output  = explode(PHP_EOL, trim((string) stream_get_contents($pipes[1])));
 	$error   = (string) stream_get_contents($pipes[2]);

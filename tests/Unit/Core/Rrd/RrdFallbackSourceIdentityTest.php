@@ -35,7 +35,7 @@ test('CF fallback keeps CURRENT_DATA_SOURCE on the same data source', function (
 })->with([[3, 1], [1, 3], [1, 2], [1, 4], [3, 3]]);
 
 test('compiled production fallback and substitution retain the selected source', function (): void {
-	$fixture = dirname(__DIR__, 3) . '/fixtures/Core/Rrd/FallbackSourceIdentity.php';
+	$fixture = dirname(__DIR__, 3) . '/Fixtures/Core/Rrd/FallbackSourceIdentity.php';
 	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($fixture), $output, $status);
 	expect($status)->toBe(0);
 	expect(implode("\n", $output))->toStartWith('PASS: all four consolidation fallbacks');

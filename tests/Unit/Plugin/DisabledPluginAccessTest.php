@@ -133,7 +133,7 @@ function disabled_plugin_with_db(callable $callback) : void {
  */
 function disabled_plugin_run_auth_probe(array $scenario) : array {
 	$root    = dirname(__DIR__, 3);
-	$probe   = dirname(__DIR__, 2) . '/fixtures/Core/DisabledPluginAuthProbe.php';
+	$probe   = dirname(__DIR__, 2) . '/Fixtures/Core/DisabledPluginAuthProbe.php';
 	$payload = base64_encode((string) json_encode($scenario));
 
 	$cmd  = [PHP_BINARY, $probe, $payload];
@@ -159,6 +159,8 @@ function disabled_plugin_run_auth_probe(array $scenario) : array {
 		'stderr'    => $stderr === false ? '' : $stderr,
 	];
 }
+
+beforeEach()->saveGlobals('database_total_queries', 'plugins_integrated');
 
 test('api_plugin_get_script_plugin extracts plugin directories and ignores core or sibling paths (#1406)', function () : void {
 	expect(api_plugin_get_script_plugin('/var/www/cacti/plugins/monitor/monitor.php', '/plugins/monitor/monitor.php', '/var/www/cacti/plugins', '/'))->toBe('monitor')

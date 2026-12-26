@@ -1,2 +1,2 @@
 # dispatch: poller_dsstats.php
-run_php_probe tests/fixtures/DsstatsHourlyRollupCoverage.php '^(poller_dsstats\.php|tests/fixtures/DsstatsHourlyRollupCoverage\.php)'
+run_php_probe tests/Fixtures/DsstatsHourlyRollupCoverage.php '^(poller_dsstats\.php|tests/Fixtures/DsstatsHourlyRollupCoverage\.php)'

@@ -1,3 +1,3 @@
-if [[ -f tests/fixtures/Core/HttpPollerActionCoverage.php ]]; then
+if [[ -f tests/Fixtures/Core/HttpPollerActionCoverage.php ]]; then
 	run_probe HttpPollerActionCoverage.php HttpPollerActionCoverage
 fi

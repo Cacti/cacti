@@ -14,7 +14,7 @@ declare(strict_types = 1);
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 test('a manual discovery on a remote collector keeps its dry run and debug modes', function (bool $debug, bool $dryrun) : void {
-	$probe = dirname(__DIR__, 3) . '/fixtures/discovery_remote_launch_probe.php';
+	$probe = dirname(__DIR__, 3) . '/Fixtures/discovery_remote_launch_probe.php';
 	$main  = cacti_test_isolated_probe($probe, ['main', json_encode(compact('debug', 'dryrun'), JSON_THROW_ON_ERROR)]);
 
 	// The main server must not scan a remote collector's network itself.

@@ -180,7 +180,7 @@ function run_command(array $words, array $env = [], bool $seed = true): array {
 
 		// The request coverage run keeps Xdebug on, so the lines are credited to the script.
 		$xdebug  = (string) getenv('CACTI_PR_RAW_COVERAGE') === '' ? ['-d', 'xdebug.mode=off'] : [];
-		$fixture = dirname(__DIR__, 3) . '/fixtures/Core/TrafficLegendCommand.php';
+		$fixture = dirname(__DIR__, 3) . '/Fixtures/Core/TrafficLegendCommand.php';
 		$process = proc_open([PHP_BINARY, ...$xdebug, $fixture, ...$words], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, array_merge(getenv(), ['CACTI_TRAFFIC_LEGEND_DB' => $file], $env));
 		$output  = (string) stream_get_contents($pipes[1]);
 		$error   = (string) stream_get_contents($pipes[2]);

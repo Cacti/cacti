@@ -47,6 +47,8 @@ function change_password_fields_read(array $fields) : array {
 	return $GLOBALS['change_password_fields'];
 }
 
+beforeEach()->saveGlobals('change_password_fields');
+
 test('a field posted as a list is read as empty', function (string $field) : void {
 	$text = array_fill_keys(CHANGE_PASSWORD_FIELDS, 'text');
 

@@ -34,7 +34,7 @@
  * @return array{status: int, output: string}
  */
 function rrdtool_script_run(string $file, array $scenario, string ...$arguments) : array {
-	$command  = [PHP_BINARY, '-d', 'display_errors=stderr', dirname(__DIR__, 3) . '/fixtures/Core/Cli/RrdtoolScripts.php', $file, json_encode($scenario, JSON_THROW_ON_ERROR), ...$arguments];
+	$command  = [PHP_BINARY, '-d', 'display_errors=stderr', dirname(__DIR__, 3) . '/Fixtures/Core/Cli/RrdtoolScripts.php', $file, json_encode($scenario, JSON_THROW_ON_ERROR), ...$arguments];
 	$process  = proc_open($command, [1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes);
 	$output   = '';
 	$deadline = microtime(true) + 60;

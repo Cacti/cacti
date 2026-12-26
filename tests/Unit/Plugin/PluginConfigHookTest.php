@@ -36,7 +36,7 @@ test('plugin configuration hook preserves the legacy null diagnostic response (#
 			expect($message['message'])->toContain($name);
 			expect($message['level'])->toBe($expected === null ? MESSAGE_LEVEL_WARN : MESSAGE_LEVEL_ERROR);
 		} else {
-			expect(isset($_SESSION[SESS_MESSAGES]['plugin_config']))->toBeFalse();
+			expect($_SESSION[SESS_MESSAGES] ?? [])->not->toHaveKey('plugin_config');
 		}
 	} finally {
 		$_SESSION = $saved_session;

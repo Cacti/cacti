@@ -7,7 +7,7 @@
  */
 
 require_once dirname(__DIR__, 4) . '/lib/CactiProcess.php';
-require_once dirname(__DIR__, 3) . '/fixtures/Core/CactiProcessStartFailurePaths.php';
+require_once dirname(__DIR__, 3) . '/Fixtures/Core/CactiProcessStartFailurePaths.php';
 
 /** A PHP child, which starts the same way on every platform. */
 function cacti_process_php(string $code, string ...$arguments) : array {
@@ -145,11 +145,25 @@ foreach (['pipes' => false, 'files' => true] as $streams => $use_files) {
 				->and(CactiProcess::run($command, ['CACTI_PROCESS_TEST' => 'given', 'PATH' => '/x', 'NOT_SET_HERE'])->output)->toBe(json_encode(['given', '/x']));
 		});
 
-		test('leaves no temporary file behind', function () : void {
-			$before = glob(sys_get_temp_dir() . '/cac*');
-			CactiProcess::run(cacti_process_php('echo 1;'));
+		test('leaves no temporary file behind', function () use ($use_files) : void {
+			// Parallel workers write to the shared directory, so a child with its own one runs the command.
+			$private = sys_get_temp_dir() . '/process-test-' . bin2hex(random_bytes(8));
+			mkdir($private, 0700);
 
-			expect(glob(sys_get_temp_dir() . '/cac*'))->toBe($before);
+			$code = 'require ' . var_export(dirname(__DIR__, 4) . '/lib/CactiProcess.php', true) . ';
+				(new ReflectionProperty(CactiProcess::class, "use_files"))->setValue(null, ' . var_export($use_files, true) . ');
+				$result = CactiProcess::run([PHP_BINARY, "-n", "-r", "echo count(glob(\$argv[1] . \'/*\'));", sys_get_temp_dir()]);
+				echo json_encode([sys_get_temp_dir(), $result->output, array_diff(scandir(sys_get_temp_dir()), [".", ".."])]);';
+
+			try {
+				exec(escapeshellarg(PHP_BINARY) . ' -d sys_temp_dir=' . escapeshellarg($private) . ' -r ' . escapeshellarg($code) . ' 2>&1', $output);
+			} finally {
+				array_map(unlink(...), glob($private . '/*') ?: []);
+				rmdir($private);
+			}
+
+			// the command saw one file for each stream when files are used, and none are left
+			expect(json_decode(implode("\n", $output), true))->toBe([$private, $use_files ? '2' : '0', []], implode("\n", $output));
 		});
 	});
 }

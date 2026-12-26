@@ -1,4 +1,4 @@
-if [[ -f tests/fixtures/Core/SpikekillRequestGate.php ]]; then
+if [[ -f tests/Fixtures/Core/SpikekillRequestGate.php ]]; then
 	run_probe SpikekillRequestGate.php spike-get GET '' mutation
 	run_probe SpikekillRequestGate.php spike-dry GET dryrun mutation
 	run_probe SpikekillRequestGate.php spike-post POST '' mutation

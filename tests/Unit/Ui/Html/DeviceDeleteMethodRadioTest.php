@@ -18,12 +18,12 @@
  * for delete_type 1 and deletes them for delete_type 2, so each radio button
  * must post its own value.  When both posted 2, choosing "Leave" deleted them.
  *
- * tests/fixtures/Core/DeviceDeleteMethod.php runs the real host.php
+ * tests/Fixtures/Core/DeviceDeleteMethod.php runs the real host.php
  * form_actions() confirmation in a child process and checks the field.
  */
 
 test('the Delete Method radio buttons post 1 to leave and 2 to delete', function () {
-	$fixture = dirname(__DIR__, 4) . '/tests/fixtures/Core/DeviceDeleteMethod.php';
+	$fixture = dirname(__DIR__, 4) . '/tests/Fixtures/Core/DeviceDeleteMethod.php';
 
 	$output = [];
 	$status = 0;

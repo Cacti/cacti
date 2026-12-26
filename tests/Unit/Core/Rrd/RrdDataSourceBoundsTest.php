@@ -25,7 +25,7 @@
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 test('a fractional maximum is kept and only an invalid range is corrected', function (): void {
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/Rrd/DataSourceBounds.php');
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/Rrd/DataSourceBounds.php');
 
 	expect($result)->toBe([
 		'DS:traffic_in:COUNTER:600:0:0.5',

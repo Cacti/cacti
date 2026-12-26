@@ -4,7 +4,7 @@
 test('SpikeKill requires POST before any non-dry-run RRD mutation', function () {
 	$source = file_get_contents(dirname(__DIR__, 4) . '/spikekill.php');
 	expect($source)->toMatch("/if \(!(?:isset_request_var|isrv)\('dryrun'\)\) \{\s*csrf_require_post\(\);\s*\}/");
-	expect(strpos($source, 'csrf_require_post();'))->toBeLessThan(strpos($source, '$spiker->remove_spikes()'));
+	expect($source)->toContainInOrder('csrf_require_post();', '$spiker->remove_spikes()');
 });
 
 test('SpikeKill preference writes require POST before dispatch', function () {
@@ -13,7 +13,7 @@ test('SpikeKill preference writes require POST before dispatch', function () {
 });
 
 test('the actual SpikeKill request guards reject unsafe methods before dispatch', function ($method, $mode, $route, $status, $token = 'valid') {
-	$fixture = dirname(__DIR__, 3) . '/fixtures/Core/SpikekillRequestGate.php';
+	$fixture = dirname(__DIR__, 3) . '/Fixtures/Core/SpikekillRequestGate.php';
 	$process = proc_open([PHP_BINARY, $fixture, $method, $mode, $route, $token], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 	expect(is_resource($process))->toBeTrue();
 	$output = stream_get_contents($pipes[1]);

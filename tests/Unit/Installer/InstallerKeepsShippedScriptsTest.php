@@ -193,25 +193,23 @@ test('the installer imports packages without replacing shipped files', function 
 	expect($installer)->toContain('import_package($path . $package, $this->profile, false, false, false, false, true, [], [], true);');
 });
 
-test('console and CLI imports still replace files', function () {
-	foreach (['package_import.php', 'cli/import_package.php'] as $file) {
-		$src = file_get_contents(CACTI_PATH_BASE . '/' . $file);
+test('console and CLI imports still replace files', function (string $file) {
+	$src = file_get_contents(CACTI_PATH_BASE . '/' . $file);
 
-		preg_match_all('/import_package\(([^;]*)\);/', $src, $calls);
+	preg_match_all('/import_package\(([^;]*)\);/', $src, $calls);
 
-		expect($calls[1])->not->toBeEmpty();
+	expect($calls[1])->not->toBeEmpty();
 
-		foreach ($calls[1] as $args) {
-			expect(substr_count($args, ','))->toBeLessThan(9);
-		}
+	foreach ($calls[1] as $args) {
+		expect(substr_count($args, ','))->toBeLessThan(9);
 	}
-});
+})->with(['package_import.php', 'cli/import_package.php']);
 
 test('the shipped MikroTik scripts bind query index values instead of interpolating them', function () {
 	foreach (glob(CACTI_PATH_BASE . '/scripts/ss_mikrotik_*.php') as $script) {
 		$src = file_get_contents($script);
 
-		expect(preg_match('/IN\s*\(\s*\'\$index/', $src))->toBe(0, basename($script));
-		expect(preg_match('/=\s*\'\$index\'/', $src))->toBe(0, basename($script));
+		expect($src)->not->toMatch('/IN\s*\(\s*\'\$index/', basename($script));
+		expect($src)->not->toMatch('/=\s*\'\$index\'/', basename($script));
 	}
 });

@@ -30,7 +30,7 @@
  */
 
 test('the Script Server request loop answers the poller and announces only a stand-alone shutdown', function ($mode, $output) {
-	$process = proc_open([PHP_BINARY, dirname(__DIR__, 3) . '/fixtures/Core/ScriptServerRequestLoop.php', $mode],
+	$process = proc_open([PHP_BINARY, dirname(__DIR__, 3) . '/Fixtures/Core/ScriptServerRequestLoop.php', $mode],
 		[1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 
 	expect($process)->toBeResource();

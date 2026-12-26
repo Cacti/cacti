@@ -135,34 +135,30 @@ test('cacti_url inserts query parameters before fragments', function () {
 	]))->toBe('foo.php?action=view&page=2#section');
 });
 
-test('cacti_redirect is used for constructed local page redirects', function () {
-	$legacyHeaders = [
-		'graph_templates.php' => [
-			"header('Location: graph_templates.php?action=input_edit&graph_template_input_id='",
-			"header('Location: graph_templates.php?action=template_edit&id=' . (empty(",
-		],
-		'graphs.php' => [
-			"header('Location: graphs.php?action=graph_edit&host_id='",
-			"header('Location: graphs.php?action=graph_edit&id=' . (empty(",
-			"header('Location: graphs.php?action=graph_edit&id=' . \$local_graph_id)",
-		],
-	];
+test('cacti_redirect is used for constructed local page redirects', function (string $page, array $patterns) {
+	$source = file_get_contents(CACTI_PATH_BASE . '/' . $page);
+	expect($source)->not->toBeFalse("$page must be readable")
+		->and($source)->toContain('cacti_redirect(');
 
-	foreach ($legacyHeaders as $page => $patterns) {
-		$source = file_get_contents(CACTI_PATH_BASE . '/' . $page);
-		expect($source)->not->toBeFalse("$page must be readable")
-			->and($source)->toContain('cacti_redirect(');
+	$matched = preg_match('/function\s+form_save\s*\([^)]*\)\s*(?::\s*[^\s{]+\s*)?\{.*?^\}/ms', $source, $matches);
+	expect($matched)->toBe(1, "$page must define form_save()");
 
-		$matched = preg_match('/function\s+form_save\s*\([^)]*\)\s*(?::\s*[^\s{]+\s*)?\{.*?^\}/ms', $source, $matches);
-		expect($matched)->toBe(1, "$page must define form_save()");
+	$formSave = $matches[0];
 
-		$formSave = $matches[0];
-
-		foreach ($patterns as $pattern) {
-			expect($formSave)->not->toContain($pattern);
-		}
+	foreach ($patterns as $pattern) {
+		expect($formSave)->not->toContain($pattern);
 	}
-});
+})->with([
+	'graph_templates.php' => ['graph_templates.php', [
+		"header('Location: graph_templates.php?action=input_edit&graph_template_input_id='",
+		"header('Location: graph_templates.php?action=template_edit&id=' . (empty(",
+	]],
+	'graphs.php' => ['graphs.php', [
+		"header('Location: graphs.php?action=graph_edit&host_id='",
+		"header('Location: graphs.php?action=graph_edit&id=' . (empty(",
+		"header('Location: graphs.php?action=graph_edit&id=' . \$local_graph_id)",
+	]],
+]);
 
 test('sanitize_redirect_path leaves an ordinary local path unchanged', function () {
 	expect(sanitize_redirect_path('graph_templates.php?action=template_edit&id=1'))

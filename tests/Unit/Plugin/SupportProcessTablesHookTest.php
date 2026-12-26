@@ -78,6 +78,8 @@ function process_tables_define_probe(): void {
 
 process_tables_define_probe();
 
+beforeEach()->saveGlobals('__test_process_hook', 'body', 'definitions');
+
 beforeEach(function () {
 	unset($GLOBALS['__test_process_hook']);
 });

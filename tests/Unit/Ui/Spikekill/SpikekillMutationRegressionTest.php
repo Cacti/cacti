@@ -2,7 +2,7 @@
 // Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
 
 test('SpikeKill mutations preserve budgets, gaps, filters and failure outcomes', function () {
-	$fixture = dirname(__DIR__, 3) . '/fixtures/Core/SpikekillMutationMatrix.php';
+	$fixture = dirname(__DIR__, 3) . '/Fixtures/Core/SpikekillMutationMatrix.php';
 	$process = proc_open([PHP_BINARY, $fixture], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 	expect(is_resource($process))->toBeTrue();
 	$output = stream_get_contents($pipes[1]);

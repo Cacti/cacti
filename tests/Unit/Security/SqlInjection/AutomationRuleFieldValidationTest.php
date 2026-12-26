@@ -92,6 +92,10 @@ function save_branch(string $file, string $marker) : string {
 	return substr($file, $start, $end - $start);
 }
 
+beforeEach()->saveGlobals(
+	'__automation_cached', '__automation_columns', '__automation_queries', '__automation_rule_queries'
+);
+
 test('sensitive host SNMP credential columns are recognised with or without an alias', function () : void {
 	foreach (['snmp_community', 'snmp_username', 'snmp_password', 'snmp_auth_protocol', 'snmp_priv_passphrase', 'snmp_priv_protocol', 'snmp_context', 'snmp_engine_id'] as $column) {
 		expect(cacti_automation_is_sensitive_host_field($column))->toBeTrue()
@@ -105,17 +109,27 @@ test('sensitive host SNMP credential columns are recognised with or without an a
 		->and(cacti_automation_is_sensitive_host_field(null))->toBeFalse();
 });
 
-test('rule fields accept every alias the rule editor offers when the column exists', function () : void {
-	foreach (['h.description', 'ht.name', 's.name', 's.city', 'gt.name', 'gtg.title_cache', 'gl.snmp_index', 'hsc.ifAlias', 'description', 'ifAlias'] as $field) {
-		expect(cacti_automation_rule_field_is_valid($field))->toBeTrue();
-	}
-});
+test('rule fields accept every alias the rule editor offers when the column exists', function (string $field) : void {
+	expect(cacti_automation_rule_field_is_valid($field))->toBeTrue();
+})->with(['h.description', 'ht.name', 's.name', 's.city', 'gt.name', 'gtg.title_cache', 'gl.snmp_index', 'hsc.ifAlias', 'description', 'ifAlias']);
 
-test('rule fields refuse unknown aliases, missing columns, credentials and non-identifiers', function () : void {
-	foreach (['', 'h.', 'x.description', 's.description', 'hsc.ifName', 'h.missing', 'h.h.description', "description' OR 1=1 -- ", 'description)', 'h.desc ription', "ifAlias\n", 'h.snmp_community', 'hsc.snmp_community'] as $field) {
-		expect(cacti_automation_rule_field_is_valid($field))->toBeFalse();
-	}
-});
+test('rule fields refuse unknown aliases, missing columns, credentials and non-identifiers', function (string $field) : void {
+	expect(cacti_automation_rule_field_is_valid($field))->toBeFalse();
+})->with([
+	'empty'                    => [''],
+	'alias without a column'   => ['h.'],
+	'unknown alias'            => ['x.description'],
+	'column of another table'  => ['s.description'],
+	'column not in the cache'  => ['hsc.ifName'],
+	'missing column'           => ['h.missing'],
+	'two aliases'              => ['h.h.description'],
+	'quote and OR'             => ["description' OR 1=1 -- "],
+	'closing parenthesis'      => ['description)'],
+	'embedded space'           => ['h.desc ription'],
+	'trailing newline'         => ["ifAlias\n"],
+	'device credential'        => ['h.snmp_community'],
+	'credential in the cache'  => ['hsc.snmp_community'],
+]);
 
 test('graph rule items accept the input fields of the rule data query before any device is polled', function () : void {
 	expect(cacti_automation_graph_rule_field_is_valid(5, 'ifName'))->toBeTrue()

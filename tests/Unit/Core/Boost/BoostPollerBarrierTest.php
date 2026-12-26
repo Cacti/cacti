@@ -85,14 +85,14 @@ test('boost_log_path_is_safe allow-list permits Windows path characters', functi
 	// helper runs under PHP_OS_FAMILY === 'Windows'.
 	$winClass = '/[^A-Za-z0-9_.\/\\\\: -]/';
 
-	expect(preg_match($winClass, 'C:/cacti/log/boost.log'))->toBe(0);
-	expect(preg_match($winClass, 'C:\\cacti\\log\\boost.log'))->toBe(0);
-	expect(preg_match($winClass, 'C:\\Program Files\\Cacti\\boost.log'))->toBe(0);
+	expect('C:/cacti/log/boost.log')->not->toMatch($winClass);
+	expect('C:\\cacti\\log\\boost.log')->not->toMatch($winClass);
+	expect('C:\\Program Files\\Cacti\\boost.log')->not->toMatch($winClass);
 
 	// Even with the relaxed class, shell metacharacters are still rejected.
-	expect(preg_match($winClass, 'C:\\cacti\\$(pwn).log'))->toBe(1);
-	expect(preg_match($winClass, 'C:\\cacti\\boost.log;del'))->toBe(1);
-	expect(preg_match($winClass, 'C:\\cacti\\`id`.log'))->toBe(1);
+	expect('C:\\cacti\\$(pwn).log')->toMatch($winClass);
+	expect('C:\\cacti\\boost.log;del')->toMatch($winClass);
+	expect('C:\\cacti\\`id`.log')->toMatch($winClass);
 });
 
 test('boost_all_children_registered holds until every launched child is accounted for', function (): void {

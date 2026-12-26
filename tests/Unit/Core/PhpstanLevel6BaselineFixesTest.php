@@ -126,26 +126,22 @@ test('graphs.php save_component_item branch sets $graph_template_item_id null se
 	expect($initPos < $redirectPos)->toBeTrue('null sentinel must precede the redirect fallback');
 });
 
-test('the null-guarded fallback in the error-redirect URL still uses the variable', function () use ($sources): void {
+test('the null-guarded fallback in the error-redirect URL still uses the variable', function (string $file, string $needle) use ($sources): void {
 	/* The init is a no-op if the redirect ever stops checking the
 	 * variable. Guard the call site so this PR does not silently
 	 * regress to a different shape. PR #7317/#7348 replaced the original
 	 * empty() consumer with a `=== null` check, since empty() also
 	 * matches a legitimately-falsy 0 id. */
-	$expected = [
-		'aggregate_graphs.php' => '($graph_template_item_id === null ? gfrv(\'graph_template_item_id\') : $graph_template_item_id)',
-		'color_templates.php'  => '($color_template_item_id === null ? gnrv(\'color_template_item_id\') : $color_template_item_id)',
-		'graph_templates.php'  => '$graph_template_item_id === null ? gnrv(\'graph_template_item_id\') : $graph_template_item_id',
-		/* graphs.php passes this through cacti_redirect()'s params array rather
-		 * than concatenating it into a Location string, so the guard is not
-		 * parenthesised there. Pin the guard, not the punctuation. */
-		'graphs.php'           => '$graph_template_item_id === null ? gnrv(\'graph_template_item_id\') : $graph_template_item_id',
-	];
-
-	foreach ($expected as $file => $needle) {
-		expect($sources[$file])->toContain($needle);
-	}
-});
+	expect($sources[$file])->toContain($needle);
+})->with([
+	'aggregate_graphs.php' => ['aggregate_graphs.php', '($graph_template_item_id === null ? gfrv(\'graph_template_item_id\') : $graph_template_item_id)'],
+	'color_templates.php'  => ['color_templates.php', '($color_template_item_id === null ? gnrv(\'color_template_item_id\') : $color_template_item_id)'],
+	'graph_templates.php'  => ['graph_templates.php', '$graph_template_item_id === null ? gnrv(\'graph_template_item_id\') : $graph_template_item_id'],
+	/* graphs.php passes this through cacti_redirect()'s params array rather
+	 * than concatenating it into a Location string, so the guard is not
+	 * parenthesised there. Pin the guard, not the punctuation. */
+	'graphs.php'           => ['graphs.php', '$graph_template_item_id === null ? gnrv(\'graph_template_item_id\') : $graph_template_item_id'],
+]);
 
 // --- Defect class B: redundant isset() on always-set offset -------------
 

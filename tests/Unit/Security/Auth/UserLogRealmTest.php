@@ -37,6 +37,8 @@ function form_selectable_cell($value, $id) : void {
 	$GLOBALS['user_log_realm'] = $value;
 }
 
+beforeEach()->saveGlobals('user_log_realm');
+
 test('the User Log names the realm of each login', function (mixed $realm, string $expected) : void {
 	// Start request coverage before the source block loads so its lines are credited to user_log.php.
 	require_once dirname(__DIR__, 3) . '/Helpers/RequestCoverage.php';

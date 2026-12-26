@@ -125,6 +125,8 @@ if (preg_match('/function reset_group_perms\(.*?^}\R/ms', $source, $matches) !==
 $function = str_replace('function reset_group_perms(', 'function reset_group_perms_under_test(', $matches[0]);
 eval('namespace AuthCachePermissionInvalidationTest;' . $function);
 
+beforeEach()->saveGlobals('auth_cache_group_users', 'auth_cache_queries', 'auth_cache_session_kills');
+
 beforeEach(function () : void {
 	$GLOBALS['auth_cache_queries']       = [];
 	$GLOBALS['auth_cache_session_kills'] = [];
@@ -189,7 +191,7 @@ test('empty groups do not issue invalidation queries', function () : void {
 });
 
 test('collector full-table replication (#8780)', function (string $scenario) : void {
-	$process = new Process([PHP_BINARY, dirname(__DIR__, 3) . '/fixtures/Core/ReplicateUserPermissions.php', $scenario]);
+	$process = new Process([PHP_BINARY, dirname(__DIR__, 3) . '/Fixtures/Core/ReplicateUserPermissions.php', $scenario]);
 	$process->mustRun();
 
 	expect(json_decode($process->getOutput(), true, 512, JSON_THROW_ON_ERROR))->toBe(['passed' => $scenario]);

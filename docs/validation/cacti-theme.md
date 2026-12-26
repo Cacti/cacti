@@ -6,7 +6,7 @@ alternating table rows, including keyboard focus, hover, and active states.
 
 ## Seeded browser E2E fixture
 
-The screenshots use `tests/fixtures/Ui/cacti-theme.html` with synthetic device
+The screenshots use `tests/Fixtures/Ui/cacti-theme.html` with synthetic device
 names, ping times, traffic measurements, and poller alerts. They show rendered
 components using the repository's stylesheets and jQuery UI. They do not show
 a live installation or production monitoring data.

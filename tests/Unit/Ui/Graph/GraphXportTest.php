@@ -118,30 +118,30 @@ test('rrdxport2array strips non-XML preamble from rrdtool output', function () {
 
 	$result = rrdxport2array($xml);
 
-	expect(isset($result['meta']))->toBeTrue()
+	expect($result)->toHaveKey('meta')
 		->and($result['meta']['start'])->toBe('1700000000');
 });
 
 // --- Export guard: mirrors the early-exit logic in graph_xport.php ---
 
-function xportShouldFail(mixed $xport_array): bool {
+function graphXportShouldFail(mixed $xport_array): bool {
 	return !is_array($xport_array) || !isset($xport_array['meta']['start']);
 }
 
 test('export guard rejects false return from rrdtool_function_xport', function () {
-	expect(xportShouldFail(false))->toBeTrue();
+	expect(graphXportShouldFail(false))->toBeTrue();
 });
 
 test('export guard rejects empty array', function () {
-	expect(xportShouldFail([]))->toBeTrue();
+	expect(graphXportShouldFail([]))->toBeTrue();
 });
 
 test('export guard rejects array with error key but no meta', function () {
-	expect(xportShouldFail(['error' => 'some rrdtool error']))->toBeTrue();
+	expect(graphXportShouldFail(['error' => 'some rrdtool error']))->toBeTrue();
 });
 
 test('export guard rejects meta without start key', function () {
-	expect(xportShouldFail(['meta' => ['columns' => 1]]))->toBeTrue();
+	expect(graphXportShouldFail(['meta' => ['columns' => 1]]))->toBeTrue();
 });
 
 test('export guard passes valid xport structure', function () {
@@ -156,12 +156,12 @@ test('export guard passes valid xport structure', function () {
 		'data' => [],
 	];
 
-	expect(xportShouldFail($valid))->toBeFalse();
+	expect(graphXportShouldFail($valid))->toBeFalse();
 });
 
 // --- rrd.php guard: mirrors the !isset($xport_array['meta']) check ---
 
-function xportMetaMissing(array $xport_array): bool {
+function graphXportMetaMissing(array $xport_array): bool {
 	return !isset($xport_array['meta']);
 }
 
@@ -170,7 +170,7 @@ test('rrd guard detects missing meta from error XML parse', function () {
 		'<?xml version="1.0" encoding="UTF-8"?><error>ERROR: ds not found</error>'
 	);
 
-	expect(xportMetaMissing($errorResult))->toBeTrue();
+	expect(graphXportMetaMissing($errorResult))->toBeTrue();
 });
 
 test('rrd guard passes when meta exists', function () {
@@ -191,5 +191,5 @@ XML;
 
 	$result = rrdxport2array($xml);
 
-	expect(xportMetaMissing($result))->toBeFalse();
+	expect(graphXportMetaMissing($result))->toBeFalse();
 });

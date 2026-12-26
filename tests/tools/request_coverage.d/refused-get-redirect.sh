@@ -1,2 +1,2 @@
 # dispatch: include/csrf_refused_get.php include/csrf.php
-run_pest_probe tests/Unit/Security/Csrf/RefusedGetRedirectTest.php '^(include/(csrf|csrf_refused_get)\.php|tests/Unit/fixtures/refused_get_redirect_probe\.php|tests/Unit/Security/Csrf/RefusedGetRedirectTest\.php)$'
+run_pest_probe tests/Unit/Security/Csrf/RefusedGetRedirectTest.php '^(include/(csrf|csrf_refused_get)\.php|tests/Fixtures/Unit/refused_get_redirect_probe\.php|tests/Unit/Security/Csrf/RefusedGetRedirectTest\.php)$'

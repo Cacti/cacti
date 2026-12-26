@@ -12,7 +12,7 @@
  +-------------------------------------------------------------------------+
 */
 
-require_once dirname(__DIR__, 3) . '/fixtures/Core/Rrd/ReadSeries.php';
+require_once dirname(__DIR__, 3) . '/Fixtures/Core/Rrd/ReadSeries.php';
 
 test('an invalid RRD request does not require a connection or resolve a path', function () {
 	foreach ([[0, null, 1, 2], [1, null, 0, 2], [1, null, 3, 2], [1, null, 2, 2], [1, null, 1, 2, -1], [1, null, 1, 2, 60, 'TOTAL']] as $args) {

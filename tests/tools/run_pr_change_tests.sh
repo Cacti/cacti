@@ -26,7 +26,7 @@ run_probe() {
 	# This gate reads line hits only. Branch checking every library a probe
 	# loads puts probes that include global.php at the 1G limit, so collect
 	# lines unless a group sets CACTI_COVERAGE_LINES_ONLY=0.
-	CACTI_COVERAGE_LINES_ONLY=${CACTI_COVERAGE_LINES_ONLY:-1} CACTI_COVERAGE_FILE="$output" "$php_binary" -d memory_limit=1G -d xdebug.mode=coverage "tests/fixtures/Core/$fixture" "$@"
+	CACTI_COVERAGE_LINES_ONLY=${CACTI_COVERAGE_LINES_ONLY:-1} CACTI_COVERAGE_FILE="$output" "$php_binary" -d memory_limit=1G -d xdebug.mode=coverage "tests/Fixtures/Core/$fixture" "$@"
 	php_coverage+=("$output")
 }
 
@@ -55,11 +55,13 @@ BASE_COMMIT="$base_commit" CACTI_TEST_COVERAGE=1 CACTI_PR_RAW_COVERAGE="${CACTI_
 	CACTI_PR_COVERAGE_OUTPUT="$request_raw" bash tests/tools/run_request_coverage.sh
 
 clover_args=()
-if [[ -n "$(git diff --name-only "$(git merge-base "$base_commit" HEAD)" HEAD -- '*.php' ':(exclude)tests/**' ':(exclude)include/vendor/**')" ]]; then
+if [[ -n "$(git diff --name-only "$(git merge-base "$base_commit" HEAD)" HEAD -- '*.php' ':(exclude)tests/**' ':(exclude)include/tests/**' ':(exclude)include/vendor/**')" ]]; then
 	"$python_binary" tests/tools/check_changed_php_coverage.py --base "$base_commit" \
 		--prepare-config tests/phpunit.xml --output-config "$coverage_dir/phpunit-changed.xml"
+	# data-query-coverage.sh runs the data-query-database group against its own
+	# database, so this pass leaves it out rather than run it twice.
 	XDEBUG_MODE=coverage "$php_binary" -d memory_limit=2G include/vendor/bin/pest --configuration="$coverage_dir/phpunit-changed.xml" \
-		--testsuite=Unit,Integration --coverage-clover="$coverage_dir/pest-clover.xml"
+		--testsuite=Unit,Integration --exclude-group=data-query-database --coverage-clover="$coverage_dir/pest-clover.xml"
 	clover_reports+=("$coverage_dir/pest-clover.xml")
 	# The SNMP suite needs its own database doubles. Its script-query tests run
 	# without an SNMP daemon and cover the worker's device credential cache.

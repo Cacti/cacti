@@ -37,7 +37,7 @@ $downloadPages = [
 ];
 
 function selected_items_export_probe(string $page, string $payload) : array {
-	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/SelectedItemsExportProbe.php', [$page, $payload]);
+	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/SelectedItemsExportProbe.php', [$page, $payload]);
 }
 
 /*
@@ -115,14 +115,14 @@ test('template download URL carries only the validated ids', function (string $p
 })->with(array_map(null, array_keys($downloadPages), array_values($downloadPages)));
 
 test('confirmation form posts back a numeric selection unchanged', function () : void {
-	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/SelectedItemsConfirmationProbe.php', ['list']);
+	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/SelectedItemsConfirmationProbe.php', ['list']);
 
 	expect($verdict['inputs'])->toBe(1)
 		->and($verdict['value'])->toBe(serialize(['3', '7']));
 });
 
 test('confirmation form keeps quoted item keys inside the hidden input', function () : void {
-	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/SelectedItemsConfirmationProbe.php', ['quoted']);
+	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/SelectedItemsConfirmationProbe.php', ['quoted']);
 
 	expect($verdict['inputs'])->toBe(1)
 		->and($verdict['elements'])->toBe(0)

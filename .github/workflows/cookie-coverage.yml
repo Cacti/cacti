@@ -23,7 +23,7 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - 'tests/Helpers/AuthCookieProbe.php'
-      - 'tests/integration/AuthSystemRegressionIntegrationTest.php'
+      - 'tests/Integration/AuthSystemRegressionIntegrationTest.php'
       - 'tests/js/cookie_helpers.test.js'
       - 'tests/Unit/Security/Session/CookiePolicyContractTest.php'
       - 'tests/Unit/Security/Session/CookieRuntimeTest.php'
@@ -52,7 +52,7 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - 'tests/Helpers/AuthCookieProbe.php'
-      - 'tests/integration/AuthSystemRegressionIntegrationTest.php'
+      - 'tests/Integration/AuthSystemRegressionIntegrationTest.php'
       - 'tests/js/cookie_helpers.test.js'
       - 'tests/Unit/Security/Session/CookiePolicyContractTest.php'
       - 'tests/Unit/Security/Session/CookieRuntimeTest.php'
@@ -109,7 +109,7 @@ jobs:
           include/vendor/bin/pest --configuration=tests/phpunit.xml
           tests/Unit/Security/Session/CookiePolicyContractTest.php
           tests/Unit/Security/Session/CookieRuntimeTest.php
-          tests/integration/AuthSystemRegressionIntegrationTest.php
+          tests/Integration/AuthSystemRegressionIntegrationTest.php
 
       - name: Run browser cookie helpers
         run: node --test tests/js/cookie_helpers.test.js

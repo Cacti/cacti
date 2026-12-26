@@ -1,4 +1,4 @@
-if [[ -f tests/fixtures/Core/TableColumnSizing.php ]]; then
+if [[ -f tests/Fixtures/Core/TableColumnSizing.php ]]; then
 	case_number=0
 	for request in '{}' '{"action":"go"}' '{"action":"change","tab":"devices"}' '{"action":"reset","report":"summary"}' '{"action":"edit"}'; do
 		for mode in table div; do

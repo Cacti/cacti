@@ -12,13 +12,9 @@ require_once dirname(__DIR__, 4) . '/lib/export.php';
 require_once dirname(__DIR__, 4) . '/lib/package.php';
 
 beforeEach(function (): void {
-	global $database_sessions, $database_hostname, $database_port, $database_default;
+	$this->saveGlobals('fields_data_query_edit', 'fields_data_query_item_edit');
 
-	$this->session = "$database_hostname:$database_port:$database_default";
-	$this->prior   = $database_sessions[$this->session] ?? null;
-	$this->fields  = [$GLOBALS['fields_data_query_edit'] ?? null, $GLOBALS['fields_data_query_item_edit'] ?? null];
-
-	$conn = new FakeMySQLPDO();
+	$conn = FakeMySQLPDO::forCurrentSession();
 	$conn->exec("CREATE TABLE snmp_query (id INTEGER PRIMARY KEY, hash TEXT, name TEXT, xml_path TEXT DEFAULT '')");
 	$conn->exec('CREATE TABLE snmp_query_graph (id INTEGER PRIMARY KEY, snmp_query_id INTEGER, hash TEXT, name TEXT, graph_template_id INTEGER)');
 	$conn->exec('CREATE TABLE host_template_snmp_query (host_template_id INTEGER, snmp_query_id INTEGER)');
@@ -32,21 +28,8 @@ beforeEach(function (): void {
 	// Device Template 1 uses only the second Data Query.
 	$conn->exec('INSERT INTO host_template_snmp_query VALUES (1, 2)');
 
-	$database_sessions[$this->session]      = $conn;
 	$GLOBALS['fields_data_query_edit']      = ['name' => ['method' => 'textbox']];
 	$GLOBALS['fields_data_query_item_edit'] = ['name' => ['method' => 'textbox']];
-});
-
-afterEach(function (): void {
-	global $database_sessions;
-
-	if ($this->prior === null) {
-		unset($database_sessions[$this->session]);
-	} else {
-		$database_sessions[$this->session] = $this->prior;
-	}
-
-	[$GLOBALS['fields_data_query_edit'], $GLOBALS['fields_data_query_item_edit']] = $this->fields;
 });
 
 test('a data query package lists that data query and its graph templates', function (): void {

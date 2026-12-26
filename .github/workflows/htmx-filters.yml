@@ -44,8 +44,8 @@ on:
       - 'lib/html.php'
       - 'include/global_settings.php'
       - 'tests/Unit/Ui/Html/HtmxTest.php'
-      - 'tests/integration/HtmxLoaderTest.php'
-      - 'tests/integration/fixtures/htmx_fixture.php'
+      - 'tests/Integration/HtmxLoaderTest.php'
+      - 'tests/Fixtures/Integration/htmx_fixture.php'
       - 'tests/e2e/tests/htmx-loader.spec.ts'
       - 'tests/e2e/tests/frontend-dependency-security.spec.ts'
       - 'include/js/pace.js'
@@ -66,7 +66,7 @@ on:
       - 'tests/bootstrap-unit.php'
       - 'tests/Helpers/CactiStubs.php'
       - 'tests/Helpers/UnitStubs.php'
-      - 'tests/fixtures/Ui/DevelopAccessibilitySetup.php'
+      - 'tests/Fixtures/Ui/DevelopAccessibilitySetup.php'
       - 'tests/e2e/tests/develop-accessibility.spec.ts'
   pull_request:
     branches: [develop]
@@ -98,8 +98,8 @@ on:
       - 'lib/html.php'
       - 'include/global_settings.php'
       - 'tests/Unit/Ui/Html/HtmxTest.php'
-      - 'tests/integration/HtmxLoaderTest.php'
-      - 'tests/integration/fixtures/htmx_fixture.php'
+      - 'tests/Integration/HtmxLoaderTest.php'
+      - 'tests/Fixtures/Integration/htmx_fixture.php'
       - 'tests/e2e/tests/htmx-loader.spec.ts'
       - 'tests/e2e/tests/frontend-dependency-security.spec.ts'
       - 'include/js/pace.js'
@@ -120,7 +120,7 @@ on:
       - 'tests/bootstrap-unit.php'
       - 'tests/Helpers/CactiStubs.php'
       - 'tests/Helpers/UnitStubs.php'
-      - 'tests/fixtures/Ui/DevelopAccessibilitySetup.php'
+      - 'tests/Fixtures/Ui/DevelopAccessibilitySetup.php'
       - 'tests/e2e/tests/develop-accessibility.spec.ts'
 
 permissions:
@@ -209,7 +209,7 @@ jobs:
       # AuthSystemRegressionIntegrationTest.php declares db_* stubs that fatal
       # against the real lib/database.php the sibling DB tests require.
       - name: Run Pest integration suite
-        run: include/vendor/bin/pest --configuration=tests/phpunit.xml tests/integration/HtmxLoaderTest.php
+        run: include/vendor/bin/pest --configuration=tests/phpunit.xml tests/Integration/HtmxLoaderTest.php
 
   e2e:
     name: Playwright e2e
@@ -281,7 +281,7 @@ jobs:
         working-directory: tests/e2e
         run: |
           set -euo pipefail
-          docker compose exec -T -e CACTI_E2E_DISPOSABLE=1 cacti php tests/fixtures/Ui/DevelopAccessibilitySetup.php
+          docker compose exec -T -e CACTI_E2E_DISPOSABLE=1 cacti php tests/Fixtures/Ui/DevelopAccessibilitySetup.php
           docker compose exec -T cacti chown -R www-data:www-data /etc/cacti/pki
 
       - name: Copy disposable graph identities

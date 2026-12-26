@@ -24,7 +24,7 @@ require_once dirname(__DIR__, 3) . '/include/global.php';
 
 // Pure replica of cacti_is_test_bootstrap() so the false branches can be
 // exercised without mutating the process-global PHP_TESTING constant.
-function test_predicate(bool $php_testing, ?string $env): bool {
+function db_sentinel_test_predicate(bool $php_testing, ?string $env): bool {
 	return $php_testing && $env === '1';
 }
 
@@ -38,21 +38,21 @@ test('cacti_is_test_bootstrap is true under the test bootstrap', function () {
 });
 
 test('predicate true only when PHP_TESTING and env are both set', function () {
-	expect(test_predicate(true, '1'))->toBeTrue();
+	expect(db_sentinel_test_predicate(true, '1'))->toBeTrue();
 });
 
 test('predicate false when PHP_TESTING is set but env is missing', function () {
-	expect(test_predicate(true, null))->toBeFalse();
-	expect(test_predicate(true, '0'))->toBeFalse();
-	expect(test_predicate(true, ''))->toBeFalse();
+	expect(db_sentinel_test_predicate(true, null))->toBeFalse();
+	expect(db_sentinel_test_predicate(true, '0'))->toBeFalse();
+	expect(db_sentinel_test_predicate(true, ''))->toBeFalse();
 });
 
 test('predicate false when neither PHP_TESTING nor env is set', function () {
-	expect(test_predicate(false, null))->toBeFalse();
+	expect(db_sentinel_test_predicate(false, null))->toBeFalse();
 });
 
 test('predicate false when env is set but PHP_TESTING is not', function () {
-	expect(test_predicate(false, '1'))->toBeFalse();
+	expect(db_sentinel_test_predicate(false, '1'))->toBeFalse();
 });
 
 test('short-circuit installs the DB sentinel rather than a real handle', function () {

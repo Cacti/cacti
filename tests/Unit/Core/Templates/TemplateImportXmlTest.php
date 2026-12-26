@@ -23,7 +23,7 @@
  * an import, so its wording for each mode is pinned too.
  */
 
-require_once __DIR__ . '/TemplateExchangeFixture.php';
+require_once dirname(__DIR__, 3) . '/Fixtures/Core/TemplateExchangeFixture.php';
 require_once dirname(__DIR__, 4) . '/lib/import.php';
 require_once dirname(__DIR__, 4) . '/lib/xml.php';
 
@@ -81,6 +81,8 @@ function template_import_hash(string $type, string $hash, bool $versioned = true
 
 	return 'hash_' . ($versioned ? get_hash_version($type) : $hash_type_codes[$type]) . $hash;
 }
+
+beforeEach()->saveGlobals('import_debug_info', 'import_messages', 'preview_only');
 
 beforeEach(function () {
 	$this->conn           = template_import_seed();

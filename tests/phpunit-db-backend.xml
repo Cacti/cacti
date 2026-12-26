@@ -6,7 +6,7 @@
 	</php>
 	<testsuites>
 		<testsuite name="Database Backend">
-			<file>integration/DatabaseBackendTest.php</file>
+			<file>Integration/DatabaseBackendTest.php</file>
 		</testsuite>
 	</testsuites>
 </phpunit>

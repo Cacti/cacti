@@ -67,6 +67,8 @@ const DB_CLOSE_FORGETS_GLOBALS = [
 	'error_logged',
 ];
 
+beforeEach()->saveGlobals('database_details', 'database_persist', 'error_logged');
+
 beforeEach(function () {
 	// later tests use the real connection globals, so restore them afterwards
 	$GLOBALS['db_close_forgets_saved'] = [];

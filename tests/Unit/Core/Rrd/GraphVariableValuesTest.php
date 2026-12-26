@@ -44,6 +44,8 @@ beforeAll(function () {
 	}
 });
 
+beforeEach()->saveGlobals('graph_item_types', 'graph_variable_reads', 'graph_variable_resolution');
+
 beforeEach(function () {
 	$GLOBALS['graph_item_types']     = [4 => 'LINE1', 7 => 'AREA', 9 => 'GPRINT'];
 	$GLOBALS['graph_variable_reads'] = [];

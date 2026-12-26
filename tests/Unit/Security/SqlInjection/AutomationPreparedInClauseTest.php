@@ -45,7 +45,7 @@ test('ID list normalization is strict and fail closed', function () : void {
 });
 
 test('all three host-template filters bind dynamic IN clause values', function () : void {
-	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/automation_prepared_in_clause_probe.php');
+	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/automation_prepared_in_clause_probe.php');
 	$queries = $verdict['queries'];
 
 	expect($queries)->toHaveCount(3)
@@ -58,14 +58,14 @@ test('all three host-template filters bind dynamic IN clause values', function (
 });
 
 test('invalid ID lists never reach the database', function () : void {
-	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/automation_prepared_in_clause_probe.php');
+	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/automation_prepared_in_clause_probe.php');
 
 	expect($verdict['invalid_results'])->toBe([false, false, false])
 		->and($verdict['invalid_query_count'])->toBe(0);
 });
 
 test('SNMP field and value lookups bind the snmp_query_id filter', function () : void {
-	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/automation_prepared_in_clause_probe.php', [], true);
+	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/automation_prepared_in_clause_probe.php', [], true);
 	$queries = $verdict['snmp_queries'];
 
 	expect($queries)->toHaveCount(2)

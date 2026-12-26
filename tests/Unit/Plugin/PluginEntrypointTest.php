@@ -18,7 +18,7 @@
 */
 
 test('plugin realm registration at file scope is rejected without PHP warnings (#7968)', function () {
-	$process = proc_open([PHP_BINARY, dirname(__DIR__, 2) . '/fixtures/Plugin/entrypoint_file_scope.php'],
+	$process = proc_open([PHP_BINARY, dirname(__DIR__, 2) . '/Fixtures/Plugin/entrypoint_file_scope.php'],
 		[0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 	fclose($pipes[0]);
 	$output = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);

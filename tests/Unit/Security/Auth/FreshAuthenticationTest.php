@@ -83,7 +83,7 @@ test('cancelled and superseded provider challenges cannot confer freshness', fun
 });
 
 test('provider requests ask for an interactive challenge only when confirming MFA', function (string $provider, string $mode) {
-	$probe = dirname(__DIR__, 3) . '/fixtures/MfaProviderRequest.php';
+	$probe = dirname(__DIR__, 3) . '/Fixtures/MfaProviderRequest.php';
 	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($probe) . ' ' . escapeshellarg($provider) . ' ' . escapeshellarg($mode), $output, $status);
 	expect($status)->toBe(0)->and($output)->toBe(['ok']);
 })->with(['oidc', 'saml'])->with(['login', 'challenge']);
@@ -97,13 +97,13 @@ test('SAML freshness requires a matching validated assertion and authentication 
 });
 
 test('the SSO callback binds confirmation to the active account before any login transition', function (string $mode) {
-	$probe = dirname(__DIR__, 3) . '/fixtures/MfaSsoCallback.php';
+	$probe = dirname(__DIR__, 3) . '/Fixtures/MfaSsoCallback.php';
 	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($probe) . ' ' . escapeshellarg($mode), $output, $status);
 	expect($status)->toBe(0)->and($output)->toBe(['ok']);
 })->with(['success', 'wrong-account', 'stale', 'cancelled', 'failed', 'unlinked']);
 
 test('the MFA action gate reads the validated action for every request shape', function (string $mode, int|false $status, bool $passed, bool $confirmed, array $log) {
-	$probe = dirname(__DIR__, 3) . '/fixtures/MfaActionGate.php';
+	$probe = dirname(__DIR__, 3) . '/Fixtures/MfaActionGate.php';
 	exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=0 ' . escapeshellarg($probe) . ' ' . escapeshellarg($mode) . ' 2>/dev/null', $output, $code);
 	$result = json_decode($output[0] ?? '', true);
 	expect($code)->toBe(0)

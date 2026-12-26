@@ -12,15 +12,11 @@
  +-------------------------------------------------------------------------+
 */
 
-require_once dirname(__DIR__, 4) . '/include/vendor/autoload.php';
-require_once dirname(__DIR__, 4) . '/lib/CactiValidator.php';
-require_once dirname(__DIR__, 4) . '/lib/api_automation.php';
+require_once dirname(__DIR__, 3) . '/Fixtures/Core/AutomationValidation.php';
 
 use Symfony\Component\Validator\Constraints as Assert;
 
-beforeEach(function (): void {
-    CactiValidator::reset();
-});
+beforeEach(fn () => CactiValidator::reset());
 
 it('validates host_template (NotBlank + Regex)', function (): void {
     $constraints = [new Assert\NotBlank(), new Assert\Regex('/^[0-9]+$/')];
@@ -41,27 +37,5 @@ it('validates availability_method (NotBlank + Regex)', function (): void {
 });
 
 it('verifies CactiValidator::validateInput populates session and raises message on failure', function (): void {
-    // Define constants if not present
-    if (!defined('SESS_FIELD_VALUES')) define('SESS_FIELD_VALUES', 'sess_field_values');
-    if (!defined('SESS_ERROR_FIELDS')) define('SESS_ERROR_FIELDS', 'sess_error_fields');
-
-    // Mock raise_message if it doesn't exist (a full-suite run may have already
-    // loaded the real one from lib/functions.php; either is safe to call here).
-    if (!function_exists('raise_message')) {
-        function raise_message($id) {}
-    }
-
-    $_SESSION = [];
-    $constraints = [new Assert\NotBlank(), new Assert\Regex('/^[0-9]+$/')];
-
-    // Test valid input
-    CactiValidator::validateInput('123', 'host_template', $constraints);
-    expect($_SESSION[SESS_FIELD_VALUES]['host_template'])->toBe('123');
-    expect(isset($_SESSION[SESS_ERROR_FIELDS]['host_template']))->toBeFalse();
-
-    // Test invalid input
-    $_SESSION = [];
-    CactiValidator::validateInput('', 'host_template', $constraints, 3);
-    expect($_SESSION[SESS_FIELD_VALUES]['host_template'])->toBe('');
-    expect($_SESSION[SESS_ERROR_FIELDS]['host_template'])->toBe(3);
+	expect_automation_input('host_template', '123', [new Assert\NotBlank(), new Assert\Regex('/^[0-9]+$/')]);
 });

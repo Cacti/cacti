@@ -32,7 +32,7 @@ const SECOND_FACTOR_DAY  = 86400;
  * @return array<string, mixed> What the request received and the session holds.
  */
 function second_factor_gate(array $scenario) : array {
-	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/SecondFactorGateProbe.php', [json_encode($scenario, JSON_THROW_ON_ERROR)]);
+	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/SecondFactorGateProbe.php', [json_encode($scenario, JSON_THROW_ON_ERROR)]);
 }
 
 /**
@@ -44,7 +44,7 @@ function second_factor_gate(array $scenario) : array {
  * @return array<string, mixed> What the page decided, sent and stored.
  */
 function second_factor_page(string $mode, array $options = []) : array {
-	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/AuthSecondFactorProbe.php', [$mode, ':memory:', '1', json_encode($options, JSON_THROW_ON_ERROR)]);
+	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/AuthSecondFactorProbe.php', [$mode, ':memory:', '1', json_encode($options, JSON_THROW_ON_ERROR)]);
 }
 
 describe('an open session', function () : void {

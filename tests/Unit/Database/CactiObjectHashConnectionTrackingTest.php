@@ -41,6 +41,8 @@ const CACTI_OBJECT_HASH_TRACKING_GLOBALS = [
 	'database_ssl_capath', 'database_ssl_verify_server_cert',
 ];
 
+beforeEach()->saveGlobals('database_details', 'database_persist');
+
 beforeEach(function () : void {
 	$this->savedGlobals = [];
 

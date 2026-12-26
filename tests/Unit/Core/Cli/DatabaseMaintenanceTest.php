@@ -3,11 +3,11 @@
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 test('audit upgrades call one plugin callback and prefer the alternate when present', function ($scenario, $called) {
-	expect(cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/DatabaseMaintenance.php', [$scenario]))->toBe([$called]);
+	expect(cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/DatabaseMaintenance.php', [$scenario]))->toBe([$called]);
 })->with([['upgrade-standard', 'standard'], ['upgrade-both', 'alternate'], ['upgrade-contract', 'contract 1.0 2.0']]);
 
 test('a plugin upgrade step that fails is logged and does not end the audit', function ($scenario, $events, $warning) {
-	expect(cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/DatabaseMaintenance.php', [$scenario]))
+	expect(cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/DatabaseMaintenance.php', [$scenario]))
 		->toBe([...$events, 'WARNING: The upgrade function of Plugin demo ' . $warning]);
 })->with([
 	['upgrade-contract-refused', ['contract 1.0 2.0'], 'reported a failure.'],
@@ -16,7 +16,7 @@ test('a plugin upgrade step that fails is logged and does not end the audit', fu
 ]);
 
 test('repair uses live metadata only for dynamic conversion of eligible base tables', function ($scenario) {
-	$events = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/DatabaseMaintenance.php', [$scenario]);
+	$events = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/DatabaseMaintenance.php', [$scenario]);
 
 	expect(array_values(preg_grep('/^ALTER/', $events)))->toBe($scenario === 'dynamic' ? ['ALTER TABLE `host` ROW_FORMAT=DYNAMIC'] : [])
 		->and(preg_grep('/^REPAIR/', $events))->toHaveCount(4)

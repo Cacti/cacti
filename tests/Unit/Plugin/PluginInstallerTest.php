@@ -604,7 +604,7 @@ test('a failed swap puts the current copy back', function (bool $existing) {
 	if ($existing) {
 		expect(file_get_contents($h->plugins . '/fixture/setup.php'))->toBe('<?php // v1');
 	} else {
-		expect(file_exists($h->plugins . '/fixture'))->toBeFalse();
+		expect($h->plugins . '/fixture')->not->toBeFile();
 	}
 })->with(['replacing a plugin' => [true], 'a new plugin' => [false]]);
 
@@ -754,7 +754,7 @@ test('only stale staging copies whose plugin is not locked are swept, never reti
 		$busy->release();
 	}
 
-	expect(file_exists($copies['own']))->toBeFalse()
+	expect($copies['own'])->not->toBeFile()
 		->and(file_exists($copies['free']))->toBeFalse()
 		->and(is_dir($copies['locked']))->toBeTrue()
 		->and(is_dir($copies['fresh']))->toBeTrue()
@@ -771,7 +771,7 @@ test('a lock that cannot be created leaves another plugin\'s staging copy in pla
 	$installer = new Cacti\Plugin\PluginInstaller($h->plugins, fn (string $plugin) => $plugin === 'other' ? throw new RuntimeException('no database') : $h->lock($plugin), $h->logger);
 	$installer->deploy('fixture', PluginServiceHarness::repository(['INFO' => PluginServiceHarness::info('fixture'), 'setup.php' => '<?php']), 'test', true);
 
-	expect(is_dir($stale))->toBeTrue()
+	expect($stale)->toBeDirectory()
 		->and(implode("\n", array_column($h->logger->lines, 1)))->toContain('was not swept');
 });
 

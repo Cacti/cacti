@@ -21,6 +21,8 @@
  * spaces.
  */
 
+beforeEach()->saveGlobals('dsp_test_rra');
+
 test('the file part of a data source path may not hold whitespace, quotes or control characters', function (string $path, bool $clean) {
 	expect(data_source_path_is_clean($path))->toBe($clean);
 })->with([

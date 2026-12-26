@@ -18,7 +18,7 @@ function rrdcleaner_probe(string $fixture) : array {
 	static $results = [];
 
 	if (!isset($results[$fixture])) {
-		$results[$fixture] = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/' . $fixture . '.php');
+		$results[$fixture] = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/' . $fixture . '.php');
 	}
 
 	return $results[$fixture];
@@ -77,6 +77,7 @@ test('a scan leaves out subdirectories that it cannot read and reports them once
 	$probe = rrdcleaner_probe('RrdCleanerInventory');
 
 	if ($probe['reads-everything']) {
+		// Known only after the permission change above, which some users bypass.
 		$this->markTestSkipped('This user can read mode 0000');
 	}
 	$scan = $probe['restricted'];
@@ -91,6 +92,7 @@ test('a scan changes nothing when it cannot read the RRA directory', function ()
 	$probe = rrdcleaner_probe('RrdCleanerInventory');
 
 	if ($probe['reads-everything']) {
+		// Known only after the permission change above, which some users bypass.
 		$this->markTestSkipped('This user can read mode 0000');
 	}
 	$scan = $probe['restricted-root'];

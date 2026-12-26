@@ -17,6 +17,8 @@
  * each save, so the stubs do not leak into the rest of the suite.
  */
 
+beforeEach()->saveGlobals('committed', 'saves');
+
 test('duplicating a data template skips the RRD path without changing the shared field list', function () {
 	$stub = <<<'PHP'
 <?php

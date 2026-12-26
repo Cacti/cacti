@@ -24,7 +24,7 @@
  * is enough to break an unrelated test that fakes db_execute_prepared().
  *
  * Probe scripts sidestep the whole problem by owning their own process. They
- * live under a fixtures/ directory so PHPUnit does not collect them, declare
+ * live under a Fixtures/ directory so PHPUnit does not collect them, declare
  * their fakes freely, and print a JSON verdict the parent asserts against.
  */
 

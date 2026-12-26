@@ -5,8 +5,8 @@ name: Security Sink Guard
 # header redirect, filesystem write) drifts from the reviewed baseline, or when
 # a new architectural hotspot is introduced. This blocks whole vulnerability
 # classes at the door instead of relying on per-site review. Refresh the
-# baselines intentionally with tests/security/build_sink_inventory.sh and
-# tests/security/build_architectural_helper_report.sh --hotspots.
+# baselines intentionally with tests/Security/build_sink_inventory.sh and
+# tests/Security/build_architectural_helper_report.sh --hotspots.
 
 on:
   push:
@@ -40,7 +40,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends ripgrep
 
       - name: Verify tracked sink baseline
-        run: tests/security/verify_sink_inventory.sh
+        run: tests/Security/verify_sink_inventory.sh
 
       - name: Verify no new architectural hotspots
-        run: tests/security/verify_architectural_hotspots.sh
+        run: tests/Security/verify_architectural_hotspots.sh

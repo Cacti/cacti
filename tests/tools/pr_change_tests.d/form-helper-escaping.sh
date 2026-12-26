@@ -1,3 +1,3 @@
-if [[ -f tests/fixtures/Core/FormHelperEscaping.php ]]; then
+if [[ -f tests/Fixtures/Core/FormHelperEscaping.php ]]; then
 	run_probe FormHelperEscaping.php FormHelperEscaping
 fi

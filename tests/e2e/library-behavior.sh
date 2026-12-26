@@ -17,7 +17,7 @@ cat > "$temporary/compose.yml" <<'YAML'
 services:
   snmp-fixture:
     build:
-      context: ../fixtures/snmp-coverage
+      context: ../Fixtures/snmp-coverage
   cacti:
     build:
       target: profiling
@@ -32,7 +32,7 @@ export HOST_PORT="${HOST_PORT:-18278}"
 "${compose[@]}" up -d --no-deps --wait cacti
 "${compose[@]}" exec -T cacti mkdir -p /tmp/library-coverage
 "${compose[@]}" exec -T -e CACTI_PR_RAW_COVERAGE=/tmp/library-coverage cacti \
-	php -d memory_limit=2G tests/fixtures/Core/LibraryBehavior.php | tee "$temporary/result.log"
+	php -d memory_limit=2G tests/Fixtures/Core/LibraryBehavior.php | tee "$temporary/result.log"
 grep -Eq '^PASS: library behavior \([1-9][0-9]* assertions\)$' "$temporary/result.log"
 "${compose[@]}" cp cacti:/tmp/library-coverage "$temporary/evidence"
 reports=("$temporary/evidence"/library-behavior-*.json)

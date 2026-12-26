@@ -25,7 +25,7 @@
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 test('tune works without a Data Source type and asks the proxy for a remote RRDfile', function (): void {
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/Rrd/TuneOptions.php');
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/Rrd/TuneOptions.php');
 
 	expect($result['warnings'])->toBe([])
 		->and($result['commands'])->toBe([

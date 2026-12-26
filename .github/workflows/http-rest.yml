@@ -19,12 +19,12 @@ on:
       - 'composer.lock'
       - 'api/public/index.php'
       - 'api/include/router.php'
-      - 'tests/Unit/ApiDenyByDefaultTest.php'
+      - 'tests/Unit/Security/Auth/ApiDenyByDefaultTest.php'
       - 'lib/Http/**'
       - 'tests/phpunit-http-rest.xml'
       - 'tests/Unit/Http/**'
-      - 'tests/fixtures/Http/**'
-      - 'tests/integration/RestHttpRouterE2ETest.php'
+      - 'tests/Fixtures/Http/**'
+      - 'tests/Integration/RestHttpRouterE2ETest.php'
       - 'tests/bootstrap-unit.php'
   pull_request:
     branches: [develop]
@@ -35,12 +35,12 @@ on:
       - 'composer.lock'
       - 'api/public/index.php'
       - 'api/include/router.php'
-      - 'tests/Unit/ApiDenyByDefaultTest.php'
+      - 'tests/Unit/Security/Auth/ApiDenyByDefaultTest.php'
       - 'lib/Http/**'
       - 'tests/phpunit-http-rest.xml'
       - 'tests/Unit/Http/**'
-      - 'tests/fixtures/Http/**'
-      - 'tests/integration/RestHttpRouterE2ETest.php'
+      - 'tests/Fixtures/Http/**'
+      - 'tests/Integration/RestHttpRouterE2ETest.php'
       - 'tests/bootstrap-unit.php'
   workflow_dispatch:
 

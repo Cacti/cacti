@@ -30,7 +30,7 @@ declare(strict_types = 1);
  * @return array{0: int, 1: string, 2: array{sql: ?string, values: ?list<mixed>, removed: ?list<int>}} status, output, and what it asked for
  */
 function remove_graphs_run(string ...$words) : array {
-	$fixture = dirname(__DIR__, 3) . '/fixtures/Core/RemoveGraphsFilters.php';
+	$fixture = dirname(__DIR__, 3) . '/Fixtures/Core/RemoveGraphsFilters.php';
 	// The request coverage run keeps Xdebug on, so the script's lines are credited to cli/remove_graphs.php.
 	$xdebug  = getenv('CACTI_PR_RAW_COVERAGE') === false || getenv('CACTI_PR_RAW_COVERAGE') === '' ? ['-d', 'xdebug.mode=off'] : [];
 	$process = proc_open([PHP_BINARY, ...$xdebug, $fixture, ...$words], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);

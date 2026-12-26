@@ -47,7 +47,7 @@ afterEach(function () {
 
 test('logging continues after a message that could not be logged', function () {
 	// A wrongly detected recursion ends the process, so the check runs in its own
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/CactiLogRecoveryProbe.php');
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/CactiLogRecoveryProbe.php');
 
 	expect($result)->toBe([
 		'before the write' => ['thrown' => 'TypeError', 'logged' => true, 'database_log' => true],
@@ -58,7 +58,7 @@ test('logging continues after a message that could not be logged', function () {
 });
 
 test('a message that logs while it is written still ends as a recursion loop', function () {
-	$fixture = dirname(__DIR__, 3) . '/fixtures/Core/CactiLogRecoveryProbe.php';
+	$fixture = dirname(__DIR__, 3) . '/Fixtures/Core/CactiLogRecoveryProbe.php';
 	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($fixture) . ' recursion', $output);
 
 	expect(implode("\n", $output))->toContain('Recursion Loop detected', 'Message: nested')->not->toContain('finished');

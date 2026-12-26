@@ -72,6 +72,8 @@ function upsd_script_database(callable $body): void {
 	}
 }
 
+beforeEach()->saveGlobals('called_by_script_server');
+
 test('a UPS on line power returns its watts, status and thresholds', function () {
 	upsd_script_database(function () {
 		expect(ss_upsd('upsd_watts', 1))->toBe('load_watts:180 nominal_power:900')

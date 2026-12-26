@@ -40,7 +40,7 @@ beforeAll(function () : void {
 	fclose($socket);
 
 	$null    = ['file', PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null', 'w'];
-	$process = proc_open([PHP_BINARY, '-S', '127.0.0.1:' . $port, dirname(__DIR__, 3) . '/fixtures/Core/HttpEchoServer.php'], [1 => $null, 2 => $null], $pipes);
+	$process = proc_open([PHP_BINARY, '-S', '127.0.0.1:' . $port, dirname(__DIR__, 3) . '/Fixtures/Core/HttpEchoServer.php'], [1 => $null, 2 => $null], $pipes);
 
 	for ($i = 0; $i < 100 && ($probe = @fsockopen('127.0.0.1', $port, $errno, $error, 0.1)) === false; $i++) {
 		usleep(50000);
@@ -87,7 +87,7 @@ test('a redirect is returned and not followed', function () : void {
 });
 
 test('a connection opened for a named private origin is not used by a request without that permission', function () : void {
-	$process = proc_open([PHP_BINARY, dirname(__DIR__, 3) . '/fixtures/Core/HttpKeepAliveServer.php'], [1 => ['pipe', 'w']], $pipes);
+	$process = proc_open([PHP_BINARY, dirname(__DIR__, 3) . '/Fixtures/Core/HttpKeepAliveServer.php'], [1 => ['pipe', 'w']], $pipes);
 	$address = trim((string) fgets($pipes[1]));
 	$origin  = 'http://pinned.invalid:' . substr((string) strrchr($address, ':'), 1);
 

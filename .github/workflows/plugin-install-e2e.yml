@@ -10,9 +10,9 @@ on:
       - 'lib/plugins.php'
       - 'plugins.php'
       - 'cli/plugin_manage.php'
-      - 'tests/integration/plugin_install_e2e.sh'
-      - 'tests/integration/fixtures/plugin_install_e2e.php'
-      - 'tests/integration/fixtures/plugin_install/**'
+      - 'tests/Integration/plugin_install_e2e.sh'
+      - 'tests/Fixtures/Integration/plugin_install_e2e.php'
+      - 'tests/Fixtures/Integration/plugin_install/**'
       - 'docker/**'
       - 'docker-compose.yml'
       - '.github/workflows/plugin-install-e2e.yml'
@@ -45,4 +45,4 @@ jobs:
         run: |
           set -euo pipefail
           sudo chown -R 33:33 .
-          sudo bash tests/integration/plugin_install_e2e.sh
+          sudo bash tests/Integration/plugin_install_e2e.sh

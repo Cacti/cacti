@@ -5,7 +5,7 @@ require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 function edit_form_row_probe(string $page, string $function, string $filter, array $request, array $session = []) : array {
 	return cacti_test_isolated_probe(
-		dirname(__DIR__, 3) . '/fixtures/Core/EditFormRowProbe.php',
+		dirname(__DIR__, 3) . '/Fixtures/Core/EditFormRowProbe.php',
 		[$page, $function, $filter, json_encode($request), json_encode($session)]
 	);
 }

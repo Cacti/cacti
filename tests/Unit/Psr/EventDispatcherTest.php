@@ -106,7 +106,7 @@ test('an exception from a listener reaches the caller and stops later listeners'
 test('legacy hooks keep the event identity, use the hook result and match parent types', function () : void {
 	// The plugin hook stub is a global function, so it runs in its own process;
 	// the probe also reports its coverage of lib/Psr/EventDispatcher.php.
-	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Psr/LegacyEventHook.php', [], true);
+	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/Fixtures/Psr/LegacyEventHook.php', [], true);
 
 	expect($verdict)->toBe([
 		'identity'     => true,

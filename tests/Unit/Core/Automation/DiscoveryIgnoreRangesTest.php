@@ -21,7 +21,7 @@ test('discovery excludes IPs and CIDRs while advancing and preserving bounded ba
 	ob_start();
 
 	try {
-		require dirname(__DIR__, 3) . '/fixtures/Core/IpRangeDiscovery.php';
+		require dirname(__DIR__, 3) . '/Fixtures/Core/IpRangeDiscovery.php';
 		$output = ob_get_contents();
 	} finally {
 		ob_end_clean();

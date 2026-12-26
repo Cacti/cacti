@@ -30,7 +30,7 @@ require_once dirname(__DIR__, 2) . '/Helpers/IsolatedProbe.php';
 function http_api_routes_probe() : array {
 	static $verdict = null;
 
-	return $verdict ??= cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Http/ApiRoutes.php', [], true);
+	return $verdict ??= cacti_test_isolated_probe(dirname(__DIR__, 2) . '/Fixtures/Http/ApiRoutes.php', [], true);
 }
 
 test('every API route answers through its handler', function (string $route, int $status, string $body, array $calls) : void {
@@ -85,7 +85,7 @@ test('run() answers the request from the globals, and send() sets the status and
 });
 
 test('the entry point answers a request with the API off by an empty 404 and reads both settings', function () : void {
-	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Http/ApiEntryPoint.php', [], true);
+	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/Fixtures/Http/ApiEntryPoint.php', [], true);
 
 	expect($verdict)->toBe(['body' => '', 'status' => 404, 'settings' => ['api_enabled', 'api_developer_mode']]);
 });

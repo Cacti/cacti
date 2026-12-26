@@ -52,7 +52,7 @@ test('graph criteria save the validated identity and preserve existing hashes', 
 		expect($opened)->toBeTrue()->and($depth)->toBe(0);
 		$definitions[] = ['file' => $file, 'hash' => hash('sha256', $source), 'definition' => base64_encode($definition)];
 	}
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/discovery_graph_criteria_probe.php', [json_encode(compact('kind', 'id', 'definitions'), JSON_THROW_ON_ERROR)]);
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/discovery_graph_criteria_probe.php', [json_encode(compact('kind', 'id', 'definitions'), JSON_THROW_ON_ERROR)]);
 	expect($result['errors'])->toBe([])
 		->and($result['saved']['id'])->toBe($id)
 		->and($result['lookup_id'])->toBe($id)

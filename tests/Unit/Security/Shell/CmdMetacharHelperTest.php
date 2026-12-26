@@ -99,7 +99,7 @@ test('cacti_escapeshellarg_cmd actually strips metachars and percent on win32', 
 });
 
 /**
- * Run tests/fixtures/CmdMetacharHelperWin32Probe.php and parse its
+ * Run tests/Fixtures/CmdMetacharHelperWin32Probe.php and parse its
  * "label\tresult" stdout lines.
  *
  * @return array<string, string> Result keyed by test case label.
@@ -108,7 +108,7 @@ function cmd_metachar_run_win32_probe() : array {
 	$root = dirname(__DIR__, 4);
 
 	$process = proc_open(
-		[PHP_BINARY, $root . '/tests/fixtures/CmdMetacharHelperWin32Probe.php'],
+		[PHP_BINARY, $root . '/tests/Fixtures/CmdMetacharHelperWin32Probe.php'],
 		[1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
 		$pipes,
 		$root

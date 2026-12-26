@@ -23,7 +23,7 @@
 require_once dirname(__DIR__, 2) . '/Helpers/IsolatedProbe.php';
 
 function upgrade_http_data_input_probe(string $scenario) : array {
-	return cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Installer/Upgrade130HttpDataInputProbe.php', [$scenario], true);
+	return cacti_test_isolated_probe(dirname(__DIR__, 2) . '/Fixtures/Installer/Upgrade130HttpDataInputProbe.php', [$scenario], true);
 }
 
 function upgrade_http_timeout_regexp() : string {

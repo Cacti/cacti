@@ -12,15 +12,11 @@
  +-------------------------------------------------------------------------+
 */
 
-require_once dirname(__DIR__, 4) . '/include/vendor/autoload.php';
-require_once dirname(__DIR__, 4) . '/lib/CactiValidator.php';
-require_once dirname(__DIR__, 4) . '/lib/api_automation.php';
+require_once dirname(__DIR__, 3) . '/Fixtures/Core/AutomationValidation.php';
 
 use Symfony\Component\Validator\Constraints as Assert;
 
-beforeEach(function (): void {
-	CactiValidator::reset();
-});
+beforeEach(fn () => CactiValidator::reset());
 
 it('validates tree rule name (optional)', function (): void {
 	$constraints = [];
@@ -63,27 +59,5 @@ it('validates search_pattern (NotBlank)', function (): void {
 });
 
 it('verifies CactiValidator::validateInput populates session and raises message on failure', function (): void {
-    // Define constants if not present
-    if (!defined('SESS_FIELD_VALUES')) define('SESS_FIELD_VALUES', 'sess_field_values');
-    if (!defined('SESS_ERROR_FIELDS')) define('SESS_ERROR_FIELDS', 'sess_error_fields');
-
-    // Mock raise_message if it doesn't exist (a full-suite run may have already
-    // loaded the real one from lib/functions.php; either is safe to call here).
-    if (!function_exists('raise_message')) {
-        function raise_message($id) {}
-    }
-
-    $_SESSION = [];
-    $constraints = [new Assert\NotBlank()];
-
-    // Test valid input
-    CactiValidator::validateInput('valid', 'test_field', $constraints);
-    expect($_SESSION[SESS_FIELD_VALUES]['test_field'])->toBe('valid');
-    expect(isset($_SESSION[SESS_ERROR_FIELDS]['test_field']))->toBeFalse();
-
-    // Test invalid input
-    $_SESSION = [];
-    CactiValidator::validateInput('', 'test_field', $constraints, 999);
-    expect($_SESSION[SESS_FIELD_VALUES]['test_field'])->toBe('');
-    expect($_SESSION[SESS_ERROR_FIELDS]['test_field'])->toBe(999);
+	expect_automation_input('test_field', 'valid', [new Assert\NotBlank()], 999);
 });

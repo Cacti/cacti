@@ -5,7 +5,7 @@ declare(strict_types = 1);
 use Symfony\Component\Process\Process;
 
 test('package archives use their supplied metadata independently of request fields', function (): void {
-	$process = new Process([PHP_BINARY, dirname(__DIR__, 3) . '/fixtures/Core/PackageArchive.php']);
+	$process = new Process([PHP_BINARY, dirname(__DIR__, 3) . '/Fixtures/Core/PackageArchive.php']);
 	$process->setTimeout(30);
 	$process->run();
 	expect($process->getExitCode())->toBe(0, $process->getOutput() . $process->getErrorOutput());

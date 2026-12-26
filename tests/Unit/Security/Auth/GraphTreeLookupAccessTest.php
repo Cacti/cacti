@@ -21,20 +21,20 @@ require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
  * production code for one request in its own process.
  */
 
-function lookup_probe(string $mode, string $case): array {
-	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/SortLookupChecks.php', [$mode, $case]);
+function tree_lookup_probe(string $mode, string $case): array {
+	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/SortLookupChecks.php', [$mode, $case]);
 }
 
 test('a realtime request for a viewable graph starts the realtime poller', function () {
-	expect(lookup_probe('realtime', 'allowed'))->toBe(['allowed' => true, 'poller_started' => true]);
+	expect(tree_lookup_probe('realtime', 'allowed'))->toBe(['allowed' => true, 'poller_started' => true]);
 });
 
 test('a realtime request for a graph the user may not view receives a denial before the poller starts', function () {
-	expect(lookup_probe('realtime', 'denied'))->toBe(['allowed' => false, 'poller_started' => false]);
+	expect(tree_lookup_probe('realtime', 'denied'))->toBe(['allowed' => false, 'poller_started' => false]);
 });
 
 test('a tree node request returns nodes only for a tree the user may view', function (string $case, ?array $nodes, array $checked) {
-	expect(lookup_probe('tree', $case))->toBe(['nodes' => $nodes, 'checked' => $checked]);
+	expect(tree_lookup_probe('tree', $case))->toBe(['nodes' => $nodes, 'checked' => $checked]);
 })->with([
 	'root of a viewable tree'                 => ['root-allowed', [5, -1], [5]],
 	'root of another tree'                    => ['root-denied', null, [6]],

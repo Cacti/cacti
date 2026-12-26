@@ -5,16 +5,16 @@ declare(strict_types = 1);
 use Symfony\Component\Process\Process;
 
 test('template and package import', function (string $case): void {
-	$process = new Process([PHP_BINARY, '-d', 'memory_limit=512M', dirname(__DIR__, 3) . '/fixtures/Core/ImportRobustness.php', $case]);
+	$process = new Process([PHP_BINARY, '-d', 'memory_limit=512M', dirname(__DIR__, 3) . '/Fixtures/Core/ImportRobustness.php', $case]);
 	$process->setTimeout(60);
 	$process->run();
 
 	expect($process->getExitCode())->toBe(0, $process->getOutput() . $process->getErrorOutput())
 		->and($process->getOutput())->toContain("PASS: $case\n");
 })->with([
-	'keeps caller transactions open' => ['transaction-owner'],
-	'rolls back incomplete CDEFs' => ['rollback-cdef'],
-	'rolls back incomplete VDEFs' => ['rollback-vdef'],
+	'keeps caller transactions open'                      => ['transaction-owner'],
+	'rolls back incomplete CDEFs'                         => ['rollback-cdef'],
+	'rolls back incomplete VDEFs'                         => ['rollback-vdef'],
 	'refuses a damaged file list'                         => ['package-shape'],
 	'reads details from a damaged package'                => ['package-details'],
 	'reads a package of any size'                         => ['package-size'],

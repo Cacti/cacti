@@ -29,11 +29,11 @@
  * path carrying a shell metacharacter is refused and any other path is kept
  * intact, backslash separators included.
  *
- * Two suites:
- *   1. Source-scan: verifies the guard structure is textually present.
- *   2. Runtime: exercises the unchanged production functions, the
- *      containment helper against a real temporary directory tree and
- *      get_script_query_path() in a child process per platform.
+ * The suites call the unchanged production functions: the containment helper
+ * and request validation against a real temporary directory tree, and
+ * get_script_query_path() in a child process per platform. Only the order of
+ * calls inside the script_server.php entry point, which loops on stdin, is
+ * checked as source text.
  */
 
 namespace CactiScriptServerContainmentTests;
@@ -49,37 +49,97 @@ if (!function_exists(__NAMESPACE__ . '\\script_server_path_is_allowed')) {
 // Source-scan suite (secondary lint — does NOT substitute for runtime tests)
 // ---------------------------------------------------------------------------
 
-$ss  = file_get_contents(__DIR__ . '/../../../../script_server.php');
-$lss = file_get_contents(__DIR__ . '/../../../../lib/script_server.php');
-$dq  = file_get_contents(__DIR__ . '/../../../../lib/data_query.php');
+require_once dirname(__DIR__, 4) . '/lib/poller.php';
+require_once dirname(__DIR__, 4) . '/lib/script_server.php';
 
-test('script_server defines the path containment helper', function () use ($lss) {
-	expect($lss)->toContain('function script_server_path_is_allowed(');
+$ss = file_get_contents(__DIR__ . '/../../../../script_server.php');
+$dq = file_get_contents(__DIR__ . '/../../../../lib/data_query.php');
+
+test('script_server defines the path containment helper', function () {
+	// a sibling directory that merely shares the root's name prefix is outside it
+	$base    = sys_get_temp_dir() . '/ss_helper_' . getmypid();
+	$sibling = $base . '_evil';
+
+	mkdir($base);
+	mkdir($sibling);
+	touch($base . '/ok.php');
+	touch($sibling . '/x.php');
+
+	expect(function_exists('script_server_path_is_allowed'))->toBeTrue()
+		->and(\script_server_path_is_allowed(realpath($base . '/ok.php'), [$base]))->toBeTrue()
+		->and(\script_server_path_is_allowed(realpath($sibling . '/x.php'), [$base]))->toBeFalse();
+
+	unlink($base . '/ok.php');
+	unlink($sibling . '/x.php');
+	rmdir($base);
+	rmdir($sibling);
 });
 
-test('script_server builds the allowed roots from the scripts and plugins paths', function () use ($ss, $lss) {
-	$start = strpos($lss, 'function script_server_allowed_roots(');
-	$body  = substr($lss, $start, strpos($lss, "\n}\n", $start) - $start);
+test('script_server builds the allowed roots from the scripts and plugins paths', function () use ($ss) {
+	$roots = \script_server_allowed_roots();
 
-	expect($ss)->toContain('$allowed_roots     = script_server_allowed_roots();')
-		->and($body)->toContain('CACTI_PATH_SCRIPTS')
-		->and($body)->toContain('CACTI_PATH_PLUGINS')
-		->and($body)->not->toContain('CACTI_PATH_BASE');
+	expect($roots)->toBe(array_values(array_unique([CACTI_PATH_SCRIPTS, CACTI_PATH_PLUGINS])))
+		->and($roots)->toContain(CACTI_PATH_SCRIPTS)
+		->and($roots)->toContain(CACTI_PATH_PLUGINS)
+		->and($roots)->not->toContain(CACTI_PATH_BASE);
+
+	// script_server.php is an entry point that loops on stdin, so only its
+	// wiring can be checked as text: it must take its roots from this function
+	expect($ss)->toContain('$allowed_roots     = script_server_allowed_roots();');
 });
 
-test('script_server validates the include file against the allowed roots before loading', function () use ($ss, $lss) {
+test('script_server validates the include file against the allowed roots before loading', function () use ($ss) {
+	$base = sys_get_temp_dir() . '/ss_validate_' . getmypid();
+	$out  = $base . '_outside';
+
+	mkdir($base . '/scripts', 0700, true);
+	mkdir($out);
+	touch($base . '/scripts/ss_ok.php');
+	touch($base . '/scripts/notes.txt');
+	touch($out . '/ss_evil.php');
+
+	$roots = [$base];
+	$ok    = realpath($base . '/scripts/ss_ok.php');
+
+	// a script inside a root is resolved to its canonical path and its arguments parsed
+	expect(\script_server_validate_request($ok . " ss_ok 'a' 'b'", $roots))->toBe([$ok, 'ss_ok', ['a', 'b']]);
+
+	// a script outside every root, a traversal back out of one, a non-PHP file,
+	// a missing file and a malformed function name are all refused before any load
+	expect(\script_server_validate_request(realpath($out . '/ss_evil.php') . ' ss_evil', $roots))->toBeFalse()
+		->and(\script_server_validate_request($base . '/scripts/../../' . basename($out) . '/ss_evil.php ss_evil', $roots))->toBeFalse()
+		->and(\script_server_validate_request($base . '/scripts/notes.txt ss_ok', $roots))->toBeFalse()
+		->and(\script_server_validate_request($base . '/scripts/missing.php ss_ok', $roots))->toBeFalse()
+		->and(\script_server_validate_request($ok . ' ss_ok;id', $roots))->toBeFalse();
+
+	// the real roots do not include the install base
+	expect(\script_server_validate_request(CACTI_PATH_BASE . '/include/config.php ss_ok', \script_server_allowed_roots()))->toBeFalse();
+
+	unlink($base . '/scripts/ss_ok.php');
+	unlink($base . '/scripts/notes.txt');
+	unlink($out . '/ss_evil.php');
+	rmdir($base . '/scripts');
+	rmdir($base);
+	rmdir($out);
+
+	// the entry point must validate before it loads the file; the loop cannot run here
 	$guard = strpos($ss, 'script_server_validate_request($input_string, $allowed_roots)');
 	$load  = strpos($ss, 'require_once($include_file)');
 
 	expect($guard)->not->toBeFalse()
 		->and($load)->not->toBeFalse()
-		->and($guard)->toBeLessThan($load)
-		->and($lss)->toContain('script_server_path_is_allowed($real_include, $roots)');
+		->and($guard)->toBeLessThan($load);
 });
 
-test('script_server refuses PHP internal functions and validates the function source file', function () use ($lss) {
-	expect($lss)->toContain('$ref->isInternal()')
-		->and($lss)->toContain('$resolved_file === $resolved_include');
+test('script_server refuses PHP internal functions and validates the function source file', function () {
+	$file = dirname(__DIR__, 3) . '/Fixtures/script_server_functions.php';
+
+	require_once $file;
+
+	expect(\script_server_function_rejection('strlen', $file))->toBe('is a PHP internal function')
+		->and(\script_server_function_rejection('shell_exec', $file))->toBe('is a PHP internal function')
+		->and(\script_server_function_rejection('get_cacti_version', $file))->toBe('is not defined by the requested script file')
+		->and(\script_server_function_rejection('ss_fixture_echo', $file))->toBe('');
 });
 
 test('get_script_query_path preserves Windows path separators while rejecting cmd.exe metacharacters', function () use ($dq) {
@@ -141,7 +201,7 @@ test('containment rejects an unresolved path', function () {
 /* get_script_query_path() reads CACTI_SERVER_OS, a constant, so each case
  * runs the production function in its own process. */
 test('get_script_query_path builds the command and rejects traversal', function (string $os, string $path, string $args, string $expected) {
-	$result = \cacti_test_isolated_probe(dirname(__DIR__, 4) . '/tests/fixtures/Core/ScriptQueryPath.php', [$os, $path, $args]);
+	$result = \cacti_test_isolated_probe(dirname(__DIR__, 4) . '/tests/Fixtures/Core/ScriptQueryPath.php', [$os, $path, $args]);
 
 	expect($result['command'])->toBe($expected)
 		->and($result['rejected'])->toBe($expected === '');

@@ -18,7 +18,7 @@ concurrency:
 env:
   COMPOSER_ALLOW_SUPERUSER: 1
   # Calibrated from the uploaded develop artifact at 8.89% (4256/47850 via
-  # tests/Unit + tests/integration). Keep a small cross-runtime margin while
+  # tests/Unit + tests/Integration). Keep a small cross-runtime margin while
   # making the ratchet representative of the coverage the suite actually has.
   COVERAGE_MIN_STATEMENT_PCT: '8.8'
 

@@ -71,7 +71,7 @@ test('only tcp: and tcp6: hosts need the Net-SNMP binary', function (string $hos
 
 test('the ext-snmp calls are given a target without the udp/udp6 prefix', function () : void {
 	require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/SnmpTransportPrefixCoverage.php');
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/SnmpTransportPrefixCoverage.php');
 
 	// get, get_raw, getnext, get_multi and the session for every version, plus the v1/v2c walk
 	expect(array_map('count', $result['targets']))->each->toBeIn([5, 6]);
@@ -88,7 +88,7 @@ test('the ext-snmp calls are given a target without the udp/udp6 prefix', functi
 
 test('a tcp: host uses the Net-SNMP binary for the session and the get', function () : void {
 	require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/SnmpTransportPrefixCoverage.php');
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/SnmpTransportPrefixCoverage.php');
 
 	expect($result['binary']['tcp:192.0.2.1:1161'])->toBe(['native_calls' => 0, 'binary_session' => true])
 		->and($result['binary']['tcp6:[2001:db8::1]:1161'])->toBe(['native_calls' => 0, 'binary_session' => true])

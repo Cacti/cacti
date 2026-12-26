@@ -288,6 +288,11 @@ namespace {
 		oidc_publish_jwks([$jwk]);
 	}
 
+	beforeEach()->saveGlobals(
+		'__oidc_test_http_requests', '__oidc_test_http_responses', '__oidc_test_log',
+		'__oidc_test_real_http'
+	);
+
 	beforeEach(function () {
 		$GLOBALS['__oidc_test_http_responses'] = [];
 		$GLOBALS['__oidc_test_http_requests']  = [];
@@ -1286,7 +1291,7 @@ namespace {
 		// The fixture writes to its own in-memory database in a separate process:
 		// other files in this suite stub db_execute_prepared() in Cacti\Auth.
 		$pipes   = [];
-		$process = proc_open([PHP_BINARY, dirname(__DIR__, 3) . '/fixtures/Core/Auth/OidcIdentityLink.php', $mode], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+		$process = proc_open([PHP_BINARY, dirname(__DIR__, 3) . '/Fixtures/Core/Auth/OidcIdentityLink.php', $mode], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 		$output  = stream_get_contents($pipes[1]);
 		$errors  = stream_get_contents($pipes[2]);
 		fclose($pipes[1]);
@@ -1428,7 +1433,7 @@ namespace {
 	test('login_providers.php logs a saved change to Private Network', function () {
 		// form_save() runs in its own process with the request helpers replaced.
 		$pipes   = [];
-		$process = proc_open([PHP_BINARY, dirname(__DIR__, 3) . '/fixtures/Core/Auth/OidcProviderSave.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+		$process = proc_open([PHP_BINARY, dirname(__DIR__, 3) . '/Fixtures/Core/Auth/OidcProviderSave.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 		$output  = stream_get_contents($pipes[1]);
 		$errors  = stream_get_contents($pipes[2]);
 		fclose($pipes[1]);

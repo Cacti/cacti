@@ -57,6 +57,8 @@ function open_answers($answers) {
 	return [$process, $pipes];
 }
 
+beforeEach()->saveGlobals('rrdcheck_read_log', 'rrdcheck_read_messages', 'rrdcheck_read_rows');
+
 test('an answer is read up to its status line', function () {
 	$first  = "ds[LOOKUPS].index = 0\nds[ERRORS].index = 1\nOK u:0.00 s:0.00 r:0.00\n";
 	$second = "1700000000\nOK u:0.00 s:0.00 r:0.00\n";
