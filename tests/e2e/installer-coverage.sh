@@ -113,6 +113,9 @@ if [[ -f include/config.php ]]; then
 	config_backup="$work/config.php.orig"
 	cp include/config.php "$config_backup"
 fi
+# Another suite may leave a root-owned placeholder here (Docker creates one
+# for a file bind mount), so replace the file rather than writing into it.
+rm -f include/config.php
 sed -e "s|\$database_hostname *= *'localhost'|\$database_hostname = '$db_host'|" \
 	-e "s|\$database_username *= *'cactiuser'|\$database_username = 'root'|" \
 	-e "s|\$database_password *= *'cactiuser'|\$database_password = '$db_secret'|" \

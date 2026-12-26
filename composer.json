@@ -137,6 +137,7 @@
             "Cacti\\Logging\\": "lib/Logging/",
             "Cacti\\Console\\": "lib/Console/",
             "Cacti\\Auth\\": "lib/Auth/",
+            "Cacti\\Credentials\\": "lib/Credentials/",
             "Cacti\\HtmlSanitizer\\": "lib/HtmlSanitizer/",
             "Cacti\\Http\\": "lib/Http/",
             "Cacti\\RateLimiter\\": "lib/RateLimiter/",

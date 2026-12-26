@@ -26813,3 +26813,1413 @@ msgstr ""
 #: lib/functions.php
 msgid "Always Notify"
 msgstr ""
+
+#: credential_providers.php
+msgid "The selected provider type is not valid."
+msgstr ""
+
+#: credential_providers.php
+msgid "A provider name is required."
+msgstr ""
+
+#: credential_providers.php credentials.php
+msgid "Cannot store a secret: the Cacti core secret encryption functions are unavailable on this installation."
+msgstr ""
+
+#: credential_providers.php credentials.php
+#, php-format
+msgid "The value and its confirmation for '%s' do not match."
+msgstr ""
+
+#: credential_providers.php credentials.php
+#, php-format
+msgid "'%s' is required."
+msgstr ""
+
+#: credential_providers.php credentials.php
+msgid "Could not encrypt the secret. Verify the Cacti encryption key configuration and try again."
+msgstr ""
+
+#: credential_providers.php
+msgid "The provider could not be saved because one of its fields contains invalid characters. Please re-enter the affected values and try again."
+msgstr ""
+
+#: credential_providers.php
+msgid "Secret provider saved."
+msgstr ""
+
+#: credential_providers.php
+msgid "Failed to save the secret provider."
+msgstr ""
+
+#: credential_providers.php
+#, php-format
+msgid "A provider still used by %d credential(s) was not deleted."
+msgstr ""
+
+#: credential_providers.php
+msgid "Delete the following secret provider(s)?"
+msgstr ""
+
+#: credential_providers.php
+msgid "Enable the following secret provider(s)?"
+msgstr ""
+
+#: credential_providers.php
+msgid "Disable the following secret provider(s)?"
+msgstr ""
+
+#: credential_providers.php
+msgid "Invalid request method."
+msgstr ""
+
+#: credential_providers.php
+msgid "Save the provider before testing it."
+msgstr ""
+
+#: credential_providers.php include/global_arrays.php
+msgid "Secret Providers"
+msgstr ""
+
+#: credential_providers.php
+msgid "No Secret Providers Found"
+msgstr ""
+
+#: credential_providers.php
+#, php-format
+msgid "Secret Provider [edit: %s]"
+msgstr ""
+
+#: credential_providers.php
+msgid "Secret Provider [new]"
+msgstr ""
+
+#: credential_providers.php
+msgid "A unique, meaningful name for this provider instance."
+msgstr ""
+
+#: credential_providers.php
+msgid "An optional description of this provider instance."
+msgstr ""
+
+#: credential_providers.php
+msgid "The external secret store this provider connects to. Changing the type on an existing provider discards the previously stored type-specific configuration when you save."
+msgstr ""
+
+#: credential_providers.php
+msgid "Whether this provider is available to resolve credential secrets."
+msgstr ""
+
+#: credential_providers.php credentials.php
+msgid "A value is currently stored (encrypted)."
+msgstr ""
+
+#: credential_providers.php credentials.php
+msgid "Leave this blank to keep it, or enter a new value to replace it."
+msgstr ""
+
+#: credential_providers.php credentials.php
+msgid "No value stored yet."
+msgstr ""
+
+#: credential_providers.php
+msgid "Change Provider Type?"
+msgstr ""
+
+#: credential_providers.php
+msgid "Changing the Provider Type will discard the configuration stored for the current type when you save this provider. Do you want to continue?"
+msgstr ""
+
+#: credential_providers.php
+msgid "Testing..."
+msgstr ""
+
+#: credential_providers.php
+msgid "The test request failed."
+msgstr ""
+
+#: credentials.php
+msgid "The selected credential type is not valid."
+msgstr ""
+
+#: credentials.php
+msgid "A credential name is required."
+msgstr ""
+
+#: credentials.php
+msgid "The selected secret provider does not exist."
+msgstr ""
+
+#: credentials.php
+msgid "The selected secret provider is disabled."
+msgstr ""
+
+#: credentials.php
+#, php-format
+msgid "A reference for '%s' is required."
+msgstr ""
+
+#: credentials.php
+msgid "The credential could not be saved because one of its fields contains invalid characters. Please re-enter the affected values and try again."
+msgstr ""
+
+#: credentials.php
+msgid "The selected secret provider is no longer available. Please choose another provider."
+msgstr ""
+
+#: credentials.php
+msgid "Credential saved."
+msgstr ""
+
+#: credentials.php
+msgid "Failed to save the credential."
+msgstr ""
+
+#: credentials.php
+msgid "Delete the following credential(s)?"
+msgstr ""
+
+#: credentials.php
+msgid "Enable the following credential(s)?"
+msgstr ""
+
+#: credentials.php
+msgid "Disable the following credential(s)?"
+msgstr ""
+
+#: credentials.php include/global_arrays.php
+msgid "Credentials"
+msgstr ""
+
+#: credentials.php
+msgid "Secret Provider"
+msgstr ""
+
+#: credentials.php
+msgid "Local Database"
+msgstr ""
+
+#: credentials.php
+msgid "No Credentials Found"
+msgstr ""
+
+#: credentials.php
+#, php-format
+msgid "Credential [edit: %s]"
+msgstr ""
+
+#: credentials.php
+msgid "Credential [new]"
+msgstr ""
+
+#: credentials.php
+msgid "A unique, meaningful name for this credential."
+msgstr ""
+
+#: credentials.php
+msgid "An optional description of where this credential is used."
+msgstr ""
+
+#: credentials.php
+msgid "Credential Type"
+msgstr ""
+
+#: credentials.php
+msgid "The type of credential. Changing the type on an existing credential discards the previously stored type-specific values when you save."
+msgstr ""
+
+#: credentials.php
+msgid "Where the secret values for this credential live. Choose the local encrypted database, or an external secret store. When an external provider is selected, each secret field holds a reference the provider resolves at poll time instead of the secret itself."
+msgstr ""
+
+#: credentials.php
+msgid "Whether this credential is available for use."
+msgstr ""
+
+#: credentials.php
+msgid "(reference)"
+msgstr ""
+
+#: credentials.php
+msgid "Change Credential Type?"
+msgstr ""
+
+#: credentials.php
+msgid "Changing the Credential Type will discard the values stored for the current type when you save this credential. Do you want to continue?"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "Manage Credentials"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "(Save)"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "SNMP v1/v2c Community"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The community-based SNMP protocol version this credential is used with."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "Version 1"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "Version 2"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "Read Community"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The SNMP read community string. Treated as a secret and stored encrypted."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "Write Community"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The optional SNMP write community string. Stored encrypted."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "SNMP v3 (USM)"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "Security Name"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The SNMP v3 USM security (user) name."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "Authentication Protocol"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The USM authentication protocol. Choose [None] for noAuthNoPriv."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "Authentication Passphrase"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The USM authentication passphrase. Stored encrypted."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "Privacy Protocol"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The USM privacy (encryption) protocol. Choose [None] for authNoPriv."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "Privacy Passphrase"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The USM privacy passphrase. Stored encrypted."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "Context Name"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The optional SNMP v3 context name."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "Engine ID"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The optional SNMP v3 context engine id."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "Username / Password"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "Generic"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "A reusable username for HTTP Basic, Telnet, web UI logins or script inputs."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The password paired with the username. Stored encrypted."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "SSH"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "CLI"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The SSH login username."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "Authenticate with a password or a private key."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "Private Key"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The SSH password (when using password authentication). Stored encrypted."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The PEM private key (when using key authentication). Stored encrypted."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "Key Passphrase"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The optional passphrase protecting the private key. Stored encrypted."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The TCP port for the SSH service."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "Bearer / API Token"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "API"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "Bearer Token"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The opaque bearer token sent as an Authorization header. Stored encrypted."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "Header Name"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The HTTP header the token is sent in."
+msgstr ""
+
+#: include/global_arrays.php lib/Credentials/Providers/ConjurProvider.php
+msgid "API Key"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The API key value. Stored encrypted."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "Placement"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "Whether the key is sent as an HTTP header or a query parameter."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "Query Parameter"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "Parameter Name"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The header or query parameter name carrying the key (e.g. X-API-Key)."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "GitHub Personal Access Token"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The optional GitHub username associated with the token."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The GitHub personal access token. Stored encrypted."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "OAuth 2.0 Client Credentials"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The OAuth 2.0 client identifier."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The OAuth 2.0 client secret. Stored encrypted."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "Token URL"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The token endpoint used for the client_credentials grant."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "An optional space delimited list of scopes to request."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "HTTP Basic Auth"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The HTTP Basic auth username."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The HTTP Basic auth password. Stored encrypted."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "WMI (Windows)"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The optional Windows domain."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The Windows account username."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The Windows account password. Stored encrypted."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "IPMI / Redfish (BMC)"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The out-of-band controller username."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The out-of-band controller password. Stored encrypted."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "Protocol"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The management protocol exposed by the controller."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "Driver"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The database engine this credential connects to."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The database server hostname or IP address."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The database server TCP port."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The database account username."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The database account password. Stored encrypted."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "Database Name"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The optional default database/schema name."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "VMware / vCenter"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "Server"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The vCenter or ESXi API endpoint."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The hypervisor API username."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The hypervisor API password. Stored encrypted."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "TLS Client Certificate"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "Certificate (PEM)"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The PEM client certificate. Public material, stored as entered."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "Private Key (PEM)"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "The PEM private key for the client certificate. Stored encrypted."
+msgstr ""
+
+#: include/global_arrays.php
+msgid "CA Bundle (PEM)"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "An optional PEM CA bundle used to verify the peer."
+msgstr ""
+
+#: lib/Credentials/Providers/AbstractProvider.php
+msgid "Secret Reference"
+msgstr ""
+
+#: lib/Credentials/Providers/AbstractProvider.php
+#, php-format
+msgid "The stored secret is not a JSON object, so the '%s' key cannot be selected."
+msgstr ""
+
+#: lib/Credentials/Providers/AbstractProvider.php
+#, php-format
+msgid "The stored secret does not contain the '%s' key."
+msgstr ""
+
+#: lib/Credentials/Providers/AbstractProvider.php
+msgid "The PHP cURL extension is required to reach external secret providers."
+msgstr ""
+
+#: lib/Credentials/Providers/AbstractProvider.php
+msgid "The request to the secret provider has no URL or method."
+msgstr ""
+
+#: lib/Credentials/Providers/AbstractProvider.php
+msgid "Secret providers can only be reached over HTTP or HTTPS."
+msgstr ""
+
+#: lib/Credentials/Providers/AbstractProvider.php
+msgid "The request to the secret provider failed."
+msgstr ""
+
+#: lib/Credentials/Providers/AwsSecretsManagerProvider.php
+msgid "AWS Secrets Manager"
+msgstr ""
+
+#: lib/Credentials/Providers/AwsSecretsManagerProvider.php
+msgid "Resolve secrets from AWS Secrets Manager using IAM access keys or an EC2/ECS instance role."
+msgstr ""
+
+#: lib/Credentials/Providers/AwsSecretsManagerProvider.php
+msgid "Secret Id or Name"
+msgstr ""
+
+#: lib/Credentials/Providers/AwsSecretsManagerProvider.php
+msgid "An AWS Secrets Manager secret id or name, optionally with '#key' to select a field from a JSON secret, for example 'prod/snmp#community'."
+msgstr ""
+
+#: lib/Credentials/Providers/AwsSecretsManagerProvider.php
+msgid "The AWS region hosting the secrets, for example us-east-1."
+msgstr ""
+
+#: lib/Credentials/Providers/AwsSecretsManagerProvider.php
+msgid "Use Instance Role"
+msgstr ""
+
+#: lib/Credentials/Providers/AwsSecretsManagerProvider.php
+msgid "Obtain temporary credentials from the EC2/ECS instance metadata service instead of static keys."
+msgstr ""
+
+#: lib/Credentials/Providers/AwsSecretsManagerProvider.php
+msgid "Access Key Id"
+msgstr ""
+
+#: lib/Credentials/Providers/AwsSecretsManagerProvider.php
+msgid "The IAM access key id used when not using an instance role."
+msgstr ""
+
+#: lib/Credentials/Providers/AwsSecretsManagerProvider.php
+msgid "Secret Access Key"
+msgstr ""
+
+#: lib/Credentials/Providers/AwsSecretsManagerProvider.php
+msgid "The IAM secret access key. Stored encrypted."
+msgstr ""
+
+#: lib/Credentials/Providers/AwsSecretsManagerProvider.php
+msgid "Session Token"
+msgstr ""
+
+#: lib/Credentials/Providers/AwsSecretsManagerProvider.php
+msgid "An optional STS session token for temporary static credentials. Stored encrypted."
+msgstr ""
+
+#: lib/Credentials/Providers/AwsSecretsManagerProvider.php
+msgid "Endpoint Override"
+msgstr ""
+
+#: lib/Credentials/Providers/AwsSecretsManagerProvider.php
+msgid "An optional endpoint override (for VPC endpoints or testing). Defaults to the public AWS endpoint for the region."
+msgstr ""
+
+#: lib/Credentials/Providers/AwsSecretsManagerProvider.php
+#: lib/Credentials/Providers/AzureKeyVaultProvider.php
+#: lib/Credentials/Providers/ConjurProvider.php
+#: lib/Credentials/Providers/GcpSecretManagerProvider.php
+#: lib/Credentials/Providers/VaultProvider.php
+msgid "Timeout (seconds)"
+msgstr ""
+
+#: lib/Credentials/Providers/AwsSecretsManagerProvider.php
+msgid "The network timeout for AWS requests."
+msgstr ""
+
+#: lib/Credentials/Providers/AwsSecretsManagerProvider.php
+msgid "An AWS region is required."
+msgstr ""
+
+#: lib/Credentials/Providers/AwsSecretsManagerProvider.php
+msgid "Successfully authenticated to AWS Secrets Manager."
+msgstr ""
+
+#: lib/Credentials/Providers/AwsSecretsManagerProvider.php
+msgid "An AWS secret id is required."
+msgstr ""
+
+#: lib/Credentials/Providers/AwsSecretsManagerProvider.php
+msgid "AWS returned an unexpected response reading the secret."
+msgstr ""
+
+#: lib/Credentials/Providers/AwsSecretsManagerProvider.php
+msgid "AWS returned an unexpected secret payload."
+msgstr ""
+
+#: lib/Credentials/Providers/AwsSecretsManagerProvider.php
+msgid "The AWS secret has no retrievable value."
+msgstr ""
+
+#: lib/Credentials/Providers/AwsSecretsManagerProvider.php
+msgid "An access key id and secret access key are required unless an instance role is used."
+msgstr ""
+
+#: lib/Credentials/Providers/AwsSecretsManagerProvider.php
+msgid "The ECS relative credentials URI is not valid."
+msgstr ""
+
+#: lib/Credentials/Providers/AwsSecretsManagerProvider.php
+msgid "The configured ECS credentials endpoint is not an allowed address."
+msgstr ""
+
+#: lib/Credentials/Providers/AwsSecretsManagerProvider.php
+msgid "Unable to read ECS task role credentials."
+msgstr ""
+
+#: lib/Credentials/Providers/AwsSecretsManagerProvider.php
+msgid "The ECS credentials endpoint returned no usable credentials."
+msgstr ""
+
+#: lib/Credentials/Providers/AwsSecretsManagerProvider.php
+msgid "Unable to obtain an instance metadata token; is Cacti running on an AWS instance with a role?"
+msgstr ""
+
+#: lib/Credentials/Providers/AwsSecretsManagerProvider.php
+msgid "No IAM role is attached to this instance."
+msgstr ""
+
+#: lib/Credentials/Providers/AwsSecretsManagerProvider.php
+msgid "Unable to read instance role credentials."
+msgstr ""
+
+#: lib/Credentials/Providers/AwsSecretsManagerProvider.php
+msgid "The instance metadata service returned no usable credentials."
+msgstr ""
+
+#: lib/Credentials/Providers/AwsSecretsManagerProvider.php
+msgid "Unable to encode the AWS request."
+msgstr ""
+
+#: lib/Credentials/Providers/AwsSecretsManagerProvider.php
+#, php-format
+msgid "AWS Secrets Manager error: %s (HTTP %d)."
+msgstr ""
+
+#: lib/Credentials/Providers/AwsSecretsManagerProvider.php
+#, php-format
+msgid "AWS Secrets Manager returned HTTP %d."
+msgstr ""
+
+#: lib/Credentials/Providers/AzureKeyVaultProvider.php
+msgid "Azure Key Vault"
+msgstr ""
+
+#: lib/Credentials/Providers/AzureKeyVaultProvider.php
+msgid "Resolve secrets from Azure Key Vault using an Entra ID service principal or a Managed Identity."
+msgstr ""
+
+#: lib/Credentials/Providers/AzureKeyVaultProvider.php
+#: lib/Credentials/Providers/GcpSecretManagerProvider.php
+msgid "Secret Name"
+msgstr ""
+
+#: lib/Credentials/Providers/AzureKeyVaultProvider.php
+msgid "A Key Vault secret name, optionally a specific version as 'name/version', with an optional '#key' to select a field from a JSON secret, for example 'snmp-community'."
+msgstr ""
+
+#: lib/Credentials/Providers/AzureKeyVaultProvider.php
+msgid "Vault URL"
+msgstr ""
+
+#: lib/Credentials/Providers/AzureKeyVaultProvider.php
+msgid "The Key Vault base URL, for example https://my-vault.vault.azure.net."
+msgstr ""
+
+#: lib/Credentials/Providers/AzureKeyVaultProvider.php
+msgid "How Cacti obtains an access token."
+msgstr ""
+
+#: lib/Credentials/Providers/AzureKeyVaultProvider.php
+msgid "Service Principal (client secret)"
+msgstr ""
+
+#: lib/Credentials/Providers/AzureKeyVaultProvider.php
+msgid "Managed Identity"
+msgstr ""
+
+#: lib/Credentials/Providers/AzureKeyVaultProvider.php
+msgid "Tenant Id"
+msgstr ""
+
+#: lib/Credentials/Providers/AzureKeyVaultProvider.php
+msgid "The Entra ID tenant (directory) id, used for service principal authentication."
+msgstr ""
+
+#: lib/Credentials/Providers/AzureKeyVaultProvider.php
+msgid "Client Id"
+msgstr ""
+
+#: lib/Credentials/Providers/AzureKeyVaultProvider.php
+msgid "The application (client) id. For a user-assigned Managed Identity, the identity client id."
+msgstr ""
+
+#: lib/Credentials/Providers/AzureKeyVaultProvider.php
+msgid "The service principal client secret. Stored encrypted."
+msgstr ""
+
+#: lib/Credentials/Providers/AzureKeyVaultProvider.php
+msgid "API Version"
+msgstr ""
+
+#: lib/Credentials/Providers/AzureKeyVaultProvider.php
+msgid "The Key Vault data-plane API version."
+msgstr ""
+
+#: lib/Credentials/Providers/AzureKeyVaultProvider.php
+msgid "The network timeout for Azure requests."
+msgstr ""
+
+#: lib/Credentials/Providers/AzureKeyVaultProvider.php
+msgid "A Key Vault URL is required."
+msgstr ""
+
+#: lib/Credentials/Providers/AzureKeyVaultProvider.php
+msgid "Successfully authenticated to Azure Key Vault."
+msgstr ""
+
+#: lib/Credentials/Providers/AzureKeyVaultProvider.php
+msgid "A Key Vault secret name is required."
+msgstr ""
+
+#: lib/Credentials/Providers/AzureKeyVaultProvider.php
+#, php-format
+msgid "The Key Vault secret '%s' was not found."
+msgstr ""
+
+#: lib/Credentials/Providers/AzureKeyVaultProvider.php
+msgid "Azure returned an unexpected response reading the secret."
+msgstr ""
+
+#: lib/Credentials/Providers/AzureKeyVaultProvider.php
+msgid "Service principal authentication requires a tenant id, client id and client secret."
+msgstr ""
+
+#: lib/Credentials/Providers/AzureKeyVaultProvider.php
+#, php-format
+msgid "Azure token request failed with HTTP %d."
+msgstr ""
+
+#: lib/Credentials/Providers/AzureKeyVaultProvider.php
+msgid "Azure token request returned no access token."
+msgstr ""
+
+#: lib/Credentials/Providers/AzureKeyVaultProvider.php
+msgid "Unable to obtain a Managed Identity token; is Cacti running on an Azure resource with an identity assigned?"
+msgstr ""
+
+#: lib/Credentials/Providers/AzureKeyVaultProvider.php
+msgid "The Managed Identity endpoint returned no access token."
+msgstr ""
+
+#: lib/Credentials/Providers/AzureKeyVaultProvider.php
+#, php-format
+msgid "Azure Key Vault error: %s (HTTP %d)."
+msgstr ""
+
+#: lib/Credentials/Providers/AzureKeyVaultProvider.php
+#, php-format
+msgid "Azure Key Vault returned HTTP %d."
+msgstr ""
+
+#: lib/Credentials/Providers/ConjurProvider.php
+msgid "CyberArk Conjur"
+msgstr ""
+
+#: lib/Credentials/Providers/ConjurProvider.php
+msgid "Resolve secrets from CyberArk Conjur using a host or user identity and its API key."
+msgstr ""
+
+#: lib/Credentials/Providers/ConjurProvider.php
+msgid "Variable Id"
+msgstr ""
+
+#: lib/Credentials/Providers/ConjurProvider.php
+msgid "A Conjur variable id, with an optional '#key' to select a field from a JSON secret, for example 'prod/network/snmp'."
+msgstr ""
+
+#: lib/Credentials/Providers/ConjurProvider.php
+msgid "Appliance URL"
+msgstr ""
+
+#: lib/Credentials/Providers/ConjurProvider.php
+msgid "The base URL of the Conjur appliance, for example https://conjur.example.com."
+msgstr ""
+
+#: lib/Credentials/Providers/ConjurProvider.php
+msgid "Account"
+msgstr ""
+
+#: lib/Credentials/Providers/ConjurProvider.php
+msgid "The Conjur account (organization) name."
+msgstr ""
+
+#: lib/Credentials/Providers/ConjurProvider.php
+msgid "Login (Host or User)"
+msgstr ""
+
+#: lib/Credentials/Providers/ConjurProvider.php
+msgid "The identity used to authenticate, for example host/cacti-poller or a username."
+msgstr ""
+
+#: lib/Credentials/Providers/ConjurProvider.php
+msgid "The API key for the identity. Stored encrypted."
+msgstr ""
+
+#: lib/Credentials/Providers/ConjurProvider.php
+#: lib/Credentials/Providers/VaultProvider.php
+msgid "Verify TLS Certificate"
+msgstr ""
+
+#: lib/Credentials/Providers/ConjurProvider.php
+msgid "Verify the Conjur appliance TLS certificate. Disable only for testing."
+msgstr ""
+
+#: lib/Credentials/Providers/ConjurProvider.php
+#: lib/Credentials/Providers/VaultProvider.php
+msgid "CA Bundle Path"
+msgstr ""
+
+#: lib/Credentials/Providers/ConjurProvider.php
+msgid "An optional path on the Cacti server to a PEM CA bundle used to verify Conjur."
+msgstr ""
+
+#: lib/Credentials/Providers/ConjurProvider.php
+msgid "The network timeout for Conjur requests."
+msgstr ""
+
+#: lib/Credentials/Providers/ConjurProvider.php
+msgid "The Conjur appliance URL, account, login and API key are all required."
+msgstr ""
+
+#: lib/Credentials/Providers/ConjurProvider.php
+msgid "Successfully authenticated to CyberArk Conjur."
+msgstr ""
+
+#: lib/Credentials/Providers/ConjurProvider.php
+msgid "A Conjur variable id is required."
+msgstr ""
+
+#: lib/Credentials/Providers/ConjurProvider.php
+#, php-format
+msgid "The Conjur variable '%s' was not found or has no value."
+msgstr ""
+
+#: lib/Credentials/Providers/ConjurProvider.php
+#, php-format
+msgid "Conjur returned HTTP %d reading the variable."
+msgstr ""
+
+#: lib/Credentials/Providers/ConjurProvider.php
+msgid "Conjur authentication requires an account, login and API key."
+msgstr ""
+
+#: lib/Credentials/Providers/ConjurProvider.php
+#, php-format
+msgid "Conjur authentication failed with HTTP %d."
+msgstr ""
+
+#: lib/Credentials/Providers/ConjurProvider.php
+msgid "Conjur authentication returned an empty token."
+msgstr ""
+
+#: lib/Credentials/Providers/GcpSecretManagerProvider.php
+msgid "Google Cloud Secret Manager"
+msgstr ""
+
+#: lib/Credentials/Providers/GcpSecretManagerProvider.php
+msgid "Resolve secrets from Google Cloud Secret Manager using a service account key or the instance service account."
+msgstr ""
+
+#: lib/Credentials/Providers/GcpSecretManagerProvider.php
+msgid "A Secret Manager secret id, optionally a version as 'name/version' (default 'latest'), with an optional '#key' to select a field from a JSON secret, for example 'snmp-community'."
+msgstr ""
+
+#: lib/Credentials/Providers/GcpSecretManagerProvider.php
+msgid "Project Id"
+msgstr ""
+
+#: lib/Credentials/Providers/GcpSecretManagerProvider.php
+msgid "The Google Cloud project id that owns the secrets."
+msgstr ""
+
+#: lib/Credentials/Providers/GcpSecretManagerProvider.php
+msgid "Use Instance Service Account"
+msgstr ""
+
+#: lib/Credentials/Providers/GcpSecretManagerProvider.php
+msgid "Obtain an access token from the GCE metadata server instead of a service account key."
+msgstr ""
+
+#: lib/Credentials/Providers/GcpSecretManagerProvider.php
+msgid "Service Account Key (JSON)"
+msgstr ""
+
+#: lib/Credentials/Providers/GcpSecretManagerProvider.php
+msgid "The full service account key JSON. Stored encrypted. Not required when using the instance service account."
+msgstr ""
+
+#: lib/Credentials/Providers/GcpSecretManagerProvider.php
+msgid "The network timeout for Google Cloud requests."
+msgstr ""
+
+#: lib/Credentials/Providers/GcpSecretManagerProvider.php
+msgid "A Google Cloud project id is required."
+msgstr ""
+
+#: lib/Credentials/Providers/GcpSecretManagerProvider.php
+msgid "Successfully authenticated to Google Cloud Secret Manager."
+msgstr ""
+
+#: lib/Credentials/Providers/GcpSecretManagerProvider.php
+msgid "A Secret Manager secret name is required."
+msgstr ""
+
+#: lib/Credentials/Providers/GcpSecretManagerProvider.php
+#, php-format
+msgid "The Secret Manager secret '%s' was not found."
+msgstr ""
+
+#: lib/Credentials/Providers/GcpSecretManagerProvider.php
+msgid "Google Cloud returned an unexpected response reading the secret."
+msgstr ""
+
+#: lib/Credentials/Providers/GcpSecretManagerProvider.php
+msgid "The Secret Manager payload could not be decoded."
+msgstr ""
+
+#: lib/Credentials/Providers/GcpSecretManagerProvider.php
+msgid "A service account key JSON is required unless the instance service account is used."
+msgstr ""
+
+#: lib/Credentials/Providers/GcpSecretManagerProvider.php
+msgid "The service account key JSON is invalid or incomplete."
+msgstr ""
+
+#: lib/Credentials/Providers/GcpSecretManagerProvider.php
+msgid "The service account token URI must be a supported Google OAuth endpoint."
+msgstr ""
+
+#: lib/Credentials/Providers/GcpSecretManagerProvider.php
+#, php-format
+msgid "Google Cloud token request failed with HTTP %d."
+msgstr ""
+
+#: lib/Credentials/Providers/GcpSecretManagerProvider.php
+msgid "Google Cloud token request returned no access token."
+msgstr ""
+
+#: lib/Credentials/Providers/GcpSecretManagerProvider.php
+msgid "Unable to obtain a token from the GCE metadata server; is Cacti running on a Google Cloud instance?"
+msgstr ""
+
+#: lib/Credentials/Providers/GcpSecretManagerProvider.php
+msgid "The GCE metadata server returned no access token."
+msgstr ""
+
+#: lib/Credentials/Providers/GcpSecretManagerProvider.php
+msgid "The service account private key could not be read."
+msgstr ""
+
+#: lib/Credentials/Providers/GcpSecretManagerProvider.php
+msgid "The service account JWT could not be signed."
+msgstr ""
+
+#: lib/Credentials/Providers/GcpSecretManagerProvider.php
+#, php-format
+msgid "Google Cloud Secret Manager error: %s (HTTP %d)."
+msgstr ""
+
+#: lib/Credentials/Providers/GcpSecretManagerProvider.php
+#, php-format
+msgid "Google Cloud Secret Manager returned HTTP %d."
+msgstr ""
+
+#: lib/Credentials/Providers/OpenBaoProvider.php
+msgid "OpenBao"
+msgstr ""
+
+#: lib/Credentials/Providers/OpenBaoProvider.php
+msgid "Resolve secrets from an OpenBao KV v1 or v2 secrets engine using a token or AppRole."
+msgstr ""
+
+#: lib/Credentials/Providers/OpenBaoProvider.php
+msgid "An OpenBao secret path and the key within it, separated by '#', for example 'network/snmp#community'. The path is relative to the configured KV mount; append '#key' to select a field from the secret."
+msgstr ""
+
+#: lib/Credentials/Providers/OpenBaoProvider.php
+msgid "OpenBao Address"
+msgstr ""
+
+#: lib/Credentials/Providers/OpenBaoProvider.php
+msgid "The base URL of the OpenBao server, for example https://openbao.example.com:8200."
+msgstr ""
+
+#: lib/Credentials/Providers/OpenBaoProvider.php
+msgid "The optional OpenBao namespace (sent as the X-Vault-Namespace header)."
+msgstr ""
+
+#: lib/Credentials/Providers/OpenBaoProvider.php
+msgid "How Cacti authenticates to OpenBao."
+msgstr ""
+
+#: lib/Credentials/Providers/OpenBaoProvider.php
+msgid "The OpenBao token used for Token authentication. Stored encrypted."
+msgstr ""
+
+#: lib/Credentials/Providers/OpenBaoProvider.php
+msgid "Verify the OpenBao server TLS certificate. Disable only for testing."
+msgstr ""
+
+#: lib/Credentials/Providers/OpenBaoProvider.php
+msgid "An optional path on the Cacti server to a PEM CA bundle used to verify OpenBao."
+msgstr ""
+
+#: lib/Credentials/Providers/OpenBaoProvider.php
+msgid "The network timeout for OpenBao requests."
+msgstr ""
+
+#: lib/Credentials/Providers/VaultProvider.php
+msgid "HashiCorp Vault"
+msgstr ""
+
+#: lib/Credentials/Providers/VaultProvider.php
+msgid "Resolve secrets from a HashiCorp Vault KV v1 or v2 secrets engine using a token or AppRole."
+msgstr ""
+
+#: lib/Credentials/Providers/VaultProvider.php
+msgid "Secret Path and Key"
+msgstr ""
+
+#: lib/Credentials/Providers/VaultProvider.php
+msgid "A Vault secret path and the key within it, separated by '#', for example 'network/snmp#community'. The path is relative to the configured KV mount; append '#key' to select a field from the secret."
+msgstr ""
+
+#: lib/Credentials/Providers/VaultProvider.php
+msgid "Vault Address"
+msgstr ""
+
+#: lib/Credentials/Providers/VaultProvider.php
+msgid "The base URL of the Vault server, for example https://vault.example.com:8200."
+msgstr ""
+
+#: lib/Credentials/Providers/VaultProvider.php
+msgid "Namespace"
+msgstr ""
+
+#: lib/Credentials/Providers/VaultProvider.php
+msgid "The optional Vault Enterprise namespace (sent as the X-Vault-Namespace header)."
+msgstr ""
+
+#: lib/Credentials/Providers/VaultProvider.php
+msgid "KV Engine Version"
+msgstr ""
+
+#: lib/Credentials/Providers/VaultProvider.php
+msgid "The version of the KV secrets engine the mount uses."
+msgstr ""
+
+#: lib/Credentials/Providers/VaultProvider.php
+msgid "KV Version 1"
+msgstr ""
+
+#: lib/Credentials/Providers/VaultProvider.php
+msgid "KV Version 2"
+msgstr ""
+
+#: lib/Credentials/Providers/VaultProvider.php
+msgid "KV Mount Path"
+msgstr ""
+
+#: lib/Credentials/Providers/VaultProvider.php
+msgid "The mount path of the KV secrets engine, for example 'secret'."
+msgstr ""
+
+#: lib/Credentials/Providers/VaultProvider.php
+msgid "How Cacti authenticates to Vault."
+msgstr ""
+
+#: lib/Credentials/Providers/VaultProvider.php
+msgid "AppRole"
+msgstr ""
+
+#: lib/Credentials/Providers/VaultProvider.php
+msgid "The Vault token used for Token authentication. Stored encrypted."
+msgstr ""
+
+#: lib/Credentials/Providers/VaultProvider.php
+msgid "AppRole Role ID"
+msgstr ""
+
+#: lib/Credentials/Providers/VaultProvider.php
+msgid "The AppRole RoleID used for AppRole authentication."
+msgstr ""
+
+#: lib/Credentials/Providers/VaultProvider.php
+msgid "AppRole Secret ID"
+msgstr ""
+
+#: lib/Credentials/Providers/VaultProvider.php
+msgid "The AppRole SecretID used for AppRole authentication. Stored encrypted."
+msgstr ""
+
+#: lib/Credentials/Providers/VaultProvider.php
+msgid "Verify the Vault server TLS certificate. Disable only for testing."
+msgstr ""
+
+#: lib/Credentials/Providers/VaultProvider.php
+msgid "An optional path on the Cacti server to a PEM CA bundle used to verify Vault."
+msgstr ""
+
+#: lib/Credentials/Providers/VaultProvider.php
+msgid "The network timeout for Vault requests."
+msgstr ""
+
+#: lib/Credentials/Providers/VaultProvider.php
+#, php-format
+msgid "The %s address is required."
+msgstr ""
+
+#: lib/Credentials/Providers/VaultProvider.php
+#, php-format
+msgid "Successfully authenticated to %s."
+msgstr ""
+
+#: lib/Credentials/Providers/VaultProvider.php
+#, php-format
+msgid "%s returned HTTP %d during token verification."
+msgstr ""
+
+#: lib/Credentials/Providers/VaultProvider.php
+#, php-format
+msgid "The %s secret path is required."
+msgstr ""
+
+#: lib/Credentials/Providers/VaultProvider.php
+#, php-format
+msgid "The %s secret path '%s' was not found."
+msgstr ""
+
+#: lib/Credentials/Providers/VaultProvider.php
+#, php-format
+msgid "%s returned HTTP %d reading the secret."
+msgstr ""
+
+#: lib/Credentials/Providers/VaultProvider.php
+#, php-format
+msgid "%s returned an unexpected response reading the secret."
+msgstr ""
+
+#: lib/Credentials/Providers/VaultProvider.php
+#, php-format
+msgid "%s returned an unexpected secret payload."
+msgstr ""
+
+#: lib/Credentials/Providers/VaultProvider.php
+#, php-format
+msgid "The %s secret holds multiple fields; append '#key' to the reference to select one."
+msgstr ""
+
+#: lib/Credentials/Providers/VaultProvider.php
+msgid "AppRole authentication requires both a RoleID and a SecretID."
+msgstr ""
+
+#: lib/Credentials/Providers/VaultProvider.php
+msgid "The AppRole login request could not be encoded."
+msgstr ""
+
+#: lib/Credentials/Providers/VaultProvider.php
+#, php-format
+msgid "%s AppRole login failed with HTTP %d."
+msgstr ""
+
+#: lib/Credentials/Providers/VaultProvider.php
+#, php-format
+msgid "%s AppRole login returned no client token."
+msgstr ""
+
+#: lib/Credentials/Providers/VaultProvider.php
+#, php-format
+msgid "The %s token is required for Token authentication."
+msgstr ""
+
+#: lib/credential_providers.php
+msgid "Local Database (encrypted)"
+msgstr ""
+
+#: lib/credential_providers.php
+msgid "(disabled)"
+msgstr ""
+
+#: lib/credential_providers.php
+msgid "The provider could not be found or its type is unknown."
+msgstr ""
+
+#: lib/credentials.php
+msgid "A password is required for SSH password authentication."
+msgstr ""
+
+#: lib/credentials.php
+msgid "A private key is required for SSH key authentication."
+msgstr ""
+
+#: lib/credentials.php
+msgid "SNMP v3 privacy requires an authentication protocol; noAuthPriv is not a valid security level."
+msgstr ""
+
+#: lib/credentials.php
+msgid "An authentication passphrase is required when an SNMP v3 authentication protocol is selected."
+msgstr ""
+
+#: lib/credentials.php
+msgid "A privacy passphrase is required when an SNMP v3 privacy protocol is selected."
+msgstr ""
+
+#: credential_providers.php
+#, php-format
+msgid "The provider destination changed, so '%s' must be entered again."
+msgstr ""
+
+#: lib/Credentials/Providers/AbstractProvider.php
+#, php-format
+msgid "The %s must be an https:// URL with a valid host and no user name, password, query or fragment."
+msgstr ""
+
+#: lib/Credentials/Providers/AbstractProvider.php
+#, php-format
+msgid "The %s must not contain control characters."
+msgstr ""
+
+#: lib/Credentials/Providers/AbstractProvider.php
+#, php-format
+msgid "The %s must not contain '.' or '..' path segments."
+msgstr ""
+
+#: lib/Credentials/Providers/AbstractProvider.php
+msgid "The secret provider URL is not allowed. Provider URLs must use HTTPS; plain HTTP is only used for the local instance metadata services."
+msgstr ""
+
+#: lib/Credentials/Providers/AbstractProvider.php
+msgid "A request header for the secret provider contains control characters."
+msgstr ""
+
+#: lib/Credentials/Providers/AbstractProvider.php
+#, php-format
+msgid "The CA bundle '%s' does not exist or is not readable by the Cacti server."
+msgstr ""
+
+#: lib/Credentials/Providers/AbstractProvider.php
+#, php-format
+msgid "The secret provider response is larger than the %d byte limit."
+msgstr ""
+
+#: lib/Credentials/Providers/AzureKeyVaultProvider.php
+#: lib/Credentials/Providers/ConjurProvider.php
+#: lib/Credentials/Providers/GcpSecretManagerProvider.php
+#: lib/Credentials/Providers/VaultProvider.php
+msgid "The secret reference must not contain '.' or '..' path segments."
+msgstr ""
+
+#: lib/Credentials/Providers/AwsSecretsManagerProvider.php
+msgid "The AWS region must be a region code such as us-east-1."
+msgstr ""
+
+#: lib/credential_providers.php
+#, php-format
+msgid "The %s setting of this provider could not be decrypted. The Cacti secret encryption key may have changed; enter the setting again."
+msgstr ""
