@@ -314,6 +314,9 @@ function form_save() : void {
 		$preserve = $result->error === null && $values['snmp_version'] === '0' && $id > 0;
 		$stored   = $preserve ? db_fetch_row_prepared('SELECT snmp_port, snmp_timeout FROM host WHERE id = ?', [$id]) : [];
 
+		$snmp_password        = form_snmp_secret_value('snmp_password', 'host', (int) $id);
+		$snmp_priv_passphrase = form_snmp_secret_value('snmp_priv_passphrase', 'host', (int) $id);
+
 		if ($result->error !== null) {
 			raise_message(3);
 
@@ -339,7 +342,7 @@ function form_save() : void {
 				gnrv('snmp_community'),
 				(int) $values['snmp_version'],
 				$values['snmp_username'] ?? '',
-				gnrv('snmp_password'),
+				$snmp_password,
 				(int) ($values['snmp_port'] ?? read_config_option('snmp_port')),
 				(int) ($values['snmp_timeout'] ?? read_config_option('snmp_timeout')),
 				$values['disabled'],
@@ -350,7 +353,7 @@ function form_save() : void {
 				gnrv('ping_retries'),
 				$values['notes'],
 				gnrv('snmp_auth_protocol'),
-				gnrv('snmp_priv_passphrase'),
+				$snmp_priv_passphrase,
 				gnrv('snmp_priv_protocol'),
 				$values['snmp_context'] ?? '',
 				gnrv('snmp_engine_id'),
@@ -366,6 +369,8 @@ function form_save() : void {
 			);
 
 			if ($host_id > 0) {
+				form_snmp_secret_forget();
+
 				api_plugin_hook_function('host_save', ['host_id' => $host_id]);
 			}
 		}
@@ -479,6 +484,11 @@ function form_actions() : void {
 					$form_array += [$field_name => $fields_host_edit[$field_name]];
 
 					$form_array[$field_name]['value'] = '';
+
+					// the global passphrases are not written into the page
+					if (in_array($field_name, ['snmp_password', 'snmp_priv_passphrase'], true)) {
+						$form_array[$field_name]['default'] = '';
+					}
 
 					if (read_config_option('hide_form_description') == 'on') {
 						$form_array[$field_name]['description'] = '';
@@ -979,6 +989,8 @@ function host_edit() : void {
 			$fields_host_edit['snmp_priv_protocol']['value'] = 'AES';
 		}
 	}
+
+	form_snmp_secret_fields($fields_host_edit, $host['id']);
 
 	(new CactiForm($fields_host_edit))
 		->named('device-' . $host['id'])

@@ -638,7 +638,9 @@ function api_device_snmpv3_short_passphrases(string $auth_passphrase, string $au
  * a field that is not ticked keeps the Device's stored value, so a short privacy pass
  * phrase is allowed on a Device whose privacy protocol is [None], and a Device that is
  * not SNMP version 3 is skipped.  One Device that would end up with a short pass phrase
- * that is in use refuses the whole submission.
+ * that is in use refuses the whole submission, and so does a ticked but empty pass
+ * phrase, which would otherwise replace the stored ones, or one whose confirmation differs.
+ * These two also apply to a change away from version 3, as the Device may return to it.
  *
  * @param array $device_ids An array of device ids.
  * @param array $post       An array representing the $_POST variable.
@@ -656,11 +658,21 @@ function api_device_change_snmpv3_valid(array $device_ids, array $post) : bool {
 		return true;
 	}
 
-	if ($ticked('snmp_version') && gnrv('snmp_version') != 3) {
-		return true;
+	$confirmed = true;
+
+	foreach (['snmp_password' => 14, 'snmp_priv_passphrase' => 13] as $field => $message) {
+		if ($ticked($field) && gnrv($field) !== gnrv($field . '_confirm')) {
+			raise_message($message);
+			$confirmed = false;
+		}
 	}
 
-	$short = [];
+	if (!$confirmed) {
+		return false;
+	}
+
+	$short    = [];
+	$version3 = $ticked('snmp_version') ? gnrv('snmp_version') == 3 : null;
 
 	foreach ($device_ids as $device_id) {
 		$stored = db_fetch_row_prepared("SELECT snmp_version, snmp_password, snmp_auth_protocol, snmp_priv_passphrase, snmp_priv_protocol
@@ -669,13 +681,24 @@ function api_device_change_snmpv3_valid(array $device_ids, array $post) : bool {
 			AND deleted = ''",
 			[$device_id]);
 
-		if (!is_array($stored) || !cacti_sizeof($stored) || (!$ticked('snmp_version') && $stored['snmp_version'] != 3)) {
+		if (!is_array($stored) || !cacti_sizeof($stored) || (!$version3 && $stored['snmp_version'] != 3)) {
 			continue;
 		}
 
 		$value = static function (string $field) use ($ticked, $stored) : string {
 			return (string) ($ticked($field) ? gnrv($field) : $stored[$field]);
 		};
+
+		foreach ($pairs as $field => $protocol) {
+			if ($ticked($field) && preg_replace('/[\x00-\x1f\x7f]/', '', $value($field)) === '' && $value($protocol) !== '[None]') {
+				$short[$field] = true;
+			}
+		}
+
+		// the length matters once the Device uses version 3 again
+		if ($version3 === false) {
+			continue;
+		}
 
 		foreach (api_device_snmpv3_short_passphrases(
 			$value('snmp_password'), $value('snmp_auth_protocol'),
