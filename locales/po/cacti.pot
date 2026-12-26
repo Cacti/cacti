@@ -3948,6 +3948,55 @@ msgstr ""
 msgid "Could not locate XML file."
 msgstr ""
 
+#: lib/CactiDataQuery.php
+msgid "The file could not be read as a Data Query with fields."
+msgstr ""
+
+#: lib/CactiDataQuery.php
+#, php-format
+msgid "The element '%s' is missing."
+msgstr ""
+
+#: lib/CactiDataQuery.php
+#, php-format
+msgid "The element '%s' is not a valid regular expression."
+msgstr ""
+
+#: lib/CactiDataQuery.php
+#, php-format
+msgid "Field '%s' has no elements."
+msgstr ""
+
+#: lib/CactiDataQuery.php
+#, php-format
+msgid "Field '%s' needs the direction input, output or input-output."
+msgstr ""
+
+#: lib/CactiDataQuery.php
+#, php-format
+msgid "Field '%s' needs the method get or walk."
+msgstr ""
+
+#: lib/CactiDataQuery.php
+#, php-format
+msgid "Field '%s' has no '%s' element."
+msgstr ""
+
+#: lib/CactiDataQuery.php
+#, php-format
+msgid "Field '%s' needs both a pattern and a replacement in its source."
+msgstr ""
+
+#: lib/CactiDataQuery.php
+#, php-format
+msgid "Field '%s' has a '%s' element that is not a valid regular expression."
+msgstr ""
+
+#: lib/CactiDataQuery.php
+#, php-format
+msgid "The index order '%s' names a field that is not an input field."
+msgstr ""
+
 #: data_queries.php graph_templates.php graphs_new.php host.php
 #: lib/api_automation.php
 msgid "Graph Template Name"

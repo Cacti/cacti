@@ -175,13 +175,13 @@ function load(string $file, string $function) : void {
 	$source    = \Cacti\Tests\Helpers\PhpSource::functionDefinition(file_get_contents($path), $function)['code'];
 
 	// Library includes resolve to empty files; the stubs stand in for their functions.
-	preg_match_all('~CACTI_PATH_LIBRARY\s*\.\s*\'(/[a-z_0-9]+\.php)\'~', $source, $includes);
+	preg_match_all('~CACTI_PATH_LIBRARY\s*\.\s*\'(/[A-Za-z_0-9]+\.php)\'~', $source, $includes);
 
 	foreach ($includes[1] as $include) {
 		touch(CACTI_PATH_LIBRARY . $include);
 	}
 
-	foreach (['CactiTableFilter' => 'CactiTableFilter', 'CactiValidator' => 'CactiValidator', 'Assert\Regex' => 'AssertConstraint', 'Assert\NotBlank' => 'AssertConstraint', 'Assert\Type' => 'AssertConstraint'] as $class => $fake) {
+	foreach (['CactiTableFilter' => 'CactiTableFilter', 'CactiValidator' => 'CactiValidator', 'CactiDataQuery' => 'CactiDataQuery', 'Assert\Regex' => 'AssertConstraint', 'Assert\NotBlank' => 'AssertConstraint', 'Assert\Type' => 'AssertConstraint'] as $class => $fake) {
 		if (!class_exists($namespace . '\\' . $class)) {
 			class_alias(__NAMESPACE__ . '\\' . $fake, $namespace . '\\' . $class);
 		}
@@ -292,6 +292,13 @@ class CactiValidator {
 		$GLOBALS['validated'][$field] = $value;
 
 		return $value;
+	}
+}
+
+// Finds one problem in every data query.
+class CactiDataQuery {
+	public static function validate(array $data_query) : object {
+		return (object) ['messages' => ['Field <b>: ' . $data_query['name']]];
 	}
 }
 
@@ -433,6 +440,9 @@ if ($mode === 'pages') {
 	load('data_queries.php', 'data_query_edit');
 	run('data_query_edit', ['id' => '7'], ['db_fetch_row_prepared' => ['id' => 7, 'name' => 'Interfaces', 'xml_path' => '<path_cacti>/resource/snmp_queries/interface.xml'], 'db_fetch_assoc_prepared' => [['id' => 11, 'name' => 'Traffic', 'graph_template_name' => 'Traffic', 'graphs' => 0]]]);
 	check(injected() === [['id' => 7, 'name' => 'Interfaces', 'xml_path' => '<path_cacti>/resource/snmp_queries/interface.xml']] && str_contains($GLOBALS['output'], 'var snmp_query_id = 7;') && str_contains($GLOBALS['output'], 'var snmp_query_graph_id = 11;'), 'data query edit passes its ids to the page');
+	touch(CACTI_PATH_BASE . '/query.php');
+	run('data_query_edit', ['id' => '7'], ['db_fetch_row_prepared' => ['id' => 7, 'name' => 'Interfaces', 'xml_path' => '<path_cacti>/query.php'], 'cacti_path_is_within' => true, 'get_data_query_array' => ['name' => 'no source'], 'html_escape' => htmlspecialchars(...)]);
+	check(str_contains($GLOBALS['output'], "<span class='deviceDown'>Field &lt;b&gt;: no source</span>"), 'data query edit lists the problems in the file');
 	run('data_query_edit');
 	check(injected() === [[]] && str_contains($GLOBALS['output'], 'var snmp_query_id = 0;') && str_contains($GLOBALS['output'], 'var snmp_query_graph_id = 0;'), 'new data query passes zero ids');
 
