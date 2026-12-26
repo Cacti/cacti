@@ -3325,7 +3325,17 @@ function get_permission_string(array &$graph, array &$policies) : string {
 	// 4 - Graph Template
 	$method = read_config_option('graph_auth_method');
 
-	if ($graph['disabled'] == 'on' && read_user_setting('hide_disabled', false, false, grv('user_id'))) {
+	// Hide Disabled is a setting of the User the policies were read for. A User Group
+	// has none of its own, so its page applies the signed-in User's setting.
+	$user_id = 0;
+
+	foreach ($policies as $p) {
+		if (($p['type'] ?? '') === 'user') {
+			$user_id = (int) $p['id'];
+		}
+	}
+
+	if ($graph['disabled'] == 'on' && read_user_setting('hide_disabled', false, false, $user_id) == 'on') {
 		$drejectStr .= __esc('Device:(Hide Disabled)');
 	}
 

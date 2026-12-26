@@ -1064,7 +1064,11 @@ function set_user_setting(string $config_name, mixed $value, mixed $user = null)
 			ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)',
 			[$user, $config_name, $value]);
 
-		$_SESSION[OPTIONS_USER][$config_name] = $value;
+		// The session cache holds the signed-in user's settings only.
+		if (isset($_SESSION[SESS_USER_ID]) && $user == $_SESSION[SESS_USER_ID]) {
+			$_SESSION[OPTIONS_USER][$config_name] = $value;
+		}
+
 		$settings_user[$config_name]['value'] = $value;
 	}
 }
@@ -1252,16 +1256,21 @@ function read_user_setting(string $config_name, mixed $default = false, bool $fo
 	global $config;
 
 	// users must have cacti user auth turned on to use this, or the guest account must be active
-	if ($user == 0 && isset($_SESSION[SESS_USER_ID])) {
+	// An absent request variable arrives as '', which PHP 8 does not compare equal to 0.
+	if (empty($user) && isset($_SESSION[SESS_USER_ID])) {
 		$effective_uid = $_SESSION[SESS_USER_ID];
 	} else {
 		$effective_uid = $user;
 	}
 
-	if (!$force) {
-		if (isset($_SESSION[OPTIONS_USER])) {
-			$user_config_array = $_SESSION[OPTIONS_USER];
-		}
+	// The session cache holds the signed-in user's settings only. Another
+	// user's setting is read from the database and never cached there.
+	$own_user = empty($user) || (isset($_SESSION[SESS_USER_ID]) && $effective_uid == $_SESSION[SESS_USER_ID]);
+
+	$user_config_array = [];
+
+	if (!$force && $own_user && isset($_SESSION[OPTIONS_USER])) {
+		$user_config_array = $_SESSION[OPTIONS_USER];
 	}
 
 	// We use isset instead of array_key_exists so that
@@ -1289,10 +1298,13 @@ function read_user_setting(string $config_name, mixed $default = false, bool $fo
 			$user_config_array[$config_name] = read_default_user_setting($config_name);
 		}
 
-		$set_var = CACTI_WEB ? '_SESSION' : 'config';
-		$set_key = CACTI_WEB ? OPTIONS_USER : 'config_user_options_array';
+		// Update only this setting, so a forced read keeps the other cached values.
+		if ($own_user) {
+			$set_var = CACTI_WEB ? '_SESSION' : 'config';
+			$set_key = CACTI_WEB ? OPTIONS_USER : 'config_user_options_array';
 
-		${$set_var}[$set_key] = $user_config_array;
+			${$set_var}[$set_key][$config_name] = $user_config_array[$config_name];
+		}
 	}
 
 	return $user_config_array[$config_name];
