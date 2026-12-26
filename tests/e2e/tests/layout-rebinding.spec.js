@@ -8,37 +8,8 @@
  * the vendored jQuery 4, jQuery UI, select2 and DOMPurify.
  */
 
-const { test, expect } = require('@playwright/test');
-const fs = require('node:fs');
-const path = require('node:path');
-const root = path.resolve(__dirname, '../../..');
-require('./fixture-coverage').collectCoverage(test);
-
+const { test, expect } = require('../fixtures/layout');
 const origin = 'http://cacti-fixture';
-const layout = fs.readFileSync(path.join(root, 'include/layout.js'), 'utf8');
-const asset = name => path.join(root, 'include/js', name);
-
-// Returns the block that starts at marker, padded so it keeps its line numbers
-// and named so changed-line coverage maps back to include/layout.js.
-function slice(marker) {
-	const start = layout.indexOf(marker);
-	expect(start, marker).toBeGreaterThan(-1);
-	let depth = 0;
-	for (let offset = layout.indexOf('{', start); offset < layout.length; offset++) {
-		if (layout[offset] === '{') depth++;
-		if (layout[offset] === '}' && --depth === 0) {
-			return '\n'.repeat(layout.slice(0, start).split('\n').length - 1) + layout.slice(start, offset + 1) +
-				`;\n//# sourceURL=${origin}/include/layout.js`;
-		}
-	}
-	throw new Error(`Unable to extract ${marker}`);
-}
-
-const blocks = ['$.fn.delayKeyup = function', '$.fn.rebind = function', 'function basename(',
-	'function applyFormConditions(', 'function applySkin(', 'function setupSortable(', 'function setupBreadcrumbs(',
-	'function setupResponsiveMenuAndTabs(', 'function setGraphTabs(', 'function sessionNoticesDisplay(',
-	'function raiseMessage(', 'function labelGraphDrilldownIcons('];
-
 // Page services applySkin() calls that are outside this change.
 const services = ['labelVisibleGraphActions', 'clearPinnedTooltip', 'setSelectMenus', 'checkPassword',
 	'checkPasswordConfirm', 'themeReady', 'setupSpecialKeys', 'setupSelectmenuScrollClose', 'setupPageTimeout',
@@ -48,17 +19,15 @@ const services = ['labelVisibleGraphActions', 'clearPinnedTooltip', 'setSelectMe
 	'loadTopTab', 'handleUserMenu', 'userMenuNavigationExists', 'PopupNotice', 'PopupUnknown', 'PopupError',
 	'PopupWarning'];
 
-async function boot(page, path, body) {
+async function boot(page, file, body) {
 	await page.route(origin + '/**', route => route.fulfill({
 		contentType: 'text/html', body: `<!DOCTYPE html><html><head><title>Cacti</title></head><body>${body}</body></html>`,
 	}));
-	await page.goto(origin + '/' + path);
-	for (const name of ['jquery.js', 'jquery-ui.js', 'select2.js', 'purify.js']) {
-		await page.addScriptTag({ path: asset(name) });
-	}
+	await page.goto(origin + '/' + file);
+	// The real include/layout.js, after select2 and DOMPurify, which it uses; the
+	// page services below are replaced once it has loaded.
+	await page.load({ scripts: ['include/js/select2.js', 'include/js/purify.js', 'include/layout.js'] });
 	await page.addScriptTag({ content: `
-		var MESSAGE_LEVEL_NONE = 0, MESSAGE_LEVEL_INFO = 1, MESSAGE_LEVEL_WARN = 2, MESSAGE_LEVEL_ERROR = 3,
-			MESSAGE_LEVEL_CSRF = 4, MESSAGE_LEVEL_MIXED = 5;
 		var theme, pageName, shiftPressed = false, pinnedTooltipElement = null, keyup_delay = 500;
 		var select2SearchRows = 10, multiSelectAllText = 'All', multiSelectCountText = 'selected';
 		var errorReasonTitle = 'Error', errorOnPage = 'Error page', mixedReasonTitle = 'Mixed', mixedOnPage = 'Mixed page';
@@ -73,9 +42,6 @@ async function boot(page, path, body) {
 		function sessionMessageDisplay() { displayed.push(sessionMessage && sessionMessage.message); }
 		function PopupNotice(message, title) { notices.push([message, title]); }
 	` });
-	for (const block of blocks) {
-		await page.addScriptTag({ content: slice(block) });
-	}
 }
 
 const skinPage = `
@@ -110,7 +76,7 @@ function handlerCounts() {
 	};
 }
 
-test('reapplying the skin updates only the conditional controls in the changed form', async ({ page }) => {
+test('reapplying the skin updates only the conditional controls in the changed form', async ({ cactiPage: page }) => {
 	const body = `
 		<form id="device">
 			<select name="version"><option>2</option><option>3</option></select>
@@ -135,7 +101,7 @@ test('reapplying the skin updates only the conditional controls in the changed f
 	await expect(user).toBeDisabled();
 });
 
-test('repeated applySkin passes leave one handler per control', async ({ page }) => {
+test('repeated applySkin passes leave one handler per control', async ({ cactiPage: page }) => {
 	await boot(page, 'host.php', skinPage);
 
 	// The first pass takes the no-theme branch and sets the theme; the later
@@ -169,7 +135,7 @@ test('repeated applySkin passes leave one handler per control', async ({ page })
 });
 
 for (const [action, selected] of [['tree', '#treeview'], ['list', '#listview'], ['preview', '#preview']]) {
-	test(`graph view ${action} tab exposes aria-selected as an attribute`, async ({ page }) => {
+	test(`graph view ${action} tab exposes aria-selected as an attribute`, async ({ cactiPage: page }) => {
 		await boot(page, `graph_view.php?action=${action}`, `
 			<a class="lefttab" id="tab-graphs">Graphs</a>
 			<a id="preview">Preview</a><a id="listview">List</a><a id="treeview">Tree</a>`);
@@ -180,7 +146,7 @@ for (const [action, selected] of [['tree', '#treeview'], ['list', '#listview'], 
 	});
 }
 
-test('password checks run once after typing pauses, and plain delayKeyup still adds handlers', async ({ page }) => {
+test('password checks run once after typing pauses, and plain delayKeyup still adds handlers', async ({ cactiPage: page }) => {
 	await boot(page, 'user_admin.php', skinPage + '<input id="filter">');
 	await page.evaluate(() => {
 		window.checks = [];
@@ -205,7 +171,7 @@ test('password checks run once after typing pauses, and plain delayKeyup still a
 	await expect.poll(() => page.evaluate(() => typed), { timeout: 3000 }).toBe(2);
 });
 
-test('the button of a masked field shows and hides only its own value', async ({ page }) => {
+test('the button of a masked field shows and hides only its own value', async ({ cactiPage: page }) => {
 	await boot(page, 'host.php', skinPage + `<input type="password" id="snmp_community" value="public">
 		<button type="button" class="formUnmask" aria-controls="snmp_community" aria-pressed="false"><i class="ti ti-eye"></i></button>`);
 	// A partial page load runs applySkin() again. One click must still toggle once.
@@ -224,7 +190,7 @@ test('the button of a masked field shows and hides only its own value', async ({
 	await expect(button.locator('i')).toHaveClass('ti ti-eye');
 });
 
-test('raiseMessage shows its own message once and keeps the pending one', async ({ page }) => {
+test('raiseMessage shows its own message once and keeps the pending one', async ({ cactiPage: page }) => {
 	await boot(page, 'settings.php', '');
 	// With nothing pending, and then with a pending message that must survive.
 	await page.evaluate(() => raiseMessage('Title', 'Header', 'first', MESSAGE_LEVEL_INFO));
@@ -237,7 +203,7 @@ test('raiseMessage shows its own message once and keeps the pending one', async 
 	expect(await page.evaluate(() => sessionMessage)).toEqual({ message: 'pending', level: 1 });
 });
 
-test('session notices keep their titles', async ({ page }) => {
+test('session notices keep their titles', async ({ cactiPage: page }) => {
 	await boot(page, 'host.php', '');
 	await page.evaluate(() => {
 		sessionNotices = [{ message: 'Saved', title: 'Device Saved', level: MESSAGE_LEVEL_INFO }];
@@ -246,7 +212,7 @@ test('session notices keep their titles', async ({ page }) => {
 	expect(await page.evaluate(() => notices)).toEqual([['Saved', 'Device Saved']]);
 });
 
-test('untyped session notices, such as the created graphs list, open the Operation successful dialog', async ({ page }) => {
+test('untyped session notices, such as the created graphs list, open the Operation successful dialog', async ({ cactiPage: page }) => {
 	await boot(page, 'graphs_new.php', '');
 	const shown = await page.evaluate(() => {
 		const seen = [];
@@ -269,20 +235,20 @@ test('untyped session notices, such as the created graphs list, open the Operati
 	});
 });
 
-test('drill-down labels work with jQuery 4, which has no jQuery.trim', async ({ page }) => {
+test('drill-down labels work with jQuery 4, which has no jQuery.trim', async ({ cactiPage: page }) => {
 	await boot(page, 'graph_view.php', `
-		<div class="graphDrillDownToggle"><div class="iconWrapper">
+		<div class="graphDrillDownToggle"><span class="graphDrillDownMenu" role="button" tabindex="0">Menu</span><div class="iconWrapper">
 			<a class="iconLink" href="#"><i class="ti ti-star"></i>  Plugin Action  </a>
 		</div></div>`);
 	expect(await page.evaluate(() => typeof $.trim)).toBe('undefined');
-	await page.evaluate(() => labelGraphDrilldownIcons($('.graphDrillDownToggle')));
+	// Opening the strip labels its icons; that code is local to initGraphDrilldown().
+	await page.evaluate(() => { initGraphDrilldown(); $('.graphDrillDownMenu').trigger('click'); });
 	await expect(page.locator('.iconLabel')).toHaveText('Plugin Action');
 });
 
 for (const [tree, action] of [[false, 'view-preview'], [true, 'view-tree']]) {
-	test(`MRTG links carry a query string in the ${action} view`, async ({ page }) => {
+	test(`MRTG links carry a query string in the ${action} view`, async ({ cactiPage: page }) => {
 		await boot(page, 'graph_view.php', `${tree ? '<div id="navigation"></div>' : ''}<a id="graph_5_mrtg" href="#">MRTG</a>`);
-		await page.addScriptTag({ content: slice('function initializeGraphs(') });
 		await page.evaluate(() => {
 			window.urlPath = '/cacti/';
 			window.pageName = 'graph_view.php';

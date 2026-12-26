@@ -31,6 +31,9 @@ on:
       - 'tests/Unit/Core/SchedulerMonthlyNextStartTest.php'
       - 'lib/api_scheduler.php'
       - 'tests/js/snmp_controls.test.js'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tests/js/helpers/**'
       - 'tests/e2e/discovery/**'
       - 'tests/e2e/Dockerfile'
       - 'tests/e2e/docker-compose.yml'
@@ -81,6 +84,9 @@ on:
       - 'tests/Unit/Core/SchedulerMonthlyNextStartTest.php'
       - 'lib/api_scheduler.php'
       - 'tests/js/snmp_controls.test.js'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tests/js/helpers/**'
       - 'tests/e2e/discovery/**'
       - 'tests/e2e/Dockerfile'
       - 'tests/e2e/docker-compose.yml'
@@ -177,6 +183,9 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26'
+      # The test runs the real include/layout.js in happy-dom, a root dev dependency.
+      - name: Install the JavaScript test dependencies
+        run: npm ci --ignore-scripts
       - name: SNMP form regression tests
         run: node --test tests/js/snmp_controls.test.js
       - name: Install Chromium system dependencies

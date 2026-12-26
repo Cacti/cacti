@@ -1,26 +1,17 @@
 /* Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later. */
 'use strict';
 
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('../fixtures/layout');
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '../../..');
-require('./fixture-coverage').collectCoverage(test);
 const htmlSource = fs.readFileSync(path.join(root, 'lib/html.php'), 'utf8');
 const methods = ['stddev', 'fill', 'float'];
 if (htmlSource.includes("$('.rabsolute')")) methods.push('absolute');
 const preferences = [['skmethod', 'method_avg', 'ravgnan', 'avg'], ['skills', 'kills_5', 'rkills', '5'], ['skstddev', 'stddev_2', 'rstddev', '2']];
 if (htmlSource.includes("$('.skabsmax')")) preferences.push(['skabsmax', 'absmax_3', 'rabsmax', '3']);
 const markup = execFileSync(process.env.CACTI_TEST_PHP || 'php', [path.join(root, 'tests/fixtures/Core/GraphDrilldownMarkup.php'), 'browser'], { encoding: 'utf8' });
-
-function sourceFunction(source, name, next) {
-	const start = source.indexOf('function ' + name + '(');
-	const end = source.indexOf('\nfunction ' + next, start);
-	expect(start).toBeGreaterThan(-1);
-	expect(end).toBeGreaterThan(start);
-	return '\n'.repeat(source.slice(0, start).split('\n').length - 1) + source.slice(start, end);
-}
 
 async function setup(page, delay = 0) {
 	const requests = [];
@@ -35,7 +26,8 @@ async function setup(page, delay = 0) {
 		} else if (url.pathname.endsWith('/spikekill.php')) {
 			requests.push({ method: request.method(), data: request.postDataJSON() });
 			await route.fulfill({ contentType: 'application/json', body: '{"results":"Fixture result"}' });
-		} else if (url.searchParams.get('action') === 'spikesave') {
+		} else if (url.searchParams.get('action') === 'spikesave' || (request.method() === 'POST' && request.postDataJSON().action === 'spikesave')) {
+			// layout.js moves the action of a POST from the URL into the body.
 			requests.push({ method: request.method(), data: request.postDataJSON() });
 			await route.fulfill({ body: '' });
 		} else {
@@ -45,11 +37,7 @@ async function setup(page, delay = 0) {
 	await page.goto('http://cacti-fixture/graph_view.php');
 	await page.addStyleTag({ content: '.graphWrapperOuter {margin:20px;width:400px}.graphimage {width:400px;height:80px;background:gray}.drillDown {display:inline-block;width:16px;height:16px}' });
 	await page.addStyleTag({ path: path.join(root, 'include/css/graph_drilldown.css') });
-	await page.addScriptTag({ path: path.join(root, 'include/js/jquery.js') });
-	await page.addScriptTag({ path: path.join(root, 'include/js/jquery-ui.js') });
-	const layout = fs.readFileSync(path.join(root, 'include/layout.js'), 'utf8');
-	await page.addScriptTag({ content: sourceFunction(layout, 'labelVisibleGraphActions', 'initializeGraphs') + '\n//# sourceURL=http://cacti-fixture/include/layout.js' });
-	await page.addScriptTag({ content: sourceFunction(layout, 'removeSpikes', 'redrawGraph') + '\n//# sourceURL=http://cacti-fixture/include/layout.js' });
+	await page.load();
 	const php = fs.readFileSync(path.join(root, 'lib/html.php'), 'utf8');
 	const start = php.indexOf('\tvar spikeKillOpen = false;', php.indexOf('function html_spikekill_js()'));
 	const end = php.indexOf('\t</script>', start);
@@ -74,7 +62,7 @@ async function open(page, graph) {
 	await page.locator(`#g${graph} .iconLink.spikekill`).click();
 }
 
-test('the real SpikeKill action supports keyboard activation and Escape cleanup', async ({ page }) => {
+test('the real SpikeKill action supports keyboard activation and Escape cleanup', async ({ cactiPage: page }) => {
 	const requests = await setup(page);
 	await page.locator('#g1 .graphDrillDownMenu').focus();
 	await page.keyboard.press('Enter');
@@ -91,7 +79,7 @@ test('the real SpikeKill action supports keyboard activation and Escape cleanup'
 	expect(requests.filter(request => request.graph === '1')).toHaveLength(2);
 });
 
-test('switching graphs cancels pending SpikeKill responses', async ({ page }) => {
+test('switching graphs cancels pending SpikeKill responses', async ({ cactiPage: page }) => {
 	const requests = await setup(page, 300);
 	await open(page, 1);
 	await open(page, 2);
@@ -103,7 +91,7 @@ test('switching graphs cancels pending SpikeKill responses', async ({ page }) =>
 	expect(await page.evaluate(() => httpErrors)).toEqual([]);
 });
 
-test('closing while a request is pending does not resurrect the submenu', async ({ page }) => {
+test('closing while a request is pending does not resurrect the submenu', async ({ cactiPage: page }) => {
 	await setup(page, 300);
 	await open(page, 1);
 	await page.locator('#g1 .graphDrillDownMenu').focus();
@@ -114,7 +102,7 @@ test('closing while a request is pending does not resurrect the submenu', async 
 });
 
 for (const method of methods) for (const dryrun of [false, true]) {
-	test(`SpikeKill ${method} ${dryrun ? 'dry run' : 'mutation'} sends a CSRF-protected POST for the selected graph`, async ({ page }) => {
+	test(`SpikeKill ${method} ${dryrun ? 'dry run' : 'mutation'} sends a CSRF-protected POST for the selected graph`, async ({ cactiPage: page }) => {
 		const requests = await setup(page);
 		await open(page, 2);
 		await page.locator(`#g2 .${dryrun ? 'd' : 'r'}${method}`).click();
@@ -128,16 +116,16 @@ for (const method of methods) for (const dryrun of [false, true]) {
 }
 
 for (const [name, , setting, value] of preferences) {
-	test(`SpikeKill ${setting} preference changes use CSRF-protected POST`, async ({ page }) => {
+	test(`SpikeKill ${setting} preference changes use CSRF-protected POST`, async ({ cactiPage: page }) => {
 		const requests = await setup(page);
 		await open(page, 1);
 		await page.locator('#g1 .' + name).click();
 		await expect.poll(() => requests.find(request => request.method)).toBeTruthy();
-		expect(requests.find(request => request.method)).toEqual({ method: 'POST', data: { setting, id: value, __csrf_magic: 'fixture-token' } });
+		expect(requests.find(request => request.method)).toEqual({ method: 'POST', data: { action: 'spikesave', setting, id: value, __csrf_magic: 'fixture-token' } });
 	});
 }
 
-test('late responses are ignored even when cancellation does not stop completion', async ({ page }) => {
+test('late responses are ignored even when cancellation does not stop completion', async ({ cactiPage: page }) => {
 	await setup(page, 300);
 	await open(page, 1);
 	await page.evaluate(() => { spikeKillRequest.abort = () => {}; });
@@ -149,7 +137,7 @@ test('late responses are ignored even when cancellation does not stop completion
 });
 
 for (const detached of [false, true]) {
-	test(`a response for a ${detached ? 'removed' : 'closed'} graph is discarded`, async ({ page }) => {
+	test(`a response for a ${detached ? 'removed' : 'closed'} graph is discarded`, async ({ cactiPage: page }) => {
 		await setup(page, 300);
 		await open(page, 1);
 		await page.locator('#g1').evaluate((element, remove) => {
@@ -162,7 +150,7 @@ for (const detached of [false, true]) {
 	});
 }
 
-test('request failures clear pending state and report the HTTP error', async ({ page }) => {
+test('request failures clear pending state and report the HTTP error', async ({ cactiPage: page }) => {
 	await setup(page);
 	await page.route('**/*action=spikemenu*', route => route.fulfill({ status: 500, body: 'Fixture failure' }));
 	await open(page, 1);
@@ -171,7 +159,7 @@ test('request failures clear pending state and report the HTTP error', async ({ 
 });
 
 
-test('the active action toggles the submenu and an outside click closes it', async ({ page }) => {
+test('the active action toggles the submenu and an outside click closes it', async ({ cactiPage: page }) => {
 	await setup(page);
 	await open(page, 1);
 	await expect(page.locator('#g1 .spikekillParent')).toBeVisible();
@@ -183,7 +171,7 @@ test('the active action toggles the submenu and an outside click closes it', asy
 	await expect(page.locator('.spikekillParent')).toHaveCount(0);
 });
 
-test('a submenu near the right edge remains on screen and accepts keyboard selection', async ({ page }) => {
+test('a submenu near the right edge remains on screen and accepts keyboard selection', async ({ cactiPage: page }) => {
 	await setup(page);
 	await page.locator('#g1').evaluate(element => { element.style.marginLeft = (document.documentElement.clientWidth - 150) + 'px'; });
 	await open(page, 1);

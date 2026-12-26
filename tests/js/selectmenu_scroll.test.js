@@ -14,137 +14,103 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const test = require('node:test');
-const vm = require('node:vm');
+const { layoutWindow } = require('./helpers/layout');
 
-const layoutSource = fs.readFileSync(
-	path.join(__dirname, '..', '..', 'include', 'layout.js'),
-	'utf8'
-);
+// applySkin() with the page-behaviour steps this file does not test replaced
+// by no-ops; `steps` replaces named steps with the given functions.
+function skinWindow(t, steps = {}) {
+	const window = layoutWindow(t, { globals: { CsrfMagic: { end() {} }, keyup_delay: 500 } });
 
-function extractFunction(name) {
-	const start = layoutSource.indexOf(`function ${name}(`);
-
-	assert.notEqual(start, -1, `${name}() must exist`);
-
-	const bodyStart = layoutSource.indexOf('{', start);
-	let depth = 0;
-
-	for (let offset = bodyStart; offset < layoutSource.length; offset++) {
-		if (layoutSource[offset] === '{') {
-			depth++;
-		} else if (layoutSource[offset] === '}') {
-			depth--;
-
-			if (depth === 0) {
-				return layoutSource.slice(start, offset + 1);
-			}
-		}
+	for (const name of ['labelVisibleGraphActions', 'setSelectMenus', 'setGraphTabs', 'setupSortable', 'setupBreadcrumbs',
+		'applyTableSizing', 'setupPageTimeout', 'setupSpecialKeys', 'setupCollapsible', 'ajaxAnchors',
+		'applySelectorVisibilityAndActions', 'setupObjectChange', 'makeFiltersResponsive', 'setupResponsiveMenuAndTabs',
+		'setupButtonStyle', 'setupSelectmenuScrollClose']) {
+		window[name] = () => {};
 	}
 
-	throw new Error(`Unable to extract ${name}()`);
+	Object.assign(window, steps);
+
+	return window;
 }
 
-test('scroll handlers close initialized select menus without duplicate bindings', () => {
-	const windowObject = {};
-	const selects = [{ initialized: true, closes: 0 }, { initialized: false, closes: 0 }];
-	let boundEvent;
-	let menuOpen = true;
-	let selectScans = 0;
-	let scrollHandler;
-	let selectedContainers;
+test('scroll handlers close initialized select menus without duplicate bindings', (t) => {
+	const window = layoutWindow(t, {
+		html: '<div class="cactiConsoleContentArea"></div><div class="cactiGraphContentArea"></div>' +
+			'<div class="cactiGraphContentAreaPreview"></div><div class="cactiTreeNavigationArea"></div>' +
+			'<select id="ready"></select><select id="plain"></select>',
+	});
+	const containers = ['cactiConsoleContentArea', 'cactiGraphContentArea', 'cactiGraphContentAreaPreview', 'cactiTreeNavigationArea']
+		.map((name) => window.document.querySelector(`.${name}`));
+	const closes = { ready: 0, plain: 0 };
+	let instanceChecks = 0;
 
-	function jquery(selector) {
-		if (typeof selector === 'string' && selector.startsWith('.cactiConsoleContentArea')) {
-			selectedContainers = selector;
+	// The widget itself is not under test: only "was it initialized" and "was it closed".
+	window.$.fn.selectmenu = function (action) {
+		if (action === 'instance') {
+			instanceChecks++;
 
-			return {
-				add: (target) => {
-					assert.equal(target, windowObject);
-
-					return {
-						rebind: (bound, handler) => {
-							assert.equal(bound, 'scroll.cactiSelectmenu');
-
-							boundEvent = bound;
-							scrollHandler = handler;
-						}
-					};
-				}
-			};
+			return this[0].id === 'ready' ? {} : undefined;
 		}
 
-		if (selector === 'select') {
-			selectScans++;
+		assert.equal(action, 'close');
+		closes[this[0].id]++;
 
-			return {
-				each: (callback) => selects.forEach(select => callback.call(select))
-			};
-		}
+		return this;
+	};
 
-		if (selector === '.ui-selectmenu-open') {
-			return { length: menuOpen ? 1 : 0 };
-		}
+	window.setupSelectmenuScrollClose();
+	window.setupSelectmenuScrollClose();
 
-		return {
-			selectmenu: (action) => {
-				if (action === 'instance') {
-					return selector.initialized ? {} : undefined;
-				}
-
-				assert.equal(action, 'close');
-				selector.closes++;
-			}
-		};
+	for (const target of [...containers, window]) {
+		assert.equal(window.$._data(target, 'events').scroll.length, 1, 'one scroll handler per scroll container');
+		assert.equal(window.$._data(target, 'events').scroll[0].namespace, 'cactiSelectmenu');
 	}
 
-	const context = vm.createContext({ $: jquery, window: windowObject });
-	vm.runInContext(extractFunction('setupSelectmenuScrollClose'), context, { filename: 'include/layout.js' });
-	context.setupSelectmenuScrollClose();
+	// With a menu open, a scroll closes the initialized select only.
+	const menu = window.document.createElement('div');
 
-	assert.match(selectedContainers, /\.cactiConsoleContentArea/);
-	assert.match(selectedContainers, /\.cactiGraphContentArea/);
-	assert.match(selectedContainers, /\.cactiTreeNavigationArea/);
-	assert.equal(boundEvent, 'scroll.cactiSelectmenu');
-	assert.equal(typeof scrollHandler, 'function');
+	menu.className = 'ui-selectmenu-open';
+	window.document.body.append(menu);
+	containers[0].dispatchEvent(new window.Event('scroll')); // scroll does not bubble
+	assert.deepEqual(closes, { ready: 1, plain: 0 });
+	assert.equal(instanceChecks, 2);
 
-	scrollHandler();
-	assert.equal(selects[0].closes, 1);
-	assert.equal(selects[1].closes, 0);
-	assert.equal(selectScans, 1);
-
-	menuOpen = false;
-	scrollHandler();
-	assert.equal(selectScans, 1);
+	// Without an open menu the selects are not even scanned.
+	menu.remove();
+	containers[0].dispatchEvent(new window.Event('scroll')); // scroll does not bubble
+	assert.equal(instanceChecks, 2);
+	assert.deepEqual(closes, { ready: 1, plain: 0 });
 });
 
-test('applySkin binds scroll handling after theme widgets initialize', () => {
-	const themeReadyPosition = layoutSource.indexOf('themeReady();');
-	const setupPosition = layoutSource.indexOf('setupSelectmenuScrollClose();', themeReadyPosition);
+test('applySkin binds scroll handling after theme widgets initialize', (t) => {
+	const order = [];
+	const window = skinWindow(t, {
+		themeReady: () => order.push('themeReady'),
+		setupSelectmenuScrollClose: () => order.push('setupSelectmenuScrollClose'),
+	});
 
-	assert.notEqual(themeReadyPosition, -1);
-	assert.ok(setupPosition > themeReadyPosition);
+	window.applySkin();
+
+	assert.deepEqual(order, ['themeReady', 'setupSelectmenuScrollClose']);
 });
 
-test('repeated skin setup keeps one blinking interval and preserves other timers', () => {
-	const start = layoutSource.indexOf('// Setup blinking');
-	const end = layoutSource.indexOf('/* applySkin() runs more than once', start);
-	assert.ok(start > 0 && end > start);
+test('repeated skin setup keeps one blinking interval and preserves other timers', (t) => {
+	const window = skinWindow(t);
 	const intervals = new Map([[1, () => {}]]);
 	let nextId = 1;
-	const context = vm.createContext({
-		setInterval(callback, delay) {
-			assert.equal(delay, 1200);
-			const id = ++nextId;
-			intervals.set(id, callback);
-			return id;
-		},
-		clearInterval(id) { intervals.delete(id); },
-	});
-	vm.runInContext(`function applySkin() { ${layoutSource.slice(start, end)} }`, context);
-	for (let transition = 0; transition < 100; transition++) context.applySkin();
+
+	window.setInterval = (callback, delay) => {
+		assert.equal(delay, 1200);
+		const id = ++nextId;
+		intervals.set(id, callback);
+
+		return id;
+	};
+	window.clearInterval = (id) => { intervals.delete(id); };
+
+	for (let transition = 0; transition < 100; transition++) window.applySkin();
+
 	assert.equal(intervals.size, 2);
 	assert.equal(intervals.has(1), true);
 });

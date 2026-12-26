@@ -1,11 +1,10 @@
 /* Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later. */
 'use strict';
 
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('../fixtures/layout');
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '../../..');
-require('./fixture-coverage').collectCoverage(test);
 
 const automationRows = ['automation_spacer', 'automation_enabled', 'automation_pattern', 'automation_host_template_id', 'automation_title', 'automation_max_members'];
 const templateRows = ['name', 'spacer1', 'gprint_prefix', 'gprint_format', 'graph_type', 'total', 'total_type', 'total_prefix', 'order_type', ...automationRows];
@@ -34,16 +33,6 @@ function editorScript() {
 	return '\n'.repeat(source.slice(0, open).split('\n').length - 1) + body + '\n//# sourceURL=http://cacti-fixture/aggregate_templates.php';
 }
 
-// toggleFields() comes from include/layout.js unchanged.
-function toggleFieldsScript() {
-	const source = fs.readFileSync(path.join(root, 'include/layout.js'), 'utf8');
-	const start = source.indexOf('function toggleFields(fields');
-	const end = source.indexOf('\n}\n', start);
-	expect(start).toBeGreaterThan(-1);
-	expect(end).toBeGreaterThan(start);
-	return source.slice(start, end + 2);
-}
-
 async function openEditor(page, graphTemplateId, total) {
 	await page.setContent('<!DOCTYPE html><form id="template_edit"><input id="id" value="' + (graphTemplateId ? 5 : 0) + '">' +
 		'<select id="graph_template_id"><option value="0">None</option><option value="3">Traffic</option></select>' +
@@ -57,13 +46,12 @@ async function openEditor(page, graphTemplateId, total) {
 		document.getElementById('graph_template_id').value = id;
 		document.getElementById('total').value = value;
 	}, [String(graphTemplateId), String(total)]);
-	await page.addScriptTag({ path: path.join(root, 'include/js/jquery.js') });
-	await page.addScriptTag({ path: path.join(root, 'include/js/jquery-ui.js') });
-	await page.addScriptTag({ content: toggleFieldsScript() });
+	// toggleFields() is the real one from include/layout.js.
+	await page.load();
 	await page.addScriptTag({ content: editorScript() });
 }
 
-test('an aggregate template shows its automation fields with the template settings', async ({ page }) => {
+test('an aggregate template shows its automation fields with the template settings', async ({ cactiPage: page }) => {
 	await openEditor(page, 3, 1);
 	for (const name of automationRows) {
 		await expect(page.locator(`#row_${name}`), name).toBeVisible();
@@ -77,7 +65,7 @@ test('an aggregate template shows its automation fields with the template settin
 	await expect(page.locator('#total_prefix')).toHaveValue('');
 });
 
-test('a new aggregate template hides the automation fields until a graph template is chosen', async ({ page }) => {
+test('a new aggregate template hides the automation fields until a graph template is chosen', async ({ cactiPage: page }) => {
 	await openEditor(page, 0, 2);
 	for (const name of automationRows) {
 		await expect(page.locator(`#row_${name}`), name).toBeHidden();
