@@ -119,3 +119,29 @@ test('jQuery UI selectmenus refresh after a security level change without leakin
 	await expect(page.locator('#row_snmp_password')).toBeVisible();
 	expect(await page.evaluate(() => ['selectmenu' in window, window.snmp_updating])).toEqual([false, false]);
 });
+
+test('Change Device Settings submits the confirmation of a ticked passphrase', async ({ page }) => {
+	const host = fs.readFileSync(path.join(root, 'host.php'), 'utf8');
+	const script = host.match(/^function device_change_javascript\(\)[^]*?<script[^>]*>([^]*?)<\/script>/m)[1];
+	const names = ['snmp_password', 'snmp_priv_passphrase'];
+	const passwords = names.map(name => `<input type="checkbox" id="t_${name}" name="t_${name}"><input type="password" id="${name}" name="${name}"><input type="password" id="${name}_confirm" name="${name}_confirm">`).join('');
+	await page.setContent(`<form id="action_confirm"><div class="confirm_actions">${passwords}</div></form>`);
+	await page.addScriptTag({ path: path.join(root, 'include/js/jquery.js') });
+	await page.addScriptTag({ path: path.join(root, 'include/js/jquery-ui.js') });
+	await page.addScriptTag({ content: layoutFunctions(['setupObjectChange']) });
+	await page.addScriptTag({ content: script });
+	await page.evaluate(() => setupObjectChange());
+
+	const submitted = () => page.evaluate(() => Object.fromEntries(new FormData(document.getElementById('action_confirm'))));
+	expect(await submitted()).not.toHaveProperty('snmp_password');
+
+	const expected = {};
+	for (const name of names) {
+		await page.locator(`#t_${name}`).check();
+		await page.locator(`#${name}`).fill('typed-value');
+		await expect(page.locator(`#${name}_confirm`)).toBeEnabled();
+		await page.locator(`#${name}_confirm`).fill('typed-value');
+		Object.assign(expected, { [`t_${name}`]: 'on', [name]: 'typed-value', [`${name}_confirm`]: 'typed-value' });
+	}
+	expect(await submitted()).toEqual(expected);
+});
