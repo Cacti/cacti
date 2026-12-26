@@ -1,0 +1,1 @@
+Fix AKCP sensor lookup, failed Nimble reads stored as 0, Duplicate name limits, ping targets with a port, CLI and log messages, and outdated theme cache versions
