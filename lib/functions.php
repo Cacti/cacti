@@ -1064,13 +1064,16 @@ function set_user_setting(string $config_name, mixed $value, mixed $user = null)
 			ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)',
 			[$user, $config_name, $value]);
 
-		$_SESSION[OPTIONS_USER][$config_name] = $value;
-		$settings_user[$config_name]['value'] = $value;
+		// these copies hold the session user's settings, not those of another account being edited
+		if ($user == ($_SESSION[SESS_USER_ID] ?? 0)) {
+			$_SESSION[OPTIONS_USER][$config_name] = $value;
+			$settings_user[$config_name]['value'] = $value;
+		}
 	}
 }
 
 /**
- * Determines if a value exists for the current user/setting specified
+ * Determines if a value exists for the user/setting specified
  *
  * @param string $config_name The name of the configuration setting as
  *                            specified $settings_user array in
@@ -1079,27 +1082,16 @@ function set_user_setting(string $config_name, mixed $value, mixed $user = null)
  *                            configuration value for
  */
 function user_setting_exists(string $config_name, mixed $user_id) : bool {
-	static $exists_user_setting = [];
-
-	// We use isset instead of array_key_exists so that
-	// if we never had a value, we can see if we got on
-	// but once we know we have one, assume we always
-	// will
-	if (!isset($config_name[$exists_user_setting])) {
-		$value = 0;
-
-		if (db_table_exists('settings_user')) {
-			$value = db_fetch_cell_prepared('SELECT COUNT(*)
-				FROM settings_user
-				WHERE name = ?
-				AND user_id = ?',
-				[$config_name, $user_id]);
-		}
-
-		$exists_user_setting[$config_name] = ($value !== false && $value > 0);
+	if (!db_table_exists('settings_user')) {
+		return false;
 	}
 
-	return $exists_user_setting[$config_name];
+	// Not cached: a setting can be saved or cleared later in the same request.
+	return db_fetch_cell_prepared('SELECT COUNT(*)
+		FROM settings_user
+		WHERE name = ?
+		AND user_id = ?',
+		[$config_name, $user_id]) > 0;
 }
 
 /**
@@ -1251,14 +1243,19 @@ function read_user_group_setting(string $config_name, mixed $user_id) : string|f
 function read_user_setting(string $config_name, mixed $default = false, bool $force = false, mixed $user = 0) : mixed {
 	global $config;
 
-	// users must have cacti user auth turned on to use this, or the guest account must be active
+	// An omitted request variable is an empty string, which names no other user.
+	$user = $user === '' ? 0 : $user;
+
 	if ($user == 0 && isset($_SESSION[SESS_USER_ID])) {
 		$effective_uid = $_SESSION[SESS_USER_ID];
 	} else {
 		$effective_uid = $user;
 	}
 
-	if (!$force) {
+	// the cache holds the session user's settings, so another user's are read from the database and not stored
+	$use_cache = $effective_uid == ($_SESSION[SESS_USER_ID] ?? 0);
+
+	if (!$force && $use_cache) {
 		if (isset($_SESSION[OPTIONS_USER])) {
 			$user_config_array = $_SESSION[OPTIONS_USER];
 		}
@@ -1289,10 +1286,12 @@ function read_user_setting(string $config_name, mixed $default = false, bool $fo
 			$user_config_array[$config_name] = read_default_user_setting($config_name);
 		}
 
-		$set_var = CACTI_WEB ? '_SESSION' : 'config';
-		$set_key = CACTI_WEB ? OPTIONS_USER : 'config_user_options_array';
+		if ($use_cache) {
+			$set_var = CACTI_WEB ? '_SESSION' : 'config';
+			$set_key = CACTI_WEB ? OPTIONS_USER : 'config_user_options_array';
 
-		${$set_var}[$set_key] = $user_config_array;
+			${$set_var}[$set_key] = $user_config_array;
+		}
 	}
 
 	return $user_config_array[$config_name];
@@ -1341,7 +1340,7 @@ function set_config_option(string $config_name, mixed $value, bool $remote = fal
 		[$config_name, $value]);
 
 	if ($remote && !is_remote_path_setting($config_name)) {
-		$gone_time = read_config_option('poller_interval') * 2;
+		$gone_time = 2 * read_poller_interval();
 
 		$pollers = array_rekey(
 			db_fetch_assoc('SELECT id,
@@ -1699,6 +1698,24 @@ function read_config_option(string $config_name, bool $force = false) : mixed {
 }
 
 /**
+ * Finds the Poller Interval in seconds
+ *
+ * The stored value can be empty, text, zero or negative, for example after a
+ * hand edit of the settings table. None of those is an interval, so the
+ * default of the setting applies, which keeps arithmetic and SQL built from
+ * the interval valid.
+ *
+ * @param bool $force Pull the data from the database, as read_config_option() does
+ *
+ * @return int The Poller Interval, always greater than zero
+ */
+function read_poller_interval(bool $force = false) : int {
+	$interval = (int) read_config_option('poller_interval', $force);
+
+	return $interval > 0 ? $interval : 300;
+}
+
+/**
  * get_selected_theme - checks the user settings and if the user selected
  * theme is set, returns it otherwise returns the system default.
  *
@@ -1994,8 +2011,10 @@ function is_error_message() : bool {
 
 /**
  * Get the level for the current message
+ *
+ * @param mixed $current_message The message, MESSAGE_LEVEL_NONE when it is plain text
  */
-function get_message_level(array $current_message) : int {
+function get_message_level(mixed $current_message) : int {
 	$current_level = MESSAGE_LEVEL_NONE;
 
 	if (isset($current_message['level'])) {
@@ -2018,8 +2037,10 @@ function get_message_level(array $current_message) : int {
 
 /**
  * Get the title for the current message
+ *
+ * @param mixed $current_message The message, null when it is plain text
  */
-function get_message_title(array $current_message) : mixed {
+function get_message_title(mixed $current_message) : mixed {
 	$current_title = null;
 
 	if (isset($current_message['title'])) {
@@ -2085,8 +2106,23 @@ function get_message_max_type(mixed $output_messages = null) : int {
 		$output_messages = $_SESSION[SESS_MESSAGES];
 	}
 
+	// display_output_messages() shows text in place of the whole list as one error message
+	if ($output_messages !== null && !is_array($output_messages)) {
+		$output_messages = ['custom_error' => ['level' => MESSAGE_LEVEL_ERROR, 'message' => $output_messages]];
+	}
+
 	if (is_array($output_messages)) {
 		foreach ($output_messages as $current_message_id => $current_message) {
+			// display_output_messages() shows a plain-text message as an error
+			if (!is_array($current_message)) {
+				$current_message = ['level' => MESSAGE_LEVEL_ERROR, 'message' => $current_message];
+			}
+
+			// and shows no message that has no text
+			if (empty($current_message['message'])) {
+				continue;
+			}
+
 			$current_level = get_message_level($current_message);
 
 			if ($current_level == MESSAGE_LEVEL_NONE && isset($messages[$current_message_id])) {
@@ -2215,6 +2251,11 @@ function raise_message_html(mixed $message_id, string $message = '', int $messag
 
 	if ($need_session) {
 		cacti_session_start();
+	}
+
+	// text stored in place of the list is shown as one error, so keep it as an entry
+	if (isset($_SESSION[SESS_MESSAGES]) && !is_array($_SESSION[SESS_MESSAGES])) {
+		$_SESSION[SESS_MESSAGES] = empty($_SESSION[SESS_MESSAGES]) ? [] : ['custom_error' => ['level' => MESSAGE_LEVEL_ERROR, 'message' => $_SESSION[SESS_MESSAGES], 'title' => null]];
 	}
 
 	$_SESSION[SESS_MESSAGES] ??= [];
@@ -3108,9 +3149,7 @@ function update_host_status(int $status, int $host_id, Net_Ping &$ping, int $pin
 	}
 
 	// a Stream state the Stream plugin has not refreshed for two polling cycles is not known
-	$poller_interval = (int) read_config_option('poller_interval');
-
-	[$status, $stream_error, $stream_up] = host_stream_availability($status, $host, time(), 2 * ($poller_interval > 0 ? $poller_interval : 300));
+	[$status, $stream_error, $stream_up] = host_stream_availability($status, $host, time(), 2 * read_poller_interval());
 
 	// initialize fail and recovery dates correctly
 	if ($host['status_fail_date'] == '') {
@@ -7377,9 +7416,7 @@ function sanitize_uri(string $uri) : string {
 		']', '{',
 		'}', ';',
 		'!', '(',
-		')', '\\',
-		"\0", "\r",
-		"\n"
+		')', '\\'
 	];
 
 	static $drop_char_replace = [
@@ -7391,9 +7428,7 @@ function sanitize_uri(string $uri) : string {
 		'', '',
 		'', '',
 		'', '',
-		'', '',
-		'', '',
-		''
+		'', ''
 	];
 
 	if (is_urlencoded($uri)) {
@@ -7406,11 +7441,15 @@ function sanitize_uri(string $uri) : string {
 		 * as having none and picked up a second one, and a URI beginning '?'
 		 * was given another '?' instead of an '&'. */
 		if (!str_contains($uri, 'action=')) {
-			$uri = $uri . (str_contains($uri, '?') ? '&' : '?') . 'action=' . gnrv('action');
+			$action = gnrv('action');
+			$uri    = $uri . (str_contains($uri, '?') ? '&' : '?') . 'action=' . (is_array($action) ? '' : $action);
 		}
 	}
 
 	$uri = str_replace($drop_char_match, $drop_char_replace, strip_tags($uri));
+
+	// no address needs a control character, and browsers drop tabs and line breaks anywhere in one
+	$uri = preg_replace('/[\x00-\x1F\x7F]+/', '', $uri) ?? $uri;
 
 	/* a network-path reference (//host or /\host) would redirect off-site.
 	 * Browsers strip leading C0 controls and whitespace (WHATWG: tab, LF, FF,
@@ -8826,7 +8865,7 @@ function calculate_percentiles(array $data, mixed $percentile = 95, bool $whiske
 }
 
 function get_timeinstate(array $host, bool $return_as_date = false) : string {
-	$interval = read_config_option('poller_interval');
+	$interval = read_poller_interval();
 
 	if ($host['availability_method'] == 0) {
 		$time = 0;

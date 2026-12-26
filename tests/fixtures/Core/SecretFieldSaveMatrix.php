@@ -109,6 +109,9 @@ namespace Cacti\Test\SecretFieldSave {
 	function read_config_option($name) {
 		return 300;
 	}
+	function read_poller_interval() {
+		return 300;
+	}
 	function raise_message($id, ...$args) {
 		$GLOBALS['messages'][] = $id;
 	}

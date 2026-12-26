@@ -1669,7 +1669,7 @@ function get_device_records(int &$total_rows, int $rows) : mixed {
 
 	$total_rows = get_total_row_data($_SESSION[SESS_USER_ID], $sql, $sql_params, 'device');
 
-	$poller_interval = read_config_option('poller_interval');
+	$poller_interval = read_poller_interval();
 
 	$sql_order = get_order_string();
 	$sql_limit = 'LIMIT ' . ($rows * (grv('page') - 1)) . ',' . $rows;

@@ -37,6 +37,8 @@ beforeEach(function () {
 	$this->previous_config  = $config;
 	$this->previous_session = $_SESSION ?? null;
 
+	// user 7 is the session user, so the settings read comes from this copy and not from the database
+	$_SESSION[SESS_USER_ID] = 7;
 	$_SESSION[OPTIONS_USER] = ['hide_disabled' => ''];
 
 	$this->conn = new FakeMySQLPDO();
