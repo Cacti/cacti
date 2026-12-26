@@ -36,6 +36,15 @@ test('device, SNMP, database redaction, host template deletion, and installer ha
 		->and($dev['bg_calls'][1][1])->toContain('--')
 		->and($dev['bg_calls'][2][1])->toContain('--')
 		->and($dev['mgr_hostname_err'])->toBeTrue()
+		->and($dev['hostname_refused'])->toBe(array(
+			'-badhost'               => array(true, true),
+			'tcp:-badhost'           => array(true, true),
+			'UDP6:[-badhost]'        => array(true, true),
+			'[-badhost]'             => array(true, true),
+			'[[-badhost]'            => array(true, true),
+			'udp:tcp:-badhost'       => array(true, true),
+			'bad host'               => array(true, true),
+		))
 		->and($dev['templates_count'])->toBeGreaterThan(0);
 
 	$del = cacti_test_isolated_probe($devProbe, array('host_templates_delete'));

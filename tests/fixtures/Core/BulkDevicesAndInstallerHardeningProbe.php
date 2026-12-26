@@ -475,6 +475,22 @@ try {
 	form_save();
 	$mgr_hostname_err = isset($_SESSION['sess_error_fields']['hostname']);
 
+	// a transport or brackets do not hide a hostname the commands could read as an option;
+	// an accepted save needs the database, so cacti_hostname_is_command_safe() is tested on its own
+	$hostname_refused = array();
+
+	foreach (array('-badhost', 'tcp:-badhost', 'UDP6:[-badhost]', '[-badhost]', '[[-badhost]', 'udp:tcp:-badhost', 'bad host') as $hostname) {
+		$_SESSION['sess_error_fields'] = array();
+		api_device_save(0, 0, 'Dev', $hostname, 'pub', 2, '', '', 161, 500, '', 2, 1, 23, 400, 1, '', '', '', '', '', '');
+		$device = isset($_SESSION['sess_error_fields']['hostname']);
+
+		$_SESSION['sess_error_fields']   = array();
+		$GLOBALS['bulk_req']['hostname'] = $hostname;
+		form_save();
+
+		$hostname_refused[$hostname] = array($device, isset($_SESSION['sess_error_fields']['hostname']));
+	}
+
 	// 6. install/functions.php install_setup_get_templates
 	$GLOBALS['bulk_php_binary'] = PHP_BINARY;
 	$templates = install_setup_get_templates();
@@ -487,6 +503,7 @@ try {
 		'logs'             => $GLOBALS['bulk_logs'],
 		'dev_hostname_err' => $dev_hostname_err,
 		'mgr_hostname_err' => $mgr_hostname_err,
+		'hostname_refused' => $hostname_refused,
 		'templates_count'  => count($templates),
 	), JSON_THROW_ON_ERROR);
 } finally {

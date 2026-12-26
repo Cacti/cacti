@@ -914,7 +914,7 @@ function form_save() {
 			$save['id']                       = get_request_var('id');
 			$save['description']              = form_input_validate(trim(get_nfilter_request_var('description')), 'description', '', false, 3);
 			$save['hostname']                 = form_input_validate(trim(get_nfilter_request_var('hostname')), 'hostname', '', false, 3);
-			if ($save['hostname'] !== '' && ($save['hostname'][0] === '-' || preg_match('/[\x00-\x1f\x7f\s]/', $save['hostname']))) {
+			if ($save['hostname'] !== '' && !cacti_hostname_is_command_safe($save['hostname'])) {
 				raise_message(3);
 				$_SESSION['sess_error_fields']['hostname'] = 'hostname';
 			}
