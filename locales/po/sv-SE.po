@@ -1,5 +1,5 @@
 msgid ""
-msgstr "Project-Id-Version: \nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-11-23 18:35-0800\nPO-Revision-Date: 2026-12-26 12:11+0000\nLast-Translator: Daniel Nylander <daniel@danielnylander.se>\nLanguage-Team: Swedish <https://translate.cacti.net/projects/cacti/core-v1-2-x/sv/>\nLanguage: sv-SE\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=n != 1;\nX-Generator: Weblate 5.11.4\n"
+msgstr "Project-Id-Version: \nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-11-23 18:35-0800\nPO-Revision-Date: 2026-12-26 12:23+0000\nLast-Translator: Daniel Nylander <daniel@danielnylander.se>\nLanguage-Team: Swedish <https://translate.cacti.net/projects/cacti/core-v1-2-x/sv/>\nLanguage: sv-SE\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=n != 1;\nX-Generator: Weblate 5.11.4\n"
 
 #: about.php include/global_arrays.php lib/html.php
 msgid "About Cacti"
@@ -5570,7 +5570,7 @@ msgstr "Du har inte tillåtelse att komma åt den här delen av Cacti."
 
 #: include/auth.php
 msgid "Plugin Disabled"
-msgstr "Insticksmodul inaktiverat"
+msgstr "Insticksmodulen är inaktiverad"
 
 #: include/auth.php
 msgid "This plugin is currently disabled."
@@ -10640,7 +10640,7 @@ msgstr "När grundläggande autentisering används visas avloggningsoptionen i a
 
 #: include/global_settings.php
 msgid "Single Logout (SLO) URL"
-msgstr "Single Logout (SLO) URL"
+msgstr "URL för gemensam utloggning (SLO)"
 
 #: include/global_settings.php
 msgid "The absolute http or https URL of your identity provider's Single Logout (SLO) endpoint.  To show the Cacti logout message afterwards, configure the identity provider to return the browser to the Cacti page logout.php?action=slo."
@@ -13353,7 +13353,7 @@ msgstr "Ingen fil vald"
 
 #: lib/html.php
 msgid "Time Graph View"
-msgstr "Time Graph View"
+msgstr "Tidsstyrd grafvy"
 
 #: lib/html.php
 msgid "SpikeKill Results"
@@ -13657,7 +13657,7 @@ msgstr "Bättre"
 
 #: lib/html.php
 msgid "Worse"
-msgstr "Worse"
+msgstr "Sämre"
 
 #: lib/html_filter.php
 msgid "Apply filter to table"
