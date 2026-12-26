@@ -815,6 +815,7 @@ Cacti CHANGELOG
 -feature: Add an SELinux policy module for Cacti on RHEL 10 family systems, and start cactid through the PHP binary so systemd can run it under SELinux
 -feature: Add Console > Configuration > Admin Notifications to enable, disable and set the debounce interval of each administrative notification, with a plugin API to register and unregister them
 -feature: Send the Admin Notifications a Remote Data Collector records while offline to the main Cacti server when it recovers
+-feature#9972: New device template Aruba OSCX VSX switch 
 
 1.2.31
 -security#GHSA-23g4-vf2j-94w4: CVE-2026-39894 RRDtool metric shift via LC_NUMERIC locale comma decimal formatting
