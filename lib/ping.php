@@ -136,6 +136,14 @@ class Net_Ping {
 			// clean up hostname if specifying snmp_transport
 			$this->host['hostname'] = $this->strip_ip_address($this->host['hostname']);
 
+			// the hostname is the ping or fping target; refuse one they could read as an option
+			if (str_starts_with($this->host['hostname'], '-')) {
+				cacti_log('WARNING: ICMP Ping Error: invalid hostname ' . $this->host['hostname']);
+				$this->ping_response = 'ICMP Ping Error: invalid hostname ' . $this->host['hostname'];
+
+				return false;
+			}
+
 			/* determine the host's ip address
 			 * this prevents from command injection as well*/
 			if ($this->is_ipaddress($this->host['hostname'])) {

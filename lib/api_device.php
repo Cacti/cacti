@@ -1310,6 +1310,14 @@ function api_device_save(int $id, int $device_template_id, string $description, 
 
 	$save['description']          = form_input_validate($description, 'description', '', false, 3);
 	$save['hostname']             = form_input_validate(trim($hostname), 'hostname', '', false, 3);
+
+	// the hostname reaches the SNMP and ping commands as their target; refuse one they
+	// could read as an option, or one with whitespace or a control character
+	if ($save['hostname'] !== '' && !cacti_hostname_is_command_safe($save['hostname'])) {
+		raise_message(3);
+		$_SESSION[SESS_ERROR_FIELDS]['hostname'] = 'hostname';
+	}
+
 	$save['notes']                = form_input_validate($notes, 'notes', '', true, 3);
 	$save['location']             = form_input_validate($location, 'location', '', true, 3);
 

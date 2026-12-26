@@ -931,6 +931,7 @@ function snmpagent_notification(string $notification, string $mib, array $varbin
 					$args = array_merge([
 						'-v', '1',
 						'-c', $notification_manager['snmp_community'],
+						'--',
 						$snmp_trap_receiver,
 						$enterprise_oid,
 						'', '6', $specific_trap_number, ''
@@ -943,6 +944,7 @@ function snmpagent_notification(string $notification, string $mib, array $varbin
 					}
 
 					$args = array_merge($args, [
+						'--',
 						$snmp_trap_receiver,
 						'', $enterprise_oid
 					], $snmp_notification_varbinds);
@@ -986,6 +988,7 @@ function snmpagent_notification(string $notification, string $mib, array $varbin
 					}
 
 					$args = array_merge($args, [
+						'--',
 						$snmp_trap_receiver,
 						'', $enterprise_oid
 					], $snmp_notification_varbinds);
