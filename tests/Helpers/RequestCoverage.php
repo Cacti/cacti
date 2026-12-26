@@ -37,7 +37,8 @@ if ($requestCoverageDirectory !== false && $requestCoverageDirectory !== '') {
 		foreach ($data as $file => $lines) {
 			$file = str_replace('\\', '/', $file);
 
-			if (!str_starts_with($file, $root . '/') || str_contains($file, '/vendor/')) {
+			// eval()'d code has no file to hash
+			if (!str_starts_with($file, $root . '/') || str_contains($file, '/vendor/') || str_contains($file, "eval()'d code")) {
 				continue;
 			}
 			$portable[$file]  = $lines;

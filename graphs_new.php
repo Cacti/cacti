@@ -123,7 +123,39 @@ function store_get_selected_dq_index(int $snmp_query_id) : mixed {
 	return $selected;
 }
 
+/**
+ * Ends a request to create graphs on a device or from a graph template that would leave the
+ * current user with a graph they may not manage, and returns them to the page.
+ *
+ * @param int   $host_id         The device of the new graphs, or 0 for none.
+ * @param mixed $selected_graphs The graph templates ('cg') and data query indexes ('sg') selected.
+ */
+function new_graphs_require_allowed(int $host_id, mixed $selected_graphs) : void {
+	$template_ids = array_keys($selected_graphs['cg'] ?? []);
+
+	foreach ($selected_graphs['sg'] ?? [] as $output_types) {
+		foreach (array_keys($output_types) as $output_type_id) {
+			$template_ids[] = db_fetch_cell_prepared('SELECT graph_template_id FROM snmp_query_graph WHERE id = ?', [$output_type_id]);
+		}
+	}
+
+	$allowed = !in_array(false, $template_ids, true) && ($host_id == 0 || cacti_sizeof(get_manageable_devices([$host_id])) > 0);
+
+	foreach ($template_ids as $template_id) {
+		$allowed = $allowed && cacti_sizeof(get_manageable_graphs_after_change([0], $host_id, (int) $template_id)) > 0;
+	}
+
+	if (!$allowed) {
+		raise_message('permission_denied');
+
+		cacti_redirect('graphs_new.php');
+	}
+}
+
 function form_save() : void {
+	// a negative device means none, and both steps read the same value
+	srv('host_id', max(0, (int) gfrv('host_id')));
+
 	if (isrv('save_component_graph')) {
 		$form_data = [];
 
@@ -159,11 +191,7 @@ function form_save() : void {
 		$_SESSION['sess_graphs_new_form'] = cacti_js_encode($form_data);
 		$_SESSION['sess_grn_returnto']    = 'graphs_new.php';
 
-		if (!isrv('host_id')) {
-			$host_id = 0;
-		} else {
-			$host_id = gfrv('host_id');
-		}
+		$host_id = grv('host_id');
 
 		if (!isrv('host_template_id')) {
 			$host_template_id = 0;
@@ -172,6 +200,8 @@ function form_save() : void {
 		}
 
 		if (isset($selected_graphs)) {
+			new_graphs_require_allowed($host_id, $selected_graphs);
+
 			top_header();
 			html_graph_new_graphs('graphs_new.php', $host_id, $host_template_id, $selected_graphs);
 			bottom_footer();
@@ -200,6 +230,8 @@ function host_reload_query() : void {
 
 function host_new_graphs_save(int $host_id) : void {
 	$selected_graphs_array = cacti_unserialize(stripslashes(gnrv('selected_graphs_array')));
+
+	new_graphs_require_allowed($host_id, $selected_graphs_array);
 
 	$values    = [];
 	$form_data = [];
