@@ -1,0 +1,1 @@
+Correct offline automation, discovery counts, overrun averages and warnings that depended on the notification debounce

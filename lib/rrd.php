@@ -955,8 +955,8 @@ function rrdtool_process_restart(object $process) : bool {
 
 	cacti_log(sprintf('WARNING: Detected RRDtool Crash, restarted the process (attempt %d of %d).', $attempts + 1, RRDTOOL_MAX_RESTARTS), false, 'RRDTOOL');
 
-	if (function_exists('debounce_run_notification')) {
-		debounce_run_notification('rrdtool_command_crash');
+	if (function_exists('debounce_run_notification') && debounce_run_notification('rrdtool_command_crash')) {
+		admin_email(__('Cacti System Warning'), __('WARNING: Cacti detected an RRDtool Crash and restarted the process.  See the Cacti Log for details.'));
 	}
 
 	return true;

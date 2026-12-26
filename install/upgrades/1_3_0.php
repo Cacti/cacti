@@ -1969,7 +1969,9 @@ function upgrade_admin_notifications_1_3_0_state(string $id, array $notification
 		WHERE hash = ?',
 		[$hash]);
 
-	db_begin_transaction();
+	if (!db_begin_transaction()) {
+		return [];
+	}
 
 	if ($imported) {
 		$status = db_install_execute('INSERT INTO admin_notifications_state
@@ -1993,13 +1995,12 @@ function upgrade_admin_notifications_1_3_0_state(string $id, array $notification
 			[$state['last_sent'], $state['last_sent'], $imported ? 1 : 0, $imported ? 1 : 0, $notification['id']]);
 	}
 
-	if ($status != DB_STATUS_SUCCESS) {
-		db_rollback_transaction();
-
-		return [];
+	// the settings hold the only copy until the commit succeeded
+	if ($status == DB_STATUS_SUCCESS && db_commit_transaction()) {
+		return $state['settings'];
 	}
 
-	db_commit_transaction();
+	db_rollback_transaction();
 
-	return $state['settings'];
+	return [];
 }
