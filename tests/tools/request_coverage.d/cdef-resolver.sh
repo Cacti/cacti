@@ -1,0 +1,2 @@
+# dispatch: lib/cdef.php lib/Cdef/CdefResolver.php tests/phpunit-cdef.xml tests/Coverage/CdefCoverageTest.php tests/Helpers/CdefCoverageBootstrap.php tests/Unit/Core/Rrd/CdefResolverTest.php tests/tools/run_cdef_coverage.sh
+run_command_probe tests/tools/run_cdef_coverage.sh '^(lib/cdef\.php|lib/Cdef/|tests/(phpunit-cdef\.xml|Coverage/CdefCoverageTest\.php|Helpers/CdefCoverageBootstrap\.php|Unit/Core/Rrd/CdefResolverTest\.php|tools/run_cdef_coverage\.sh))'

@@ -1,0 +1,1 @@
+Stop the VDEF editor submitting a duplicate id field that made new VDEFs fail validation, and resolve VDEFs with recursive, too deep or too large nested references to an empty definition with a logged error instead of exhausting the PHP stack

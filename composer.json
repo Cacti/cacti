@@ -134,12 +134,14 @@
     "prefer-stable": true,
     "autoload": {
         "psr-4": {
+            "Cacti\\Cdef\\": "lib/Cdef/",
             "Cacti\\Logging\\": "lib/Logging/",
             "Cacti\\Console\\": "lib/Console/",
             "Cacti\\Auth\\": "lib/Auth/",
             "Cacti\\HtmlSanitizer\\": "lib/HtmlSanitizer/",
             "Cacti\\Http\\": "lib/Http/",
             "Cacti\\RateLimiter\\": "lib/RateLimiter/",
+            "Cacti\\Vdef\\": "lib/Vdef/",
             "Cacti\\Clock\\": "lib/Clock/",
             "Cacti\\Psr\\": "lib/Psr/"
         },
