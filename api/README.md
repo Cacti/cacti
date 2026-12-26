@@ -1,6 +1,6 @@
-# Cacti RESTful Slim API
+# Cacti RESTful API
 
-This project provides a RESTful API for accessing Cacti monitoring data using the Slim PHP framework.
+This project provides a RESTful API for accessing Cacti monitoring data. Requests are routed by Cacti's own router, `Cacti\Http\Router` in `lib/Http/`; the routes are in `include/router.php`.
 
 ## Overview
 
@@ -90,7 +90,7 @@ The API uses URL path versioning. All endpoints are prefixed with a version numb
 
 ## Usage
 
-1. Install dependencies with Composer.
+1. Install Cacti's Composer dependencies into `include/vendor`. The API needs no separate install.
 2. Configure your web server to serve the `public/` directory.
 3. Access the API endpoints as described above using the versioned URLs (e.g., `/v1/info/hosts`).
 
