@@ -47,13 +47,19 @@ if [ -z "$CSRF" ]; then
 fi
 
 # Authenticate via /index.php (auth_login.php does not load global.php on its own).
-run_curl -o /dev/null \
+run_curl -L -o /tmp/c04_login \
     --data-urlencode "action=login" \
     --data-urlencode "login_username=lowpriv" \
     --data-urlencode "login_password=cacti-e2e-lowpriv" \
     --data-urlencode "__csrf_magic=$CSRF" \
-    --data-urlencode "realm=local" \
+    --data-urlencode "realm=0" \
     'http://127.0.0.1/index.php'
+
+# Without a signed-in user every page below is denied and proves nothing.
+if "${DC[@]}" exec -T cacti-master grep -q '<title>Login to Cacti</title>' /tmp/c04_login; then
+    echo "FAIL: lowpriv could not sign in" >&2
+    exit 1
+fi
 
 assert_denied() {
     local path="$1"
@@ -69,30 +75,18 @@ assert_denied() {
     status=$(cat /tmp/c04_status)
     "${DC[@]}" exec -T cacti-master cat /tmp/c04_body > "$body" 2>/dev/null || true
 
-    # Acceptable outcomes: 403, OR final URL was a permission-denied / login page
-    # (status 200 OK on those is fine because the protected resource itself was not served).
-    if [ "$status" = "403" ]; then
-        echo "[04] $path -> 403 OK"
+    # Only Cacti's own refusal counts. A login page would mean the session was
+    # lost, not that the realm check ran.
+    if grep -q '<title>Permission Denied</title>' "$body"; then
+        echo "[04] $path -> permission denied page OK (status=$status)"
         rm -f "$body"
         return 0
     fi
 
-    if grep -qiE 'permission[ _]?denied|access.*denied|you are not allowed|please log in|auth_login\.php' "$body"; then
-        echo "[04] $path -> denied via redirect/markup OK (status=$status)"
-        rm -f "$body"
-        return 0
-    fi
-
-    # If the page rendered the protected admin UI, that's a fail.
-    if grep -qE 'id="user_admin"|name="action" value="user_edit"|<title>[^<]*Settings' "$body"; then
-        echo "FAIL: low-priv user reached protected resource $path (status=$status)" >&2
-        head -c 400 "$body" >&2
-        rm -f "$body"
-        return 1
-    fi
-
-    echo "[04] $path -> status=$status, no admin UI in body OK"
+    echo "FAIL: low-priv user was not refused $path (status=$status)" >&2
+    head -c 400 "$body" >&2
     rm -f "$body"
+    return 1
 }
 
 rc=0

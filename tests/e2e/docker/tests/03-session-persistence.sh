@@ -40,7 +40,7 @@ FINAL_URL=$(run_curl -L \
     --data-urlencode "login_username=admin" \
     --data-urlencode "login_password=cacti-e2e-admin" \
     --data-urlencode "__csrf_magic=$CSRF" \
-    --data-urlencode "realm=local" \
+    --data-urlencode "realm=0" \
     'http://127.0.0.1/index.php')
 
 LOGIN_BODY=$("${DC[@]}" exec -T cacti-master cat /tmp/c03_post)

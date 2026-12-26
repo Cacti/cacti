@@ -33,7 +33,7 @@ if [ -z "$MASTER_CONTAINER" ]; then
 	exit 1
 fi
 docker cp "../../fixtures/plugins/$FIXTURE/." "$MASTER_CONTAINER:/var/www/html/plugins/$FIXTURE"
-"${DC[@]}" exec -T cacti-master chown -R www-data:www-data "/var/www/html/plugins/$FIXTURE"
+"${DC[@]}" exec -T -u root cacti-master chown -R www-data:www-data "/var/www/html/plugins/$FIXTURE"
 "${DC[@]}" exec -T cacti-master rm -f "$COOKIE_JAR"
 
 run_curl -L -o /tmp/c08_login_form 'http://127.0.0.1/index.php'
@@ -49,7 +49,7 @@ run_curl -L -o /tmp/c08_login_result \
 	--data-urlencode 'login_username=admin' \
 	--data-urlencode 'login_password=cacti-e2e-admin' \
 	--data-urlencode "__csrf_magic=$CSRF" \
-	--data-urlencode 'realm=local' \
+	--data-urlencode 'realm=0' \
 	'http://127.0.0.1/index.php'
 
 LOGIN_BODY=$("${DC[@]}" exec -T cacti-master cat /tmp/c08_login_result)

@@ -71,37 +71,12 @@ if ! ipv6_forward_ready; then
 	exit 1
 fi
 
-# The CA baked into the OpenLDAP image has expired, so issue a short-lived CA
-# and a server certificate for "openldap" and point slapd at them. Cacti then
-# verifies the server under the default TLS Certificate Requirements (demand)
-# for SSL, StartTLS and an ldaps:// URI. libldap reads ldap.conf once per
-# process, so Apache restarts its children gracefully to pick up the CA.
-"${DC[@]}" exec -T -u root openldap bash <<'TLS'
-set -euo pipefail
-d=/container/run/service/slapd/assets/certs
-cd "$d"
-openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj '/CN=Cacti E2E LDAP CA' \
-	-keyout e2e-ca.key -out e2e-ca.crt 2>/dev/null
-openssl req -newkey rsa:2048 -nodes -subj '/CN=openldap' \
-	-keyout e2e-ldap.key -out e2e-ldap.csr 2>/dev/null
-printf 'subjectAltName=DNS:openldap\nextendedKeyUsage=serverAuth\n' > e2e-ldap.ext
-openssl x509 -req -in e2e-ldap.csr -CA e2e-ca.crt -CAkey e2e-ca.key -CAcreateserial \
-	-days 2 -extfile e2e-ldap.ext -out e2e-ldap.crt 2>/dev/null
-chown openldap:openldap e2e-ldap.key e2e-ldap.crt e2e-ca.crt
-ldapmodify -Q -Y EXTERNAL -H ldapi:/// <<LDIF
-dn: cn=config
-changetype: modify
-replace: olcTLSCACertificateFile
-olcTLSCACertificateFile: $d/e2e-ca.crt
--
-replace: olcTLSCertificateFile
-olcTLSCertificateFile: $d/e2e-ldap.crt
--
-replace: olcTLSCertificateKeyFile
-olcTLSCertificateKeyFile: $d/e2e-ldap.key
-LDIF
-TLS
-"${DC[@]}" exec -T openldap cat /container/run/service/slapd/assets/certs/e2e-ca.crt \
+# ldap/entrypoint.sh issues the server certificate from a CA made on first
+# start. Trust that CA so Cacti verifies the server under the default TLS
+# Certificate Requirements (demand) for SSL, StartTLS and an ldaps:// URI.
+# libldap reads ldap.conf once per process, so Apache restarts its children
+# gracefully to pick up the CA.
+"${DC[@]}" exec -T openldap cat /etc/ldap/tls/ca.crt \
 	| "${DC[@]}" exec -T -u root cacti-master sh -c 'mkdir -p /etc/ldap && cat > /etc/ldap/cacti-e2e-ca.crt && echo "TLS_CACERT /etc/ldap/cacti-e2e-ca.crt" > /etc/ldap/ldap.conf'
 "${DC[@]}" exec -T cacti-master apachectl -k graceful
 web_ready=0
