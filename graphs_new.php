@@ -1033,7 +1033,8 @@ function graphs() : void {
 	form_hidden_box('save_component_graph', '1', '');
 
 	if (!ierv('host_id')) {
-		form_hidden_box('host_id', $host['id'], '0');
+		// Only the device filter should match $('#host_id') after its dialog moves outside the form.
+		print html_hidden_input('host_id', $host['id']);
 		form_hidden_box('host_template_id', $host['host_template_id'], '0');
 	}
 
