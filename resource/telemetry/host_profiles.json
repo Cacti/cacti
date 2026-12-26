@@ -1,0 +1,255 @@
+{
+  "node_disk": {
+    "name": "Node Exporter - NVMe Namespace",
+    "validation": "Synthetic fixtures only; no host, disk, or container daemon validation",
+    "fields": {
+      "read_ops": {
+        "metric": "node_disk_reads_completed_total",
+        "label": "Completed reads",
+        "unit": "reads/second",
+        "rrd_type": "DERIVE",
+        "min": 0,
+        "max": null,
+        "native_type": "integer"
+      },
+      "write_ops": {
+        "metric": "node_disk_writes_completed_total",
+        "label": "Completed writes",
+        "unit": "writes/second",
+        "rrd_type": "DERIVE",
+        "min": 0,
+        "max": null,
+        "native_type": "integer"
+      },
+      "read_time": {
+        "metric": "node_disk_read_time_seconds_total",
+        "label": "Read service time",
+        "unit": "seconds/second",
+        "rrd_type": "DDERIVE",
+        "min": 0,
+        "max": null,
+        "native_type": "number"
+      },
+      "write_time": {
+        "metric": "node_disk_write_time_seconds_total",
+        "label": "Write service time",
+        "unit": "seconds/second",
+        "rrd_type": "DDERIVE",
+        "min": 0,
+        "max": null,
+        "native_type": "number"
+      },
+      "read_bytes": {
+        "metric": "node_disk_read_bytes_total",
+        "label": "Read throughput",
+        "unit": "Bytes/second",
+        "rrd_type": "DERIVE",
+        "min": 0,
+        "max": null,
+        "native_type": "integer"
+      },
+      "write_bytes": {
+        "metric": "node_disk_written_bytes_total",
+        "label": "Write throughput",
+        "unit": "Bytes/second",
+        "rrd_type": "DERIVE",
+        "min": 0,
+        "max": null,
+        "native_type": "integer"
+      },
+      "io_current": {
+        "metric": "node_disk_io_now",
+        "label": "Outstanding IO",
+        "unit": "operations",
+        "rrd_type": "GAUGE",
+        "min": 0,
+        "max": null,
+        "native_type": "integer"
+      }
+    },
+    "custom_graphs": [
+      {
+        "key": "read_latency",
+        "numerator": "read_time",
+        "denominator": "read_ops",
+        "unit": "milliseconds/read"
+      },
+      {
+        "key": "write_latency",
+        "numerator": "write_time",
+        "denominator": "write_ops",
+        "unit": "milliseconds/write"
+      }
+    ],
+    "sources": [
+      "https://github.com/prometheus/node_exporter/blob/b9e296a911c8beaf89177362e75cc80bfa89eb7e/collector/diskstats_linux.go",
+      "https://github.com/prometheus/node_exporter/blob/b9e296a911c8beaf89177362e75cc80bfa89eb7e/collector/diskstats_common.go",
+      "https://github.com/prometheus/node_exporter/blob/b9e296a911c8beaf89177362e75cc80bfa89eb7e/collector/cpu_linux.go",
+      "https://github.com/prometheus/node_exporter/blob/b9e296a911c8beaf89177362e75cc80bfa89eb7e/collector/meminfo_linux.go"
+    ],
+    "metadata_fields": [
+      "index",
+      "name",
+      "identity"
+    ],
+    "query_name": "Node Exporter - NVMe Namespace (Fractional Counters)"
+  },
+  "node_host": {
+    "name": "Node Exporter - Host Resources",
+    "validation": "Synthetic fixtures only; no host, disk, or container daemon validation",
+    "fields": {
+      "cpu_idle": {
+        "metric": "node_cpu_seconds_total",
+        "label": "Average CPU idle",
+        "unit": "CPU share",
+        "rrd_type": "DDERIVE",
+        "min": 0,
+        "max": 1.05,
+        "native_type": "number"
+      },
+      "cpu_count": {
+        "metric": "node_cpu_seconds_total",
+        "label": "Current CPU count",
+        "unit": "logical CPUs",
+        "rrd_type": "GAUGE",
+        "min": 0,
+        "max": null,
+        "native_type": "integer"
+      },
+      "cpu_user": {
+        "metric": "node_cpu_seconds_total",
+        "label": "Average CPU user time including guest",
+        "unit": "CPU share",
+        "rrd_type": "DDERIVE",
+        "min": 0,
+        "max": 1.05,
+        "native_type": "number"
+      },
+      "cpu_system": {
+        "metric": "node_cpu_seconds_total",
+        "label": "Average CPU system time",
+        "unit": "CPU share",
+        "rrd_type": "DDERIVE",
+        "min": 0,
+        "max": 1.05,
+        "native_type": "number"
+      },
+      "memory_available": {
+        "metric": "node_memory_MemAvailable_bytes",
+        "label": "Available host memory",
+        "unit": "Bytes",
+        "rrd_type": "GAUGE",
+        "min": 0,
+        "max": null,
+        "native_type": "integer"
+      },
+      "memory_total": {
+        "metric": "node_memory_MemTotal_bytes",
+        "label": "Total host memory",
+        "unit": "Bytes",
+        "rrd_type": "GAUGE",
+        "min": 0,
+        "max": null,
+        "native_type": "integer"
+      }
+    },
+    "custom_graphs": [
+      {
+        "key": "cpu_utilization",
+        "numerator": "cpu_idle",
+        "denominator": "cpu_count",
+        "unit": "percent"
+      }
+    ],
+    "sources": [
+      "https://github.com/prometheus/node_exporter/blob/b9e296a911c8beaf89177362e75cc80bfa89eb7e/collector/diskstats_linux.go",
+      "https://github.com/prometheus/node_exporter/blob/b9e296a911c8beaf89177362e75cc80bfa89eb7e/collector/diskstats_common.go",
+      "https://github.com/prometheus/node_exporter/blob/b9e296a911c8beaf89177362e75cc80bfa89eb7e/collector/cpu_linux.go",
+      "https://github.com/prometheus/node_exporter/blob/b9e296a911c8beaf89177362e75cc80bfa89eb7e/collector/meminfo_linux.go"
+    ],
+    "metadata_fields": [
+      "index",
+      "name",
+      "identity"
+    ],
+    "query_name": "Node Exporter - Host Resources (Fractional Counters)"
+  },
+  "cadvisor": {
+    "name": "cAdvisor - Containers",
+    "validation": "Synthetic fixtures only; no host, disk, or container daemon validation",
+    "fields": {
+      "cpu_user": {
+        "metric": "container_cpu_user_seconds_total",
+        "label": "Container user CPU time",
+        "unit": "CPU cores",
+        "rrd_type": "DDERIVE",
+        "min": 0,
+        "max": null,
+        "native_type": "number"
+      },
+      "cpu_system": {
+        "metric": "container_cpu_system_seconds_total",
+        "label": "Container system CPU time",
+        "unit": "CPU cores",
+        "rrd_type": "DDERIVE",
+        "min": 0,
+        "max": null,
+        "native_type": "number"
+      },
+      "cpu_throttled": {
+        "metric": "container_cpu_cfs_throttled_seconds_total",
+        "label": "Container CPU throttled duration",
+        "unit": "seconds/second",
+        "rrd_type": "DDERIVE",
+        "min": 0,
+        "max": null,
+        "native_type": "number"
+      },
+      "memory_working": {
+        "metric": "container_memory_working_set_bytes",
+        "label": "Container memory working set",
+        "unit": "Bytes",
+        "rrd_type": "GAUGE",
+        "min": 0,
+        "max": null,
+        "native_type": "integer"
+      },
+      "memory_usage": {
+        "metric": "container_memory_usage_bytes",
+        "label": "Container memory usage",
+        "unit": "Bytes",
+        "rrd_type": "GAUGE",
+        "min": 0,
+        "max": null,
+        "native_type": "integer"
+      },
+      "memory_limit": {
+        "metric": "container_spec_memory_limit_bytes",
+        "label": "Container memory limit (zero means unlimited)",
+        "unit": "Bytes",
+        "rrd_type": "GAUGE",
+        "min": 0,
+        "max": null,
+        "native_type": "integer"
+      },
+      "oom_events": {
+        "metric": "container_oom_events_total",
+        "label": "Container OOM event rate",
+        "unit": "events/second",
+        "rrd_type": "DERIVE",
+        "min": 0,
+        "max": null,
+        "native_type": "integer"
+      }
+    },
+    "sources": [
+      "https://github.com/google/cadvisor/blob/c57813afc32715351dff34ab76a6164bcb0e5c9d/lib/metrics/prometheus.go"
+    ],
+    "metadata_fields": [
+      "index",
+      "name",
+      "identity"
+    ],
+    "query_name": "cAdvisor - Containers (Fractional Counters)"
+  }
+}

@@ -1,0 +1,121 @@
+{
+  "local_ib": {
+    "name": "Linux InfiniBand - Local HCA Port",
+    "validation": "Synthetic sysfs and exporter fixtures only; no physical HCA or switch validation",
+    "metadata_fields": [
+      "index",
+      "identity",
+      "name"
+    ],
+    "fields": {
+      "state": {
+        "metric": "cacti_infiniband_state",
+        "label": "Port state",
+        "unit": "State",
+        "rrd_type": "GAUGE",
+        "min": 1,
+        "max": 5,
+        "native_type": "integer"
+      },
+      "physical_state": {
+        "metric": "cacti_infiniband_physical_state",
+        "label": "Physical port state",
+        "unit": "State",
+        "rrd_type": "GAUGE",
+        "min": 1,
+        "max": 7,
+        "native_type": "integer"
+      },
+      "tx_bytes": {
+        "metric": "cacti_infiniband_tx_bytes_total",
+        "label": "Transmit traffic",
+        "unit": "Bytes/second",
+        "rrd_type": "DERIVE",
+        "min": 0,
+        "max": null,
+        "native_type": "integer"
+      },
+      "rx_bytes": {
+        "metric": "cacti_infiniband_rx_bytes_total",
+        "label": "Receive traffic",
+        "unit": "Bytes/second",
+        "rrd_type": "DERIVE",
+        "min": 0,
+        "max": null,
+        "native_type": "integer"
+      },
+      "tx_packets": {
+        "metric": "cacti_infiniband_tx_packets_total",
+        "label": "Transmit packets",
+        "unit": "Packets/second",
+        "rrd_type": "DERIVE",
+        "min": 0,
+        "max": null,
+        "native_type": "integer"
+      },
+      "rx_packets": {
+        "metric": "cacti_infiniband_rx_packets_total",
+        "label": "Receive packets",
+        "unit": "Packets/second",
+        "rrd_type": "DERIVE",
+        "min": 0,
+        "max": null,
+        "native_type": "integer"
+      },
+      "rx_errors": {
+        "metric": "cacti_infiniband_rx_errors_total",
+        "label": "Receive errors",
+        "unit": "Errors/second",
+        "rrd_type": "DERIVE",
+        "min": 0,
+        "max": null,
+        "native_type": "integer"
+      },
+      "tx_discards": {
+        "metric": "cacti_infiniband_tx_discards_total",
+        "label": "Transmit discards",
+        "unit": "Packets/second",
+        "rrd_type": "DERIVE",
+        "min": 0,
+        "max": null,
+        "native_type": "integer"
+      },
+      "link_down": {
+        "metric": "cacti_infiniband_link_down_total",
+        "label": "Link down events",
+        "unit": "Events/second",
+        "rrd_type": "DERIVE",
+        "min": 0,
+        "max": null,
+        "native_type": "integer"
+      },
+      "link_recovery": {
+        "metric": "cacti_infiniband_link_recovery_total",
+        "label": "Link recovery events",
+        "unit": "Events/second",
+        "rrd_type": "DERIVE",
+        "min": 0,
+        "max": null,
+        "native_type": "integer"
+      },
+      "symbol_errors": {
+        "metric": "cacti_infiniband_symbol_errors_total",
+        "label": "Symbol errors",
+        "unit": "Errors/second",
+        "rrd_type": "DERIVE",
+        "min": 0,
+        "max": null,
+        "native_type": "integer"
+      },
+      "tx_wait": {
+        "metric": "cacti_infiniband_tx_wait_total",
+        "label": "Transmit wait",
+        "unit": "Ticks/second",
+        "rrd_type": "DERIVE",
+        "min": 0,
+        "max": null,
+        "native_type": "integer"
+      }
+    }
+  }
+}
