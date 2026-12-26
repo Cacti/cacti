@@ -393,7 +393,7 @@ header_redirect	./data_source_profiles.php				header('Location: data_source_prof
 header_redirect	./data_source_profiles.php			header('Location: data_source_profiles.php');
 header_redirect	./data_source_profiles.php			header('Location: data_source_profiles.php?action=edit&id=' . (empty($profile_id) ? grv('id') : $profile_id));
 header_redirect	./data_source_profiles.php		header('Location: data_source_profiles.php?action=import');
-header_redirect	./data_sources.php									header('Location: data_sources.php?action=ds_edit&id=' . (empty($local_data_id) ? gfrv('local_data_id') : $local_data_id) . '&host_id=' . grv('host_id') . '&view_rrd=' . (isrv('current_rrd') ? gnrv('current_rrd') : '0'));
+header_redirect	./data_sources.php									header('Location: data_sources.php?action=ds_edit&id=' . $local_data_id . '&host_id=' . grv('host_id') . '&view_rrd=' . (isrv('current_rrd') ? gnrv('current_rrd') : '0'));
 header_redirect	./data_sources.php				header('Location: data_sources.php');
 header_redirect	./data_sources.php			header('Location: data_sources.php');
 header_redirect	./data_sources.php			header('Location: data_sources.php');

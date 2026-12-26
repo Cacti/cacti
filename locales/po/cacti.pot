@@ -5107,6 +5107,11 @@ msgstr ""
 
 #: graph_templates.php
 #, php-format
+msgid "Graph Template %d could not be duplicated."
+msgstr ""
+
+#: graph_templates.php
+#, php-format
 msgid "Sync of Graph Template '%s' Resulted in %s Repairs!"
 msgstr ""
 
@@ -5443,6 +5448,11 @@ msgstr ""
 
 #: graphs.php
 msgid "Choose the Data Source to associate with this Graph Item."
+msgstr ""
+
+#: graphs.php
+#, php-format
+msgid "Graph %d could not be duplicated."
 msgstr ""
 
 #: graphs.php

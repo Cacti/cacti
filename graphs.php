@@ -383,14 +383,18 @@ function form_save() : void {
 			if (!is_error_message()) {
 				$local_graph_id = sql_save($save1, 'graph_local');
 
-				/**
-				 * Save the last time a graph was created/updated
-				 * for Caching.
-				 */
-				set_config_option('time_last_change_graph', time());
+				if ($local_graph_id) {
+					/**
+					 * Save the last time a graph was created/updated
+					 * for Caching.
+					 */
+					set_config_option('time_last_change_graph', time());
+				} else {
+					raise_message(2);
+				}
 			}
 
-			if (!is_error_message()) {
+			if (!is_error_message() && !empty($local_graph_id)) {
 				$save2['local_graph_id']  = $local_graph_id;
 				$graph_templates_graph_id = sql_save($save2, 'graph_templates_graph');
 
@@ -411,7 +415,7 @@ function form_save() : void {
 				}
 			}
 
-			if (!is_error_message()) {
+			if (!is_error_message() && !empty($local_graph_id)) {
 				$lg_template_id = db_fetch_cell_prepared('SELECT graph_template_id
 					FROM graph_local
 					WHERE id = ?',
@@ -1448,7 +1452,9 @@ function form_actions() : void {
 				}
 			} elseif (grv('drp_action') == '3') { // duplicate
 				for ($i = 0; ($i < cacti_count($selected_items)); $i++) {
-					api_duplicate_graph($selected_items[$i], 0, gnrv('title_format'));
+					if (api_duplicate_graph($selected_items[$i], 0, gnrv('title_format')) === false) {
+						raise_message('graph_duplicate_failed_' . $selected_items[$i], __('Graph %d could not be duplicated.', $selected_items[$i]), MESSAGE_LEVEL_ERROR);
+					}
 				}
 			} elseif (grv('drp_action') == '4') { // graph -> graph template
 				for ($i = 0; ($i < cacti_count($selected_items)); $i++) {
