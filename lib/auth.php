@@ -1380,8 +1380,8 @@ function auth_augment_roles(string $role_name, array $files) : void {
 	global $user_auth_roles, $user_auth_realm_filenames;
 
 	foreach ($files as $file) {
-		if (array_search($file, $user_auth_realm_filenames, true) !== false) {
-			if (array_search($user_auth_realm_filenames[$file], $user_auth_roles[$role_name], true) === false) {
+		if (isset($user_auth_realm_filenames[$file])) {
+			if (array_search($user_auth_realm_filenames[$file], $user_auth_roles[$role_name] ?? [], true) === false) {
 				$user_auth_roles[$role_name][] = $user_auth_realm_filenames[$file];
 			}
 		} else {

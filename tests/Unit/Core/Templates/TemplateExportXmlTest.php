@@ -177,3 +177,48 @@ test('data query suggested values carry their own and their data template hashes
 		->and(substr_count($xml, '<data_template_id>hash_' . get_hash_version('data_template') . '44444444444444444444444444444444</data_template_id>'))->toBe(2)
 		->and(simplexml_load_string($xml))->not->toBeFalse();
 });
+
+/**
+ * Gives graph template 1 one item that uses CDEF 3, which inherits CDEF 2.
+ *
+ * @param PDO  $conn  The seeded connection
+ * @param bool $cycle Make CDEF 2 inherit CDEF 3 back
+ *
+ * @return void
+ */
+function template_export_inherited_cdefs(PDO $conn, bool $cycle = false) : void {
+	$conn->exec('DROP TABLE graph_templates_item');
+	$conn->exec('CREATE TABLE graph_templates_item (id INTEGER PRIMARY KEY, hash TEXT, graph_template_id INTEGER, local_graph_id INTEGER, sequence INTEGER,
+		task_item_id INTEGER DEFAULT 0, cdef_id INTEGER DEFAULT 0, vdef_id INTEGER DEFAULT 0, gprint_id INTEGER DEFAULT 0)');
+	$conn->exec('INSERT INTO graph_templates_item (id, graph_template_id, local_graph_id, cdef_id) VALUES (1, 1, 0, 3)');
+	$conn->exec("INSERT INTO cdef (id, hash, name) VALUES (1, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'Unused'),
+		(2, 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'Bits'), (3, 'cccccccccccccccccccccccccccccccc', 'Total Bits')");
+	$conn->exec("INSERT INTO cdef_items (id, hash, cdef_id, sequence, type, value) VALUES (1, 'dddddddddddddddddddddddddddddddd', 3, 1, 5, '2')");
+
+	if ($cycle) {
+		$conn->exec("INSERT INTO cdef_items (id, hash, cdef_id, sequence, type, value) VALUES (2, 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee', 2, 1, 5, '3')");
+	}
+}
+
+test('a graph template depends on the CDEF its CDEF inherits, listed first', function () {
+	template_export_inherited_cdefs($this->conn);
+
+	expect(array_keys(resolve_dependencies('graph_template', 1, [])['cdef']))->toBe([2, 3]);
+});
+
+test('CDEFs that inherit each other are each listed once', function () {
+	template_export_inherited_cdefs($this->conn, true);
+
+	$cdefs = array_keys(resolve_dependencies('graph_template', 1, [])['cdef']);
+
+	sort($cdefs);
+
+	expect($cdefs)->toBe([2, 3]);
+});
+
+test('a chain of inherited CDEFs is listed deepest first', function () {
+	template_export_inherited_cdefs($this->conn);
+	$this->conn->exec("INSERT INTO cdef_items (id, hash, cdef_id, sequence, type, value) VALUES (2, 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee', 2, 1, 5, '1')");
+
+	expect(array_keys(resolve_dependencies('graph_template', 1, [])['cdef']))->toBe([1, 2, 3]);
+});

@@ -2747,16 +2747,68 @@ function verify_data_input(string $hash, string $input_string) : array {
 	}
 }
 
+/**
+ * Reads the Data Input whitelist file.
+ *
+ * Without $input_whitelist in config.php the feature is off, CACTI_WHITELIST is
+ * not defined and callers allow every Data Input before calling this.  Once it
+ * is configured, a file that is missing, empty, unreadable or not valid JSON
+ * (an array or object) returns false, and callers then refuse every Data Input
+ * that runs a script or command.  A valid file that is an empty {} or [] is
+ * readable but lists nothing, so it allows every Data Input with a warning for
+ * each entry that is missing.
+ *
+ * @param string $file The whitelist file, CACTI_WHITELIST
+ *
+ * @return array|false The input string of each Data Input hash, or false when the file cannot be used
+ */
+function data_input_whitelist_read(string $file) : array|false {
+	if (!file_exists($file)) {
+		return false;
+	}
+
+	$whitelist = json_decode((string) file_get_contents($file), true);
+
+	if (!is_array($whitelist)) {
+		cacti_log('ERROR: Failed to parse input whitelist file: ' . $file);
+
+		return false;
+	}
+
+	return $whitelist;
+}
+
+/**
+ * Tells whether a Data Input type runs a script or command when it collects.
+ *
+ * These are the types an unusable whitelist must refuse.  The indexed script
+ * query types have an empty input string, because the query XML holds the
+ * command, so the type is the only way to see that they run one.  SNMP, SNMP
+ * query, stream and internal types run no command and still collect.
+ *
+ * @param int $type_id The type_id of the data_input row
+ *
+ * @return bool True when the Data Input runs a script or command
+ */
+function data_input_type_runs_command(int $type_id) : bool {
+	return in_array($type_id, [
+		DATA_INPUT_TYPE_SCRIPT,
+		DATA_INPUT_TYPE_SCRIPT_QUERY,
+		DATA_INPUT_TYPE_PHP_SCRIPT_SERVER,
+		DATA_INPUT_TYPE_QUERY_SCRIPT_SERVER
+	], true);
+}
+
 function verify_data_input_whitelist(string $hash, string $input_string) : mixed {
 	if (!defined('CACTI_WHITELIST')) {
 		return true;
 	}
 
-	if (!file_exists(CACTI_WHITELIST)) {
-		return true;
-	}
+	$whitelist = data_input_whitelist_read(CACTI_WHITELIST);
 
-	$whitelist = json_decode((string) file_get_contents(CACTI_WHITELIST), true);
+	if ($whitelist === false) {
+		return false;
+	}
 
 	if (isset($whitelist[$hash])) {
 		if ($input_string == $whitelist[$hash]) {
@@ -2778,21 +2830,8 @@ function graph_template_whitelist_check(int $graph_template_id) : bool {
 		return true;
 	}
 
-	// whitelist is configured but does not exist, means nothing whitelisted
-	if (!file_exists(CACTI_WHITELIST)) {
-		return false;
-	}
-
-	// load whitelist, but only once within process execution
-	if ($data_input_whitelist == null) {
-		$data_input_whitelist = json_decode((string) file_get_contents(CACTI_WHITELIST), true);
-
-		if ($data_input_whitelist === null) {
-			cacti_log('ERROR: Failed to parse input whitelist file: ' . CACTI_WHITELIST);
-
-			return true;
-		}
-	}
+	// load whitelist, but only once within process execution, failures included
+	$data_input_whitelist ??= data_input_whitelist_read(CACTI_WHITELIST);
 
 	$valid = true;
 
@@ -2813,6 +2852,15 @@ function graph_template_whitelist_check(int $graph_template_id) : bool {
 				FROM data_input
 				WHERE id = ?',
 				[$dii['data_input_id']]);
+
+			// a configured whitelist that cannot be read refuses the Data Inputs that run a command
+			if ($data_input_whitelist === false) {
+				if (is_array($data_input) && data_input_type_runs_command((int) $data_input['type_id'])) {
+					$valid = false;
+				}
+
+				continue;
+			}
 
 			if (isset($data_input_whitelist[$data_input['hash']])) {
 				$found = true;
