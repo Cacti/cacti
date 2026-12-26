@@ -40,16 +40,17 @@ function import_read_package_data(string $file, mixed &$key, bool $preview) : ar
 	$key = $GLOBALS['key'];
 
 	return ['files' => ['file' => [[
-		'name' => 'scripts/sample.txt', 'filesignature' => base64_encode($GLOBALS['signature']), 'data' => base64_encode('sample')
+		'name' => $GLOBALS['package_name'], 'filesignature' => base64_encode($GLOBALS['signature']), 'data' => base64_encode('sample')
 	]]]];
 }
 
-foreach (['import_public_key_meets_minimum', 'import_write_blocked_by_symlink', 'import_package'] as $function) {
+foreach (['import_public_key_meets_minimum', 'import_write_blocked_by_symlink', 'import_package_file_destination', 'import_package'] as $function) {
 	\cacti_fixture_source_function($root . '/lib/import.php', $function, __NAMESPACE__);
 }
 define('IMPORT_PACKAGE_KEY_MIN_BITS', 2048);
-$private        = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
-$GLOBALS['key'] = openssl_pkey_get_details($private)['key'];
+$private                 = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
+$GLOBALS['key']          = openssl_pkey_get_details($private)['key'];
+$GLOBALS['package_name'] = 'scripts/sample.txt';
 
 if (!openssl_sign('sample', $GLOBALS['signature'], $private, OPENSSL_ALGO_SHA256)) {
 	throw new \RuntimeException('Cannot sign sample data');
@@ -62,6 +63,15 @@ $result = import_package('fixture.xml', limitex: false);
 
 if ($result[1] !== ['scripts/sample.txt' => 'rejected']) {
 	throw new \RuntimeException('The import did not report the blocked file');
+}
+
+$GLOBALS['package_name'] = 'scripts/../../escape.php';
+$GLOBALS['messages']     = [];
+$result                  = import_package('fixture.xml', limitex: false);
+
+if ($result[1] !== ['scripts/../../escape.php' => 'rejected']
+	|| !in_array('FATAL: Package file destination outside allowed boundaries: scripts/../../escape.php', $GLOBALS['messages'], true)) {
+	throw new \RuntimeException('The import did not reject and log a destination outside the allowed directories');
 }
 
 $GLOBALS['messages'] = [];

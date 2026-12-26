@@ -26,6 +26,7 @@
 ini_set('zlib.output_compression', '0');
 
 require(__DIR__ . '/../include/cli_check.php');
+require_once(CACTI_PATH_LIBRARY . '/CactiPackage.php');
 require_once(CACTI_PATH_LIBRARY . '/import.php');
 require_once(CACTI_PATH_LIBRARY . '/poller.php');
 require_once(CACTI_PATH_LIBRARY . '/utility.php');
@@ -51,6 +52,7 @@ if (cacti_sizeof($parms)) {
 	$replace_svalues = false;
 	$preview_only    = false;
 	$info_only       = false;
+	$verify_only     = false;
 	$profile_id      = '';
 	$profile_set     = false;
 
@@ -111,6 +113,10 @@ if (cacti_sizeof($parms)) {
 				$info_only = true;
 
 				break;
+			case '--verify':
+				$verify_only = true;
+
+				break;
 			case '--help':
 			case '-H':
 			case '-h':
@@ -129,6 +135,38 @@ if (cacti_sizeof($parms)) {
 
 				exit(1);
 		}
+	}
+
+	if ($verify_only) {
+		$package = CactiPackage::inspect($filename);
+		$files   = CactiPackage::compareInspected($package);
+
+		// The text comes from the Package. Drop C0, DEL and C1 controls so it cannot
+		// move the cursor, retitle or clear the terminal, and bidi and zero-width
+		// characters so one file name cannot look like another. Text that is not
+		// UTF-8 has its invalid bytes replaced first, so removing a control byte
+		// cannot join the bytes around it into one of these characters.
+		$plain = static fn (string $text) : string => (string) preg_replace('/[\x00-\x1f\x7f\x{0080}-\x{009f}\x{200b}-\x{200f}\x{202a}-\x{202e}\x{2066}-\x{2069}\x{feff}]/u', '', mb_scrub($text, 'UTF-8'));
+
+		print 'Package: ' . $plain($package->name != '' ? $package->name : $filename) . PHP_EOL;
+		print 'Author:  ' . $plain($package->author) . PHP_EOL;
+		print 'Version: ' . $plain($package->version) . PHP_EOL;
+
+		foreach (['identical', 'different', 'missing', 'refused'] as $state) {
+			foreach ($files->$state as $name) {
+				print sprintf('File:    %-9s %s', $state, $plain($name)) . PHP_EOL;
+			}
+		}
+
+		if ($package->error !== null) {
+			print 'ERROR: The Package can not be imported: ' . $package->error . PHP_EOL;
+
+			exit(1);
+		}
+
+		print 'The Package is intact and signed with a trusted key' . PHP_EOL;
+
+		exit(0);
 	}
 
 	if ($info_only) {
@@ -220,7 +258,7 @@ function display_version() : void {
 function display_help() : void {
 	display_version();
 
-	print PHP_EOL . ('usage: import_package.php --filename=[filename] [--info] ' .
+	print PHP_EOL . ('usage: import_package.php --filename=[filename] [--info] [--verify] ' .
 		'[--remove-orphans] [--replace-svalues] [--with-profile] ' .
 		'[--profile-id=N') . PHP_EOL . PHP_EOL;
 	print 'A utility to allow signed Cacti Packages to be imported from the command line.' . PHP_EOL . PHP_EOL;
@@ -230,6 +268,8 @@ function display_help() : void {
 
 	print 'Optional:' . PHP_EOL;
 	print '    --info            Output the info section of the package, do not import' . PHP_EOL;
+	print '    --verify          Check the signatures and the key, and compare the files with' . PHP_EOL;
+	print '                      the installed ones, do not import' . PHP_EOL;
 	print '    --preview         Preview the Template Import, do not import' . PHP_EOL;
 	print '    --with-profile    Use the default system Data Source Profile' . PHP_EOL;
 	print '    --profile-id=N    Use the specific profile id when importing' . PHP_EOL;

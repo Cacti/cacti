@@ -24987,6 +24987,20 @@ msgstr ""
 msgid "The Template Import Succeeded."
 msgstr ""
 
+#: lib/CactiTemplate.php
+msgid "The file has no XML to read."
+msgstr ""
+
+#: lib/CactiTemplate.php
+msgid "The Data Source Profile does not exist."
+msgstr ""
+
+#: templates_import.php
+#, php-format
+msgid ""
+"The Template Import is incomplete. These items were not saved: %s"
+msgstr ""
+
 #: templates_import.php
 msgid "Error in Template"
 msgstr ""

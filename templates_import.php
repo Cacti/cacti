@@ -23,6 +23,7 @@
 */
 
 require('./include/auth.php');
+require_once(CACTI_PATH_LIBRARY . '/CactiTemplate.php');
 require_once(CACTI_PATH_LIBRARY . '/import.php');
 require_once(CACTI_PATH_LIBRARY . '/poller.php');
 require_once(CACTI_PATH_LIBRARY . '/template.php');
@@ -54,15 +55,11 @@ if ($is_tmp && $is_save && $action == 'save') {
 }
 
 function form_save() : void {
-	global $preview_only, $messages, $import_messages;
-
 	if (isrv('save_component_import')) {
 		// print '<pre>';print_r($_FILES);print '</pre>';exit;
 		if (($_FILES['import_file']['tmp_name'] != 'none') && ($_FILES['import_file']['tmp_name'] != '')) {
 			// file upload
-			$fp       = fopen($_FILES['import_file']['tmp_name'],'r');
-			$xml_data = fread($fp,filesize($_FILES['import_file']['tmp_name']));
-			is_resource($fp) && fclose($fp);
+			$xml_data = (string) file_get_contents($_FILES['import_file']['tmp_name']);
 		} else {
 			header('Location: templates_import.php');
 
@@ -71,10 +68,10 @@ function form_save() : void {
 
 		if (gfrv('import_data_source_profile') == '0') {
 			$import_as_new = true;
-			$profile_id    = db_fetch_cell('SELECT id FROM data_source_profiles ORDER BY `default` DESC LIMIT 1');
+			$profile_id    = null;
 		} else {
 			$import_as_new = false;
-			$profile_id    = grv('import_data_source_profile');
+			$profile_id    = (int) grv('import_data_source_profile');
 		}
 
 		if (gnrv('preview_only') == 'true') {
@@ -109,18 +106,27 @@ function form_save() : void {
 			}
 		}
 
-		// obtain debug information if it's set
-		$debug_data = import_xml_data($xml_data, $import_as_new, $profile_id, $remove_orphans, $replace_svalues, $import_hashes);
+		$result = $preview_only
+			? CactiTemplate::previewImport($xml_data, $profile_id, $import_as_new, $remove_orphans, $replace_svalues, $import_hashes)
+			: CactiTemplate::import($xml_data, $profile_id, $import_as_new, $remove_orphans, $replace_svalues, $import_hashes);
 
-		if (!$preview_only && $debug_data !== false) {
+		if (!$preview_only && $result->error === null) {
 			raise_message('import_success', __('The Template Import Succeeded.'), MESSAGE_LEVEL_INFO);
 
 			header('Location: templates_import.php');
-		} elseif ($debug_data !== false && cacti_sizeof($debug_data)) {
-			// print '<pre>';print_r($debug_data);print '</pre>';exit;
+		} elseif (!$preview_only && $result->error === 'object_failed') {
+			$names = implode(', ', array_column(array_filter($result->objects, static fn (array $object) : bool => $object['failed']), 'name'));
 
-			$templates = prepare_template_display($debug_data);
-			// print '<pre>';print_r($templates);print '</pre>';
+			cacti_log(sprintf('ERROR: Import of XML file %s could not save: %s', $_FILES['import_file']['name'], $names), false, 'IMPORT');
+
+			raise_message('import_failed', __('The Template Import is incomplete. These items were not saved: %s', $names), MESSAGE_LEVEL_ERROR);
+
+			header('Location: templates_import.php');
+		} elseif (in_array($result->error, [null, 'object_failed'], true) && cacti_sizeof($result->details)) {
+			// Only a preview gets here. It saves nothing, so an object the importer
+			// marks as failed, such as a damaged one, is shown in the preview.
+			$details   = $result->details;
+			$templates = prepare_template_display($details);
 
 			display_template_data($templates);
 
@@ -128,22 +134,7 @@ function form_save() : void {
 		} else {
 			cacti_log(sprintf('ERROR: Import or Preview failed for XML file %s!', $_FILES['import_file']['name']), false, 'IMPORT');
 
-			$message_text = '';
-
-			/**
-			 * The variables $import_messages is populated as a global variable
-			 * set in the function import_xml_data().  It includes all the
-			 * errors encountered during the import pre-processing.
-			 */
-			if (cacti_sizeof($import_messages)) {
-				foreach ($import_messages as $message) {
-					if (isset($messages[$message])) {
-						$message_text .= ($message_text != '' ? '<br>' : '') . $messages[$message]['message'];
-					}
-				}
-			}
-
-			raise_message_javascript(__('Error in Template', 'package'), __('The Template XML file "%s" validation failed', $_FILES['import_file']['name']), __('See the cacti.log for more information, and review the XML file for proper syntax.  The error details are shown below.<br><br><b>Errors:</b><br>%s', $message_text));
+			raise_message_javascript(__('Error in Template', 'package'), __('The Template XML file "%s" validation failed', $_FILES['import_file']['name']), __('See the cacti.log for more information, and review the XML file for proper syntax.  The error details are shown below.<br><br><b>Errors:</b><br>%s', implode('<br>', $result->messages)));
 		}
 	}
 }

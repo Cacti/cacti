@@ -133,7 +133,6 @@ fs_write	./cli/genkey.php			if (file_put_contents("$keypair_path/package.pub", $
 fs_write	./cli/genkey.php		if (file_put_contents("$keypair_path/package.info", $package_info) !== strlen($package_info)) {
 fs_write	./cli/genmanifest.php					$filesystem->writeFile("$dir/package.manifest", json_encode($package_manifest, JSON_PRETTY_PRINT));
 fs_write	./cli/import_package.php				$fp   = fopen($filename, 'r');
-fs_write	./cli/import_template.php				$fp       = fopen($filename,'r');
 fs_write	./cli/input_whitelist.php				$filesystem->writeFile($config['input_whitelist'], json_encode($input));
 fs_write	./cli/md5sum.php			$filesystem->writeFile($md5_file, $output);
 fs_write	./cli/migrate_poller.php		$result = file_put_contents($migration_log_file, date('Y-m-d H:i:s') . " - $message" . PHP_EOL, FILE_APPEND);
@@ -216,7 +215,6 @@ fs_write	./scripts/ss_webhits.php		$log = @fopen($log_path, 'rb');
 fs_write	./snmpagent_mibcachechild.php				file_put_contents($path_mibcache, '<?php $cache = ' . var_export($cache, true) . ';', LOCK_EX);
 fs_write	./snmpagent_mibcachechild.php		$lock = fopen($path_mibcache_lock, 'w');
 fs_write	./support.php		$fp = @fopen($file, 'rb');
-fs_write	./templates_import.php				$fp       = fopen($_FILES['import_file']['tmp_name'],'r');
 fs_write	./utilities.php				$log_fh = fopen($logfile, 'w');
 header_redirect	./admin_notifications.php			header('Location: admin_notifications.php');
 header_redirect	./admin_notifications.php			header('Location: admin_notifications.php');
@@ -666,6 +664,7 @@ header_redirect	./templates_export.php					header('Location: templates_export.ph
 header_redirect	./templates_export.php				header('Location: templates_export.php');
 header_redirect	./templates_import.php				header('Location: templates_import.php');
 header_redirect	./templates_import.php				header('Location: templates_import.php');
+header_redirect	./templates_import.php				header('Location: templates_import.php');
 header_redirect	./tests/index.php	header('Location:../index.php');
 header_redirect	./tree.php				header('Location: tree.php');
 header_redirect	./tree.php				header('Location: tree.php');
@@ -715,3 +714,4 @@ header_redirect	./utilities.php			header('Location: utilities.php?action=view_sn
 xml_parse	./cli/genmanifest.php							$xmldata = simplexml_load_string($data);
 xml_parse	./install/functions.php				$xmlget = simplexml_load_string($xml);
 xml_parse	./lib/import.php		$parsed   = simplexml_load_string($xml);
+xml_parse	./lib/CactiPackage.php			$xml      = simplexml_load_string((string) @file_get_contents("compress.zlib://$path"), options: LIBXML_NONET);

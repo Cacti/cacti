@@ -24,6 +24,7 @@
 */
 
 require(__DIR__ . '/../include/cli_check.php');
+require_once(CACTI_PATH_LIBRARY . '/CactiTemplate.php');
 require_once(CACTI_PATH_LIBRARY . '/import.php');
 require_once(CACTI_PATH_LIBRARY . '/poller.php');
 require_once(CACTI_PATH_LIBRARY . '/utility.php');
@@ -36,8 +37,6 @@ if (POLLER_ID > 1) {
 // process calling arguments
 $parms = $_SERVER['argv'];
 array_shift($parms);
-
-global $preview_only;
 
 if (cacti_sizeof($parms)) {
 	$filename        = '';
@@ -123,28 +122,27 @@ if (cacti_sizeof($parms)) {
 
 	if ($filename != '') {
 		if (file_exists($filename) && is_readable($filename)) {
-			$fp       = fopen($filename,'r');
-			$xml_data = fread($fp,filesize($filename));
-			is_resource($fp) && fclose($fp);
+			$xml_data = (string) file_get_contents($filename);
 
-			print 'Read ' . strlen((string) $xml_data) . ' bytes of XML data' . PHP_EOL;
+			print 'Read ' . strlen($xml_data) . ' bytes of XML data' . PHP_EOL;
 
-			$debug_data = import_xml_data($xml_data, false, $id, $remove_orphans, $replace_svalues);
+			$result = $preview_only
+				? CactiTemplate::previewImport($xml_data, (int) $id, remove_orphans: $remove_orphans, replace_svalues: $replace_svalues)
+				: CactiTemplate::import($xml_data, (int) $id, remove_orphans: $remove_orphans, replace_svalues: $replace_svalues);
 
-			// import_xml_data() returns false when it refuses the file before writing anything
-			if ($debug_data === false) {
+			if (cacti_sizeof($result->details)) {
+				import_display_results($result->details, [], false, $preview_only);
+			}
+
+			if ($result->error !== null) {
 				print 'ERROR: The Template import failed' . PHP_EOL;
 
-				foreach ($import_messages ?? [] as $message) {
-					if (isset($messages[$message]['message'])) {
-						print 'ERROR: ' . $messages[$message]['message'] . PHP_EOL;
-					}
+				foreach ($result->messages as $message) {
+					print 'ERROR: ' . $message . PHP_EOL;
 				}
 
 				exit(1);
 			}
-
-			import_display_results($debug_data, [], false, $preview_only);
 		} else {
 			print "ERROR: file $filename is not readable, or does not exist" . PHP_EOL . PHP_EOL;
 
