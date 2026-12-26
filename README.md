@@ -17,7 +17,7 @@ It provides a scalable framework to collect, store, and visualize time-series da
 Ian Berry made the [first commit](https://github.com/Cacti/cacti/commit/eb59dd520f710a827967399984773f133550c132), "Initial revision", on May 18, 2002.
 
 <!-- HISTORY:START - Updated by .github/scripts/update-contributors.py -->
-As of December 18, 2026, this repository holds 24 years and 7 months of history and 16,883 commits.
+As of December 25, 2026, this repository holds 24 years, 7 months, and 7 days of history and 16,913 commits.
 <!-- HISTORY:END -->
 
 Core capabilities include:
@@ -546,6 +546,7 @@ People credited on Cacti's About page come first. Within each group, the order d
         <td align="center" valign="top" width="14.28%"><a href="https://github.com/mael-chouteau"><img src="https://avatars.githubusercontent.com/u/101983244?v=4" width="100px;" alt="mael-chouteau"/><br /><sub><b>mael-chouteau</b></sub></a><br /><span title="Code">💻</span></td>
         <td align="center" valign="top" width="14.28%"><a href="https://github.com/mixneko"><img src="https://avatars.githubusercontent.com/u/12106753?v=4" width="100px;" alt="mixneko"/><br /><sub><b>mixneko</b></sub></a><br /><span title="Code">💻</span><span title="Translation">🌍</span></td>
         <td align="center" valign="top" width="14.28%"><a href="https://github.com/kenny-ish"><img src="https://avatars.githubusercontent.com/u/114967656?v=4" width="100px;" alt="kenny-ish"/><br /><sub><b>kenny-ish</b></sub></a><br /><span title="Code">💻</span><span title="Tests">⚠️</span></td>
+        <td align="center" valign="top" width="14.28%"><a href="https://github.com/Lem4d"><img src="https://avatars.githubusercontent.com/u/52767575?v=4" width="100px;" alt="Lem4d"/><br /><sub><b>Lem4d</b></sub></a><br /><span title="Code">💻</span></td>
         <td align="center" valign="top" width="14.28%"><a href="https://github.com/00gh"><img src="https://avatars.githubusercontent.com/u/36605979?v=4" width="100px;" alt="00gh"/><br /><sub><b>00gh</b></sub></a><br /><span title="Reviewed Pull Requests">👀</span></td>
         <td align="center" valign="top" width="14.28%"><a href="https://github.com/dk-dksoft"><img src="https://avatars.githubusercontent.com/u/48943297?v=4" width="100px;" alt="Dmitrii"/><br /><sub><b>Dmitrii</b></sub></a><br /><span title="Reviewed Pull Requests">👀</span></td>
       </tr>
