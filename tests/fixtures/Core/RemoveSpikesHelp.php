@@ -31,24 +31,24 @@ if (PHP_SAPI !== 'cli') {
 }
 
 require_once dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';
-require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
+require_once dirname(__DIR__, 3) . '/include/vendor/autoload.php';
 
-// The version banner normally queries the configured installation.
-function display_version() : void {
+$run = \Cacti\Console\Testing\ConsoleTester::of(new \Cacti\Console\Command\RemoveSpikesCommand())
+	->run(['removespikes', '--help']);
+
+if ($run->status !== 0) {
+	throw new \RuntimeException($run->errors);
 }
 
-\cacti_fixture_source_function(dirname(__DIR__, 3) . '/cli/removespikes.php', 'display_help', __NAMESPACE__);
-ob_start();
-display_help();
-$help = ob_get_clean();
+$help = $run->output;
 
-foreach (['-n|--number=N', '--backup', 'stddev|fill|float|absolute', '--outlier-start', '--outlier-end'] as $option) {
+foreach (['-n, --number=N', '--backup', 'stddev|fill|float|absolute', '--outlier-start', '--outlier-end'] as $option) {
 	if (!str_contains($help, $option)) {
 		throw new \RuntimeException('Missing from removespikes help: ' . $option);
 	}
 }
 
-foreach (['-N|--number', '--outliers', '--percent', 'variance'] as $option) {
+foreach (['-N, --number', '--outliers', '--percent', 'variance'] as $option) {
 	if (str_contains($help, $option)) {
 		throw new \RuntimeException('Unsupported option in removespikes help: ' . $option);
 	}

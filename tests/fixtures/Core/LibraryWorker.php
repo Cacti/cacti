@@ -9,6 +9,7 @@ $GLOBALS['cacti_fixture_contract'] = ['name' => 'library-worker', 'complete' => 
 	'producers'                                 => ['tests/fixtures/Core/LibraryWorker.php', 'tests/fixtures/Core/LibraryPluginCatalog.php',
 		'tests/Helpers/RequestCoverage.php', 'tests/Helpers/SourceSlice.php', 'tests/Helpers/PhpSource.php', 'cli/fetch_plugins.php']];
 require __DIR__ . '/../../Helpers/RequestCoverage.php';
+require __DIR__ . '/../../Helpers/SourceSlice.php';
 require __DIR__ . '/../../../include/global.php';
 date_default_timezone_set('UTC');
 $_SESSION['sess_user_id'] = 1;

@@ -140,28 +140,31 @@ $db->exec('INSERT INTO data_local (id, host_id, data_template_id) VALUES (31, 7,
 $db->exec("INSERT INTO graph_template_input (id, graph_template_id, hash, name) VALUES (41, 1, '', 'in')");
 $db->exec("INSERT INTO automation_devices (id, network_id, hostname, ip, sysName, sysDescr) VALUES (1, 1, 'a', '192.0.2.1', 'a1', 'd1'), (2, 1, 'b', '192.0.2.2', 'b1', 'd2'), (3, 1, 'c', '192.0.2.3', 'c1', 'd3')");
 
-// cli/add_data_query.php: lookups and the association insert.
-check(statement('cli/add_data_query.php', '$host_name = db_fetch_cell_prepared', ['host_id' => 7])['host_name'] === 'h7', 'add_data_query host lookup');
-check(statement('cli/add_data_query.php', '$data_query_name = db_fetch_cell_prepared', ['data_query_id' => 4])['data_query_name'] === 'Interfaces', 'add_data_query query lookup');
-$link = ['host_id' => 7, 'data_query_id' => 4, 'reindex_method' => 1];
-check(empty(statement('cli/add_data_query.php', '$exists_already = db_fetch_cell_prepared', $link)['exists_already']), 'add_data_query found a missing association');
-statement('cli/add_data_query.php', "db_execute_prepared('REPLACE INTO host_snmp_query", $link);
-check(statement('cli/add_data_query.php', '$exists_already = db_fetch_cell_prepared', $link)['exists_already'] == 7, 'add_data_query association was not stored');
+// data-query:add (cli/add_data_query.php): lookups and the association insert.
+$command = 'lib/Console/Command/AddDataQueryCommand.php';
+check(statement($command, '$hostName = db_fetch_cell_prepared', ['hostId' => 7])['hostName'] === 'h7', 'add_data_query host lookup');
+check(statement($command, '$dataQueryName = db_fetch_cell_prepared', ['dataQueryId' => 4])['dataQueryName'] === 'Interfaces', 'add_data_query query lookup');
+$link = ['hostId' => 7, 'dataQueryId' => 4, 'reindexMethod' => 1];
+check(empty(statement($command, '$existsAlready = db_fetch_cell_prepared', $link)['existsAlready']), 'add_data_query found a missing association');
+statement($command, '$saved = db_execute_prepared(', $link);
+check(statement($command, '$existsAlready = db_fetch_cell_prepared', $link)['existsAlready'] == 7, 'add_data_query association was not stored');
 
-// cli/add_graph_template.php: lookups and the association insert.
-check(statement('cli/add_graph_template.php', '$host_name = db_fetch_cell_prepared', ['host_id' => 8])['host_name'] === 'h8', 'add_graph_template host lookup');
-check(statement('cli/add_graph_template.php', '$graph_template_name = db_fetch_cell_prepared', ['graph_template_id' => 2])['graph_template_name'] === 'gt2', 'add_graph_template template lookup');
-$link = ['host_id' => 8, 'graph_template_id' => 2];
-check(empty(statement('cli/add_graph_template.php', '$exists_already = db_fetch_cell_prepared', $link)['exists_already']), 'add_graph_template found a missing association');
-statement('cli/add_graph_template.php', "db_execute_prepared('replace into host_graph", $link);
-check(statement('cli/add_graph_template.php', '$exists_already = db_fetch_cell_prepared', $link)['exists_already'] == 8, 'add_graph_template association was not stored');
+// graph-template:add (cli/add_graph_template.php): lookups and the association insert.
+$command = 'lib/Console/Command/AddGraphTemplateCommand.php';
+check(statement($command, '$hostName = db_fetch_cell_prepared', ['hostId' => 8])['hostName'] === 'h8', 'add_graph_template host lookup');
+check(statement($command, '$graphTemplateName = db_fetch_cell_prepared', ['graphTemplateId' => 2])['graphTemplateName'] === 'gt2', 'add_graph_template template lookup');
+$link = ['hostId' => 8, 'graphTemplateId' => 2];
+check(empty(statement($command, '$existsAlready = db_fetch_cell_prepared', $link)['existsAlready']), 'add_graph_template found a missing association');
+statement($command, '$saved = db_execute_prepared(', $link);
+check(statement($command, '$existsAlready = db_fetch_cell_prepared', $link)['existsAlready'] == 8, 'add_graph_template association was not stored');
 
-// cli/add_tree.php: a tree name carrying a quote is matched as a value.
-check(statement('cli/add_tree.php', '$existsAlready = db_fetch_cell_prepared', ['name' => "o'tree"])['existsAlready'] == 2, 'add_tree did not find a quoted tree name');
-check(empty(statement('cli/add_tree.php', '$existsAlready = db_fetch_cell_prepared', ['name' => 'absent'])['existsAlready']), 'add_tree matched an absent tree');
-check(statement('cli/add_tree.php', '$parentNodeExists = db_fetch_cell_prepared', ['treeId' => 2, 'parentNode' => 12])['parentNodeExists'] == 12, 'add_tree parent lookup');
-check(empty(statement('cli/add_tree.php', '$parentNodeExists = db_fetch_cell_prepared', ['treeId' => 1, 'parentNode' => 12])['parentNodeExists']), 'add_tree accepted a parent from another tree');
-check(cacti_sizeof(statement('cli/add_tree.php', '$graphs = db_fetch_assoc_prepared', ['graphId' => 22])['graphs']) === 1, 'add_tree graph lookup');
+// tree:add (cli/add_tree.php): a tree name carrying a quote is matched as a value.
+$command = 'lib/Console/Command/AddTreeCommand.php';
+check(statement($command, '$existsAlready = db_fetch_cell_prepared', ['name' => "o'tree"])['existsAlready'] == 2, 'add_tree did not find a quoted tree name');
+check(empty(statement($command, '$existsAlready = db_fetch_cell_prepared', ['name' => 'absent'])['existsAlready']), 'add_tree matched an absent tree');
+check(statement($command, '$parentExists = db_fetch_cell_prepared', ['treeId' => 2, 'parentNode' => 12])['parentExists'] == 12, 'add_tree parent lookup');
+check(empty(statement($command, '$parentExists = db_fetch_cell_prepared', ['treeId' => 1, 'parentNode' => 12])['parentExists']), 'add_tree accepted a parent from another tree');
+check(cacti_sizeof(statement($command, '$graphs = db_fetch_assoc_prepared', ['graphId' => 22])['graphs']) === 1, 'add_tree graph lookup');
 
 // cli/repair_graphs.php: the optional host filter changes the placeholder list.
 check(array_column(statement('cli/repair_graphs.php', '$graph = db_fetch_assoc_prepared', ['graph_template_id' => 1])['graph'], 'id') == [21, 22], 'repair_graphs without a host');
@@ -169,12 +172,13 @@ check(array_column(statement('cli/repair_graphs.php', '$graph = db_fetch_assoc_p
 check(array_column(statement('cli/repair_graphs.php', '$ds = db_fetch_assoc_prepared', ['g' => ['host_id' => 8], 'data_template_id' => 5])['ds'], 'id') == [32], 'repair_graphs data source lookup');
 check(cacti_sizeof(statement('cli/repair_graphs.php', '$rrd_data = db_fetch_assoc_prepared', ['ds' => ['id' => 2]])['rrd_data']) === 1, 'repair_graphs rrd lookup');
 
-// cli/repair_templates.php: name lookups and hash updates.
-check(statement('cli/repair_templates.php', "\$template_name = db_fetch_cell_prepared('SELECT name FROM data_template", ['id' => ['data_template_id' => 5]])['template_name'] === 'Traffic', 'repair_templates data template lookup');
-check(statement('cli/repair_templates.php', "\$template_name = db_fetch_cell_prepared('SELECT name FROM graph_templates", ['id' => ['graph_template_id' => 3]])['template_name'] === 'gt3', 'repair_templates graph template lookup');
-statement('cli/repair_templates.php', "db_execute_prepared('UPDATE data_template_rrd", ['hash' => 'abc', 'template' => ['id' => 20]]);
+// template:repair (cli/repair_templates.php): name lookups and hash updates.
+$command = 'lib/Console/Command/RepairTemplatesCommand.php';
+check(statement($command, "\$name = (string) db_fetch_cell_prepared('SELECT name FROM data_template", ['id' => ['data_template_id' => 5]])['name'] === 'Traffic', 'repair_templates data template lookup');
+check(statement($command, "\$name = (string) db_fetch_cell_prepared('SELECT name FROM graph_templates", ['id' => ['graph_template_id' => 3]])['name'] === 'gt3', 'repair_templates graph template lookup');
+statement($command, "db_execute_prepared('UPDATE data_template_rrd", ['hash' => 'abc', 'template' => ['id' => 20]]);
 check(db_fetch_cell_prepared('SELECT hash FROM data_template_rrd WHERE id = ?', [20]) === 'abc', 'repair_templates data template hash update');
-statement('cli/repair_templates.php', "db_execute_prepared('UPDATE graph_template_input", ['hash' => 'def', 'template' => ['id' => 41]]);
+statement($command, "db_execute_prepared('UPDATE graph_template_input", ['hash' => 'def', 'template' => ['id' => 41]]);
 check(db_fetch_cell_prepared('SELECT hash FROM graph_template_input WHERE id = ?', [41]) === 'def', 'repair_templates graph input hash update');
 
 // automation_devices.php: the selected device list, as the chk_ regex leaves it.

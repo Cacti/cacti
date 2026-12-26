@@ -85,6 +85,8 @@ of the core functions plugins call, and add no package to replace a removed one.
      (choice, type, length, range), applied at the same boundaries.
    - `console` and `process`: the native CLI argument handling and
      `exec_with_timeout()`, with array arguments where a shell is not needed.
+     `bin/cacti` now runs on Cacti's own `Cacti\Console` component (#10120).
+     Cacti still uses `process`.
    - `security-csrf`: a session-bound HMAC token with `random_bytes()` and
      `hash_equals()`, behind the existing `csrf_*` functions, that still accepts
      the current token format during an upgrade window (done in #10092).

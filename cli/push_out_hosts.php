@@ -23,52 +23,23 @@
  +-------------------------------------------------------------------------+
 */
 
-ini_set('output_buffering', 'Off');
+use Cacti\Console\CommandRunner;
+use Cacti\Console\Command\PushOutHostsCommand;
 
 require(__DIR__ . '/../include/cli_check.php');
 
-require_once(CACTI_PATH_LIBRARY . '/utility.php');
+// Keep legacy pass-through operands intact, including separate option values.
+$args = array_values(array_map('strval', array_slice($_SERVER['argv'], 1)));
 
-ini_set('max_execution_time', '0');
-ini_set('memory_limit', '-1');
+if (!array_intersect($args, ['-V', '-v', '--version', '-H', '-h', '--help'])) {
+	require_once CACTI_PATH_LIBRARY . '/utility.php';
+	$warning = 'WARNING: Deprecated script push_out_hosts.php. Please use rebuild_poller_cache.php.';
+	cacti_log($warning, false, 'PUSHOUT');
+	print $warning . PHP_EOL;
 
-// process calling arguments
-$parms = $_SERVER['argv'];
-array_shift($parms);
-
-$php_binary = read_config_option('path_php_binary');
-
-cacti_log('WARNING: Deprecated script push_out_hosts.php. Please use rebuild_poller_cache.php.', false, 'PUSHOUT');
-
-if (in_array('-v', $parms, true) || in_array('-V', $parms, true) || in_array('--version', $parms, true)) {
-	// exception for github tests
-	print 'Cacti Repopulate poller cache Tool, Version ' . CACTI_VERSION . ' ' . COPYRIGHT_YEARS . PHP_EOL;
-} else {
-	print 'WARNING: Deprecated script push_out_hosts.php. Please use rebuild_poller_cache.php.' . PHP_EOL;
-
-	exit(push_out_rebuild_cache($parms, $php_binary));
+	exit(PushOutHostsCommand::rebuildCache($args, read_config_option('path_php_binary')));
 }
 
-function push_out_rebuild_cache(array $parms, mixed $php_binary) : int {
-	if (!is_string($php_binary) || trim($php_binary) === '') {
-		cacti_log('ERROR: Rejected an empty PHP binary.', false, 'SYSTEM');
+$args = array_map(static fn (string $arg): string => $arg === '-H' ? '-h' : $arg, $args);
 
-		return 1;
-	}
-
-	if (str_starts_with(trim($php_binary), '-')) {
-		cacti_log('ERROR: Rejected PHP binary starting with dash: ' . $php_binary, false, 'SYSTEM');
-
-		return 1;
-	}
-
-	$args = array_merge([CACTI_PATH_CLI . '/rebuild_poller_cache.php'], $parms);
-
-	$command = cacti_escapeshellarg($php_binary) . ' ' . implode(' ', array_map('cacti_escapeshellarg', $args));
-
-	$exit_code = 0;
-
-	passthru($command, $exit_code);
-
-	return $exit_code;
-}
+exit(CommandRunner::launch(new PushOutHostsCommand(dirname(__DIR__)), ['push_out_hosts.php', ...$args]));

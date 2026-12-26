@@ -18,7 +18,7 @@ require_once dirname(__DIR__, 3) . '/lib/installer.php';
 
 test('the command line treats a stored install step as abandoned', function () {
 	/*
-	 * cli/install_cacti.php holds the install process lock before it builds the
+	 * InstallCactiCommand holds the install process lock before it builds the
 	 * installer, so a stored STEP_INSTALL is left over from a run that died. It
 	 * used to discard the options and report an install in progress forever.
 	 */
@@ -33,7 +33,11 @@ test('the web keeps telling a live install from a dead one by its timestamps', f
 });
 
 test('the installer takes the process lock before it reasons about a stored install step', function () {
-	$cli = file_get_contents(CACTI_PATH_BASE . '/cli/install_cacti.php');
+	$command = file_get_contents(CACTI_PATH_LIBRARY . '/Console/Command/InstallCactiCommand.php');
+	$lock    = strpos($command, "register_process_start('install', 'master'");
+	$create  = strpos($command, 'new \Installer(');
 
-	expect(strpos($cli, "register_process_start('install', 'master'"))->toBeLessThan(strpos($cli, 'new Installer('));
+	expect($lock)->not->toBeFalse()
+		->and($create)->not->toBeFalse()
+		->and($lock)->toBeLessThan($create);
 });

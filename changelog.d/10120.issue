@@ -1,0 +1,1 @@
+Fail input_whitelist.php --audit when an entry does not match or the whitelist cannot be read, instead of reporting success

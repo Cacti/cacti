@@ -240,14 +240,22 @@ unset($GLOBALS['cleanup']['assoc_prepared']);
 // --version with a value next to other options sets the SNMP version; alone it shows the version.
 $loops = [
 	'/cli/add_device.php'    => '/^(\tforeach \(\$parms as \$parameter\) \{\n.*?\n\t\}\n)/ms',
-	'/cli/change_device.php' => '/^(foreach \(\$parms as \$parameter\) \{\n.*?\n\}\n)/ms',
 ];
 
 $vars = \cacti_fixture_source_block($root . '/cli/add_device.php', __NAMESPACE__, $loops['/cli/add_device.php'], ['parms' => ['--version=3', '--quiet']]);
 check($vars['snmp_ver'] === '3' && $vars['quietMode'] === true, 'add_device.php --version=3 sets the SNMP version');
 
-$vars = \cacti_fixture_source_block($root . '/cli/change_device.php', __NAMESPACE__, $loops['/cli/change_device.php'], ['parms' => ['--id=7', '--version= 2 ']]);
-check($vars['overrides']['snmp_version'] === '2', 'change_device.php --version=2 sets the SNMP version');
+require_once $root . '/include/vendor/autoload.php';
+$command         = new \Cacti\Console\Command\ChangeDeviceCommand();
+$_SERVER['argv'] = ['change_device.php', '--id=7', '--version= 2 '];
+$vars            = \cacti_fixture_source_block($root . '/cli/change_device.php', __NAMESPACE__, '~^(\$args = array_values\(array_map\(.*?^\)\);)~ms');
+$input           = \Cacti\Console\Input\ArgumentParser::parse($command->spec(), $vars['args']);
+check(trim($input->setting('snmp-version')) === '2' && !$input->flag('version'), 'change_device.php --version=2 sets the SNMP version');
+
+foreach (['-v', '-V', '--version'] as $flag) {
+	$run = \Cacti\Console\Testing\ConsoleTester::of($command)->run(['change_device', $flag]);
+	check($run->status === 0 && str_contains($run->output, 'Version'), 'change_device.php ' . $flag . ' alone shows the version');
+}
 
 foreach ($loops as $script => $loop) {
 	foreach (['-v', '-V', '--version'] as $flag) {
