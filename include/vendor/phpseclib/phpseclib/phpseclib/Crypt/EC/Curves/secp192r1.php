@@ -20,7 +20,6 @@ namespace phpseclib4\Crypt\EC\Curves;
 use phpseclib4\Crypt\EC\BaseCurves\Prime;
 use phpseclib4\Math\BigInteger;
 
-/** @psalm-api */
 class secp192r1 extends Prime
 {
     public function __construct()
@@ -41,7 +40,7 @@ class secp192r1 extends Prime
         */
         /*
         $m_length = $this->getLengthInBytes();
-        $this->setReduction(function(BigInteger $c) use ($modulo, $m_length) {
+        $this->setReduction(static function(BigInteger $c) use ($modulo, $m_length) {
             $cBytes = $c->toBytes();
 
             if (strlen($cBytes) > 2 * $m_length) {

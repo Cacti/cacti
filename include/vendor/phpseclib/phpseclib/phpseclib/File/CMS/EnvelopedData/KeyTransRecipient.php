@@ -25,14 +25,13 @@ use phpseclib4\File\{ASN1, X509};
 
 class KeyTransRecipient extends Recipient implements DerivableKey, SearchableKey
 {
-    /** @psalm-api */
     protected static function loadString(string $encoded): Constructed
     {
         //ASN1::disableCacheInvalidation();
         $decoded = ASN1::decodeBER($encoded);
         $rules = [];
         $rules['keyEncryptionAlgorithm'] = self::mapInAlgoParams(...);
-        $recipient = ASN1::map($decoded, Maps\KeyTransRecipientInfo::MAP, $rules);
+        $recipient = ASN1::mapConstructed($decoded, Maps\KeyTransRecipientInfo::MAP, $rules);
         //ASN1::enableCacheInvalidation();
         return $recipient;
     }
@@ -63,7 +62,6 @@ class KeyTransRecipient extends Recipient implements DerivableKey, SearchableKey
         }
     }
 
-    /** @psalm-api */
     public function withKey(#[\SensitiveParameter] RSA\PrivateKey $key): self
     {
         $kek = &$key;
@@ -94,13 +92,11 @@ class KeyTransRecipient extends Recipient implements DerivableKey, SearchableKey
         return $this;
     }
 
-    /** @psalm-api */
     public function matchesX509(X509 $x509): bool
     {
         return $x509->isIssuerOf($this->recipient['rid'], ['keyEncipherment']);
     }
 
-    /** @psalm-api */
     public function toString(): string
     {
         $recipient = ASN1::encodeDER($this->recipient, Maps\KeyTransRecipientInfo::MAP);

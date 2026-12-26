@@ -91,6 +91,11 @@ trait DN
         }
     }
 
+    /**
+     * @template TValue of BaseType|array|string
+     * @param TValue $value
+     * @param-out TValue|BaseType|Element $value
+     */
     private static function encodeDNS(OID|string $type, BaseType|array|string &$value): void
     {
         if ($type == 'id-at-postalAddress') {
@@ -297,8 +302,13 @@ trait DN
         }
     }
 
-    private static function setDNInternal(array|Choice &$dn, array|string|Element $props): void
+    /** @param-out ($props is Element ? Element : array|Choice) $dn */
+    private static function setDNInternal(array|Choice|Element &$dn, array|string|Element $props): void
     {
+        // a DN that was set to a raw Element can only be replaced as a whole
+        if ($dn instanceof Element) {
+            $dn = [];
+        }
         $dn['rdnSequence'] = [];
 
         if ($props instanceof Element) {
@@ -344,7 +354,7 @@ trait DN
                 $propName = $match[1];
                 $propValue = $match[2];
                 $propValue = str_replace('\/', '/', $propValue);
-                $callback = fn ($x) => chr(hexdec($x[1]));
+                $callback = fn ($x): string => chr(hexdec($x[1]));
                 $propValue = preg_replace_callback('#\\\x([0-9A-Fa-f]{2})#', $callback, $propValue);
                 $temp = [
                     'type' => self::translateDNProp($propName),
@@ -395,7 +405,7 @@ trait DN
                 $propValue = substr($propValue, 1, -1);
             }
             // restore non-printable ascii
-            $callback = fn ($x) => chr(hexdec($x[1]));
+            $callback = fn ($x): string => chr(hexdec($x[1]));
             $propValue = preg_replace_callback('#\\\([0-9A-Fa-f]{2})#', $callback, $propValue);
             // replace \" with " and \\ with \
             $propValue = str_replace(['\"', '\\\\'], ['"', '\\'], $propValue);
@@ -422,6 +432,11 @@ trait DN
                 // No SEQUENCE around RDNs and all string values normalized as
                 // trimmed lowercase UTF-8 with all spacing as one blank.
                 // constructed RDNs (save for id-at-postalAddress) will not be canonicalized
+                // the values are normalized in place so this has to be done on a copy of the DN
+                $dn = ASN1::decodeBER(self::formatDN($dn, self::DN_ASN1));
+                $rules = [];
+                $rules['rdnSequence']['*']['*'] = self::mapInDNs(...);
+                $dn = ASN1::map($dn, Maps\Name::MAP, $rules);
                 $result = '';
                 foreach ($dn['rdnSequence'] as $rdn) {
                     foreach ($rdn as $i => $attr) {
@@ -448,6 +463,7 @@ trait DN
                             self::encodeDNS($attr['type'], $attr['value']);
                         }
                     }
+                    unset($attr);
                     $result .= ASN1::encodeDER($rdn, Maps\RelativeDistinguishedName::MAP);
                 }
                 return $result;
@@ -522,7 +538,7 @@ trait DN
             // replace \ with \\ and " with \"
             $value = str_replace(['\\', '"'], ['\\\\', '\"'], "$value");
             // replace non printable ascii
-            $callback = fn ($x) => '\\' . strtoupper(bin2hex($x[0]));
+            $callback = fn ($x): string => '\\' . strtoupper(bin2hex($x[0]));
             $value = preg_replace_callback('#[^\x20-\x7E]#', $callback, $value);
             switch (true) {
                 // if there are spaces on either end or a comma in the middle then encapsulate with double quotes
