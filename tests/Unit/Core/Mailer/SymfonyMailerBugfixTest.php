@@ -166,7 +166,7 @@ test('mailer helpers map secure modes without the opportunistic STARTTLS downgra
 		->toContain('CactiRequireTlsEsmtpTransport')
 		->toContain('CactiNoTlsEsmtpTransport')
 		->toContain('finally')
-		->toContain('catch (RfcComplianceException');
+		->toContain('catch (\InvalidArgumentException');
 });
 
 // Mirror of mailer_normalize_secure_mode() in lib/functions.php

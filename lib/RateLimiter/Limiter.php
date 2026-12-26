@@ -17,6 +17,7 @@ declare(strict_types = 1);
 namespace Cacti\RateLimiter;
 
 use Cacti\RateLimiter\Exception\BookingNotSupportedException;
+use Cacti\RateLimiter\Exception\InvalidConfigurationException;
 use Cacti\RateLimiter\Exception\StorageException;
 use Cacti\RateLimiter\Exception\TokenCountException;
 use Cacti\RateLimiter\Exception\WaitTooLongException;
@@ -47,10 +48,11 @@ interface Limiter {
 	 *                            any wait within the limiter's horizon of 64
 	 *                            windows or refill periods.
 	 *
-	 * @throws WaitTooLongException         When the wait would be longer; nothing is recorded.
-	 * @throws BookingNotSupportedException When the limiter cannot book ahead.
-	 * @throws TokenCountException          When $tokens is negative or above the capacity.
-	 * @throws StorageException             When the count cannot be read or written.
+	 * @throws WaitTooLongException          When the wait would be longer; nothing is recorded.
+	 * @throws BookingNotSupportedException  When the limiter cannot book ahead.
+	 * @throws InvalidConfigurationException When $maxWait is not a number.
+	 * @throws TokenCountException           When $tokens is negative or above the capacity.
+	 * @throws StorageException              When the count cannot be read or written.
 	 *
 	 * @return Booking
 	 */

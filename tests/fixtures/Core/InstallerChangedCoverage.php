@@ -265,6 +265,11 @@ require_once $root . '/lib/Installer/AuthenticationRequirements.php';
 require_once $root . '/lib/Installer/CommandRunner.php';
 require_once $root . '/lib/Installer/DependencyPreflight.php';
 
+// UpgradePlan compares versions with the functions that the upgrade itself uses.
+foreach (['cacti_sizeof', 'format_cacti_version', 'version_to_parts', 'cacti_version_compare'] as $function) {
+	cacti_fixture_source_function($root . '/lib/functions.php', $function, '');
+}
+
 // fullSyncDataCollectors() reads its result; the synchronization itself is unchanged.
 cacti_fixture_source_function($root . '/install/functions.php', 'install_full_sync', __NAMESPACE__);
 cacti_fixture_source_function($root . '/install/functions.php', 'install_verify_schema_columns', __NAMESPACE__);

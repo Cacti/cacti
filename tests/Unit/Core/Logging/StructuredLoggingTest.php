@@ -278,3 +278,89 @@ test('a sink that cannot load is isolated and the caller error handler is restor
 		restore_error_handler();
 	}
 });
+
+/**
+ * Run PHP code in processes of its own with the logging classes loaded.
+ *
+ * @return list<string> What each process printed.
+ */
+function structured_log_processes(int $count, string $code, string ...$arguments) : array {
+	$load = '';
+
+	foreach (['Sink', 'LogEvent', 'JsonFile', 'Dispatcher'] as $class) {
+		$load .= 'require ' . var_export(dirname(__DIR__, 4) . '/lib/Logging/' . $class . '.php', true) . ';';
+	}
+
+	$processes = [];
+	$output    = [];
+
+	for ($i = 0; $i < $count; $i++) {
+		$process     = proc_open([PHP_BINARY, '-d', 'error_log=/dev/null', '-r', $load . $code, ...$arguments], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+		$processes[] = [$process, $pipes];
+	}
+
+	foreach ($processes as [$process, $pipes]) {
+		$output[] = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
+		array_map('fclose', $pipes);
+		proc_close($process);
+	}
+
+	return $output;
+}
+
+test('processes that log at the same time keep every event', function () {
+	$code = 'for ($i = 0; $i < 60; $i++) { \Cacti\Logging\Dispatcher::dispatch(fn () => new \Cacti\Logging\JsonFile($argv[1]), "event " . $i); } print \Cacti\Logging\Dispatcher::dropped();';
+
+	expect(structured_log_processes(8, $code, $this->dir))->toBe(array_fill(0, 8, '0'))
+		->and(file($this->json))->toHaveCount(480);
+});
+
+test('a process that loses the race to create the log opens the file of the winner', function () {
+	// The first look reports no file, and another process then creates it.
+	$code = 'eval("namespace Cacti\\\\Logging; function file_exists(string \\$path) : bool { static \\$raced = []; if (!isset(\\$raced[\\$path]) && !\\\\file_exists(\\$path)) { \\$raced[\\$path] = 1; touch(\\$path); chmod(\\$path, 0600); return false; } return \\\\file_exists(\\$path); }");'
+		. '\Cacti\Logging\Dispatcher::dispatch(fn () => new \Cacti\Logging\JsonFile($argv[1]), "raced"); print \Cacti\Logging\Dispatcher::dropped();';
+
+	expect(structured_log_processes(1, $code, $this->dir))->toBe(['0'])
+		->and(json_decode(file_get_contents($this->json), true)['message'])->toBe('raced');
+});
+
+test('a link that appears while the log is created is refused', function () {
+	$target = $this->text;
+	$code   = 'eval("namespace Cacti\\\\Logging; function file_exists(string \\$path) : bool { if (str_ends_with(\\$path, \".jsonl\") && !is_link(\\$path)) { symlink(\\$GLOBALS[\"argv\"][2], \\$path); } return false; } function is_link(string \\$path) : bool { static \\$seen = 0; return \\$seen++ > 1 && \\\\is_link(\\$path); }");'
+		. '\Cacti\Logging\Dispatcher::dispatch(fn () => new \Cacti\Logging\JsonFile($argv[1]), "linked"); print \Cacti\Logging\Dispatcher::dropped();';
+
+	expect(structured_log_processes(1, $code, $this->dir, $target))->toBe(['1'])
+		->and(file_get_contents($target))->toBe('');
+});
+
+test('a long message is cut between characters', function () {
+	$event = LogEvent::legacy(str_repeat('a', 8191) . 'é' . str_repeat('b', 10), str_repeat('c', 127) . 'é');
+	$data  = $event->fields();
+
+	expect($data['message'])->toBe(str_repeat('a', 8191))
+		->and($data['app'])->toBe(str_repeat('c', 127))
+		->and($data['truncated'])->toBeTrue();
+});
+
+test('a long message of invalid bytes keeps its start', function () {
+	$message = LogEvent::legacy('abc' . str_repeat("\x80", 9000), 'CMDPHP')->fields()['message'];
+
+	expect(strlen($message))->toBe(8192)->and($message)->toStartWith('abc');
+});
+
+test('a lock that stays held delays a process only once', function () {
+	$lock = fopen($this->json . '.lock', 'wb');
+	chmod($this->json . '.lock', 0600);
+	expect(flock($lock, LOCK_EX))->toBeTrue();
+
+	$code = '$start = hrtime(true); for ($i = 0; $i < 30; $i++) { \Cacti\Logging\Dispatcher::dispatch(fn () => new \Cacti\Logging\JsonFile($argv[1]), "event " . $i); } print json_encode([\Cacti\Logging\Dispatcher::dropped(), (hrtime(true) - $start) / 1e9]);';
+
+	try {
+		[$dropped, $seconds] = json_decode(structured_log_processes(1, $code, $this->dir)[0], true);
+	} finally {
+		fclose($lock);
+	}
+
+	// Thirty full waits take three seconds.
+	expect($dropped)->toBe(30)->and($seconds)->toBeGreaterThan(0.09)->toBeLessThan(1.5);
+});

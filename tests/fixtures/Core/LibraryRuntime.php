@@ -189,8 +189,8 @@ function library_runtime_helpers(): void {
 		library_expect(format_cacti_version('new_install', CACTI_VERSION_FORMAT_SHORT), CACTI_VERSION, 'A new installation reports the short current version');
 		$bits = 0;
 		$log  = library_log_written_by(static function () use (&$bits): void { $bits = version_to_bits('99999999.1.1'); });
-		library_expect($bits < 0, true, 'An oversized major version overflows the packed version');
-		library_expect(str_contains($log, 'Invalid hex passed - '), true, 'An overflowed packed version is reported');
+		library_expect($bits >= version_to_bits('63.1.1'), true, 'An oversized major version saturates the packed version');
+		library_expect(str_contains($log, 'Invalid hex passed - '), false, 'A saturated packed version is not reported as invalid');
 
 		$items = db_fetch_assoc('SELECT gti.id, gti.graph_template_id, gti.sequence
 			FROM graph_templates_item AS gti

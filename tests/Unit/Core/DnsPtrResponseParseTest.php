@@ -51,11 +51,20 @@ test('a reply truncated inside the hostname is rejected without a warning', func
 	expect(get_dns_parse_ptr_response($reply, strlen(QUERY)))->toBe('');
 });
 
-test('a compression pointer in the hostname is rejected rather than misread', function (): void {
-	$reply = ptr_reply("\4host\xC0\x0C");
-
-	expect(get_dns_parse_ptr_response($reply, strlen(QUERY)))->toBe('');
+test('a compression pointer in the hostname leads to the rest of the name', function (): void {
+	// "in-addr.arpa" starts at byte 25 of the query.
+	expect(strpos(QUERY, "\7in-addr"))->toBe(25)
+		->and(get_dns_parse_ptr_response(ptr_reply("\4host\xC0\x19"), strlen(QUERY)))->toBe('HOST.IN-ADDR.ARPA');
 });
+
+test('a compression pointer that does not lead back is rejected', function (string $rdata): void {
+	expect(get_dns_parse_ptr_response(ptr_reply($rdata), strlen(QUERY)))->toBe('');
+})->with([
+	'to itself'     => ["\xC0" . chr(strlen(QUERY) + 12)],
+	'to its start'  => ["\4host\xC0" . chr(strlen(QUERY) + 12)],
+	'past the end'  => ["\4host\xFF\xFF"],
+	'cut in half'   => ["\4host\xC0"],
+]);
 
 test('a hostname terminator beyond the declared RDLENGTH is rejected', function (): void {
 	// RDLENGTH covers only "\4host"; the zero byte belongs to whatever follows.
