@@ -1,6 +1,7 @@
 Cacti CHANGELOG
 
 1.2.x
+-security#10123: Update phpseclib to 4.0.5, which includes upstream security fixes
 -issue#8787: Keep sub-zero readings in the Net-SNMP Device Thermal Sensor data source by setting its minimum to U
 -issue#8789: Plot ArubaOS switch memory in bytes on its base-1024 axis instead of dividing it by 1048576 under a bytes label
 -issue#8790: Draw Aruba Wireless Controller radio utilisation as the percentage the device reports instead of dividing it by 100
@@ -38,6 +39,13 @@ Cacti CHANGELOG
 -issue#10055: Skip a Graph Template that cannot be cloned when cloning a Device Template instead of saving it as Graph Template 0
 -issue#10057: Duplicate a data query all or nothing, return U or a logged failure for SNMP calls the extension rejects, and poll a device whose hostname names its transport through the Net-SNMP binaries
 -issue#10063: Standardize the 1.2.x Pest 3 test suite, directory layout, parallel runner, and PHP 8.6 test compatibility
+-issue#10097: Ask before Purge removes every discovered device when the Network filter is Any
+-issue#10097: Keep the page offset of the Automation matching and new Graphs lists an integer and return to the first page when it overflows
+-issue#10097: Reset a paged value below 1 or above 2147483647 to the first page on every list that uses a paged filter, not only the Automation lists
+-issue#10097: Match nothing for an automation rule whose items do not form a complete condition and say so in its matching lists
+-issue#10103: Apply only the fields the New Graphs form offers for a template when creating graphs, and start RRDtool for RRDcheck without a shell
+-issue#10112: Let the Devices page bulk actions act on disabled devices when the user hides disabled devices
+-issue#10114: End the Cisco health snmpget options before the device, and keep a device or SNMP notification receiver hostname from reaching the SNMP and ping commands as an option
 -feature#8169: Add a CLI command to show Max average and Max peak on existing interface traffic graphs and their templates
 -issue: Accept a Script Server data source that reports 0 when creating graphs
 -issue: Accept the GTG title fields that a Graph Tree Rule match item offers

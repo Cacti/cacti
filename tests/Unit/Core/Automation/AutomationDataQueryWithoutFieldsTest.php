@@ -26,6 +26,7 @@ $root = dirname(__DIR__, 4);
 
 require_once $root . '/include/global_constants.php';
 cacti_fixture_source_function($root . '/lib/api_automation.php', 'display_new_graphs', __NAMESPACE__);
+cacti_fixture_source_function($root . '/lib/api_automation.php', 'display_invalid_rule_items', __NAMESPACE__);
 
 class CactiSecureHeaders {
 	public static function getNonceAttribute() : string {
@@ -89,7 +90,14 @@ function array_rekey(mixed $array, string $key, mixed $value) : array {
 }
 
 function get_created_graphs(array $rule) : array {
+	$GLOBALS['dq_without_fields_queries']++;
+
 	return [];
+}
+
+/* the rule types whose items do not form a valid condition */
+function automation_rule_valid(mixed $rule_id, int $rule_type) : bool {
+	return !in_array($rule_type, $GLOBALS['dq_invalid_rule_types'], true);
 }
 
 function get_data_query_array(mixed $snmp_query_id) : array {
@@ -113,10 +121,14 @@ function db_fetch_cell_prepared(string $sql, array $params = []) : mixed {
 }
 
 function db_fetch_cell(string $sql, mixed ...$args) : mixed {
+	$GLOBALS['dq_without_fields_queries']++;
+
 	return 0;
 }
 
 function db_fetch_assoc(string $sql, mixed ...$args) : array {
+	$GLOBALS['dq_without_fields_queries']++;
+
 	return [];
 }
 
@@ -177,9 +189,6 @@ function dq_with_fields() : array {
 }
 
 function dq_render() : string {
-	$GLOBALS['item_rows'] = [];
-	$GLOBALS['config']    = [];
-
 	set_error_handler(static function (int $errno, string $errstr) : bool {
 		throw new \ErrorException($errstr, 0, $errno);
 	});
@@ -216,6 +225,8 @@ function dq_item_editor(array $initial) : array {
 beforeEach(function () {
 	$GLOBALS['dq_without_fields_xml']    = ['name' => 'No Fields', 'index_order_type' => 'numeric'];
 	$GLOBALS['dq_without_fields_header'] = null;
+	$GLOBALS['dq_without_fields_queries'] = 0;
+	$GLOBALS['dq_invalid_rule_types']     = [];
 });
 
 test('a Data Query with fields shows its input columns after the device columns', function () {
@@ -243,3 +254,15 @@ test('the graph rule item editor lists no fields for a Data Query without fields
 	expect($vars['fields'])->toBe([])
 		->and($vars['_fields_rule_item_edit']['field']['array'])->toBe([]);
 });
+
+test('a rule whose device or Data Query items do not form a valid condition shows an error and runs no query', function (int $rule_type) {
+	$GLOBALS['dq_without_fields_xml'] = dq_with_fields();
+	$GLOBALS['dq_invalid_rule_types'] = [$rule_type];
+
+	expect(dq_render())->toContain('This rule\'s items do not form a valid condition, so the rule matches nothing.')
+		->not->toContain('There are no Objects that match this rule.')
+		->and($GLOBALS['dq_without_fields_queries'])->toBe(0);
+})->with([
+	'device match' => [AUTOMATION_RULE_TYPE_GRAPH_MATCH],
+	'Data Query filter' => [AUTOMATION_RULE_TYPE_GRAPH_ACTION],
+]);
