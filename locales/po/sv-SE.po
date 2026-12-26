@@ -1,17 +1,5 @@
 msgid ""
-msgstr ""
-"Project-Id-Version: \n"
-"Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-11-23 18:35-0800\n"
-"PO-Revision-Date: 2026-11-26 05:54+0000\n"
-"Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
-"Language-Team: Swedish <https://translate.cacti.net/projects/cacti/core-v1-2-x/sv/>\n"
-"Language: sv-SE\n"
-"MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
-"Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 5.11.4\n"
+msgstr "Project-Id-Version: \nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-11-23 18:35-0800\nPO-Revision-Date: 2026-12-26 12:11+0000\nLast-Translator: Daniel Nylander <daniel@danielnylander.se>\nLanguage-Team: Swedish <https://translate.cacti.net/projects/cacti/core-v1-2-x/sv/>\nLanguage: sv-SE\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=n != 1;\nX-Generator: Weblate 5.11.4\n"
 
 #: about.php include/global_arrays.php lib/html.php
 msgid "About Cacti"
@@ -220,10 +208,8 @@ msgid "Click 'Continue' to add the selected Graphs to the Report below."
 msgstr "Klicka på ”Fortsätt” för att lägga till de valda graferna i rapporten nedan."
 
 #: host.php
-#, fuzzy
-#| msgid "Click 'Continue' to add the selected Graphs to the Report below."
 msgid "Click 'Continue' to add the selected Devices to the Report below."
-msgstr "Klicka på ”Fortsätt” för att lägga till de valda graferna i rapporten nedan."
+msgstr "Klicka på 'Fortsätt' för att lägga till de valda enheterna i rapporten nedan."
 
 #: aggregate_graphs.php graph_view.php graphs.php host.php lib/html_reports.php
 msgid "Report Name"
@@ -1074,10 +1060,8 @@ msgid "Disable"
 msgstr "Inaktivera"
 
 #: automation_graph_rules.php automation_tree_rules.php
-#, fuzzy
-#| msgid "The name of this Graph Template."
 msgid "The Rule Item no longer exists or does not belong to this Rule."
-msgstr "Namnet på den här grafmallen."
+msgstr "Regelitem finns inte längre eller tillhör inte denna regel."
 
 #: automation_graph_rules.php
 msgid "An attempt was made to perform a SQL injection in Graph automation"
@@ -1085,7 +1069,7 @@ msgstr "Ett försök till SQL-injektion gjordes i grafautomatiseringen"
 
 #: automation_graph_rules.php
 msgid "Invalid or restricted field specified in Graph automation"
-msgstr ""
+msgstr "Ogiltigt eller begränsat fält angivet i grafautomatisering"
 
 #: automation_graph_rules.php
 msgid "Press 'Continue' to delete the following Graph Rules."
@@ -1197,7 +1181,7 @@ msgstr "Regelns interna databas-ID. Användbart vid felsökning och automatiseri
 
 #: automation_graph_rules.php include/global_form.php
 msgid "Graph Type"
-msgstr "Graftyp"
+msgstr "Diagramtyp"
 
 #: automation_graph_rules.php
 msgid "No Graph Rules Found"
@@ -1468,10 +1452,8 @@ msgid "Notification Enabled"
 msgstr "Avisering aktiverad"
 
 #: automation_networks.php
-#, fuzzy
-#| msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account.."
 msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account."
-msgstr "Skicka en rapport till aviseringens e-postadress när automationsnätverket genomsöks."
+msgstr "Om det är markerat, skickas en rapport till aviseringens e-postadress när automationsnätverket genomsöks."
 
 #: automation_networks.php
 msgid "Notification Email"
@@ -1817,7 +1799,7 @@ msgstr "Rensa filtret"
 
 #: automation_snmp.php
 msgid "The SNMP Option Item no longer exists or does not belong to this SNMP Option."
-msgstr ""
+msgstr "SNMP-inställningen 'Option Item' finns inte längre eller tillhör inte denna SNMP-inställning."
 
 #: automation_snmp.php
 msgid "Click 'Continue' to delete the following SNMP Option(s)."
@@ -2215,7 +2197,7 @@ msgstr "Ogiltig CDEF"
 
 #: cdef.php
 msgid "The CDEF Item no longer exists or does not belong to this CDEF."
-msgstr ""
+msgstr "CDEF-inställningen finns inte längre eller tillhör inte denna CDEF."
 
 #: cdef.php
 msgid "One or more CDEFs are in use and cannot be deleted."
@@ -2598,10 +2580,8 @@ msgid "No Color Templates Found"
 msgstr "Inga färgmallar hittades"
 
 #: color_templates_items.php
-#, fuzzy
-#| msgid "The name of this Graph Template."
 msgid "The Color Template Item no longer exists or does not belong to this Color Template."
-msgstr "Namnet på den här grafmallen."
+msgstr "Färgmallen finns inte längre eller tillhör inte denna färgmall."
 
 #: color_templates_items.php
 msgid "Color Template or Item not found."
@@ -2612,10 +2592,8 @@ msgid "Click 'Continue' to delete the following Color Template Color."
 msgstr "Klicka på ”Fortsätt” för att ta bort följande färg i färgmallen."
 
 #: color_templates_items.php
-#, fuzzy
-#| msgid "Color Template"
 msgid "Color Template Name:"
-msgstr "Färgmall"
+msgstr "Namn på färgmall:"
 
 #: color_templates_items.php
 msgid "Color Hex:"
@@ -2626,10 +2604,9 @@ msgid "Remove Color Item"
 msgstr "Ta bort färgobjekt"
 
 #: color_templates_items.php
-#, fuzzy, php-format
-#| msgid "Color Template Items [new]"
+#, php-format
 msgid "Color Template Items [new: %s]"
-msgstr "Färgmallens objekt [nytt]"
+msgstr "Färgmallens objekt [nytt: %s]"
 
 #: data_debug.php
 msgid "Run Check"
@@ -2948,7 +2925,7 @@ msgstr "Alla"
 
 #: data_debug.php utilities.php
 msgid "Failed"
-msgstr "MISSLYCKADES"
+msgstr "Misslyckades"
 
 #: data_debug.php
 msgid "Debugging"
@@ -2960,17 +2937,15 @@ msgstr "Indatasträngen innehåller farliga skaltecken"
 
 #: data_input.php
 msgid "The input string uses shell syntax that is not supported together with input fields, such as backticks, $((...)) with variables or a variable as the command name.  Use $(...) for backticks.  Put double quotes around $(...) and variables in [ ] and test.  For anything else, put the command in a wrapper script and call that script from the input string."
-msgstr ""
+msgstr "Indatasträngen använder shell-syntaks som inte stöds tillsammans med inmatningsfält, till exempel backticks, $((...)) med variabler eller en variabel som kommandonamn. Använd $(...) istället för backticks. Sätt dubbla citat om $(...) och variabler i [ ] och testa. För allt annat ska kommandot placeras i en wrapper-skript och anropas från inmatningssträngen."
 
 #: data_input.php
 msgid "Input Whitelisting is in effect.  Changes in this Data Input Method require rerunning of the Input Whitelist CLI script (cli/input_whitelist.php) using both the --audit and --update options before Data Source will be queried again."
 msgstr "En tillåtelselista för indata används. Om du ändrar datainmatningsmetoden måste du köra kommandoradsskriptet för tillåtelselistan (cli/input_whitelist.php) med både --audit och --update innan datakällan kan läsas in igen."
 
 #: data_input.php
-#, fuzzy
-#| msgid "The method used to gather information for this Data Input Method."
 msgid "The Data Input Field no longer exists or does not belong to this Data Input Method."
-msgstr "Metoden som används för att samla information för denna datainmatningsmetod."
+msgstr "Datainmatningsfältet finns inte längre eller tillhör inte denna datainmatningsmetod."
 
 #: data_input.php
 #, php-format
@@ -2978,29 +2953,23 @@ msgid "Input field <%s> requires Special Type Code \"%s\"."
 msgstr "Inmatningsfältet <%s> kräver specialtypskoden \"%s\"."
 
 #: data_input.php
-#, fuzzy
-#| msgid "The regular expression \"%s\" is not valid. Error is %s"
 msgid "The Regular Expression Match is not a valid regular expression."
-msgstr "Det reguljära uttrycket ”%s” är ogiltigt. Felet är %s"
+msgstr "Matchningsvillkoret är inte ett giltigt reguljärt uttryck."
 
 #: data_input.php
 msgid "Output Field names may only contain letters, numbers, underscores and dashes."
-msgstr ""
+msgstr "Utdatafältnamn får endast innehålla bokstäver, siffror, understreck och streck."
 
 #: data_input.php
-#, fuzzy, php-format
-#| msgid "The name of this Data Input Method."
+#, php-format
 msgid "Another field of this Data Input Method already uses the name \"%s\"."
-msgstr "Namnet på denna datainmatningsmetod."
+msgstr "Ett annat fält i denna datainmatningsmetod använder redan namnet \"%s\"."
 
 #: data_input.php
-#, fuzzy
-#| msgid "Click 'Continue' to delete the following Data Input Method"
-#| msgid_plural "Click 'Continue' to delete the following Data Input Method"
 msgid "Click 'Continue' to delete the following Data Input Method"
 msgid_plural "Click 'Continue' to delete the following Data Input Methods"
-msgstr[0] "Klicka på ”Fortsätt” för att ta bort följande datainmatningsmetod"
-msgstr[1] "Klicka på ”Fortsätt” för att ta bort följande datainmatningsmetoder"
+msgstr[0] "Klicka på 'Fortsätt' för att ta bort följande datainmatningsmetod"
+msgstr[1] "Klicka på 'Fortsätt' för att ta bort följande datainmatningsmetoder"
 
 #: data_input.php
 msgid "Click 'Continue' to duplicate the following Data Input Method(s). You can optionally change the title format for the new Data Input Method(s)."
@@ -3184,13 +3153,11 @@ msgstr "Inga datainmatningsmetoder hittades"
 
 #: data_queries.php
 msgid "The XML Path must be an existing file under the Cacti resource directory."
-msgstr ""
+msgstr "XML-sökvägen måste vara en befintlig fil i Cacti-resurskatalogen."
 
 #: data_queries.php
-#, fuzzy
-#| msgid "The number of Graphs Templates using this Data Query."
 msgid "The associated Graph Template no longer exists or does not belong to this Data Query."
-msgstr "Antalet grafmallar som använder datafrågan."
+msgstr "Den kopplade grafmallen finns inte längre eller tillhör inte denna datafråga."
 
 #: data_queries.php
 msgid "Click 'Continue' to Delete the following Data Query."
@@ -3221,10 +3188,8 @@ msgstr[0] "Duplicera datafråga"
 msgstr[1] "Duplicera datafrågor"
 
 #: data_queries.php
-#, fuzzy
-#| msgid "The name of this Graph Template."
 msgid "The Suggested Value no longer exists or does not belong to this Graph Template."
-msgstr "Namnet på den här grafmallen."
+msgstr "Den föreslagna värdet finns inte längre eller tillhör inte denna grafmall."
 
 #: data_queries.php
 msgid "Click 'Continue' to delete the following Data Query Graph Association."
@@ -3388,17 +3353,15 @@ msgstr "Inga datafrågor hittades"
 
 #: data_source_profiles.php
 msgid "The Heartbeat must not be smaller than the Step."
-msgstr ""
+msgstr "Heartbeat måste inte vara mindre än stegvärdet."
 
 #: data_source_profiles.php
 msgid "Changing the Heartbeat from this page, does not change the Heartbeat for your existing Data Sources.  Use RRDtool's 'tune' function to make that change to your existing RRDfiles heartbeats, or run the CLI utility update_heartbeat.php to correct.<br>"
 msgstr "Om du ändrar hjärtslagsintervallet här påverkas inte befintliga datakällor. Använd funktionen ”tune” i RRDtool för att ändra intervallet i befintliga RRD-filer, eller kör kommandoradsverktyget update_heartbeat.php.<br>"
 
 #: data_source_profiles.php
-#, fuzzy
-#| msgid "The name of this Graph Template."
 msgid "The RRA no longer exists or does not belong to this Data Source Profile."
-msgstr "Namnet på den här grafmallen."
+msgstr "RRA finns inte längre eller tillhör inte denna datakällprofil."
 
 #: data_source_profiles.php
 msgid "Click 'Continue' to delete the following Data Source Profile"
@@ -3455,10 +3418,8 @@ msgid "RRA [edit: %s %s]"
 msgstr "RRA [redigera: %s %s]"
 
 #: data_source_profiles.php
-#, fuzzy
-#| msgid "[new]"
 msgid "RRA [new]"
-msgstr "[nytt]"
+msgstr "RRA [nytt]"
 
 #: data_source_profiles.php
 #, php-format
@@ -3627,10 +3588,8 @@ msgid "Reapply Suggested Names"
 msgstr "Använd föreslagna namn igen"
 
 #: data_sources.php
-#, fuzzy
-#| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
 msgid "The Data Source Item no longer exists or does not belong to this Data Source."
-msgstr "Datainmatningsmetoden som används för att samla in data till datakällor som är kopplade till datafrågan."
+msgstr "Datakällens element finns inte längre eller tillhör inte denna datakälla."
 
 #: data_sources.php
 msgid "Click 'Continue' to delete the following Data Source"
@@ -3737,10 +3696,8 @@ msgid "No Input Fields for the Selected Data Input Source"
 msgstr "Inga inmatningsfält för den valda datainmatningskällan"
 
 #: data_sources.php
-#, fuzzy
-#| msgid "Data Source does not exist."
 msgid "The Data Source no longer exists."
-msgstr "Datakällan finns inte."
+msgstr "Datakällan finns inte längre."
 
 #: data_sources.php
 msgid "The RRDfile could not be read, so no repairs were performed."
@@ -3950,15 +3907,13 @@ msgid "Change Profile"
 msgstr "Byt profil"
 
 #: data_templates.php
-#, fuzzy
-#| msgid "The name of this Graph Template."
 msgid "The Data Source Item no longer exists or does not belong to this Data Template."
-msgstr "Namnet på den här grafmallen."
+msgstr "Datakällens element finns inte längre eller tillhör inte denna datamall."
 
 #: data_templates.php
 #, php-format
 msgid "Another Data Source Item of this Data Template already uses the name \"%s\"."
-msgstr ""
+msgstr "Ett annat element av denna datamall använder redan namnet \"%s\"."
 
 #: data_templates.php
 #, php-format
@@ -4028,8 +3983,6 @@ msgid "Data Source Item [%s]"
 msgstr "Datakällobjekt [%s]"
 
 #: data_templates.php
-#, fuzzy
-#| msgid "This value is disabled due to it either it value being derived from the Device or special Data Query object that keeps track of critical data Data Query associations."
 msgid "This value is disabled due to its value being derived from the Device or a special Data Query object that keeps track of critical Data Query associations."
 msgstr "Detta värde är inaktiverat eftersom det härleds antingen från enheten eller från ett särskilt datafrågeobjekt som håller reda på viktiga kopplingar mellan datafrågor."
 
@@ -4289,7 +4242,7 @@ msgstr "Snabb synkronisering av grafer"
 
 #: graph_templates.php
 msgid "The Graph Template no longer exists or does not match this form."
-msgstr ""
+msgstr "Grafmallen finns inte längre eller matchar inte denna form."
 
 #: graph_templates.php
 #, php-format
@@ -4429,10 +4382,8 @@ msgid "The Graph Item Input relationship is invalid."
 msgstr "Kopplingen för grafobjektets indata är ogiltig."
 
 #: graph_templates_inputs.php
-#, fuzzy
-#| msgid "The name of this Graph Template."
 msgid "The Graph Item Input no longer exists or does not belong to this Graph Template."
-msgstr "Namnet på den här grafmallen."
+msgstr "Grafelementet finns inte längre eller tillhör inte denna grafmall."
 
 #: graph_templates_inputs.php
 #, php-format
@@ -4465,10 +4416,8 @@ msgid "Min:"
 msgstr "Min:"
 
 #: graph_templates_items.php
-#, fuzzy
-#| msgid "The name of this Graph Template."
 msgid "The Graph Item no longer exists or does not belong to this Graph Template."
-msgstr "Namnet på den här grafmallen."
+msgstr "Grafelementet finns inte längre eller tillhör inte denna grafmall."
 
 #: graph_templates_items.php
 #, php-format
@@ -4680,10 +4629,8 @@ msgid "ERROR: No Data Source associated. Check Template"
 msgstr "FEL: Ingen datakälla är kopplad. Kontrollera mallen"
 
 #: graphs.php
-#, fuzzy
-#| msgid "The Graph you requested does not exist."
 msgid "The Graph no longer exists or does not match this form."
-msgstr "Grafen du begärde finns inte."
+msgstr "Grafen finns inte längre eller matchar inte denna form."
 
 #: graphs.php
 msgid "A Graph Item Input contains an invalid field or value."
@@ -4857,7 +4804,7 @@ msgstr "Vald grafmall"
 #: graphs.php
 #, php-format
 msgid "Choose a Graph Template to apply to this Graph. Please note that you may only change Graph Templates to a 100%% compatible Graph Template, which means that it includes identical Data Sources."
-msgstr "Välj en grafmall som ska tillämpas på den här grafen. Du kan bara byta till en helt kompatibel grafmall, vilket innebär att den innehåller identiska datakällor."
+msgstr "Välj en grafmall för den här grafen. Du kan bara byta till en till 100%% kompatibel grafmall, vilket innebär att den innehåller identiska datakällor."
 
 #: graphs.php
 msgid "Choose the Device that this Graph belongs to."
@@ -4909,10 +4856,8 @@ msgid "Empty Graph"
 msgstr "Tom graf"
 
 #: graphs_items.php
-#, fuzzy
-#| msgid "The name of this Graph Template."
 msgid "The Graph Item no longer exists or does not belong to this Graph."
-msgstr "Namnet på den här grafmallen."
+msgstr "Grafelementet finns inte längre eller tillhör inte denna graf."
 
 #: graphs_items.php
 msgid "Data Sources [No Device]"
@@ -4987,7 +4932,7 @@ msgstr "Skapa"
 
 #: graphs_new.php lib/html.php user_admin.php user_group_admin.php
 msgid "Select All"
-msgstr "Markera alla"
+msgstr "Välj alla"
 
 #: graphs_new.php lib/html.php
 msgid "Select All Rows"
@@ -5055,10 +5000,9 @@ msgid "WARNING: Cacti Page:%s for User:%s Generated a Fatal Error %d!"
 msgstr "VARNING: Cacti-sidan %s för användaren %s orsakade det allvarliga felet %d!"
 
 #: help.php
-#, fuzzy, php-format
-#| msgid "The Document page '%s' count not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
+#, php-format
 msgid "The Document page '%s' could not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
-msgstr "Dokumentationssidan ”%s” kunde inte nås. Webbplatsen för Cacti-dokumentation är inte tillgänglig. HTTP-felet var ”%s”. Överväg att hämta en officiell utgåva för att få den senaste dokumentationen och tillhandahålla den lokalt."
+msgstr "Dokumentsidan '%s' kunde inte nås. Webbplatsen för Cacti-dokumentation är inte tillgänglig. HTTP-felet var '%s'. Överväg att hämta en officiell utgåva för att få den senaste dokumentationen och tillhandahålla den lokalt."
 
 #: help.php
 msgid "Cacti GitHub Site"
@@ -5074,10 +5018,9 @@ msgid "The Help File %s was not located on the Cacti Documentation Website."
 msgstr "Hjälpfilen %s hittades inte på webbplatsen för Cacti-dokumentation."
 
 #: help.php
-#, fuzzy, php-format
-#| msgid "The Document page '%s' count not be reached locally."
+#, php-format
 msgid "The Document page '%s' could not be reached locally."
-msgstr "Dokumentationssidan ”%s” kunde inte nås lokalt."
+msgstr "Dokumentsidan '%s' kunde inte nås lokalt."
 
 #: host.php
 msgid "Change Device Settings"
@@ -5615,7 +5558,7 @@ msgstr "Logga in igen"
 
 #: include/auth.php lib/functions.php permission_denied.php
 msgid "Permission Denied"
-msgstr "Åtkomst nekad"
+msgstr "Behörighet nekad"
 
 #: include/auth.php lib/functions.php permission_denied.php
 msgid "If you feel that this is an error. Please contact your Cacti Administrator."
@@ -5626,24 +5569,20 @@ msgid "You are not permitted to access this section of Cacti."
 msgstr "Du har inte tillåtelse att komma åt den här delen av Cacti."
 
 #: include/auth.php
-#, fuzzy
-#| msgid "Hide Disabled"
 msgid "Plugin Disabled"
-msgstr "Dölj inaktiverade"
+msgstr "Insticksmodul inaktiverat"
 
 #: include/auth.php
 msgid "This plugin is currently disabled."
-msgstr ""
+msgstr "Den här insticksmodulen är just nu inaktiverad."
 
 #: include/auth.php
 msgid "FATAL: This plugin is currently disabled."
-msgstr ""
+msgstr "FATAL: Den här insticksmodulen är just nu inaktiverad."
 
 #: include/auth.php
-#, fuzzy
-#| msgid "If you feel that this is an error. Please contact your Cacti Administrator."
 msgid "If you feel that this is an error, please contact your Cacti Administrator."
-msgstr "Kontakta din Cacti-administratör om du tror att detta är ett fel."
+msgstr "Om du tror att detta är ett fel, vänligen kontakta din Cacti-administratör."
 
 #: include/auth.php
 msgid "Installation In Progress"
@@ -5811,10 +5750,8 @@ msgid "SNMPv3 Auth Passphrases must be 8 characters or greater."
 msgstr "Lösenfraser för SNMPv3-autentisering måste vara minst åtta tecken långa."
 
 #: automation_snmp.php
-#, fuzzy
-#| msgid "SNMPv3 Auth Passphrases must be 8 characters or greater."
 msgid "SNMPv3 Privacy Passphrases must be 8 characters or greater."
-msgstr "Lösenfraser för SNMPv3-autentisering måste vara minst åtta tecken långa."
+msgstr "Krypteringslösenfraser för SNMPv3 måste vara minst 8 tecken långa."
 
 #: include/global_arrays.php
 msgid "Some Graphs not updated. Unable to change device for Data Query based Graphs."
@@ -6508,16 +6445,13 @@ msgid "Data Collectors"
 msgstr "Datainsamlare"
 
 #: pollers.php
-#, fuzzy, php-format
-#| msgid "Colors [edit: %s]"
+#, php-format
 msgid "Data Collector [edit: %s]"
-msgstr "Färger [redigera: %s]"
+msgstr "Datainsamlare [redigera: %s]"
 
 #: pollers.php
-#, fuzzy
-#| msgid "Data Collector"
 msgid "Data Collector [new]"
-msgstr "Datainsamlare"
+msgstr "Datainsamlare [ny]"
 
 #: include/global_arrays.php
 msgid "Aggregate"
@@ -7865,10 +7799,9 @@ msgid "Auto Detect/Set on first Re-Index"
 msgstr "Upptäck och ställ in automatiskt vid första omindexeringen"
 
 #: include/global_form.php
-#, fuzzy, php-format
-#| msgid "%d Repetitions"
+#, php-format
 msgid "%d Repetition"
-msgstr "%d upprepningar"
+msgstr "%d upprepning"
 
 #: include/global_form.php
 #, php-format
@@ -8598,7 +8531,7 @@ msgstr "Fullständigt kvalificerat värdnamn eller IP-adress för den här enhet
 
 #: include/global_form.php
 msgid "The physical location of the Device.  This free form text can be a room, rack location, etc."
-msgstr "Den fysiska platsen för enheten. Denna fria formulärtext kan vara ett rum, en rackplats etc."
+msgstr "Den fysiska platsen för enheten.  Denna fritext kan vara ett rum, en rackplats, etc."
 
 #: include/global_form.php
 msgid "Poller Association"
@@ -9541,10 +9474,8 @@ msgid "Graph Permission Method"
 msgstr "Metod för grafbehörighet"
 
 #: include/global_settings.php
-#, fuzzy
-#| msgid "There are four methods for determining a User's Graph Permissions.  The first is 'Permissive'.  Under the 'Permissive' setting, a User only needs access to either the Graph, Device or Graph Template to gain access to the Graphs that apply to them.  Under 'Restrictive', the User must have access to the Graph, the Device, and the Graph Template to gain access to the Graph.  These first two methods have scalability problems for very large installs.  So, two additional options are available.  They are 'Device Based', which means if you have access to the Device, you get access to it's Graphs.  And lastly 'Graph Template Based', which means if you have access to the 'Graph Template' you get access to all Device Graphs of that Template."
 msgid "There are four methods for determining a User's Graph Permissions.  The first is 'Permissive'.  Under the 'Permissive' setting, a User only needs access to either the Graph, Device or Graph Template to gain access to the Graphs that apply to them.  Under 'Restrictive', the User must have access to the Graph itself, or to both the Device and the Graph Template, to gain access to the Graph.  These first two methods have scalability problems for very large installs.  So, two additional options are available.  They are 'Device Based', which means if you have access to the Device, you get access to it's Graphs.  And lastly 'Graph Template Based', which means if you have access to the 'Graph Template' you get access to all Device Graphs of that Template."
-msgstr "Det finns fyra metoder för att avgöra en användares grafbehörighet. Med ”Tillåtande” räcker åtkomst till grafen, enheten eller grafmallen för att få åtkomst till motsvarande grafer. Med ”Restriktiv” krävs åtkomst till alla tre. Dessa två metoder kan ha skalbarhetsproblem i mycket stora installationer. De två andra alternativen är ”Enhetsbaserad”, där åtkomst till enheten ger åtkomst till dess grafer, och ”Grafmallbaserad”, där åtkomst till grafmallen ger åtkomst till alla enhetsgrafer som använder mallen."
+msgstr "Det finns fyra metoder för att avgöra en användares grafbehörighet. Med \"Tillåtande\" räcker åtkomst till grafen, enheten eller grafmallen för att få åtkomst till motsvarande grafer. Med \"Restriktiv\" krävs åtkomst till grafen själv, eller till både enheten och grafmallen, för att få åtkomst till grafen. Dessa två metoder kan ha skalbarhetsproblem i mycket stora installationer. De två andra alternativen är \"Enhetsbaserad\", där åtkomst till enheten ger åtkomst till dess grafer, och \"Grafmallbaserad\", där åtkomst till grafmallen ger åtkomst till alla enhetsgrafer som använder mallen."
 
 #: include/global_settings.php
 msgid "Permissive"
@@ -9692,7 +9623,7 @@ msgstr "Alternativa källor för innehållssäkerhet"
 
 #: include/global_settings.php
 msgid "Space delimited domain names that will be permitted to be accessed outside of the Web Server itself.  This is important for users choosing to use a CDN, or hosting site.  Sources can includes wildcards for example: *.mydomain.com, or a protocol, for example: https://*.example.com.  These Alternate Sources include Image, CSS and JavaScript types only."
-msgstr "Blankstegsavgränsade domännamn som får nås utanför själva webbservern. Detta är viktigt för användare som väljer att använda ett CDN eller ett webbhotell. Källor kan innehålla jokertecken, till exempel: *.mydomain.com, eller ett protokoll, till exempel: https://*.example.com. Dessa alternativa källor omfattar bara bild-, CSS- och JavaScript-typer."
+msgstr "Blankstegsavgränsade domännamn som får användas utanför själva webbservern. Detta är viktigt om du använder ett CDN eller ett webbhotell. Källor kan innehålla jokertecken, till exempel *.mydomain.com, eller ett protokoll, till exempel https://*.example.com. Dessa alternativa källor omfattar endast bilder, CSS och JavaScript."
 
 #: include/global_settings.php
 msgid "URL where browsers POST CSP violation reports in nonce-report and nonce modes. Leave empty to use /cacti/csp_report.php at the installation root. Must contain only safe URL characters."
@@ -9937,10 +9868,8 @@ msgid "Ping Type"
 msgstr "Ping-typ"
 
 #: include/global_settings.php
-#, fuzzy
-#| msgid "Default Ping type for all new Devices.</i>"
 msgid "Default Ping type for all new Devices."
-msgstr "Standardtyp för ping för alla nya enheter.</i>"
+msgstr "Standardtyp för ping för alla nya enheter."
 
 #: include/global_settings.php
 msgid "Default Ping Port for all new Devices.  With TCP, Cacti will attempt to Syn the port.  With UDP, Cacti requires either a successful connection, or a 'port not reachable' error to determine if the Device is up or not."
@@ -10143,10 +10072,8 @@ msgid "Exclusion Regex"
 msgstr "Reguljärt uttryck för undantag"
 
 #: include/global_settings.php
-#, fuzzy
-#| msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin || Login)'</strong>"
 msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin|Login)'</strong>"
-msgstr "Strängar som matchar detta reguljära uttryck visas inte för användaren. <strong>Om du till exempel vill utesluta loggrader som innehåller ”Admin” eller ”Login” anger du ”(Admin|Login)”.</strong>"
+msgstr "Strängar som matchar detta reguljära uttryck visas inte för användaren. <strong>Om du till exempel vill utesluta loggrader som innehåller \"Admin\" eller \"Login\" anger du \"(Admin|Login)\".</strong>"
 
 #: include/global_settings.php
 msgid "Real-time Graphs"
@@ -10704,22 +10631,20 @@ msgid "When using basic authentication, if the basic account needs to be transla
 msgstr "Om grundläggande autentisering används och kontot behöver kopplas till ett annat inloggningskonto kan du ange en CSV-fil som mappar kontona."
 
 #: include/global_settings.php
-#, fuzzy
-#| msgid "Web Basic Authentication"
 msgid "Enable Basic Authentication Logout"
-msgstr "Grundläggande webbautentisering"
+msgstr "Aktivera grundläggande autentisering vid avloggning"
 
 #: include/global_settings.php
 msgid "When using basic authentication, show the Logout option in the user menu.  On Logout, the Cacti session is destroyed and the browser is redirected to the Single Logout (SLO) URL below."
-msgstr ""
+msgstr "När grundläggande autentisering används visas avloggningsoptionen i användar-menyn. Vid avloggning försvinner Cacti-sessionen och webbläsaren redirectas till URL:n för enkel avloggning (SLO) ovanför."
 
 #: include/global_settings.php
 msgid "Single Logout (SLO) URL"
-msgstr ""
+msgstr "Single Logout (SLO) URL"
 
 #: include/global_settings.php
 msgid "The absolute http or https URL of your identity provider's Single Logout (SLO) endpoint.  To show the Cacti logout message afterwards, configure the identity provider to return the browser to the Cacti page logout.php?action=slo."
-msgstr ""
+msgstr "Absolut http eller https-URL till din identitetsleverantörs Single Logout (SLO)-endpoint. För att visa Cacti-avslutningsmeddelandet efter avslutning, konfigurera identitetsleverantören så att den återvänder till Cacti-sidan logout.php?action=slo."
 
 #: include/global_settings.php
 msgid "Local Account Complexity Requirements"
@@ -10771,7 +10696,7 @@ msgstr "Inaktivera inaktiva konton"
 
 #: include/global_settings.php
 msgid "This is maximum number of days a local account may go without signing in before it is disabled.  The Primary Admin, the Guest User, every user template account and the last enabled account with User Management rights are excluded from this policy.  An account that has never signed in starts its period at the next maintenance run."
-msgstr ""
+msgstr "Detta är det högsta antalet dagar en lokal användare kan gå utan att logga in innan konto inaktiveras. Huvudadministratören, gästanvändaren, varje användarmallkonto och det senast aktiverade kontot med användarhanteringstillgångar är utelämnade från denna policy. Ett konto som aldrig har loggat in börjar sin period vid nästa underhållsstart."
 
 #: include/global_settings.php
 msgid "Expire Password"
@@ -10920,10 +10845,8 @@ msgid "Mode"
 msgstr "Läge"
 
 #: include/global_settings.php user_domains.php
-#, fuzzy
-#| msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
 msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password.</blockquote>"
-msgstr "Läge som Cacti använder för att försöka autentisera mot LDAP-servern.<blockquote><i>Ingen sökning</i> – ingen sökning efter Distinguished Name (DN) utförs, utan Cacti försöker bara binda med det angivna formatet för Distinguished Name (DN).<br><br><i>Anonym sökning</i> – Cacti försöker söka efter användarnamnet i LDAP-katalogen via anonym bindning för att hitta användarens Distinguished Name (DN).<br><br><i>Specifik sökning</i> – Cacti försöker söka efter användarnamnet via specifikt Distinguished Name (DN) och specifikt lösenord för bindning för att hitta användarens Distinguished Name (DN).<br><br><i>Engångslösenord (OTP/MFA)</i> – Cacti binder användarens lösenord endast en gång, under den slutliga autentiseringen. <i>Ingen sökning</i> gör ingen kataloguppslagning och binder direkt med mallen för Distinguished Name (DN), vilket är säkert för OTP när enbart DN-mallen identifierar användaren. När en kataloguppslagning krävs för att lösa DN använder du <i>Specifik sökning</i> med ett särskilt tjänstekonto (eller <i>Anonym sökning</i> där katalogen tillåter det), så att uppslagningen aldrig förbrukar användarens engångskod. Använd ett enda DNS-namn för en DNS-lastbalanserare i fältet Server(ar) för feltåliga OTP-installationer, i stället för en blankstegsavgränsad lista med flera servrar som skulle försöka binda på nytt med ett redan förbrukat engångslösenord."
+msgstr "Läge som Cacti använder för att försöka autentisera mot LDAP-servern.<blockquote><i>Ingen sökning</i> – Ingen sökning efter Distinguished Name (DN) utförs, utan Cacti försöker bara binda med det angivna formatet för Distinguished Name (DN).<br><br><i>Anonym sökning</i> – Cacti försöker söka efter användarnamnet i LDAP-katalogen via anonym bindning för att hitta användarens Distinguished Name (DN).<br><br><i>Specifik sökning</i> – Cacti försöker söka efter användarnamnet via specifikt Distinguished Name (DN) och specifikt lösenord för bindning för att hitta användarens Distinguished Name (DN).<br><br><i>Engångslösenord (OTP/MFA)</i> – Cacti binder användarens lösenord endast en gång, under den slutliga autentiseringen. <i>Ingen sökning</i> gör ingen kataloguppslagning och binder direkt med mallen för Distinguished Name (DN), vilket är säkert för OTP när enbart DN-mallen identifierar användaren. När en kataloguppslagning krävs för att lösa DN använder du <i>Specifik sökning</i> med ett särskilt tjänstekonto (eller <i>Anonym sökning</i> där katalogen tillåter det), så att uppslagningen aldrig förbrukar användarens engångskod. Använd ett enda DNS-namn för en DNS-lastbalanserare i fältet Server(ar) för feltåliga OTP-installationer, i stället för en blankstegsavgränsad lista med flera servrar som skulle försöka binda på nytt med ett redan förbrukat engångslösenord.</blockquote>"
 
 #: include/global_settings.php user_domains.php
 msgid "Distinguished Name (DN)"
@@ -10990,10 +10913,8 @@ msgid "Search Filter"
 msgstr "Sökfilter"
 
 #: include/global_settings.php
-#, fuzzy
-#| msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;username&gt' is replaced with the username that was supplied at the login prompt. "
 msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&amp;(objectClass=account)(uid=&lt;username&gt;))'</i>.  '&lt;username&gt;' is replaced with the username that was supplied at the login prompt. "
-msgstr "Sökfilter för att hitta användaren i LDAP-katalogen, till exempel i Windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> eller i OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>. '&lt;username&gt;' ersätts med användarnamnet som angavs vid inloggningen. "
+msgstr "Sökfilter för att hitta användaren i LDAP-katalogen, till exempel i Windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> eller i OpenLDAP: <i>'(&amp;(objectClass=account)(uid=&lt;username&gt;))'</i>. '&lt;username&gt;' ersätts med användarnamnet som angavs vid inloggningen. "
 
 #: include/global_settings.php user_domains.php
 msgid "Search Distinguished Name (DN)"
@@ -11349,7 +11270,7 @@ msgstr "Boost-felsökningslogg"
 
 #: include/global_settings.php
 msgid "If this field is non-blank, Boost will log RRDUpdate output from the boost\tpoller process."
-msgstr "Om fältet inte är tomt loggar Boost RRDUpdate-utdata från Boost-insamlarprocessen."
+msgstr "Om fältet inte är tomt loggar Boost RRDUpdate-utdata från processen boost\tpoller."
 
 #: include/global_settings.php utilities.php
 msgid "Image Caching"
@@ -11417,7 +11338,7 @@ msgstr "Vilken tid på dagen ska vecko-, månads- och årsdata uppdateras? Forma
 
 #: include/global_settings.php
 msgid "Memory Limit for Data Source Statistics Data Collector"
-msgstr "Minnesgräns för insamlaren av datakällstatistik"
+msgstr "Minnesgräns för datainsamlaren för datakällestatistik"
 
 #: include/global_settings.php
 msgid "The maximum amount of memory for the Cacti Poller and Data Source Statistics Poller"
@@ -11701,17 +11622,15 @@ msgstr "När SpikeKill tar bort toppar i grafer säkerhetskopieras RRD-filen. Hu
 
 #: include/global_settings.php
 msgid "Show graph actions in a collapsed menu or as always-visible icons beside each graph."
-msgstr ""
+msgstr "Visa grafverktyg i en kollapsad meny eller som alltid synliga ikoner vid varje graf."
 
 #: include/global_settings.php
-#, fuzzy
-#| msgid "Console Menu"
 msgid "Collapsed Menu"
-msgstr "Konsolmeny"
+msgstr "Kollapsad meny"
 
 #: include/global_settings.php
 msgid "Always-visible Icons"
-msgstr ""
+msgstr "Alltid synliga ikoner"
 
 #: include/global_settings.php
 msgid "Default View Mode"
@@ -12061,7 +11980,7 @@ msgstr "Ny datainsamlare"
 
 #: install/install.php
 msgid "Unable to initialize installer settings. Check the database and retry."
-msgstr ""
+msgstr "Kan inte initiera installationsinställningar. Kontrollera databasen och försök igen."
 
 #: install/install.php
 msgid "Cacti Install Help"
@@ -12184,10 +12103,8 @@ msgid "Objects"
 msgstr "Objekt"
 
 #: lib/api_automation.php
-#, fuzzy
-#| msgid "A blue font color indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule."
 msgid "Highlighted text indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule."
-msgstr "Blå text anger att regeln tillämpas på objekten i fråga. Andra objekt omfattas inte av regeln."
+msgstr "Blå text indikerar att regeln tillämpas på objekten i fråga. Andra objekt kommer inte att vara påverkade av regeln."
 
 #: lib/api_automation.php
 #, php-format
@@ -12569,7 +12486,7 @@ msgstr "Fel++"
 
 #: lib/clog_webapi.php utilities.php
 msgid "Debug"
-msgstr "Felsökning"
+msgstr "debug"
 
 #: lib/clog_webapi.php utilities.php
 msgid "SQL Calls"
@@ -12882,7 +12799,7 @@ msgstr "Kör SNMP-walk för indexlistan @ '%s', antal index: %s"
 
 #: lib/data_query.php
 msgid "No SNMP data returned, the agent reports an empty index table.  Nothing to index."
-msgstr ""
+msgstr "Ingen SNMP-data tillbaka, agenten rapporterar en tom indextabell. Inget att indexera."
 
 #: lib/data_query.php
 msgid "No SNMP data returned"
@@ -13436,17 +13353,15 @@ msgstr "Ingen fil vald"
 
 #: lib/html.php
 msgid "Time Graph View"
-msgstr "Tidsvy för graf"
+msgstr "Time Graph View"
 
 #: lib/html.php
 msgid "SpikeKill Results"
 msgstr "SpikeKill-resultat"
 
 #: lib/html.php
-#, fuzzy
-#| msgid "Realtime"
 msgid "Stop Realtime"
-msgstr "Realtid"
+msgstr "Stoppa realtid"
 
 #: lib/html.php
 msgid "Standard Mode"
@@ -13737,14 +13652,12 @@ msgid "3rd Mouse Button"
 msgstr "Tredje musknappen"
 
 #: lib/html.php
-#, fuzzy
-#| msgid "Pattern"
 msgid "Better"
-msgstr "Mönster"
+msgstr "Bättre"
 
 #: lib/html.php
 msgid "Worse"
-msgstr ""
+msgstr "Worse"
 
 #: lib/html_filter.php
 msgid "Apply filter to table"
@@ -13756,13 +13669,11 @@ msgstr "Återställ filtret till standardvärden"
 
 #: lib/html_form.php
 msgid "A value is stored. Leave the field blank to keep it."
-msgstr ""
+msgstr "Ett värde är lagrat. Lämna fältet tomt för att behålla det."
 
 #: lib/html_form.php
-#, fuzzy
-#| msgid "Clear Filtered"
 msgid "Clear the stored value"
-msgstr "Rensa filtret"
+msgstr "Rensa lagrat värde"
 
 #: lib/html_form.php
 msgid "File Found"
@@ -14023,7 +13934,7 @@ msgstr "Nästa tidsstämpel för att skicka e-postrapport"
 
 #: lib/html_reports.php
 msgid "Start time for [first|next] mail to take place. All future mailing times will be based upon this start time. A good example would be 2:00am. The time must be in the future.  If a fractional time is used, say 2:00am, it is assumed to be in the future."
-msgstr "Starttid för det första eller nästa utskicket. Framtida utskickstider baseras på denna starttid. Tiden måste ligga i framtiden. Om endast ett klockslag anges, till exempel 2:00, antas det vara en framtida tid."
+msgstr "Starttid för det första eller nästa utskicket. Alla framtida utskickstider baseras på denna starttid. Ett bra exempel är 02:00. Tiden måste ligga i framtiden. Om du anger en tid utan datum, till exempel 02:00, antas den ligga i framtiden."
 
 #: lib/html_reports.php
 msgid "Report Interval"
@@ -14361,7 +14272,7 @@ msgstr "Frekvens"
 
 #: lib/html_reports.php
 msgid "Last Run"
-msgstr "Senaste körning"
+msgstr "Sista körningen"
 
 #: lib/html_reports.php
 msgid "Next Run"
@@ -14372,23 +14283,16 @@ msgid "Report Title"
 msgstr "Rapporttitel"
 
 #: lib/html_reports.php
-#, fuzzy
-#| msgid "Report Title"
 msgid "Report Type"
-msgstr "Rapporttitel"
+msgstr "Typ av rapport"
 
 #: lib/html_reports.php
-#, fuzzy
-#| msgid "Report"
 msgid "ReportIt"
-msgstr "Rapport"
+msgstr "ReportIt"
 
 #: lib/html_reports.php
-#, fuzzy
-#| msgid "Hour"
-#| msgid_plural "Hours"
 msgid "Hourly"
-msgstr "Timme"
+msgstr "Timvis"
 
 #: lib/html_reports.php
 msgid "Report Disabled - No Owner"
@@ -14436,7 +14340,7 @@ msgstr "Tillämpad"
 
 #: lib/html_tree.php
 msgid "Filter"
-msgstr "Filtrera"
+msgstr "Filter"
 
 #: lib/html_tree.php
 msgid "Graph Filters"
@@ -14521,10 +14425,8 @@ msgid "path traversal rejected"
 msgstr "Sökvägstraversering avvisades"
 
 #: lib/import.php
-#, fuzzy
-#| msgid "not exists"
 msgid "kept existing"
-msgstr "finns inte"
+msgstr "bevarat befintligt"
 
 #: lib/import.php
 msgid "written"
@@ -14619,24 +14521,20 @@ msgstr "Beroende som inte uppfylls:"
 #: lib/import.php
 #, php-format
 msgid "The file is larger than the upload limit of %s."
-msgstr ""
+msgstr "Filen är större än uppladdningsgränsen på %s."
 
 #: lib/import.php
-#, fuzzy
-#| msgid "No file selected"
 msgid "No file was uploaded."
-msgstr "Ingen fil vald"
+msgstr "Ingen fil uppladdades."
 
 #: lib/import.php
 #, php-format
 msgid "The file upload failed with error code %d."
-msgstr ""
+msgstr "Filuppladdningen misslyckades med felkod %d."
 
 #: lib/import.php
-#, fuzzy
-#| msgid "is empty"
 msgid "The file is empty."
-msgstr "är tom"
+msgstr "Filen är tom."
 
 #: lib/installer.php
 msgid "Path was not writable"
@@ -15405,12 +15303,12 @@ msgstr "Alla tabeller verkar vara UTF8-kompatibla och ha dynamiskt radformat"
 
 #: lib/installer.php
 msgid "Important Upgrade Notice"
-msgstr ""
+msgstr "Viktig uppgränsning"
 
 #: lib/installer.php
 #, php-format
 msgid "Before you continue, change the crontab entry of Cacti to run %s instead of %s."
-msgstr ""
+msgstr "Innan du fortsätter, ändra crontab-posten för Cacti så att den körs %s istället för %s."
 
 #: lib/installer.php
 msgid "Confirm Upgrade"
@@ -15546,10 +15444,9 @@ msgid "No templates were selected for import"
 msgstr "Inga mallar valdes för import"
 
 #: lib/installer.php
-#, fuzzy, php-format
-#| msgid "ERROR: Unable to query the installed database schema"
+#, php-format
 msgid "ERROR: Unable to import the template packages: %s"
-msgstr "FEL: Kunde inte fråga den installerade databasens schema"
+msgstr "FEL: Kunde inte importera mallpaketen: %s"
 
 #: lib/installer.php
 msgid "Updating remote configuration file"
@@ -16172,7 +16069,7 @@ msgstr "FEL vid skrivning av XML-filen: %s"
 #: lib/rrd.php
 #, php-format
 msgid "ERROR: Could not restore RRDfile %s"
-msgstr ""
+msgstr "FEL: Kunde inte återställa RRD-filen %s"
 
 #: lib/rrd.php
 #, php-format
@@ -16332,10 +16229,9 @@ msgid "Standard Devs: %s"
 msgstr "Standardavvikelser: %s"
 
 #: lib/spikekill.php
-#, fuzzy, php-format
-#| msgid "Variance %%%:    %s %%%"
+#, php-format
 msgid "Variance %%:    %s %%"
-msgstr "Varians %%%:    %s %%%"
+msgstr "Varians %%:    %s %%"
 
 #: lib/spikekill.php
 #, php-format
@@ -16353,7 +16249,7 @@ msgstr "Fönsterintervall:  Alla"
 
 #: lib/spikekill.php
 msgid "FATAL: Unable to generate a random temporary file name.  Check the system entropy source!"
-msgstr ""
+msgstr "FATAL: Kunde inte generera ett slumpmässigt temporärt filnamn. Kontrollera systemets entropikkälla!"
 
 #: lib/spikekill.php
 msgid "FATAL: RRDtool Command Failed.  Please verify that the RRDtool path is valid in Settings->Paths!"
@@ -17014,10 +16910,8 @@ msgid "Sort for Ordering"
 msgstr "Sortera för att ändra ordningen"
 
 #: links.php
-#, fuzzy
-#| msgid "External Links"
 msgid "No External Links Found"
-msgstr "Externa länkar"
+msgstr "Inga externa länkar hittades"
 
 #: links.php
 msgid "Console Menu"
@@ -17076,10 +16970,8 @@ msgid "Web URL Location"
 msgstr "Webbadress"
 
 #: links.php
-#, fuzzy
-#| msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work."
 msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work.  The site must also be listed in the Content-Security Alternate Sources Setting, or the browser will not show it."
-msgstr "Den giltiga URL:en för denna externa länk. Den måste innehålla typen, till exempel http://www.cacti.net. Observera att många webbplatser inte tillåter inbäddning i en iframe från en extern webbplats och att extern länkning därför kanske inte fungerar."
+msgstr "Den giltiga URL:en för denna externa länk. Den måste innehålla typen, till exempel http://www.cacti.net. Observera att många webbplatser inte tillåter inbäddning i en iframe från en extern webbplats och att extern länkning därför kanske inte fungerar. Webbplatsen måste också finnas i inställningen för innehållssäkerhetsalternativa källor, annars visar browsern inte den."
 
 #: links.php
 msgid "If checked, the page will be available immediately to the admin user."
@@ -17128,20 +17020,16 @@ msgid "Please close your browser or %sLogin Again%s"
 msgstr "Stäng webbläsaren eller %slogga in igen%s"
 
 #: logout.php
-#, fuzzy
-#| msgid "You have been logged out of Cacti due to a session timeout."
 msgid "You have been logged out of Cacti."
 msgstr "Du har loggats ut från Cacti eftersom sessionens tidsgräns överskreds."
 
 #: logout.php
 msgid "Logout of Cacti and your identity provider?"
-msgstr ""
+msgstr "Logga ut från Cacti och din identitetsprovider?"
 
 #: logout.php
-#, fuzzy
-#| msgid "Please close your browser or %sLogin Again%s"
 msgid "Please close your browser window to complete the logout."
-msgstr "Stäng webbläsaren eller %slogga in igen%s"
+msgstr "Stäng webbläsaren för att slutföra loggut."
 
 #: logout.php utilities.php
 #, php-format
@@ -17380,8 +17268,6 @@ msgid "Template Type"
 msgstr "Malltyp"
 
 #: package_import.php templates_import.php
-#, fuzzy
-#| msgid "Changes/Diffferences"
 msgid "Changes/Differences"
 msgstr "Ändringar och skillnader"
 
@@ -17414,32 +17300,25 @@ msgid "Package Import"
 msgstr "Paketimport"
 
 #: package_import.php
-#, fuzzy
-#| msgid "The Document page '%s' count not be reached locally."
 msgid "The Package file could not be read"
-msgstr "Dokumentationssidan ”%s” kunde inte nås lokalt."
+msgstr "Paketfilen kunde inte läsas"
 
 #: package_import.php
-#, fuzzy
-#| msgid "From there you can get more information."
 msgid "See the cacti.log for more information."
-msgstr "Därifrån kan du få mer information."
+msgstr "Se cacti.log för mer information."
 
 #: package_import.php
-#, fuzzy, php-format
-#| msgid "The package \"%s\" download or validation failed"
+#, php-format
 msgid "The Package \"%s\" validation failed"
-msgstr "Nedladdningen eller valideringen av paketet ”%s” misslyckades"
+msgstr "Valideringen av paketet \"%s\" misslyckades"
 
 #: package_import.php
 msgid "The Package is damaged or has been tampered with.  See the cacti.log for more information."
-msgstr ""
+msgstr "Paketet är skadat eller har blivit ändrat. Se cacti.log för mer information."
 
 #: package_import.php templates_import.php
-#, fuzzy
-#| msgid "The RRDfile could not be read, so no repairs were performed."
 msgid "The file could not be previewed.  See the cacti.log for more information."
-msgstr "RRD-filen kunde inte läsas, så inga reparationer utfördes."
+msgstr "Filen kunde inte förhandsgranskas. Se cacti.log för mer information."
 
 #: plugins.php
 msgid "Uninstall"
@@ -17948,7 +17827,7 @@ msgstr "Testa databasanslutningen"
 
 #: pollers.php
 msgid "Enter the database password to test a changed connection"
-msgstr ""
+msgstr "Ange databaslösenordet för att testa en ändrad anslutning"
 
 #: pollers.php
 msgid "Collector Name"
@@ -18051,14 +17930,12 @@ msgid "No Data Collectors Found"
 msgstr "Inga datainsamlare hittades"
 
 #: pollers.php
-#, fuzzy
-#| msgid "No Data Collectors Found"
 msgid "The Data Collector id is not valid."
-msgstr "Inga datainsamlare hittades"
+msgstr "Datainsamlarens ID är inte giltigt."
 
 #: pollers.php
 msgid "Enter the database password to save a changed connection."
-msgstr ""
+msgstr "Ange databaslösenordet för att spara en ändrad anslutning."
 
 #: rrdcheck.php
 msgid "RRD check"
@@ -18226,10 +18103,8 @@ msgid "After you change the Graph Permission Model you should audit your Users a
 msgstr "När du har ändrat grafbehörighetsmodellen bör du granska användarnas och användargruppernas faktiska grafbehörigheter för att säkerställa att du fortfarande har tillräcklig kontroll över graferna. OBS! Om du vill begränsa alla grafer med behörighetsmodellen för enheter eller grafmallar bör standardprincipen för grafer vara ”Neka”."
 
 #: settings.php
-#, fuzzy
-#| msgid "Poller Interval must be less than Cron Interval"
 msgid "The Cron Interval must not be less than the Poller Interval."
-msgstr "Insamlingsintervallet måste vara kortare än cronintervallet"
+msgstr "Cron-intervallet måste inte vara kortare än insamlingsintervallet."
 
 #: settings.php
 msgid "Send a Test Email"
@@ -18432,28 +18307,21 @@ msgid "Site not found."
 msgstr "Platsen hittades inte."
 
 #: tree.php
-#, fuzzy
-#| msgid "Site not found."
 msgid "Tree not found."
-msgstr "Platsen hittades inte."
+msgstr "Träd hittades inte."
 
 #: automation_tree_rules.php
-#, fuzzy
-#| msgid "No Tree Rules Found"
 msgid "Tree Rule not found."
-msgstr "Inga trädregler hittades"
+msgstr "Trädregel hittades inte."
 
 #: graphs.php
-#, fuzzy
-#| msgid "Aggregate Graph does not Exist"
 msgid "An Aggregate Graph requires a Graph Title."
-msgstr "Den aggregerade grafen finns inte"
+msgstr "En aggregerad graf kräver ett graftitel."
 
 #: graphs.php
-#, fuzzy, php-format
-#| msgid "The number of Graphs and Aggregate Graphs that are using the Data Source."
+#, php-format
 msgid "No Graphs were changed because the Graph Template does not use the Data Sources of %s."
-msgstr "Antalet grafer och grafaggregeringar som använder datakällan."
+msgstr "Inga grafer ändrades eftersom grafmallen använder inte datakällorna av %s."
 
 #: sites.php tree.php
 msgid "Site Name"
@@ -18546,16 +18414,14 @@ msgid "Available Templates [%s]"
 msgstr "Tillgängliga mallar [%s]"
 
 #: templates_export.php
-#, fuzzy, php-format
-#| msgid "FATAL: File '%s' does not exist."
+#, php-format
 msgid "The selected %s does not exist."
-msgstr "ALLVARLIGT: Filen '%s' finns inte."
+msgstr "Den valda %s finns inte."
 
 #: templates_export.php
-#, fuzzy, php-format
-#| msgid "Export"
+#, php-format
 msgid "%s to Export"
-msgstr "Exportera"
+msgstr "%s att exportera"
 
 #: templates_import.php
 msgid "The Template Import Succeeded."
@@ -18619,17 +18485,15 @@ msgstr "Importera mall"
 
 #: templates_import.php
 msgid "ERROR"
-msgstr "FEL"
+msgstr "Fel"
 
 #: templates_import.php
 msgid "Failed to access temporary folder, import functionality is disabled"
 msgstr "Det gick inte att komma åt den tillfälliga mappen. Importfunktionen är inaktiverad"
 
 #: templates_import.php
-#, fuzzy
-#| msgid "The Template XML file \"%s\" validation failed"
 msgid "The Template XML file could not be read"
-msgstr "Valideringen av mallens XML-fil ”%s” misslyckades"
+msgstr "XML-filen för mallen kunde inte läsas."
 
 #: tree.php
 msgctxt "dropdown action"
@@ -19277,27 +19141,20 @@ msgstr[0] "Inaktivera användardomän"
 msgstr[1] "Inaktivera användardomäner"
 
 #: user_domains.php
-#, fuzzy
-#| msgid "Click 'Continue' to enable the following User Domain."
 msgid "Click 'Continue' to enable the following User Domain."
 msgid_plural "Click 'Continue' to enable the following User Domains."
-msgstr[0] "Klicka på ”Fortsätt” för att aktivera följande användardomän."
-msgstr[1] "Klicka på ”Fortsätt” för att aktivera följande användardomän."
+msgstr[0] "Klicka på 'Fortsätt' för att aktivera följande användardomän."
+msgstr[1] "Klicka på 'Fortsätt' för att aktivera följande användardomäner."
 
 #: user_domains.php
-#, fuzzy
-#| msgid "Enabled User Domain"
-#| msgid_plural "Enable User Domains"
 msgid "Enable User Domain"
 msgid_plural "Enable User Domains"
-msgstr[0] "Aktiverad användardomän"
+msgstr[0] "Aktivera användardomän"
 msgstr[1] "Aktivera användardomäner"
 
 #: user_domains.php
-#, fuzzy
-#| msgid "Click 'Continue' to make the following the following User Domain the default one."
 msgid "Click 'Continue' to make the following User Domain the default one."
-msgstr "Klicka på ”Fortsätt” för att göra följande användardomän till standarddomän."
+msgstr "Klicka på 'Fortsätt' för att göra följande användardomän till standarddomän."
 
 #: user_domains.php
 msgid "Make Selected Domain Default"
@@ -20398,7 +20255,7 @@ msgstr "Allvarighetsnivå: %s"
 
 #: vdef.php
 msgid "The VDEF Item no longer exists or does not belong to this VDEF."
-msgstr ""
+msgstr "VDEF-objektet finns inte längre eller tillhör inte denna VDEF."
 
 #: vdef.php
 msgid "VDEF not found."
@@ -20512,467 +20369,357 @@ msgid "No VDEFs"
 msgstr "Inga VDEF:er"
 
 #: lib/auth.php
-#, fuzzy, php-format
-#| msgid "Domains"
+#, php-format
 msgid "Domain %s"
-msgstr "Domäner"
+msgstr "Domän %s"
 
 #: lib/auth.php
-#, fuzzy
-#| msgid "LDAP Search Error: %s"
 msgid "Cacti LDAP Search Account Error"
-msgstr "LDAP-sökfel: %s"
+msgstr "Fel i Cactis LDAP-sökkonto"
 
 #: lib/auth.php
 #, php-format
 msgid "The LDAP directory rejected the search account (Distinguished Name and password) configured for %s, or it is not configured.  No LDAP user can log in until it is corrected.  Directory response: %s"
-msgstr ""
+msgstr "LDAP-katalogen accepterade inte sökkontot (Distinguished Name och lösenord) som är konfigurerat för %s, eller det är inte konfigurerat. Inget LDAP-användare kan logga in förrän det korrigeras. Katalogsvar: %s"
 
 #: lib/auth.php
-#, fuzzy
-#| msgid "Access Denied!  Domain template is not configured.  Please contact your Administrator."
 msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
-msgstr "Åtkomst nekad! Domänmallen är inte konfigurerad. Kontakta din administratör."
+msgstr "Åtkomst nekad! Inloggning är inte tillgänglig på grund av en konfigurationsfel i katalogen. Kontakta support."
 
 #: data_sources.php:1672 data_sources.php:1900
-#, fuzzy
-#| msgid "Total Type"
 msgid "Data Type"
-msgstr "Summeringstyp"
+msgstr "Datatyp"
 
 #: data_sources.php:1903
-#, fuzzy
-#| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
 msgid "The Data Input Method type used to collect data for this Data Source."
-msgstr "Datainmatningsmetoden som används för att samla in data till datakällor som är kopplade till datafrågan."
+msgstr "Datametoden som används för att samla in data för denna datakälla."
 
 #: user_group_admin.php
-#, fuzzy
-#| msgid "Username already in use."
 msgid "Group name already in use."
-msgstr "Användarnamnet används redan."
+msgstr "Gruppnamnet används redan."
 
 #: user_admin.php
 msgid "An enabled local user must have a password."
-msgstr ""
+msgstr "En aktiverad lokal användare måste ha ett lösenord."
 
 #: user_admin.php
 msgid "The new username is not valid."
-msgstr ""
+msgstr "Det nya användarnamnet är inte giltigt."
 
 #: lib/timespan_settings.php:139
 msgid "The custom date range is not valid.  The previous range is still shown."
-msgstr ""
+msgstr "Anpassad datumperiod är inte giltig. Föregående period visas fortfarande."
 
 #: auth_profile.php
-#, fuzzy
-#| msgid "Clear all your Login Session Tokens."
 msgid "End all of your login sessions and clear your Login Session Tokens."
-msgstr "Rensa alla dina inloggningssessionstoken."
+msgstr "Avsluta alla dina inloggningssessioner och rensa dina inloggningssessionstoken."
 
 #: data_input.php
-#, fuzzy
-#| msgid "One or more CDEFs are in use and cannot be deleted."
 msgid "One or more Data Input Methods are in use and cannot be deleted."
-msgstr "En eller flera CDEF:er används och kan inte tas bort."
+msgstr "En eller flera datainsamlarmetoder används och kan inte tas bort."
 
 #: data_queries.php
-#, fuzzy
-#| msgid "One or more CDEFs are in use and cannot be deleted."
 msgid "One or more Data Queries are in use and cannot be deleted."
-msgstr "En eller flera CDEF:er används och kan inte tas bort."
+msgstr "En eller flera datafrågor används och kan inte tas bort."
 
 #: data_source_profiles.php
-#, fuzzy
-#| msgid "One or more CDEFs are in use and cannot be deleted."
 msgid "One or more Data Source Profiles are in use and cannot be deleted."
-msgstr "En eller flera CDEF:er används och kan inte tas bort."
+msgstr "En eller flera datakällprofiler används och kan inte tas bort."
 
 #: gprint_presets.php
-#, fuzzy
-#| msgid "One or more CDEFs are in use and cannot be deleted."
 msgid "One or more GPRINT Presets are in use and cannot be deleted."
-msgstr "En eller flera CDEF:er används och kan inte tas bort."
+msgstr "En eller flera GPRINT-standardvärden används och kan inte tas bort."
 
 #: graph_templates_items.php graphs_items.php
 msgid "LEGEND and LEGEND_CAMM can only be used to add new Graph Items."
-msgstr ""
+msgstr "LEGEND och LEGEND_CAMM kan endast användas för att lägga till nya grafelement."
 
 #: graph_view.php
-#, fuzzy
-#| msgid "YOU DO NOT HAVE RIGHTS FOR TREE VIEW"
 msgid "YOU DO NOT HAVE RIGHTS FOR ANY GRAPH VIEW"
-msgstr "DU HAR INTE BEHÖRIGHET TILL TRÄDVYN"
+msgstr "DU HAR INTE BEHÖRIGHET TILL GRAFVY"
 
 #: host_templates.php
-#, fuzzy
-#| msgid "Delete Data Query"
-#| msgid_plural "Delete Data Queries"
 msgid "Select a Data Query to add."
-msgstr "Ta bort datafråga"
+msgstr "Välj en datafråga för att lägga till."
 
 #: host_templates.php
-#, fuzzy
-#| msgid "Selected Graph Template"
 msgid "Select a Graph Template to add."
-msgstr "Vald grafmall"
+msgstr "Välj en grafmall för att lägga till."
 
 #: host_templates.php
 #, php-format
 msgid "%d Device(s) that are not Up or Recovering were not synchronized.  Use the Devices action 'Sync to Device Template' to synchronize them."
-msgstr ""
+msgstr "%d enhet(er) som inte är uppe eller återhämtade har inte synkroniserats. Använd verket med enheter 'Synkronisera till enhetsmall' för att synkronisera dem."
 
 #: lib/rrd.php
-#, fuzzy, php-format
-#| msgid "RRD minimum for Data Source '%s' should be '%s'"
+#, php-format
 msgid "RRD maximum for Data Source '%s' should be '%s'"
-msgstr "RRD-minimum för datakällan '%s' ska vara '%s'"
+msgstr "RRD-maximum för datakällan '%s' ska vara '%s'"
 
 #: user_admin.php
-#, fuzzy
-#| msgid "You are not allowed to delete the current login account"
 msgid "You are not allowed to Batch Copy over the current login account or the Primary Admin account"
-msgstr "Du får inte ta bort det aktuella inloggningskontot"
+msgstr "Du får inte kopiera i batch över det aktuella inloggningskontot eller huvudadministratörskontot"
 
 #: user_group_admin.php
 msgid "The Group Prefix is not valid."
-msgstr ""
+msgstr "Gruppprefixet är ogiltigt."
 
 #: vdef.php
-#, fuzzy
-#| msgid "One or more CDEFs are in use and cannot be deleted."
 msgid "One or more VDEFs are in use and cannot be deleted."
-msgstr "En eller flera CDEF:er används och kan inte tas bort."
+msgstr "En eller flera VDEF:er används och kan inte tas bort."
 
 #: lib/auth.php
-#, fuzzy
-#| msgid "Access Denied!  Domain template is not configured.  Please contact your Administrator."
 msgid "Access Denied!  Your account was disabled because it has not been used.  Contact your Cacti administrator."
-msgstr "Åtkomst nekad! Domänmallen är inte konfigurerad. Kontakta din administratör."
+msgstr "Åtkomst nekad! Ditt konto är inaktiverat eftersom det inte har använts. Kontakta din Cacti-administratör."
 
 #: automation_graph_rules.php
-#, fuzzy
-#| msgid "No Tree Rules Found"
 msgid "Graph Rule not found."
-msgstr "Inga trädregler hittades"
+msgstr "Grafregel hittades inte."
 
 #: automation_snmp.php
-#, fuzzy
-#| msgid "No SNMP Option Sets Found"
 msgid "SNMP Option Set not found."
-msgstr "Inga uppsättningar av SNMP-alternativ hittades"
+msgstr "SNMP-alternativuppsättning hittades inte."
 
 #: automation_templates.php
-#, fuzzy
-#| msgid "Color Template not found."
 msgid "Automation Template not found."
-msgstr "Färgmall hittades inte."
+msgstr "Automationsmall hittades inte."
 
 #: cdef.php
-#, fuzzy
-#| msgid "VDEF not found."
 msgid "CDEF not found."
 msgstr "VDEF hittades inte."
 
 #: data_input.php
-#, fuzzy
-#| msgid "No Data Input Methods Found"
 msgid "Data Input Method or Field not found."
-msgstr "Inga metoder för datainmatning hittades"
+msgstr "Metod för datainmatning eller fält hittades inte."
 
 #: data_source_profiles.php
-#, fuzzy
-#| msgid "No Data Source Profiles Found"
 msgid "Data Source Profile not found."
-msgstr "Inga datakällprofiler hittades"
+msgstr "Inga datakällprofiler hittades."
 
 #: data_templates.php
-#, fuzzy
-#| msgid "Graph Template not found."
 msgid "Data Template not found."
 msgstr "Grafmall hittades inte."
 
 #: host_templates.php
-#, fuzzy
-#| msgid "Aggregate Template not found."
 msgid "Device Template not found."
-msgstr "Mallen för grafaggregation hittades inte."
+msgstr "Mallen för enhetsmall hittades inte."
 
 #: lib/plugins.php
 #, php-format
 msgid "The setup.php of Plugin %s has errors and could not be loaded.  See the Cacti log for details."
-msgstr ""
+msgstr "Insticksmodulen %s har fel i setup.php och kunde inte laddas. Se Cacti-loggen för detaljer."
 
 #: managers.php
-#, fuzzy
-#| msgid "SNMP Notification Receivers"
 msgid "SNMP Notification Receiver not found."
-msgstr "Mottagare av SNMP-aviseringar"
+msgstr "Mottagare av SNMP-aviseringar hittades inte."
 
 #: plugins.php
-#, fuzzy, php-format
-#| msgid "Plugin '%s' can not be Force Uninstalled because it is still required by: '%s'"
+#, php-format
 msgid "Plugin %s can not be installed.  It is not compatible, %s"
-msgstr "Insticksmodulen '%s' kan inte framtvingat avinstalleras eftersom den fortfarande krävs av: '%s'"
+msgstr "Insticksmodulen %s kan inte installeras. Den är inte kompatibel, %s"
 
 #: plugins.php
-#, fuzzy, php-format
-#| msgid "Plugin '%s' can not be Force Uninstalled because it is still required by: '%s'"
+#, php-format
 msgid "Plugin '%s' can not be Uninstalled because it is still required by: '%s'"
-msgstr "Insticksmodulen '%s' kan inte framtvingat avinstalleras eftersom den fortfarande krävs av: '%s'"
+msgstr "Insticksmodulen '%s' kan inte avinstalleras eftersom den fortfarande krävs av: '%s'"
 
 #: pollers.php
-#, fuzzy
-#| msgid "Data Collector Information"
 msgid "Data Collector not found."
-msgstr "Information om datainsamlare"
+msgstr "Datainsamlare hittades inte."
 
 #: data_queries.php
-#, fuzzy
-#| msgid "Graph Template not found."
 msgid "Data Query Graph not found."
 msgstr "Grafmall hittades inte."
 
 #: admin_notifications.php
-#, fuzzy
-#| msgid "Cron/Daemon Interval"
 msgid "Change Debounce Interval"
-msgstr "Intervall för cron eller bakgrundstjänst"
+msgstr "Ändra debouncintervall"
 
 #: admin_notifications.php
 msgid "The Admin Notifications were Reset.  The next occurrence of each will be sent."
-msgstr ""
+msgstr "Administrativa aviseringar har återställts. Nästa förekomst av varje avisering skickas."
 
 #: admin_notifications.php
-#, fuzzy
-#| msgid "SNMP Notification Receivers"
 msgid "Admin Notification not found."
-msgstr "Mottagare av SNMP-aviseringar"
+msgstr "Administrativ avisering hittades inte."
 
 #: admin_notifications.php
-#, fuzzy, php-format
-#| msgid "The name of this Data Input Method."
+#, php-format
 msgid "Another Admin Notification already uses the Notification Pattern %s."
-msgstr "Namnet på denna datainmatningsmetod."
+msgstr "En annan administrativ avisering använder redan aviseringsschemat %s."
 
 #: admin_notifications.php
 msgid "Core Admin Notifications can not be deleted.  They were skipped."
-msgstr ""
+msgstr "Kärnadministrativa aviseringar kan inte raderas. De har överskridits."
 
 #: admin_notifications.php
-#, fuzzy
-#| msgid "Click 'Continue' to delete the following Notification Receiver"
-#| msgid_plural "Click 'Continue' to delete following Notification Receiver"
 msgid "Click 'Continue' to Delete the following Admin Notification(s).  They are registered again the next time they are raised."
-msgstr "Klicka på ”Fortsätt” för att ta bort följande aviseringsmottagare."
+msgstr "Klicka på 'Fortsätt' för att ta bort följande administrativa aviseringar. De aktiveras igen nästa gång de aktiveras."
 
 #: admin_notifications.php
-#, fuzzy
-#| msgid "Deletion Verification"
 msgid "Delete Admin Notification(s)"
-msgstr "Raderingskontroll"
+msgstr "Ta bort administrativa aviseringar"
 
 #: admin_notifications.php
-#, fuzzy
-#| msgid "Click 'Continue' to enable the following Notification Receiver"
-#| msgid_plural "Click 'Continue' to enable following Notification Receiver"
 msgid "Click 'Continue' to Enable the following Admin Notification(s)."
-msgstr "Klicka på ”Fortsätt” för att aktivera följande aviseringsmottagare."
+msgstr "Klicka på 'Fortsätt' för att aktivera följande administrativa aviseringar."
 
 #: admin_notifications.php
-#, fuzzy
-#| msgid "Disable Notification Objects"
 msgid "Enable Admin Notification(s)"
-msgstr "Inaktivera aviseringsobjekt"
+msgstr "Aktivera administrativa aviseringar"
 
 #: admin_notifications.php
-#, fuzzy
-#| msgid "Click 'Continue' to disable the following Notification Receiver"
-#| msgid_plural "Click 'Continue' to disable following Notification Receiver"
 msgid "Click 'Continue' to Disable the following Admin Notification(s).  They will no longer be sent."
-msgstr "Klicka på ”Fortsätt” för att inaktivera följande aviseringsmottagare."
+msgstr "Klicka på 'Fortsätt' för att inaktivera följande administrativa aviseringar. De skickas inte längre."
 
 #: admin_notifications.php
-#, fuzzy
-#| msgid "Disable Notification Objects"
 msgid "Disable Admin Notification(s)"
-msgstr "Inaktivera aviseringsobjekt"
+msgstr "Inaktivera administrativa aviseringar"
 
 #: admin_notifications.php
-#, fuzzy
-#| msgid "Click 'Continue' to clear the counters for the following Device(s)."
 msgid "Click 'Continue' to change the Debounce Interval of the following Admin Notification(s)."
-msgstr "Klicka på ”Fortsätt” för att nollställa räknarna för följande enheter."
+msgstr "Klicka på 'Fortsätt' för att ändra debouncintervall för följande administrativa aviseringar."
 
 #: admin_notifications.php
-#, fuzzy
-#| msgid "Cron Interval"
 msgid "Debounce Interval"
-msgstr "Cronintervall"
+msgstr "Debounce-intervall"
 
 #: admin_notifications.php
 msgid "Core Admin Notifications can not be deleted."
-msgstr ""
+msgstr "Administrativa aviseringar kan inte raderas."
 
 #: admin_notifications.php
 msgid "The notification ids this Admin Notification applies to.  A pattern ending in '*' matches every id that begins with the text before the '*', for example 'thold_breach:*'.  Each matching id is debounced separately."
-msgstr ""
+msgstr "De notification-id som denna administrativa avisering gäller för. En mönster som avslutar med '*' matchar alla id som börjar med texten före '*', till exempel 'thold_breach:*'. Varje matchande id debounceras separat."
 
 #: admin_notifications.php
-#, fuzzy
-#| msgid "The name of this Color definition."
 msgid "The name of this Admin Notification."
-msgstr "Namnet på denna färgdefinition."
+msgstr "Namnet på denna administrativa avisering."
 
 #: admin_notifications.php
-#, fuzzy
-#| msgid "Notification Settings"
 msgid "Notification Pattern"
-msgstr "Inställningar för aviseringar"
+msgstr "Aviseringsschema"
 
 #: admin_notifications.php
-#, fuzzy
-#| msgid "No Source"
 msgid "Source"
-msgstr "Ingen källa"
+msgstr "Källa"
 
 #: admin_notifications.php
 msgid "Whether Cacti, core, or the named Plugin raises this Admin Notification."
-msgstr ""
+msgstr "Vilken källa skapar denna administrativa avisering: Cacti, kärnan eller den angivna insticksmodulen."
 
 #: admin_notifications.php
 msgid "Core"
-msgstr ""
+msgstr "Kärna"
 
 #: admin_notifications.php
 msgid "Send this Admin Notification.  A disabled Admin Notification is still counted, but never sent."
-msgstr ""
+msgstr "Skicka denna administrativa avisering. En inaktiverad administrativ avisering räknas men skickas aldrig."
 
 #: admin_notifications.php
 msgid "After this Admin Notification is sent, how long to suppress it before it can be sent again.  'Always Notify' sends every occurrence."
-msgstr ""
+msgstr "Efter att denna administrativa avisering har skickats, hur lång tid ska den förhindras innan den kan skickas igen. 'Alltid avisera' skickar varje förekomst."
 
 #: admin_notifications.php
-#, fuzzy, php-format
-#| msgid "SNMP Notification Receiver [edit: %s]"
+#, php-format
 msgid "Admin Notification [edit: %s]"
-msgstr "Mottagare av SNMP-aviseringar [redigera: %s]"
+msgstr "Administrativ avisering [redigera: %s]"
 
 #: admin_notifications.php include/global_arrays.php lib/plugins.php
-#, fuzzy
-#| msgid "Notifications"
 msgid "Admin Notifications"
-msgstr "Aviseringar"
+msgstr "Administrativa aviseringar"
 
 #: admin_notifications.php
 msgid "Clear when the Admin Notifications shown were last sent, so the next occurrence of each is sent"
-msgstr ""
+msgstr "Radera när administrativa aviseringar som visas sista gången skickades, så att nästa förekomst av varje skickas"
 
 #: admin_notifications.php
 msgid "Reset the Admin Notifications shown by the current filter?"
-msgstr ""
+msgstr "Återställ aviseringar som visas under nuvarande filter?"
 
 #: admin_notifications.php
 msgid "When each of them, and each id their patterns matched, was last sent is cleared, so the next occurrence of each is sent immediately.  Their totals are kept."
-msgstr ""
+msgstr "När varje avisering och varje id som matchar deras mönster sändes föregående gång, tas det bort så att nästa förekomst skickas direkt. Totala antalet behålls."
 
 #: admin_notifications.php
-#, fuzzy
-#| msgid "Notifications"
 msgid "Reset Admin Notifications"
-msgstr "Aviseringar"
+msgstr "Återställ aviseringar"
 
 #: admin_notifications.php
 msgid "The name of this Admin Notification.  Only the name of an Admin Notification from a Plugin can be changed."
-msgstr ""
+msgstr "Namnet på denna avisering. Endast namnet på en avisering från en insticksmodul kan ändras."
 
 #: admin_notifications.php
 msgid "The notification ids this Admin Notification applies to.  A pattern ending in '*' matches every id that begins with the text before the '*'.  Each matching id is debounced separately."
-msgstr ""
+msgstr "De aviseringar som denna avisering gäller för. En mönster som avslutar med '*' matchar alla id som börjar med texten före '*'. Varje matchande id debounceras separat."
 
 #: admin_notifications.php
 msgid "Whether the Admin Notification is raised by Cacti, core, or by the named Plugin."
-msgstr ""
+msgstr "Om aviseringen skapas av Cacti, kärnan eller av den angivna insticksmodulen."
 
 #: admin_notifications.php
 msgid "Whether the Admin Notification is sent."
-msgstr ""
+msgstr "Om aviseringen skickas."
 
 #: admin_notifications.php
 msgid "After the Admin Notification is sent, how long it is suppressed before it can be sent again."
-msgstr ""
+msgstr "Efter att aviseringen skickats, hur länge den är förbjuden innan den kan skickas igen."
 
 #: admin_notifications.php
-#, fuzzy
-#| msgid "Multiple Instances"
 msgid "Instances"
-msgstr "Flera instanser"
+msgstr "Instanser"
 
 #: admin_notifications.php
 msgid "The number of different ids this Admin Notification Pattern has matched.  Each is debounced separately."
-msgstr ""
+msgstr "Antalet olika id som detta aviseringsschema har matchat. Varje matchande id debounceras separat."
 
 #: admin_notifications.php
-#, fuzzy
-#| msgid "Last Sync"
 msgid "Last Sent"
-msgstr "Senaste synkronisering"
+msgstr "Senast skickat"
 
 #: admin_notifications.php
 msgid "The last time the Admin Notification was sent."
-msgstr ""
+msgstr "Senaste tiden då aviseringen skickades."
 
 #: admin_notifications.php
-#, fuzzy
-#| msgid "Not Logged In"
 msgid "Total Logged"
-msgstr "Inte inloggad"
+msgstr "Totalt inloggat"
 
 #: admin_notifications.php
 msgid "The number of times the Admin Notification was raised, including the times it was suppressed."
-msgstr ""
+msgstr "Antalet gånger Admin-aviseringen aktiverades, inklusive gångar då den avbröts."
 
 #: admin_notifications.php
-#, fuzzy
-#| msgid "Total Type"
 msgid "Total Sent"
-msgstr "Summeringstyp"
+msgstr "Totalt skickat"
 
 #: admin_notifications.php
 msgid "The number of times the Admin Notification was sent."
-msgstr ""
+msgstr "Antalet gånger Admin-aviseringen skickades."
 
 #: admin_notifications.php
-#, fuzzy
-#| msgid "Next Run"
 msgid "Next Send"
-msgstr "Nästa körning"
+msgstr "Nästa utskick"
 
 #: admin_notifications.php
 msgid "The earliest time the Admin Notification is sent again for the id it was last sent for.  Another id that the pattern matches is debounced separately."
-msgstr ""
+msgstr "Den tidpunkt då Admin-aviseringen skickas igen för det ID som senast skickades. En annan ID som matchar mönster behandlas separat."
 
 #: admin_notifications.php
 msgid "Immediately"
-msgstr ""
+msgstr "Omedelbart"
 
 #: admin_notifications.php
-#, fuzzy
-#| msgid "No SNMP Notifications"
 msgid "No Admin Notifications Found"
-msgstr "Inga SNMP-aviseringar"
+msgstr "Inga Admin-aviseringar hittades"
 
 #: lib/functions.php
-#, fuzzy
-#| msgid "Always Off"
 msgid "Always Notify"
-msgstr "Alltid av"
+msgstr "Alltid avvisa"
 
 #: data_sources.php
-#, fuzzy
-#| msgid "Access Denied! User account locked."
 msgid "Access Denied to Data Source."
-msgstr "Åtkomst nekad! Användarkontot är låst."
+msgstr "Åtkomst nekad till datakälla."
 
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Högsta antal dagar innan inaktiva konton inaktiveras. Administratörskontot undantas från denna regel."
