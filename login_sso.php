@@ -100,7 +100,7 @@ try {
 
 			break;
 		case 'login':
-			// initiate() never returns; no break needed (or reachable) after it.
+			// initiate() never returns.
 			$provider->initiate();
 
 		case 'sls':

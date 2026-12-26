@@ -404,15 +404,10 @@ function db_fetch_cell_prepared(string $sql, array $params) : mixed {
 }
 function db_execute_prepared(string $sql, array $params = []) : bool {
 	if (str_contains($sql, 'REPLACE INTO automation_devices')) {
-		record('found', $sql, $params);
+		record('found', preg_replace('/\s+/', ' ', trim($sql)), $params);
 	} elseif (!str_contains($sql, 'UPDATE automation_ips')) {
 		record('execute', preg_replace('/\s+/', ' ', trim($sql)), $params);
 	}
-
-	return true;
-}
-function db_execute(string $sql) : bool {
-	record('found', $sql);
 
 	return true;
 }
@@ -596,7 +591,8 @@ expect_same(array_key_exists('description', calls('add')[0][0]) || array_key_exi
 foreach (['dry run' => [['os' => $template, 'dryrun' => true], ''], 'no template' => [[], ''], 'add disabled' => [['os' => $template, 'network' => ['add_to_cacti' => ''] + NETWORK], 'Fixture OS']] as $label => [$scenario, $os]) {
 	discover($scenario);
 	expect_same([calls('add'), calls('update_device'), calls('done')], [[], [], [['192.0.2.10']]], $label . ' adds nothing');
-	expect_same([array_slice(calls('found')[0][1], 0, 3), calls('found')[0][1][18]], [[7, 0, 'edge.example.net'], $os], $label . ' found row');
+	[$found_sql, $found_params] = calls('found')[0];
+	expect_same([array_slice($found_params, 0, 3), $found_params[18], str_contains($found_sql, '?, 1, 1, ?)')], [[7, 0, 'edge.example.net'], $os, true], $label . ' found row');
 }
 
 // sysNames that are addresses or contain numeric labels are kept whole;

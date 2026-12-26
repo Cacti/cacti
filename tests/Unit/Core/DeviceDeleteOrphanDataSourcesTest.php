@@ -54,11 +54,6 @@ function db_fetch_assoc_prepared($sql, $params = []) {
 	return db_fetch_assoc($sql);
 }
 
-function db_fetch_cell($sql) {
-	// no graph survives the graph delete
-	return 0;
-}
-
 function db_in_params($values, $numeric = true) {
 	$values = array_values(array_unique(array_map('intval', $values)));
 
@@ -71,9 +66,9 @@ function db_fetch_cell_prepared($sql, $params = []) {
 		return $GLOBALS['device_delete_ds_remaining'];
 	}
 
-	// no graph survives the graph delete
+	// graphs that survived api_delete_graphs()
 	if (str_contains($sql, 'FROM graph_local')) {
-		return 0;
+		return $GLOBALS['device_delete_graphs_remaining'];
 	}
 
 	return 1;
@@ -138,15 +133,16 @@ require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 \cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/api_device.php', 'api_device_remove_multi', __NAMESPACE__);
 
 beforeEach(function () {
-	$GLOBALS['device_delete_graphs_deleted'] = false;
-	$GLOBALS['device_delete_graphs']         = [];
-	$GLOBALS['device_delete_removed']        = [];
-	$GLOBALS['device_delete_disabled']       = [];
-	$GLOBALS['device_delete_messages']       = [];
-	$GLOBALS['device_delete_in_use']         = [300];
-	$GLOBALS['device_delete_ds_remaining']   = 0;
-	$GLOBALS['device_delete_committed']      = false;
-	$GLOBALS['device_delete_rolled_back']    = false;
+	$GLOBALS['device_delete_graphs_deleted']   = false;
+	$GLOBALS['device_delete_graphs']           = [];
+	$GLOBALS['device_delete_removed']          = [];
+	$GLOBALS['device_delete_disabled']         = [];
+	$GLOBALS['device_delete_messages']         = [];
+	$GLOBALS['device_delete_in_use']           = [300];
+	$GLOBALS['device_delete_ds_remaining']     = 0;
+	$GLOBALS['device_delete_graphs_remaining'] = 0;
+	$GLOBALS['device_delete_committed']        = false;
+	$GLOBALS['device_delete_rolled_back']      = false;
 });
 
 test('api_device_remove_multi removes the data sources left without a graph', function () {
@@ -215,4 +211,26 @@ test('api_device_remove_ungraphed_data_sources removes nothing when every data s
 
 	expect(api_device_remove_ungraphed_data_sources([5]))->toBeTrue();
 	expect($GLOBALS['device_delete_removed'])->toBe([]);
+});
+
+test('api_device_remove rolls back before touching data sources when a graph is not removed', function () {
+	$GLOBALS['device_delete_graphs_remaining'] = 1;
+
+	api_device_remove(5);
+
+	expect($GLOBALS['device_delete_removed'])->toBe([]);
+	expect($GLOBALS['device_delete_messages'])->toBe(['device_graph_remove_failed_5']);
+	expect($GLOBALS['device_delete_rolled_back'])->toBeTrue();
+	expect($GLOBALS['device_delete_committed'])->toBeFalse();
+});
+
+test('api_device_remove_multi rolls back before touching data sources when the graph count fails', function () {
+	$GLOBALS['device_delete_graphs_remaining'] = false;
+
+	api_device_remove_multi([5], 2);
+
+	expect($GLOBALS['device_delete_removed'])->toBe([]);
+	expect($GLOBALS['device_delete_messages'])->toBe(['device_remove_multi_graph_failed']);
+	expect($GLOBALS['device_delete_rolled_back'])->toBeTrue();
+	expect($GLOBALS['device_delete_committed'])->toBeFalse();
 });

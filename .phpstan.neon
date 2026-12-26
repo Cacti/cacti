@@ -20,6 +20,8 @@ parameters:
            - rector.php
         analyseAndScan:
            - tests/*
+           # npm packages; some, such as ESLint's flatted, ship PHP files.
+           - node_modules/*
            # Deptrac's copy of the PHP stubs; scanning it overrides PHPStan's own signatures.
            - include/vendor/jetbrains/phpstorm-stubs/*
     bootstrapFiles:
