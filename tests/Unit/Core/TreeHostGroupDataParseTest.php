@@ -124,6 +124,10 @@ test('well formed host grouping selectors are parsed', function () {
 		->and(html_tree_parse_host_group_data('dqi:3'))->toBe(['type' => 'dqi', 'id' => 3, 'index' => '']);
 });
 
+test('a data query index keeps its own colons', function (string $index) {
+	expect(html_tree_parse_host_group_data('dqi:3:' . $index))->toBe(['type' => 'dqi', 'id' => 3, 'index' => $index]);
+})->with(['2001:db8::1', '00:1a:2b:3c:4d:5e', '::']);
+
 test('malformed host grouping selectors fall back to no grouping', function () {
 	$none = ['type' => '', 'id' => 0, 'index' => ''];
 
@@ -135,7 +139,7 @@ test('malformed host grouping selectors fall back to no grouping', function () {
 test('the tree content paths parse hgd through the helper', function () {
 	$source = file_get_contents(dirname(__DIR__, 3) . '/lib/html_tree.php');
 
-	expect(substr_count($source, 'html_tree_parse_host_group_data('))->toBe(3)
+	expect(substr_count($source, 'html_tree_parse_host_group_data('))->toBe(4)
 		->and($source)->not->toContain('$host_group_data_array');
 });
 

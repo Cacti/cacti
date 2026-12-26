@@ -943,6 +943,7 @@ switch ($scenario) {
 	case 'grow_right_pane_tree':
 	case 'site_graphs':
 	case 'host_group_data':
+	case 'pager_link':
 		define('CACTI_PATH_INCLUDE', $repo . '/include');
 		define('CACTI_PATH_LIBRARY', $repo . '/lib');
 		define('CACTI_PATH_URL', '/');
@@ -1019,6 +1020,26 @@ switch ($scenario) {
 			}
 
 			print json_encode($panes);
+
+			break;
+		}
+
+		if ($scenario === 'pager_link') {
+			$links = [];
+
+			foreach (['dq:6', 'dqi:6:2001:db8::1', 'dqi:6:Research & Dev', 'dqi:6:50%25'] as $hgd) {
+				$GLOBALS['right_pane'] = ['type' => 'site', 'request' => ['hgd' => $hgd]];
+
+				ob_start();
+				TreeRightPaneProbe\grow_right_pane_tree(1, 10, $hgd);
+				ob_end_clean();
+
+				parse_str((string) parse_url($GLOBALS['right_pane']['pager'], PHP_URL_QUERY), $query);
+
+				$links[$hgd] = $query['hgd'];
+			}
+
+			print json_encode($links);
 
 			break;
 		}
