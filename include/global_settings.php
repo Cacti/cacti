@@ -38,7 +38,7 @@ $dir = dir(CACTI_PATH_INCLUDE . '/themes/');
 
 include_once(__DIR__ . '/global_arrays.php');
 
-global $attachment_sizes, $attach_types, $auth_methods, $automation_log_levels;
+global $attachment_sizes, $attach_types, $audit_retentions, $auth_methods, $automation_log_levels;
 global $availability_options, $boost_max_memory, $boost_max_rows_per_select;
 global $boost_max_runtime, $boost_refresh_interval, $config, $copyrights;
 global $cron_intervals, $daily_timespans, $datechar, $dateformats;
@@ -83,7 +83,8 @@ $tabs = [
 	'authentication' => __('Authentication'),
 	'boost'          => __('Boost'),
 	'spikes'         => __('Spikes'),
-	'mail'           => __('Mail/Reporting/DNS/Proxy')
+	'mail'           => __('Mail/Reporting/DNS/Proxy'),
+	'audit'          => __('Audit')
 ];
 
 $tabs_graphs = [
@@ -3404,6 +3405,260 @@ $settings['spikes'] = [
 		'default'       => '7856352',
 		'none_value'    => __('Never'),
 		'array'         => $timespans
+	]
+];
+
+$audit_syslog_facilities = [];
+
+foreach (audit_syslog_facilities() as $facility => $code) {
+	$audit_syslog_facilities[$facility] = strtoupper($facility) . ' (' . $code . ')';
+}
+
+// Only an Audit Log Admin may change these; see audit_enforce_syslog_settings_request()
+$settings['audit'] = [
+	'audit_header' => [
+		'friendly_name' => __('Audit Log Settings'),
+		'method'        => 'spacer',
+	],
+	'audit_enabled' => [
+		'friendly_name' => __('Enable Audit Log'),
+		'description'   => __('Check this box, if you want the Audit Log to track GUI activities.'),
+		'method'        => 'checkbox',
+		'default'       => 'on'
+	],
+	'audit_retention' => [
+		'friendly_name' => __('Audit Log Retention'),
+		'description'   => __('How long do you wish Audit Log entries to be retained?'),
+		'method'        => 'drop_array',
+		'default'       => '90',
+		'array'         => $audit_retentions
+	],
+	'audit_log_external' => [
+		'friendly_name' => __('External Audit Log'),
+		'description'   => __('Check this box, if you want the Audit Log to be written to an external file.'),
+		'method'        => 'checkbox',
+		'default'       => 'off'
+	],
+	'audit_log_external_format' => [
+		'friendly_name' => __('External Audit Log Format'),
+		'description'   => __('Select the output format for external audit log records.'),
+		'method'        => 'drop_array',
+		'default'       => 'json',
+		'array'         => [
+			'text' => __('Text'),
+			'json' => __('JSON')
+		]
+	],
+	'audit_log_external_path' => [
+		'friendly_name' => __('External Audit Log File Path'),
+		'description'   => __('Enter the absolute path to the external audit log file. It must end in .log, and when it is inside the Cacti directory it must be in the Cacti log directory.'),
+		'method'        => 'filepath',
+		'default'       => CACTI_PATH_LOG . '/audit.log',
+		'max_length'    => '255'
+	],
+	'audit_auth_header' => [
+		'friendly_name' => __('Authentication Auditing'),
+		'method'        => 'spacer',
+	],
+	'audit_auth_log_enabled' => [
+		'friendly_name' => __('Enable Authentication Auditing'),
+		'description'   => __('Opt in to capture new login, logout, token, password-change, and authorization-denied events from this point forward.'),
+		'method'        => 'checkbox',
+		'default'       => 'off'
+	],
+	'audit_brute_force_enabled' => [
+		'friendly_name' => __('Enable Failed-login Volume Detection'),
+		'description'   => __('Emit a global anomaly event when installation-wide failed-login volume exceeds the configured threshold.'),
+		'method'        => 'checkbox',
+		'default'       => 'off'
+	],
+	'audit_brute_force_window_minutes' => [
+		'friendly_name' => __('Failed-login Window (minutes)'),
+		'description'   => __('Rolling window in minutes, from 1 through 1440, used to count failed logins.'),
+		'method'        => 'textbox',
+		'default'       => '5',
+		'max_length'    => '4',
+		'size'          => '8'
+	],
+	'audit_brute_force_threshold' => [
+		'friendly_name' => __('Failed-login Volume Threshold'),
+		'description'   => __('Installation-wide failed-login count, from 1 through 1000, that triggers a global anomaly event.'),
+		'method'        => 'textbox',
+		'default'       => '10',
+		'max_length'    => '4',
+		'size'          => '8'
+	],
+	'audit_user_log_batch_size' => [
+		'friendly_name' => __('User Log Ingestion Batch Size'),
+		'description'   => __('Maximum user_log rows ingested and expired markers reclaimed per poller cycle, from 1 through 5000. Marker state is retained for seven days, so larger batches increase both peak poller work and the bounded seven-day state-table size.'),
+		'method'        => 'textbox',
+		'default'       => '1000',
+		'max_length'    => '4',
+		'size'          => '8'
+	],
+	'audit_syslog_header' => [
+		'friendly_name' => __('Remote Syslog'),
+		'method'        => 'spacer'
+	],
+	'audit_syslog_enabled' => [
+		'friendly_name' => __('Enable Remote Syslog'),
+		'description'   => __('Queue finalized audit events for remote Syslog delivery. The existing external file output remains independent.'),
+		'method'        => 'checkbox',
+		'default'       => 'off'
+	],
+	'audit_syslog_receiver' => [
+		'friendly_name' => __('Syslog Receiver'),
+		'description'   => __('Enter a receiver hostname or IP address without a URI scheme, path, or credentials.'),
+		'method'        => 'textbox',
+		'default'       => '',
+		'max_length'    => '253',
+		'size'          => '60'
+	],
+	'audit_syslog_port' => [
+		'friendly_name' => __('Syslog Port'),
+		'description'   => __('Enter 1-65535, or leave blank to use 514 for UDP/TCP and 6514 for TLS.'),
+		'method'        => 'textbox',
+		'default'       => '',
+		'max_length'    => '5',
+		'size'          => '8'
+	],
+	'audit_syslog_transport' => [
+		'friendly_name' => __('Syslog Transport'),
+		'description'   => __('UDP sends one datagram without acknowledgement. TCP and TLS use RFC 6587 octet-count framing.'),
+		'method'        => 'drop_array',
+		'default'       => 'udp',
+		'array'         => [
+			'udp' => __('UDP'),
+			'tcp' => __('TCP'),
+			'tls' => __('TLS')
+		]
+	],
+	'audit_syslog_format' => [
+		'friendly_name' => __('Syslog Payload Format'),
+		'description'   => __('All formats use an RFC 5424 header. Select RFC 5424 structured data, CEF, or compact JSON for the message.'),
+		'method'        => 'drop_array',
+		'default'       => 'json',
+		'array'         => [
+			'rfc5424' => __('RFC 5424'),
+			'cef'     => __('CEF'),
+			'json'    => __('JSON')
+		]
+	],
+	'audit_syslog_facility' => [
+		'friendly_name' => __('Syslog Facility'),
+		'description'   => __('Select the facility used to calculate the RFC 5424 priority.'),
+		'method'        => 'drop_array',
+		'default'       => 'local0',
+		'array'         => $audit_syslog_facilities
+	],
+	'audit_syslog_application' => [
+		'friendly_name' => __('Syslog Application Name'),
+		'description'   => __('RFC 5424 APP-NAME. Printable non-space ASCII, up to 48 characters.'),
+		'method'        => 'textbox',
+		'default'       => 'cacti-audit',
+		'max_length'    => '48',
+		'size'          => '30'
+	],
+	'audit_syslog_node_id' => [
+		'friendly_name' => __('Audit Node Identity'),
+		'description'   => __('Stable RFC 5424 hostname identity for this Cacti node. Do not use a value that changes on restart.'),
+		'method'        => 'textbox',
+		'default'       => php_uname('n'),
+		'max_length'    => '255',
+		'size'          => '60'
+	],
+	'audit_syslog_timeout' => [
+		'friendly_name' => __('Connection and Write Timeout'),
+		'description'   => __('Timeout in seconds, from 1 through 30.'),
+		'method'        => 'textbox',
+		'default'       => '5',
+		'max_length'    => '2',
+		'size'          => '8'
+	],
+	'audit_syslog_udp_max_size' => [
+		'friendly_name' => __('Maximum UDP Record Size'),
+		'description'   => __('Records larger than this byte limit are dead-lettered and are never truncated or split. TCP or TLS is recommended for large events.'),
+		'method'        => 'textbox',
+		'default'       => '8192',
+		'max_length'    => '5',
+		'size'          => '10'
+	],
+	'audit_syslog_tls_header' => [
+		'friendly_name' => __('Syslog TLS'),
+		'method'        => 'spacer'
+	],
+	'audit_syslog_tls_ca_file' => [
+		'friendly_name' => __('TLS CA File'),
+		'description'   => __('Optional PEM CA bundle. Peer and hostname verification are always enabled.'),
+		'method'        => 'filepath',
+		'default'       => '',
+		'max_length'    => '255'
+	],
+	'audit_syslog_tls_client_cert' => [
+		'friendly_name' => __('TLS Client Certificate'),
+		'description'   => __('Optional PEM client certificate. A client key must also be configured.'),
+		'method'        => 'filepath',
+		'default'       => '',
+		'max_length'    => '255'
+	],
+	'audit_syslog_tls_client_key' => [
+		'friendly_name' => __('TLS Client Private Key'),
+		'description'   => __('Optional readable PEM private-key path. The key contents are never stored in audit events.'),
+		'method'        => 'filepath',
+		'default'       => '',
+		'max_length'    => '255'
+	],
+	'audit_syslog_delivery_header' => [
+		'friendly_name' => __('Syslog Delivery Queue'),
+		'method'        => 'spacer'
+	],
+	'audit_syslog_retry_base' => [
+		'friendly_name' => __('Retry Base Delay'),
+		'description'   => __('Initial retry delay in seconds, from 1 through 3600.'),
+		'method'        => 'textbox',
+		'default'       => '30',
+		'max_length'    => '4',
+		'size'          => '8'
+	],
+	'audit_syslog_retry_max' => [
+		'friendly_name' => __('Maximum Retry Delay'),
+		'description'   => __('Maximum retry delay in seconds, from the base delay through 86400.'),
+		'method'        => 'textbox',
+		'default'       => '3600',
+		'max_length'    => '5',
+		'size'          => '8'
+	],
+	'audit_syslog_max_attempts' => [
+		'friendly_name' => __('Maximum Delivery Attempts'),
+		'description'   => __('Move a record to dead-letter after this many attempts, from 1 through 100.'),
+		'method'        => 'textbox',
+		'default'       => '10',
+		'max_length'    => '3',
+		'size'          => '8'
+	],
+	'audit_syslog_batch_size' => [
+		'friendly_name' => __('Poller Batch Size'),
+		'description'   => __('Maximum due records processed per poller cycle, from 1 through 1000.'),
+		'method'        => 'textbox',
+		'default'       => '100',
+		'max_length'    => '4',
+		'size'          => '8'
+	],
+	'audit_syslog_pending_age_warning' => [
+		'friendly_name' => __('Pending Age Warning'),
+		'description'   => __('Show an unhealthy warning when the oldest queued record reaches this age in seconds.'),
+		'method'        => 'textbox',
+		'default'       => '900',
+		'max_length'    => '6',
+		'size'          => '10'
+	],
+	'audit_syslog_dead_letter_warning' => [
+		'friendly_name' => __('Dead-letter Warning Count'),
+		'description'   => __('Show an unhealthy warning when this many records are dead-lettered.'),
+		'method'        => 'textbox',
+		'default'       => '1',
+		'max_length'    => '7',
+		'size'          => '10'
 	]
 ];
 

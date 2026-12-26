@@ -1125,6 +1125,7 @@ if ($poller_id == 1) {
 	automation_poller_bottom();
 	poller_maintenance();
 	rrdcheck_poller_bottom();
+	audit_poller_bottom();
 	api_plugin_hook('poller_bottom');
 	bad_index_check($mibs);
 	host_status_cache_check();
@@ -1138,6 +1139,7 @@ if ($poller_id == 1) {
 
 	automation_poller_bottom();
 	poller_maintenance();
+	audit_poller_bottom();
 	api_plugin_hook('poller_bottom');
 }
 

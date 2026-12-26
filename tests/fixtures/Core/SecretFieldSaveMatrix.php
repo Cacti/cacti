@@ -135,6 +135,10 @@ namespace Cacti\Test\SecretFieldSave {
 		return false;
 	}
 	// form_save() saves the database fields only with the Settings permission; these cases have it
+	function audit_user_is_admin() {
+		return true;
+	}
+
 	function is_realm_allowed($realm) {
 		return true;
 	}

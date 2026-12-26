@@ -791,6 +791,8 @@ function upgrade_to_1_3_0() : void {
 		db_install_execute('ALTER TABLE  user_domains_ldap ADD COLUMN bind_timeout INT unsigned NOT NULL default 2 AFTER network_timeout');
 	}
 
+	upgrade_audit_1_3_0();
+
 	// Runs last: reads the now schema-complete user_domains/user_domains_ldap
 	// rows (every legacy column above has landed) before dropping them.
 	login_providers_convert_1_3_0();
@@ -1683,6 +1685,958 @@ function upgrade_input_data_1_3_0() : void {
 			WHERE dtd.id = data_input_data.data_template_data_id
 			AND dif.id = data_input_data.data_input_field_id
 		)');
+}
+
+/**
+ * Adopt the tables, settings and permissions of the Audit plugin, now that
+ * the Audit Log is part of Cacti.
+ *
+ * Existing tables are kept as they are, so no audit history is lost.  Columns
+ * and indexes that an older plugin release lacked are added, a table carrying
+ * a plugin_ prefix is renamed, and the user_log indexes the plugin created on
+ * request become core indexes.  This runs before the installer removes the
+ * plugin's realms, so their holders are granted the core realms first.
+ */
+function upgrade_audit_1_3_0() : void {
+	// A failed rename is reported by the installer; building the schema now
+	// would create the tables the next attempt has to rename into
+	if (upgrade_audit_rename_tables_1_3_0()) {
+		upgrade_audit_schema_1_3_0();
+	}
+
+	upgrade_audit_settings_1_3_0();
+	upgrade_audit_realms_1_3_0();
+}
+
+/**
+ * Adopt the Audit tables of a Remote Data Collector's own database.
+ *
+ * Each collector records its events and authentication ingestion state in
+ * its own database, which replication does not carry and the main server's
+ * upgrade does not reach.  Its tables are renamed and brought up to the
+ * current layout as the main server's are, keeping their rows.  Settings and
+ * realms come from the main server, so they are left to it.
+ *
+ * @param mixed    $connection The collector's own database connection.
+ * @param int|null $poller_id  The collector, when this process is not it.
+ *
+ * @return bool False when a rename or a schema step failed, or the event time
+ *              was not converted, leaving the tables for the next attempt.
+ */
+function upgrade_audit_collector_1_3_0(mixed $connection, ?int $poller_id = null) : bool {
+	global $database_sessions, $database_hostname, $database_port, $database_default;
+
+	// A zone set under Data Collectors reaches the collector's poller table only
+	// after this step, so the zone its PHP ran in is read from the main server's
+	$php_zone = '';
+
+	if ($poller_id !== null && db_column_exists('poller', 'timezone', false)) {
+		$lookup = db_install_fetch_cell('SELECT timezone
+			FROM poller
+			WHERE id = ?',
+			[$poller_id], false);
+
+		if ($lookup['status'] !== DB_STATUS_SUCCESS) {
+			cacti_log(sprintf('ERROR: Unable to read the time zone of Data Collector %d.  Its Audit tables were left for the next Full Sync.', $poller_id), false, 'INSTALL');
+
+			return false;
+		}
+
+		$php_zone = (string) $lookup['data'];
+	}
+
+	$key     = "$database_hostname:$database_port:$database_default";
+	$current = $database_sessions[$key] ?? null;
+
+	$database_sessions[$key] = $connection;
+
+	try {
+		if (!upgrade_audit_rename_tables_1_3_0()) {
+			return false;
+		}
+
+		$errors = upgrade_audit_error_count_1_3_0();
+
+		upgrade_audit_schema_1_3_0($poller_id, $php_zone);
+
+		// A step that failed, or an event time conversion left for later, is finished by the next attempt
+		return upgrade_audit_error_count_1_3_0()  === $errors
+			&& upgrade_audit_event_time_type_1_3_0() === 'datetime'
+			&& !db_table_exists('audit_log_time_repair', false);
+	} finally {
+		$database_sessions[$key] = $current;
+	}
+}
+
+/**
+ * The number of failed statements the installer has recorded so far.
+ *
+ * @return int
+ */
+function upgrade_audit_error_count_1_3_0() : int {
+	global $database_upgrade_status;
+
+	$errors = 0;
+
+	foreach ((array) ($database_upgrade_status ?? []) as $entries) {
+		foreach (is_array($entries) ? $entries : [] as $entry) {
+			$errors += is_array($entry) && ($entry['status'] ?? null) === DB_STATUS_ERROR ? 1 : 0;
+		}
+	}
+
+	return $errors;
+}
+
+/**
+ * Drop the plugin_ prefix from any Audit table that carries it.
+ *
+ * audit_syslog_delivery and audit_user_log_state point into audit_log by
+ * audit_id, so a queue or marker table must stay with the event table it was
+ * written against.  When plugin_audit_log exists and audit_log already holds
+ * events, every prefixed table is left in place for review.  Otherwise the
+ * prefixed tables replace the others, and rows still in an unreplaced child
+ * table are removed, because the events they named are gone.  Without a
+ * plugin_audit_log, a prefixed child replaces its table only while that one
+ * is empty.
+ *
+ * @return bool False when a step failed, leaving the rest for the next attempt.
+ */
+function upgrade_audit_rename_tables_1_3_0() : bool {
+	$children = ['audit_syslog_delivery', 'audit_user_log_state'];
+	$legacy   = [];
+
+	foreach (array_merge($children, ['audit_log']) as $table) {
+		if (db_table_exists('plugin_' . $table, false)) {
+			$legacy[] = $table;
+		}
+	}
+
+	if (!cacti_sizeof($legacy)) {
+		return true;
+	}
+
+	$family = in_array('audit_log', $legacy, true);
+
+	if ($family) {
+		$events = db_table_exists('audit_log', false) ? upgrade_audit_row_count_1_3_0('audit_log') : 0;
+
+		if ($events === null) {
+			return false;
+		}
+
+		if ($events > 0) {
+			$names = array_map(fn ($table) => 'plugin_' . $table, $legacy);
+
+			cacti_log(sprintf('WARNING: Both plugin_audit_log and audit_log exist and hold rows.  audit_log is used and %s were left in place for review.', implode(', ', $names)), false, 'INSTALL');
+
+			return true;
+		}
+
+		foreach ($children as $table) {
+			if (!in_array($table, $legacy, true) && db_table_exists($table, false) && db_install_execute('DELETE FROM `' . $table . '`') !== DB_STATUS_SUCCESS) {
+				return false;
+			}
+		}
+	}
+
+	$renames = [];
+
+	foreach ($legacy as $table) {
+		$prefixed = 'plugin_' . $table;
+
+		if (db_table_exists($table, false)) {
+			$rows = $family ? 0 : upgrade_audit_row_count_1_3_0($table);
+
+			if ($rows === null) {
+				return false;
+			}
+
+			if ($rows > 0) {
+				cacti_log(sprintf('WARNING: Both %s and %s exist and hold rows.  %s is used and %s was left in place for review.', $prefixed, $table, $table, $prefixed), false, 'INSTALL');
+
+				continue;
+			}
+
+			// An empty audit_log may still be referenced by an audit_syslog_delivery
+			db_install_execute('SET FOREIGN_KEY_CHECKS = 0');
+			$dropped = db_install_drop_table($table);
+			db_install_execute('SET FOREIGN_KEY_CHECKS = 1');
+
+			if ($dropped !== DB_STATUS_SUCCESS) {
+				cacti_log(sprintf('ERROR: Unable to drop %s to adopt %s.  The remaining Audit tables were left for the next upgrade attempt.', $table, $prefixed), false, 'INSTALL');
+
+				return false;
+			}
+		}
+
+		$renames[] = $table;
+	}
+
+	// Every table being replaced is gone before anything is renamed, and the
+	// event table goes first.  A retry after an interruption then finds either
+	// the whole prefixed family, or audit_log adopted and only prefixed
+	// children with nothing in their way, so an adopted queue is never cleared.
+	usort($renames, fn ($a, $b) => ($b === 'audit_log') <=> ($a === 'audit_log'));
+
+	foreach ($renames as $table) {
+		if (db_install_rename_table('plugin_' . $table, $table) !== DB_STATUS_SUCCESS) {
+			cacti_log(sprintf('ERROR: Unable to rename plugin_%s to %s.  The remaining Audit tables were left for the next upgrade attempt.', $table, $table), false, 'INSTALL');
+
+			return false;
+		}
+	}
+
+	return true;
+}
+
+/**
+ * The number of rows in an Audit table, or null when it could not be counted,
+ * which the caller must not mistake for an empty table it may drop.
+ */
+function upgrade_audit_row_count_1_3_0(string $table) : ?int {
+	$count = db_install_fetch_cell('SELECT COUNT(*) FROM `' . $table . '`', [], false);
+
+	if ($count['status'] !== DB_STATUS_SUCCESS || !is_numeric($count['data'])) {
+		cacti_log(sprintf('ERROR: Unable to count the rows of %s.  The Audit tables were left for the next upgrade attempt.', $table), false, 'INSTALL');
+
+		return null;
+	}
+
+	return (int) $count['data'];
+}
+
+/**
+ * Create the Audit tables, or bring the ones an older plugin release created
+ * up to the current layout, and add the user_log indexes Audit reads through.
+ *
+ * @param int|null $poller_id The collector whose time zone wrote the events, when
+ *                            this process is not it.
+ * @param string   $php_zone  The collector's time zone on the main server, which
+ *                            its PHP wrote Audit 1.2 events in, when $poller_id is set.
+ */
+function upgrade_audit_schema_1_3_0(?int $poller_id = null, string $php_zone = '') : void {
+	db_install_execute("CREATE TABLE IF NOT EXISTS `audit_log` (
+		`id` bigint(20) unsigned NOT NULL auto_increment,
+		`page` varchar(40) default NULL,
+		`user_id` int(10) unsigned default NULL,
+		`action` varchar(64) default NULL,
+		`request_status` varchar(20) NOT NULL default 'unknown',
+		`ip_address` varchar(40) default NULL,
+		`user_agent` varchar(256) default NULL,
+		`event_time` datetime(6) default NULL,
+		`post` longblob,
+		`object_data` longblob,
+		`external_status` varchar(20) NOT NULL default 'unknown',
+		`external_error` varchar(1024) default NULL,
+		`event_uuid` char(36) default NULL,
+		`correlation_id` char(36) default NULL,
+		`event_type` varchar(100) NOT NULL default 'cacti.request',
+		`event_category` varchar(40) NOT NULL default 'configuration',
+		`severity` varchar(12) NOT NULL default 'info',
+		`actor_type` varchar(20) NOT NULL default 'user',
+		`target_type` varchar(64) default NULL,
+		`target_id` varchar(128) default NULL,
+		`operation_outcome` varchar(20) NOT NULL default 'unknown',
+		`outcome_reason` varchar(255) default NULL,
+		`http_method` varchar(10) default NULL,
+		`http_status` smallint(5) unsigned default NULL,
+		`completed_time` datetime(6) default NULL,
+		`duration_ms` bigint(20) unsigned default NULL,
+		`details` longblob,
+		`previous_hash` char(64) default NULL,
+		`integrity_hash` char(64) default NULL,
+		`external_attempts` int(10) unsigned NOT NULL default '0',
+		`external_last_attempt` datetime(6) default NULL,
+		`external_delivered_time` datetime(6) default NULL,
+		`syslog_status` varchar(20) NOT NULL default 'disabled',
+		PRIMARY KEY (`id`),
+		UNIQUE KEY `event_uuid` (`event_uuid`),
+		KEY `user_id` (`user_id`),
+		KEY `page` (`page`),
+		KEY `ip_address` (`ip_address`),
+		KEY `event_time` (`event_time`),
+		KEY `action` (`action`),
+		KEY `correlation_id` (`correlation_id`),
+		KEY `event_type` (`event_type`),
+		KEY `operation_outcome` (`operation_outcome`),
+		KEY `external_status` (`external_status`),
+		KEY `syslog_status` (`syslog_status`)
+	) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Audit Log for all GUI activities'");
+
+	// Early plugin releases recorded the request state in an outcome column
+	db_install_add_column('audit_log', ['name' => 'object_data', 'type' => 'longblob', 'NULL' => true]);
+
+	if (db_column_exists('audit_log', 'outcome', false)) {
+		if (!db_column_exists('audit_log', 'request_status', false)) {
+			db_install_execute("ALTER TABLE audit_log CHANGE COLUMN outcome request_status varchar(20) NOT NULL default 'unknown' AFTER action");
+		} else {
+			$copied = db_install_execute("UPDATE audit_log
+				SET request_status = outcome
+				WHERE request_status = 'unknown'");
+
+			// outcome is the only copy until the UPDATE succeeds, and a retry repeats it
+			if ($copied === DB_STATUS_SUCCESS) {
+				db_install_drop_column('audit_log', 'outcome');
+			}
+		}
+	} else {
+		db_install_add_column('audit_log', ['name' => 'request_status', 'type' => 'varchar(20)', 'NULL' => false, 'default' => 'unknown', 'after' => 'action']);
+	}
+
+	db_install_execute("UPDATE audit_log
+		SET request_status = CASE request_status
+			WHEN 'attempted' THEN 'started'
+			WHEN 'request_completed' THEN 'completed'
+			WHEN 'request_failed' THEN 'failed'
+			ELSE request_status END
+		WHERE request_status IN ('attempted', 'request_completed', 'request_failed')");
+
+	$columns = [
+		['name' => 'external_status', 'type' => 'varchar(20)', 'NULL' => false, 'default' => 'unknown', 'after' => 'object_data'],
+		['name' => 'external_error', 'type' => 'varchar(1024)', 'NULL' => true, 'after' => 'external_status'],
+		['name' => 'event_uuid', 'type' => 'char(36)', 'NULL' => true],
+		['name' => 'correlation_id', 'type' => 'char(36)', 'NULL' => true],
+		['name' => 'event_type', 'type' => 'varchar(100)', 'NULL' => false, 'default' => 'cacti.request'],
+		['name' => 'event_category', 'type' => 'varchar(40)', 'NULL' => false, 'default' => 'configuration'],
+		['name' => 'severity', 'type' => 'varchar(12)', 'NULL' => false, 'default' => 'info'],
+		['name' => 'actor_type', 'type' => 'varchar(20)', 'NULL' => false, 'default' => 'user'],
+		['name' => 'target_type', 'type' => 'varchar(64)', 'NULL' => true],
+		['name' => 'target_id', 'type' => 'varchar(128)', 'NULL' => true],
+		['name' => 'operation_outcome', 'type' => 'varchar(20)', 'NULL' => false, 'default' => 'unknown'],
+		['name' => 'outcome_reason', 'type' => 'varchar(255)', 'NULL' => true],
+		['name' => 'http_method', 'type' => 'varchar(10)', 'NULL' => true],
+		['name' => 'http_status', 'type' => 'smallint(5)', 'unsigned' => true, 'NULL' => true],
+		['name' => 'completed_time', 'type' => 'datetime(6)', 'NULL' => true],
+		['name' => 'duration_ms', 'type' => 'bigint(20)', 'unsigned' => true, 'NULL' => true],
+		['name' => 'details', 'type' => 'longblob', 'NULL' => true],
+		['name' => 'previous_hash', 'type' => 'char(64)', 'NULL' => true],
+		['name' => 'integrity_hash', 'type' => 'char(64)', 'NULL' => true],
+		['name' => 'external_attempts', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0'],
+		['name' => 'external_last_attempt', 'type' => 'datetime(6)', 'NULL' => true],
+		['name' => 'external_delivered_time', 'type' => 'datetime(6)', 'NULL' => true],
+		['name' => 'syslog_status', 'type' => 'varchar(20)', 'NULL' => false, 'default' => 'disabled'],
+	];
+
+	foreach ($columns as $column) {
+		db_install_add_column('audit_log', $column);
+	}
+
+	// The plugin kept 20 characters of a request's action, which cut longer ones short
+	db_install_change_column('audit_log', ['name' => 'action', 'type' => 'varchar(64)', 'NULL' => true]);
+
+	// Audit 1.2 recorded a CLI run only as action cli by user 0, with no event
+	// uuid, so it gets the type and target core recognises a CLI run by
+	db_install_execute("UPDATE audit_log
+		SET event_type = 'cacti.cli.executed',
+			event_category = 'system',
+			actor_type = 'system',
+			target_type = 'cli_command',
+			target_id = COALESCE(target_id, page)
+		WHERE event_uuid IS NULL
+		AND action = 'cli'
+		AND user_id = 0
+		AND event_type = 'cacti.request'");
+
+	upgrade_audit_event_time_1_3_0($poller_id, $php_zone);
+
+	db_install_add_key('audit_log', 'UNIQUE INDEX', 'event_uuid', ['event_uuid']);
+
+	foreach (['user_id', 'page', 'ip_address', 'event_time', 'action', 'correlation_id', 'event_type', 'operation_outcome', 'external_status', 'syslog_status'] as $key) {
+		db_install_add_key('audit_log', 'INDEX', $key, [$key]);
+	}
+
+	db_install_execute("CREATE TABLE IF NOT EXISTS `audit_syslog_delivery` (
+		`id` bigint(20) unsigned NOT NULL auto_increment,
+		`audit_id` bigint(20) unsigned NOT NULL,
+		`event_uuid` char(36) NOT NULL,
+		`destination_fingerprint` char(64) NOT NULL,
+		`node_id` varchar(255) NOT NULL default 'cacti',
+		`poller_id` varchar(64) default NULL,
+		`state` varchar(20) NOT NULL default 'pending',
+		`attempts` int(10) unsigned NOT NULL default '0',
+		`next_attempt` datetime(6) NOT NULL,
+		`last_attempt` datetime(6) default NULL,
+		`sent_time` datetime(6) default NULL,
+		`last_error` varchar(1024) default NULL,
+		`created_time` datetime(6) NOT NULL,
+		`updated_time` datetime(6) NOT NULL,
+		`claim_token` char(32) default NULL,
+		PRIMARY KEY (`id`),
+		UNIQUE KEY `audit_destination` (`audit_id`, `destination_fingerprint`),
+		KEY `event_uuid` (`event_uuid`),
+		KEY `state_next_attempt` (`state`, `next_attempt`),
+		KEY `destination_state` (`destination_fingerprint`, `state`),
+		CONSTRAINT `fk_audit_syslog_event` FOREIGN KEY (`audit_id`) REFERENCES `audit_log` (`id`) ON DELETE CASCADE
+	) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Remote Syslog delivery queue for audit events'");
+
+	db_install_add_column('audit_syslog_delivery', ['name' => 'node_id', 'type' => 'varchar(255)', 'NULL' => false, 'default' => 'cacti', 'after' => 'destination_fingerprint']);
+	db_install_add_column('audit_syslog_delivery', ['name' => 'poller_id', 'type' => 'varchar(64)', 'NULL' => true, 'after' => 'node_id']);
+	db_install_add_column('audit_syslog_delivery', ['name' => 'claim_token', 'type' => 'char(32)', 'NULL' => true, 'after' => 'updated_time']);
+
+	// The plugin created node_id without a default when it created the table
+	db_install_execute("ALTER TABLE audit_syslog_delivery ALTER COLUMN node_id SET DEFAULT 'cacti'");
+
+	db_install_execute("CREATE TABLE IF NOT EXISTS `audit_user_log_state` (
+		`source_username` varchar(50) NOT NULL default '0',
+		`source_user_id` mediumint(8) NOT NULL default '0',
+		`source_epoch` bigint(20) unsigned NOT NULL,
+		`source_time` timestamp NOT NULL default CURRENT_TIMESTAMP,
+		`audit_id` bigint(20) unsigned NOT NULL,
+		`retry_count` int(10) unsigned NOT NULL default '0',
+		`processed_time` datetime(6) NOT NULL,
+		`source_id` bigint(20) unsigned NOT NULL default '0',
+		PRIMARY KEY (`source_id`, `source_username`, `source_user_id`, `source_epoch`),
+		KEY `source_identity` (`source_username`, `source_user_id`, `source_epoch`),
+		KEY `pending_retry` (`audit_id`, `retry_count`, `processed_time`),
+		KEY `source_time` (`source_time`)
+	) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Durable deduplication state for user_log ingestion'");
+
+	// audit_id is deliberately not a foreign key, so the state outlives purged audit_log rows
+	$foreign_key = db_install_fetch_cell('SELECT COUNT(*)
+		FROM information_schema.TABLE_CONSTRAINTS
+		WHERE CONSTRAINT_SCHEMA = DATABASE()
+		AND TABLE_NAME = ?
+		AND CONSTRAINT_NAME = ?
+		AND CONSTRAINT_TYPE = ?',
+		['audit_user_log_state', 'fk_audit_user_log_state_event', 'FOREIGN KEY'], false);
+
+	// A foreign key left in place would refuse the markers ingestion claims
+	// with, so a lookup that failed is an upgrade error the next attempt redoes
+	if ($foreign_key['status'] !== DB_STATUS_SUCCESS) {
+		return;
+	}
+
+	if ($foreign_key['data'] > 0) {
+		db_install_execute('ALTER TABLE audit_user_log_state DROP FOREIGN KEY fk_audit_user_log_state_event');
+	}
+
+	// Markers are keyed on user_log.id, since user_log can now hold two rows
+	// for one user and second.  The plugin's markers keep source_id 0 and still
+	// suppress their rows.  An unfinished one is kept, and the poller gives it
+	// its row's id once that row is back in user_log, so its event is retried
+	// however old the row is.
+	db_install_add_column('audit_user_log_state', ['name' => 'source_id', 'type' => 'bigint(20)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'processed_time']);
+	db_install_add_key('audit_user_log_state', 'INDEX', 'source_identity', ['source_username', 'source_user_id', 'source_epoch']);
+	db_install_add_key('audit_user_log_state', 'KEY', 'PRIMARY', ['source_id', 'source_username', 'source_user_id', 'source_epoch']);
+
+	// Authentication auditing reads user_log through these, which the plugin only created on request
+	if (db_table_exists('user_log', false)) {
+		db_install_drop_key('user_log', 'INDEX', 'plugin_audit_time');
+		db_install_drop_key('user_log', 'INDEX', 'plugin_audit_result_time');
+
+		db_install_add_key('user_log', 'INDEX', 'audit_time', ['time', 'username', 'user_id']);
+		db_install_add_key('user_log', 'INDEX', 'audit_result_time', ['result', 'time']);
+	}
+}
+
+/**
+ * Store audit_log.event_time as a UTC DATETIME.
+ *
+ * The plugin wrote UTC times into a TIMESTAMP column, which MySQL reads as
+ * times in the connection's time zone, so the stored instant moved with that
+ * zone.  Converting the column in the zone the writers' connections used,
+ * which is this collector's poller time zone when one is set and the
+ * server's default zone otherwise, gives back the UTC times they wrote.  They
+ * read back with a zero fraction, which audit_event_integrity_hash() leaves
+ * out, so the hashes stored with them still verify.  An event a remote
+ * collector's web request wrote through its own zone is found by the zone its
+ * hash verifies in and given that time.
+ *
+ * @param int|null $poller_id The collector whose time zone wrote the events, when
+ *                            this process is not it.
+ * @param string   $php_zone  The collector's time zone on the main server, when
+ *                            $poller_id is set.
+ */
+function upgrade_audit_event_time_1_3_0(?int $poller_id = null, string $php_zone = '') : void {
+	$type = upgrade_audit_event_time_type_1_3_0();
+
+	if ($type === null) {
+		return;
+	}
+
+	if ($type === 'timestamp') {
+		upgrade_audit_convert_event_time_1_3_0($poller_id, $php_zone);
+	}
+
+	// Repairs staged by an attempt that stopped after the conversion are finished here
+	upgrade_audit_apply_time_repairs_1_3_0();
+}
+
+/**
+ * The type of audit_log.event_time, lower case, or null when it could not
+ * be read, which is an upgrade error so the step is retried.
+ */
+function upgrade_audit_event_time_type_1_3_0() : ?string {
+	$lookup = db_install_fetch_cell('SELECT DATA_TYPE
+		FROM information_schema.COLUMNS
+		WHERE TABLE_SCHEMA = SCHEMA()
+		AND TABLE_NAME = ?
+		AND COLUMN_NAME = ?',
+		['audit_log', 'event_time'], false);
+
+	if ($lookup['status'] !== DB_STATUS_SUCCESS) {
+		cacti_log('ERROR: Unable to read the type of audit_log.event_time.  It was left for the next upgrade attempt.', false, 'INSTALL');
+
+		return null;
+	}
+
+	return strtolower((string) $lookup['data']);
+}
+
+/**
+ * Convert the plugin's TIMESTAMP event_time to DATETIME, first staging in
+ * audit_log_time_repair the times of events another collector wrote, so
+ * they survive an attempt that stops once the column is converted.
+ *
+ * @param int|null $poller_id The collector whose time zone wrote the events, when
+ *                            this process is not it.
+ * @param string   $php_zone  The collector's time zone on the main server, which
+ *                            its PHP wrote Audit 1.2 events in, when $poller_id is set.
+ */
+function upgrade_audit_convert_event_time_1_3_0(?int $poller_id = null, string $php_zone = '') : void {
+	$zone = db_fetch_cell('SELECT @@session.time_zone');
+
+	// Every connection of this collector wrote in its poller's time zone, when
+	// one is set.  A failed lookup stops here, since a conversion in the wrong
+	// zone could not be undone once the column is a DATETIME.
+	$writer = '';
+
+	if (db_column_exists('poller', 'timezone', false)) {
+		$lookup = db_install_fetch_cell('SELECT timezone
+			FROM poller
+			WHERE id = ?',
+			[$poller_id ?? (defined('POLLER_ID') ? POLLER_ID : 1)], false);
+
+		if ($lookup['status'] !== DB_STATUS_SUCCESS) {
+			cacti_log('ERROR: Unable to read the poller time zone.  audit_log.event_time was left for the next upgrade attempt.', false, 'INSTALL');
+
+			return;
+		}
+
+		$writer = (string) $lookup['data'];
+	}
+
+	// Audit 1.2 wrote PHP's local time.  A Full Sync runs on the main server,
+	// whose PHP zone says nothing of the collector's, so a collector's Audit 1.2
+	// events are read in the zone the main server records for it, and left for
+	// a later attempt while that zone is not one PHP knows.  The session zone
+	// stays the one the collector's own connections wrote with.
+	$local = null;
+
+	if ($poller_id !== null) {
+		$local = upgrade_audit_php_zone_1_3_0($php_zone);
+
+		if ($local === null && upgrade_audit_legacy_events_1_3_0()) {
+			cacti_log(sprintf('ERROR: The time zone of Data Collector %d is not set, so its Audit 1.2 events could not be converted to UTC.  Set it under Data Collectors, then run a Full Sync.', $poller_id), false, 'INSTALL');
+
+			return;
+		}
+	}
+
+	$zoned = $writer !== ''
+		? db_install_execute('SET SESSION time_zone = ?', [$writer])
+		: db_install_execute('SET SESSION time_zone = @@global.time_zone');
+
+	if ($zoned === DB_STATUS_SUCCESS && upgrade_audit_event_time_repairs_1_3_0($local)) {
+		db_install_execute('ALTER TABLE audit_log MODIFY event_time datetime(6) default NULL');
+	}
+
+	db_install_execute('SET SESSION time_zone = ?', [$zone]);
+}
+
+/**
+ * Keep the event times to restore after the conversion in a table of their
+ * own, which outlives an attempt that stops part way.
+ *
+ * @param array<int,string> $repairs The event time to keep, by event id.
+ *
+ * @return bool Whether every repair was stored.
+ */
+function upgrade_audit_stage_time_repairs_1_3_0(array $repairs) : bool {
+	if (!cacti_sizeof($repairs)) {
+		return true;
+	}
+
+	$created = db_install_execute('CREATE TABLE IF NOT EXISTS `audit_log_time_repair` (
+		`id` bigint(20) unsigned NOT NULL,
+		`event_time` varchar(32) NOT NULL,
+		PRIMARY KEY (`id`)
+	) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT=\'Audit Log event times to restore after the 1.3.0 conversion\'');
+
+	if ($created !== DB_STATUS_SUCCESS) {
+		return false;
+	}
+
+	foreach (array_chunk($repairs, 500, true) as $chunk) {
+		$params = [];
+
+		foreach ($chunk as $id => $event_time) {
+			$params[] = $id;
+			$params[] = $event_time;
+		}
+
+		$stored = db_install_execute('REPLACE INTO audit_log_time_repair
+			(id, event_time)
+			VALUES ' . implode(', ', array_fill(0, cacti_sizeof($chunk), '(?, ?)')),
+			$params);
+
+		if ($stored !== DB_STATUS_SUCCESS) {
+			return false;
+		}
+	}
+
+	return true;
+}
+
+/**
+ * Restore the event times staged before the conversion, once the column
+ * holds DATETIME values, and drop the staging table only when that worked.
+ */
+function upgrade_audit_apply_time_repairs_1_3_0() : void {
+	if (!db_table_exists('audit_log_time_repair', false)) {
+		return;
+	}
+
+	// Restoring a time into a column that is not yet DATETIME would move it again
+	if (upgrade_audit_event_time_type_1_3_0() !== 'datetime') {
+		return;
+	}
+
+	upgrade_audit_restore_time_repairs_1_3_0();
+}
+
+/**
+ * Write the staged event times back and drop the staging table.
+ */
+function upgrade_audit_restore_time_repairs_1_3_0() : void {
+	$restored = db_install_execute('UPDATE audit_log
+		SET event_time = (
+			SELECT repair.event_time
+			FROM audit_log_time_repair AS repair
+			WHERE repair.id = audit_log.id
+		)
+		WHERE id IN (
+			SELECT id
+			FROM audit_log_time_repair
+		)');
+
+	if ($restored === DB_STATUS_SUCCESS) {
+		db_install_drop_table('audit_log_time_repair');
+	}
+}
+
+/**
+ * Stage the times to restore after the conversion for the plugin events the
+ * conversion would misplace, a batch at a time.
+ *
+ * A remote collector's web requests wrote to the main database through
+ * their own time zone.  Such an event's integrity hash does not verify in
+ * the zone the column is converted in, but does in its writer's, which gives
+ * back the time it wrote.  An event that verifies in no collector's zone is
+ * counted in the log.
+ *
+ * Audit 1.2 recorded no event uuid and wrote PHP's local time rather than
+ * UTC, so its events are moved from that PHP's time zone to UTC.
+ *
+ * @param DateTimeZone|null $local The zone Audit 1.2 wrote in, this PHP's when null.
+ *
+ * @return bool False when the zones or events could not be read, or a repair
+ *              could not be staged, so the conversion waits.
+ */
+function upgrade_audit_event_time_repairs_1_3_0(?DateTimeZone $local = null) : bool {
+	require_once(CACTI_PATH_LIBRARY . '/audit.php');
+
+	$zones = [];
+
+	if (db_column_exists('poller', 'timezone', false)) {
+		$lookup = db_install_fetch_assoc('SELECT DISTINCT timezone
+			FROM poller
+			WHERE timezone != ?',
+			[''], false);
+
+		if ($lookup['status'] !== DB_STATUS_SUCCESS || !is_array($lookup['data'])) {
+			cacti_log('ERROR: Unable to read the collector time zones.  audit_log.event_time was left for the next upgrade attempt.', false, 'INSTALL');
+
+			return false;
+		}
+
+		foreach ($lookup['data'] as $row) {
+			try {
+				$zones[] = new DateTimeZone((string) $row['timezone']);
+			} catch (Exception) {
+				// A zone PHP does not know, such as SYSTEM, is the converting zone's concern
+			}
+		}
+	}
+
+	$unplaced = 0;
+	$last_id  = 0;
+
+	do {
+		// A batch that could not be read would leave its events unplaced
+		$batch = db_install_fetch_assoc('SELECT id, event_uuid, correlation_id, event_type, user_id,
+				action, event_time, operation_outcome, target_type, target_id, details,
+				integrity_hash, UNIX_TIMESTAMP(event_time) AS epoch
+			FROM audit_log
+			WHERE id > ?
+			AND integrity_hash IS NOT NULL
+			ORDER BY id
+			LIMIT 1000',
+			[$last_id], false);
+
+		if ($batch['status'] !== DB_STATUS_SUCCESS || !is_array($batch['data'])) {
+			cacti_log('ERROR: Unable to read the Audit Log events.  audit_log.event_time was left for the next upgrade attempt.', false, 'INSTALL');
+
+			return false;
+		}
+
+		$events  = $batch['data'];
+		$repairs = [];
+
+		foreach ($events as $event) {
+			$last_id = (int) $event['id'];
+
+			if ($event['event_time'] === null || $event['epoch'] === null || upgrade_audit_hash_verifies_1_3_0($event, (string) $event['event_time'])) {
+				continue;
+			}
+
+			$fraction = strstr((string) $event['event_time'], '.');
+			$placed   = null;
+
+			foreach ($zones as $timezone) {
+				$written = (new DateTime('@' . (int) $event['epoch']))->setTimezone($timezone)->format('Y-m-d H:i:s') . ($fraction === false ? '' : $fraction);
+
+				if (upgrade_audit_hash_verifies_1_3_0($event, $written)) {
+					$placed = $written;
+
+					break;
+				}
+			}
+
+			if ($placed === null) {
+				$unplaced++;
+			} else {
+				$repairs[$last_id] = $placed;
+			}
+		}
+
+		if (!upgrade_audit_stage_time_repairs_1_3_0($repairs)) {
+			return false;
+		}
+	} while (cacti_sizeof($events) == 1000);
+
+	if ($unplaced > 0) {
+		cacti_log(sprintf('NOTE: %d Audit Log events verify in no collector time zone and were converted in the default zone.', $unplaced), false, 'INSTALL');
+	}
+
+	return upgrade_audit_stage_local_time_repairs_1_3_0($local);
+}
+
+/**
+ * Whether an event's stored hash verifies with the given event time, in the
+ * form core hashes or the plugin's, which bounded long values first.
+ *
+ * @param array<string,mixed> $event      The event, with its integrity_hash.
+ * @param string              $event_time The event time to try.
+ *
+ * @return bool
+ */
+function upgrade_audit_hash_verifies_1_3_0(array $event, string $event_time) : bool {
+	$event['event_time'] = $event_time;
+
+	return audit_event_integrity_hash($event)    === $event['integrity_hash']
+		|| audit_event_integrity_hash($event, true) === $event['integrity_hash'];
+}
+
+/**
+ * The PHP time zone of a collector's recorded zone, which MySQL and PHP both
+ * know when it is a named zone or an offset.
+ *
+ * @param string $zone The collector's poller.timezone.
+ *
+ * @return DateTimeZone|null Null when PHP does not know it, as for '' or SYSTEM.
+ */
+function upgrade_audit_php_zone_1_3_0(string $zone) : ?DateTimeZone {
+	try {
+		return $zone === '' ? null : new DateTimeZone($zone);
+	} catch (Exception) {
+		return null;
+	}
+}
+
+/**
+ * Whether audit_log holds an event Audit 1.2 recorded, which carries no
+ * event uuid.  A lookup that failed counts as one, so nothing is converted on
+ * a guess.
+ *
+ * @return bool
+ */
+function upgrade_audit_legacy_events_1_3_0() : bool {
+	$lookup = db_install_fetch_cell('SELECT COUNT(*)
+		FROM audit_log
+		WHERE event_uuid IS NULL
+		AND event_time IS NOT NULL', [], false);
+
+	return $lookup['status'] !== DB_STATUS_SUCCESS || (int) $lookup['data'] > 0;
+}
+
+/**
+ * Stage UTC times for the events Audit 1.2 recorded in PHP's local time.
+ * They carry no event uuid, and the column reads them back in the zone they
+ * were written in, so their text is the local time of the PHP that wrote them.
+ *
+ * @param DateTimeZone|null $local The zone that PHP ran in, this PHP's when null.
+ *
+ * @return bool False when the events could not be read or staged.
+ */
+function upgrade_audit_stage_local_time_repairs_1_3_0(?DateTimeZone $local = null) : bool {
+	$local ??= new DateTimeZone(date_default_timezone_get());
+	$utc   = new DateTimeZone('UTC');
+
+	$last_id = 0;
+
+	do {
+		$batch = db_install_fetch_assoc('SELECT id, event_time
+			FROM audit_log
+			WHERE id > ?
+			AND event_uuid IS NULL
+			AND event_time IS NOT NULL
+			ORDER BY id
+			LIMIT 1000',
+			[$last_id], false);
+
+		if ($batch['status'] !== DB_STATUS_SUCCESS || !is_array($batch['data'])) {
+			cacti_log('ERROR: Unable to read the Audit 1.2 events.  audit_log.event_time was left for the next upgrade attempt.', false, 'INSTALL');
+
+			return false;
+		}
+
+		$events  = $batch['data'];
+		$repairs = [];
+
+		foreach ($events as $event) {
+			$last_id = (int) $event['id'];
+
+			try {
+				$written = new DateTime((string) $event['event_time'], $local);
+			} catch (Exception) {
+				continue;
+			}
+
+			$converted = $written->setTimezone($utc)->format('Y-m-d H:i:s');
+
+			if ($converted !== substr((string) $event['event_time'], 0, 19)) {
+				$repairs[$last_id] = $converted;
+			}
+		}
+
+		if (!upgrade_audit_stage_time_repairs_1_3_0($repairs)) {
+			return false;
+		}
+	} while (cacti_sizeof($events) == 1000);
+
+	return true;
+}
+
+/**
+ * Drop the plugin_ prefix from Audit settings, keeping a setting already
+ * stored under the new name, and remove the settings only the plugin used.
+ */
+function upgrade_audit_settings_1_3_0() : void {
+	// A failed lookup is an upgrade error, so the migration is tried again rather than skipped
+	$lookup = db_install_fetch_assoc('SELECT name
+		FROM settings
+		WHERE name LIKE ?',
+		['plugin_audit_%'], false);
+
+	if ($lookup['status'] !== DB_STATUS_SUCCESS || !is_array($lookup['data'])) {
+		cacti_log('ERROR: Unable to read the Audit plugin settings.  They were left for the next upgrade attempt.', false, 'INSTALL');
+
+		return;
+	}
+
+	foreach ($lookup['data'] as $setting) {
+		// LIKE also takes the underscores as wildcards
+		if (!str_starts_with($setting['name'], 'plugin_audit_')) {
+			continue;
+		}
+
+		$name = substr($setting['name'], strlen('plugin_'));
+
+		if (db_fetch_cell_prepared('SELECT COUNT(*) FROM settings WHERE name = ?', [$name]) > 0) {
+			db_install_execute('DELETE FROM settings
+				WHERE name = ?',
+				[$setting['name']]);
+		} else {
+			db_install_execute('UPDATE settings
+				SET name = ?
+				WHERE name = ?',
+				[$name, $setting['name']]);
+		}
+	}
+
+	// Core owns the user_log indexes and has no install step to finish
+	db_install_execute('DELETE FROM settings
+		WHERE name IN (?, ?)',
+		['audit_user_log_indexes_owned', 'audit_install_incomplete']);
+}
+
+/**
+ * Grant the core Audit realms to every user and group that held the matching
+ * plugin realm, and to the primary administrator.  The installer removes the
+ * plugin realms after the upgrade, so this has to run first.  When the plugin
+ * realms were removed before the upgrade, api_plugin_remove_realms() has
+ * already granted their holders the core realms, and nothing is left to read.
+ */
+function upgrade_audit_realms_1_3_0() : void {
+	$realms = [
+		'audit.php'        => 31,
+		'audit_manage.php' => 32
+	];
+
+	if (db_table_exists('plugin_realms', false)) {
+		foreach ($realms as $file => $realm_id) {
+			// A failed lookup is an upgrade error, so the installer keeps the plugin realms it would otherwise remove
+			$lookup = db_install_fetch_assoc('SELECT id + 100 AS realm_id
+				FROM plugin_realms
+				WHERE plugin = ?
+				AND file = ?',
+				['audit', $file], false);
+
+			if ($lookup['status'] !== DB_STATUS_SUCCESS || !is_array($lookup['data'])) {
+				cacti_log(sprintf('ERROR: Unable to read the Audit plugin realm for %s.  Its holders were not granted the Audit Log realm.', $file), false, 'INSTALL');
+
+				return;
+			}
+
+			foreach ($lookup['data'] as $plugin_realm) {
+				db_install_execute('INSERT IGNORE INTO user_auth_realm
+					(realm_id, user_id)
+					SELECT ?, user_id
+					FROM user_auth_realm
+					WHERE realm_id = ?',
+					[$realm_id, $plugin_realm['realm_id']]);
+
+				db_install_execute('INSERT IGNORE INTO user_auth_group_realm
+					(group_id, realm_id)
+					SELECT group_id, ?
+					FROM user_auth_group_realm
+					WHERE realm_id = ?',
+					[$realm_id, $plugin_realm['realm_id']]);
+			}
+		}
+	}
+
+	$admin = read_config_option('admin_user');
+
+	if ($admin > 0) {
+		foreach ($realms as $realm_id) {
+			db_install_execute('REPLACE INTO user_auth_realm
+				(realm_id, user_id)
+				VALUES (?, ?)',
+				[$realm_id, $admin]);
+		}
+	}
 }
 
 /**

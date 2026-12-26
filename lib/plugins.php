@@ -935,11 +935,37 @@ function api_plugin_upgrade_register(string $plugin) : bool {
 	return false;
 }
 
+/**
+ * Forget the plugin registration of every plugin now integrated with Cacti.
+ *
+ * The plugin's own setup.php is never loaded here.  Its uninstall function
+ * would drop the tables and settings that core adopted from it, and a copy of
+ * the old plugin left in the plugins directory must not be able to do that.
+ */
 function api_plugin_uninstall_integrated() : void {
-	global $plugin_hooks, $plugins_integrated;
+	global $plugins_integrated;
 
 	foreach ($plugins_integrated as $plugin) {
-		api_plugin_uninstall($plugin, false);
+		if (api_plugin_hooks_found($plugin)) {
+			api_plugin_remove_hooks($plugin);
+		}
+
+		if (api_plugin_realms_found($plugin)) {
+			api_plugin_remove_realms($plugin);
+		}
+
+		db_execute_prepared('DELETE FROM plugin_config
+			WHERE directory = ?',
+			[$plugin]);
+
+		db_execute_prepared('DELETE FROM plugin_db_changes
+			WHERE plugin = ?',
+			[$plugin]);
+	}
+
+	// Remote data collectors must forget the registrations too.
+	if (cacti_sizeof($plugins_integrated)) {
+		api_plugin_replicate_config();
 	}
 }
 
@@ -1625,7 +1651,53 @@ function api_plugin_register_realm(string $plugin, string $file, string $display
 	return true;
 }
 
+/**
+ * Grant the core realm that replaced each realm of an integrated plugin to
+ * the users and groups that hold the plugin realm.
+ *
+ * Removing the plugin realm also removes its grants, which are the only record
+ * of who held it, so they are copied first.  The upgrade that adopts the
+ * plugin grants the same core realms, but the plugin realms may already be
+ * gone by the time it runs.
+ *
+ * @param string $plugin The integrated plugin whose realms are about to be removed
+ *
+ * @return void
+ */
+function api_plugin_keep_integrated_realm_holders(string $plugin) : void {
+	$core_realms = [
+		'audit' => [
+			'audit.php'        => 31,
+			'audit_manage.php' => 32
+		]
+	];
+
+	foreach ($core_realms[$plugin] ?? [] as $file => $realm_id) {
+		db_execute_prepared('INSERT IGNORE INTO user_auth_realm
+			(realm_id, user_id)
+			SELECT ?, uar.user_id
+			FROM user_auth_realm AS uar
+			INNER JOIN plugin_realms AS pr
+			ON uar.realm_id = pr.id + 100
+			WHERE pr.plugin = ?
+			AND pr.file = ?',
+			[$realm_id, $plugin, $file]);
+
+		db_execute_prepared('INSERT IGNORE INTO user_auth_group_realm
+			(group_id, realm_id)
+			SELECT uagr.group_id, ?
+			FROM user_auth_group_realm AS uagr
+			INNER JOIN plugin_realms AS pr
+			ON uagr.realm_id = pr.id + 100
+			WHERE pr.plugin = ?
+			AND pr.file = ?',
+			[$realm_id, $plugin, $file]);
+	}
+}
+
 function api_plugin_remove_realms(string $plugin) : void {
+	api_plugin_keep_integrated_realm_holders($plugin);
+
 	$realms = db_fetch_assoc_prepared('SELECT id
 		FROM plugin_realms
 		WHERE plugin = ?',

@@ -3128,6 +3128,80 @@ function replicate_out_stale_poller_items(mixed $db_conn, int $remote_poller_id)
 }
 
 /**
+ * The settings the main server pushes to a Remote Data Collector.  Paths,
+ * statistics, install state and the state each collector keeps for itself,
+ * such as the Audit Log's authentication ingestion cursors, stay behind.
+ *
+ * @return array<int,array<string,mixed>>
+ */
+function replicate_out_settings() : array {
+	$data = db_fetch_assoc('SELECT *
+		FROM settings
+		WHERE name NOT LIKE "%_lastrun%"
+		AND name NOT LIKE "path_%"
+		AND name NOT LIKE "%_path"
+		AND name NOT LIKE "stats%"
+		AND name != "rrdtool_version"
+		AND name NOT LIKE "poller_replicate%"
+		AND name NOT LIKE "install%"
+		AND name != "poller_enabled"
+		AND name NOT LIKE "md5dirsum%"
+		AND name NOT IN ("audit_auth_ingestion_last_alert", "audit_auth_log_last_state", "audit_brute_force_last_alert", "audit_last_check", "audit_syslog_health_state", "audit_user_log_activation_epoch", "audit_user_log_watermark_epoch")
+		UNION
+		SELECT *
+		FROM settings
+		WHERE name LIKE "path_spine%"
+		AND name="poller_type"');
+
+	return is_array($data) ? $data : [];
+}
+
+/**
+ * Upgrade the Audit tables a Remote Data Collector keeps in its own database
+ * while its version is still older than 1.3.0.  Its events and ingestion
+ * state are not replicated, so the main server's upgrade does not reach them,
+ * and the full sync that brings the collector to 1.3.0 adopts them first.
+ *
+ * @param mixed $rcnn_id          The collector's database connection.
+ * @param int   $remote_poller_id The collector.
+ *
+ * @return bool False when they could not be upgraded, so the collector keeps its version.
+ */
+function replicate_out_audit_schema(mixed $rcnn_id, int $remote_poller_id) : bool {
+	$version = db_fetch_cell('SELECT cacti FROM version', '', false, $rcnn_id);
+
+	if ($version === false || $version === null) {
+		cacti_log('ERROR: Unable to read the version of Remote Data Collector ' . $remote_poller_id . '.  It was not synchronized.', false, 'REPLICATE');
+
+		return false;
+	}
+
+	if (!cacti_version_compare((string) $version, '1.3.0', '<')) {
+		return true;
+	}
+
+	// The schema probes ask each collector in turn, rather than answer from another's tables
+	if (!defined('IN_CACTI_INSTALL') && !defined('IN_PLUGIN_INSTALL')) {
+		define('IN_PLUGIN_INSTALL', 1);
+	}
+
+	require_once(CACTI_PATH_INSTALL . '/functions.php');
+	require_once(CACTI_PATH_INSTALL . '/upgrades/1_3_0.php');
+
+	// The installer's progress marks have no place in a synchronization
+	ob_start();
+	// The main server runs the sync, so the collector's own time zone is named for it
+	$adopted = upgrade_audit_collector_1_3_0($rcnn_id, $remote_poller_id);
+	ob_end_clean();
+
+	if (!$adopted) {
+		cacti_log('ERROR: Unable to upgrade the Audit Log tables of Remote Data Collector ' . $remote_poller_id . '.  Its version was left for the next Full Sync.', false, 'REPLICATE');
+	}
+
+	return $adopted;
+}
+
+/**
  * replicate_out - this function sends table changes from the resource
  * cache to the remote database.  This happens as a result of a full
  * sync within Cacti.
@@ -3146,24 +3220,14 @@ function replicate_out(int $remote_poller_id = 1, string $class = 'all') : bool 
 		return false;
 	}
 
+	// A collector's own Audit tables are upgraded before its version moves on
+	if ($class == 'all' && !replicate_out_audit_schema($rcnn_id, $remote_poller_id)) {
+		return false;
+	}
+
 	// Start Push Replication
 	if ($class == 'all' || $class == 'settings') {
-		$data = db_fetch_assoc('SELECT *
-			FROM settings
-			WHERE name NOT LIKE "%_lastrun%"
-			AND name NOT LIKE "path_%"
-			AND name NOT LIKE "%_path"
-			AND name NOT LIKE "stats%"
-			AND name != "rrdtool_version"
-			AND name NOT LIKE "poller_replicate%"
-			AND name NOT LIKE "install%"
-			AND name != "poller_enabled"
-			AND name NOT LIKE "md5dirsum%"
-			UNION
-			SELECT *
-			FROM settings
-			WHERE name LIKE "path_spine%"
-			AND name="poller_type"');
+		$data = replicate_out_settings();
 		replicate_table_to_poller($rcnn_id, $data, 'settings');
 
 		replicate_out_admin_notifications($rcnn_id, $remote_poller_id);

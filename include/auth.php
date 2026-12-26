@@ -442,8 +442,12 @@ if (empty($_SESSION[SESS_USER_ID])) {
 	}
 
 	if ($plugin_disabled || ($realm_id != -1 && !$authorized)) {
-		if (!$plugin_disabled && api_plugin_hook_function('custom_denied', OPER_MODE_NATIVE) == OPER_MODE_RESKIN) {
-			exit;
+		if (!$plugin_disabled) {
+			audit_access_denied();
+
+			if (api_plugin_hook_function('custom_denied', OPER_MODE_NATIVE) == OPER_MODE_RESKIN) {
+				exit;
+			}
 		}
 
 		if ($plugin_disabled) {

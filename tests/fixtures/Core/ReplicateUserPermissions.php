@@ -90,9 +90,15 @@ function api_plugin_hook_function(string $hook, array $args) : void {
 function replicate_log(string $message) : void {
 }
 
+// A collector already at the current version has no Audit tables to upgrade
+function replicate_out_audit_schema(mixed $rcnn_id, int $remote_poller_id) : bool {
+	return true;
+}
+
 $source = dirname(__DIR__, 3) . '/lib/poller.php';
 \cacti_fixture_source_function($source, 'replicate_out_full_tables', __NAMESPACE__);
 \cacti_fixture_source_function($source, 'replicate_out_filtered_table', __NAMESPACE__);
+\cacti_fixture_source_function($source, 'replicate_out_settings', __NAMESPACE__);
 \cacti_fixture_source_function($source, 'replicate_out', __NAMESPACE__);
 
 $core = [

@@ -415,14 +415,6 @@ jobs:
         path: plugins/flowview
         persist-credentials: false
 
-    - name: Checkout Audit Plugin
-      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      with:
-        repository: Cacti/plugin_audit
-        ref: 1d7be4f422a3831dcaa150747ad7314168b60605
-        path: plugins/audit
-        persist-credentials: false
-
     - name: Checkout Syslog Plugin
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
@@ -573,7 +565,7 @@ jobs:
       run: sudo -u www-data -- php cli/audit_database.php --report
 
     - name: Install and Enable Plugins
-      run: sudo -u www-data -- php cli/plugin_manage.php --plugin=thold --plugin=intropage --plugin=monitor --plugin=mactrack --plugin=audit --plugin=flowview --plugin=syslog --install --enable --allperms
+      run: sudo -u www-data -- php cli/plugin_manage.php --plugin=thold --plugin=intropage --plugin=monitor --plugin=mactrack --plugin=flowview --plugin=syslog --install --enable --allperms
 
     - name: Add Device for Moc Test, Check CLI scripts for Errors
       run: |
