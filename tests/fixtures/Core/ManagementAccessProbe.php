@@ -48,6 +48,15 @@ if (PHP_SAPI !== 'cli') {
 $serving   = false;
 $linesFile = '';
 
+/* a line that no request ran must stay in the report as uncovered */
+function merge_line_hits(array $report, string $file, array $hits) : array {
+	foreach ($hits as $line => $hit) {
+		$report[$file][$line] = max($hit, $report[$file][$line] ?? -2);
+	}
+
+	return $report;
+}
+
 /* registered before the coverage helper, which must not write a report for every fork */
 register_shutdown_function(static function () : void {
 	if ($GLOBALS['serving'] === 'parent') {
@@ -70,7 +79,7 @@ register_shutdown_function(static function () : void {
 	if (getenv('CACTI_PR_RAW_COVERAGE')) {
 		foreach (xdebug_get_code_coverage() as $file => $hits) {
 			if (!str_contains($file, "eval()'d")) {
-				$lines[$map[$file] ?? $file] = array_filter($hits, static fn (int $hit) : bool => $hit > 0) + ($lines[$map[$file] ?? $file] ?? []);
+				$lines = merge_line_hits($lines, $map[$file] ?? $file, $hits);
 			}
 		}
 	}
@@ -444,7 +453,7 @@ if (($argv[2] ?? '') === 'serve') {
 
 		/* RequestCoverage.php adds these lines to the report of this process */
 		foreach (json_decode((string) file_get_contents($linesFile), true) ?: [] as $file => $lines) {
-			$cacti_fixture_request_coverage[$file] = $lines + ($cacti_fixture_request_coverage[$file] ?? []);
+			$cacti_fixture_request_coverage = merge_line_hits($cacti_fixture_request_coverage ?? [], $file, $lines);
 		}
 	}
 
