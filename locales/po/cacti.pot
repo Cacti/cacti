@@ -20228,6 +20228,11 @@ msgstr ""
 
 #: lib/rrd.php
 #, php-format
+msgid "Heartbeat for Data Source '%s' should be '%s' to match its Data Source Profile"
+msgstr ""
+
+#: lib/rrd.php
+#, php-format
 msgid "RRD minimum for Data Source '%s' should be '%s'"
 msgstr ""
 
