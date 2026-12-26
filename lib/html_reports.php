@@ -259,6 +259,8 @@ function reports_item_dnd() : void {
  * It processes both the main report and individual report items.
  */
 function reports_form_save() : void {
+	csrf_require_post();
+
 	global $messages;
 
 	if (isrv('save_component_report')) {

@@ -32,6 +32,10 @@ $actions = [
 
 set_default_action();
 
+if (in_array(grv('action'), ['item_movedown', 'item_moveup', 'item_remove', 'ajax_dnd'], true)) {
+	csrf_require_post();
+}
+
 switch (grv('action')) {
 	case 'save':
 		vdef_form_save();
@@ -110,6 +114,8 @@ function draw_vdef_preview(int $vdef_id) : void {
 }
 
 function vdef_form_save() : void {
+	csrf_require_post();
+
 	if (isrv('save_component_vdef')) {
 		$save['id']   = gfrv('id');
 		$save['hash'] = get_hash_vdef(grv('id'));

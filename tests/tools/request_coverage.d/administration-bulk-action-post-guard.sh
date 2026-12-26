@@ -1,0 +1,2 @@
+# dispatch: host.php layouts.php lib/html_reports.php links.php login_providers.php managers.php package_keys.php package_repos.php tree.php user_admin.php user_group_admin.php
+run_php_probe tests/fixtures/AdministrationBulkActionPostGuardCoverage.php '^(host\.php|layouts\.php|lib/html_reports\.php|links\.php|login_providers\.php|managers\.php|package_keys\.php|package_repos\.php|tree\.php|user_admin\.php|user_group_admin\.php|tests/fixtures/(AdministrationBulkActionPostGuardCoverage|BulkActionPostGuardProbe)\.php)'

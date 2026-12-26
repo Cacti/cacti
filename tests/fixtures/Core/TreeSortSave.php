@@ -1,6 +1,12 @@
 <?php
 // Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
 
+namespace CactiTreeSortSaveFixture;
+
+use PDO;
+use RuntimeException;
+use TreeSqliteFixture;
+
 if (PHP_SAPI !== 'cli') {
 	http_response_code(404);
 	exit;
@@ -9,6 +15,11 @@ if (PHP_SAPI !== 'cli') {
 require_once dirname(__DIR__, 2) . '/bootstrap-unit.php';
 require_once dirname(__DIR__, 2) . '/Helpers/TreeSqliteFixture.php';
 require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
+
+// The CLI has no HTTP input stream. Model an accepted token and run the real POST guard.
+function csrf_check(bool $fatal = true) : bool {
+	return true;
+}
 
 // The real form exits after redirecting. Check persisted state at shutdown,
 // before the coverage writer runs, so an early exit cannot pass this contract.
@@ -42,11 +53,13 @@ TreeSqliteFixture::items([
 	['id' => 3, 'parent' => 1, 'position' => 1, 'graph_tree_id' => 1, 'title' => 'Zulu child'],
 	['id' => 4, 'parent' => 1, 'position' => 2, 'graph_tree_id' => 1, 'title' => 'Alpha child'],
 ]);
+$_SERVER['REQUEST_METHOD'] = 'POST';
 $_REQUEST = $_POST = [
 	'save_component_tree' => '1', 'id' => '1', 'sequence' => '1',
 	'name'                => 'Sorted tree', 'sort_type' => '2', 'enabled' => 'on',
 ];
 $_CACTI_REQUEST = [];
-cacti_fixture_source_function(dirname(__DIR__, 3) . '/tree.php', 'tree_require_edit_permission', '');
-cacti_fixture_source_function(dirname(__DIR__, 3) . '/tree.php', 'form_save', '');
+cacti_fixture_source_function(dirname(__DIR__, 3) . '/include/csrf.php', 'csrf_require_post', __NAMESPACE__);
+cacti_fixture_source_function(dirname(__DIR__, 3) . '/tree.php', 'tree_require_edit_permission', __NAMESPACE__);
+cacti_fixture_source_function(dirname(__DIR__, 3) . '/tree.php', 'form_save', __NAMESPACE__);
 form_save();

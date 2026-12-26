@@ -54,6 +54,9 @@ function raise_message(...$args) {
 function is_error_message() {
 	return $GLOBALS['command_error'];
 }
+// The form scenarios model an accepted POST; CsrfPostGuardBatch3Probe.php covers the guard.
+function csrf_require_post() {
+}
 
 foreach (['xml_to_data_input_method', 'import_is_base64_encoded', 'xml_character_decode'] as $function) {
 	\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/import.php', $function, __NAMESPACE__);
