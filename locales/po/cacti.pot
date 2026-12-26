@@ -5807,6 +5807,10 @@ msgstr ""
 msgid "Default Settings Saved"
 msgstr ""
 
+#: graphs_new.php
+msgid "One or more values are not allowed by the Graph Template.  Check the values and try again."
+msgstr ""
+
 #: graphs_new.php include/global_settings.php
 msgid "Graph Template Based"
 msgstr ""

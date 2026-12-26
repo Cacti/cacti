@@ -125,3 +125,19 @@ test('data-source form commits or rolls back metadata and ancestry together', fu
 	expect($r['template'])->toBe($success ? 2 : 1)->and($r['metadata_template'])->toBe($success ? 2 : 1);
 	expect($r['parent'])->toBe($success ? 900001 : 1)->and($r['error'])->toBe(!$success)->and($r['transaction_open'])->toBeFalse()->and($r['poller_updates'])->toBe($success ? 1 : 0);
 })->with(['success', 'incompatible', 'write', 'begin', 'commit', 'commit-aborted']);
+
+test('a graph is created from the fields its template leaves editable and from nothing else', function () {
+	$r = cacti_test_isolated_probe(dirname(__DIR__) . '/fixtures/template_propagation_probe.php', ['creation-fields'], true);
+
+	// A refused suggestion creates no graph or data source, and is logged.
+	expect($r['refused'])->toBeFalse()
+		->and($r['after_refusal'])->toBe([0, 0])
+		->and($r['refusal_logged'])->toBe(1)
+		// The accepted values reach the new graph, its item, its data source and the source's item.
+		->and($r['after_creation'])->toBe([1, 1])
+		->and($r['title'])->toBe('Uplink')
+		->and($r['height'])->toBe(120)
+		->and($r['text'])->toBe('In')
+		->and($r['step'])->toBe(60)
+		->and($r['maximum'])->toBe('500');
+});
