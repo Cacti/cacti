@@ -142,6 +142,7 @@
             "Cacti\\Http\\": "lib/Http/",
             "Cacti\\RateLimiter\\": "lib/RateLimiter/",
             "Cacti\\Vdef\\": "lib/Vdef/",
+            "Cacti\\Sites\\": "lib/Sites/",
             "Cacti\\Clock\\": "lib/Clock/",
             "Cacti\\Psr\\": "lib/Psr/"
         },
