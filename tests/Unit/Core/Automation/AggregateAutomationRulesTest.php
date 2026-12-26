@@ -135,3 +135,13 @@ it('leaves a managed aggregate alone once template propagation is turned off', f
 		->and($result['aggregates'])->toBe(1)
 		->and($result['mapping'])->toBe([['local_graph_id' => 500]]);
 });
+
+it('selects the graph rules of a data query with SQL that ANSI_QUOTES accepts', function () {
+	$source = file_get_contents(dirname(__DIR__, 4) . '/lib/api_automation.php');
+
+	expect(preg_match('/^function automation_execute_data_query\(.*?^}$/ms', $source, $function))->toBe(1);
+
+	// with ANSI_QUOTES, "on" names a column, and no rule would be found
+	expect($function[0])->toContain("agr.enabled = 'on'")
+		->and($function[0])->not->toMatch('/enabled\s*=\s*"/');
+});

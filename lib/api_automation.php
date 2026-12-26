@@ -206,6 +206,12 @@ function display_matching_hosts(array $rule, int $rule_type, string $url) : void
 	$sort_column    = sanitize_sql_column((string) grv('sort_column'), '');
 	$sort_column    = api_automation_column_exists($sort_column, ['host', 'graph_local', 'sites', 'graph_templates', 'graph_templates_graph', 'host_template']) ? $sort_column : 'description';
 	$sort_direction = strtoupper((string) grv('sort_direction')) === 'DESC' ? 'DESC' : 'ASC';
+
+	// several of the joined tables have an id, so name the selected one
+	if ($sort_column === 'id') {
+		$sort_column = 'host_id';
+	}
+
 	$sortby         = str_ends_with($sort_column, 'hostname') ? 'INET_ATON(' . $sort_column . ')' : $sort_column;
 	$sql_query      = $details['rows_query'] .
 		' ORDER BY ' . $sortby . ' ' . $sort_direction .
@@ -1235,6 +1241,12 @@ function display_matching_trees(int $rule_id, int $rule_type, array $item, strin
 	$sort_column    = sanitize_sql_column((string) grv('sort_column'), '');
 	$sort_column    = api_automation_column_exists($sort_column, ['host', 'graph_local', 'sites', 'graph_templates', 'graph_templates_graph', 'host_template']) ? $sort_column : 'description';
 	$sort_direction = strtoupper((string) grv('sort_direction')) === 'DESC' ? 'DESC' : 'ASC';
+
+	// several of the joined tables have an id, so name the selected one
+	if ($sort_column === 'id') {
+		$sort_column = 'host_id';
+	}
+
 	$sortby         = str_ends_with($sort_column, 'hostname') ? 'INET_ATON(' . $sort_column . ')' : $sort_column;
 
 	$sql_query = "$rows_sql ORDER BY $sortby " .
@@ -1306,7 +1318,7 @@ function display_matching_trees(int $rule_id, int $rule_type, array $item, strin
 			form_selectable_cell(filter_value($template['description'], grv('filter'), 'host.php?action=edit&id=' . $template['host_id']), $template['host_id']);
 			form_selectable_cell(filter_value($template['hostname'], grv('filter')), $template['host_id']);
 			form_selectable_cell(filter_value($template['host_template_name'], grv('filter')), $template['host_id']);
-			form_selectable_cell(get_colored_device_status(($template['disabled'] == 'on'), $template['status']), $template['host_id'], '', 'center');
+			form_selectable_cell(get_colored_device_status(($template['disabled'] == 'on' || $template['site_disabled'] == 'on'), $template['status']), $template['host_id'], '', 'center');
 			form_selectable_ecell($template['source'], $template['host_id']);
 			form_selectable_cell($repl, $template['host_id']);
 
@@ -2010,7 +2022,7 @@ function build_rule_item_filter(array $automation_rule_items, string $prefix = '
 			// AND|OR|(|)
 			if ($automation_rule_item['operation'] != AUTOMATION_OPER_NULL) {
 				if ($automation_rule_item['operation'] == AUTOMATION_OPER_RIGHT_BRACKET) {
-					$indent--;
+					$indent = max(0, $indent - 1);
 				}
 
 				$sql_filter .= PHP_EOL . str_repeat("\t", $indent) . $automation_oper[$automation_rule_item['operation']];
@@ -2488,7 +2500,9 @@ function array_minus(array $big_array, array $small_array) : array {
  * @return list<string> The resulting string after the replacements have been made.
  */
 function automation_string_replace(string $search, array|string $replace, string $target) : array {
-	$repl = preg_replace('/' . $search . '/i', $replace, $target);
+	// the pattern is entered without delimiters, so escape a slash that it does not escape itself
+	$search = preg_replace('~\\\\.(*SKIP)(*FAIL)|/~s', '\\/', $search);
+	$repl   = preg_replace('/' . $search . '/i', $replace, $target);
 
 	return preg_split('/\\\\n/', $repl ?? '', -1, PREG_SPLIT_NO_EMPTY) ?: [];
 }
@@ -2730,7 +2744,8 @@ function automation_hook_graph_create_tree(array $data) : array {
 	if (read_config_option('automation_tree_enabled') == '') {
 		cacti_log($function . ' skipped: Tree Creation Switch is: ' . (read_config_option('automation_tree_enabled') == '' ? 'off' : 'on'), false, 'AUTOM8 TRACE', POLLER_VERBOSITY_HIGH);
 
-		return [];
+		// the next plugin still needs $data
+		return $data;
 	}
 
 	automation_execute_graph_create_tree($data['id']);
@@ -2750,10 +2765,13 @@ function automation_execute_data_query(int $host_id, int $snmp_query_id) : void 
 
 	cacti_log($function . ' Device[' . $host_id . "] - start - data query: $snmp_query_id", false, 'AUTOM8 TRACE', POLLER_VERBOSITY_HIGH);
 
+	// an association can outlive its rule, so count only rules that still exist
 	$rules = db_fetch_row_prepared('SELECT atr.*
 		FROM automation_templates_rules AS atr
 		INNER JOIN automation_templates AS at
 		ON atr.template_id = at.id
+		INNER JOIN automation_graph_rules AS agr
+		ON atr.rule_id = agr.id
 		INNER JOIN host AS h
 		ON at.host_template = h.host_template_id
 		WHERE h.id = ?
@@ -2762,26 +2780,32 @@ function automation_execute_data_query(int $host_id, int $snmp_query_id) : void 
 
 	// see if this is a new style automation or legacy
 	if (cacti_sizeof($rules)) {
-		$sql = 'SELECT agr.id, agr.name,
+		// two device rules may share a template and a graph rule, so return each rule once
+		$sql = "SELECT DISTINCT agr.id, agr.name,
 			agr.snmp_query_id, agr.graph_type_id
 			FROM automation_graph_rules AS agr
 			INNER JOIN automation_templates_rules AS atr
 			ON agr.id = atr.rule_id
 			AND atr.rule_type = 1
+			INNER JOIN automation_templates AS at
+			ON atr.template_id = at.id
+			INNER JOIN host AS h
+			ON at.host_template = h.host_template_id
 			INNER JOIN host_snmp_query AS hsq
 			ON agr.snmp_query_id = hsq.snmp_query_id
+			AND hsq.host_id = h.id
 			WHERE agr.snmp_query_id = ?
 			AND hsq.host_id = ?
-			AND enabled = "on"';
+			AND agr.enabled = 'on'";
 	} else {
-		$sql = 'SELECT agr.id, agr.name,
+		$sql = "SELECT agr.id, agr.name,
 			agr.snmp_query_id, agr.graph_type_id
 			FROM automation_graph_rules AS agr
 			INNER JOIN host_snmp_query AS hsq
 			ON agr.snmp_query_id = hsq.snmp_query_id
 			WHERE agr.snmp_query_id = ?
 			AND hsq.host_id = ?
-			AND enabled = "on"';
+			AND agr.enabled = 'on'";
 	}
 
 	$rules = db_fetch_assoc_prepared($sql, [$snmp_query_id, $host_id]);
@@ -3091,10 +3115,12 @@ function automation_execute_device_create_tree(int $host_id) : void {
 	 * find all active Tree Rules checking to see if there is a device rule that matches
 	 * the Device.  If there is one, limit the Tree Rules to just those that match.
 	 */
-	$rules = db_fetch_cell_prepared('SELECT atr.*
+	$rules = db_fetch_row_prepared('SELECT atr.*
 		FROM automation_templates_rules AS atr
 		INNER JOIN automation_templates AS at
 		ON atr.template_id = at.id
+		INNER JOIN automation_tree_rules AS tr
+		ON atr.rule_id = tr.id
 		INNER JOIN host AS h
 		ON at.host_template = h.host_template_id
 		WHERE h.id = ?
@@ -3113,10 +3139,12 @@ function automation_execute_device_create_tree(int $host_id) : void {
 			INNER JOIN automation_templates_rules AS aatr
 			ON atr.id = aatr.rule_id
 			AND aatr.rule_type = 2
-			WHERE enabled = 'on'
-			AND leaf_type = " . TREE_ITEM_TYPE_HOST . '
-			AND host_template_id = ?
-			ORDER BY aatr.sequence';
+			INNER JOIN automation_templates AS at
+			ON aatr.template_id = at.id
+			WHERE atr.enabled = 'on'
+			AND atr.leaf_type = " . TREE_ITEM_TYPE_HOST . '
+			AND at.host_template = ?
+			ORDER BY at.sequence, aatr.sequence, atr.id';
 
 		$rules = db_fetch_assoc_prepared($sql, [$host_template_id]);
 	} else {
@@ -3199,10 +3227,12 @@ function automation_execute_graph_create_tree(int $graph_id) : void {
 	 * checking whether a specific rule matches the selected graph
 	 * has to be done later
 	 */
-	$rules = db_fetch_cell_prepared('SELECT atr.*
+	$rules = db_fetch_row_prepared('SELECT atr.*
 		FROM automation_templates_rules AS atr
 		INNER JOIN automation_templates AS at
 		ON atr.template_id = at.id
+		INNER JOIN automation_tree_rules AS tr
+		ON atr.rule_id = tr.id
 		INNER JOIN host AS h
 		ON at.host_template = h.host_template_id
 		WHERE h.id = ?
@@ -3216,10 +3246,12 @@ function automation_execute_graph_create_tree(int $graph_id) : void {
 			INNER JOIN automation_templates_rules AS aatr
 			ON atr.id = aatr.rule_id
 			AND aatr.rule_type = 2
-			WHERE enabled = 'on'
-			AND leaf_type = " . TREE_ITEM_TYPE_GRAPH . '
-			AND host_template_id = ?
-			ORDER BY aatr.sequence';
+			INNER JOIN automation_templates AS at
+			ON aatr.template_id = at.id
+			WHERE atr.enabled = 'on'
+			AND atr.leaf_type = " . TREE_ITEM_TYPE_GRAPH . '
+			AND at.host_template = ?
+			ORDER BY at.sequence, aatr.sequence, atr.id';
 
 		$rules = db_fetch_assoc_prepared($sql, [$host_template_id]);
 	} else {
@@ -3681,7 +3713,7 @@ function create_site_node(int $site_id, int $parent, array $rule) : int {
 			AND graph_tree_id = ?',
 			[$site_id, $parent, $rule['tree_id']]);
 
-		cacti_log('NOTE: ' . $function . ' Site[' . $host_id . '] Tree Item - Already Exists', false, 'AUTOM8', POLLER_VERBOSITY_MEDIUM);
+		cacti_log('NOTE: ' . $function . ' Site[' . $site_id . '] Tree Item - Already Exists', false, 'AUTOM8', POLLER_VERBOSITY_MEDIUM);
 	} else {
 		$new_item = (int) api_tree_item_save($id, $rule['tree_id'], TREE_ITEM_TYPE_HOST, $parent, $title,
 			$local_graph_id, $host_id, $site_id, $rule['host_grouping_type'], $sort_type, $propagate);
@@ -3767,7 +3799,11 @@ function automation_add_device(array $device, bool $web = false) : int {
 	$template_id          = $device['host_template'];
 	$snmp_sysName         = $device['snmp_sysName'];
 
-	$description          = $device['description'] ?? $snmp_sysName != '' ? $snmp_sysName : ($device['hostname'] == '' ? $device['ip'] : $device['hostname']);
+	$description          = $device['description'] ?? '';
+
+	if ($description == '') {
+		$description = $snmp_sysName != '' ? $snmp_sysName : ($device['hostname'] == '' ? $device['ip'] : $device['hostname']);
+	}
 
 	$poller_id            = $device['poller_id'] ?? read_config_option('default_poller');
 	$site_id              = $device['site_id'] ?? read_config_option('default_site');
@@ -5277,9 +5313,14 @@ function automation_device_rule_export(mixed $template_ids) : array {
 
 				unset($device_rule_items[$index]['id']);
 				unset($device_rule_items[$index]['template_id']);
+
+				// deleting a rule leaves its association behind
+				if (empty($device_rule_items[$index]['rule_id'])) {
+					unset($device_rule_items[$index]);
+				}
 			}
 
-			$device['device_rules'] = $device_rule_items;
+			$device['device_rules'] = array_values($device_rule_items);
 
 			// get the snmp options item data
 			$graph_rules = db_fetch_assoc_prepared('SELECT *
@@ -5464,7 +5505,7 @@ function automation_device_rule_export(mixed $template_ids) : array {
  * @param array $tree_data   An associative array containing the tree data.
  * @param array $branch_data Data related to the branches of the tree.
  *
- * @return array The resulting tree structure as an associative array.
+ * @return array The tree and branch ids, zero for none and false when one could not be saved.
  */
 function automation_tree_rule_create_tree(array $tree_data, array $branch_data) : array {
 	if (cacti_sizeof($tree_data)) {
@@ -5485,37 +5526,41 @@ function automation_tree_rule_create_tree(array $tree_data, array $branch_data) 
 			$save['user_id']       = $_SESSION[SESS_USER_ID];
 
 			$tree_id = sql_save($save, 'graph_tree');
+
+			if (!$tree_id) {
+				return [false, false];
+			}
 		}
 
-		if (!empty($tree_id)) {
-			if (cacti_sizeof($branch_data)) {
-				$parent = 0;
+		if (cacti_sizeof($branch_data)) {
+			$parent = 0;
 
-				foreach ($branch_data as $branch) {
-					$branch_id = db_fetch_cell_prepared('SELECT id
-						FROM graph_tree_items
-						WHERE parent = ?
-						AND title = ?',
-						[$parent, $branch['title']]);
+			foreach ($branch_data as $branch) {
+				$branch_id = db_fetch_cell_prepared('SELECT id
+					FROM graph_tree_items
+					WHERE graph_tree_id = ?
+					AND parent = ?
+					AND title = ?',
+					[$tree_id, $parent, $branch['title']]);
 
-					if (empty($branch_id)) {
-						$save = [];
-						$save = $branch;
+				if (empty($branch_id)) {
+					// Keep the generated key first, as in the other sql_save() inserts.
+					$save                  = ['id' => 0] + $branch;
+					$save['parent']        = $parent;
+					$save['graph_tree_id'] = $tree_id;
 
-						// what we know from the imported object
-						$save['id']            = 0;
-						$save['parent']        = $parent;
-						$save['graph_tree_id'] = $tree_id;
+					// since we are only dealing with branches
+					$save['local_graph_id'] = 0;
+					$save['host_id']        = 0;
+					$save['site_id']        = 0;
 
-						// since we are only dealing with branches
-						$save['local_graph_id'] = 0;
-						$save['host_id']        = 0;
-						$save['site_id']        = 0;
+					$parent = sql_save($save, 'graph_tree_items');
 
-						$parent = sql_save($save, 'graph_tree_items');
-					} else {
-						$parent = $branch_id;
+					if (!$parent) {
+						return [false, false];
 					}
+				} else {
+					$parent = $branch_id;
 				}
 			}
 		}
@@ -5883,7 +5928,10 @@ function automation_validate_upload() : array|bool {
 			return false;
 		}
 
-		return json_decode($content, true);
+		$json_data = json_decode($content, true);
+
+		// false tells the importers that there is no usable data
+		return is_array($json_data) ? $json_data : false;
 	}
 
 	raise_message('nfu2', __('No file uploaded.'), MESSAGE_LEVEL_ERROR);
@@ -5892,81 +5940,244 @@ function automation_validate_upload() : array|bool {
 }
 
 /**
- * Imports SNMP options for automation.
+ * Prepares an import result for where it is shown.
  *
- * @param  array $snmp An array containing SNMP options to be imported.
- * @return array An array containing the results of the import operation.
+ * @param string $message The translated message.
+ *
+ * @return string The message, encoded when a page shows it.
  */
-function automation_snmp_option_import(array $snmp) : array {
+function automation_import_text(string $message) : string {
+	return CACTI_WEB ? htmlspecialchars($message, ENT_QUOTES) : $message;
+}
+
+/**
+ * Checks the shape of one imported row before any of its values is used.
+ *
+ * Exports hold database rows: every value is a scalar or null, apart from the
+ * named keys, which hold further rows or are empty.
+ *
+ * @param mixed $row   The imported row.
+ * @param array $lists The keys that hold further rows.
+ * @param bool  $hash  Whether the row is identified by its own hash.
+ *
+ * @return bool True when the row can be read.
+ */
+function automation_import_row_valid(mixed $row, array $lists = [], bool $hash = true) : bool {
+	if (!is_array($row) || !cacti_sizeof($row) || ($hash && !is_string($row['hash'] ?? null))) {
+		return false;
+	}
+
+	foreach ($row as $column => $value) {
+		if (in_array($column, $lists, true) ? (!is_array($value) && !empty($value)) : is_array($value)) {
+			return false;
+		}
+	}
+
+	return true;
+}
+
+/**
+ * Checks the shape of a list of imported rows, and of the rows in each of them.
+ *
+ * @param mixed $rows  The imported list.
+ * @param array $lists The keys that hold further rows, each with a hash of its own.
+ * @param array $other The other keys that hold an array, which the caller checks.
+ *
+ * @return bool True when every row can be read.
+ */
+function automation_import_rows_valid(mixed $rows, array $lists = [], array $other = []) : bool {
+	if (!is_array($rows)) {
+		return false;
+	}
+
+	foreach ($rows as $row) {
+		if (!automation_import_row_valid($row, array_merge($lists, $other))) {
+			return false;
+		}
+
+		foreach ($lists as $list) {
+			if (!empty($row[$list]) && !automation_import_rows_valid($row[$list])) {
+				return false;
+			}
+		}
+	}
+
+	return true;
+}
+
+/**
+ * Checks the shape of a list of imported Tree Rules, including their trees and branches.
+ *
+ * @param mixed $rules The imported list.
+ *
+ * @return bool True when every rule can be read.
+ */
+function automation_import_tree_rules_valid(mixed $rules) : bool {
+	if (!automation_import_rows_valid($rules, ['tree_rule_items', 'tree_match_items'], ['tree_data', 'tree_branch_data'])) {
+		return false;
+	}
+
+	foreach ($rules as $rule) {
+		// a rule without a tree is exported with an empty one
+		if (!empty($rule['tree_data']) && (!automation_import_row_valid($rule['tree_data'], [], false) || !isset($rule['tree_data']['name'], $rule['tree_data']['sort_type']))) {
+			return false;
+		}
+
+		if (!empty($rule['tree_branch_data'])) {
+			foreach ($rule['tree_branch_data'] as $branch) {
+				if (!automation_import_row_valid($branch, [], false) || !isset($branch['title'])) {
+					return false;
+				}
+			}
+		}
+	}
+
+	return true;
+}
+
+/**
+ * Checks the shape of a list of imported Device Rules, including everything they hold.
+ *
+ * @param mixed $devices The imported list.
+ *
+ * @return bool True when every rule can be read.
+ */
+function automation_import_device_rules_valid(mixed $devices) : bool {
+	if (!automation_import_rows_valid($devices, ['device_rules'], ['graph_rules', 'tree_rules', 'thold_rules'])) {
+		return false;
+	}
+
+	foreach ($devices as $device) {
+		if (!empty($device['graph_rules']) && !automation_import_rows_valid($device['graph_rules'], ['graph_rule_items', 'graph_match_items'])) {
+			return false;
+		}
+
+		if (!empty($device['tree_rules']) && !automation_import_tree_rules_valid($device['tree_rules'])) {
+			return false;
+		}
+
+		if (!empty($device['thold_rules'])) {
+			foreach ($device['thold_rules'] as $rule) {
+				if (!automation_import_row_valid($rule, ['thold_template'], false) || !automation_import_row_valid($rule['thold_template'] ?? null, [], false)) {
+					return false;
+				}
+			}
+		}
+	}
+
+	return true;
+}
+
+/**
+ * Reports an import that holds a row that cannot be read.
+ *
+ * @param array $debug_data The import result, which receives the error.
+ *
+ * @return array The import result.
+ */
+function automation_import_damaged(array $debug_data = []) : array {
+	$debug_data['errors'][] = __('The Automation import holds an entry that is damaged or incomplete.');
+	cacti_log('Automation import rejected an entry that is damaged or incomplete.', false, 'AUTOM8');
+
+	return $debug_data;
+}
+
+/**
+ * Saves one entry of an import with everything that belongs to it, or nothing.
+ *
+ * The callback must return at its first failure.  A deadlock ends the
+ * transaction on the server, so anything it saved afterwards would stay.
+ *
+ * @param callable $save Saves the entry and returns its import result.
+ *
+ * @return array The import result, without success messages when nothing was saved.
+ */
+function automation_import_entry(callable $save) : array {
 	$debug_data = [];
 
-	$snmp_id = 0;
+	if (db_begin_transaction()) {
+		try {
+			$debug_data = $save();
+			$saved      = !isset($debug_data['failure']) && !isset($debug_data['errors']);
+		} catch (Throwable $e) {
+			db_rollback_transaction();
 
-	foreach ($snmp as $column => $coldata) {
-		switch($column) {
-			case 'hash':
-				$save['id']   = automation_hash_to_id('snmp', $coldata);
-				$save['hash'] = $coldata;
-
-				break;
-			case 'name':
-				$save['name'] = $coldata;
-				$snmp_id      = sql_save($save, 'automation_snmp');
-
-				if ($snmp_id) {
-					if (CACTI_WEB) {
-						$debug_data['success'][] = __esc('Automation Network SNMP Rule \'%s\' %s!', $save['name'], ($save['id'] > 0 ? __('Updated') : __('Imported')));
-					} else {
-						$debug_data['success'][] = __('Automation Network SNMP Rule \'%s\' %s!', $save['name'], ($save['id'] > 0 ? __('Updated') : __('Imported')));
-					}
-				} else {
-					if (CACTI_WEB) {
-						$debug_data['failure'][] = __esc('Automation Network SNMP Rule \'%s\' %s Failed!', $save['name'], ($save['id'] > 0 ? __('Update') : __('Import')));
-					} else {
-						$debug_data['failure'][] = __('Automation Network SNMP Rule \'%s\' %s Failed!', $save['name'], ($save['id'] > 0 ? __('Update') : __('Import')));
-					}
-				}
-
-				break;
-			case 'snmp_items':
-				foreach ($coldata as $snmp_options) {
-					$save = [];
-
-					$save['snmp_id'] = $snmp_id;
-
-					foreach ($snmp_options as $option => $optdata) {
-						switch($option) {
-							case 'hash':
-								$save['id']   = automation_hash_to_id('snmp_items', $optdata);
-								$save['hash'] = $optdata;
-
-								break;
-							default:
-								$save[$option] = $optdata;
-
-								break;
-						}
-					}
-
-					$opt_id = sql_save($save, 'automation_snmp_items');
-
-					if ($opt_id) {
-						if (CACTI_WEB) {
-							$debug_data['success'][] = __esc('Automation Network SNMP Option %s!', ($save['id'] > 0 ? __('Updated') : __('Imported')));
-						} else {
-							$debug_data['success'][] = __('Automation Network SNMP Option %s!', ($save['id'] > 0 ? __('Updated') : __('Imported')));
-						}
-					} else {
-						if (CACTI_WEB) {
-							$debug_data['failure'][] = __esc('Automation Network SNMP Option %s Failed!', ($save['id'] > 0 ? __('Update') : __('Import')));
-						} else {
-							$debug_data['failure'][] = __('Automation Network SNMP Option %s Failed!', ($save['id'] > 0 ? __('Update') : __('Import')));
-						}
-					}
-				}
-
-				break;
+			throw $e;
 		}
+
+		if ($saved && db_commit_transaction()) {
+			return $debug_data;
+		}
+
+		db_rollback_transaction();
+		unset($debug_data['success']);
+	}
+
+	if (!cacti_sizeof($debug_data)) {
+		$debug_data['failure'][] = __('The Automation import could not be saved.');
+	}
+
+	return $debug_data;
+}
+
+/**
+ * Imports SNMP options for automation.
+ *
+ * @param mixed $snmp An array containing SNMP options to be imported.
+ *
+ * @return array An array containing the results of the import operation.
+ */
+function automation_snmp_option_import(mixed $snmp) : array {
+	if (is_array($snmp) && !automation_import_rows_valid([$snmp], ['snmp_items'])) {
+		$snmp = [];
+	}
+
+	return automation_import_entry(static fn () : array => automation_snmp_option_save(is_array($snmp) ? $snmp : []));
+}
+
+/**
+ * Saves one SNMP option set and its options.
+ *
+ * @param array $snmp The option set, checked with automation_import_rows_valid().
+ *
+ * @return array The import result, which ends at the first failure.
+ */
+function automation_snmp_option_save(array $snmp) : array {
+	$debug_data = [];
+
+	$hash = $snmp['hash'] ?? null;
+	$name = (string) ($snmp['name'] ?? '');
+
+	// the shipped option set is exported with an empty hash until Cacti assigns one
+	$save = [
+		'id'   => is_string($hash) ? automation_hash_to_id('snmp', $hash) : 0,
+		'hash' => $hash,
+		'name' => $name,
+	];
+
+	$snmp_id = !is_string($hash) || $name === '' ? false : sql_save($save, 'automation_snmp');
+
+	if (!$snmp_id) {
+		$debug_data['failure'][] = automation_import_text(__('Automation Network SNMP Rule \'%s\' %s Failed!', $name, $save['id'] > 0 ? __('Update') : __('Import')));
+
+		return $debug_data;
+	}
+
+	$debug_data['success'][] = automation_import_text(__('Automation Network SNMP Rule \'%s\' %s!', $name, $save['id'] > 0 ? __('Updated') : __('Imported')));
+
+	foreach (cacti_sizeof($snmp['snmp_items'] ?? []) ? $snmp['snmp_items'] : [] as $save) {
+		$save['id']      = automation_hash_to_id('snmp_items', $save['hash']);
+		$save['snmp_id'] = $snmp_id;
+
+		$opt_id = sql_save($save, 'automation_snmp_items');
+
+		if (!$opt_id) {
+			$debug_data['failure'][] = automation_import_text(__('Automation Network SNMP Option %s Failed!', $save['id'] > 0 ? __('Update') : __('Import')));
+
+			return $debug_data;
+		}
+
+		$debug_data['success'][] = automation_import_text(__('Automation Network SNMP Option %s!', $save['id'] > 0 ? __('Updated') : __('Imported')));
 	}
 
 	return $debug_data;
@@ -5987,91 +6198,75 @@ function automation_network_import(mixed $json_data) : array {
 	 * all the way up the rules.  So, in this case we will import the snmp_options first
 	 * followed by the network's.
 	 */
-	if (cacti_sizeof($json_data) && isset($json_data['network'])) {
-		$error = false;
-		$save  = [];
-
+	if (is_array($json_data) && is_array($json_data['network'] ?? null) && cacti_sizeof($json_data['network'])) {
 		foreach ($json_data['network'] as $data) {
-			if (isset($data['snmp'])) {
-				$debug_data += automation_snmp_option_import($data['snmp']);
-				unset($data['snmp']);
+			$error = false;
+			$snmp  = is_array($data) ? ($data['snmp'] ?? null) : null;
 
-				$save  = [];
-			} else {
+			if (is_array($data)) {
+				unset($data['snmp']);
+			}
+
+			if (!is_array($snmp)) {
 				$error = true;
 
 				$debug_data['errors'][] = __('The Automation Network Rule does not include any SNMP Options!');
 			}
 
-			if (!automation_validate_import_columns('automation_networks', $data, $debug_data)) {
+			// the shipped network is exported with an empty hash until Cacti assigns one
+			if (!automation_import_row_valid($data) || !automation_validate_import_columns('automation_networks', $data, $debug_data)) {
 				$debug_data['errors'][] = __('The Automation Network Rule import columns do not match the database schema');
 
 				$error = true;
 			}
 
-			$name = 'Unknown Device Template';
+			if (!$error && !automation_import_rows_valid([$snmp], ['snmp_items'])) {
+				$debug_data = automation_import_damaged($debug_data);
+				$error      = true;
+			}
 
 			if (!$error) {
-				foreach ($data as $column => $coldata) {
-					switch($column) {
-						case 'hash':
-							$save['id']   = automation_hash_to_id('network', $coldata);
-							$save['hash'] = $coldata;
-
-							break;
-						case 'snmp_id':
-							$save['snmp_id'] = automation_hash_to_id('snmp', $coldata);
-
-							break;
-						case 'host_template':
-							$template = db_fetch_row_prepared('SELECT id, name
-								FROM host_template
-								WHERE hash = ?',
-								[$coldata]);
-
-							if (!cacti_sizeof($template)) {
-								$debug_data['errors'][] = __('The Device Template related to the Network Rule is not loaded in this Cacti System.  Please edit this Network and set the Device Template, or Import the Device Template and then re-import this Automation Rule.');
-
-								$error = true;
-
-								$save['host_template'] = 0;
-
-								$name = __('Unknown Device Template');
-							} else {
-								$save['host_template'] = $template['id'];
-
-								$name = $template['name'];
-							}
-
-							break;
-						default:
-							$save[$column] = $coldata;
-
-							break;
-					}
-				}
-
-				// save the automation network first
-				$id = sql_save($save, 'automation_networks');
-
-				if ($id) {
-					if (CACTI_WEB) {
-						$debug_data['success'][] = __esc('Automation Network Rule \'%s\' %s!', $name, ($save['id'] > 0 ? __('Updated') : __('Imported')));
-					} else {
-						$debug_data['success'][] = __('Automation Network Rule \'%s\' %s!', $name, ($save['id'] > 0 ? __('Updated') : __('Imported')));
-					}
-				} else {
-					if (CACTI_WEB) {
-						$debug_data['failure'][] = __esc('Automation Network Rule \'%s\' %s Failed!', $name, ($save['id'] > 0 ? __('Update') : __('Import')));
-					} else {
-						$debug_data['failure'][] = __('Automation Network Rule \'%s\' %s Failed!', $name, ($save['id'] > 0 ? __('Update') : __('Import')));
-					}
-				}
+				$debug_data = array_merge_recursive($debug_data, automation_import_entry(static fn () : array => automation_network_save($data, $snmp)));
 			}
 		}
 	} else {
 		$debug_data['failure'][] = __('Automation Network Rule Import data is either for another object type or not JSON formatted.');
 	}
+
+	return $debug_data;
+}
+
+/**
+ * Saves one network and its SNMP option set.
+ *
+ * @param array $data The network, whose columns exist.
+ * @param array $snmp The option set, checked with automation_import_rows_valid().
+ *
+ * @return array The import result, which ends at the first failure.
+ */
+function automation_network_save(array $data, array $snmp) : array {
+	$debug_data = automation_snmp_option_save($snmp);
+	$name       = (string) ($data['name'] ?? '');
+	$snmp_hash  = (string) ($data['snmp_id'] ?? '');
+
+	$save            = $data;
+	$save['id']      = automation_hash_to_id('network', $data['hash']);
+	$save['snmp_id'] = false;
+
+	// an empty hash only names the option set of this network, not any other one without a hash
+	if (!isset($debug_data['failure']) && ($snmp_hash !== '' || $snmp['hash'] === '')) {
+		$save['snmp_id'] = automation_hash_to_id('snmp', $snmp_hash);
+	}
+
+	$id = $name === '' || empty($save['snmp_id']) ? false : sql_save($save, 'automation_networks');
+
+	if (!$id) {
+		$debug_data['failure'][] = automation_import_text(__('Automation Network Rule \'%s\' %s Failed!', $name, $save['id'] > 0 ? __('Update') : __('Import')));
+
+		return $debug_data;
+	}
+
+	$debug_data['success'][] = automation_import_text(__('Automation Network Rule \'%s\' %s!', $name, $save['id'] > 0 ? __('Updated') : __('Imported')));
 
 	return $debug_data;
 }
@@ -6137,6 +6332,121 @@ function automation_validate_import_match_fields(mixed $rules, string $item_key,
 }
 
 /**
+ * Finds the Data Queries and the graph mappings that imported Graph Rules name by hash.
+ *
+ * @param array $rules      The imported rules.
+ * @param array $sqids      The Data Query ids by hash, which receives the ones found.
+ * @param array $sqgtids    The graph mapping ids by hash, which receives the ones found.
+ * @param array $debug_data The import result, which receives an error for each one that is missing.
+ *
+ * @return bool True when this system has all of them.
+ */
+function automation_import_graph_rule_ids(array $rules, array &$sqids, array &$sqgtids, array &$debug_data) : bool {
+	$found = true;
+
+	foreach ($rules as $rule) {
+		if (isset($rule['snmp_query_id']) && $rule['snmp_query_id'] != '') {
+			$hash          = $rule['snmp_query_id'];
+			$snmp_query_id = db_fetch_cell_prepared('SELECT id FROM snmp_query WHERE hash = ?', [$hash]);
+
+			if (empty($snmp_query_id)) {
+				$found                  = false;
+				$debug_data['errors'][] = __esc('The Cacti install does not include the Data Query with the hash \'%s\'!', $hash);
+			} else {
+				$sqids[$hash] = $snmp_query_id;
+			}
+		}
+
+		if (isset($rule['graph_type_id']) && $rule['graph_type_id'] != '') {
+			$hash          = $rule['graph_type_id'];
+			$graph_type_id = db_fetch_cell_prepared('SELECT id FROM snmp_query_graph WHERE hash = ?', [$hash]);
+
+			if (empty($graph_type_id)) {
+				$found                  = false;
+				$debug_data['errors'][] = __esc('The Cacti install does not include the Data Query Graph mapping with the hash \'%s\'!', $hash);
+			} else {
+				$sqgtids[$hash] = $graph_type_id;
+			}
+		}
+	}
+
+	return $found;
+}
+
+/**
+ * Saves the imported items of one rule and reports each of them.
+ *
+ * @param mixed    $items      The items, checked with automation_import_rows_valid(), or nothing.
+ * @param string   $table      The table that holds the items.
+ * @param int      $rule_id    The rule the items belong to.
+ * @param callable $saved      Returns the message for a saved item, given the translated action.
+ * @param callable $failed     Returns the message for an item that was not saved, given the same.
+ * @param array    $debug_data The import result to add to.
+ *
+ * @return bool False at the first item that was not saved.
+ */
+function automation_import_items_save(mixed $items, string $table, int $rule_id, callable $saved, callable $failed, array &$debug_data) : bool {
+	foreach (cacti_sizeof($items) ? $items : [] as $save) {
+		$save['id']      = db_fetch_cell_prepared("SELECT id FROM $table WHERE hash = ?", [$save['hash']]);
+		$save['rule_id'] = $rule_id;
+
+		if (!sql_save($save, $table)) {
+			$debug_data['failure'][] = automation_import_text($failed($save['id'] > 0 ? __('Update') : __('Import')));
+
+			return false;
+		}
+
+		$debug_data['success'][] = automation_import_text($saved($save['id'] > 0 ? __('Updated') : __('Imported')));
+	}
+
+	return true;
+}
+
+/**
+ * Saves one Graph Rule and its items.
+ *
+ * @param array $rule    The rule, checked with automation_import_rows_valid().
+ * @param array $sqids   The Data Query ids by hash.
+ * @param array $sqgtids The graph mapping ids by hash.
+ *
+ * @return array The import result, which ends at the first failure.
+ */
+function automation_graph_rule_save(array $rule, array $sqids, array $sqgtids) : array {
+	$debug_data = [];
+	$save       = $rule;
+	$name       = (string) ($rule['name'] ?? '');
+
+	// remove object that don't belong
+	unset($save['graph_rule_items'], $save['graph_match_items']);
+
+	$save['id']            = db_fetch_cell_prepared('SELECT id FROM automation_graph_rules WHERE hash = ?', [$rule['hash']]);
+	$save['snmp_query_id'] = $sqids[$rule['snmp_query_id'] ?? ''] ?? 0;
+	$save['graph_type_id'] = $sqgtids[$rule['graph_type_id'] ?? ''] ?? 0;
+
+	$rule_id = $name === '' ? false : sql_save($save, 'automation_graph_rules');
+
+	if (!$rule_id) {
+		$debug_data['failure'][] = automation_import_text(__('Automation Graph Rule \'%s\' %s Failed!', $name, $save['id'] > 0 ? __('Update') : __('Import')));
+
+		return $debug_data;
+	}
+
+	$debug_data['success'][] = automation_import_text(__('Automation Graph Rule \'%s\' %s!', $name, $save['id'] > 0 ? __('Updated') : __('Imported')));
+
+	$saved = automation_import_items_save($rule['graph_rule_items'] ?? [], 'automation_graph_rule_items', $rule_id,
+		static fn (string $action) : string => __('Automation Graph Rule Item \'%s\' %s!', $name, $action),
+		static fn (string $action) : string => __('Automation Graph Rule Item \'%s\' %s Failed!', $name, $action), $debug_data);
+
+	if ($saved) {
+		automation_import_items_save($rule['graph_match_items'] ?? [], 'automation_match_rule_items', $rule_id,
+			static fn (string $action) : string => __('Automation Graph Rule Match Item \'%s\' %s!', $name, $action),
+			static fn (string $action) : string => __('Automation Graph Rule Match Item \'%s\' %s Failed!', $name, $action), $debug_data);
+	}
+
+	return $debug_data;
+}
+
+/**
  * Imports automation graph rules from JSON data.
  *
  * @param mixed $json_data The JSON data containing the automation graph rules.
@@ -6154,142 +6464,81 @@ function automation_graph_rule_import(mixed $json_data) : array {
 	 * Once we have verified all the hashes to id's we will commence with the import from
 	 * top to bottom in the JSON array.
 	 */
-	if (cacti_sizeof($json_data) && isset($json_data['graph_rules'])) {
-		if (!automation_validate_import_match_fields($json_data['graph_rules'], 'graph_match_items', $debug_data) ||
-			!automation_validate_import_match_fields($json_data['graph_rules'], 'graph_rule_items', $debug_data)) {
+	if (cacti_sizeof($json_data) && !empty($json_data['graph_rules'])) {
+		$rules = $json_data['graph_rules'];
+
+		if (!automation_validate_import_match_fields($rules, 'graph_match_items', $debug_data) ||
+			!automation_validate_import_match_fields($rules, 'graph_rule_items', $debug_data)) {
 			return $debug_data;
 		}
 
-		$error   = false;
-		$save    = [];
+		if (!automation_import_rows_valid($rules, ['graph_rule_items', 'graph_match_items'])) {
+			return automation_import_damaged();
+		}
+
 		$sqids   = [];
 		$sqgtids = [];
 
-		foreach ($json_data['graph_rules'] as $rule) {
-			$hash = $rule['hash'];
-
-			if (isset($rule['snmp_query_id']) && $rule['snmp_query_id'] != '') {
-				$hash          = $rule['snmp_query_id'];
-				$snmp_query_id = db_fetch_cell_prepared('SELECT id FROM snmp_query WHERE hash = ?', [$hash]);
-
-				if (empty($snmp_query_id)) {
-					$error                  = true;
-					$debug_data['errors'][] = __esc('The Cacti install does not include the Data Query with the hash \'%s\'!', $hash);
-				} else {
-					$sqids[$hash] = $snmp_query_id;
-				}
-			}
-
-			if (isset($rule['graph_type_id']) && $rule['graph_type_id'] != '') {
-				$hash          = $rule['graph_type_id'];
-				$graph_type_id = db_fetch_cell_prepared('SELECT id FROM snmp_query_graph WHERE hash = ?', [$hash]);
-
-				if (empty($graph_type_id)) {
-					$error                  = true;
-					$debug_data['errors'][] = __esc('The Cacti install does not include the Data Query Graph mapping with the hash \'%s\'!', $hash);
-				} else {
-					$sqgtids[$hash] = $graph_type_id;
-				}
-			}
-		}
-
-		if (!$error) {
-			foreach ($json_data['graph_rules'] as $rule) {
-				$hash = $rule['hash'];
-
-				// prepare the save array
-				$save = $rule;
-
-				// remove object that don't belong
-				unset($save['graph_rule_items']);
-				unset($save['graph_match_items']);
-
-				// Save the name
-				$name = $save['name'];
-
-				$save['id']            = db_fetch_cell_prepared('SELECT id FROM automation_graph_rules WHERE hash = ?', [$hash]);
-				$save['snmp_query_id'] = $sqids[$rule['snmp_query_id']];
-				$save['graph_type_id'] = $sqgtids[$rule['graph_type_id']];
-
-				$graph_rule_id = sql_save($save, 'automation_graph_rules');
-
-				$graph_rule_ids[] = $graph_rule_id;
-
-				if ($graph_rule_id) {
-					if (CACTI_WEB) {
-						$debug_data['success'][] = __esc('Automation Graph Rule \'%s\' %s!', $name, ($save['id'] > 0 ? __('Updated') : __('Imported')));
-					} else {
-						$debug_data['success'][] = __('Automation Graph Rule \'%s\' %s!', $name, ($save['id'] > 0 ? __('Updated') : __('Imported')));
-					}
-				} else {
-					if (CACTI_WEB) {
-						$debug_data['failure'][] = __esc('Automation Graph Rule \'%s\' %s Failed!', $name, ($save['id'] > 0 ? __('Update') : __('Import')));
-					} else {
-						$debug_data['failure'][] = __('Automation Graph Rule \'%s\' %s Failed!', $name, ($save['id'] > 0 ? __('Update') : __('Import')));
-					}
-				}
-
-				if (cacti_sizeof($rule['graph_rule_items'])) {
-					foreach ($rule['graph_rule_items'] as $rule_item) {
-						$hash = $rule_item['hash'];
-
-						$save = $rule_item;
-
-						$save['id']      = db_fetch_cell_prepared('SELECT id FROM automation_graph_rule_items WHERE hash = ?', [$hash]);
-						$save['rule_id'] = $graph_rule_id;
-
-						$rule_item_id = sql_save($save, 'automation_graph_rule_items');
-
-						$graph_rule_item_ids[] = $rule_item_id;
-
-						if ($rule_item_id) {
-							if (CACTI_WEB) {
-								$debug_data['success'][] = __esc('Automation Graph Rule Item \'%s\' %s!', $name, ($save['id'] > 0 ? __('Updated') : __('Imported')));
-							} else {
-								$debug_data['success'][] = __('Automation Graph Rule Item \'%s\' %s!', $name, ($save['id'] > 0 ? __('Updated') : __('Imported')));
-							}
-						} else {
-							if (CACTI_WEB) {
-								$debug_data['failure'][] = __esc('Automation Graph Rule Item \'%s\' %s Failed!', $name, ($save['id'] > 0 ? __('Update') : __('Import')));
-							} else {
-								$debug_data['failure'][] = __('Automation Graph Rule Item \'%s\' %s Failed!', $name, ($save['id'] > 0 ? __('Update') : __('Import')));
-							}
-						}
-					}
-				}
-
-				if (cacti_sizeof($rule['graph_match_items'])) {
-					foreach ($rule['graph_match_items'] as $match_item) {
-						$hash = $match_item['hash'];
-
-						$save = $match_item;
-
-						$save['id']      = db_fetch_cell_prepared('SELECT id FROM automation_match_rule_items WHERE hash = ?', [$hash]);
-						$save['rule_id'] = $graph_rule_id;
-
-						$rule_item_id = sql_save($save, 'automation_match_rule_items');
-
-						$graph_rule_item_ids[] = $rule_item_id;
-
-						if ($rule_item_id) {
-							if (CACTI_WEB) {
-								$debug_data['success'][] = __esc('Automation Graph Rule Match Item \'%s\' %s!', $name, ($save['id'] > 0 ? __('Updated') : __('Imported')));
-							} else {
-								$debug_data['success'][] = __('Automation Graph Rule Match Item \'%s\' %s!', $name, ($save['id'] > 0 ? __('Updated') : __('Imported')));
-							}
-						} else {
-							if (CACTI_WEB) {
-								$debug_data['failure'][] = __esc('Automation Graph Rule Match Item \'%s\' %s Failed!', $name, ($save['id'] > 0 ? __('Update') : __('Import')));
-							} else {
-								$debug_data['failure'][] = __('Automation Graph Rule Match Item \'%s\' %s Failed!', $name, ($save['id'] > 0 ? __('Update') : __('Import')));
-							}
-						}
-					}
-				}
+		if (automation_import_graph_rule_ids($rules, $sqids, $sqgtids, $debug_data)) {
+			foreach ($rules as $rule) {
+				$debug_data = array_merge_recursive($debug_data, automation_import_entry(static fn () : array => automation_graph_rule_save($rule, $sqids, $sqgtids)));
 			}
 		}
 	} else {
 		$debug_data['failure'][] = __('Automation Graph Rule Import data is either for another object type or not JSON formatted.');
+	}
+
+	return $debug_data;
+}
+
+/**
+ * Saves one Tree Rule and its items.
+ *
+ * @param array $rule          The rule, checked with automation_import_tree_rules_valid().
+ * @param bool  $tree_branches Whether to create the tree and branches that the rule names.
+ *
+ * @return array The import result, which ends at the first failure.
+ */
+function automation_tree_rule_save(array $rule, bool $tree_branches) : array {
+	$debug_data = [];
+	$save       = $rule;
+	$name       = (string) ($rule['name'] ?? '');
+	$saved      = $name !== '';
+
+	// unset the Tree and Branch ids
+	$save['tree_id']      = 0;
+	$save['tree_item_id'] = 0;
+
+	// unset things that don't belong
+	unset($save['tree_data'], $save['tree_branch_data'], $save['tree_rule_items'], $save['tree_match_items']);
+
+	if ($saved && $tree_branches && !empty($rule['tree_data'])) {
+		$target = automation_tree_rule_create_tree($rule['tree_data'], empty($rule['tree_branch_data']) ? [] : $rule['tree_branch_data']);
+		$saved  = !in_array(false, $target, true);
+
+		[$save['tree_id'], $save['tree_item_id']] = $target;
+	}
+
+	$save['id'] = db_fetch_cell_prepared('SELECT id FROM automation_tree_rules WHERE hash = ?', [$rule['hash']]);
+
+	$rule_id = $saved ? sql_save($save, 'automation_tree_rules') : false;
+
+	if (!$rule_id) {
+		$debug_data['failure'][] = automation_import_text(__('Automation Tree Device Rule \'%s\' %s Failed!', $name, $save['id'] > 0 ? __('Update') : __('Import')));
+
+		return $debug_data;
+	}
+
+	$debug_data['success'][] = automation_import_text(__('Automation Tree Rule \'%s\' %s!', $name, $save['id'] > 0 ? __('Updated') : __('Imported')));
+
+	$saved = automation_import_items_save($rule['tree_rule_items'] ?? [], 'automation_tree_rule_items', $rule_id,
+		static fn (string $action) : string => __('Automation Tree Rule Item \'%s\' %s!', $name, $action),
+		static fn (string $action) : string => __('Automation Tree Device Rule Item \'%s\' %s Failed!', $name, $action), $debug_data);
+
+	if ($saved) {
+		automation_import_items_save($rule['tree_match_items'] ?? [], 'automation_match_rule_items', $rule_id,
+			static fn (string $action) : string => __('Automation Tree Rule Match Item \'%s\' %s!', $name, $action),
+			static fn (string $action) : string => __('Automation Tree Device Rule Match Item \'%s\' %s Failed!', $name, $action), $debug_data);
 	}
 
 	return $debug_data;
@@ -6306,128 +6555,180 @@ function automation_graph_rule_import(mixed $json_data) : array {
 function automation_tree_rule_import(mixed $json_data, bool $tree_branches = false) : array {
 	$debug_data = [];
 
-	/**
-	 * This routine will take two passes through the data.  In the first pass, we will ensure
-	 * that all the required Cacti Template objects are in the database.  If they are not
-	 * then we will abandon the import process.
-	 *
-	 * Once we have verified all the hashes to id's we will commence with the import from
-	 * top to bottom in the JSON array.
-	 */
-	if (cacti_sizeof($json_data) && isset($json_data['tree_rules'])) {
-		if (!automation_validate_import_match_fields($json_data['tree_rules'], 'tree_match_items', $debug_data) ||
-			!automation_validate_import_match_fields($json_data['tree_rules'], 'tree_rule_items', $debug_data)) {
+	if (cacti_sizeof($json_data) && !empty($json_data['tree_rules'])) {
+		$rules = $json_data['tree_rules'];
+
+		if (!automation_validate_import_match_fields($rules, 'tree_match_items', $debug_data) ||
+			!automation_validate_import_match_fields($rules, 'tree_rule_items', $debug_data)) {
 			return $debug_data;
 		}
 
-		$error   = false;
-		$save    = [];
+		if (!automation_import_tree_rules_valid($rules)) {
+			return automation_import_damaged();
+		}
 
-		foreach ($json_data['tree_rules'] as $rule) {
-			$hash = $rule['hash'];
-			$name = $rule['name'];
-
-			// prepare the save array
-			$save = $rule;
-
-			// unset the Tree and Branch ids
-			$save['tree_id']      = 0;
-			$save['tree_item_id'] = 0;
-
-			// until we get the tree create done
-			unset($save['tree_data']);
-			unset($save['tree_branch_data']);
-
-			if ($tree_branches) {
-				if (isset($rule['tree_data']) && isset($rule['tree_branch_data'])) {
-					[$save['tree_id'], $save['tree_item_id']] = automation_tree_rule_create_tree($rule['tree_data'], $rule['tree_branch_data']);
-				}
-			}
-
-			$save['id'] = db_fetch_cell_prepared('SELECT id FROM automation_tree_rules WHERE hash = ?', [$hash]);
-
-			// unset things that don't belong
-			unset($save['tree_rule_items']);
-			unset($save['tree_match_items']);
-
-			$tree_rule_id = sql_save($save, 'automation_tree_rules');
-
-			$tree_rule_ids[] = $tree_rule_id;
-
-			if ($tree_rule_id) {
-				if (CACTI_WEB) {
-					$debug_data['success'][] = __esc('Automation Tree Rule \'%s\' %s!', $name, ($save['id'] > 0 ? __('Updated') : __('Imported')));
-				} else {
-					$debug_data['success'][] = __('Automation Tree Rule \'%s\' %s!', $name, ($save['id'] > 0 ? __('Updated') : __('Imported')));
-				}
-			} else {
-				if (CACTI_WEB) {
-					$debug_data['failure'][] = __esc('Automation Tree Device Rule \'%s\' %s Failed!', $name, ($save['id'] > 0 ? __('Update') : __('Import')));
-				} else {
-					$debug_data['failure'][] = __('Automation Tree Device Rule \'%s\' %s Failed!', $name, ($save['id'] > 0 ? __('Update') : __('Import')));
-				}
-			}
-
-			if (cacti_sizeof($rule['tree_rule_items'])) {
-				foreach ($rule['tree_rule_items'] as $rule_item) {
-					$hash = $rule_item['hash'];
-
-					$save = $rule_item;
-
-					$save['id']      = db_fetch_cell_prepared('SELECT id FROM automation_tree_rule_items WHERE hash = ?', [$hash]);
-					$save['rule_id'] = $tree_rule_id;
-
-					$rule_item_id = sql_save($save, 'automation_tree_rule_items');
-
-					if ($rule_item_id) {
-						if (CACTI_WEB) {
-							$debug_data['success'][] = __esc('Automation Tree Rule Item \'%s\' %s!', $name, ($save['id'] > 0 ? __('Updated') : __('Imported')));
-						} else {
-							$debug_data['success'][] = __('Automation Tree Rule Item \'%s\' %s!', $name, ($save['id'] > 0 ? __('Updated') : __('Imported')));
-						}
-					} else {
-						if (CACTI_WEB) {
-							$debug_data['failure'][] = __esc('Automation Tree Device Rule Item \'%s\' %s Failed!', $name, ($save['id'] > 0 ? __('Update') : __('Import')));
-						} else {
-							$debug_data['failure'][] = __('Automation Tree Device Rule Item \'%s\' %s Failed!', $name, ($save['id'] > 0 ? __('Update') : __('Import')));
-						}
-					}
-
-					$tree_rule_item_ids[] = $rule_item_id;
-				}
-			}
-
-			if (cacti_sizeof($rule['tree_match_items'])) {
-				foreach ($rule['tree_match_items'] as $match_item) {
-					$hash = $match_item['hash'];
-
-					$save = $match_item;
-
-					$save['id']      = db_fetch_cell_prepared('SELECT id FROM automation_match_rule_items WHERE hash = ?', [$hash]);
-					$save['rule_id'] = $tree_rule_id;
-
-					$rule_item_id = sql_save($save, 'automation_match_rule_items');
-
-					$tree_rule_item_ids[] = $rule_item_id;
-
-					if ($rule_item_id) {
-						if (CACTI_WEB) {
-							$debug_data['success'][] = __esc('Automation Tree Rule Match Item \'%s\' %s!', $name, ($save['id'] > 0 ? __('Updated') : __('Imported')));
-						} else {
-							$debug_data['success'][] = __('Automation Tree Rule Match Item \'%s\' %s!', $name, ($save['id'] > 0 ? __('Updated') : __('Imported')));
-						}
-					} else {
-						if (CACTI_WEB) {
-							$debug_data['failure'][] = __esc('Automation Tree Device Rule Match Item \'%s\' %s Failed!', $name, ($save['id'] > 0 ? __('Update') : __('Import')));
-						} else {
-							$debug_data['failure'][] = __('Automation Tree Device Rule Match Item \'%s\' %s Failed!', $name, ($save['id'] > 0 ? __('Update') : __('Import')));
-						}
-					}
-				}
-			}
+		foreach ($rules as $rule) {
+			$debug_data = array_merge_recursive($debug_data, automation_import_entry(static fn () : array => automation_tree_rule_save($rule, $tree_branches)));
 		}
 	} else {
 		$debug_data['failure'][] = __('Automation Tree Rule Import data is either for another object type or not JSON formatted.');
+	}
+
+	return $debug_data;
+}
+
+/**
+ * Saves one Device Rule with its Graph Rules, Tree Rules, associations and Threshold Templates.
+ *
+ * The Graph Rules and Tree Rules go first, as the associations require that
+ * they exist.
+ *
+ * @param array $data             The rule, checked with automation_import_device_rules_valid().
+ * @param int   $host_template_id The Device Template on this system.
+ * @param array $sqids            The Data Query ids by hash.
+ * @param array $sqgtids          The graph mapping ids by hash.
+ * @param bool  $tree_branches    Whether to create the trees and branches that the Tree Rules name.
+ *
+ * @return array The import result, which ends at the first failure.
+ */
+function automation_template_save(array $data, int $host_template_id, array $sqids, array $sqgtids, bool $tree_branches) : array {
+	$debug_data = [];
+	$save       = $data;
+	$name       = db_fetch_cell_prepared('SELECT name
+		FROM host_template
+		WHERE id = ?',
+		[$host_template_id]);
+
+	unset($save['device_rules'], $save['graph_rules'], $save['tree_rules'], $save['thold_rules']);
+
+	$save['id']            = db_fetch_cell_prepared('SELECT id FROM automation_templates WHERE hash = ?', [$data['hash']]);
+	$save['host_template'] = $host_template_id;
+
+	$device_rule_id = sql_save($save, 'automation_templates');
+
+	if (!$device_rule_id) {
+		$debug_data['failure'][] = automation_import_text(__('Automation Device Rule \'%s\' %s Failed!', $name, $save['id'] > 0 ? __('Update') : __('Import')));
+
+		return $debug_data;
+	}
+
+	$debug_data['success'][] = automation_import_text(__('Automation Device Rule \'%s\' %s!', $name, $save['id'] > 0 ? __('Updated') : __('Imported')));
+
+	foreach (cacti_sizeof($data['graph_rules'] ?? []) ? $data['graph_rules'] : [] as $rule) {
+		$debug_data = array_merge_recursive($debug_data, automation_graph_rule_save($rule, $sqids, $sqgtids));
+
+		if (isset($debug_data['failure'])) {
+			return $debug_data;
+		}
+	}
+
+	foreach (cacti_sizeof($data['tree_rules'] ?? []) ? $data['tree_rules'] : [] as $rule) {
+		$debug_data = array_merge_recursive($debug_data, automation_tree_rule_save($rule, $tree_branches));
+
+		if (isset($debug_data['failure'])) {
+			return $debug_data;
+		}
+	}
+
+	/**
+	 * When we process these actions, we must be aware that the rule types for devices are:
+	 * rule type 1 - Graph Rule
+	 * rule type 2 - Tree Rule
+	 */
+	$rule_tables = [1 => 'automation_graph_rules', 2 => 'automation_tree_rules'];
+
+	foreach (cacti_sizeof($data['device_rules'] ?? []) ? $data['device_rules'] : [] as $rule) {
+		// the associated rule was deleted before the export
+		if (empty($rule['rule_id'])) {
+			continue;
+		}
+
+		$save  = $rule;
+		$table = $rule_tables[(int) ($rule['rule_type'] ?? 0)] ?? '';
+
+		$save['id'] = db_fetch_cell_prepared('SELECT id
+			FROM automation_templates_rules
+			WHERE hash = ?',
+			[$rule['hash']]);
+
+		$save['template_id'] = $device_rule_id;
+		$save['rule_id']     = $table === '' ? 0 : db_fetch_cell_prepared("SELECT id FROM $table WHERE hash = ?", [$rule['rule_id']]);
+
+		// a rule that is not on this system cannot be associated
+		$id = empty($save['rule_id']) ? false : sql_save($save, 'automation_templates_rules');
+
+		if (!$id) {
+			$debug_data['failure'][] = automation_import_text(__('Automation Device Rule Item \'%s\' %s Failed!', $name, $save['id'] > 0 ? __('Update') : __('Import')));
+
+			return $debug_data;
+		}
+
+		$debug_data['success'][] = automation_import_text(__('Automation Device Rule Item \'%s\' %s!', $name, $save['id'] > 0 ? __('Updated') : __('Imported')));
+	}
+
+	if (cacti_sizeof($data['thold_rules'] ?? []) && db_table_exists('plugin_thold_host_template')) {
+		foreach ($data['thold_rules'] as $rule) {
+			$debug_data = array_merge_recursive($debug_data, automation_threshold_rule_save($rule));
+
+			if (isset($debug_data['failure'])) {
+				return $debug_data;
+			}
+		}
+	}
+
+	return $debug_data;
+}
+
+/**
+ * Saves the Threshold Template of a Device Template, unless this system has it, and associates the two.
+ *
+ * @param array $rule The association and its Threshold Template.
+ *
+ * @return array The import result.
+ */
+function automation_threshold_rule_save(array $rule) : array {
+	$debug_data = [];
+	$name       = (string) ($rule['thold_template']['name'] ?? '');
+
+	$thold_template_id = db_fetch_cell_prepared('SELECT id
+		FROM thold_template
+		WHERE hash = ?',
+		[$rule['thold_template_id'] ?? '']);
+
+	$host_template_id = db_fetch_cell_prepared('SELECT id
+		FROM host_template
+		WHERE hash = ?',
+		[$rule['host_template_id'] ?? '']);
+
+	if (empty($thold_template_id)) {
+		$save       = $rule['thold_template'];
+		$save['id'] = 0;
+
+		$save['data_template_id'] = db_fetch_cell_prepared('SELECT id
+			FROM data_template
+			WHERE hash = ?',
+			[$rule['thold_template']['data_template_hash'] ?? '']);
+
+		$save['data_source_id'] = db_fetch_cell_prepared('SELECT id
+			FROM data_template_rrd
+			WHERE hash = ?',
+			[$rule['thold_template']['data_source_hash'] ?? '']);
+
+		unset($save['data_source_hash']);
+
+		// a threshold needs its data template and data source on this system
+		$thold_template_id = empty($save['data_template_id']) || empty($save['data_source_id']) ? false : sql_save($save, 'thold_template');
+
+		if ($thold_template_id) {
+			$debug_data['success'][] = automation_import_text(__('Automation Threshold Template \'%s\' %s!', $name, __('Imported')));
+		}
+	}
+
+	if (empty($thold_template_id) || empty($host_template_id) || !db_execute_prepared('REPLACE INTO plugin_thold_host_template
+		(host_template_id, thold_template_id)
+		VALUES (?, ?)',
+		[$host_template_id, $thold_template_id])) {
+		$debug_data['failure'][] = automation_import_text(__('Automation Threshold Template Device \'%s\' %s Failed!', $name, __('Import')));
 	}
 
 	return $debug_data;
@@ -6452,8 +6753,14 @@ function automation_template_import(mixed $json_data, bool $tree_branches = fals
 	 * Once we have verified all the hashes to id's we will commence with the import from
 	 * top to bottom in the JSON array.
 	 */
-	if (cacti_sizeof($json_data) && isset($json_data['device'])) {
-		foreach ($json_data['device'] as $device) {
+	if (cacti_sizeof($json_data) && !empty($json_data['device'])) {
+		$devices = $json_data['device'];
+
+		foreach (is_array($devices) ? $devices : [] as $device) {
+			if (!is_array($device)) {
+				continue;
+			}
+
 			if (!automation_validate_import_match_fields($device['graph_rules'] ?? [], 'graph_match_items', $debug_data) ||
 				!automation_validate_import_match_fields($device['graph_rules'] ?? [], 'graph_rule_items', $debug_data) ||
 				!automation_validate_import_match_fields($device['tree_rules'] ?? [], 'tree_match_items', $debug_data) ||
@@ -6462,430 +6769,41 @@ function automation_template_import(mixed $json_data, bool $tree_branches = fals
 			}
 		}
 
-		$error   = false;
-		$save    = [];
+		if (!automation_import_device_rules_valid($devices)) {
+			return automation_import_damaged();
+		}
+
+		$found   = true;
 		$htids   = [];
 		$sqids   = [];
 		$sqgtids = [];
 
-		foreach ($json_data['device'] as $data) {
-			$hash             = $data['host_template'];
+		foreach ($devices as $data) {
+			$hash             = (string) ($data['host_template'] ?? '');
 			$host_template_id = db_fetch_cell_prepared('SELECT id FROM host_template WHERE hash = ?', [$hash]);
 
 			if (empty($host_template_id)) {
-				$error                  = true;
+				$found                  = false;
 				$debug_data['errors'][] = __esc('The Cacti install does not include the Device Template with the hash \'%s\'!', $hash);
 			} else {
-				$htids[$hash] = $host_template_id;
+				$htids[$hash] = (int) $host_template_id;
 			}
 
-			if (cacti_sizeof($data['graph_rules'])) {
-				foreach ($data['graph_rules'] as $rule) {
-					$hash = $rule['hash'];
-
-					if (isset($rule['snmp_query_id']) && $rule['snmp_query_id'] != '') {
-						$hash          = $rule['snmp_query_id'];
-						$snmp_query_id = db_fetch_cell_prepared('SELECT id FROM snmp_query WHERE hash = ?', [$hash]);
-
-						if (empty($snmp_query_id)) {
-							$error                  = true;
-							$debug_data['errors'][] = __esc('The Cacti install does not include the Data Query with the hash \'%s\'!', $hash);
-						} else {
-							$sqids[$hash] = $snmp_query_id;
-						}
-					}
-
-					if (isset($rule['graph_type_id']) && $rule['graph_type_id'] != '') {
-						$hash          = $rule['graph_type_id'];
-						$graph_type_id = db_fetch_cell_prepared('SELECT id FROM snmp_query_graph WHERE hash = ?', [$hash]);
-
-						if (empty($graph_type_id)) {
-							$error                  = true;
-							$debug_data['errors'][] = __esc('The Cacti install does not include the Data Query Graph mapping with the hash \'%s\'!', $hash);
-						} else {
-							$sqgtids[$hash] = $graph_type_id;
-						}
-					}
-				}
+			if (cacti_sizeof($data['graph_rules'] ?? []) && !automation_import_graph_rule_ids($data['graph_rules'], $sqids, $sqgtids, $debug_data)) {
+				$found = false;
 			}
 		}
 
-		if (!$error) {
-			foreach ($json_data['device'] as $data) {
-				$hash = $data['hash'];
+		if ($found) {
+			foreach ($devices as $data) {
+				$result = automation_import_entry(static fn () : array => automation_template_save($data, $htids[(string) $data['host_template']], $sqids, $sqgtids, $tree_branches));
 
-				// prepare the save array
-				$save = $data;
-
-				$save['id']            = db_fetch_cell_prepared('SELECT id FROM automation_templates WHERE hash = ?', [$hash]);
-				$save['host_template'] = $htids[$save['host_template']];
-
-				unset($save['device_rules']);
-				unset($save['graph_rules']);
-				unset($save['tree_rules']);
-				unset($save['thold_rules']);
-
-				$device_rule_id = sql_save($save, 'automation_templates');
-
-				$name = db_fetch_cell_prepared('SELECT name
-					FROM host_template
-					WHERE id = ?',
-					[$save['host_template']]);
-
-				if ($device_rule_id) {
-					if (CACTI_WEB) {
-						$debug_data['success'][] = __esc('Automation Device Rule \'%s\' %s!', $name, ($save['id'] > 0 ? __('Updated') : __('Imported')));
-					} else {
-						$debug_data['success'][] = __('Automation Device Rule \'%s\' %s!', $name, ($save['id'] > 0 ? __('Updated') : __('Imported')));
-					}
-				} else {
-					if (CACTI_WEB) {
-						$debug_data['failure'][] = __esc('Automation Device Rule \'%s\' %s Failed!', $name, ($save['id'] > 0 ? __('Update') : __('Import')));
-					} else {
-						$debug_data['failure'][] = __('Automation Device Rule \'%s\' %s Failed!', $name, ($save['id'] > 0 ? __('Update') : __('Import')));
-					}
+				// the rest of the Device Rule is of use without the plugin
+				if (isset($result['success']) && cacti_sizeof($data['thold_rules'] ?? []) && !db_table_exists('plugin_thold_host_template')) {
+					$result['failure'][] = __('The Thold Plugin is not Installed on this system.  So, Thresholds will not be imported.');
 				}
 
-				/**
-				 * We have to do Graph Rules and Tree Rules Next as
-				 * the Device Template rules require that they exist first.
-				 * Also, it must be noted that the Tree rules specify a
-				 * destination Tree, which may or may not exist on the
-				 * foreign system.
-				 *
-				 * So, for these next set of data, we have to go out of order.
-				 * We will process in the order below.
-				 *
-				 * - Graph Rules
-				 * - Tree Rules (where the tree_id will be set to 0
-				 * - Device Rules
-				 *
-				 */
-
-				// we will use these ID's to remove deleted objects
-				$device_rule_ids      = [];
-				$graph_rule_ids       = [];
-				$graph_rule_items_ids = [];
-				$graph_match_item_ids = [];
-
-				if (cacti_sizeof($data['graph_rules'])) {
-					foreach ($data['graph_rules'] as $rule) {
-						$hash = $rule['hash'];
-
-						// prepare the save array
-						$save = $rule;
-
-						// Set the name
-						$name = $save['name'];
-
-						// remove object that don't belong
-						unset($save['graph_rule_items']);
-						unset($save['graph_match_items']);
-
-						$save['id']            = db_fetch_cell_prepared('SELECT id FROM automation_graph_rules WHERE hash = ?', [$hash]);
-						$save['snmp_query_id'] = $sqids[$rule['snmp_query_id']];
-						$save['graph_type_id'] = $sqgtids[$rule['graph_type_id']];
-
-						$graph_rule_id = sql_save($save, 'automation_graph_rules');
-
-						$graph_rule_ids[] = $graph_rule_id;
-
-						if ($graph_rule_id) {
-							if (CACTI_WEB) {
-								$debug_data['success'][] = __esc('Automation Graph Rule \'%s\' %s!', $name, ($save['id'] > 0 ? __('Updated') : __('Imported')));
-							} else {
-								$debug_data['success'][] = __('Automation Graph Rule \'%s\' %s!', $name, ($save['id'] > 0 ? __('Updated') : __('Imported')));
-							}
-						} else {
-							if (CACTI_WEB) {
-								$debug_data['failure'][] = __esc('Automation Graph Rule \'%s\' %s Failed!', $name, ($save['id'] > 0 ? __('Update') : __('Import')));
-							} else {
-								$debug_data['failure'][] = __('Automation Graph Rule \'%s\' %s Failed!', $name, ($save['id'] > 0 ? __('Update') : __('Import')));
-							}
-						}
-
-						if (cacti_sizeof($rule['graph_rule_items'])) {
-							foreach ($rule['graph_rule_items'] as $rule_item) {
-								$hash = $rule_item['hash'];
-
-								$save = $rule_item;
-
-								$save['id']      = db_fetch_cell_prepared('SELECT id FROM automation_graph_rule_items WHERE hash = ?', [$hash]);
-								$save['rule_id'] = $graph_rule_id;
-
-								$rule_item_id = sql_save($save, 'automation_graph_rule_items');
-
-								$graph_rule_item_ids[] = $rule_item_id;
-
-								if ($rule_item_id) {
-									if (CACTI_WEB) {
-										$debug_data['success'][] = __esc('Automation Graph Rule Item \'%s\' %s!', $name, ($save['id'] > 0 ? __('Updated') : __('Imported')));
-									} else {
-										$debug_data['success'][] = __('Automation Graph Rule Item \'%s\' %s!', $name, ($save['id'] > 0 ? __('Updated') : __('Imported')));
-									}
-								} else {
-									if (CACTI_WEB) {
-										$debug_data['failure'][] = __esc('Automation Graph Rule Item \'%s\' %s Failed!', $name, ($save['id'] > 0 ? __('Update') : __('Import')));
-									} else {
-										$debug_data['failure'][] = __('Automation Graph Rule Item \'%s\' %s Failed!', $name, ($save['id'] > 0 ? __('Update') : __('Import')));
-									}
-								}
-							}
-						}
-
-						if (cacti_sizeof($rule['graph_match_items'])) {
-							foreach ($rule['graph_match_items'] as $match_item) {
-								$hash = $match_item['hash'];
-
-								$save = $match_item;
-
-								$save['id']      = db_fetch_cell_prepared('SELECT id FROM automation_match_rule_items WHERE hash = ?', [$hash]);
-								$save['rule_id'] = $graph_rule_id;
-
-								$rule_item_id = sql_save($save, 'automation_match_rule_items');
-
-								$graph_rule_item_ids[] = $rule_item_id;
-
-								if ($rule_item_id) {
-									if (CACTI_WEB) {
-										$debug_data['success'][] = __esc('Automation Graph Rule Match Item \'%s\' %s!', $name, ($save['id'] > 0 ? __('Updated') : __('Imported')));
-									} else {
-										$debug_data['success'][] = __('Automation Graph Rule Match Item \'%s\' %s!', $name, ($save['id'] > 0 ? __('Updated') : __('Imported')));
-									}
-								} else {
-									if (CACTI_WEB) {
-										$debug_data['failure'][] = __esc('Automation Graph Rule Match Item \'%s\' %s Failed!', $name, ($save['id'] > 0 ? __('Update') : __('Import')));
-									} else {
-										$debug_data['failure'][] = __('Automation Graph Rule Match Item \'%s\' %s Failed!', $name, ($save['id'] > 0 ? __('Update') : __('Import')));
-									}
-								}
-							}
-						}
-					}
-				}
-
-				if (cacti_sizeof($data['tree_rules'])) {
-					foreach ($data['tree_rules'] as $rule) {
-						$hash = $rule['hash'];
-
-						// prepare the save array
-						$save = $rule;
-
-						// unset the Tree id
-						// ToDo: Actually Export the names of these to recreate them
-						$save['tree_id']      = 0;
-						$save['tree_item_id'] = 0;
-
-						// Save the name for logging
-						$name = $save['name'];
-
-						// until we get the tree create done
-						unset($save['tree_data']);
-						unset($save['tree_branch_data']);
-
-						if ($tree_branches) {
-							if (isset($rule['tree_data']) && isset($rule['tree_branch_data'])) {
-								[$save['tree_id'], $save['tree_item_id']] = automation_tree_rule_create_tree($rule['tree_data'], $rule['tree_branch_data']);
-							}
-						}
-
-						$save['id'] = db_fetch_cell_prepared('SELECT id FROM automation_tree_rules WHERE hash = ?', [$hash]);
-
-						// unset things that don't belong
-						unset($save['tree_rule_items']);
-						unset($save['tree_match_items']);
-
-						$tree_rule_id = sql_save($save, 'automation_tree_rules');
-
-						$tree_rule_ids[] = $tree_rule_id;
-
-						if ($tree_rule_id) {
-							if (CACTI_WEB) {
-								$debug_data['success'][] = __esc('Automation Tree Rule \'%s\' %s!', $name, ($save['id'] > 0 ? __('Updated') : __('Imported')));
-							} else {
-								$debug_data['success'][] = __('Automation Tree Rule \'%s\' %s!', $name, ($save['id'] > 0 ? __('Updated') : __('Imported')));
-							}
-						} else {
-							if (CACTI_WEB) {
-								$debug_data['failure'][] = __esc('Automation Tree Device Rule \'%s\' %s Failed!', $name, ($save['id'] > 0 ? __('Update') : __('Import')));
-							} else {
-								$debug_data['failure'][] = __('Automation Tree Device Rule \'%s\' %s Failed!', $name, ($save['id'] > 0 ? __('Update') : __('Import')));
-							}
-						}
-
-						if (cacti_sizeof($rule['tree_rule_items'])) {
-							foreach ($rule['tree_rule_items'] as $rule_item) {
-								$hash = $rule_item['hash'];
-
-								$save = $rule_item;
-
-								$save['id']      = db_fetch_cell_prepared('SELECT id FROM automation_tree_rule_items WHERE hash = ?', [$hash]);
-								$save['rule_id'] = $tree_rule_id;
-
-								$rule_item_id = sql_save($save, 'automation_tree_rule_items');
-
-								if ($rule_item_id) {
-									if (CACTI_WEB) {
-										$debug_data['success'][] = __esc('Automation Tree Rule Item \'%s\' %s!', $name, ($save['id'] > 0 ? __('Updated') : __('Imported')));
-									} else {
-										$debug_data['success'][] = __('Automation Tree Rule Item \'%s\' %s!', $name, ($save['id'] > 0 ? __('Updated') : __('Imported')));
-									}
-								} else {
-									if (CACTI_WEB) {
-										$debug_data['failure'][] = __esc('Automation Tree Device Rule Item \'%s\' %s Failed!', $name, ($save['id'] > 0 ? __('Update') : __('Import')));
-									} else {
-										$debug_data['failure'][] = __('Automation Tree Device Rule Item \'%s\' %s Failed!', $name, ($save['id'] > 0 ? __('Update') : __('Import')));
-									}
-								}
-
-								$tree_rule_item_ids[] = $rule_item_id;
-							}
-						}
-
-						if (cacti_sizeof($rule['tree_match_items'])) {
-							foreach ($rule['tree_match_items'] as $match_item) {
-								$hash = $match_item['hash'];
-
-								$save = $match_item;
-
-								$save['id']      = db_fetch_cell_prepared('SELECT id FROM automation_match_rule_items WHERE hash = ?', [$hash]);
-								$save['rule_id'] = $tree_rule_id;
-
-								$rule_item_id = sql_save($save, 'automation_match_rule_items');
-
-								$tree_rule_item_ids[] = $rule_item_id;
-
-								if ($rule_item_id) {
-									if (CACTI_WEB) {
-										$debug_data['success'][] = __esc('Automation Tree Rule Match Item \'%s\' %s!', $name, ($save['id'] > 0 ? __('Updated') : __('Imported')));
-									} else {
-										$debug_data['success'][] = __('Automation Tree Rule Match Item \'%s\' %s!', $name, ($save['id'] > 0 ? __('Updated') : __('Imported')));
-									}
-								} else {
-									if (CACTI_WEB) {
-										$debug_data['failure'][] = __esc('Automation Tree Device Rule Match Item \'%s\' %s Failed!', $name, ($save['id'] > 0 ? __('Update') : __('Import')));
-									} else {
-										$debug_data['failure'][] = __('Automation Tree Device Rule Match Item \'%s\' %s Failed!', $name, ($save['id'] > 0 ? __('Update') : __('Import')));
-									}
-								}
-							}
-						}
-					}
-				}
-
-				/**
-				 * When we process these actions, we must be aware that the rule types for devices are:
-				 * rule type 1 - Graph Rule
-				 * rule type 2 - Tree Rule
-				 */
-				if (cacti_sizeof($data['device_rules'])) {
-					foreach ($data['device_rules'] as $rule) {
-						$hash = $rule['hash'];
-
-						$save = $rule;
-
-						$save['id'] = db_fetch_cell_prepared('SELECT id
-							FROM automation_templates_rules
-							WHERE hash = ?',
-							[$hash]);
-
-						$save['template_id'] = $device_rule_id;
-
-						$name = db_fetch_cell_prepared('SELECT name
-							FROM host_template
-							WHERE id = ?',
-							[$save['template_id']]);
-
-						if ($rule['rule_type'] == 1) {      // Graph Rules
-							$save['rule_id'] = db_fetch_cell_prepared('SELECT id
-								FROM automation_graph_rules
-								WHERE hash = ?',
-								[$rule['rule_id']]);
-						} elseif ($rule['rule_type'] == 2) { // Tree Rules
-							$save['rule_id'] = db_fetch_cell_prepared('SELECT id
-								FROM automation_tree_rules
-								WHERE hash = ?',
-								[$rule['rule_id']]);
-						}
-
-						// save the automation network first
-						$id = sql_save($save, 'automation_templates_rules');
-
-						if ($id) {
-							if (CACTI_WEB) {
-								$debug_data['success'][] = __esc('Automation Device Rule Item \'%s\' %s!', $name, ($save['id'] > 0 ? __('Updated') : __('Imported')));
-							} else {
-								$debug_data['success'][] = __('Automation Device Rule Item \'%s\' %s!', $name, ($save['id'] > 0 ? __('Updated') : __('Imported')));
-							}
-						} else {
-							if (CACTI_WEB) {
-								$debug_data['failure'][] = __esc('Automation Device Rule Item \'%s\' %s Failed!', $name, ($save['id'] > 0 ? __('Update') : __('Import')));
-							} else {
-								$debug_data['failure'][] = __('Automation Device Rule Item \'%s\' %s Failed!', $name, ($save['id'] > 0 ? __('Update') : __('Import')));
-							}
-						}
-					}
-				}
-			}
-
-			if (isset($data['thold_rules']) && cacti_sizeof($data['thold_rules'])) {
-				if (!db_table_exists('plugin_thold_host_template')) {
-					$debug_data['failure'][] = __('The Thold Plugin is not Installed on this system.  So, Thresholds will not be imported.');
-				} else {
-					foreach ($data['thold_rules'] as $rule) {
-						$thold_name = $rule['thold_template']['name'];
-
-						$thold_template_id = db_fetch_cell_prepared('SELECT id
-							FROM thold_template
-							WHERE hash = ?',
-							[$rule['thold_template_id']]);
-
-						$host_template_id = db_fetch_cell_prepared('SELECT id
-							FROM host_template
-							WHERE hash = ?',
-							[$rule['host_template_id']]);
-
-						if (empty($thold_template_id)) {
-							$save       = $rule;
-							$save['id'] = 0;
-
-							$save['data_template_id'] = db_fetch_cell_prepared('SELECT id
-								FROM data_template
-								WHERE hash = ?',
-								[$rule['thold_template']['data_template_hash']]);
-
-							$save['data_source_id'] = db_fetch_cell_prepared('SELECT id
-								FROM data_template_rrd
-								WHERE hash = ?',
-								[$rule['thold_template']['data_source_hash']]);
-
-							unset($save['data_source_hash']);
-
-							$thold_template_id = sql_save($save, 'thold_template');
-
-							if ($thold_template_id) {
-								if (CACTI_WEB) {
-									$debug_data['success'][] = __esc('Automation Threshold Template \'%s\' %s!', $thold_name, ($save['id'] > 0 ? __('Updated') : __('Imported')));
-								} else {
-									$debug_data['success'][] = __('Automation Threshold Template \'%s\' %s!', $thold_name, ($save['id'] > 0 ? __('Updated') : __('Imported')));
-								}
-							} else {
-								if (CACTI_WEB) {
-									$debug_data['failure'][] = __esc('Automation Threshold Template Device \'%s\' %s Failed!', $thold_name, ($save['id'] > 0 ? __('Update') : __('Import')));
-								} else {
-									$debug_data['failure'][] = __('Automation Threshold Template Device \'%s\' %s Failed!', $thold_name, ($save['id'] > 0 ? __('Update') : __('Import')));
-								}
-							}
-						}
-
-						if ($thold_template_id > 0) {
-							db_execute_prepared('REPLACE INTO plugin_thold_host_template
-								(host_template_id, thold_template_id)
-								VALUES (?, ?)',
-								[$host_template_id, $thold_template_id]);
-						}
-					}
-				}
+				$debug_data = array_merge_recursive($debug_data, $result);
 			}
 		}
 	} else {
