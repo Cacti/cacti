@@ -1,0 +1,201 @@
+# +-------------------------------------------------------------------------+
+# | Copyright (C) 2004-2026 The Cacti Group                                 |
+# |                                                                         |
+# | This program is free software; you can redistribute it and/or           |
+# | modify it under the terms of the GNU General Public License             |
+# | as published by the Free Software Foundation; either version 2          |
+# | of the License, or (at your option) any later version.                  |
+# +-------------------------------------------------------------------------+
+
+
+name: REST API Tests
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - '.github/workflows/rest-api-tests.yml'
+      - '.github/actions/setup-php-composer/**'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'api/**'
+      - 'cacti.sql'
+      - 'cli/rest_api.php'
+      - 'include/global*.php'
+      - 'install/upgrades/1_3_0.php'
+      - 'lib/Http/**'
+      - 'lib/api_*.php'
+      - 'lib/auth.php'
+      - 'lib/database.php'
+      - 'lib/functions.php'
+      - 'rest_api.php'
+      - 'tests/Pest.php'
+      - 'tests/Unit/RestApi/**'
+      - 'tests/fixtures/RestApi/**'
+      - 'tests/integration/RestApi/**'
+      - 'tests/phpunit-rest-api*.xml'
+  pull_request:
+    branches: [develop]
+    paths:
+      - '.github/workflows/rest-api-tests.yml'
+      - '.github/actions/setup-php-composer/**'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'api/**'
+      - 'cacti.sql'
+      - 'cli/rest_api.php'
+      - 'include/global*.php'
+      - 'install/upgrades/1_3_0.php'
+      - 'lib/Http/**'
+      - 'lib/api_*.php'
+      - 'lib/auth.php'
+      - 'lib/database.php'
+      - 'lib/functions.php'
+      - 'rest_api.php'
+      - 'tests/Pest.php'
+      - 'tests/Unit/RestApi/**'
+      - 'tests/fixtures/RestApi/**'
+      - 'tests/integration/RestApi/**'
+      - 'tests/phpunit-rest-api*.xml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rest-api-tests-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  COMPOSER_ALLOW_SUPERUSER: 1
+
+jobs:
+  unit:
+    name: REST API unit tests (PHP ${{ matrix.php }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.3', '8.4']
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup locked PHP ${{ matrix.php }}
+        uses: ./.github/actions/setup-php-composer
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: intl, mysql, gd, ldap, gmp, xml, curl, json, mbstring
+          dependency-mode: locked
+          install-args: --prefer-dist --no-progress --no-interaction
+
+      - name: Run the REST API unit tests
+        run: |
+          set -euo pipefail
+          include/vendor/bin/pest --configuration=tests/phpunit-rest-api.xml --colors=never
+
+  http:
+    name: REST API over HTTP on MariaDB 12.3
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+
+    services:
+      mariadb:
+        # Copied by ci-images.yml; services pull before any step can set a mirror.
+        image: ghcr.io/cacti/ci-images/mariadb:12.3@sha256:627879448e584e4483ca080e2278c504e222324a745185b4e313a4e9a5ae3bba
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: cacti
+          MARIADB_USER: cactiuser
+          MARIADB_PASSWORD: cactiuser
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup locked PHP 8.3
+        uses: ./.github/actions/setup-php-composer
+        with:
+          php-version: '8.3'
+          extensions: intl, mysql, pdo_mysql, gd, ldap, gmp, xml, curl, json, mbstring, snmp, sockets, pcntl, posix
+          ini-values: date.timezone=UTC
+          dependency-mode: locked
+          install-args: --prefer-dist --no-progress --no-interaction
+
+      - name: Install the tools the Cacti installer checks for
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fping mariadb-client rrdtool snmp
+
+      - name: Install Cacti and turn the REST API on
+        env:
+          MYSQL_PWD: root
+        run: |
+          set -euo pipefail
+          db() { mariadb --host=127.0.0.1 --user=root "$@"; }
+
+          mariadb-tzinfo-to-sql /usr/share/zoneinfo 2>/dev/null | db mysql
+          db -e "GRANT SELECT ON mysql.time_zone_name TO 'cactiuser'@'%'"
+          db cacti < cacti.sql
+          sed -e 's/localhost/127.0.0.1/' -e "s#^\$url_path .*#\$url_path = '/';#" include/config.php.dist > include/config.php
+          php cli/install_cacti.php --accept-eula --install --force
+          php cli/add_device.php --description='REST API test device' --ip=127.0.0.2 --template=0 --avail=none
+          # PHP's own web server below has no TLS, and the API refuses plain HTTP by default.
+          db cacti -e "REPLACE INTO settings (name, value) VALUES ('api_enabled', 'on'), ('rest_api_require_https', '')"
+
+      - name: Start the web server
+        env:
+          # The suite sends requests at the same moment.
+          PHP_CLI_SERVER_WORKERS: '8'
+        run: |
+          set -euo pipefail
+          nohup php -S 127.0.0.1:8080 -t . > "$RUNNER_TEMP/rest-api-web.log" 2>&1 &
+
+          for _ in $(seq 30); do
+            status="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/public/index.php/v1/version || true)"
+            # 401 is the API asking for a key; 404 is the API while it is off.
+            [[ "$status" == 401 ]] && exit 0
+            sleep 1
+          done
+
+          echo "::error::The REST API answered $status instead of 401"
+          exit 1
+
+      - name: Run the REST API tests over HTTP
+        env:
+          REST_API_E2E_BASE: http://127.0.0.1:8080/api/public/index.php/v1
+        run: |
+          set -euo pipefail
+          php -d auto_prepend_file="$PWD/tests/fixtures/RestApi/http_prepend.php" include/vendor/bin/pest \
+            --configuration=tests/phpunit-rest-api-http.xml --colors=never --log-junit "$RUNNER_TEMP/rest-api-http.xml"
+
+          # Pest exits 0 for skipped tests, even with --fail-on-skipped. Here one means that the setup is incomplete.
+          if ! grep -q '<testsuite name="REST API over HTTP" .*skipped="0"' "$RUNNER_TEMP/rest-api-http.xml"; then
+            echo '::error::REST API tests were skipped'
+            exit 1
+          fi
+
+      - name: Show the logs
+        if: failure()
+        run: |
+          tail -n 100 "$RUNNER_TEMP/rest-api-web.log" log/cacti.log || true
