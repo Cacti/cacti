@@ -73,6 +73,11 @@ function db_fetch_cell_prepared(string $sql, array $params = []) : string {
 	return '';
 }
 
+// the database clock, which key expiry is compared with
+function db_fetch_cell(string $sql) : string {
+	return $sql === 'SELECT NOW()' ? date('Y-m-d H:i:s') : '';
+}
+
 function db_execute_prepared(string $sql, array $params = []) : bool {
 	return true;
 }
