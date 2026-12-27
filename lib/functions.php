@@ -2462,6 +2462,11 @@ function array_rekey(mixed $array, string $key, mixed $key_value) : array {
 		foreach ($array as $item) {
 			$item_key = $item[$key];
 
+			// PHP files a null key under '', and 8.5 deprecates relying on that.
+			if ($item_key === null) {
+				$item_key = '';
+			}
+
 			if (is_array($key_value)) {
 				foreach ($key_value as $value) {
 					$ret_array[$item_key][$value] = $item[$value];
