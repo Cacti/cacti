@@ -907,6 +907,7 @@ switch ($scenario) {
 	case 'grow_right_pane_tree':
 	case 'site_graphs':
 	case 'host_group_data':
+	case 'index_label':
 	case 'pager_link':
 		define('CACTI_PATH_INCLUDE', $repo . '/include');
 		define('CACTI_PATH_LIBRARY', $repo . '/lib');
@@ -947,6 +948,8 @@ switch ($scenario) {
 		require dirname(__DIR__) . '/Helpers/SourceSlice.php';
 		require __DIR__ . '/tree_right_pane_probe_stubs.php';
 
+		cacti_fixture_source_function($repo . '/lib/html.php', 'html_escape', 'TreeRightPaneProbe');
+		cacti_fixture_source_function($repo . '/lib/html.php', 'htmle', 'TreeRightPaneProbe');
 		cacti_fixture_source_function($repo . '/lib/html_tree.php', 'html_tree_parse_host_group_data', 'TreeRightPaneProbe');
 		cacti_fixture_source_function($repo . '/lib/html_tree.php', 'grow_right_pane_tree', 'TreeRightPaneProbe');
 
@@ -968,10 +971,13 @@ switch ($scenario) {
 			break;
 		}
 
-		if ($scenario === 'host_group_data') {
-			$panes = [];
+		if ($scenario === 'host_group_data' || $scenario === 'index_label') {
+			$panes  = [];
+			$groups = $scenario === 'index_label'
+				? ['dqi:6:Port <A> &amp; "B"', 'dqi:6:0']
+				: ['gt:4', 'dq:6', 'dq:0', 'dqi:6:eth0', 'dqi:6', 'gt:abc', 'dqi:x:1'];
 
-			foreach (['gt:4', 'dq:6', 'dq:0', 'dqi:6:eth0', 'dqi:6', 'gt:abc', 'dqi:x:1'] as $hgd) {
+			foreach ($groups as $hgd) {
 				$GLOBALS['right_pane'] = ['type' => 'site', 'request' => ['hgd' => $hgd]];
 
 				ob_start();

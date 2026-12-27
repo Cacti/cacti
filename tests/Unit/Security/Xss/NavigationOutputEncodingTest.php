@@ -6,6 +6,7 @@
 */
 
 require_once dirname(__DIR__, 3) . '/Helpers/FakeMySQLPDO.php';
+require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 test('external link titles are escaped by the real navigation renderer', function () {
 	global $database_sessions, $database_hostname, $database_port, $database_default, $navigation;
@@ -52,7 +53,11 @@ test('external link titles are escaped by the real navigation renderer', functio
 });
 
 test('tree data query indexes are escaped at their output boundary', function () {
-	$source = file_get_contents(dirname(__DIR__, 4) . '/lib/html_tree.php');
+	$probe            = dirname(__DIR__, 3) . '/fixtures/tree_device_template_aggregate_probe.php';
+	$panes            = cacti_test_isolated_probe($probe, ['index_label']);
+	[$title, $filter] = $panes['dqi:6:Port <A> &amp; "B"'];
 
-	expect($source)->toContain("htmle(get_formatted_data_query_index(\$leaf['host_id'], \$host_group['id'], \$host_group['index']))");
+	expect($title)->toContain('Index Port &lt;A&gt; &amp;amp; &quot;B&quot; of query 6')
+		->and($filter)->toContain('Port <A> &amp; "B"')
+		->and($panes['dqi:6:0'][0])->toContain('Index 0 of query 6');
 });

@@ -1385,9 +1385,12 @@ function grow_right_pane_tree(int $tree_id, int $leaf_id, string $host_group_dat
 			WHERE id = ?',
 			[$host_group['id']]);
 
-		$host_group_data_name = '<i class="bold">' . __('Graph Template:') . '</i> ' . (empty($host_group['id']) ? __('Non Query Based') : htmle($name)) . '-> ' . (empty($host_group['index']) ? __('Template Based') : htmle(get_formatted_data_query_index($leaf['host_id'], $host_group['id'], $host_group['index'])));
 		$data_query_id        = $host_group['id'];
 		$data_query_index     = $host_group['index'];
+		$index_label          = $data_query_index === '' ? __('Template Based') : get_formatted_data_query_index($leaf['host_id'], $data_query_id, $data_query_index);
+
+		// An index is plain text, even when it contains a literal HTML entity.
+		$host_group_data_name = '<i class="bold">' . __('Graph Template:') . '</i> ' . (empty($data_query_id) ? __('Non Query Based') : htmle($name)) . '-> ' . htmlspecialchars($index_label, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8');
 	}
 
 	if ($tree_name != '') {
