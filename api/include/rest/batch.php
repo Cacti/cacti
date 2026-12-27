@@ -105,7 +105,7 @@ function rest_api_batch_cost(array $route) : float {
 	}
 
 	if ($route['type'] === 'batch-get' || $route['type'] === 'batch-export') {
-		$count = count(array_filter(array_map('trim', explode(',', rest_api_str($_GET['ids'] ?? ''))), 'rest_api_is_nonempty_string'));
+		$count = count(array_filter(array_map('trim', explode(',', rest_api_str(rest_api_query_params()['ids'] ?? ''))), 'rest_api_is_nonempty_string'));
 	} else {
 		// only counted here; a body that cannot be read is refused once the request is served
 		$body     = json_decode((string) file_get_contents('php://input', false, null, 0, REST_API_WRITE_MAX_BODY), true);

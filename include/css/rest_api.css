@@ -199,6 +199,7 @@ a.restApiDashTileLink:focus-visible {
 	white-space: nowrap;
 }
 
+/* cards take a larger share of a narrow page */
 @media (max-width: 1100px) {
 	.restApiCards .ccW2 {
 		grid-column: span 4;

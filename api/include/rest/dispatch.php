@@ -44,7 +44,7 @@ use Cacti\Http\Response;
  */
 function rest_api_send(int $status, mixed $data, array $headers = [], string $type = 'application/json', bool $json_names = true, bool $conditional = true) : Response {
 	$body = rest_api_response_body($data, $json_names);
-	$etag = $headers['ETag'] ?? '"' . sha1($body) . '"';
+	$etag = $headers['ETag'] ?? '"' . hash('sha256', $body) . '"';
 
 	unset($headers['ETag']);
 
@@ -133,12 +133,13 @@ function rest_api_require_local_rrd() : void {
  * @throws Rest_Api_Error
  */
 function rest_api_graph_image(array $route, int $user_id) : Response {
+	$query = rest_api_query_params();
 	rest_api_require_local_rrd();
 	rest_api_require_graph((int) $route['id'], $user_id);
 
-	[$start, $end, $rra_id] = rest_api_graph_window($_GET, $user_id, ['format', 'width', 'height', 'legend']);
+	[$start, $end, $rra_id] = rest_api_graph_window($query, $user_id, ['format', 'width', 'height', 'legend']);
 
-	$format = strtolower(rest_api_str($_GET['format'] ?? 'png'));
+	$format = strtolower(rest_api_str($query['format'] ?? 'png'));
 
 	if (!in_array($format, ['png', 'svg'], true)) {
 		throw new Rest_Api_Error(400, 'INVALID_FORMAT', 'format must be png or svg', field: 'format');
@@ -151,16 +152,16 @@ function rest_api_graph_image(array $route, int $user_id) : Response {
 	];
 
 	foreach (['width' => [50, 3000], 'height' => [30, 3000]] as $param => [$min, $max]) {
-		if (isset($_GET[$param]) && $_GET[$param] !== '') {
-			if (!ctype_digit(rest_api_str($_GET[$param])) || rest_api_int($_GET[$param]) < $min || rest_api_int($_GET[$param]) > $max) {
+		if (isset($query[$param]) && $query[$param] !== '') {
+			if (!ctype_digit(rest_api_str($query[$param])) || rest_api_int($query[$param]) < $min || rest_api_int($query[$param]) > $max) {
 				throw new Rest_Api_Error(400, 'VALUE_OUT_OF_RANGE', $param . ' must be between ' . $min . ' and ' . $max, ['min' => $min, 'max' => $max], field: $param);
 			}
 
-			$data['graph_' . $param] = rest_api_int($_GET[$param]);
+			$data['graph_' . $param] = rest_api_int($query[$param]);
 		}
 	}
 
-	if (isset($_GET['legend']) && filter_var($_GET['legend'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) === false) {
+	if (isset($query['legend']) && filter_var($query['legend'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) === false) {
 		$data['graph_nolegend'] = true;
 	}
 
@@ -227,18 +228,19 @@ function rest_api_graph_document(int $graph_id, int $user_id, array $window, mix
  * @throws Rest_Api_Error
  */
 function rest_api_graph_data(array $route, int $user_id, array $headers) : Response {
+	$query = rest_api_query_params();
 	rest_api_require_local_rrd();
 	rest_api_require_graph((int) $route['id'], $user_id);
 
-	$window = rest_api_graph_window($_GET, $user_id, ['columns', 'format']);
+	$window = rest_api_graph_window($query, $user_id, ['columns', 'format']);
 
-	$format = strtolower(rest_api_str($_GET['format'] ?? 'json'));
+	$format = strtolower(rest_api_str($query['format'] ?? 'json'));
 
 	if (!in_array($format, ['json', 'csv'], true)) {
 		throw new Rest_Api_Error(400, 'INVALID_FORMAT', 'format must be json or csv', field: 'format');
 	}
 
-	$doc = rest_api_graph_document((int) $route['id'], $user_id, $window, $_GET['columns'] ?? null);
+	$doc = rest_api_graph_document((int) $route['id'], $user_id, $window, $query['columns'] ?? null);
 
 	if ($format === 'csv') {
 		$name = preg_replace('/[^A-Za-z0-9._ -]/', '', $doc['title']) ?: 'graph_export';
@@ -320,6 +322,8 @@ function rest_api_middleware(Request $request, callable $next) : Response {
 	}
 
 	try {
+		rest_api_query_params($request->allQuery());
+
 		if (!in_array($request->method(), ['GET', 'HEAD', 'POST', 'PATCH', 'DELETE'], true)) {
 			throw new Rest_Api_Error(405, 'METHOD_NOT_ALLOWED', 'Only GET, HEAD, POST, PATCH, DELETE and OPTIONS are supported.', ['method' => substr(preg_replace('/[^A-Z]/', '', $request->method()) ?? '', 0, 16)], ['Allow' => 'GET, HEAD, POST, PATCH, DELETE, OPTIONS']);
 		}
@@ -465,10 +469,6 @@ function rest_api_handle(Request $request) : Response {
 
 	rest_api_detect_request_base(rawurldecode($request->path()));
 
-	unset($_GET['route']);
-
-	$_GET = rest_api_normalize_params($_GET);
-
 	$segments = array_values(array_filter(explode('/', $request->param('path') ?? ''), 'rest_api_is_nonempty_string'));
 
 	$route          = rest_api_route($segments, $request->method());
@@ -516,6 +516,7 @@ function rest_api_handle(Request $request) : Response {
  * @throws Rest_Api_Error
  */
 function rest_api_dispatch(array $route, array $user, array $key, array $headers) : Response {
+	$query     = rest_api_query_params();
 	$user_id   = (int) $user['id'];
 	$scopes    = (string) $key['scopes'];
 	$base      = rest_api_base_url();
@@ -601,16 +602,16 @@ function rest_api_dispatch(array $route, array $user, array $key, array $headers
 			throw new Rest_Api_Error(404, 'UNKNOWN_COLLECTION', 'Unknown collection. See /v1/resources for the list.');
 		case 'list':
 			if ($route_res !== null) {
-				return rest_api_send(200, rest_api_list_response($route_res, rest_api_run_query($route_res, $user_id, $_GET, [], false, $route_res['path'])), $headers);
+				return rest_api_send(200, rest_api_list_response($route_res, rest_api_run_query($route_res, $user_id, $query, [], false, $route_res['path'])), $headers);
 			}
 
 			break;
 		case 'item':
 			if ($route_res !== null) {
-				$data = rest_api_item_document($route_res, $route['id'], $user_id, $_GET);
+				$data = rest_api_item_document($route_res, $route['id'], $user_id, $query);
 
 				// a resource that can be changed carries its etag (AIP-154); without a read mask it is also the ETag header, for If-Match
-				if (isset($data['etag']) && !isset($_GET['read_mask'])) {
+				if (isset($data['etag']) && !isset($query['read_mask'])) {
 					$headers['ETag'] = '"' . rest_api_str($data['etag']) . '"';
 				}
 
@@ -621,13 +622,13 @@ function rest_api_dispatch(array $route, array $user, array $key, array $headers
 			break;
 		case 'batch-get':
 			if ($route_res !== null) {
-				return rest_api_send(200, rest_api_batch_get($route_res, $user_id, $_GET), $headers);
+				return rest_api_send(200, rest_api_batch_get($route_res, $user_id, $query), $headers);
 			}
 
 			break;
 		case 'batch-export':
 			if ($route_res !== null) {
-				return rest_api_send(200, rest_api_batch_export($route_res, $user_id, $_GET), $headers);
+				return rest_api_send(200, rest_api_batch_export($route_res, $user_id, $query), $headers);
 			}
 
 			break;
@@ -647,7 +648,7 @@ function rest_api_dispatch(array $route, array $user, array $key, array $headers
 			rest_api_run_query($route_res, $user_id, ['read_mask' => 'id'], [['id', 'eq', [$route['id']]]], true);
 
 			$parent = $route_res['path'] . '/' . $route['id'] . '/' . $route['child'];
-			$result = rest_api_run_query($child_res, $user_id, $_GET, [[$rel['field'], 'eq', [$route['id']]]], false, $parent);
+			$result = rest_api_run_query($child_res, $user_id, $query, [[$rel['field'], 'eq', [$route['id']]]], false, $parent);
 
 			return rest_api_send(200, rest_api_list_response($child_res, $result), $headers);
 		case 'graph-render':
@@ -783,7 +784,8 @@ function rest_api_write_handler(array $write, string $action) : string {
  * @throws Rest_Api_Error
  */
 function rest_api_write_dispatch(array $route, array $user, array $key, array $headers) : Response {
-	$res = $route['res'];
+	$query = rest_api_query_params();
+	$res   = $route['res'];
 
 	if ($res === null) {
 		throw new Rest_Api_Error(404, 'UNKNOWN_PATH', 'Unknown path');
@@ -805,7 +807,7 @@ function rest_api_write_dispatch(array $route, array $user, array $key, array $h
 
 	$allowed = array_merge(['request_id', 'pretty'], rest_api_write_params($type, $write));
 
-	foreach (array_keys($_GET) as $param) {
+	foreach (array_keys($query) as $param) {
 		if (!in_array($param, $allowed, true)) {
 			$names = rest_api_json_names($allowed);
 
@@ -820,10 +822,10 @@ function rest_api_write_dispatch(array $route, array $user, array $key, array $h
 
 	// a custom method's whole request message is its body, retry key included
 	$body_request_ids = $type === 'write-method' || $batch ? rest_api_request_id_from_body($body) : [];
-	$request_id       = rest_api_request_id(rest_api_str($_SERVER['HTTP_IDEMPOTENCY_KEY'] ?? ''), $_GET['request_id'] ?? null, ...$body_request_ids);
+	$request_id       = rest_api_request_id(rest_api_str($_SERVER['HTTP_IDEMPOTENCY_KEY'] ?? ''), $query['request_id'] ?? null, ...$body_request_ids);
 
 	if ($request_id !== '') {
-		$stored = rest_api_request_begin($key_id, $request_id, rest_api_request_fingerprint($type, rest_api_route_target($route), $_GET, $body));
+		$stored = rest_api_request_begin($key_id, $request_id, rest_api_request_fingerprint($type, rest_api_route_target($route), $query, $body));
 
 		if ($stored !== null) {
 			if ($stored['status'] === 200 && $batch) {
@@ -842,7 +844,7 @@ function rest_api_write_dispatch(array $route, array $user, array $key, array $h
 		$state['request_id'] = $request_id;
 	}
 
-	$data = $batch ? rest_api_batch_write($route, $write, $ctx, $body) : rest_api_write_perform($route, $write, $ctx, $body, $_GET, rest_api_str($_SERVER['HTTP_IF_MATCH'] ?? ''));
+	$data = $batch ? rest_api_batch_write($route, $write, $ctx, $body) : rest_api_write_perform($route, $write, $ctx, $body, $query, rest_api_str($_SERVER['HTTP_IF_MATCH'] ?? ''));
 
 	if (is_array($data) && isset($data['etag'])) {
 		$headers['ETag'] = '"' . rest_api_str($data['etag']) . '"';

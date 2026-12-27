@@ -342,6 +342,23 @@ function rest_api_scrub(mixed $data) : mixed {
 }
 
 /**
+ * The query parameters of the request being served, by their snake_case names.
+ *
+ * @param array<string,mixed>|null $query Parameters of a new request, or null to read.
+ *
+ * @return array<string,mixed>
+ */
+function rest_api_query_params(?array $query = null) : array {
+	static $params = [];
+
+	if ($query !== null) {
+		$params = rest_api_normalize_params($query);
+	}
+
+	return $params;
+}
+
+/**
  * Encode data as JSON.
  *
  * @param mixed $data Data.
@@ -351,7 +368,7 @@ function rest_api_scrub(mixed $data) : mixed {
 function rest_api_json_encode(mixed $data) : string {
 	$flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION | JSON_INVALID_UTF8_SUBSTITUTE;
 
-	if (isset($_GET['pretty']) && $_GET['pretty'] !== '0') {
+	if ((rest_api_query_params()['pretty'] ?? '0') !== '0') {
 		$flags |= JSON_PRETTY_PRINT;
 	}
 

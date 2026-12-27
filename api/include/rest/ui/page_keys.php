@@ -126,7 +126,8 @@ function rest_api_keys_create(int $user_id) : void {
 		return;
 	}
 
-	$requested = isset($_POST['scopes']) && is_array($_POST['scopes']) ? $_POST['scopes'] : ['*'];
+	$requested = get_nfilter_request_var('scopes');
+	$requested = is_array($requested) ? $requested : ['*'];
 	$choices   = rest_api_scope_choices($user_id);
 	$scopes    = [];
 

@@ -92,11 +92,11 @@ describe('batch routes', function () {
 	]);
 
 	it('costs as much as its items, each one', function (string $ids, float $cost) {
-		$_GET = ['ids' => $ids];
+		rest_api_query_params(['ids' => $ids]);
 
 		expect(rest_api_batch_cost(rest_api_route(['graphs:batchExport'], 'GET')))->toBe($cost);
 
-		$_GET = [];
+		rest_api_query_params([]);
 	})->with([['1', 5.0], ['1,2,3', 15.0], ['1,2,3,4,5,6,7,8,9', 45.0]]);
 
 	it('leaves the cost of other requests alone', function () {

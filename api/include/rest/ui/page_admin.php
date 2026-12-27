@@ -894,6 +894,17 @@ function rest_api_admin_keys() : void {
 		$keys = array_slice(rest_api_card_keys_with_status($keys, $status), 0, 500);
 	}
 
+	rest_api_admin_keys_table($keys);
+}
+
+/**
+ * The list of keys with their Revoke buttons.
+ *
+ * @param array<int,RestApiRow> $keys Key rows with the username.
+ *
+ * @return void
+ */
+function rest_api_admin_keys_table(array $keys) : void {
 	html_start_box('', '100%', false, 3, 'center', '');
 
 	rest_api_ui_header([
@@ -1182,6 +1193,18 @@ function rest_api_admin_resources() : void {
 		$rows = array_values(array_filter($rows, fn (array $row): bool => rest_api_card_resource_group($row['status']) === $status));
 	}
 
+	rest_api_admin_resources_table($rows, $publishers);
+}
+
+/**
+ * The list of plugin resources with their approval buttons.
+ *
+ * @param array<int,array{plugin:string,path:string,publisher:string,realm:string,fields:string,status:string,detail:string,source:array<mixed>}> $rows       Rows of rest_api_resource_rows().
+ * @param array<string,string>                                                                                                                    $publishers Publisher labels.
+ *
+ * @return void
+ */
+function rest_api_admin_resources_table(array $rows, array $publishers) : void {
 	html_start_box(__('Resources'), '100%', false, 3, 'center', '');
 
 	if (rest_api_setting('rest_api_builtin_plugins') != 'on') {

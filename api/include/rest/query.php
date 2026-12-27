@@ -256,7 +256,7 @@ function rest_api_parse_read_mask(mixed $mask, array $fields) : array {
  *
  * @param array<string,RestApiField> $fields     Fields visible to the caller.
  * @param RestApiResource            $res        Resource.
- * @param array<string,mixed>        $params     Query parameters ($_GET).
+ * @param array<string,mixed>        $params     Query parameters.
  * @param bool                       $single     Get request.
  * @param string                     $collection Collection path the page token is bound to.
  *

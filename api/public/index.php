@@ -42,10 +42,8 @@ header_remove('X-Powered-By');
 $client_ip = get_client_addr();
 $path      = api_request_path($_SERVER, $_GET);
 
-// the path of a server without PATH_INFO, not a parameter of the endpoint
-unset($_GET['route'], $_REQUEST['route']);
-
-$request = Request::fromGlobals()->withPath($path);
+// route is the path of a server without PATH_INFO, not a parameter of the endpoint
+$request = Request::fromGlobals()->withPath($path)->withQuery(array_diff_key($_GET, ['route' => '']));
 
 /* The API is off until an administrator enables it; while it is off every
  * request gets the same empty 404. */

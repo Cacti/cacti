@@ -268,6 +268,20 @@ test('Request exposes the whole query, the normalised headers and the raw body',
 		->and($req->body())->toBe('raw body');
 });
 
+test('a request keeps everything but its query when that is replaced', function () : void {
+	$req = Request::create('POST', '/v1/hosts?route=x&a=1', [], ['f' => '2'], ['X-Api-Key' => 'k'], [], 'raw body')->withParams(['id' => '7']);
+	$new = $req->withQuery(['a' => '1']);
+
+	expect($new->allQuery())->toBe(['a' => '1'])
+		->and($new->method())->toBe('POST')
+		->and($new->path())->toBe('/v1/hosts')
+		->and($new->post('f'))->toBe('2')
+		->and($new->header('X-Api-Key'))->toBe('k')
+		->and($new->param('id'))->toBe('7')
+		->and($new->body())->toBe('raw body')
+		->and($req->allQuery())->toBe(['route' => 'x', 'a' => '1']);
+});
+
 test('an empty JSON body is an empty array, and one that is not an array or object is refused', function (string $body, mixed $expected) : void {
 	$req = Request::create('POST', '/', [], [], [], [], $body);
 
