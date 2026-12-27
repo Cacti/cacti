@@ -17,6 +17,8 @@
  +-------------------------------------------------------------------------+
  */
 
+use Cacti\Http\Request;
+
 // My API Keys sub-tab and the key create, renew and revoke actions.
 
 /**
@@ -126,26 +128,9 @@ function rest_api_keys_create(int $user_id) : void {
 		return;
 	}
 
-	$requested = get_nfilter_request_var('scopes');
-	$requested = is_array($requested) ? $requested : ['*'];
-	$choices   = rest_api_scope_choices($user_id);
-	$scopes    = [];
-
-	foreach ($requested as $scope) {
-		$scope = rest_api_str($scope);
-
-		if ($scope === '*') {
-			$scopes = ['*'];
-
-			break;
-		}
-
-		if (isset($choices[$scope])) {
-			$scopes[] = $scope;
-		}
-	}
-
-	$scopes = rest_api_scopes_normalize($scopes);
+	// the posted form only: a cookie of the same name must not change what a key may do
+	$form   = Request::fromGlobals();
+	$scopes = rest_api_requested_scopes($form->post('scopes'), rest_api_scope_choices($user_id));
 
 	if ($scopes === false) {
 		raise_message('rest_api_err', __('Select the resources the key may use.'), MESSAGE_LEVEL_ERROR);
@@ -153,7 +138,7 @@ function rest_api_keys_create(int $user_id) : void {
 		return;
 	}
 
-	$cidrs = rest_api_cidrs_normalize(rest_api_str(get_nfilter_request_var('cidrs')));
+	$cidrs = rest_api_cidrs_normalize(rest_api_str($form->post('cidrs')));
 
 	if ($cidrs === false) {
 		raise_message('rest_api_err', __('Allowed Networks must be IP addresses or CIDR ranges.'), MESSAGE_LEVEL_ERROR);

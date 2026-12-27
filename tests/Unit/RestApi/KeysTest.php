@@ -59,6 +59,19 @@ describe('API keys', function () {
 		expect((int) shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code)))->toBeGreaterThanOrEqual(7199)->toBeLessThanOrEqual(7201);
 	});
 
+	it('takes only scopes the user may pick from the create form, and never all of them unasked', function (mixed $requested, string|false $scopes) {
+		expect(rest_api_requested_scopes($requested, ['devices' => 'Devices', 'graphs' => 'Graphs']))->toBe($scopes);
+	})->with([
+		'one'              => [['devices'], 'devices'],
+		'all'              => [['devices', '*'], '*'],
+		'not a choice'     => [['devices', 'keys'], 'devices'],
+		'no valid choice'  => [['keys'], false],
+		'nothing'          => [[], false],
+		'field left out'   => [null, false],
+		'not a list'       => ['*', false],
+		'nested value'     => [[['*']], false],
+	]);
+
 	it('derives status from revocation, grace and expiry', function (array $key, string $status) {
 		expect(rest_api_key_status($key, strtotime('2026-06-01 12:00:00')))->toBe($status);
 	})->with([

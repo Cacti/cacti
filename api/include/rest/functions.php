@@ -321,6 +321,21 @@ function rest_api_key_hash(string $secret) : string {
 }
 
 /**
+ * The scopes picked in the create form. Choosing nothing is refused rather
+ * than read as every scope.
+ *
+ * @param mixed                $requested Posted scopes.
+ * @param array<string,string> $choices   Scopes the user may pick, with their labels.
+ *
+ * @return string|false Comma separated scopes, or false when none is valid.
+ */
+function rest_api_requested_scopes(mixed $requested, array $choices) : string|false {
+	$requested = array_map('rest_api_str', is_array($requested) ? $requested : []);
+
+	return rest_api_scopes_normalize(in_array('*', $requested, true) ? ['*'] : array_values(array_intersect($requested, array_map('strval', array_keys($choices)))));
+}
+
+/**
  * Normalise a scope list. '*' means every resource the user may see. An empty
  * list or an entry that is no scope name is refused, not read as '*'.
  *
