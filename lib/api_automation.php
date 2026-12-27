@@ -5537,7 +5537,7 @@ function automation_tree_rule_create_tree(array $tree_data, array $branch_data) 
 			}
 		}
 
-		if (!$tree_id || !api_tree_acquire_write_lock($tree_id)) {
+		if (!api_tree_acquire_write_lock($tree_id)) {
 			return [0, 0];
 		}
 
