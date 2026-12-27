@@ -587,6 +587,19 @@ describe('refusals that change nothing', function () {
 
 		expect($e->reason)->toBe('KEY_LIMIT_REACHED');
 		expect(rest_api_request_state()['committed'])->toBeFalse();
+
+		// once the key may exist a retry must not make a second one
+		$GLOBALS['rest_api_test_db']['cell']   = 0;
+		$GLOBALS['rest_api_test_insert_id'] = 0;
+
+		try {
+			rest_api_test_write_error(fn () => rest_api_key_create_api(['display_name' => 'ci'], ['user_id' => 1, 'key_id' => 0, 'scopes' => '*']));
+
+			expect(rest_api_request_state()['committed'])->toBeTrue();
+		} finally {
+			unset($GLOBALS['rest_api_test_insert_id']);
+			rest_api_request_committed(false);
+		}
 	});
 });
 
@@ -956,7 +969,7 @@ describe('housekeeping of changes', function () {
 		expect($sql)->toContain('DELETE FROM rest_api_operations')->toContain('INTERVAL 7 DAY');
 	});
 
-	it('runs queued operations, including poll ones, after each poller run', function () {
+	it('runs the operations that wait for the poller after each run, and leaves the others to a worker', function () {
 		$GLOBALS['rest_api_test_settings']['rest_api_last_maintenance'] = (string) time();
 
 		rest_api_poller_bottom();
@@ -964,7 +977,18 @@ describe('housekeeping of changes', function () {
 		$sql = implode("\n", array_column($GLOBALS['rest_api_test_sql'], 0));
 
 		expect($sql)->toContain("WHERE state = 'queued'");
-		expect(end($GLOBALS['rest_api_test_sql'])[1])->toContain('device.poll');
+
+		$taken = array_values(array_filter($GLOBALS['rest_api_test_sql'], fn (array $q): bool => str_contains($q[0], 'AND id NOT IN')));
+
+		expect($taken[0][1])->toBe(['device.poll', 0]);
+		expect($GLOBALS['rest_api_test_calls'])->toBe([]);
+
+		$GLOBALS['rest_api_test_settings']['path_php_binary'] = '/usr/bin/php';
+		$GLOBALS['rest_api_test_db']['cell']                  = fn (string $sql): int => str_contains($sql, 'COUNT(*)') ? 1 : 0;
+
+		rest_api_poller_bottom();
+
+		expect($GLOBALS['rest_api_test_calls'][0][2])->toContain('--run-operations');
 	});
 
 	it('logs a failed operations run and carries on', function () {

@@ -50,6 +50,15 @@ describe('API keys', function () {
 		expect(rest_api_key_hash('secret'))->not->toBe($a);
 	});
 
+	it('reads the clock of the database, which can be in another time zone', function () {
+		// asked once per request, so in a process of its own
+		$code = 'function db_fetch_cell(string $sql) { return date("Y-m-d H:i:s", time() + 7200); } function rest_api_str(mixed $v): string { return (string) $v; }'
+			. substr($source = (string) file_get_contents((string) (new ReflectionFunction('rest_api_db_time'))->getFileName()), $start = (int) strpos($source, 'function rest_api_db_time'), (int) strpos($source, "\n}\n", $start) + 3 - $start)
+			. 'print rest_api_db_time() - time();';
+
+		expect((int) shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code)))->toBeGreaterThanOrEqual(7199)->toBeLessThanOrEqual(7201);
+	});
+
 	it('derives status from revocation, grace and expiry', function (array $key, string $status) {
 		expect(rest_api_key_status($key, strtotime('2026-06-01 12:00:00')))->toBe($status);
 	})->with([

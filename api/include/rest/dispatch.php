@@ -375,7 +375,10 @@ function rest_api_authenticate(Request $request) : void {
 	$auth = rest_api_key_authenticate($token, $state['ip']);
 
 	if (!is_array($auth)) {
-		rest_api_authfail_record($state['ip']);
+		// only guesses count: a client that still uses an old key would block every other client at its address
+		if ($auth === 'malformed' || $auth === 'invalid') {
+			rest_api_authfail_record($state['ip']);
+		}
 
 		throw rest_api_auth_error($auth);
 	}

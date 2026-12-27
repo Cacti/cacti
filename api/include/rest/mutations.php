@@ -1295,7 +1295,16 @@ function rest_api_op_device_response(array $row, int $device_id) : array {
 		return [];
 	}
 
-	$data = rest_api_run_query($res, rest_api_int($row['user_id'] ?? 0), [], [['id', 'eq', [$device_id]]], true)['data'];
+	// the work is done, also on a disabled device its owner hides
+	$hide = rest_api_acl_hide_disabled();
+
+	rest_api_acl_hide_disabled(false);
+
+	try {
+		$data = rest_api_run_query($res, rest_api_int($row['user_id'] ?? 0), [], [['id', 'eq', [$device_id]]], true)['data'];
+	} finally {
+		rest_api_acl_hide_disabled($hide);
+	}
 
 	return ['@type' => 'type.googleapis.com/cacti.restapi.v1.Device'] + (is_array($data) ? $data : []);
 }

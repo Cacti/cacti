@@ -634,6 +634,25 @@ function rest_api_key_revoke(int $key_id, int $by, string $reason = '') : bool {
 }
 
 /**
+ * The current time as strtotime() reads the database's clock.
+ *
+ * Expiry times are written with NOW().  PHP and the database can be set to
+ * different time zones, and time() would then be hours off.
+ *
+ * @return int
+ */
+function rest_api_db_time() : int {
+	static $offset = null;
+
+	if ($offset === null) {
+		$now    = rest_api_str(db_fetch_cell('SELECT NOW()'));
+		$offset = preg_match('/^\d{4}-/', $now) ? (int) strtotime($now) - time() : 0;
+	}
+
+	return time() + $offset;
+}
+
+/**
  * Lifecycle status of a key row.
  *
  * @param RestApiRow $key Key row.
@@ -642,11 +661,11 @@ function rest_api_key_revoke(int $key_id, int $by, string $reason = '') : bool {
  * @return string active|expiring|grace|expired|revoked
  */
 function rest_api_key_status(array $key, ?int $now = null) : string {
-	$now = $now ?? time();
-
 	if (!empty($key['revoked'])) {
 		return 'revoked';
 	}
+
+	$now = $now ?? (empty($key['grace_until']) && empty($key['expires']) ? time() : rest_api_db_time());
 
 	if (!empty($key['grace_until'])) {
 		return strtotime((string) $key['grace_until']) > $now ? 'grace' : 'expired';
@@ -836,7 +855,7 @@ function rest_api_key_authenticate(string $token, string $ip) : array|string {
  * @return void
  */
 function rest_api_key_touch(array $key, string $ip, string $path) : void {
-	if (!empty($key['last_used']) && strtotime((string) $key['last_used']) > time() - 10 && $key['last_ip'] === $ip) {
+	if (!empty($key['last_used']) && strtotime((string) $key['last_used']) > rest_api_db_time() - 10 && $key['last_ip'] === $ip) {
 		db_execute_prepared('UPDATE rest_api_keys
 			SET use_count = use_count + 1
 			WHERE id = ?',

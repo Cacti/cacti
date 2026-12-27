@@ -80,3 +80,7 @@ client must work against both.
 The rest stands: tokens belong to a user, are scoped and revocable, and only a
 keyed hash is stored; every versioned route is denied without one; and each
 resource declares the permission it needs, checked against the existing realms.
+
+Reads also follow the user's *Hide Disabled* setting, as pages outside the
+Console do, and that setting is on by default. A disabled device then answers
+404; to read disabled devices, turn the setting off for the key's owner.

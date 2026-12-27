@@ -295,8 +295,8 @@ function rest_api_operation_cancel(int $id) : void {
 }
 
 /**
- * Run queued operations within a time budget. Called from poller_bottom
- * (after_poll true) and by the background worker a request starts.
+ * Run queued operations within a time budget. The poller runs those that
+ * wait for it (after_poll true), a background worker the others.
  *
  * @param int                                        $budget     Seconds to spend.
  * @param bool                                       $after_poll A poller cycle has just finished.
@@ -331,7 +331,7 @@ function rest_api_operations_run(int $budget = 60, bool $after_poll = false, ?ar
 	}
 
 	$verbs = array_keys(array_filter($handlers, function (array $handler) use ($after_poll): bool {
-		return $after_poll || !$handler['after_poll'];
+		return $after_poll === $handler['after_poll'];
 	}));
 
 	if (!cacti_sizeof($verbs)) {
@@ -528,6 +528,11 @@ function rest_api_poller_bottom() : void {
 
 	try {
 		rest_api_operations_run(60, true);
+
+		// a slow one must not hold up the poller
+		if (rest_api_operations_waiting()) {
+			rest_api_operations_kick();
+		}
 	} catch (Throwable $e) {
 		cacti_log('WARNING: RESTAPI operations failed: ' . $e->getMessage(), false, 'RESTAPI');
 	}
