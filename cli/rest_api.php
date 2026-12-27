@@ -55,13 +55,13 @@ foreach (['days', 'revoke-key'] as $option) {
 	}
 }
 
-if (!cacti_sizeof($opts) || isset($opts['help']) || isset($opts['h'])) {
+if (!cacti_sizeof($opts) || isset($opts['help']) || isset($opts['h']) || isset($opts['H'])) {
 	rest_api_cli_usage();
 
 	exit(0);
 }
 
-if (isset($opts['version']) || isset($opts['V'])) {
+if (isset($opts['version']) || isset($opts['v']) || isset($opts['V'])) {
 	print 'Cacti REST API utility, Version ' . CACTI_VERSION . PHP_EOL;
 
 	exit(0);
