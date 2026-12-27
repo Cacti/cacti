@@ -475,4 +475,12 @@ describe('approving a plugin resource', function () {
 		expect([$stale, $logs, $fresh, count($GLOBALS['rest_api_test_log'])])->toBe([false, 0, true, 1]);
 		expect(end($GLOBALS['rest_api_test_sql'])[1])->toBe([1, 'example', 'items', 'new']);
 	});
+
+	it('is withdrawn whatever the definition looks like now', function () {
+		$GLOBALS['rest_api_test_affected'] = [1];
+
+		expect(rest_api_resource_review(false, 'example', 'items', '', 1))->toBeTrue();
+		expect(end($GLOBALS['rest_api_test_sql'])[1])->toBe([1, 'example', 'items']);
+		expect($GLOBALS['rest_api_test_log'])->toHaveCount(1);
+	});
 });

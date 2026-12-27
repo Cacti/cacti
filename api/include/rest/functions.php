@@ -577,8 +577,31 @@ function rest_api_key_create(int $user_id, string $name, int $days, string $scop
 }
 
 /**
+ * Whether a user may hold no further key. A key that was renewed is not
+ * counted, since its replacement is. A limit of 0 allows no keys at all.
+ *
+ * @param int $user_id   User.
+ * @param int $replacing Key the new one replaces, 0 for none.
+ *
+ * @return bool
+ */
+function rest_api_key_limit_reached(int $user_id, int $replacing = 0) : bool {
+	$active = rest_api_int(db_fetch_cell_prepared('SELECT COUNT(*)
+		FROM rest_api_keys
+		WHERE user_id = ?
+		AND id <> ?
+		AND revoked = ""
+		AND rotated_to = 0
+		AND (expires IS NULL OR expires > NOW())',
+		[$user_id, $replacing]));
+
+	return $active >= rest_api_setting_int('rest_api_key_max_per_user', 0, 1000);
+}
+
+/**
  * Renew a key: issue a replacement with the same name, scopes and CIDRs, and
- * let the old key keep working until the grace period ends.
+ * let the old key keep working until the grace period ends. An expired key
+ * is not revived, and the replacement counts towards the key limit.
  *
  * @param int $key_id Key to renew.
  * @param int $by     Acting user.
@@ -589,10 +612,15 @@ function rest_api_key_rotate(int $key_id, int $by) : array|false {
 	$old = rest_api_row(db_fetch_row_prepared('SELECT *
 		FROM rest_api_keys
 		WHERE id = ?
-		AND revoked = ""',
+		AND revoked = ""
+		AND (expires IS NULL OR expires > NOW())',
 		[$key_id]));
 
 	if (!cacti_sizeof($old) || !empty($old['rotated_to'])) {
+		return false;
+	}
+
+	if (rest_api_key_limit_reached((int) $old['user_id'], $key_id)) {
 		return false;
 	}
 

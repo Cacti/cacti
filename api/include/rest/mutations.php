@@ -1163,17 +1163,9 @@ function rest_api_key_create_api(array $values, array $ctx) : array {
 		}
 	}
 
-	$active = rest_api_int(db_fetch_cell_prepared("SELECT COUNT(*)
-		FROM rest_api_keys
-		WHERE user_id = ?
-		AND revoked = ''
-		AND (expires IS NULL OR expires > NOW())",
-		[$user_id]));
-
-	$max = rest_api_setting_int('rest_api_key_max_per_user', 0, 1000);
-
-	if ($active >= $max) {
-		$e = new Rest_Api_Error(429, 'KEY_LIMIT_REACHED', 'You already have the maximum number of keys (' . $max . '); revoke one first', ['max' => $max]);
+	if (rest_api_key_limit_reached($user_id)) {
+		$max = rest_api_setting_int('rest_api_key_max_per_user', 0, 1000);
+		$e   = new Rest_Api_Error(429, 'KEY_LIMIT_REACHED', 'You already have the maximum number of keys (' . $max . '); revoke one first', ['max' => $max]);
 
 		$e->canonical = 'RESOURCE_EXHAUSTED';
 

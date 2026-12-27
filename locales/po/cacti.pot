@@ -2030,7 +2030,7 @@ msgid "A replacement key was issued. The old key keeps working for %d days."
 msgstr ""
 
 #: api/include/rest/ui/page_keys.php
-msgid "The key could not be renewed."
+msgid "The key could not be renewed. It has expired or was already renewed, or you have more active keys than allowed."
 msgstr ""
 
 #: api/include/rest/ui/page_keys.php
@@ -15566,7 +15566,7 @@ msgid "Maximum Keys per User"
 msgstr ""
 
 #: include/global_settings.php
-msgid "Active keys a user may hold at once. 0 stops users from creating keys, on the web pages and through the API."
+msgid "Active keys a user may hold at once. 0 stops users from creating or renewing keys, on the web pages and through the API."
 msgstr ""
 
 #: include/global_settings.php

@@ -87,7 +87,7 @@ function rest_api_keys_post(string $action, int $user_id) : never {
 
 				raise_message('rest_api_ok', __('A replacement key was issued. The old key keeps working for %d days.', rest_api_setting_int('rest_api_key_grace_days', 0, 90)), MESSAGE_LEVEL_INFO);
 			} else {
-				raise_message('rest_api_err', __('The key could not be renewed.'), MESSAGE_LEVEL_ERROR);
+				raise_message('rest_api_err', __('The key could not be renewed. It has expired or was already renewed, or you have more active keys than allowed.'), MESSAGE_LEVEL_ERROR);
 			}
 		}
 	}
@@ -120,7 +120,7 @@ function rest_api_keys_create(int $user_id) : void {
 		return;
 	}
 
-	if (rest_api_ui_active_key_count($user_id) >= rest_api_setting_int('rest_api_key_max_per_user', 0, 1000)) {
+	if (rest_api_key_limit_reached($user_id)) {
 		raise_message('rest_api_err', __('You already have the maximum number of active keys.'), MESSAGE_LEVEL_ERROR);
 
 		return;
