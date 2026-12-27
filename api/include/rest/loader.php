@@ -22,7 +22,7 @@
  * constants, so including them does nothing by itself.
  */
 
-foreach (['functions', 'response', 'context', 'filter', 'acl', 'registry', 'builtin', 'query', 'export', 'proto', 'openapi', 'ratelimit', 'router', 'write', 'operations', 'mutations', 'batch', 'dispatch'] as $rest_api_file) {
+foreach (['functions', 'response', 'context', 'filter', 'acl', 'registry', 'builtin', 'query', 'export', 'proto', 'openapi', 'ratelimit', 'router', 'write', 'operations', 'mutations', 'batch', 'monitoring', 'dispatch'] as $rest_api_file) {
 	require_once(__DIR__ . '/' . $rest_api_file . '.php');
 }
 

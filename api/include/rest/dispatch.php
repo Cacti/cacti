@@ -523,6 +523,34 @@ function rest_api_dispatch(array $route, array $user, array $key, array $headers
 	$route_res = $route['res'];
 
 	switch ($route['type']) {
+		case 'insight':
+			$tool = rest_api_insights($user_id, $scopes)[REST_API_INSIGHTS[$route['child']]] ?? null;
+
+			if ($tool === null) {
+				throw new Rest_Api_Error(404, 'UNKNOWN_PATH', 'Monitoring operation unavailable');
+			}
+
+			if (str_starts_with($route['child'], 'graphs/')) {
+				rest_api_require_local_rrd();
+				rest_api_require_graph((int) $route['id'], $user_id);
+			}
+
+			return rest_api_send(200, rest_api_insight_run($route, $tool, $query), $headers, 'application/json', false);
+		case 'metrics':
+			if ($scopes !== '*' || !rest_api_user_is_admin($user_id) || !rest_api_user_has_realm($user_id, 'host.php')) {
+				throw new Rest_Api_Error(403, 'PERMISSION_DENIED', 'Metrics require an unrestricted key, API administration and device access');
+			}
+
+			$headers['Content-Type'] = 'text/plain; version=0.0.4; charset=utf-8';
+			$headers['Cache-Control'] = 'private, no-store';
+
+			return rest_api_body_response(rest_api_metrics($user_id), 200, $headers);
+		case 'sync':
+			if ($route_res === null || array_diff(array_keys($query), ['pretty'])) {
+				throw new Rest_Api_Error(400, 'UNKNOWN_PARAMETER', 'Send inventory cursors in the request body');
+			}
+
+			return rest_api_send(200, rest_api_inventory_sync($route_res, $user_id, rest_api_request_body()), $headers);
 		case 'index':
 			$list = [];
 
@@ -807,6 +835,14 @@ function rest_api_write_dispatch(array $route, array $user, array $key, array $h
 
 	$allowed = array_merge(['request_id', 'pretty'], rest_api_write_params($type, $write));
 
+	if (in_array($type, ['create', 'update'], true) && in_array($res['path'], ['devices', 'sites'], true)) {
+		$allowed[] = 'validate_only';
+
+		if (array_key_exists('validate_only', $query) && !in_array($query['validate_only'], ['true', 'false'], true)) {
+			throw new Rest_Api_Error(400, 'INVALID_VALUE', 'validateOnly must be true or false', field: 'validateOnly');
+		}
+	}
+
 	foreach (array_keys($query) as $param) {
 		if (!in_array($param, $allowed, true)) {
 			$names = rest_api_json_names($allowed);
@@ -823,6 +859,13 @@ function rest_api_write_dispatch(array $route, array $user, array $key, array $h
 	// a custom method's whole request message is its body, retry key included
 	$body_request_ids = $type === 'write-method' || $batch ? rest_api_request_id_from_body($body) : [];
 	$request_id       = rest_api_request_id(rest_api_str($_SERVER['HTTP_IDEMPOTENCY_KEY'] ?? ''), $query['request_id'] ?? null, ...$body_request_ids);
+
+	if (($query['validate_only'] ?? '') === 'true') {
+		// A preview consumes no retry key. A later write with the same key must run.
+		$preview = rest_api_write_perform($route, $write, $ctx, $body, $query, rest_api_str($_SERVER['HTTP_IF_MATCH'] ?? ''));
+
+		return rest_api_send(200, $preview, $headers);
+	}
 
 	if ($request_id !== '') {
 		$stored = rest_api_request_begin($key_id, $request_id, rest_api_request_fingerprint($type, rest_api_route_target($route), $query, $body));
@@ -895,6 +938,10 @@ function rest_api_write_perform(array $route, array $write, array $ctx, array $b
 		}
 
 		$values = rest_api_write_values($body, rest_api_write_fields($write, true), array_keys($res['fields']), true);
+
+		if (($params['validate_only'] ?? '') === 'true') {
+			return rest_api_preview($res, $write, $user_id, $values);
+		}
 
 		// a core function can write rows and then exit or fail, so from here a retry must not create a second object
 		rest_api_request_committed();
@@ -992,6 +1039,10 @@ function rest_api_write_change(array $route, array $write, array $ctx, array $bo
 			}
 
 			$values = rest_api_write_values($body, $fields, array_keys($res['fields']), false, rest_api_write_mask($params['update_mask'] ?? null, $fields, $body));
+
+			if (($params['validate_only'] ?? '') === 'true') {
+				return rest_api_preview($res, $write, $user_id, $values, $current);
+			}
 
 			if (cacti_sizeof($values)) {
 				call_user_func(rest_api_write_handler($write, 'update'), $id, $values, $current, $ctx);

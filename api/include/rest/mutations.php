@@ -350,6 +350,19 @@ function rest_api_device_defaults() : array {
 }
 
 /**
+ * Validate device references for both previews and saves.
+ *
+ * @param array<string,mixed> $v Device configuration.
+ *
+ * @return void
+ */
+function rest_api_device_references(array $v) : void {
+	rest_api_write_reference('host_template', rest_api_int($v['host_template_id']), 'hostTemplateId');
+	rest_api_write_reference('sites', rest_api_int($v['site_id']), 'siteId');
+	rest_api_write_reference('poller', rest_api_int($v['poller_id']), 'pollerId', false);
+}
+
+/**
  * Save a device through api_device_save().
  *
  * @param int                 $id Device id, 0 to create.
@@ -367,9 +380,7 @@ function rest_api_device_save(int $id, array $v) : int {
 	include_once(CACTI_PATH_LIBRARY . '/snmp.php');
 	include_once(CACTI_PATH_LIBRARY . '/data_query.php');
 
-	rest_api_write_reference('host_template', rest_api_int($v['host_template_id']), 'hostTemplateId');
-	rest_api_write_reference('sites', rest_api_int($v['site_id']), 'siteId');
-	rest_api_write_reference('poller', rest_api_int($v['poller_id']), 'pollerId', false);
+	rest_api_device_references($v);
 
 	$saved = rest_api_cacti_call(function () use ($id, $v): mixed {
 		$str = function (string $name) use ($v): string {

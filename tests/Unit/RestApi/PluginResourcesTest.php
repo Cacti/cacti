@@ -140,8 +140,9 @@ describe('OpenAPI document', function () {
 		$GLOBALS['rest_api_test_denied_realms'] = [REST_API_REALM_EDIT, 3];
 		$spec                                  = rest_api_openapi_spec(9010);
 
-		foreach ($spec['paths'] as $methods) {
-			expect(array_keys($methods))->toBe(['get']);
+		foreach ($spec['paths'] as $path => $methods) {
+			// Sync is a read with a client inventory in the request body.
+			expect(array_keys($methods))->toBe(str_ends_with($path, ':sync') ? ['post'] : ['get']);
 		}
 
 		$fields = $spec['components']['schemas']['Device']['properties'];
@@ -224,10 +225,10 @@ describe('OpenAPI document', function () {
 		$device  = $spec['paths']['/devices/{id}'];
 
 		expect($devices['post']['requestBody']['content']['application/json']['schema']['required'])->toBe(['description', 'hostname']);
-		expect(array_column($devices['post']['parameters'], 'name'))->toBe(['Idempotency-Key', 'requestId']);
+		expect(array_column($devices['post']['parameters'], 'name'))->toBe(['Idempotency-Key', 'requestId', 'validateOnly']);
 		expect($devices['post']['responses'])->toHaveKeys(['200', '403', '409']);
 
-		expect(array_column($device['patch']['parameters'], 'name'))->toBe(['id', 'updateMask', 'If-Match', 'Idempotency-Key', 'requestId']);
+		expect(array_column($device['patch']['parameters'], 'name'))->toBe(['id', 'updateMask', 'If-Match', 'Idempotency-Key', 'requestId', 'validateOnly']);
 		expect($device['patch']['requestBody']['content']['application/json']['schema']['properties'])->toHaveKeys(['etag', 'hostTemplateId', 'snmpCommunity']);
 		expect($spec['paths']['/trees/{id}/items']['post']['requestBody'])->toBeArray();
 		expect($spec['paths']['/treeItems/{id}']['patch']['requestBody']['content']['application/json']['schema']['properties'])->not->toHaveKey('parentId');
@@ -243,7 +244,8 @@ describe('OpenAPI document', function () {
 		expect($spec['components']['schemas']['KeyCreated']['properties']['key'])->toMatchArray(['type' => 'string', 'readOnly' => true]);
 		expect($spec['components']['schemas']['KeyCreated']['properties'])->toHaveKeys(array_keys($spec['components']['schemas']['Key']['properties']));
 		expect($spec['components']['schemas']['Key']['properties'])->not->toHaveKey('key');
-		expect($spec['paths']['/sites']['post']['responses']['200']['content']['application/json']['schema'])->toBe(['$ref' => '#/components/schemas/Site']);
+		expect($spec['paths'])->toHaveKeys(['/sites:sync', '/devices:sync']);
+		expect($spec['paths']['/sites']['post']['responses']['200']['content']['application/json']['schema']['anyOf'][0])->toBe(['$ref' => '#/components/schemas/Site']);
 		expect($spec['paths']['/graphs/{id}'])->toHaveKey('delete')->not->toHaveKey('patch');
 		expect($spec['paths']['/dataTemplates'])->not->toHaveKey('post');
 

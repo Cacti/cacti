@@ -1123,3 +1123,79 @@ describe('the key limit', function () {
 		expect($made)->toBe(1);
 	});
 });
+
+describe('HTTP: inventory and monitoring', function () {
+	it('previews a change without storing it or consuming a retry key', function () {
+		$headers = ['Idempotency-Key' => 'preview-' . bin2hex(random_bytes(8))];
+		$input = ['displayName' => 'e2e preview', 'city' => 'Toronto'];
+		$preview = rest_api_e2e('/sites?validateOnly=true', $headers, 'POST', $input);
+		expect($preview['json']['validateOnly'])->toBeTrue();
+		expect((int) db_fetch_cell("SELECT COUNT(*) FROM sites WHERE name = 'e2e preview'"))->toBe(0);
+		$created = rest_api_e2e('/sites', $headers, 'POST', $input)['json'];
+		$path = '/' . $created['name'];
+
+		try {
+			$change = ['city' => 'Montreal'];
+			$preview = rest_api_e2e($path . '?validateOnly=true', [], 'PATCH', $change);
+			expect($preview['json']['changes'])->toBe([['field' => 'city', 'before' => 'Toronto', 'after' => 'Montreal']]);
+			expect(rest_api_e2e($path . '?validateOnly=true', ['If-Match' => '"old"'], 'PATCH', $change)['status'])->toBe(412);
+			expect(rest_api_e2e($path . '?validateOnly=maybe', [], 'PATCH', $change)['status'])->toBe(400);
+			expect(rest_api_e2e($path . '?validateOnly=true', [], 'DELETE')['status'])->toBe(400);
+			expect(rest_api_e2e($path)['json']['city'])->toBe('Toronto');
+		} finally {
+			rest_api_e2e($path, [], 'DELETE');
+		}
+	});
+
+	it('redacts write-only fields and checks device references during validation', function () {
+		$input = ['description' => 'Preview', 'hostname' => '192.0.2.90', 'snmpCommunity' => 'example-private-value'];
+		$response = rest_api_e2e('/devices?validateOnly=true', [], 'POST', $input);
+		expect($response['status'])->toBe(200);
+		expect($response['body'])->not->toContain($input['snmpCommunity']);
+		expect($response['json']['changes'])->toContain(['field' => 'snmpCommunity', 'redacted' => true]);
+		expect(rest_api_e2e('/devices?validateOnly=true', [], 'POST', $input + ['siteId' => 9999999])['status'])->toBe(400);
+		$invalid = $input + ['snmpVersion' => 3, 'snmpAuthProtocol' => 'SHA', 'snmpPassword' => 'short'];
+		expect(rest_api_e2e('/devices?validateOnly=true', [], 'POST', $invalid)['status'])->toBe(400);
+		expect(rest_api_e2e('/devices/1?validateOnly=true', [], 'PATCH', $invalid)['status'])->toBe(400);
+	});
+
+	it('synchronizes only new, changed and removed sites', function () {
+		$site = rest_api_e2e('/sites', [], 'POST', ['displayName' => 'sync site'])['json'];
+		$id = $site['id'];
+		$sync = fn ($known) => rest_api_e2e('/sites:sync', [], 'POST', ['afterId' => $id - 1, 'known' => $known])['json'];
+		$path = '/' . $site['name'];
+
+		try {
+			$first = $sync([])['changes'][0];
+			expect($first['resource']['name'])->toBe($site['name']);
+			$known = [$id => $first['fingerprint']];
+			expect($sync($known)['changes'])->toBe([]);
+			rest_api_e2e($path, [], 'PATCH', ['city' => 'Vienna']);
+			expect($sync($known)['changes'][0]['resource']['city'])->toBe('Vienna');
+		} finally {
+			rest_api_e2e($path, [], 'DELETE');
+		}
+
+		expect($sync($known)['removed'])->toBe([$site['name']]);
+		expect(rest_api_e2e('/devices:sync', [], 'POST', [])['status'])->toBe(200);
+		expect(rest_api_e2e('/devices:sync', [], 'POST', ['known' => [1 => 'bad']])['status'])->toBe(400);
+	});
+
+	it('serves authenticated Prometheus gauges and only exposed monitoring operations', function () {
+		$response = rest_api_e2e('/metrics');
+		expect($response['status'])->toBe(200);
+		expect($response['headers']['content-type'])->toContain('text/plain; version=0.0.4');
+		expect($response['body'])->toContain('# TYPE cacti_devices gauge', 'cacti_devices{state="up"} ', 'cacti_poll_errors ');
+		$paths = rest_api_e2e('/openapi.json')['json']['paths'];
+		if (!isset($paths['/events'])) {
+			expect(rest_api_e2e('/events')['status'])->toBe(404);
+
+			return;
+		}
+		foreach (['/events', '/devices/1:diagnose', '/pollers/1/statistics', '/topology', '/interfaces', '/diagnostics/coverage'] as $url) {
+			expect(rest_api_e2e($url)['status'])->toBe(200, $url);
+		}
+		expect(rest_api_e2e('/events?limit=0')['status'])->toBe(400);
+		expect(rest_api_e2e('/devices/1:diagnose?name=devices/2')['status'])->toBe(400);
+	});
+});

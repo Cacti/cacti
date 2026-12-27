@@ -600,6 +600,73 @@ function rest_api_openapi_spec(int $user_id, string $scopes = '*') : array {
 
 	$spec['tags'] = array_merge($spec['tags'], array_values($tags));
 
+	foreach (['devices', 'sites'] as $collection) {
+		$path = '/' . $collection;
+
+		if (!isset($spec['paths'][$path]['get'])) {
+			continue;
+		}
+
+		$spec['paths'][$path . ':sync']['post'] = [
+			'summary' => 'Compare up to 100 known configuration fingerprints in ascending id order',
+			'operationId' => 'sync' . ucfirst($collection),
+			'requestBody' => ['content' => ['application/json' => ['schema' => ['type' => 'object', 'properties' => [
+				'afterId' => ['type' => 'integer', 'minimum' => 0],
+				'known' => ['type' => 'object', 'maxProperties' => 100, 'additionalProperties' => ['type' => 'string', 'pattern' => '^[a-f0-9]{32}$']],
+			]]]]],
+			'responses' => ['200' => ['description' => 'Changed resources and fingerprints, removed names and nextId. Resume until nextId is null.']] + $errors,
+		];
+
+		foreach ([$path => 'post', $path . '/{id}' => 'patch'] as $target => $method) {
+			if (isset($spec['paths'][$target][$method])) {
+				/** @var array{parameters:array<int,mixed>,responses:array<int,array{content:array<string,array{schema:mixed}>}>} $operation */
+				$operation = $spec['paths'][$target][$method];
+				$operation['parameters'][] = [
+					'name' => 'validateOnly', 'in' => 'query', 'schema' => ['type' => 'boolean'],
+					'description' => 'Validate input and return field changes without saving. Write-only fields are redacted.',
+				];
+				$original = $operation['responses']['200']['content']['application/json']['schema'];
+				$operation['responses']['200']['content']['application/json']['schema'] = ['anyOf' => [$original, [
+					'type' => 'object', 'required' => ['validateOnly', 'changes'], 'properties' => [
+						'validateOnly' => ['const' => true], 'changes' => ['type' => 'array', 'items' => ['type' => 'object']],
+					],
+				]]];
+				$spec['paths'][$target][$method] = $operation;
+			}
+		}
+	}
+
+	if ($scopes === '*' && rest_api_user_is_admin($user_id) && rest_api_user_has_realm($user_id, 'host.php')) {
+		$spec['paths']['/metrics']['get'] = [
+			'summary' => 'Prometheus device and polling gauges', 'operationId' => 'getMetrics',
+			'responses' => ['200' => ['description' => 'Metrics', 'content' => ['text/plain' => ['schema' => ['type' => 'string']]]]] + $errors,
+		];
+	}
+
+	$tools = rest_api_insights($user_id, $scopes);
+
+	foreach (REST_API_INSIGHTS as $path => $id) {
+		if (!isset($tools[$id])) {
+			continue;
+		}
+
+		$tool = $tools[$id];
+		$input = (array) $tool['inputSchema'];
+		$params = [];
+
+		foreach ((array) $input['properties'] as $name => $schema) {
+			$params[] = $name === 'name'
+				? ['name' => 'id', 'in' => 'path', 'required' => true, 'schema' => ['type' => 'integer', 'minimum' => 1]]
+				: ['name' => $name, 'in' => 'query', 'required' => in_array($name, (array) $input['required'], true), 'schema' => $schema];
+		}
+
+		$spec['paths']['/' . $path]['get'] = [
+			'summary' => $tool['label'], 'description' => $tool['description'], 'operationId' => rest_api_json_name($id),
+			'parameters' => $params,
+			'responses' => ['200' => ['description' => 'Monitoring result', 'content' => ['application/json' => ['schema' => $tool['outputSchema']]]]] + $errors,
+		];
+	}
+
 	return $spec;
 }
 
