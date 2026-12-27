@@ -2321,3 +2321,74 @@ function html_tree_get_content() : void {
 
 	bottom_footer();
 }
+
+/**
+ * Only the full editor renders the item browser. Partial refreshes replace the form.
+ */
+function tree_edit_items() : void {
+	print "<table class='treeTable' style='width:100%;'>\n";
+
+	print "<tr class='even' id='tree_filter'>\n";
+	print "<td colspan='4'>";
+	print '<table><tr><td>' . __('Display') . '</td>';
+	print "<td>\n";
+	print "<select id='element'>\n";
+	print "<option id='0'>" . __('All') . '</option>';
+	print "<option id='1'>" . __('Sites') . '</option>';
+	print "<option id='2'>" . __('Devices') . '</option>';
+	print "<option id='3'>" . __('Graphs') . '</option>';
+	print '</select></td></tr></table></td></tr>';
+
+	print "<tr class='tableRow'><td class='treeArea'>\n";
+
+	html_start_box(__('Tree Items'), '100%', false, 3, 'center', '');
+
+	print "<tr class='tableRow'><td style='padding:7px;'><div id='ctree'></div></td></tr>\n";
+
+	html_end_box();
+
+	tree_edit_item_column('Site', 'sites', 'sfilter', __('Available Sites'), __('Site Name'), 'display_sites');
+	tree_edit_item_column('Device', 'hosts', 'hfilter', __('Available Devices'), __('Device Description'), 'display_hosts');
+	tree_edit_item_column('Graph', 'graphs', 'gfilter', __('Available Graphs'), __('Graph Name'), 'display_graphs');
+
+	print "</td></tr></table>\n";
+}
+
+/**
+ * Render a searchable column with the IDs used by the drag and drop handlers.
+ */
+function tree_edit_item_column(string $type, string $id, string $filter, string $title, string $heading, callable $render) : void {
+	$form = $id === 'hosts' ? 'devices' : $id;
+	print "</td><td class='treeItemsArea treeItemsArea" . htmle($type) . "'>\n";
+
+	html_start_box($title, '100%', false, 3, 'center', '');
+
+	?>
+	<tr class='even noprint'>
+		<td>
+		<form id='form_tree_<?php print htmle($form); ?>' action='tree.php'>
+			<table role='presentation' class='filterTable'>
+				<tr>
+					<td>
+						<label for='<?php print htmle($filter); ?>'><?php print __('Search'); ?></label>
+					</td>
+					<td>
+						<input type='text' class='ui-state-default ui-corner-all' id='<?php print htmle($filter); ?>' name='<?php print htmle($filter); ?>' size='25' value='<?php print htmlerv($filter); ?>'>
+					</td>
+				</tr>
+			</table>
+		</form>
+		</td>
+	</tr>
+	<?php
+
+	html_end_box(false);
+	html_start_box('', '100%', false, 3, 'center', '');
+	html_header([$heading]);
+
+	print "<tr class='tableRow'><td style='padding:7px;'><div id='" . htmle($id) . "' style='display:none;'>\n";
+	$render();
+	print "</div></td></tr>\n";
+
+	html_end_box();
+}

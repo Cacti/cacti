@@ -70,7 +70,7 @@ symlink($directory . '/outside', $directory . '/repo/escape');
 $database->prepare('INSERT INTO package_repositories VALUES (1, 1, ?, ?)')->execute([$directory . '/repo', 'fixture']);
 
 try {
-	cacti_fixture_source_function($root . '/package_import.php', 'get_repo_file', 'CactiBoundaryFixture');
+	cacti_fixture_source_function($root . '/lib/package_import.php', 'get_repo_file', 'CactiBoundaryFixture');
 
 	foreach (['package.manifest' => 'repo manifest', '../outside/package.manifest' => false, 'escape/package.manifest' => false] as $filename => $expected) {
 		if (\CactiBoundaryFixture\get_repo_file('1', $filename, true) !== $expected) {

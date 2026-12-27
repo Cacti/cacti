@@ -52,7 +52,7 @@ function cacti_log($message, $output = false, $environ = 'CMDPHP') {
 foreach (['package_repo_filename_valid', 'import_package_max_bytes', 'import_package_within_size_limit', 'import_package_get_details', 'import_get_package_info', 'import_read_package_data'] as $function) {
 	\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/import.php', $function, __NAMESPACE__);
 }
-\cacti_fixture_source_function(dirname(__DIR__, 3) . '/package_import.php', 'get_repo_file', __NAMESPACE__);
+\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/package_import.php', 'get_repo_file', __NAMESPACE__);
 $token = bin2hex(random_bytes(16));
 $count = 0;
 

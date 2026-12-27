@@ -27,6 +27,7 @@
 error_reporting(E_ALL);
 
 require(__DIR__ . '/include/cli_check.php');
+require_once(__DIR__ . '/lib/cli_flags.php');
 
 // allow the script to hang around waiting for connections.
 set_time_limit(0);
@@ -72,7 +73,7 @@ $cache              = [];
 $cache_last_refresh = false;
 
 // process command line options
-get_options();
+cacti_daemon_options('display_help', 'display_version');
 
 // start background caching process if not running
 $php            = cacti_escapeshellcmd((string) read_config_option('path_php_binary'));
@@ -189,54 +190,6 @@ function cache_refresh() : void {
 			require($path_mibcache);
 		}
 	}
-}
-
-function get_options() : array {
-	$parms = $_SERVER['argv'];
-	array_shift($parms);
-
-	$options = [];
-
-	if (sizeof($parms)) {
-		$shortopts = 'VvHh';
-
-		$longopts = [
-			'foreground',
-			'debug',
-			'version',
-			'help'
-		];
-
-		$options = getopt($shortopts, $longopts);
-
-		foreach ($options as $arg => $value) {
-			switch($arg) {
-				case 'foreground':
-				case 'debug':
-					break;
-				case 'version':
-				case 'V':
-				case 'v':
-					display_version();
-
-					exit(0);
-				case 'help':
-				case 'H':
-				case 'h':
-					display_help();
-
-					exit(0);
-
-				default:
-					print "ERROR: Invalid Argument: ($arg)" . PHP_EOL . PHP_EOL;
-					display_help();
-
-					exit(1);
-			}
-		}
-	}
-
-	return $options;
 }
 
 function display_version() : void {
