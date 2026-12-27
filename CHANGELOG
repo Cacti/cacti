@@ -141,6 +141,7 @@ Cacti CHANGELOG
 -security#GHSA-prxj-84qq-v5jq: Authorize tree node create/delete/move/rename/copy against per-tree access before mutating
 -security#GHSA-q46f-rxh6-8pw2: Bind the reverse-DNS hostname when updating automation_ips
 -security#GHSA-q8j8-p456-wr4f: Escape LIKE wildcards in the sites.php name filter
+-security#GHSA-qpc4-4j9q-wc9g: Resolve the current page name by the executed script file
 -security#GHSA-r6jp-ff29-v9qw: Escape the imported template name in the template-import preview
 -security#GHSA-v2mq-mxpw-55pf: CVE-2026-46530 Escape graph preset names rendered in the gprint presets list
 -security#GHSA-v99q-57w7-mpmg: Escape the page title rendered in the HTML title element
