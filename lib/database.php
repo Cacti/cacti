@@ -1306,6 +1306,34 @@ function db_schema_definition_valid(string $function, string $table, array $data
 }
 
 /**
+ * Build the shared part of a validated column definition. Each DDL operation
+ * handles explicit defaults separately because its timestamp rules differ.
+ *
+ * @param array $column Column name and optional type, unsigned, NULL and default attributes.
+ */
+function db_column_definition_prefix(array $column) : string {
+	$sql = '`' . $column['name'] . '`';
+
+	if (isset($column['type'])) {
+		$sql .= ' ' . $column['type'];
+	}
+
+	if (isset($column['unsigned'])) {
+		$sql .= ' unsigned';
+	}
+
+	if (isset($column['NULL']) && $column['NULL'] === false) {
+		$sql .= ' NOT NULL';
+	}
+
+	if (isset($column['NULL']) && $column['NULL'] === true && !isset($column['default'])) {
+		$sql .= ' default NULL';
+	}
+
+	return $sql;
+}
+
+/**
  * db_add_column - add a column to table
  *
  * @param string $table   The name of the table
@@ -1348,23 +1376,7 @@ function db_add_column(string $table, array $column, bool $log = true, mixed $db
 
 	if (isset($column['name'])) {
 		if (!in_array($column['name'], $columns, true)) {
-			$sql = 'ALTER TABLE `' . $table . '` ADD `' . $column['name'] . '`';
-
-			if (isset($column['type'])) {
-				$sql .= ' ' . $column['type'];
-			}
-
-			if (isset($column['unsigned'])) {
-				$sql .= ' unsigned';
-			}
-
-			if (isset($column['NULL']) && $column['NULL'] === false) {
-				$sql .= ' NOT NULL';
-			}
-
-			if (isset($column['NULL']) && $column['NULL'] === true && !isset($column['default'])) {
-				$sql .= ' default NULL';
-			}
+			$sql = 'ALTER TABLE `' . $table . '` ADD ' . db_column_definition_prefix($column);
 
 			if (isset($column['default'])) {
 				if (in_array(cacti_strtolower($column['type']), ['timestamp', 'datetime', 'date'], true) && str_contains($column['default'], 'CURRENT_TIMESTAMP')) {
@@ -1458,23 +1470,7 @@ function db_change_column(string $table, array $column, bool $log = true, mixed 
 
 		if (in_array($column['old_name'], $columns, true)) {
 			if ($column['old_name'] == $column['name'] || !in_array('name', $columns, true)) {
-				$sql = 'ALTER TABLE `' . $table . '` CHANGE `' . $column['old_name'] . '` `' . $column['name'] . '`';
-
-				if (isset($column['type'])) {
-					$sql .= ' ' . $column['type'];
-				}
-
-				if (isset($column['unsigned'])) {
-					$sql .= ' unsigned';
-				}
-
-				if (isset($column['NULL']) && $column['NULL'] === false) {
-					$sql .= ' NOT NULL';
-				}
-
-				if (isset($column['NULL']) && $column['NULL'] === true && !isset($column['default'])) {
-					$sql .= ' default NULL';
-				}
+				$sql = 'ALTER TABLE `' . $table . '` CHANGE `' . $column['old_name'] . '` ' . db_column_definition_prefix($column);
 
 				if (isset($column['default'])) {
 					if (cacti_strtolower($column['type']) == 'timestamp' && $column['default'] === 'CURRENT_TIMESTAMP') {
@@ -2009,23 +2005,7 @@ function db_update_table(string $table, array $data, bool $removecolumns = false
 	}
 
 	$column_definition = static function (array $column, bool $include_position = true) : string {
-		$sql = '`' . $column['name'] . '`';
-
-		if (isset($column['type'])) {
-			$sql .= ' ' . $column['type'];
-		}
-
-		if (isset($column['unsigned'])) {
-			$sql .= ' unsigned';
-		}
-
-		if (isset($column['NULL']) && $column['NULL'] === false) {
-			$sql .= ' NOT NULL';
-		}
-
-		if (isset($column['NULL']) && $column['NULL'] === true && !isset($column['default'])) {
-			$sql .= ' default NULL';
-		}
+		$sql = db_column_definition_prefix($column);
 
 		if (isset($column['default'])) {
 			$current_timestamp = in_array(cacti_strtolower($column['type']), ['timestamp', 'datetime', 'date'], true)

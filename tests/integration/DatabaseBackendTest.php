@@ -189,6 +189,27 @@ test('db_add_column, db_remove_column, db_add_index, and sql_save work on live b
 	});
 });
 
+test('changing a column default preserves stored values and affects later inserts', function () : void {
+	db_backend_test_with_table(function (PDO $conn, string $table) : void {
+		$column = ['name' => 'samples', 'type' => 'int', 'unsigned' => true, 'NULL' => false, 'default' => 7];
+
+		$conn->exec("INSERT INTO `{$table}` (name) VALUES ('before')");
+		expect(db_add_column($table, $column, false, $conn))->toBeTrue();
+
+		$column['type']    = 'bigint';
+		$column['default'] = 9;
+		expect(db_change_column($table, $column, false, $conn))->toBeTrue();
+		$conn->exec("INSERT INTO `{$table}` (name) VALUES ('after')");
+
+		$values = $conn->query("SELECT samples FROM `{$table}` ORDER BY id")->fetchAll(PDO::FETCH_COLUMN);
+		$info   = $conn->query("SHOW COLUMNS FROM `{$table}` LIKE 'samples'")->fetch(PDO::FETCH_ASSOC);
+
+		expect(array_map('intval', $values))->toBe([7, 9])
+			->and($info['Type'])->toContain('bigint', 'unsigned')
+			->and($info['Null'])->toBe('NO');
+	});
+});
+
 test('db_insert_batch, array_to_sql_or, and db_in_clause work on live backend', function () : void {
 	db_backend_test_with_table(function (PDO $conn, string $table) : void {
 		$inserted = db_insert_batch(
