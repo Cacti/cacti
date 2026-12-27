@@ -556,7 +556,8 @@ function rest_api_request_id_from_body(array &$body) : array {
 function rest_api_request_committed(bool $committed = true) : void {
 	$state = &rest_api_request_state();
 
-	$state['committed'] = $committed;
+	// changes a batch made before this one stay made
+	$state['committed'] = $committed || $state['changed'];
 }
 
 /**

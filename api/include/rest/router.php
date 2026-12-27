@@ -36,6 +36,7 @@ function &rest_api_request_state() : array {
 		'start'      => 0.0,
 		'request_id' => '',
 		'committed'  => false,
+		'changed'    => false,
 		'scopes'     => '',
 		'user'       => [],
 		'key'        => [],
@@ -226,7 +227,7 @@ function rest_api_route(array $segments, string $http = 'GET') : array {
 
 	if (!cacti_sizeof($rest)) {
 		if ($method !== '') {
-			throw rest_api_unknown_method($method);
+			return rest_api_route_batch($route, $method, $http);
 		}
 
 		if ($read) {

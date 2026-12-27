@@ -806,3 +806,94 @@ describe('HTTP: changes', function () {
 		expect($read['status'])->toBe(200);
 	});
 });
+
+describe('HTTP: batches', function () {
+	it('makes, reads, changes and deletes several objects, each with its own result', function () {
+		$made = rest_api_e2e('/sites:batchCreate', [], 'POST', ['requests' => [
+			['site' => ['displayName' => 'e2e batch A']],
+			['site' => ['displayName' => 'e2e batch bad', 'latitude' => 'north']],
+			['site' => ['displayName' => 'e2e batch B']],
+		]]);
+
+		expect($made['status'])->toBe(200);
+		expect([$made['json']['successCount'], $made['json']['failureCount']])->toBe([2, 1]);
+		expect(array_column($made['json']['results'], 'status'))->toBe([200, 400, 200]);
+		expect($made['json']['results'][1]['error']['status'])->toBe('INVALID_ARGUMENT');
+
+		$a = $made['json']['results'][0]['site'];
+		$b = $made['json']['results'][2]['site'];
+
+		$read = rest_api_e2e('/sites:batchGet?ids=' . $b['id'] . ',' . $a['id']);
+
+		expect(array_column($read['json']['sites'], 'id'))->toBe([$b['id'], $a['id']]);
+		expect($read['json']['sites'][1]['etag'])->toBe($a['etag']);
+		expect(rest_api_e2e('/sites:batchGet?readMask=displayName&ids=' . $a['id'])['json']['sites'][0])->not->toHaveKey('timezone');
+		expect(rest_api_e2e('/sites:batchGet?ids=' . $a['id'] . ',99999999')['status'])->toBe(404);
+
+		$changed = rest_api_e2e('/sites:batchUpdate', [], 'POST', ['requests' => [
+			['site' => ['name' => $a['name'], 'city' => 'Oslo', 'etag' => $a['etag']]],
+			['site' => ['name' => $a['name'], 'city' => 'Rome', 'etag' => $a['etag']]],
+			['site' => ['name' => $b['name'], 'city' => 'Lima', 'displayName' => 'not changed'], 'updateMask' => 'city'],
+		]]);
+
+		expect(array_column($changed['json']['results'], 'status'))->toBe([200, 409, 200]);
+		expect($changed['json']['results'][0]['site']['city'])->toBe('Oslo');
+		expect($changed['json']['results'][2]['site'])->toMatchArray(['city' => 'Lima', 'displayName' => 'e2e batch B']);
+
+		$gone = rest_api_e2e('/sites:batchDelete', [], 'POST', ['requests' => [['name' => $a['name']], ['name' => 'sites/99999999'], ['name' => $b['name']]]]);
+
+		expect(array_column($gone['json']['results'], 'status'))->toBe([200, 404, 200]);
+		expect(rest_api_e2e('/sites/' . $b['id'])['status'])->toBe(404);
+	});
+
+	it('repeats its first answer for a retry instead of making the changes again', function () {
+		$name  = 'e2e batch retry ' . bin2hex(random_bytes(4));
+		$body  = ['requestId' => 'e2e-' . bin2hex(random_bytes(8)), 'requests' => [['site' => ['displayName' => $name]], ['site' => ['displayName' => '']]]];
+		$first = rest_api_e2e('/sites:batchCreate', [], 'POST', $body);
+		$again = rest_api_e2e('/sites:batchCreate', [], 'POST', $body);
+
+		expect($first['status'])->toBe(200);
+		expect($again['headers']['idempotent-replayed'] ?? '')->toBe('true');
+		expect($again['json'])->toBe($first['json']);
+		expect((int) db_fetch_cell_prepared('SELECT COUNT(*) FROM sites WHERE name = ?', [$name]))->toBe(1);
+
+		rest_api_e2e('/sites/' . $first['json']['results'][0]['site']['id'], [], 'DELETE');
+
+		// the object is gone, so its answer is cut down to what a Create may always return
+		$later = rest_api_e2e('/sites:batchCreate', [], 'POST', $body);
+
+		expect(array_keys($later['json']['results'][0]['site']))->toEqualCanonicalizing(['id', 'name']);
+	});
+
+	it('releases each object before the next change', function () {
+		$site  = rest_api_e2e('/sites', [], 'POST', ['displayName' => 'e2e batch lock'])['json'];
+		$start = microtime(true);
+		$twice = rest_api_e2e('/sites:batchUpdate', [], 'POST', ['requests' => [['site' => ['name' => $site['name'], 'city' => 'A']], ['site' => ['name' => $site['name'], 'city' => 'B']]]]);
+
+		expect(array_column($twice['json']['results'], 'status'))->toBe([200, 200]);
+		expect(microtime(true) - $start)->toBeLessThan(4.0);
+		expect(rest_api_e2e('/sites/' . $site['id'])['json']['city'])->toBe('B');
+
+		rest_api_e2e('/sites/' . $site['id'], [], 'DELETE');
+	});
+
+	it('exports several graphs over one window', function () {
+		$ids = array_column(rest_api_e2e('/graphs?pageSize=2&orderBy=id%20desc')['json']['graphs'], 'id');
+		$all = rest_api_e2e('/graphs:batchExport?start=-1h&end=now&ids=' . implode(',', $ids));
+
+		expect($all['status'])->toBe(200);
+		expect(array_column($all['json']['results'], 'graph'))->toBe(array_map(function (int $id): string {
+			return 'graphs/' . $id;
+		}, $ids));
+
+		foreach ($all['json']['results'] as $i => $result) {
+			$one = rest_api_e2e('/graphs/' . $ids[$i] . ':export?start=-1h&end=now');
+
+			expect($result['status'])->toBe($one['status']);
+			expect(array_keys($result['export'] ?? $result['error']))->toBe(array_keys($one['json']['error'] ?? $one['json']));
+		}
+
+		expect(rest_api_e2e('/graphs:batchExport?ids=99999999')['status'])->toBe(404);
+		expect(rest_api_e2e('/graphs:batchExport?format=csv&ids=' . $ids[0])['status'])->toBe(400);
+	});
+});

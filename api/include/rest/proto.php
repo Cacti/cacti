@@ -268,6 +268,11 @@ function rest_api_proto_document(array $resources, int $user_id) : string {
 			$messages .= $write_messages;
 		}
 
+		[$batch_rpcs, $batch_messages] = rest_api_proto_batches($res, $write, $msg, $plural);
+
+		$rpcs .= $batch_rpcs;
+		$messages .= $batch_messages;
+
 		foreach ($res['children'] as $child => $rel) {
 			$child_res = rest_api_resource($rel['resource'], $res['plugin']);
 

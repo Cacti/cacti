@@ -469,6 +469,8 @@ function rest_api_openapi_spec(int $user_id, string $scopes = '*') : array {
 			rest_api_openapi_add_writes($spec['paths'], $res, $write, $tag, $id_param, $errors);
 		}
 
+		rest_api_openapi_add_batches($spec['paths'], $res, $write !== null && rest_api_can_describe_writes($write, $user_id) ? $write : null, $tag, $fields, $errors);
+
 		foreach ($res['children'] as $child => $rel) {
 			$child_res = rest_api_resource($rel['resource'], $res['plugin']);
 

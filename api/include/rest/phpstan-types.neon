@@ -20,7 +20,7 @@ parameters:
         RestApiItemRoute: 'array{type: string, res: RestApiResource, id: int|string, child: string, cost: int, label: string, method?: string, parent?: array{res: RestApiResource, id: int|string, field: string, child: string}}'
         RestApiChildRoute: 'array{type: string, res: RestApiResource, id: int|string, child: string, cost: int, label: string, method?: string, parent: array{res: RestApiResource, id: int|string, field: string, child: string}}'
         # State of the current request (rest_api_request_state()).
-        RestApiRequestState: 'array{key_id: int, user_id: int, label: string, ip: string, start: float, request_id: string, committed: bool, scopes: string, user: array<string, scalar|null>, key: array<string, scalar|null>, headers: array<string, string>}'
+        RestApiRequestState: 'array{key_id: int, user_id: int, label: string, ip: string, start: float, request_id: string, committed: bool, changed: bool, scopes: string, user: array<string, scalar|null>, key: array<string, scalar|null>, headers: array<string, string>}'
         # A writable field of a write definition (rest_api_write_definitions()).
         RestApiWriteField: 'array{type: string, required?: bool, create_only?: bool, input_only?: bool, default?: scalar, max?: int, min?: int|float, max_value?: int|float, enum?: array<int|string>, pattern?: string, description?: string}'
         # A custom method of a write definition: a handler, or a long-running operation.

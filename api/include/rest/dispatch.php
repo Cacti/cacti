@@ -184,6 +184,37 @@ function rest_api_graph_image(array $route, int $user_id) : Response {
 }
 
 /**
+ * The export of one graph as a document. The caller has checked that the
+ * graph is visible and that this host has the RRD files.
+ *
+ * @param int                                                      $graph_id Graph.
+ * @param int                                                      $user_id  Caller.
+ * @param array{0:int,1:int,2:int|null,3:array<string,mixed>|null} $window   Time window from rest_api_graph_window().
+ * @param mixed                                                    $columns  Export columns asked for, null for all.
+ *
+ * @return RestApiExportDoc
+ *
+ * @throws Rest_Api_Error
+ */
+function rest_api_graph_document(int $graph_id, int $user_id, array $window, mixed $columns) : array {
+	[$start, $end, $rra_id, $span] = $window;
+
+	$available = rest_api_graph_export_columns($graph_id);
+	$wanted    = rest_api_export_selection($columns, $available);
+
+	$xmeta = [];
+	$xport = rrdtool_function_xport($graph_id, $rra_id ?? 0, ['graph_start' => $start, 'graph_end' => $end, 'export_csv' => true], $xmeta, $user_id);
+
+	if (!is_array($xport) || !isset($xport['meta'])) {
+		throw new Rest_Api_Error(500, 'EXPORT_FAILED', 'RRDtool did not return data. The RRD files of this graph may not exist yet; see the Cacti log.');
+	}
+
+	/** @var RestApiXport $xport */
+	/** @var array<string,array<int,array<string,scalar|null>>> $xmeta */
+	return rest_api_export_document($xport, $xmeta, $available, $wanted, $span);
+}
+
+/**
  * Export the data series behind a graph, as JSON or as the same CSV that
  * Cacti's graph_xport.php produces: GET /graphs/{id}:export.
  *
@@ -199,7 +230,7 @@ function rest_api_graph_data(array $route, int $user_id, array $headers) : Respo
 	rest_api_require_local_rrd();
 	rest_api_require_graph((int) $route['id'], $user_id);
 
-	[$start, $end, $rra_id, $span] = rest_api_graph_window($_GET, $user_id, ['columns', 'format']);
+	$window = rest_api_graph_window($_GET, $user_id, ['columns', 'format']);
 
 	$format = strtolower(rest_api_str($_GET['format'] ?? 'json'));
 
@@ -207,19 +238,7 @@ function rest_api_graph_data(array $route, int $user_id, array $headers) : Respo
 		throw new Rest_Api_Error(400, 'INVALID_FORMAT', 'format must be json or csv', field: 'format');
 	}
 
-	$columns = rest_api_graph_export_columns((int) $route['id']);
-	$wanted  = rest_api_export_selection($_GET['columns'] ?? null, $columns);
-
-	$xmeta = [];
-	$xport = rrdtool_function_xport((int) $route['id'], $rra_id ?? 0, ['graph_start' => $start, 'graph_end' => $end, 'export_csv' => true], $xmeta, $user_id);
-
-	if (!is_array($xport) || !isset($xport['meta'])) {
-		throw new Rest_Api_Error(500, 'EXPORT_FAILED', 'RRDtool did not return data. The RRD files of this graph may not exist yet; see the Cacti log.');
-	}
-
-	/** @var RestApiXport $xport */
-	/** @var array<string,array<int,array<string,scalar|null>>> $xmeta */
-	$doc = rest_api_export_document($xport, $xmeta, $columns, $wanted, $span);
+	$doc = rest_api_graph_document((int) $route['id'], $user_id, $window, $_GET['columns'] ?? null);
 
 	if ($format === 'csv') {
 		$name = preg_replace('/[^A-Za-z0-9._ -]/', '', $doc['title']) ?: 'graph_export';
@@ -452,13 +471,13 @@ function rest_api_handle(Request $request) : Response {
 	$route          = rest_api_route($segments, $request->method());
 	$state['label'] = $route['label'];
 
-	rest_api_charge((float) $route['cost']);
+	rest_api_charge(rest_api_batch_cost($route, $state['user_id']));
 
 	if ($route['res'] !== null && (!rest_api_resource_allowed($route['res'], $state['user_id'], $state['scopes']) || (isset($route['parent']) && !rest_api_resource_allowed($route['parent']['res'], $state['user_id'], $state['scopes'])))) {
 		throw new Rest_Api_Error(404, 'UNKNOWN_COLLECTION', 'Unknown collection. See /v1/resources for the list.');
 	}
 
-	if (in_array($route['type'], ['create', 'update', 'delete', 'write-method'], true)) {
+	if (in_array($route['type'], ['create', 'update', 'delete', 'write-method', 'batch-create', 'batch-update', 'batch-delete'], true)) {
 		// a change must find the object it changes, even a device the user hides once disabled, through its parent too;
 		// it checks its parent after its retry key and under its lock, so a retried Delete is replayed rather than 404
 		rest_api_acl_hide_disabled(false);
@@ -577,25 +596,27 @@ function rest_api_dispatch(array $route, array $user, array $key, array $headers
 			break;
 		case 'item':
 			if ($route_res !== null) {
-				$result = rest_api_run_query($route_res, $user_id, $_GET, [['id', 'eq', [$route['id']]]], true);
-				$data   = $result['data'];
+				$data = rest_api_item_document($route_res, $route['id'], $user_id, $_GET);
 
 				// a resource that can be changed carries its etag (AIP-154); without a read mask it is also the ETag header, for If-Match
-				$write = rest_api_write_definition($route_res);
-
-				if ($write !== null && is_array($data) && empty($route_res['row_format'])) {
-					$full         = isset($_GET['read_mask']) ? rest_api_run_query($route_res, $user_id, [], [['id', 'eq', [$route['id']]]], true)['data'] : $data;
-					$data['etag'] = rest_api_write_etag($write, $route['id'], is_array($full) ? $full : []);
-
-					if (!isset($_GET['read_mask'])) {
-						$headers['ETag'] = '"' . $data['etag'] . '"';
-					}
-
-					// the edit guard leaves out members that change on their own, so it cannot tell the client its copy is current
-					return rest_api_send(200, $data, $headers, 'application/json', true, !cacti_sizeof($write['etag_ignore'] ?? []));
+				if (isset($data['etag']) && !isset($_GET['read_mask'])) {
+					$headers['ETag'] = '"' . rest_api_str($data['etag']) . '"';
 				}
 
-				return rest_api_send(200, $data, $headers);
+				// the edit guard leaves out members that change on their own, so it cannot tell the client its copy is current
+				return rest_api_send(200, $data, $headers, 'application/json', true, !isset($data['etag']) || !cacti_sizeof(rest_api_write_definition($route_res)['etag_ignore'] ?? []));
+			}
+
+			break;
+		case 'batch-get':
+			if ($route_res !== null) {
+				return rest_api_send(200, rest_api_batch_get($route_res, $user_id, $_GET), $headers);
+			}
+
+			break;
+		case 'batch-export':
+			if ($route_res !== null) {
+				return rest_api_send(200, rest_api_batch_export($route_res, $user_id, $_GET), $headers);
 			}
 
 			break;
@@ -654,6 +675,31 @@ function rest_api_dispatch(array $route, array $user, array $key, array $headers
 	}
 
 	throw new Rest_Api_Error(404, 'UNKNOWN_PATH', 'Unknown path');
+}
+
+/**
+ * One object as a Get returns it, with its etag when it can be changed.
+ *
+ * @param RestApiResource     $res     Resource.
+ * @param int|string          $id      Id.
+ * @param int                 $user_id Caller.
+ * @param array<string,mixed> $params  Query parameters.
+ *
+ * @return array<string,mixed>
+ *
+ * @throws Rest_Api_Error
+ */
+function rest_api_item_document(array $res, int|string $id, int $user_id, array $params) : array {
+	$data  = rest_api_run_query($res, $user_id, $params, [['id', 'eq', [$id]]], true)['data'];
+	$data  = is_array($data) ? $data : [];
+	$write = rest_api_write_definition($res);
+
+	if ($write !== null && empty($res['row_format'])) {
+		$full         = isset($params['read_mask']) ? rest_api_run_query($res, $user_id, [], [['id', 'eq', [$id]]], true)['data'] : $data;
+		$data['etag'] = rest_api_write_etag($write, $id, is_array($full) ? $full : []);
+	}
+
+	return $data;
 }
 
 /**
@@ -732,10 +778,13 @@ function rest_api_write_dispatch(array $route, array $user, array $key, array $h
 		throw new Rest_Api_Error(404, 'UNKNOWN_PATH', 'Unknown path');
 	}
 
+	$route['res'] = $res;
+
 	$write   = rest_api_write_definition($res) ?? ['fields' => []];
 	$user_id = (int) $user['id'];
 	$key_id  = (int) $key['id'];
 	$type    = $route['type'];
+	$batch   = str_starts_with($type, 'batch-');
 	$ctx     = ['user_id' => $user_id, 'key_id' => $key_id, 'scopes' => (string) $key['scopes'], 'allowed_cidrs' => (string) $key['allowed_cidrs'], 'expires' => $key['expires'] ?? null, 'grace_until' => $key['grace_until'] ?? null, 'username' => (string) $user['username']];
 
 	rest_api_write_allowed($write, $user_id);
@@ -759,14 +808,16 @@ function rest_api_write_dispatch(array $route, array $user, array $key, array $h
 	$_SESSION['sess_user_id'] = $user_id;
 
 	// a custom method's whole request message is its body, retry key included
-	$body_request_ids = $type === 'write-method' ? rest_api_request_id_from_body($body) : [];
+	$body_request_ids = $type === 'write-method' || $batch ? rest_api_request_id_from_body($body) : [];
 	$request_id       = rest_api_request_id(rest_api_str($_SERVER['HTTP_IDEMPOTENCY_KEY'] ?? ''), $_GET['request_id'] ?? null, ...$body_request_ids);
 
 	if ($request_id !== '') {
 		$stored = rest_api_request_begin($key_id, $request_id, rest_api_request_fingerprint($type, rest_api_route_target($route), $_GET, $body));
 
 		if ($stored !== null) {
-			if ($stored['status'] === 200 && $type !== 'delete') {
+			if ($stored['status'] === 200 && $batch) {
+				$stored['body'] = rest_api_batch_replay_body($route, $write, $user_id, $stored['body']);
+			} elseif ($stored['status'] === 200 && $type !== 'delete') {
 				$stored['body'] = rest_api_write_replay_body($route, $write, $user_id, $stored['body']);
 			}
 
@@ -780,11 +831,33 @@ function rest_api_write_dispatch(array $route, array $user, array $key, array $h
 		$state['request_id'] = $request_id;
 	}
 
-	$get = function (int|string $id) use ($res, $user_id): array {
-		$data = rest_api_run_query($res, $user_id, [], [['id', 'eq', [$id]]], true)['data'];
+	$data = $batch ? rest_api_batch_write($route, $write, $ctx, $body) : rest_api_write_perform($route, $write, $ctx, $body, $_GET, rest_api_str($_SERVER['HTTP_IF_MATCH'] ?? ''));
 
-		return is_array($data) ? $data : [];
-	};
+	if (is_array($data) && isset($data['etag'])) {
+		$headers['ETag'] = '"' . rest_api_str($data['etag']) . '"';
+	}
+
+	return rest_api_send(200, $data, $headers);
+}
+
+/**
+ * Make one change: check it, make it and read the object back.
+ *
+ * @param RestApiItemRoute    $route    Route.
+ * @param RestApiWrite        $write    Write definition.
+ * @param array<string,mixed> $ctx      Caller.
+ * @param array<string,mixed> $body     Request body, without the retry key.
+ * @param array<string,mixed> $params   Query parameters.
+ * @param string              $if_match If-Match header.
+ *
+ * @return array<string,mixed>|stdClass The object or operation; empty for a Delete.
+ *
+ * @throws Rest_Api_Error
+ */
+function rest_api_write_perform(array $route, array $write, array $ctx, array $body, array $params, string $if_match) : array|stdClass {
+	$res     = $route['res'];
+	$type    = $route['type'];
+	$user_id = rest_api_int($ctx['user_id']);
 
 	$name = $res['path'] . '/' . $route['id'];
 
@@ -823,21 +896,53 @@ function rest_api_write_dispatch(array $route, array $user, array $key, array $h
 		// the object exists now: log it even if the caller cannot read it back
 		rest_api_write_log($ctx, 'create', $res['path'] . '/' . $id);
 
-		$data            = rest_api_write_read_created($res, $user_id, $id, $values, rest_api_write_fields($write, true));
-		$data['etag']    = rest_api_write_etag($write, $id, $data);
-		$headers['ETag'] = '"' . $data['etag'] . '"';
+		$data         = rest_api_write_read_created($res, $user_id, $id, $values, rest_api_write_fields($write, true));
+		$data['etag'] = rest_api_write_etag($write, $id, $data);
 
-		return rest_api_send(200, rest_api_request_created($data, is_array($created) ? (array) ($created['extra'] ?? []) : []), $headers);
+		return rest_api_request_created($data, is_array($created) ? (array) ($created['extra'] ?? []) : []);
 	}
-
-	$id = $route['id'];
 
 	// read, check the guards and change under one lock, so two changes from the same etag cannot both succeed
 	$lock = rest_api_write_lock($name);
 
+	// also when a Cacti function exits
 	register_shutdown_function('rest_api_write_unlock', $name, $lock);
 
-	if (isset($route['parent']) && $route['res'] !== null) {
+	try {
+		return rest_api_write_change($route, $write, $ctx, $body, $params, $if_match);
+	} finally {
+		rest_api_write_unlock($name, $lock);
+	}
+}
+
+/**
+ * Update, delete or run a custom method on an object whose lock is held.
+ *
+ * @param RestApiItemRoute    $route    Route.
+ * @param RestApiWrite        $write    Write definition.
+ * @param array<string,mixed> $ctx      Caller.
+ * @param array<string,mixed> $body     Request body, without the retry key.
+ * @param array<string,mixed> $params   Query parameters.
+ * @param string              $if_match If-Match header.
+ *
+ * @return array<string,mixed>|stdClass The object or operation; empty for a Delete.
+ *
+ * @throws Rest_Api_Error
+ */
+function rest_api_write_change(array $route, array $write, array $ctx, array $body, array $params, string $if_match) : array|stdClass {
+	$res     = $route['res'];
+	$id      = $route['id'];
+	$type    = $route['type'];
+	$name    = $res['path'] . '/' . $id;
+	$user_id = rest_api_int($ctx['user_id']);
+
+	$get = function (int|string $id) use ($res, $user_id): array {
+		$data = rest_api_run_query($res, $user_id, [], [['id', 'eq', [$id]]], true)['data'];
+
+		return is_array($data) ? $data : [];
+	};
+
+	if (isset($route['parent'])) {
 		rest_api_require_child($route, $user_id);
 	}
 
@@ -848,12 +953,12 @@ function rest_api_write_dispatch(array $route, array $user, array $key, array $h
 		call_user_func($write['authorize'], (int) $id, $user_id);
 	}
 
-	if ($type === 'delete' && isset($_GET['etag']) && is_string($_GET['etag'])) {
-		$body['etag'] = $_GET['etag'];
+	if ($type === 'delete' && isset($params['etag']) && is_string($params['etag'])) {
+		$body['etag'] = $params['etag'];
 	}
 
 	if (empty($res['row_format'])) {
-		rest_api_etag_check(rest_api_str($_SERVER['HTTP_IF_MATCH'] ?? ''), $body, $etag, $name);
+		rest_api_etag_check($if_match, $body, $etag, $name);
 	}
 
 	switch ($type) {
@@ -873,7 +978,7 @@ function rest_api_write_dispatch(array $route, array $user, array $key, array $h
 				}
 			}
 
-			$values = rest_api_write_values($body, $fields, array_keys($res['fields']), false, rest_api_write_mask($_GET['update_mask'] ?? null, $fields, $body));
+			$values = rest_api_write_values($body, $fields, array_keys($res['fields']), false, rest_api_write_mask($params['update_mask'] ?? null, $fields, $body));
 
 			if (cacti_sizeof($values)) {
 				call_user_func(rest_api_write_handler($write, 'update'), $id, $values, $current, $ctx);
@@ -882,32 +987,31 @@ function rest_api_write_dispatch(array $route, array $user, array $key, array $h
 				rest_api_write_log($ctx, 'update', $name, array_keys($values));
 			}
 
-			$data            = $get($id);
-			$data['etag']    = rest_api_write_etag($write, $id, $data);
-			$headers['ETag'] = '"' . $data['etag'] . '"';
+			$data         = $get($id);
+			$data['etag'] = rest_api_write_etag($write, $id, $data);
 
-			return rest_api_send(200, $data, $headers);
+			return $data;
 		case 'delete':
-			call_user_func(rest_api_write_handler($write, 'delete'), $id, $_GET, $current, $ctx);
+			call_user_func(rest_api_write_handler($write, 'delete'), $id, $params, $current, $ctx);
 
 			rest_api_request_committed();
 			rest_api_write_log($ctx, 'delete', $name);
 
 			// google.protobuf.Empty
-			return rest_api_send(200, new stdClass(), $headers);
+			return new stdClass();
 		case 'write-method':
 			$method = $route['method'] ?? '';
 			$def    = $write['methods'][$method] ?? [];
 
 			if (isset($def['operation'])) {
-				$params = ['device_id' => (int) $id];
+				$arguments = ['device_id' => (int) $id];
 
 				if (isset($def['prepare'])) {
-					$extra  = call_user_func($def['prepare'], (int) $id);
-					$params = is_array($extra) ? $params + $extra : $params;
+					$extra     = call_user_func($def['prepare'], (int) $id);
+					$arguments = is_array($extra) ? $arguments + $extra : $arguments;
 				}
 
-				$operation = rest_api_operation_create($user_id, $key_id, $def['operation'], $name, $params);
+				$operation = rest_api_operation_create($user_id, rest_api_int($ctx['key_id']), $def['operation'], $name, $arguments);
 				$handler   = rest_api_operation_handlers()[$def['operation']] ?? null;
 
 				rest_api_request_committed();
@@ -918,7 +1022,7 @@ function rest_api_write_dispatch(array $route, array $user, array $key, array $h
 
 				rest_api_write_log($ctx, $method, $name, ['operations/' . $operation]);
 
-				return rest_api_send(200, rest_api_operation_document_for_viewer(rest_api_operation_row($operation)), $headers);
+				return rest_api_operation_document_for_viewer(rest_api_operation_row($operation));
 			}
 
 			if (!isset($def['handler'])) {
@@ -931,14 +1035,13 @@ function rest_api_write_dispatch(array $route, array $user, array $key, array $h
 			rest_api_write_log($ctx, $method, $name);
 
 			if (!empty($def['empty'])) {
-				return rest_api_send(200, new stdClass(), $headers);
+				return new stdClass();
 			}
 
-			$data            = $get($id);
-			$data['etag']    = rest_api_write_etag($write, $id, $data);
-			$headers['ETag'] = '"' . $data['etag'] . '"';
+			$data         = $get($id);
+			$data['etag'] = rest_api_write_etag($write, $id, $data);
 
-			return rest_api_send(200, $data, $headers);
+			return $data;
 	}
 
 	throw new Rest_Api_Error(404, 'UNKNOWN_PATH', 'Unknown path');
