@@ -24,8 +24,57 @@
 
 require_once dirname(__DIR__, 4) . '/lib/package_import.php';
 
+it('groups shared templates and keeps changes and files separate by package', function () : void {
+	$templates = [];
+	$files     = [];
+	$graph     = [
+		'hash'   => 'shared',
+		'title'  => 'Traffic',
+		'result' => 'preview',
+		'dep'    => ['interface' => 'met'],
+	];
+
+	$names = $GLOBALS['hash_type_names'] ?? null;
+
+	try {
+		$GLOBALS['hash_type_names'] = ['graph_template' => 'Graph Template'];
+
+		foreach (['Router' => 'new', 'Switch' => 'updated'] as $package => $status) {
+			$items = [
+				'graph_template' => [$graph + ['type' => $status, 'new_items' => [$package . ' traffic']]],
+				'files'          => ['scripts/traffic.php' => 'found'],
+			];
+			package_prepare_import_array($templates, $files, $package, $package . '.xml.gz', [$items, ['scripts/traffic.php' => $status]]);
+		}
+	} finally {
+		if ($names === null) {
+			unset($GLOBALS['hash_type_names']);
+		} else {
+			$GLOBALS['hash_type_names'] = $names;
+		}
+	}
+
+	expect(array_keys($templates))->toBe(['shared'])
+		->and($templates['shared'])->toBe([
+			'package'      => 'Router<br>Switch',
+			'package_file' => 'Router.xml.gz<br>Switch.xml.gz',
+			'status'       => 'new<br>updated',
+			'type'         => 'graph_template',
+			'type_name'    => 'Graph Template',
+			'name'         => 'Traffic',
+			'vals'         => [
+				'Router' => ['new_items' => ['Router traffic']],
+				'Switch' => ['new_items' => ['Switch traffic']],
+			],
+		])
+		->and($files)->toBe([
+			'Router.xml.gz|Router' => ['scripts/traffic.php' => 'new'],
+			'Switch.xml.gz|Switch' => ['scripts/traffic.php' => 'updated'],
+		]);
+});
+
 it('binds each preview to its selections and consumes it exactly once', function () : void {
-	$key = 'sess_package_import_state';
+	$key     = 'sess_package_import_state';
 	$session = $_SESSION ?? [];
 
 	try {

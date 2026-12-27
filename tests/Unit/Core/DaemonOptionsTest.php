@@ -22,12 +22,13 @@
  +-------------------------------------------------------------------------+
 */
 
-declare(strict_types=1);
+declare(strict_types = 1);
 
 use Symfony\Component\Process\Process;
 
 test('daemon flags preserve getopt ordering and output', function (array $arguments, string $expected) : void {
 	$code = <<<'CODE'
+		require 'tests/Helpers/RequestCoverage.php';
 		require 'lib/cli_flags.php';
 		$options = cacti_daemon_options(static fn () => print 'help', static fn () => print 'version');
 		print json_encode($options, JSON_THROW_ON_ERROR);
@@ -47,4 +48,25 @@ test('daemon flags preserve getopt ordering and output', function (array $argume
 	'help first'         => [['--help', '--version'], 'help'],
 	'short help'         => [['-H'], 'help'],
 	'long version'       => [['--version'], 'version'],
+]);
+
+test('daemon launchers handle informational flags before starting work', function (string $script, string $flag, string $banner) : void {
+	$code = <<<'CODE'
+		require 'tests/Helpers/RequestCoverage.php';
+		require 'tests/Helpers/CactiStubs.php';
+		require 'tests/Helpers/UnitStubs.php';
+		require $argv[2];
+		CODE;
+
+	$process = new Process([PHP_BINARY, '-r', $code, '--', $flag, $script], dirname(__DIR__, 3));
+
+	expect($process->run())->toBe(0)
+		->and($process->getErrorOutput())->toBe('')
+		->and($process->getOutput())->toStartWith($banner)
+		->and(str_contains($process->getOutput(), 'usage:'))->toBe($flag === '--help');
+})->with([
+	['cactid.php', '--help', 'The Cacti Daemon (cactid), Version '],
+	['cactid.php', '--version', 'The Cacti Daemon (cactid), Version '],
+	['snmpagent_persist.php', '--help', 'The Cacti SNMP Agent Daemon, Version '],
+	['snmpagent_persist.php', '--version', 'The Cacti SNMP Agent Daemon, Version '],
 ]);
