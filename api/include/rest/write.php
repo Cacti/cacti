@@ -177,7 +177,7 @@ function rest_api_write_mask(mixed $mask, array $writable, array $body = []) : ?
 		$key = rest_api_field_key($path, $writable);
 
 		if ($key === null) {
-			throw new Rest_Api_Error(400, 'INVALID_UPDATE_MASK', 'updateMask names "' . substr($path, 0, 64) . '", which cannot be changed. Changeable fields: ' . implode(', ', rest_api_json_names(array_keys($writable))), ['field' => substr($path, 0, 64)], [], 'update_mask');
+			throw new Rest_Api_Error(400, 'INVALID_UPDATE_MASK', 'updateMask names "' . substr($path, 0, 64) . '", which cannot be changed. Changeable fields: ' . implode(', ', rest_api_json_names(array_keys($writable))), ['field' => substr($path, 0, 64), 'changeable' => implode(', ', rest_api_json_names(array_keys($writable)))], [], 'update_mask');
 		}
 
 		$out[] = $key;
@@ -212,7 +212,7 @@ function rest_api_write_values(array $body, array $writable, array $readable, bo
 		if ($key !== null) {
 			$given[$key] = $value;
 		} elseif (!in_array($name, ['name', 'etag'], true) && rest_api_field_key($name, array_flip($readable)) === null) {
-			throw new Rest_Api_Error(400, 'UNKNOWN_FIELD', 'Unknown field "' . substr($name, 0, 64) . '". Changeable fields: ' . implode(', ', rest_api_json_names(array_keys($writable))), ['field' => substr($name, 0, 64)], [], substr($name, 0, 64));
+			throw new Rest_Api_Error(400, 'UNKNOWN_FIELD', 'Unknown field "' . substr($name, 0, 64) . '". Changeable fields: ' . implode(', ', rest_api_json_names(array_keys($writable))), ['field' => substr($name, 0, 64), 'changeable' => implode(', ', rest_api_json_names(array_keys($writable)))], [], substr($name, 0, 64));
 		}
 	}
 

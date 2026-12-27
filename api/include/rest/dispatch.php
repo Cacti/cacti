@@ -471,7 +471,15 @@ function rest_api_handle(Request $request) : Response {
 	$route          = rest_api_route($segments, $request->method());
 	$state['label'] = $route['label'];
 
-	rest_api_charge(rest_api_batch_cost($route, $state['user_id']));
+	$cost    = rest_api_batch_cost($route);
+	$refusal = rest_api_batch_refusal($route, $state['user_id'], $cost);
+
+	// a refused batch still costs one of its items
+	rest_api_charge($refusal === null ? $cost : (float) $route['cost']);
+
+	if ($refusal !== null) {
+		throw $refusal;
+	}
 
 	if ($route['res'] !== null && (!rest_api_resource_allowed($route['res'], $state['user_id'], $state['scopes']) || (isset($route['parent']) && !rest_api_resource_allowed($route['parent']['res'], $state['user_id'], $state['scopes'])))) {
 		throw new Rest_Api_Error(404, 'UNKNOWN_COLLECTION', 'Unknown collection. See /v1/resources for the list.');

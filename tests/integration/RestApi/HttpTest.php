@@ -453,6 +453,39 @@ describe('HTTP: changes', function () {
 		rest_api_e2e('/' . $site['name'], [], 'DELETE');
 	});
 
+	it('fills the poller cache again when a device disabled by an update is enabled', function () {
+		$template = db_fetch_cell('SELECT gti.graph_template_id
+			FROM graph_templates_item AS gti
+			INNER JOIN data_template_rrd AS dtr
+			ON dtr.id = gti.task_item_id
+			INNER JOIN data_template_data AS dtd
+			ON dtd.data_template_id = dtr.data_template_id
+			INNER JOIN data_input AS di
+			ON di.id = dtd.data_input_id
+			WHERE gti.local_graph_id = 0
+			AND dtd.local_data_id = 0
+			AND di.type_id = 2
+			LIMIT 1');
+		$device   = rest_api_e2e('/devices', [], 'POST', ['description' => 'e2e enable', 'hostname' => '192.0.2.194', 'availabilityMethod' => 0])['json'];
+		$items    = function () use ($device): int {
+			return (int) db_fetch_cell_prepared('SELECT COUNT(*) FROM poller_item WHERE host_id = ?', [$device['id']]);
+		};
+
+		rest_api_e2e('/' . $device['name'] . '/graphs', [], 'POST', ['graphTemplateId' => (int) $template]);
+
+		$before = $items();
+
+		rest_api_e2e('/' . $device['name'], [], 'PATCH', ['disabled' => true]);
+
+		$disabled = $items();
+		$enabled  = rest_api_e2e('/' . $device['name'] . ':enable', [], 'POST');
+		$after    = $items();
+
+		rest_api_e2e('/' . $device['name'] . '?force=true', [], 'DELETE');
+
+		expect([$before > 0, $disabled, $enabled['status'], $after])->toBe([true, 0, 200, $before]);
+	});
+
 	it('runs a device through its life: create, actions, operations, graphs, trees and delete', function () {
 		$device = rest_api_e2e('/devices', [], 'POST', ['description' => 'e2e device', 'hostname' => '192.0.2.199', 'snmpVersion' => 2, 'snmpCommunity' => 'e2e-secret', 'availabilityMethod' => 0]);
 
@@ -830,9 +863,11 @@ describe('HTTP: batches', function () {
 		expect(rest_api_e2e('/sites:batchGet?readMask=displayName&ids=' . $a['id'])['json']['sites'][0])->not->toHaveKey('timezone');
 		expect(rest_api_e2e('/sites:batchGet?ids=' . $a['id'] . ',99999999')['status'])->toBe(404);
 
+		$c = rest_api_e2e('/sites', [], 'POST', ['displayName' => 'e2e batch C'])['json'];
+
 		$changed = rest_api_e2e('/sites:batchUpdate', [], 'POST', ['requests' => [
 			['site' => ['name' => $a['name'], 'city' => 'Oslo', 'etag' => $a['etag']]],
-			['site' => ['name' => $a['name'], 'city' => 'Rome', 'etag' => $a['etag']]],
+			['site' => ['name' => $c['name'], 'city' => 'Rome', 'etag' => $a['etag']]],
 			['site' => ['name' => $b['name'], 'city' => 'Lima', 'displayName' => 'not changed'], 'updateMask' => 'city'],
 		]]);
 
@@ -840,9 +875,9 @@ describe('HTTP: batches', function () {
 		expect($changed['json']['results'][0]['site']['city'])->toBe('Oslo');
 		expect($changed['json']['results'][2]['site'])->toMatchArray(['city' => 'Lima', 'displayName' => 'e2e batch B']);
 
-		$gone = rest_api_e2e('/sites:batchDelete', [], 'POST', ['requests' => [['name' => $a['name']], ['name' => 'sites/99999999'], ['name' => $b['name']]]]);
+		$gone = rest_api_e2e('/sites:batchDelete', [], 'POST', ['requests' => [['name' => $a['name']], ['name' => 'sites/99999999'], ['name' => $b['name']], ['name' => $c['name']]]]);
 
-		expect(array_column($gone['json']['results'], 'status'))->toBe([200, 404, 200]);
+		expect(array_column($gone['json']['results'], 'status'))->toBe([200, 404, 200, 200]);
 		expect(rest_api_e2e('/sites/' . $b['id'])['status'])->toBe(404);
 	});
 
@@ -865,16 +900,46 @@ describe('HTTP: batches', function () {
 		expect(array_keys($later['json']['results'][0]['site']))->toEqualCanonicalizing(['id', 'name']);
 	});
 
-	it('releases each object before the next change', function () {
-		$site  = rest_api_e2e('/sites', [], 'POST', ['displayName' => 'e2e batch lock'])['json'];
+	it('refuses a batch that names an object twice, before changing anything', function () {
+		$site  = rest_api_e2e('/sites', [], 'POST', ['displayName' => 'e2e batch twice', 'city' => 'Oslo'])['json'];
+		$twice = rest_api_e2e('/sites:batchUpdate', [], 'POST', ['requests' => [['site' => ['name' => $site['name'], 'city' => 'A']], ['site' => ['name' => 'sites/0' . $site['id'], 'city' => 'B']]]]);
+		$gone  = rest_api_e2e('/sites:batchDelete', [], 'POST', ['requests' => [['name' => $site['name']], ['name' => $site['name']]]]);
+
+		expect([$twice['status'], $gone['status'], rest_api_e2e_reason($gone)])->toBe([400, 400, 'DUPLICATE_ITEM']);
+		expect(rest_api_e2e('/sites/' . $site['id'])['json']['city'])->toBe('Oslo');
+
+		// nothing is left locked
 		$start = microtime(true);
-		$twice = rest_api_e2e('/sites:batchUpdate', [], 'POST', ['requests' => [['site' => ['name' => $site['name'], 'city' => 'A']], ['site' => ['name' => $site['name'], 'city' => 'B']]]]);
 
-		expect(array_column($twice['json']['results'], 'status'))->toBe([200, 200]);
+		expect(rest_api_e2e('/sites:batchDelete', [], 'POST', ['requests' => [['name' => $site['name']]]])['json']['successCount'])->toBe(1);
 		expect(microtime(true) - $start)->toBeLessThan(4.0);
-		expect(rest_api_e2e('/sites/' . $site['id'])['json']['city'])->toBe('B');
+	});
 
-		rest_api_e2e('/sites/' . $site['id'], [], 'DELETE');
+	it('keeps to a rate limit smaller than the batch', function () {
+		$limits = db_fetch_row('SELECT rpm, burst FROM rest_api_user_limits WHERE user_id = 1');
+
+		db_execute('UPDATE rest_api_user_limits SET rpm = 60, burst = 10 WHERE user_id = 1');
+
+		try {
+			$item    = ['site' => ['displayName' => 'e2e batch limit', 'latitude' => 'north']];
+			$refused = rest_api_e2e('/sites:batchCreate', [], 'POST', ['requests' => [$item, $item, $item]]);
+		} finally {
+			db_execute_prepared('UPDATE rest_api_user_limits SET rpm = ?, burst = ? WHERE user_id = 1', [$limits['rpm'], $limits['burst']]);
+			db_execute("DELETE FROM rest_api_buckets WHERE scope = 'user:1'");
+		}
+
+		expect([$refused['status'], rest_api_e2e_reason($refused)])->toBe([400, 'BATCH_TOO_LARGE']);
+		expect($refused['json']['error']['details'][0]['metadata']['limit'])->toBe('2');
+	});
+
+	it('does not repeat an unknown name in the answer it stores', function () {
+		$secret = 'pasted' . bin2hex(random_bytes(6));
+		$made   = rest_api_e2e('/sites:batchCreate', [], 'POST', ['requests' => [['site' => ['displayName' => 'e2e batch names']], ['site' => ['displayName' => 'x', $secret => 1]], [$secret => 1]]]);
+
+		expect(array_column($made['json']['results'], 'status'))->toBe([200, 400, 400]);
+		expect($made['body'])->not->toContain($secret)->toContain('displayName');
+
+		rest_api_e2e('/' . $made['json']['results'][0]['site']['name'], [], 'DELETE');
 	});
 
 	it('exports several graphs over one window', function () {

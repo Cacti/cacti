@@ -93,15 +93,13 @@ function rest_api_route_batch(array $route, string $method, string $http) : arra
 }
 
 /**
- * What a request costs: a batch costs as much as its items would one by
- * one, but never more than a full bucket, which could not be paid.
+ * What a request costs: a batch costs as much as its items would one by one.
  *
- * @param RestApiRoute $route   Route.
- * @param int          $user_id Caller.
+ * @param RestApiRoute $route Route.
  *
  * @return float
  */
-function rest_api_batch_cost(array $route, int $user_id) : float {
+function rest_api_batch_cost(array $route) : float {
 	if (!str_starts_with($route['type'], 'batch-')) {
 		return (float) $route['cost'];
 	}
@@ -115,7 +113,32 @@ function rest_api_batch_cost(array $route, int $user_id) : float {
 		$count    = min(is_array($requests) ? count($requests) : 1, REST_API_BATCH_MAX_WRITE);
 	}
 
-	return (float) min(max(1, $count) * $route['cost'], rest_api_user_limits($user_id)['burst'], rest_api_system_limits()['burst']);
+	return (float) (max(1, $count) * $route['cost']);
+}
+
+/**
+ * Why a batch can never be served: it costs more than the caller's rate
+ * limit holds when full, so waiting would not help.
+ *
+ * @param RestApiRoute $route   Route.
+ * @param int          $user_id Caller.
+ * @param float        $cost    Cost of the batch.
+ *
+ * @return Rest_Api_Error|null Null for a request that can be paid, and when not even one item could.
+ */
+function rest_api_batch_refusal(array $route, int $user_id, float $cost) : ?Rest_Api_Error {
+	if (!str_starts_with($route['type'], 'batch-')) {
+		return null;
+	}
+
+	$most  = min(rest_api_user_limits($user_id)['burst'], rest_api_system_limits()['burst']);
+	$items = intdiv($most, max(1, $route['cost']));
+
+	if ($cost <= $most || $items < 1) {
+		return null;
+	}
+
+	return new Rest_Api_Error(400, 'BATCH_TOO_LARGE', 'Your rate limit allows at most ' . $items . ' items in one request of this kind; send them in smaller batches', ['limit' => $items], [], str_contains($route['label'], 'POST ') ? 'requests' : 'ids');
 }
 
 /**
@@ -285,7 +308,7 @@ function rest_api_batch_item(array $route, array $write, mixed $request) : array
 		$key = rest_api_field_key((string) $name, array_fill_keys($known, true));
 
 		if ($key === null) {
-			throw new Rest_Api_Error(400, 'UNKNOWN_FIELD', 'Unknown member "' . substr((string) $name, 0, 64) . '" of a batch item. Allowed: ' . implode(', ', rest_api_json_names($known)), ['allowed' => rest_api_json_names($known)], [], 'requests');
+			throw new Rest_Api_Error(400, 'UNKNOWN_FIELD', 'A batch item has a member that is not known. Allowed: ' . implode(', ', rest_api_json_names($known)), ['allowed' => rest_api_json_names($known)], [], 'requests');
 		}
 
 		// parameters arrive as text when the change is made on its own
@@ -373,16 +396,47 @@ function rest_api_batch_write(array $route, array $write, array $ctx, array $bod
 	$member  = rest_api_batch_member($route['res']);
 	$results = [];
 
+	$items   = [];
+	$named   = [];
+
 	foreach ($requests as $request) {
+		try {
+			$item = rest_api_batch_item($route, $write, $request);
+		} catch (Rest_Api_Error $e) {
+			$items[] = $e;
+
+			continue;
+		}
+
+		$name = $item['route']['type'] === 'create' ? '' : $route['res']['path'] . '/' . $item['route']['id'];
+
+		// Cacti keeps the device it read for the rest of the request, so the poller would get the values of the first change
+		if ($name !== '' && isset($named[$name])) {
+			throw new Rest_Api_Error(400, 'DUPLICATE_ITEM', 'The batch names ' . $name . ' more than once; combine its changes in one item, or send them in separate requests', ['name' => $name], [], 'requests');
+		}
+
+		$named[$name] = true;
+		$items[]      = $item;
+	}
+
+	foreach ($items as $item) {
 		// Cacti's functions refuse to save while an earlier error message is pending
 		unset($_SESSION['sess_error_fields'], $_SESSION['sess_messages']);
 
 		try {
-			$item = rest_api_batch_item($route, $write, $request);
+			if ($item instanceof Rest_Api_Error) {
+				throw $item;
+			}
+
 			$data = rest_api_write_perform($item['route'], $write, $ctx, $item['body'], $item['params'], '');
 
 			$results[] = ['status' => 200] + ($item['route']['type'] === 'delete' ? [] : [$member => $data]);
 		} catch (Rest_Api_Error $e) {
+			// the answer is stored for retries, so a name nobody knows, perhaps a pasted secret, is not repeated in it
+			if (isset($e->metadata['changeable'])) {
+				$e = new Rest_Api_Error($e->status, $e->reason, 'The item names a field that cannot be changed. Changeable fields: ' . rest_api_str($e->metadata['changeable']), [], [], 'requests');
+			}
+
 			$results[] = rest_api_batch_error($e);
 		} catch (Throwable $e) {
 			cacti_log('ERROR: ' . get_class($e) . ': ' . $e->getMessage() . ' in ' . basename($e->getFile()) . ':' . $e->getLine(), false, 'RESTAPI');
@@ -435,7 +489,14 @@ function rest_api_batch_replay_body(array $route, array $write, int $user_id, st
 		$results[] = $result;
 	}
 
-	$data['results'] = $results;
+	// an object the caller lost sight of counts as a failure in this answer
+	$failed = count(array_filter($results, function (mixed $result) : bool {
+		return is_array($result) && isset($result['error']);
+	}));
+
+	$data['results']      = $results;
+	$data['successCount'] = count($results) - $failed;
+	$data['failureCount'] = $failed;
 
 	return rest_api_response_body($data, false);
 }
@@ -524,11 +585,12 @@ function rest_api_openapi_add_batches(array &$paths, array $res, ?array $write, 
 		$paths[$path . ':' . $method]['post'] = [
 			'tags'        => [$tag],
 			'summary'     => ucfirst($action) . ' several ' . $res['title'],
-			'description' => 'Makes up to ' . REST_API_BATCH_MAX_WRITE . ' changes in order. The batch is not atomic: each item succeeds or fails on its own, and the answer is 200 whenever the batch ran, so check failureCount. One retry key covers the batch; send items that failed again with a new key.',
+			'description' => 'Makes up to ' . REST_API_BATCH_MAX_WRITE . ' changes in order. The batch is not atomic: each item succeeds or fails on its own, and the answer is 200 whenever the batch ran, so check failureCount. Naming an object twice is refused, and so is a batch that costs more than the rate limit holds. One retry key covers the batch; send items that failed again with a new key.',
 			'operationId' => $method . $name,
 			'parameters'  => rest_api_openapi_retry_params(),
 			'requestBody' => ['required' => true, 'content' => ['application/json' => ['schema' => ['type' => 'object', 'required' => ['requests'], 'properties' => [
-				'requests' => ['type' => 'array', 'minItems' => 1, 'maxItems' => REST_API_BATCH_MAX_WRITE, 'items' => ['type' => 'object', 'required' => $required, 'properties' => $item]],
+				'requests'  => ['type' => 'array', 'minItems' => 1, 'maxItems' => REST_API_BATCH_MAX_WRITE, 'items' => ['type' => 'object', 'required' => $required, 'properties' => $item]],
+				'requestId' => ['type' => 'string', 'minLength' => 8, 'maxLength' => 128, 'description' => 'The retry key of the batch, when a header cannot be set.'],
 			]]]]],
 			'responses'   => $response($action === 'delete' ? [] : [$member => $object]) + rest_api_openapi_write_errors($errors),
 		];

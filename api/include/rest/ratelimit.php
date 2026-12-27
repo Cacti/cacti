@@ -176,6 +176,12 @@ function rest_api_rate_check(int $user_id, float $cost) : array {
 	$sys    = rest_api_bucket_take('system', $system['rpm'] / 60, $system['burst'], $cost);
 
 	if (!$sys['allowed']) {
+		// the request is not served, so the caller gets its cost back
+		$result = rest_api_bucket_take('user:' . $user_id, $user['rpm'] / 60, $user['burst'], -$cost);
+
+		$headers['RateLimit-Remaining'] = (string) min($user['burst'], $result['remaining']);
+		$headers['RateLimit-Reset']     = (string) $result['reset'];
+
 		$headers['Retry-After'] = (string) max(1, $sys['reset']);
 
 		return ['allowed' => false, 'level' => 'system', 'headers' => $headers];

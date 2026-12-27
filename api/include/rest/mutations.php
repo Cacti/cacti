@@ -509,6 +509,7 @@ function rest_api_device_delete(int $id, array $params, array $current, array $c
  */
 function rest_api_device_enable(int $id, array $body, array $current, array $ctx) : void {
 	include_once(CACTI_PATH_LIBRARY . '/api_device.php');
+	include_once(CACTI_PATH_LIBRARY . '/utility.php');
 
 	api_device_enable_devices([$id]);
 }
@@ -1079,6 +1080,11 @@ function rest_api_graph_create(array $values, array $ctx) : int {
 
 	if ($graph_id <= 0) {
 		throw new Rest_Api_Error(500, 'SAVE_FAILED', 'Cacti could not create the graph. See the Cacti log for details.');
+	}
+
+	// as on Create Graphs: copy the device's values to the new data sources and have the poller collect them
+	foreach ((array) ($created['local_data_id'] ?? []) as $local_data_id) {
+		push_out_host($host, rest_api_int($local_data_id));
 	}
 
 	return $graph_id;

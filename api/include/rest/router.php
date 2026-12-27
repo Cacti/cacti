@@ -501,7 +501,7 @@ function rest_api_item_error(array $res) : Rest_Api_Error {
  * @return Rest_Api_Error
  */
 function rest_api_unknown_method(string $method) : Rest_Api_Error {
-	return new Rest_Api_Error(404, 'UNKNOWN_METHOD', 'Unknown custom method ":' . substr($method, 0, 64) . '". Graphs support :render, :export and :listColumns; graph templates support :listColumns.');
+	return new Rest_Api_Error(404, 'UNKNOWN_METHOD', 'Unknown custom method ":' . substr($method, 0, 64) . '". Graphs support :render, :export and :listColumns, and graph templates :listColumns. The API description lists the methods and batches of each collection.');
 }
 
 /**
