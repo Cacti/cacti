@@ -453,6 +453,39 @@ describe('HTTP: changes', function () {
 		rest_api_e2e('/' . $site['name'], [], 'DELETE');
 	});
 
+	it('creates a data query graph, only for an index the device has', function () {
+		$query  = db_fetch_row("SELECT sqg.id, sqg.snmp_query_id, sqg.graph_template_id FROM snmp_query_graph AS sqg INNER JOIN snmp_query AS sq ON sq.id = sqg.snmp_query_id WHERE sq.name = 'SNMP - Interface Statistics' LIMIT 1");
+		$device = rest_api_e2e('/devices', [], 'POST', ['description' => 'e2e data query', 'hostname' => '192.0.2.193', 'availabilityMethod' => 0, 'snmpVersion' => 2, 'snmpCommunity' => 'x'])['json'];
+
+		db_execute_prepared("INSERT INTO host_snmp_query (host_id, snmp_query_id, sort_field, title_format, reindex_method) VALUES (?, ?, 'ifIndex', '|query_ifIndex|', 0)", [$device['id'], $query['snmp_query_id']]);
+
+		foreach (['ifIndex' => '7', 'ifDescr' => 'eth7', 'ifName' => 'eth7', 'ifOperStatus' => 'Up'] as $field => $value) {
+			db_execute_prepared("INSERT INTO host_snmp_cache (host_id, snmp_query_id, field_name, field_value, snmp_index, oid, present) VALUES (?, ?, ?, ?, '7', '', 1)", [$device['id'], $query['snmp_query_id'], $field, $value]);
+		}
+
+		$body  = ['graphTemplateId' => (int) $query['graph_template_id'], 'snmpQueryId' => (int) $query['snmp_query_id'], 'snmpQueryGraphId' => (int) $query['id'], 'snmpIndex' => '99'];
+		$wrong = rest_api_e2e('/' . $device['name'] . '/graphs', [], 'POST', $body);
+		$right = rest_api_e2e('/' . $device['name'] . '/graphs', [], 'POST', ['snmpIndex' => '7'] + $body);
+		$items = (int) db_fetch_cell_prepared('SELECT COUNT(*) FROM poller_item WHERE host_id = ?', [$device['id']]);
+
+		rest_api_e2e('/' . $device['name'] . '?force=true', [], 'DELETE');
+
+		expect([$wrong['status'], rest_api_e2e_reason($wrong)])->toBe([400, 'INVALID_REFERENCE']);
+		expect([$right['status'], $right['json']['snmpIndex'] ?? null])->toBe([200, '7']);
+		expect($items)->toBeGreaterThan(0);
+	});
+
+	it('answers in JSON for a graph without a device', function () {
+		$template = db_fetch_cell("SELECT gt.id FROM graph_templates AS gt INNER JOIN graph_templates_item AS gti ON gti.graph_template_id = gt.id AND gti.local_graph_id = 0 INNER JOIN data_template_rrd AS dtr ON dtr.id = gti.task_item_id WHERE gt.multiple = 'on' AND gt.id NOT IN (SELECT graph_template_id FROM snmp_query_graph) LIMIT 1")
+			?: db_fetch_cell('SELECT gti.graph_template_id FROM graph_templates_item AS gti INNER JOIN data_template_rrd AS dtr ON dtr.id = gti.task_item_id WHERE gti.local_graph_id = 0 AND gti.graph_template_id NOT IN (SELECT graph_template_id FROM snmp_query_graph) AND gti.graph_template_id NOT IN (SELECT graph_template_id FROM graph_local WHERE host_id = 0) LIMIT 1');
+		$graph = rest_api_e2e('/graphs', [], 'POST', ['graphTemplateId' => (int) $template, 'hostId' => 0]);
+
+		expect($graph['status'])->toBe(200);
+		expect($graph['json'])->toBeArray();
+
+		rest_api_e2e('/graphs/' . $graph['json']['id'], [], 'DELETE');
+	});
+
 	it('fills the poller cache again when a device disabled by an update is enabled', function () {
 		$template = db_fetch_cell('SELECT gti.graph_template_id
 			FROM graph_templates_item AS gti
@@ -999,5 +1032,62 @@ describe('the key limit', function () {
 			set_config_option('rest_api_key_max_per_user', (string) $limit);
 			db_execute_prepared('DELETE FROM rest_api_keys WHERE user_id = ?', [$user]);
 		}
+	});
+
+	it('counts a renewed key again once its replacement is revoked', function () {
+		$user  = 990003;
+		$limit = read_config_option('rest_api_key_max_per_user', true);
+
+		try {
+			set_config_option('rest_api_key_max_per_user', '1');
+
+			$old = rest_api_key_create($user, 'chain', 30, '*', '', $user)['id'];
+			$new = rest_api_key_rotate($old, $user);
+
+			$free = rest_api_key_limit_reached($user, $new['id']);
+
+			rest_api_key_revoke($new['id'], $user);
+
+			expect([$free, rest_api_key_limit_reached($user)])->toBe([false, true]);
+		} finally {
+			set_config_option('rest_api_key_max_per_user', (string) $limit);
+			db_execute_prepared('DELETE FROM rest_api_keys WHERE user_id = ?', [$user]);
+		}
+	});
+
+	it('holds for keys created at the same moment', function () {
+		$limit = read_config_option('rest_api_key_max_per_user', true);
+		$count = function (): int {
+			return (int) db_fetch_cell("SELECT COUNT(*) FROM rest_api_keys WHERE user_id = 1 AND revoked = '' AND rotated_to = 0 AND (expires IS NULL OR expires > NOW())");
+		};
+
+		$before = $count();
+		$multi  = curl_multi_init();
+		$calls  = [];
+
+		set_config_option('rest_api_key_max_per_user', (string) ($before + 1));
+
+		try {
+			for ($i = 0; $i < 8; $i++) {
+				$call = curl_init(getenv('REST_API_E2E_BASE') . '/keys');
+
+				curl_setopt_array($call, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_POSTFIELDS => '{"displayName":"e2e at once"}', CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $GLOBALS['rest_api_e2e_key'], 'Content-Type: application/json']]);
+				curl_multi_add_handle($multi, $call);
+
+				$calls[] = $call;
+			}
+
+			do {
+				curl_multi_exec($multi, $running);
+				curl_multi_select($multi, 0.2);
+			} while ($running > 0);
+
+			$made = $count() - $before;
+		} finally {
+			set_config_option('rest_api_key_max_per_user', (string) $limit);
+			db_execute("DELETE FROM rest_api_keys WHERE user_id = 1 AND name = 'e2e at once'");
+		}
+
+		expect($made)->toBe(1);
 	});
 });

@@ -160,7 +160,19 @@ function rest_api_keys_create(int $user_id) : void {
 		return;
 	}
 
-	$new = rest_api_key_create($user_id, $name, $days, $scopes, $cidrs, $user_id);
+	try {
+		$new = rest_api_key_issue($user_id, 0, function () use ($user_id, $name, $days, $scopes, $cidrs) : array|false {
+			return rest_api_key_create($user_id, $name, $days, $scopes, $cidrs, $user_id);
+		});
+	} catch (Rest_Api_Error $e) {
+		$new = false;
+	}
+
+	if ($new === null) {
+		raise_message('rest_api_err', __('You already have the maximum number of active keys.'), MESSAGE_LEVEL_ERROR);
+
+		return;
+	}
 
 	if ($new === false) {
 		raise_message('rest_api_err', __('The key could not be created. See the Cacti log.'), MESSAGE_LEVEL_ERROR);

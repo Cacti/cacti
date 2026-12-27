@@ -105,20 +105,20 @@ function rest_api_batch_cost(array $route) : float {
 	}
 
 	if ($route['type'] === 'batch-get' || $route['type'] === 'batch-export') {
-		$count = min(substr_count(rest_api_str($_GET['ids'] ?? ''), ',') + 1, REST_API_BATCH_MAX_GET);
+		$count = count(array_filter(array_map('trim', explode(',', rest_api_str($_GET['ids'] ?? ''))), 'rest_api_is_nonempty_string'));
 	} else {
 		// only counted here; a body that cannot be read is refused once the request is served
 		$body     = json_decode((string) file_get_contents('php://input', false, null, 0, REST_API_WRITE_MAX_BODY), true);
 		$requests = is_array($body) ? $body['requests'] ?? [] : [];
-		$count    = min(is_array($requests) ? count($requests) : 1, REST_API_BATCH_MAX_WRITE);
+		$count    = is_array($requests) ? count($requests) : 1;
 	}
 
 	return (float) (max(1, $count) * $route['cost']);
 }
 
 /**
- * Why a batch can never be served: it costs more than the caller's rate
- * limit holds when full, so waiting would not help.
+ * Why a batch can never be served: it has more items than the method takes,
+ * or costs more than the caller's rate limit holds when full.
  *
  * @param RestApiRoute $route   Route.
  * @param int          $user_id Caller.
@@ -131,14 +131,16 @@ function rest_api_batch_refusal(array $route, int $user_id, float $cost) : ?Rest
 		return null;
 	}
 
+	$max   = $route['type'] === 'batch-get' ? REST_API_BATCH_MAX_GET : ($route['type'] === 'batch-export' ? REST_API_BATCH_MAX_EXPORT : REST_API_BATCH_MAX_WRITE);
+	$unit  = max(1, $route['cost']);
 	$most  = min(rest_api_user_limits($user_id)['burst'], rest_api_system_limits()['burst']);
-	$items = intdiv($most, max(1, $route['cost']));
+	$items = min($max, intdiv($most, $unit));
 
-	if ($cost <= $most || $items < 1) {
+	if ($items < 1 || $cost <= $items * $unit) {
 		return null;
 	}
 
-	return new Rest_Api_Error(400, 'BATCH_TOO_LARGE', 'Your rate limit allows at most ' . $items . ' items in one request of this kind; send them in smaller batches', ['limit' => $items], [], str_contains($route['label'], 'POST ') ? 'requests' : 'ids');
+	return new Rest_Api_Error(400, 'BATCH_TOO_LARGE', 'At most ' . $items . ' items are accepted in one request of this kind' . ($items < $max ? ' under your rate limit' : '') . '; send them in smaller batches', ['limit' => $items], [], str_contains($route['label'], 'POST ') ? 'requests' : 'ids');
 }
 
 /**

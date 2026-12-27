@@ -67,6 +67,15 @@ if (isset($opts['version']) || isset($opts['V'])) {
 	exit(0);
 }
 
+if (isset($opts['create-key']) || isset($opts['revoke-key'])) {
+	// an administrator may prepare keys while the API is off, but not where the main server would not see them
+	$blocked = rest_api_change_blocked('revoke');
+
+	if ($blocked !== '') {
+		rest_api_cli_fail($blocked);
+	}
+}
+
 if (isset($opts['create-key'])) {
 	$user = rest_api_cli_user((string) ($opts['user'] ?? ''));
 
@@ -197,6 +206,7 @@ exit(1);
 function rest_api_cli_usage() : void {
 	print 'Cacti REST API utility' . PHP_EOL . PHP_EOL;
 	print 'usage: rest_api.php --create-key --user=<name|id> [--name=<label>] [--days=<n>] [--scopes=<a,b|*>] [--cidrs=<list>]' . PHP_EOL;
+	print '           For administrators: works while the API is off and is not held to Maximum Keys per User' . PHP_EOL;
 	print '       rest_api.php --list-keys [--user=<name|id>]' . PHP_EOL;
 	print '       rest_api.php --revoke-key=<id> [--reason=<text>]' . PHP_EOL;
 	print '       rest_api.php --validate        Check plugin resources (hook published and built-in)' . PHP_EOL;

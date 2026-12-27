@@ -483,6 +483,104 @@ function rest_api_write_unlock(string $name, string $token) : void {
 }
 
 /**
+ * Issue a key within the user's limit. Keys of one user are issued one at a
+ * time, so requests made at the same moment cannot pass the limit together.
+ *
+ * @param int                                           $user_id   Owner.
+ * @param int                                           $replacing Key the new one replaces, 0 for none.
+ * @param callable():(array{id:int,token:string}|false) $issue     Issues the key.
+ *
+ * @return array{id:int,token:string}|false|null Null when the limit is reached.
+ *
+ * @throws Rest_Api_Error When other requests keep the user's keys locked.
+ */
+function rest_api_key_issue(int $user_id, int $replacing, callable $issue) : array|false|null {
+	$name = 'keyLimits/' . $user_id;
+	$lock = rest_api_write_lock($name);
+
+	try {
+		return rest_api_key_limit_reached($user_id, $replacing) ? null : $issue();
+	} finally {
+		rest_api_write_unlock($name, $lock);
+	}
+}
+
+/**
+ * Renew a key: issue a replacement with the same name, scopes and CIDRs, and
+ * let the old key keep working until the grace period ends. An expired key
+ * is not revived, and the replacement counts towards the key limit.
+ *
+ * @param int $key_id Key to renew.
+ * @param int $by     Acting user.
+ *
+ * @return array{id:int,token:string}|false
+ */
+function rest_api_key_rotate(int $key_id, int $by) : array|false {
+	$old = rest_api_row(db_fetch_row_prepared('SELECT user_id
+		FROM rest_api_keys
+		WHERE id = ?',
+		[$key_id]));
+
+	if (!cacti_sizeof($old)) {
+		return false;
+	}
+
+	try {
+		return rest_api_key_issue(rest_api_int($old['user_id']), $key_id, function () use ($key_id, $by) : array|false {
+			return rest_api_key_replace($key_id, $by);
+		}) ?? false;
+	} catch (Rest_Api_Error $e) {
+		return false;
+	}
+}
+
+/**
+ * Issue the replacement of a key; the caller holds the lock of its owner.
+ *
+ * @param int $key_id Key to renew.
+ * @param int $by     Acting user.
+ *
+ * @return array{id:int,token:string}|false
+ */
+function rest_api_key_replace(int $key_id, int $by) : array|false {
+	$old = rest_api_row(db_fetch_row_prepared('SELECT *
+		FROM rest_api_keys
+		WHERE id = ?
+		AND revoked = ""
+		AND (expires IS NULL OR expires > NOW())',
+		[$key_id]));
+
+	if (!cacti_sizeof($old) || !empty($old['rotated_to'])) {
+		return false;
+	}
+
+	$days = rest_api_setting_int('rest_api_key_default_days', 1, 3650);
+	$new  = rest_api_key_create((int) $old['user_id'], (string) $old['name'], $days, (string) $old['scopes'], (string) $old['allowed_cidrs'], $by, $key_id);
+
+	if ($new === false) {
+		return false;
+	}
+
+	$grace = rest_api_setting_int('rest_api_key_grace_days', 0, 90);
+
+	if ($grace > 0) {
+		db_execute_prepared('UPDATE rest_api_keys
+			SET rotated_to = ?, grace_until = LEAST(COALESCE(expires, DATE_ADD(NOW(), INTERVAL ? DAY)), DATE_ADD(NOW(), INTERVAL ? DAY))
+			WHERE id = ?',
+			[$new['id'], $grace, $grace, $key_id]);
+	} else {
+		db_execute_prepared('UPDATE rest_api_keys
+			SET rotated_to = ?, revoked = "on", revoked_at = NOW(), revoked_by = ?, revoked_reason = ?
+			WHERE id = ?',
+			[$new['id'], $by, 'renewed', $key_id]);
+	}
+
+	rest_api_audit('key.renew', (int) $old['user_id'], $key_id, $by, ['new_key_id' => $new['id']]);
+
+	return $new;
+}
+
+/**
  * The retry key of a request (AIP-155): the Idempotency-Key header, or the
  * requestId parameter in the query or a custom method's body. '' when the
  * client sent none. A request that sends it in more than one place must

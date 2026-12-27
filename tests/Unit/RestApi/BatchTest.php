@@ -252,10 +252,12 @@ describe('batches end to end on stubbed queries', function () {
 
 		expect($e === null ? null : (string) $e->metadata['limit'])->toBe($limit);
 	})->with([
-		'within the limit'          => ['batch-delete', 30.0, 30, null],
-		'more than the limit'       => ['batch-delete', 35.0, 30, '6'],
-		'not even one item'         => ['batch-delete', 35.0, 4, null],
-		'a request without batches' => ['delete', 35.0, 30, null],
+		'within the limit'           => ['batch-delete', 30.0, 30, null],
+		'more than the limit'        => ['batch-delete', 35.0, 30, '6'],
+		'more than the method takes' => ['batch-export', 125.0, 120, '20'],
+		'too many and affordable'    => ['batch-export', 105.0, 1000, '20'],
+		'not even one item'          => ['batch-delete', 35.0, 4, null],
+		'a request without batches'  => ['delete', 35.0, 30, null],
 	]);
 
 	it('refuses an object named twice and a name it does not know without repeating it', function () {

@@ -30,6 +30,9 @@ include __DIR__ . '/../include/arrays.php';
 include __DIR__ . '/../../include/global.php';
 include __DIR__ . '/../include/router.php';
 
+// a PHP warning belongs in the log; printed before the answer it would break its JSON
+ini_set('display_errors', '0');
+
 $_SESSION = [];
 
 header_remove('Set-Cookie');

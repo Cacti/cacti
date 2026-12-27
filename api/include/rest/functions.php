@@ -577,8 +577,9 @@ function rest_api_key_create(int $user_id, string $name, int $days, string $scop
 }
 
 /**
- * Whether a user may hold no further key. A key that was renewed is not
- * counted, since its replacement is. A limit of 0 allows no keys at all.
+ * Whether a user may hold no further key. A renewed key in its grace period
+ * is not counted while its replacement works, since that one is. A limit of
+ * 0 allows no keys at all.
  *
  * @param int $user_id   User.
  * @param int $replacing Key the new one replaces, 0 for none.
@@ -587,67 +588,19 @@ function rest_api_key_create(int $user_id, string $name, int $days, string $scop
  */
 function rest_api_key_limit_reached(int $user_id, int $replacing = 0) : bool {
 	$active = rest_api_int(db_fetch_cell_prepared('SELECT COUNT(*)
-		FROM rest_api_keys
-		WHERE user_id = ?
-		AND id <> ?
-		AND revoked = ""
-		AND rotated_to = 0
-		AND (expires IS NULL OR expires > NOW())',
+		FROM rest_api_keys AS k
+		LEFT JOIN rest_api_keys AS r
+		ON r.id = k.rotated_to
+		AND r.revoked = ""
+		AND (COALESCE(r.grace_until, r.expires) IS NULL OR COALESCE(r.grace_until, r.expires) > NOW())
+		WHERE k.user_id = ?
+		AND k.id <> ?
+		AND k.revoked = ""
+		AND r.id IS NULL
+		AND (COALESCE(k.grace_until, k.expires) IS NULL OR COALESCE(k.grace_until, k.expires) > NOW())',
 		[$user_id, $replacing]));
 
 	return $active >= rest_api_setting_int('rest_api_key_max_per_user', 0, 1000);
-}
-
-/**
- * Renew a key: issue a replacement with the same name, scopes and CIDRs, and
- * let the old key keep working until the grace period ends. An expired key
- * is not revived, and the replacement counts towards the key limit.
- *
- * @param int $key_id Key to renew.
- * @param int $by     Acting user.
- *
- * @return array{id:int,token:string}|false
- */
-function rest_api_key_rotate(int $key_id, int $by) : array|false {
-	$old = rest_api_row(db_fetch_row_prepared('SELECT *
-		FROM rest_api_keys
-		WHERE id = ?
-		AND revoked = ""
-		AND (expires IS NULL OR expires > NOW())',
-		[$key_id]));
-
-	if (!cacti_sizeof($old) || !empty($old['rotated_to'])) {
-		return false;
-	}
-
-	if (rest_api_key_limit_reached((int) $old['user_id'], $key_id)) {
-		return false;
-	}
-
-	$days = rest_api_setting_int('rest_api_key_default_days', 1, 3650);
-	$new  = rest_api_key_create((int) $old['user_id'], (string) $old['name'], $days, (string) $old['scopes'], (string) $old['allowed_cidrs'], $by, $key_id);
-
-	if ($new === false) {
-		return false;
-	}
-
-	$grace = rest_api_setting_int('rest_api_key_grace_days', 0, 90);
-
-	if ($grace > 0) {
-		db_execute_prepared('UPDATE rest_api_keys
-			SET rotated_to = ?, grace_until = LEAST(COALESCE(expires, DATE_ADD(NOW(), INTERVAL ? DAY)), DATE_ADD(NOW(), INTERVAL ? DAY))
-			WHERE id = ?',
-			[$new['id'], $grace, $grace, $key_id]);
-	} else {
-		db_execute_prepared('UPDATE rest_api_keys
-			SET rotated_to = ?, revoked = "on", revoked_at = NOW(), revoked_by = ?, revoked_reason = ?
-			WHERE id = ?',
-			[$new['id'], $by, 'renewed', $key_id]);
-	}
-
-	rest_api_audit('key.renew', (int) $old['user_id'], $key_id, $by, ['new_key_id' => $new['id']]);
-
-	return $new;
 }
 
 /**
