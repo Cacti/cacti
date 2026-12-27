@@ -107,8 +107,10 @@ function rest_api_keys_post(string $action, int $user_id) : never {
  * @return void
  */
 function rest_api_keys_create(int $user_id) : void {
-	$name = trim(rest_api_str(get_nfilter_request_var('name')));
-	$days = rest_api_int(get_filter_request_var('days'));
+	// the posted form only: a cookie of the same name must not change what a key may do
+	$form = Request::fromGlobals();
+	$name = trim(rest_api_str($form->post('name')));
+	$days = filter_var($form->post('days'), FILTER_VALIDATE_INT);
 
 	if ($name === '' || mb_strlen($name) > 64) {
 		raise_message('rest_api_err', __('Give the key a name of up to 64 characters.'), MESSAGE_LEVEL_ERROR);
@@ -116,7 +118,7 @@ function rest_api_keys_create(int $user_id) : void {
 		return;
 	}
 
-	if (!isset(rest_api_ui_lifetimes()[$days])) {
+	if ($days === false || !isset(rest_api_ui_lifetimes()[$days])) {
 		raise_message('rest_api_err', __('Choose a valid lifetime.'), MESSAGE_LEVEL_ERROR);
 
 		return;
@@ -128,8 +130,6 @@ function rest_api_keys_create(int $user_id) : void {
 		return;
 	}
 
-	// the posted form only: a cookie of the same name must not change what a key may do
-	$form   = Request::fromGlobals();
 	$scopes = rest_api_requested_scopes($form->post('scopes'), rest_api_scope_choices($user_id));
 
 	if ($scopes === false) {
@@ -138,7 +138,8 @@ function rest_api_keys_create(int $user_id) : void {
 		return;
 	}
 
-	$cidrs = rest_api_cidrs_normalize(rest_api_str($form->post('cidrs')));
+	$cidrs = $form->post('cidrs', '');
+	$cidrs = is_string($cidrs) ? rest_api_cidrs_normalize($cidrs) : false;
 
 	if ($cidrs === false) {
 		raise_message('rest_api_err', __('Allowed Networks must be IP addresses or CIDR ranges.'), MESSAGE_LEVEL_ERROR);
