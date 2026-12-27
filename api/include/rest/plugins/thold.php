@@ -41,17 +41,14 @@ function rest_api_builtin_thold() : array {
 		'title'       => 'Thresholds',
 		'description' => 'Thresholds and their current state. Row permissions follow the graph the threshold belongs to.',
 		'realm'       => $view,
-		'from'        => 'thold_data AS td
-			LEFT JOIN host AS h
-			ON h.id = td.host_id',
+		'from'        => rest_api_builtin_device_join('thold_data', 'td', 'LEFT'),
 		'id'          => 'td.id',
 		'acl'         => ['graph' => 'td.local_graph_id'],
 		'fields'      => [
 			'id'                 => ['sql' => 'td.id',                     'type' => 'int',      'description' => 'Threshold id.'],
 			'name'               => ['sql' => 'td.name_cache',             'type' => 'string',   'description' => 'Threshold name with variables substituted.', 'search' => true],
 			'enabled'            => ['sql' => "td.thold_enabled = 'on'",   'type' => 'bool',     'description' => 'True when the threshold is enabled.'],
-			'host_id'            => ['sql' => 'td.host_id',                'type' => 'int',      'description' => 'Device id.', 'link' => 'devices'],
-			'device'             => ['sql' => 'h.description',             'type' => 'string',   'description' => 'Device description.', 'search' => true],
+			...rest_api_builtin_device_fields('td'),
 			'local_graph_id'     => ['sql' => 'td.local_graph_id',         'type' => 'int',      'description' => 'Graph id.', 'link' => 'graphs'],
 			'local_data_id'      => ['sql' => 'td.local_data_id',          'type' => 'int',      'description' => 'Data source id.', 'link' => 'dataSources'],
 			'graph_template_id'  => ['sql' => 'td.graph_template_id',      'type' => 'int',      'description' => 'Graph template id.', 'link' => 'graphTemplates'],
@@ -104,17 +101,14 @@ function rest_api_builtin_thold() : array {
 		'title'       => 'Threshold Log',
 		'description' => 'Threshold breach, notification and restoral history. Row permissions follow the graph the threshold belongs to.',
 		'realm'       => $view,
-		'from'        => 'plugin_thold_log AS tl
-			LEFT JOIN host AS h
-			ON h.id = tl.host_id',
+		'from'        => rest_api_builtin_device_join('plugin_thold_log', 'tl', 'LEFT'),
 		'id'          => 'tl.id',
 		'acl'         => ['graph' => 'tl.local_graph_id'],
 		'cost'        => 2,
 		'fields'      => [
 			'id'              => ['sql' => 'tl.id',                  'type' => 'int',      'description' => 'Log entry id.'],
 			'time'            => ['sql' => 'FROM_UNIXTIME(tl.time)', 'type' => 'datetime', 'description' => 'Event time.'],
-			'host_id'         => ['sql' => 'tl.host_id',             'type' => 'int',      'description' => 'Device id.', 'link' => 'devices'],
-			'device'          => ['sql' => 'h.description',          'type' => 'string',   'description' => 'Device description.', 'search' => true],
+			...rest_api_builtin_device_fields('tl'),
 			'local_graph_id'  => ['sql' => 'tl.local_graph_id',      'type' => 'int',      'description' => 'Graph id.', 'link' => 'graphs'],
 			'threshold_id'    => ['sql' => 'tl.threshold_id',        'type' => 'int',      'description' => 'Threshold id.', 'link' => 'plugins/thold/thresholds'],
 			'threshold_value' => ['sql' => 'tl.threshold_value',     'type' => 'string',   'description' => 'Threshold value that was crossed.'],

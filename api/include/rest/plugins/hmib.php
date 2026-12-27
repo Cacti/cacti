@@ -34,22 +34,13 @@ function rest_api_builtin_hmib() : array {
 	$swtype = "CASE r.type WHEN 1 THEN 'unknown' WHEN 2 THEN 'operating_system' WHEN 3 THEN 'device_driver' WHEN 4 THEN 'application' ELSE 'unknown' END";
 	$dstat  = "CASE d.status WHEN 1 THEN 'unknown' WHEN 2 THEN 'running' WHEN 3 THEN 'warning' WHEN 4 THEN 'testing' WHEN 5 THEN 'down' ELSE 'unknown' END";
 
-	$host = function (string $alias): array {
-		return [
-			'host_id' => ['sql' => $alias . '.host_id', 'type' => 'int',    'description' => 'Device id.', 'link' => 'plugins/hmib/systems'],
-			'device'  => ['sql' => 'h.description',     'type' => 'string', 'description' => 'Device description.', 'search' => true],
-		];
-	};
-
 	$r = [];
 
 	$r['systems'] = [
 		'title'       => 'Host MIB Systems',
 		'description' => 'HOST-RESOURCES-MIB system summary, one row per device. The id is the Cacti device id.',
 		'realm'       => $realm,
-		'from'        => 'plugin_hmib_hrSystem AS hs
-			INNER JOIN host AS h
-			ON h.id = hs.host_id
+		'from'        => rest_api_builtin_device_join('plugin_hmib_hrSystem', 'hs') . '
 			LEFT JOIN plugin_hmib_hrSystemTypes AS ht
 			ON ht.id = hs.host_type',
 		'id'          => 'hs.host_id',
@@ -97,14 +88,12 @@ function rest_api_builtin_hmib() : array {
 		'realm'       => $realm,
 		'item'        => false,
 		'cost'        => 2,
-		'from'        => 'plugin_hmib_hrSWRun AS r
-			INNER JOIN host AS h
-			ON h.id = r.host_id',
+		'from'        => rest_api_builtin_device_join('plugin_hmib_hrSWRun', 'r'),
 		'where'       => 'r.present = 1',
 		'id'          => 'r.host_id',
 		'key'         => ['r.`index`'],
 		'acl'         => ['device' => 'r.host_id'],
-		'fields'      => $host('r') + [
+		'fields'      => rest_api_builtin_device_fields('r', 'plugins/hmib/systems') + [
 			'index'       => ['sql' => 'r.`index`',    'type' => 'int',    'description' => 'hrSWRunIndex (process id).'],
 			'name'        => ['sql' => 'r.name',       'type' => 'string', 'description' => 'Process name.', 'search' => true],
 			'path'        => ['sql' => 'r.path',       'type' => 'string', 'description' => 'Executable path.'],
@@ -123,16 +112,14 @@ function rest_api_builtin_hmib() : array {
 		'description' => 'Disks, memory and other storage (hrStorageTable). Sizes are converted to bytes.',
 		'realm'       => $realm,
 		'item'        => false,
-		'from'        => 'plugin_hmib_hrStorage AS s
-			INNER JOIN host AS h
-			ON h.id = s.host_id
+		'from'        => rest_api_builtin_device_join('plugin_hmib_hrStorage', 's') . '
 			LEFT JOIN plugin_hmib_types AS t
 			ON t.id = s.type',
 		'where'       => 's.present = 1',
 		'id'          => 's.host_id',
 		'key'         => ['s.`index`'],
 		'acl'         => ['device' => 's.host_id'],
-		'fields'      => $host('s') + [
+		'fields'      => rest_api_builtin_device_fields('s', 'plugins/hmib/systems') + [
 			'index'        => ['sql' => 's.`index`',                                  'type' => 'int',    'description' => 'hrStorageIndex.'],
 			'description'  => ['sql' => 's.description',                              'type' => 'string', 'description' => 'Storage description (mount point, memory type).', 'search' => true],
 			'type'         => ['sql' => 's.type',                                     'type' => 'int',    'description' => 'Storage type id.'],
@@ -150,16 +137,14 @@ function rest_api_builtin_hmib() : array {
 		'description' => 'Hardware devices (hrDeviceTable).',
 		'realm'       => $realm,
 		'item'        => false,
-		'from'        => 'plugin_hmib_hrDevices AS d
-			INNER JOIN host AS h
-			ON h.id = d.host_id
+		'from'        => rest_api_builtin_device_join('plugin_hmib_hrDevices', 'd') . '
 			LEFT JOIN plugin_hmib_types AS t
 			ON t.id = d.type',
 		'where'       => 'd.present = 1',
 		'id'          => 'd.host_id',
 		'key'         => ['d.`index`'],
 		'acl'         => ['device' => 'd.host_id'],
-		'fields'      => $host('d') + [
+		'fields'      => rest_api_builtin_device_fields('d', 'plugins/hmib/systems') + [
 			'index'       => ['sql' => 'd.`index`',     'type' => 'int',    'description' => 'hrDeviceIndex.'],
 			'description' => ['sql' => 'd.description', 'type' => 'string', 'description' => 'Device description.', 'search' => true],
 			'type'        => ['sql' => 'd.type',        'type' => 'int',    'description' => 'Device type id.'],
@@ -177,14 +162,12 @@ function rest_api_builtin_hmib() : array {
 		'realm'       => $realm,
 		'item'        => false,
 		'cost'        => 2,
-		'from'        => 'plugin_hmib_hrSWInstalled AS sw
-			INNER JOIN host AS h
-			ON h.id = sw.host_id',
+		'from'        => rest_api_builtin_device_join('plugin_hmib_hrSWInstalled', 'sw'),
 		'where'       => 'sw.present = 1',
 		'id'          => 'sw.host_id',
 		'key'         => ['sw.`index`'],
 		'acl'         => ['device' => 'sw.host_id'],
-		'fields'      => $host('sw') + [
+		'fields'      => rest_api_builtin_device_fields('sw', 'plugins/hmib/systems') + [
 			'index' => ['sql' => 'sw.`index`', 'type' => 'int',      'description' => 'hrSWInstalledIndex.'],
 			'name'  => ['sql' => 'sw.name',    'type' => 'string',   'description' => 'Package name and version.', 'search' => true],
 			'type'  => ['sql' => 'sw.type',    'type' => 'int',      'description' => 'hrSWInstalledType code.'],
@@ -198,14 +181,12 @@ function rest_api_builtin_hmib() : array {
 		'description' => 'Processor load (hrProcessorTable).',
 		'realm'       => $realm,
 		'item'        => false,
-		'from'        => 'plugin_hmib_hrProcessor AS p
-			INNER JOIN host AS h
-			ON h.id = p.host_id',
+		'from'        => rest_api_builtin_device_join('plugin_hmib_hrProcessor', 'p'),
 		'where'       => 'p.present = 1',
 		'id'          => 'p.host_id',
 		'key'         => ['p.`index`'],
 		'acl'         => ['device' => 'p.host_id'],
-		'fields'      => $host('p') + [
+		'fields'      => rest_api_builtin_device_fields('p', 'plugins/hmib/systems') + [
 			'index' => ['sql' => 'p.`index`', 'type' => 'int', 'description' => 'hrDeviceIndex of the processor.'],
 			'load'  => ['sql' => 'p.load',    'type' => 'int', 'description' => 'Load over the last minute, percent.'],
 		],

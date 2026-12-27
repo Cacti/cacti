@@ -38,15 +38,12 @@ function rest_api_builtin_evidence() : array {
 			'description' => $description,
 			'realm'       => ['evidence.php'],
 			'item'        => false,
-			'from'        => $table . ' AS ' . $alias . '
-				INNER JOIN host AS h
-				ON h.id = ' . $alias . '.host_id',
+			'from'        => rest_api_builtin_device_join($table, $alias),
 			'id'          => $alias . '.host_id',
 			'key'         => $key,
 			'acl'         => ['device' => $alias . '.host_id'],
 			'fields'      => [
-				'host_id' => ['sql' => $alias . '.host_id', 'type' => 'int',    'description' => 'Device id.', 'link' => 'devices'],
-				'device'  => ['sql' => 'h.description',     'type' => 'string', 'description' => 'Device description.', 'search' => true],
+				...rest_api_builtin_device_fields($alias),
 			] + $fields + [
 				'scan_date' => ['sql' => $alias . '.scan_date', 'type' => 'datetime', 'description' => 'Scan time.'],
 			],

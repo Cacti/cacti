@@ -36,6 +36,15 @@ function builtin_test_descriptors() : array {
 	return $out;
 }
 
+test('built-in resources share the device columns and the join they need', function () {
+	expect(array_map(fn (array $field): string => $field['sql'], rest_api_builtin_device_fields('t')))->toBe(['host_id' => 't.host_id', 'device' => 'h.description']);
+	expect(rest_api_builtin_device_fields('t')['host_id']['link'])->toBe('devices');
+	expect(rest_api_builtin_device_fields('t', 'plugins/hmib/systems')['host_id']['link'])->toBe('plugins/hmib/systems');
+
+	expect(preg_replace('/\s+/', ' ', rest_api_builtin_device_join('some_table', 't')))->toBe('some_table AS t INNER JOIN host AS h ON h.id = t.host_id');
+	expect(rest_api_builtin_device_join('some_table', 't', 'LEFT'))->toContain('LEFT JOIN host AS h');
+});
+
 test('from clauses map aliases to tables', function () {
 	$from = 'plugin_hmib_hrSystem AS hs
 		INNER JOIN host AS h

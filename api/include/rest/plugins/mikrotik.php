@@ -31,26 +31,13 @@
 function rest_api_builtin_mikrotik() : array {
 	$realm = ['mikrotik.php'];
 
-	$host = function (string $alias): array {
-		return [
-			'host_id' => ['sql' => $alias . '.host_id', 'type' => 'int',    'description' => 'Device id.', 'link' => 'plugins/mikrotik/systems'],
-			'device'  => ['sql' => 'h.description',     'type' => 'string', 'description' => 'Device description.', 'search' => true],
-		];
-	};
-
-	$from = function (string $table, string $alias): string {
-		return $table . ' AS ' . $alias . '
-			INNER JOIN host AS h
-			ON h.id = ' . $alias . '.host_id';
-	};
-
 	$r = [];
 
 	$r['systems'] = [
 		'title'       => 'MikroTik Systems',
 		'description' => 'RouterOS system summary, one row per device. The id is the Cacti device id.',
 		'realm'       => $realm,
-		'from'        => $from('plugin_mikrotik_system', 'ms'),
+		'from'        => rest_api_builtin_device_join('plugin_mikrotik_system', 'ms'),
 		'id'          => 'ms.host_id',
 		'acl'         => ['device' => 'ms.host_id'],
 		'fields'      => [
@@ -95,12 +82,12 @@ function rest_api_builtin_mikrotik() : array {
 		'description' => 'Interface counters. cur* values are the change over the last collection.',
 		'realm'       => $realm,
 		'item'        => false,
-		'from'        => $from('plugin_mikrotik_interfaces', 'i'),
+		'from'        => rest_api_builtin_device_join('plugin_mikrotik_interfaces', 'i'),
 		'where'       => 'i.present = 1',
 		'id'          => 'i.host_id',
 		'key'         => ['i.name'],
 		'acl'         => ['device' => 'i.host_id'],
-		'fields'      => $host('i') + [
+		'fields'      => rest_api_builtin_device_fields('i', 'plugins/mikrotik/systems') + [
 			'index'           => ['sql' => 'i.`index`',      'type' => 'int',      'description' => 'Interface index.'],
 			'name'            => ['sql' => 'i.name',         'type' => 'string',   'description' => 'Interface name.', 'search' => true],
 			'rx_bytes'        => ['sql' => 'i.RxBytes',      'type' => 'int',      'description' => 'Received bytes.'],
@@ -126,12 +113,12 @@ function rest_api_builtin_mikrotik() : array {
 		'description' => 'Simple queue counters.',
 		'realm'       => $realm,
 		'item'        => false,
-		'from'        => $from('plugin_mikrotik_queues', 'q'),
+		'from'        => rest_api_builtin_device_join('plugin_mikrotik_queues', 'q'),
 		'where'       => 'q.present = 1',
 		'id'          => 'q.host_id',
 		'key'         => ['q.`index`'],
 		'acl'         => ['device' => 'q.host_id'],
-		'fields'      => $host('q') + [
+		'fields'      => rest_api_builtin_device_fields('q', 'plugins/mikrotik/systems') + [
 			'index'         => ['sql' => 'q.`index`',     'type' => 'int',      'description' => 'Queue index.'],
 			'name'          => ['sql' => 'q.name',        'type' => 'string',   'description' => 'Queue name.', 'search' => true],
 			'srcAddr'       => ['sql' => 'q.srcAddr',     'type' => 'string',   'description' => 'Source address.'],
@@ -153,12 +140,12 @@ function rest_api_builtin_mikrotik() : array {
 		'description' => 'Active hotspot and PPP users.',
 		'realm'       => $realm,
 		'item'        => false,
-		'from'        => $from('plugin_mikrotik_users', 'u'),
+		'from'        => rest_api_builtin_device_join('plugin_mikrotik_users', 'u'),
 		'where'       => 'u.present = 1',
 		'id'          => 'u.host_id',
 		'key'         => ['u.`index`'],
 		'acl'         => ['device' => 'u.host_id'],
-		'fields'      => $host('u') + [
+		'fields'      => rest_api_builtin_device_fields('u', 'plugins/mikrotik/systems') + [
 			'index'         => ['sql' => 'u.`index`',      'type' => 'int',      'description' => 'Session index.'],
 			'name'          => ['sql' => 'u.name',         'type' => 'string',   'description' => 'User name.', 'search' => true],
 			'domain'        => ['sql' => 'u.domain',       'type' => 'string',   'description' => 'Domain.'],
@@ -180,12 +167,12 @@ function rest_api_builtin_mikrotik() : array {
 		'description' => 'Wireless interfaces in access point mode.',
 		'realm'       => $realm,
 		'item'        => false,
-		'from'        => $from('plugin_mikrotik_wireless_aps', 'w'),
+		'from'        => rest_api_builtin_device_join('plugin_mikrotik_wireless_aps', 'w'),
 		'where'       => 'w.present = 1',
 		'id'          => 'w.host_id',
 		'key'         => ['w.`index`'],
 		'acl'         => ['device' => 'w.host_id'],
-		'fields'      => $host('w') + [
+		'fields'      => rest_api_builtin_device_fields('w', 'plugins/mikrotik/systems') + [
 			'index'             => ['sql' => 'w.`index`',           'type' => 'int',      'description' => 'Interface index.'],
 			'ssid'              => ['sql' => 'w.apSSID',            'type' => 'string',   'description' => 'SSID.', 'search' => true],
 			'bssid'             => ['sql' => 'w.apBSSID',           'type' => 'string',   'description' => 'BSSID.'],
@@ -207,12 +194,12 @@ function rest_api_builtin_mikrotik() : array {
 		'description' => 'Wireless clients registered to access points.',
 		'realm'       => $realm,
 		'item'        => false,
-		'from'        => $from('plugin_mikrotik_wireless_registrations', 'wr'),
+		'from'        => rest_api_builtin_device_join('plugin_mikrotik_wireless_registrations', 'wr'),
 		'where'       => 'wr.present = 1',
 		'id'          => 'wr.host_id',
 		'key'         => ['wr.`index`'],
 		'acl'         => ['device' => 'wr.host_id'],
-		'fields'      => $host('wr') + [
+		'fields'      => rest_api_builtin_device_fields('wr', 'plugins/mikrotik/systems') + [
 			'index'           => ['sql' => 'wr.`index`',          'type' => 'string',   'description' => 'Registration index (client MAC and interface).', 'search' => true],
 			'strength'        => ['sql' => 'wr.Strength',         'type' => 'int',      'description' => 'Signal strength, dBm.'],
 			'signal_to_noise' => ['sql' => 'wr.SignalToNoise',    'type' => 'int',      'description' => 'Signal to noise, dB.'],
@@ -232,12 +219,12 @@ function rest_api_builtin_mikrotik() : array {
 		'description' => 'DHCP server leases.',
 		'realm'       => $realm,
 		'item'        => false,
-		'from'        => $from('plugin_mikrotik_dhcp', 'd'),
+		'from'        => rest_api_builtin_device_join('plugin_mikrotik_dhcp', 'd'),
 		'where'       => 'd.present = 1',
 		'id'          => 'd.host_id',
 		'key'         => ['d.address', 'd.mac_address'],
 		'acl'         => ['device' => 'd.host_id'],
-		'fields'      => $host('d') + [
+		'fields'      => rest_api_builtin_device_fields('d', 'plugins/mikrotik/systems') + [
 			'address'       => ['sql' => 'd.address',       'type' => 'string', 'description' => 'Leased address.', 'search' => true],
 			'mac_address'   => ['sql' => 'd.mac_address',   'type' => 'string', 'description' => 'Client MAC address.', 'search' => true],
 			'hostname'      => ['sql' => 'd.hostname',      'type' => 'string', 'description' => 'Client host name.', 'search' => true],
@@ -257,12 +244,12 @@ function rest_api_builtin_mikrotik() : array {
 		'description' => 'Voltage, temperature, fan and power sensors.',
 		'realm'       => $realm,
 		'item'        => false,
-		'from'        => $from('plugin_mikrotik_health_sensors', 'hs'),
+		'from'        => rest_api_builtin_device_join('plugin_mikrotik_health_sensors', 'hs'),
 		'where'       => 'hs.present = 1',
 		'id'          => 'hs.host_id',
 		'key'         => ['hs.name'],
 		'acl'         => ['device' => 'hs.host_id'],
-		'fields'      => $host('hs') + [
+		'fields'      => rest_api_builtin_device_fields('hs', 'plugins/mikrotik/systems') + [
 			'name'      => ['sql' => 'hs.name',      'type' => 'string',   'description' => 'Sensor name.', 'search' => true],
 			'value'     => ['sql' => 'hs.value',     'type' => 'float',    'description' => 'Reading.'],
 			'unit'      => ['sql' => 'hs.unit',      'type' => 'string',   'description' => 'Unit.'],

@@ -70,6 +70,36 @@ function rest_api_builtin_catalog() : array {
 }
 
 /**
+ * The device id and name columns of a table joined by rest_api_builtin_device_join().
+ *
+ * @param string $alias      Alias of the table with the host_id column.
+ * @param string $collection Collection the device id links to.
+ *
+ * @return array<string,array<string,mixed>>
+ */
+function rest_api_builtin_device_fields(string $alias, string $collection = 'devices') : array {
+	return [
+		'host_id' => ['sql' => $alias . '.host_id', 'type' => 'int',    'description' => 'Device id.', 'link' => $collection],
+		'device'  => ['sql' => 'h.description',     'type' => 'string', 'description' => 'Device description.', 'search' => true],
+	];
+}
+
+/**
+ * A table with the Cacti device of each row, as h.
+ *
+ * @param string $table Table with a host_id column.
+ * @param string $alias Alias of that table.
+ * @param string $join  INNER to leave out rows without a device, LEFT to keep them.
+ *
+ * @return string
+ */
+function rest_api_builtin_device_join(string $table, string $alias, string $join = 'INNER') : string {
+	return "$table AS $alias
+		$join JOIN host AS h
+		ON h.id = $alias.host_id";
+}
+
+/**
  * Raw descriptor of one built-in plugin, without any schema checks.
  *
  * @param string $plugin Plugin directory name.

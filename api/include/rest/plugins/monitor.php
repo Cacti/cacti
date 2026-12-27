@@ -74,15 +74,12 @@ function rest_api_builtin_monitor() : array {
 		'title'       => 'Monitor Notifications',
 		'description' => 'Latency warnings, alerts and down events the Monitor plugin recorded.',
 		'realm'       => ['monitor.php'],
-		'from'        => 'plugin_monitor_notify_history AS n
-			LEFT JOIN host AS h
-			ON h.id = n.host_id',
+		'from'        => rest_api_builtin_device_join('plugin_monitor_notify_history', 'n', 'LEFT'),
 		'id'          => 'n.id',
 		'acl'         => ['device' => 'n.host_id'],
 		'fields'      => [
 			'id'                => ['sql' => 'n.id',                'type' => 'int',      'description' => 'Notification id.'],
-			'host_id'           => ['sql' => 'n.host_id',           'type' => 'int',      'description' => 'Device id.', 'link' => 'devices'],
-			'device'            => ['sql' => 'h.description',       'type' => 'string',   'description' => 'Device description.', 'search' => true],
+			...rest_api_builtin_device_fields('n'),
 			'notify_type'       => ['sql' => 'n.notify_type',       'type' => 'int',      'description' => 'Type: 0 warning, 1 alert, 3 down.', 'enum' => [0, 1, 3]],
 			'type_text'         => ['sql' => $notify,               'type' => 'string',   'description' => 'Type as text.', 'enum' => ['warning', 'alert', 'down'], 'ops' => ['eq', 'in']],
 			'ping_time'         => ['sql' => 'n.ping_time',         'type' => 'float',    'description' => 'Measured response time, ms.'],
@@ -97,15 +94,12 @@ function rest_api_builtin_monitor() : array {
 		'title'       => 'Monitor Reboots',
 		'description' => 'Device reboots detected from SNMP uptime.',
 		'realm'       => ['monitor.php'],
-		'from'        => 'plugin_monitor_reboot_history AS rb
-			LEFT JOIN host AS h
-			ON h.id = rb.host_id',
+		'from'        => rest_api_builtin_device_join('plugin_monitor_reboot_history', 'rb', 'LEFT'),
 		'id'          => 'rb.id',
 		'acl'         => ['device' => 'rb.host_id'],
 		'fields'      => [
 			'id'          => ['sql' => 'rb.id',          'type' => 'int',      'description' => 'Reboot id.'],
-			'host_id'     => ['sql' => 'rb.host_id',     'type' => 'int',      'description' => 'Device id.', 'link' => 'devices'],
-			'device'      => ['sql' => 'h.description',  'type' => 'string',   'description' => 'Device description.', 'search' => true],
+			...rest_api_builtin_device_fields('rb'),
 			'reboot_time' => ['sql' => 'rb.reboot_time', 'type' => 'datetime', 'description' => 'Time the device rebooted.'],
 			'log_time'    => ['sql' => 'rb.log_time',    'type' => 'datetime', 'description' => 'Time the reboot was detected.'],
 		],
