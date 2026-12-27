@@ -110,19 +110,23 @@ function ss_upsd($function, $host_id) {
 
 	// the tables only exist when the apcupsd plugin is installed; no row cache, it would go stale in the script server
 	if (db_table_exists('apcupsd_ups', false) && db_table_exists('apcupsd_ups_stats', false)) {
-		$ups_id = db_fetch_cell_prepared('SELECT id
-			FROM apcupsd_ups
-			WHERE host_id = ?',
-			[(int) $host_id]);
+		// Count owners before testing freshness. A failed or never-polled
+		// second UPS still makes this host ambiguous. Do not cache live rows.
+		$rows = db_fetch_assoc_prepared("SELECT stats.*, ups.status, ups.error_message,
+			UNIX_TIMESTAMP() - UNIX_TIMESTAMP(ups.last_updated) AS sample_age
+			FROM apcupsd_ups AS ups
+			LEFT JOIN apcupsd_ups_stats AS stats ON stats.ups_id = ups.id
+			WHERE ups.host_id = ? AND ups.host_id > 0 AND ups.enabled = 'on'
+			LIMIT 2", [(int) $host_id]);
 
-		if ($ups_id > 0) {
-			$stats = db_fetch_row_prepared('SELECT *
-				FROM apcupsd_ups_stats
-				WHERE ups_id = ?',
-				[$ups_id]);
+		if (cacti_sizeof($rows) === 1) {
+			$row      = $rows[0];
+			$interval = (int) read_config_option('poller_interval') ?: 300;
 
-			if (is_array($stats)) {
-				$output = $stats;
+			// Status 1 also describes a valid on-battery observation.
+			if (isset($row['ups_id'], $row['sample_age']) && $row['status'] > 0 && (string) $row['error_message'] === ''
+				&& $row['sample_age'] >= 0 && $row['sample_age'] <= 2 * $interval) {
+				$output = $row;
 			}
 		}
 	}

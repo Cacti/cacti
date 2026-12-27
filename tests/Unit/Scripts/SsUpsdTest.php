@@ -17,13 +17,15 @@
  * the apcupsd plugin tables, so each test runs against an in-memory copy of them.
  */
 
-global $called_by_script_server;
+$reporting               = error_reporting();
 $called_by_script_server = true;
 
 require_once dirname(__DIR__, 2) . '/Helpers/CactiStubs.php';
 require_once dirname(__DIR__, 3) . '/include/global.php';
 require_once dirname(__DIR__, 2) . '/Helpers/FakeMySQLPDO.php';
 require_once dirname(__DIR__, 3) . '/scripts/ss_upsd.php';
+error_reporting($reporting);
+unset($called_by_script_server, $reporting);
 
 /**
  * Run $body with the default database session pointing at an in-memory copy
@@ -37,13 +39,16 @@ require_once dirname(__DIR__, 3) . '/scripts/ss_upsd.php';
  * @param callable $body The test body
  */
 function upsd_script_database(callable $body): void {
-	global $database_sessions, $database_hostname, $database_port, $database_default;
+	global $database_sessions, $database_hostname, $database_port, $database_default, $config;
 
-	$session = "$database_hostname:$database_port:$database_default";
-	$prior   = $database_sessions[$session] ?? null;
-	$conn    = new FakeMySQLPDO();
+	$session                                = "$database_hostname:$database_port:$database_default";
+	$present                                = array_key_exists($session, $database_sessions ?? []);
+	$prior                                  = $database_sessions[$session] ?? null;
+	$conn                                   = new FakeMySQLPDO();
 
-	$conn->exec('CREATE TABLE apcupsd_ups (id INTEGER PRIMARY KEY, host_id INTEGER)');
+	$conn->exec('CREATE TABLE apcupsd_ups (id INTEGER PRIMARY KEY, host_id INTEGER,
+		enabled TEXT DEFAULT "on", status INTEGER DEFAULT 3, error_message TEXT DEFAULT "",
+		last_updated DATETIME DEFAULT CURRENT_TIMESTAMP)');
 	$conn->exec('CREATE TABLE apcupsd_ups_stats (ups_id INTEGER, ups_status TEXT, ups_load_percent REAL,
 		ups_nominal_power REAL, ups_ambtemp REAL, ups_humidity REAL, ups_tonbatt INTEGER, ups_battery_charge REAL,
 		ups_mbattchg REAL, ups_timeleft REAL, ups_mintimel REAL, ups_battery_voltage REAL, ups_nominal_batt_voltage REAL,
@@ -51,7 +56,7 @@ function upsd_script_database(callable $body): void {
 		ups_min_line_voltage REAL, ups_output_voltage REAL, ups_line_frequency REAL, ups_internal_temp REAL, ups_cumonbatt INTEGER,
 		ups_numxfers INTEGER)');
 
-	$conn->exec('INSERT INTO apcupsd_ups VALUES (11, 1), (12, 2), (13, 3), (14, 4), (15, 5)');
+	$conn->exec('INSERT INTO apcupsd_ups (id, host_id) VALUES (11, 1), (12, 2), (13, 3), (14, 4), (15, 5)');
 	$conn->exec("INSERT INTO apcupsd_ups_stats VALUES
 		(11, 'ONLINE', 20, 900, NULL, NULL, 0, 100, 5, 33.7, 3, 27.3, 24, 139, 122, 88, 120, 124, 118, 121, 60, 31, 9, 1),
 		(12, 'ONBATT LOWBATT', 50, 1500, 24.5, 41, 95, 40, 5, 4.2, 3, 23.1, 24, 136, 0, 96, 230, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
@@ -59,12 +64,21 @@ function upsd_script_database(callable $body): void {
 		(14, 'ONLINE', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
 		(15, 'ONBATT', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL)");
 
-	$database_sessions[$session] = $conn;
+	$database_sessions[$session]            = $conn;
+	$hadOptions                             = array_key_exists(OPTIONS_CLI, $config);
+	$options                                = $config[OPTIONS_CLI] ?? null;
+	$config[OPTIONS_CLI]['poller_interval'] = 300;
 
 	try {
-		$body();
+		$body($conn);
 	} finally {
-		if ($prior === null) {
+		if ($hadOptions) {
+			$config[OPTIONS_CLI] = $options;
+		} else {
+			unset($config[OPTIONS_CLI]);
+		}
+
+		if (!$present) {
 			unset($database_sessions[$session]);
 		} else {
 			$database_sessions[$session] = $prior;
@@ -177,5 +191,44 @@ test('a NUT UPS without time on battery reports 0 on line power and U on battery
 	upsd_script_database(function () {
 		expect(ss_upsd('upsd_power_status', 4))->toBe('on_battery:0 time_on_batt:0')
 			->and(ss_upsd('upsd_power_status', 5))->toBe('on_battery:1 time_on_batt:U');
+	});
+});
+
+it('reports unavailable and ambiguous samples as unknown', function (string $change) {
+	upsd_script_database(function (PDO $db) use ($change) {
+		$db->exec($change);
+
+		expect(ss_upsd('upsd_load', 1))->toBe('loadpct:U')
+			->and(ss_upsd('upsd_power_status', 1))->toBe('on_battery:U time_on_batt:U');
+	});
+})->with([
+	'disabled'             => "UPDATE apcupsd_ups SET enabled = '' WHERE id = 11",
+	'failed attempt'       => "UPDATE apcupsd_ups SET error_message = 'timeout', status = 1 WHERE id = 11",
+	'no sample after edit' => 'UPDATE apcupsd_ups SET status = 0 WHERE id = 11',
+	'expired success'      => "UPDATE apcupsd_ups SET last_updated = '2000-01-01' WHERE id = 11",
+	'future clock'         => "UPDATE apcupsd_ups SET last_updated = '2099-01-01' WHERE id = 11",
+	'two enabled links'    => 'UPDATE apcupsd_ups SET host_id = 1 WHERE id = 12',
+	'removed link'         => 'UPDATE apcupsd_ups SET host_id = 0 WHERE id = 11',
+]);
+
+it('follows only the enabled link across relinks and preserves battery power and numeric zero', function () {
+	upsd_script_database(function (PDO $db) {
+		$db->exec("UPDATE apcupsd_ups SET enabled = '' WHERE id = 11");
+		$db->exec('UPDATE apcupsd_ups SET host_id = 1, status = 1 WHERE id = 12');
+		$db->exec('UPDATE apcupsd_ups_stats SET ups_load_percent = 0 WHERE ups_id = 12');
+
+		expect(ss_upsd('upsd_load', 1))->toBe('loadpct:0')
+			->and(ss_upsd('upsd_power_status', 1))->toBe('on_battery:1 time_on_batt:95')
+			->and(ss_upsd('upsd_load', 2))->toBe('loadpct:U');
+	});
+});
+
+it('limits freshness to two configured polling intervals', function () {
+	upsd_script_database(function (PDO $db) {
+		$db->exec("UPDATE apcupsd_ups SET last_updated = datetime('now', '-180 seconds') WHERE id = 11");
+		expect(ss_upsd('upsd_load', 1))->toBe('loadpct:20');
+
+		$GLOBALS['config'][OPTIONS_CLI]['poller_interval'] = 60;
+		expect(ss_upsd('upsd_load', 1))->toBe('loadpct:U');
 	});
 });
