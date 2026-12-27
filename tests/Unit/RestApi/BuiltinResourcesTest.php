@@ -186,3 +186,11 @@ it('gives threshold history the row permissions of the thresholds', function () 
 	expect($thold['resources']['thresholds']['acl'])->toBe(['graph' => 'td.local_graph_id'])
 		->and($thold['resources']['log']['acl'])->toBe(['graph' => 'tl.local_graph_id']);
 });
+
+it('does not call a threshold acknowledged while thold waits for someone', function () : void {
+	$field = rest_api_builtin_descriptor('thold')['resources']['thresholds']['fields']['acknowledged'];
+
+	// thold sets the column to 'on' when it alerts and clears it when a user acknowledges the alert
+	expect($field['sql'])->toBe("td.acknowledgment <> 'on'")
+		->and($field['description'])->toStartWith('False while');
+});

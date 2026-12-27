@@ -77,7 +77,7 @@ function rest_api_builtin_thold() : array {
 			'lasttime'           => ['sql' => 'td.lasttime',               'type' => 'datetime', 'description' => 'Time of the last breach or restoral.'],
 			'lastchanged'        => ['sql' => 'td.lastchanged',            'type' => 'datetime', 'description' => 'Time the state last changed.'],
 			'repeat_alert'       => ['sql' => 'td.repeat_alert',           'type' => 'int',      'description' => 'Re-alert cycle in polling intervals.'],
-			'acknowledged'       => ['sql' => "td.acknowledgment = 'on'",  'type' => 'bool',     'description' => 'True when the alert is acknowledged.'],
+			'acknowledged'       => ['sql' => "td.acknowledgment <> 'on'", 'type' => 'bool',     'description' => 'False while an alert waits for someone to acknowledge it, true otherwise.'],
 			'exempt'             => ['sql' => "td.exempt = 'on'",          'type' => 'bool',     'description' => 'True when exempt from weekend/holiday rules.'],
 			'notify_alert'       => ['sql' => 'td.notify_alert',           'type' => 'int',      'description' => 'Alert notification list id.', 'link' => 'plugins/thold/notificationLists'],
 			'notify_warning'     => ['sql' => 'td.notify_warning',         'type' => 'int',      'description' => 'Warning notification list id.', 'link' => 'plugins/thold/notificationLists'],
