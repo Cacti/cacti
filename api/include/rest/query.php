@@ -51,7 +51,7 @@ function rest_api_get_params() : array {
  *
  * @return int|float|string
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_cast_filter_value(string $type, string $op, string $value, string $field) : mixed {
 	$value = trim($value);
@@ -106,14 +106,14 @@ function rest_api_cast_filter_value(string $type, string $op, string $value, str
  *
  * @return array<int,array{0:string,1:string}>
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_parse_order_by(string $order_by, array $fields) : array {
 	$out   = [];
 	$items = array_filter(array_map('trim', explode(',', $order_by)), 'rest_api_is_nonempty_string');
 
 	if (count($items) > 10) {
-		throw new RestApiError(400, 'INVALID_ORDER_BY', 'orderBy accepts at most 10 fields', [], [], 'order_by');
+		throw new Rest_Api_Error(400, 'INVALID_ORDER_BY', 'orderBy accepts at most 10 fields', [], [], 'order_by');
 	}
 
 	foreach ($items as $item) {
@@ -122,11 +122,11 @@ function rest_api_parse_order_by(string $order_by, array $fields) : array {
 		$dir   = strtolower($parts[1] ?? 'asc');
 
 		if (count($parts) > 2 || !in_array($dir, ['asc', 'desc'], true)) {
-			throw new RestApiError(400, 'INVALID_ORDER_BY', 'orderBy entries are "field" or "field desc", got "' . substr($item, 0, 64) . '"', [], [], 'order_by');
+			throw new Rest_Api_Error(400, 'INVALID_ORDER_BY', 'orderBy entries are "field" or "field desc", got "' . substr($item, 0, 64) . '"', [], [], 'order_by');
 		}
 
 		if (!isset($fields[$name]) || empty($fields[$name]['sort'])) {
-			throw new RestApiError(400, 'INVALID_ORDER_BY', 'Cannot order by "' . substr($parts[0], 0, 64) . '"', ['field' => substr($parts[0], 0, 64)], [], 'order_by');
+			throw new Rest_Api_Error(400, 'INVALID_ORDER_BY', 'Cannot order by "' . substr($parts[0], 0, 64) . '"', ['field' => substr($parts[0], 0, 64)], [], 'order_by');
 		}
 
 		$out[] = [$name, strtoupper($dir)];
@@ -165,7 +165,7 @@ function rest_api_base64url(string $data) : string {
  *
  * @return string
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_page_token_encode(int $offset, string $binding) : string {
 	$payload = (string) json_encode(['o' => $offset, 'b' => substr(hash('sha256', $binding), 0, 16)]);
@@ -181,10 +181,10 @@ function rest_api_page_token_encode(int $offset, string $binding) : string {
  *
  * @return int Row offset.
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_page_token_decode(mixed $token, string $binding) : int {
-	$invalid = new RestApiError(400, 'INVALID_PAGE_TOKEN', 'pageToken is not a token returned by this collection', [], [], 'page_token');
+	$invalid = new Rest_Api_Error(400, 'INVALID_PAGE_TOKEN', 'pageToken is not a token returned by this collection', [], [], 'page_token');
 
 	if (!is_string($token) || strlen($token) > 256 || !preg_match('/^([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]{43})$/', $token, $parts)) {
 		throw $invalid;
@@ -203,7 +203,7 @@ function rest_api_page_token_decode(mixed $token, string $binding) : int {
 	}
 
 	if (($data['b'] ?? '') !== substr(hash('sha256', $binding), 0, 16)) {
-		throw new RestApiError(400, 'PAGE_TOKEN_MISMATCH', 'pageToken was issued for a different filter, orderBy or readMask; repeat them unchanged when paging', [], [], 'page_token');
+		throw new Rest_Api_Error(400, 'PAGE_TOKEN_MISMATCH', 'pageToken was issued for a different filter, orderBy or readMask; repeat them unchanged when paging', [], [], 'page_token');
 	}
 
 	return $data['o'];
@@ -217,11 +217,11 @@ function rest_api_page_token_decode(mixed $token, string $binding) : int {
  *
  * @return array<string>
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_parse_read_mask(mixed $mask, array $fields) : array {
 	if (!is_string($mask)) {
-		throw new RestApiError(400, 'INVALID_READ_MASK', 'readMask must be a comma separated list of fields', [], [], 'read_mask');
+		throw new Rest_Api_Error(400, 'INVALID_READ_MASK', 'readMask must be a comma separated list of fields', [], [], 'read_mask');
 	}
 
 	$wanted = array_filter(array_map('trim', explode(',', $mask)), 'rest_api_is_nonempty_string');
@@ -242,7 +242,7 @@ function rest_api_parse_read_mask(mixed $mask, array $fields) : array {
 		if ($key === null) {
 			$valid = rest_api_json_names(array_keys($fields));
 
-			throw new RestApiError(400, 'UNKNOWN_FIELD', 'Unknown field "' . substr($name, 0, 64) . '" in readMask. Valid fields: ' . implode(', ', $valid), ['valid_fields' => $valid], [], 'read_mask');
+			throw new Rest_Api_Error(400, 'UNKNOWN_FIELD', 'Unknown field "' . substr($name, 0, 64) . '" in readMask. Valid fields: ' . implode(', ', $valid), ['valid_fields' => $valid], [], 'read_mask');
 		}
 
 		$out[] = $key;
@@ -262,7 +262,7 @@ function rest_api_parse_read_mask(mixed $mask, array $fields) : array {
  *
  * @return RestApiQuery
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_parse_query(array $fields, array $res, array $params, bool $single = false, string $collection = '') : array {
 	$allowed = $single ? rest_api_get_params() : rest_api_list_params();
@@ -271,7 +271,7 @@ function rest_api_parse_query(array $fields, array $res, array $params, bool $si
 		if (!in_array($param, $allowed, true)) {
 			$names = rest_api_json_names($allowed);
 
-			throw new RestApiError(400, 'UNKNOWN_PARAMETER', 'Unknown query parameter "' . substr(rest_api_json_name((string) $param), 0, 64) . '". Allowed: ' . implode(', ', $names), ['allowed' => $names], [], (string) $param);
+			throw new Rest_Api_Error(400, 'UNKNOWN_PARAMETER', 'Unknown query parameter "' . substr(rest_api_json_name((string) $param), 0, 64) . '". Allowed: ' . implode(', ', $names), ['allowed' => $names], [], (string) $param);
 		}
 	}
 
@@ -313,7 +313,7 @@ function rest_api_parse_query(array $fields, array $res, array $params, bool $si
 	$order_by = $params['order_by'] ?? '';
 
 	if (!is_string($order_by)) {
-		throw new RestApiError(400, 'INVALID_ORDER_BY', 'orderBy must be a string such as "availability desc, description"', [], [], 'order_by');
+		throw new Rest_Api_Error(400, 'INVALID_ORDER_BY', 'orderBy must be a string such as "availability desc, description"', [], [], 'order_by');
 	}
 
 	$out['sort'] = rest_api_parse_order_by(trim($order_by) !== '' ? $order_by : $res['default_sort'], $fields);
@@ -323,7 +323,7 @@ function rest_api_parse_query(array $fields, array $res, array $params, bool $si
 	$size   = rest_api_bounded_int(($params['page_size'] ?? '') === '' ? '0' : $params['page_size'], 0, REST_API_OFFSET_CEILING);
 
 	if ($size === null) {
-		throw new RestApiError(400, 'INVALID_PAGE_SIZE', 'pageSize must be a whole number of 0 or more', [], [], 'page_size');
+		throw new Rest_Api_Error(400, 'INVALID_PAGE_SIZE', 'pageSize must be a whole number of 0 or more', [], [], 'page_size');
 	}
 
 	$out['page_size'] = $size === 0 ? $limits['default'] : min($size, $limits['max']);
@@ -331,7 +331,7 @@ function rest_api_parse_query(array $fields, array $res, array $params, bool $si
 	$skip = rest_api_bounded_int(($params['skip'] ?? '') === '' ? '0' : $params['skip'], 0, REST_API_OFFSET_CEILING);
 
 	if ($skip === null) {
-		throw new RestApiError(400, 'INVALID_SKIP', 'skip must be a whole number between 0 and ' . REST_API_OFFSET_CEILING, [], [], 'skip');
+		throw new Rest_Api_Error(400, 'INVALID_SKIP', 'skip must be a whole number between 0 and ' . REST_API_OFFSET_CEILING, [], [], 'skip');
 	}
 
 	$out['binding'] = $collection . "\n" . trim($filter) . "\n" . trim($order_by) . "\n" . implode(',', $out['fields']);
@@ -339,7 +339,7 @@ function rest_api_parse_query(array $fields, array $res, array $params, bool $si
 	$offset         = ($token === '' ? 0 : rest_api_page_token_decode($token, $out['binding'])) + $skip;
 
 	if ($offset > REST_API_OFFSET_CEILING) {
-		throw new RestApiError(400, 'INVALID_SKIP', 'skip goes past row ' . REST_API_OFFSET_CEILING, [], [], 'skip');
+		throw new Rest_Api_Error(400, 'INVALID_SKIP', 'skip goes past row ' . REST_API_OFFSET_CEILING, [], [], 'skip');
 	}
 
 	$out['offset'] = $offset;
@@ -517,7 +517,7 @@ function rest_api_filter_with(?array $filter, array $forced) : ?array {
  *
  * @return array{data:mixed,total:int,next_page_token:string,query:RestApiQuery}
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_run_query(array $res, int $user_id, array $params, array $forced = [], bool $single = false, string $collection = '') : array {
 	$fields = rest_api_resource_fields($res, $user_id);
@@ -526,7 +526,7 @@ function rest_api_run_query(array $res, int $user_id, array $params, array $forc
 
 	foreach ($forced as $filter) {
 		if (!isset($fields[$filter[0]]) && !isset($res['fields'][$filter[0]])) {
-			throw new RestApiError(500, 'RESOURCE_MISCONFIGURED', 'Unknown relation field ' . $filter[0]);
+			throw new Rest_Api_Error(500, 'RESOURCE_MISCONFIGURED', 'Unknown relation field ' . $filter[0]);
 		}
 
 		if (!isset($fields[$filter[0]])) {
@@ -546,7 +546,8 @@ function rest_api_run_query(array $res, int $user_id, array $params, array $forc
 	}
 
 	if (!empty($res['handler'])) {
-		$context = new RestApiContext($user_id, $res, array_merge($forced, $hints['filters']), $hints['search']);
+		$context = new Rest_Api_Context($user_id, $res, array_merge($forced, $hints['filters']), $hints['search']);
+		rest_api_context_alias();
 		$rows    = call_user_func($res['handler'], $context);
 		$rows    = is_array($rows) ? $rows : [];
 
@@ -600,7 +601,7 @@ function rest_api_run_query(array $res, int $user_id, array $params, array $forc
 			$sql_params, true, $cnn); // @phpstan-ignore argument.type
 
 		if ($result === false) {
-			throw new RestApiError(500, 'QUERY_FAILED', 'The query could not be completed. See the Cacti log for details.');
+			throw new Rest_Api_Error(500, 'QUERY_FAILED', 'The query could not be completed. See the Cacti log for details.');
 		}
 
 		$rows = rest_api_rows($result);

@@ -25,7 +25,7 @@
 /**
  * An error that becomes a google.rpc.Status response (AIP-193).
  */
-class RestApiError extends Exception {
+class Rest_Api_Error extends Exception {
 	public int $status;
 	public string $reason;
 	public array $metadata;
@@ -64,10 +64,10 @@ class RestApiError extends Exception {
  * @param array{title:string,schema:string} $res  Resource definition (title and schema are used).
  * @param string                            $name Resource name, such as devices/12.
  *
- * @return RestApiError
+ * @return Rest_Api_Error
  */
-function rest_api_not_found(array $res, string $name) : RestApiError {
-	$e = new RestApiError(404, 'RESOURCE_NOT_FOUND', 'No such ' . $res['title'] . ' or you do not have access to it', ['name' => $name]);
+function rest_api_not_found(array $res, string $name) : Rest_Api_Error {
+	$e = new Rest_Api_Error(404, 'RESOURCE_NOT_FOUND', 'No such ' . $res['title'] . ' or you do not have access to it', ['name' => $name]);
 
 	$e->resource_info = [
 		'resource_type' => REST_API_ERROR_DOMAIN . '/' . rest_api_proto_camel(str_replace('.', '', $res['schema'])),
@@ -112,11 +112,11 @@ function rest_api_status_name(int $status) : string {
  * protobuf names here; rest_api_send() writes them as JSON names
  * (fieldViolations, retryDelay) like every other response.
  *
- * @param RestApiError $e Error.
+ * @param Rest_Api_Error $e Error.
  *
  * @return array{error:array<string,mixed>}
  */
-function rest_api_error_body(RestApiError $e) : array {
+function rest_api_error_body(Rest_Api_Error $e) : array {
 	$metadata = [];
 
 	foreach ($e->metadata as $key => $value) {
@@ -268,7 +268,7 @@ function rest_api_json_keys(mixed $data) : mixed {
  *
  * @return array<int|string,mixed>
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_normalize_params(array $params) : array {
 	$out = [];
@@ -277,7 +277,7 @@ function rest_api_normalize_params(array $params) : array {
 		$key = is_string($name) ? rest_api_snake_name($name) : $name;
 
 		if (array_key_exists($key, $out)) {
-			throw new RestApiError(400, 'DUPLICATE_PARAMETER', 'Send "' . rest_api_json_name((string) $key) . '" once, in either its camelCase or snake_case form', [], [], rest_api_json_name((string) $key));
+			throw new Rest_Api_Error(400, 'DUPLICATE_PARAMETER', 'Send "' . rest_api_json_name((string) $key) . '" once, in either its camelCase or snake_case form', [], [], rest_api_json_name((string) $key));
 		}
 
 		$out[$key] = $value;

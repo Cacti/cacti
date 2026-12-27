@@ -42,6 +42,10 @@ function get_client_addr() : string {
 	return '198.51.100.7';
 }
 
+function cacti_is_https() : bool {
+	return false;
+}
+
 function cacti_log(string $message, bool $output = false, string $facility = '') : void {
 }
 

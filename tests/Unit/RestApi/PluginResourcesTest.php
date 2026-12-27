@@ -398,7 +398,7 @@ describe('SQL resources', function () {
 		$GLOBALS['rest_api_test_db']['assoc'] = false;
 
 		expect(fn () => rest_api_run_query(rest_api_resource('deviceTemplates'), 1, []))
-			->toThrow(RestApiError::class, 'The query could not be completed');
+			->toThrow(Rest_Api_Error::class, 'The query could not be completed');
 	});
 });
 
@@ -414,5 +414,29 @@ describe('user limits', function () {
 
 		expect($limits['override'])->toBeFalse();
 		expect($limits['rpm'])->toBeGreaterThan(0);
+	});
+});
+
+describe('beside the REST API plugin', function () {
+	it('declares no class of the plugin until a plugin handler runs', function () {
+		$code = 'require ' . var_export(dirname(__DIR__, 2) . '/fixtures/RestApi/bootstrap.php', true) . ';'
+			. 'print json_encode([class_exists("RestApiError", false), class_exists("RestApiContext", false)]);'
+			. 'rest_api_context_alias(); rest_api_context_alias();'
+			. '$handler = function (RestApiContext $ctx): int { return $ctx->userId(); };'
+			. 'print $handler(new Rest_Api_Context(7, [], []));';
+
+		exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' 2>&1', $output, $status);
+
+		expect([$status, implode('', $output)])->toBe([0, '[false,false]7']);
+	});
+});
+
+describe('remote data collectors', function () {
+	it('receive the API files and load none of them to poll', function () {
+		$root   = dirname(__DIR__, 3);
+		$poller = (string) file_get_contents($root . '/poller.php');
+
+		expect((string) file_get_contents($root . '/lib/poller.php'))->toMatch("/'api'\\s+=> \\['recursive' => true/");
+		expect(strpos($poller, 'api/include/rest/loader.php'))->toBeGreaterThan(strpos($poller, 'rrdcheck_poller_bottom();'));
 	});
 });

@@ -31,17 +31,17 @@ function rest_api_test_devices() : array {
 	return [$res, $res['fields']];
 }
 
-function rest_api_test_error(callable $fn) : RestApiError {
+function rest_api_test_error(callable $fn) : Rest_Api_Error {
 	try {
 		$fn();
-	} catch (RestApiError $e) {
+	} catch (Rest_Api_Error $e) {
 		return $e;
 	}
 
-	throw new RuntimeException('expected a RestApiError');
+	throw new RuntimeException('expected a Rest_Api_Error');
 }
 
-function rest_api_test_handler_rows(RestApiContext $context) : array {
+function rest_api_test_handler_rows(Rest_Api_Context $context) : array {
 	$GLOBALS['rest_api_test_context'] = $context;
 
 	return [
@@ -152,7 +152,7 @@ describe('JSON names', function () {
 	});
 
 	it('writes every member as its JSON name but leaves map keys and @type alone', function () {
-		$body = rest_api_json_keys(rest_api_error_body(new RestApiError(429, 'RATE_LIMIT_EXCEEDED', 'slow down', ['limit_level' => 'user'], ['Retry-After' => '30'], 'page_size')));
+		$body = rest_api_json_keys(rest_api_error_body(new Rest_Api_Error(429, 'RATE_LIMIT_EXCEEDED', 'slow down', ['limit_level' => 'user'], ['Retry-After' => '30'], 'page_size')));
 
 		expect($body['error']['details'][0])->toBe(['@type' => 'type.googleapis.com/google.rpc.ErrorInfo', 'reason' => 'RATE_LIMIT_EXCEEDED', 'domain' => REST_API_ERROR_DOMAIN, 'metadata' => ['limit_level' => 'user']]);
 		expect($body['error']['details'][1]['fieldViolations'][0]['field'])->toBe('pageSize');

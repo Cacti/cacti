@@ -92,6 +92,7 @@ test('the entry point answers a request with the API off by an empty 404, withou
 		'status'   => 404,
 		'settings' => ['api_enabled', 'api_developer_mode'],
 		'path'     => '/v1/status/cacti_status',
+		'query'    => ['verbose' => '1'],
 		'marker'   => true,
 		'cookies'  => '0',
 		'session'  => [],

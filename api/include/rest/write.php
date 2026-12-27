@@ -41,11 +41,11 @@ const REST_API_WRITE_MAX_BODY = 1048576;
  *
  * @return array<string,mixed>
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_write_parse_body(string $raw, string $content_type) : array {
 	if (strlen($raw) > REST_API_WRITE_MAX_BODY) {
-		throw new RestApiError(413, 'BODY_TOO_LARGE', 'The request body is larger than ' . REST_API_WRITE_MAX_BODY . ' bytes');
+		throw new Rest_Api_Error(413, 'BODY_TOO_LARGE', 'The request body is larger than ' . REST_API_WRITE_MAX_BODY . ' bytes');
 	}
 
 	if (trim($raw) === '') {
@@ -53,13 +53,13 @@ function rest_api_write_parse_body(string $raw, string $content_type) : array {
 	}
 
 	if (!preg_match('#^application/([a-z.+-]+\+)?json\b#i', trim($content_type))) {
-		throw new RestApiError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Send the request body as JSON with Content-Type: application/json');
+		throw new Rest_Api_Error(415, 'UNSUPPORTED_MEDIA_TYPE', 'Send the request body as JSON with Content-Type: application/json');
 	}
 
 	$body = json_decode($raw, true, 16);
 
 	if (!is_array($body) || array_is_list($body) && $body !== []) {
-		throw new RestApiError(400, 'INVALID_BODY', 'The request body must be a JSON object', [], [], 'body');
+		throw new Rest_Api_Error(400, 'INVALID_BODY', 'The request body must be a JSON object', [], [], 'body');
 	}
 
 	return $body;
@@ -74,12 +74,12 @@ function rest_api_write_parse_body(string $raw, string $content_type) : array {
  *
  * @return int|float|bool|string
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_write_cast(mixed $value, array $field, string $name) : int|float|bool|string {
 	$type  = $field['type'];
-	$error = function (string $what) use ($name): RestApiError {
-		return new RestApiError(400, 'INVALID_VALUE', $name . ' must be ' . $what, ['field' => $name], [], $name);
+	$error = function (string $what) use ($name): Rest_Api_Error {
+		return new Rest_Api_Error(400, 'INVALID_VALUE', $name . ' must be ' . $what, ['field' => $name], [], $name);
 	};
 
 	switch ($type) {
@@ -115,7 +115,7 @@ function rest_api_write_cast(mixed $value, array $field, string $name) : int|flo
 			$max = $field['max'] ?? 255;
 
 			if (mb_strlen($value) > $max) {
-				throw new RestApiError(400, 'VALUE_TOO_LONG', $name . ' may be at most ' . $max . ' characters', ['field' => $name, 'max' => $max], [], $name);
+				throw new Rest_Api_Error(400, 'VALUE_TOO_LONG', $name . ' may be at most ' . $max . ' characters', ['field' => $name, 'max' => $max], [], $name);
 			}
 
 			if (!empty($field['pattern']) && $value !== '' && !preg_match($field['pattern'], $value)) {
@@ -126,11 +126,11 @@ function rest_api_write_cast(mixed $value, array $field, string $name) : int|flo
 	}
 
 	if (isset($field['enum']) && !in_array($out, $field['enum'], true)) {
-		throw new RestApiError(400, 'INVALID_VALUE', $name . ' must be one of: ' . implode(', ', array_map('strval', $field['enum'])), ['field' => $name], [], $name);
+		throw new Rest_Api_Error(400, 'INVALID_VALUE', $name . ' must be one of: ' . implode(', ', array_map('strval', $field['enum'])), ['field' => $name], [], $name);
 	}
 
 	if (isset($field['min']) && is_numeric($out) && $out < $field['min'] || isset($field['max_value']) && is_numeric($out) && $out > $field['max_value']) {
-		throw new RestApiError(400, 'VALUE_OUT_OF_RANGE', $name . ' is out of range', ['field' => $name], [], $name);
+		throw new Rest_Api_Error(400, 'VALUE_OUT_OF_RANGE', $name . ' is out of range', ['field' => $name], [], $name);
 	}
 
 	return $out;
@@ -148,7 +148,7 @@ function rest_api_write_cast(mixed $value, array $field, string $name) : int|flo
  *
  * @return array<string>|null Protobuf names, or null for no mask.
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_write_mask(mixed $mask, array $writable, array $body = []) : ?array {
 	if ($mask === null || $mask === '') {
@@ -156,7 +156,7 @@ function rest_api_write_mask(mixed $mask, array $writable, array $body = []) : ?
 	}
 
 	if (!is_string($mask)) {
-		throw new RestApiError(400, 'INVALID_UPDATE_MASK', 'updateMask must be a comma separated list of fields', [], [], 'update_mask');
+		throw new Rest_Api_Error(400, 'INVALID_UPDATE_MASK', 'updateMask must be a comma separated list of fields', [], [], 'update_mask');
 	}
 
 	$out = [];
@@ -177,7 +177,7 @@ function rest_api_write_mask(mixed $mask, array $writable, array $body = []) : ?
 		$key = rest_api_field_key($path, $writable);
 
 		if ($key === null) {
-			throw new RestApiError(400, 'INVALID_UPDATE_MASK', 'updateMask names "' . substr($path, 0, 64) . '", which cannot be changed. Changeable fields: ' . implode(', ', rest_api_json_names(array_keys($writable))), ['field' => substr($path, 0, 64)], [], 'update_mask');
+			throw new Rest_Api_Error(400, 'INVALID_UPDATE_MASK', 'updateMask names "' . substr($path, 0, 64) . '", which cannot be changed. Changeable fields: ' . implode(', ', rest_api_json_names(array_keys($writable))), ['field' => substr($path, 0, 64)], [], 'update_mask');
 		}
 
 		$out[] = $key;
@@ -200,7 +200,7 @@ function rest_api_write_mask(mixed $mask, array $writable, array $body = []) : ?
  *
  * @return array<string,int|float|bool|string> By protobuf name.
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_write_values(array $body, array $writable, array $readable, bool $create, ?array $mask = null) : array {
 	$given = [];
@@ -212,7 +212,7 @@ function rest_api_write_values(array $body, array $writable, array $readable, bo
 		if ($key !== null) {
 			$given[$key] = $value;
 		} elseif (!in_array($name, ['name', 'etag'], true) && rest_api_field_key($name, array_flip($readable)) === null) {
-			throw new RestApiError(400, 'UNKNOWN_FIELD', 'Unknown field "' . substr($name, 0, 64) . '". Changeable fields: ' . implode(', ', rest_api_json_names(array_keys($writable))), ['field' => substr($name, 0, 64)], [], substr($name, 0, 64));
+			throw new Rest_Api_Error(400, 'UNKNOWN_FIELD', 'Unknown field "' . substr($name, 0, 64) . '". Changeable fields: ' . implode(', ', rest_api_json_names(array_keys($writable))), ['field' => substr($name, 0, 64)], [], substr($name, 0, 64));
 		}
 	}
 
@@ -225,7 +225,7 @@ function rest_api_write_values(array $body, array $writable, array $readable, bo
 
 		if (!array_key_exists($key, $given) || $given[$key] === null) {
 			if (!empty($field['required']) && ($create || $mask !== null)) {
-				throw new RestApiError(400, 'REQUIRED_FIELD', $json . ' is required', ['field' => $json], [], $json);
+				throw new Rest_Api_Error(400, 'REQUIRED_FIELD', $json . ' is required', ['field' => $json], [], $json);
 			}
 
 			if ($mask !== null || array_key_exists($key, $given)) {
@@ -241,7 +241,7 @@ function rest_api_write_values(array $body, array $writable, array $readable, bo
 	if ($create) {
 		foreach ($writable as $key => $field) {
 			if (!empty($field['required']) && !array_key_exists($key, $out)) {
-				throw new RestApiError(400, 'REQUIRED_FIELD', rest_api_json_name($key) . ' is required', ['field' => rest_api_json_name($key)], [], rest_api_json_name($key));
+				throw new Rest_Api_Error(400, 'REQUIRED_FIELD', rest_api_json_name($key) . ' is required', ['field' => rest_api_json_name($key)], [], rest_api_json_name($key));
 			}
 		}
 	}
@@ -260,10 +260,10 @@ function rest_api_write_values(array $body, array $writable, array $readable, bo
  *
  * @return int|float|bool|string
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_write_reset(array $field, string $name) : int|float|bool|string {
-	$refused = new RestApiError(400, 'INVALID_VALUE', $name . ' has no default it can be reset to; send a value', ['field' => $name], [], $name);
+	$refused = new Rest_Api_Error(400, 'INVALID_VALUE', $name . ' has no default it can be reset to; send a value', ['field' => $name], [], $name);
 
 	if (!array_key_exists('default', $field)) {
 		throw $refused;
@@ -271,7 +271,7 @@ function rest_api_write_reset(array $field, string $name) : int|float|bool|strin
 
 	try {
 		return rest_api_write_cast($field['default'], $field, $name);
-	} catch (RestApiError $e) {
+	} catch (Rest_Api_Error $e) {
 		throw $refused;
 	}
 }
@@ -293,14 +293,14 @@ function rest_api_write_reset(array $field, string $name) : int|float|bool|strin
  *
  * @return array<string,mixed>
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_write_read_created(array $res, int $user_id, int|string $id, array $values, array $writable) : array {
 	try {
 		$data = rest_api_run_query($res, $user_id, [], [['id', 'eq', [$id]]], true)['data'];
 
 		return is_array($data) ? $data : [];
-	} catch (RestApiError $e) {
+	} catch (Rest_Api_Error $e) {
 		if ($e->status !== 404) {
 			throw $e;
 		}
@@ -355,7 +355,7 @@ function rest_api_etag(array $resource, array $ignore = []) : string {
  *
  * @return string
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_write_etag(array $write, int|string $id, array $data) : string {
 	if (isset($write['guard_sql'])) {
@@ -412,15 +412,15 @@ function rest_api_etag_matches(string $given, string $current) : bool {
  *
  * @return void
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_etag_check(string $if_match, array $body, string $current, string $name) : void {
 	if ($if_match !== '' && !rest_api_etag_matches($if_match, $current)) {
-		throw new RestApiError(412, 'ETAG_MISMATCH', $name . ' has changed since it was read; read it again and repeat the change', ['name' => $name, 'etag' => $current]);
+		throw new Rest_Api_Error(412, 'ETAG_MISMATCH', $name . ' has changed since it was read; read it again and repeat the change', ['name' => $name, 'etag' => $current]);
 	}
 
 	if (isset($body['etag']) && (!is_string($body['etag']) || !rest_api_etag_matches($body['etag'], $current))) {
-		throw new RestApiError(409, 'ETAG_MISMATCH', $name . ' has changed since it was read; read it again and repeat the change', ['name' => $name, 'etag' => $current], [], 'etag');
+		throw new Rest_Api_Error(409, 'ETAG_MISMATCH', $name . ' has changed since it was read; read it again and repeat the change', ['name' => $name, 'etag' => $current], [], 'etag');
 	}
 }
 
@@ -437,7 +437,7 @@ function rest_api_etag_check(string $if_match, array $body, string $current, str
  *
  * @return string Token that releases the lock.
  *
- * @throws RestApiError When the object stays locked for $wait seconds.
+ * @throws Rest_Api_Error When the object stays locked for $wait seconds.
  */
 function rest_api_write_lock(string $name, float $wait = 5.0, int $ttl = 120) : string {
 	$token    = bin2hex(random_bytes(16));
@@ -459,7 +459,7 @@ function rest_api_write_lock(string $name, float $wait = 5.0, int $ttl = 120) : 
 		}
 
 		if (microtime(true) >= $deadline) {
-			throw new RestApiError(409, 'CONCURRENT_UPDATE', $name . ' is being changed by another request; retry', ['name' => $name], ['Retry-After' => '1']);
+			throw new Rest_Api_Error(409, 'CONCURRENT_UPDATE', $name . ' is being changed by another request; retry', ['name' => $name], ['Retry-After' => '1']);
 		}
 
 		usleep(50000);
@@ -493,7 +493,7 @@ function rest_api_write_unlock(string $name, string $token) : void {
  *
  * @return string
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_request_id(string $header, mixed ...$params) : string {
 	$ids = [];
@@ -507,13 +507,13 @@ function rest_api_request_id(string $header, mixed ...$params) : string {
 	}
 
 	if (count($ids) > 1) {
-		throw new RestApiError(400, 'REQUEST_ID_MISMATCH', 'The request sends different retry keys (Idempotency-Key header and requestId); send one key, or the same key in each place', [], [], 'request_id');
+		throw new Rest_Api_Error(400, 'REQUEST_ID_MISMATCH', 'The request sends different retry keys (Idempotency-Key header and requestId); send one key, or the same key in each place', [], [], 'request_id');
 	}
 
 	$id = (string) array_key_first($ids);
 
 	if ($id !== '' && !preg_match('/^[A-Za-z0-9._:-]{8,128}$/', $id)) {
-		throw new RestApiError(400, 'INVALID_REQUEST_ID', 'A retry key (Idempotency-Key header or requestId) is 8 to 128 letters, digits, dots, colons, dashes or underscores; a UUID is ideal', [], [], 'request_id');
+		throw new Rest_Api_Error(400, 'INVALID_REQUEST_ID', 'A retry key (Idempotency-Key header or requestId) is 8 to 128 letters, digits, dots, colons, dashes or underscores; a UUID is ideal', [], [], 'request_id');
 	}
 
 	return $id;
@@ -549,12 +549,14 @@ function rest_api_request_id_from_body(array &$body) : array {
  * it is, so a retry never repeats the change; a Create that fails before
  * writing anything then needs a new retry key.
  *
+ * @param bool $committed False when the handler finds that nothing was changed after all.
+ *
  * @return void
  */
-function rest_api_request_committed() : void {
+function rest_api_request_committed(bool $committed = true) : void {
 	$state = &rest_api_request_state();
 
-	$state['committed'] = true;
+	$state['committed'] = $committed;
 }
 
 /**
@@ -584,7 +586,7 @@ function rest_api_request_fingerprint(string $method, string $path, array $param
  *
  * @return array{status:int,body:string}|null
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_request_begin(int $key_id, string $request_id, string $fingerprint) : ?array {
 	$row = rest_api_row(db_fetch_row_prepared('SELECT fingerprint, status, response
@@ -604,15 +606,15 @@ function rest_api_request_begin(int $key_id, string $request_id, string $fingerp
 		}
 
 		// another attempt with the same key won the insert
-		throw new RestApiError(409, 'REQUEST_IN_PROGRESS', 'A request with this retry key is still running; retry later', [], ['Retry-After' => '2']);
+		throw new Rest_Api_Error(409, 'REQUEST_IN_PROGRESS', 'A request with this retry key is still running; retry later', [], ['Retry-After' => '2']);
 	}
 
 	if ($row['fingerprint'] !== $fingerprint) {
-		throw new RestApiError(409, 'REQUEST_ID_REUSED', 'This retry key was used for a different request; use a new key for a new request', [], [], 'request_id');
+		throw new Rest_Api_Error(409, 'REQUEST_ID_REUSED', 'This retry key was used for a different request; use a new key for a new request', [], [], 'request_id');
 	}
 
 	if ((int) $row['status'] === 0) {
-		throw new RestApiError(409, 'REQUEST_IN_PROGRESS', 'A request with this retry key is still running; retry later', [], ['Retry-After' => '2']);
+		throw new Rest_Api_Error(409, 'REQUEST_IN_PROGRESS', 'A request with this retry key is still running; retry later', [], ['Retry-After' => '2']);
 	}
 
 	return ['status' => (int) $row['status'], 'body' => (string) $row['response']];
@@ -716,7 +718,7 @@ function rest_api_request_abandoned() : void {
 		return;
 	}
 
-	$e = new RestApiError(500, 'INTERNAL_ERROR', $state['committed'] ? 'The request failed once it had started its change, which may have been made; read the object before changing it again' : 'The request failed. See the Cacti log for details.');
+	$e = new Rest_Api_Error(500, 'INTERNAL_ERROR', $state['committed'] ? 'The request failed once it had started its change, which may have been made; read the object before changing it again' : 'The request failed. See the Cacti log for details.');
 
 	rest_api_request_finish($state['key_id'], $state['request_id'], 500, rest_api_response_body(rest_api_error_body($e)), $state['committed']);
 }
@@ -755,21 +757,21 @@ function rest_api_request_created(array $data, array $extra) : array {
  *
  * @return void
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_write_allowed(array $write, int $user_id) : void {
 	if (rest_api_setting('rest_api_writes_enabled') != 'on') {
-		throw new RestApiError(403, 'API_WRITES_DISABLED', 'Changes through the API are disabled by the administrator');
+		throw new Rest_Api_Error(403, 'API_WRITES_DISABLED', 'Changes through the API are disabled by the administrator');
 	}
 
 	if (!rest_api_user_has_realm($user_id, ['rest_api_edit.php'])) {
-		throw new RestApiError(403, 'API_EDIT_REALM_MISSING', 'Your account needs the REST API Edit permission to make changes', ['realm' => 'REST API Edit']);
+		throw new Rest_Api_Error(403, 'API_EDIT_REALM_MISSING', 'Your account needs the REST API Edit permission to make changes', ['realm' => 'REST API Edit']);
 	}
 
 	$realms = $write['realm'] ?? [];
 
 	if (cacti_sizeof($realms) && !rest_api_user_has_realm($user_id, $realms)) {
-		throw new RestApiError(403, 'EDIT_PERMISSION_MISSING', 'Your account does not have the Cacti permission to change these objects', ['realm' => implode(',', $realms)]);
+		throw new Rest_Api_Error(403, 'EDIT_PERMISSION_MISSING', 'Your account does not have the Cacti permission to change these objects', ['realm' => implode(',', $realms)]);
 	}
 }
 
@@ -785,7 +787,7 @@ function rest_api_write_allowed(array $write, int $user_id) : void {
 function rest_api_can_describe_writes(array $write, int $user_id) : bool {
 	try {
 		rest_api_write_allowed($write, $user_id);
-	} catch (RestApiError $error) {
+	} catch (Rest_Api_Error $error) {
 		return false;
 	}
 

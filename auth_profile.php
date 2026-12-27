@@ -146,6 +146,13 @@ switch (grv('action')) {
 			unset($tabs['2fa']);
 		}
 
+		if (read_config_option('api_enabled') == 'on' && is_realm_allowed(30)) {
+			$tabs['rest_api'] = [
+				'display' => __('API Keys'),
+				'url'     => CACTI_PATH_URL . 'auth_profile.php?tab=rest_api'
+			];
+		}
+
 		$tabs = api_plugin_hook_function('auth_profile_tabs', $tabs);
 
 		// set the default tab
@@ -172,6 +179,11 @@ switch (grv('action')) {
 		if ($current_tab == 'general') {
 			settings();
 			settings_javascript();
+		} elseif ($current_tab == 'rest_api' && isset($tabs['rest_api'])) {
+			require_once(CACTI_PATH_BASE . '/api/include/rest/loader.php');
+			require_once(CACTI_PATH_BASE . '/api/include/rest/ui/ui.php');
+
+			rest_api_ui_keys_panel((int) $_SESSION[SESS_USER_ID], 'auth_profile.php?tab=rest_api');
 		} elseif ($current_tab == '2fa') {
 			settings_2fa();
 		} else {

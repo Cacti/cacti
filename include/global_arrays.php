@@ -1466,6 +1466,7 @@ $user_auth_realm_filenames = [
 	'auth_profile.php'           => 20,
 	'auth_changepassword.php'    => -1,
 	'reports.php'                => 22,
+	'rest_api.php'               => 30,
 	'automation_graph_rules.php' => 23,
 	'automation_tree_rules.php'  => 23,
 	'automation_templates.php'   => 23,
@@ -2909,6 +2910,12 @@ $navigation = [
 		'mapping' => 'index.php',
 		'url'     => 'package_keys.php',
 		'level'   => '1'
+	],
+	'rest_api.php:' => [
+		'title'   => __('API'),
+		'mapping' => '',
+		'url'     => 'rest_api.php',
+		'level'   => '0'
 	],
 	'reports.php:' => [
 		'title'   => __('Reporting'),

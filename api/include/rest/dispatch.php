@@ -110,13 +110,13 @@ function rest_api_body_response(string $body, int $status, array $headers) : Res
  *
  * @return void
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_require_local_rrd() : void {
 	global $config;
 
 	if ($config['poller_id'] > 1 && read_config_option('storage_location') == '') {
-		throw new RestApiError(501, 'RENDERING_UNAVAILABLE', 'Graph rendering is only available on the main Cacti server');
+		throw new Rest_Api_Error(501, 'RENDERING_UNAVAILABLE', 'Graph rendering is only available on the main Cacti server');
 	}
 
 	include_once(CACTI_PATH_LIBRARY . '/rrd.php');
@@ -130,7 +130,7 @@ function rest_api_require_local_rrd() : void {
  *
  * @return Response
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_graph_image(array $route, int $user_id) : Response {
 	rest_api_require_local_rrd();
@@ -141,7 +141,7 @@ function rest_api_graph_image(array $route, int $user_id) : Response {
 	$format = strtolower(rest_api_str($_GET['format'] ?? 'png'));
 
 	if (!in_array($format, ['png', 'svg'], true)) {
-		throw new RestApiError(400, 'INVALID_FORMAT', 'format must be png or svg', field: 'format');
+		throw new Rest_Api_Error(400, 'INVALID_FORMAT', 'format must be png or svg', field: 'format');
 	}
 
 	$data = [
@@ -153,7 +153,7 @@ function rest_api_graph_image(array $route, int $user_id) : Response {
 	foreach (['width' => [50, 3000], 'height' => [30, 3000]] as $param => [$min, $max]) {
 		if (isset($_GET[$param]) && $_GET[$param] !== '') {
 			if (!ctype_digit(rest_api_str($_GET[$param])) || rest_api_int($_GET[$param]) < $min || rest_api_int($_GET[$param]) > $max) {
-				throw new RestApiError(400, 'VALUE_OUT_OF_RANGE', $param . ' must be between ' . $min . ' and ' . $max, ['min' => $min, 'max' => $max], field: $param);
+				throw new Rest_Api_Error(400, 'VALUE_OUT_OF_RANGE', $param . ' must be between ' . $min . ' and ' . $max, ['min' => $min, 'max' => $max], field: $param);
 			}
 
 			$data['graph_' . $param] = rest_api_int($_GET[$param]);
@@ -168,7 +168,7 @@ function rest_api_graph_image(array $route, int $user_id) : Response {
 	$output = rrdtool_function_graph((int) $route['id'], $rra_id, $data, '', $meta, $user_id);
 
 	if (!is_string($output) || $output === '') {
-		throw new RestApiError(500, 'RENDER_FAILED', 'RRDtool did not return an image. See the Cacti log for details.');
+		throw new Rest_Api_Error(500, 'RENDER_FAILED', 'RRDtool did not return an image. See the Cacti log for details.');
 	}
 
 	// RRDtool errors come back as a PNG even when SVG was requested
@@ -193,7 +193,7 @@ function rest_api_graph_image(array $route, int $user_id) : Response {
  *
  * @return Response
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_graph_data(array $route, int $user_id, array $headers) : Response {
 	rest_api_require_local_rrd();
@@ -204,7 +204,7 @@ function rest_api_graph_data(array $route, int $user_id, array $headers) : Respo
 	$format = strtolower(rest_api_str($_GET['format'] ?? 'json'));
 
 	if (!in_array($format, ['json', 'csv'], true)) {
-		throw new RestApiError(400, 'INVALID_FORMAT', 'format must be json or csv', field: 'format');
+		throw new Rest_Api_Error(400, 'INVALID_FORMAT', 'format must be json or csv', field: 'format');
 	}
 
 	$columns = rest_api_graph_export_columns((int) $route['id']);
@@ -214,7 +214,7 @@ function rest_api_graph_data(array $route, int $user_id, array $headers) : Respo
 	$xport = rrdtool_function_xport((int) $route['id'], $rra_id ?? 0, ['graph_start' => $start, 'graph_end' => $end, 'export_csv' => true], $xmeta, $user_id);
 
 	if (!is_array($xport) || !isset($xport['meta'])) {
-		throw new RestApiError(500, 'EXPORT_FAILED', 'RRDtool did not return data. The RRD files of this graph may not exist yet; see the Cacti log.');
+		throw new Rest_Api_Error(500, 'EXPORT_FAILED', 'RRDtool did not return data. The RRD files of this graph may not exist yet; see the Cacti log.');
 	}
 
 	/** @var RestApiXport $xport */
@@ -235,12 +235,12 @@ function rest_api_graph_data(array $route, int $user_id, array $headers) : Respo
 /**
  * Send a google.rpc.Status error response.
  *
- * @param RestApiError         $e       Error.
+ * @param Rest_Api_Error       $e       Error.
  * @param array<string,string> $headers Extra headers (rate limit headers).
  *
  * @return Response
  */
-function rest_api_send_error(RestApiError $e, array $headers = []) : Response {
+function rest_api_send_error(Rest_Api_Error $e, array $headers = []) : Response {
 	return rest_api_send($e->status, rest_api_error_body($e), array_merge($headers, $e->headers));
 }
 
@@ -302,18 +302,18 @@ function rest_api_middleware(Request $request, callable $next) : Response {
 
 	try {
 		if (!in_array($request->method(), ['GET', 'HEAD', 'POST', 'PATCH', 'DELETE'], true)) {
-			throw new RestApiError(405, 'METHOD_NOT_ALLOWED', 'Only GET, HEAD, POST, PATCH, DELETE and OPTIONS are supported.', ['method' => substr(preg_replace('/[^A-Z]/', '', $request->method()) ?? '', 0, 16)], ['Allow' => 'GET, HEAD, POST, PATCH, DELETE, OPTIONS']);
+			throw new Rest_Api_Error(405, 'METHOD_NOT_ALLOWED', 'Only GET, HEAD, POST, PATCH, DELETE and OPTIONS are supported.', ['method' => substr(preg_replace('/[^A-Z]/', '', $request->method()) ?? '', 0, 16)], ['Allow' => 'GET, HEAD, POST, PATCH, DELETE, OPTIONS']);
 		}
 
 		rest_api_authenticate($request);
 
 		$response = $next($request);
-	} catch (RestApiError $e) {
+	} catch (Rest_Api_Error $e) {
 		$response = rest_api_send_error($e, $state['headers']);
 	} catch (Throwable $e) {
 		cacti_log('ERROR: ' . get_class($e) . ': ' . $e->getMessage() . ' in ' . basename($e->getFile()) . ':' . $e->getLine(), false, 'RESTAPI');
 
-		$response = rest_api_send_error(new RestApiError(500, 'INTERNAL_ERROR', 'The request could not be completed. See the Cacti log for details.'), $state['headers']);
+		$response = rest_api_send_error(new Rest_Api_Error(500, 'INTERNAL_ERROR', 'The request could not be completed. See the Cacti log for details.'), $state['headers']);
 	}
 
 	foreach ($common as $name => $value) {
@@ -332,25 +332,25 @@ function rest_api_middleware(Request $request, callable $next) : Response {
  *
  * @return void
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_authenticate(Request $request) : void {
 	$state = &rest_api_request_state();
 
 	if (rest_api_setting('rest_api_require_https') == 'on' && !rest_api_request_is_https()) {
-		throw new RestApiError(403, 'HTTPS_REQUIRED', 'The REST API only accepts HTTPS requests');
+		throw new Rest_Api_Error(403, 'HTTPS_REQUIRED', 'The REST API only accepts HTTPS requests');
 	}
 
 	$state['label'] = '(auth)';
 
 	if (rest_api_authfail_blocked($state['ip'])) {
-		throw new RestApiError(429, 'AUTH_FAILURES_EXCEEDED', 'Too many failed authentication attempts from this address', [], ['Retry-After' => '300']);
+		throw new Rest_Api_Error(429, 'AUTH_FAILURES_EXCEEDED', 'Too many failed authentication attempts from this address', [], ['Retry-After' => '300']);
 	}
 
 	$token = rest_api_bearer_token();
 
 	if ($token === '') {
-		throw new RestApiError(401, 'API_KEY_MISSING', 'Send an API key as: Authorization: Bearer <key>', [], ['WWW-Authenticate' => 'Bearer realm="Cacti"']);
+		throw new Rest_Api_Error(401, 'API_KEY_MISSING', 'Send an API key as: Authorization: Bearer <key>', [], ['WWW-Authenticate' => 'Bearer realm="Cacti"']);
 	}
 
 	$auth = rest_api_key_authenticate($token, $state['ip']);
@@ -380,7 +380,7 @@ function rest_api_authenticate(Request $request) : void {
  *
  * @return void
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_charge(float $cost) : void {
 	$state            = &rest_api_request_state();
@@ -388,7 +388,7 @@ function rest_api_charge(float $cost) : void {
 	$state['headers'] = $rate['headers'];
 
 	if (!$rate['allowed']) {
-		throw new RestApiError(429, 'RATE_LIMIT_EXCEEDED', $rate['level'] === 'system' ? 'The API is busy; the system wide rate limit was reached' : 'Your rate limit was reached', ['limit' => $rate['level']], $rate['headers']);
+		throw new Rest_Api_Error(429, 'RATE_LIMIT_EXCEEDED', $rate['level'] === 'system' ? 'The API is busy; the system wide rate limit was reached' : 'Your rate limit was reached', ['limit' => $rate['level']], $rate['headers']);
 	}
 }
 
@@ -402,7 +402,7 @@ function rest_api_charge(float $cost) : void {
  *
  * @return Response
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_admin_middleware(Request $request, callable $next) : Response {
 	$state          = &rest_api_request_state();
@@ -411,7 +411,7 @@ function rest_api_admin_middleware(Request $request, callable $next) : Response 
 	rest_api_charge(1.0);
 
 	if ($state['scopes'] !== '*' || !rest_api_user_is_admin($state['user_id'])) {
-		throw new RestApiError(403, 'PERMISSION_DENIED', 'This path needs the REST API Administration permission and a key for every collection');
+		throw new Rest_Api_Error(403, 'PERMISSION_DENIED', 'This path needs the REST API Administration permission and a key for every collection');
 	}
 
 	$response = $next($request);
@@ -430,7 +430,7 @@ function rest_api_admin_middleware(Request $request, callable $next) : Response 
  *
  * @return Response
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_handle(Request $request) : Response {
 	$state = &rest_api_request_state();
@@ -438,7 +438,7 @@ function rest_api_handle(Request $request) : Response {
 	$key   = $state['key'];
 
 	if ($state['user_id'] <= 0) {
-		throw new RestApiError(401, 'API_KEY_MISSING', 'Send an API key as: Authorization: Bearer <key>', [], ['WWW-Authenticate' => 'Bearer realm="Cacti"']);
+		throw new Rest_Api_Error(401, 'API_KEY_MISSING', 'Send an API key as: Authorization: Bearer <key>', [], ['WWW-Authenticate' => 'Bearer realm="Cacti"']);
 	}
 
 	rest_api_detect_request_base(rawurldecode($request->path()));
@@ -455,7 +455,7 @@ function rest_api_handle(Request $request) : Response {
 	rest_api_charge((float) $route['cost']);
 
 	if ($route['res'] !== null && (!rest_api_resource_allowed($route['res'], $state['user_id'], $state['scopes']) || (isset($route['parent']) && !rest_api_resource_allowed($route['parent']['res'], $state['user_id'], $state['scopes'])))) {
-		throw new RestApiError(404, 'UNKNOWN_COLLECTION', 'Unknown collection. See /v1/resources for the list.');
+		throw new Rest_Api_Error(404, 'UNKNOWN_COLLECTION', 'Unknown collection. See /v1/resources for the list.');
 	}
 
 	if (in_array($route['type'], ['create', 'update', 'delete', 'write-method'], true)) {
@@ -483,7 +483,7 @@ function rest_api_handle(Request $request) : Response {
  *
  * @return Response
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_dispatch(array $route, array $user, array $key, array $headers) : Response {
 	$user_id   = (int) $user['id'];
@@ -568,7 +568,7 @@ function rest_api_dispatch(array $route, array $user, array $key, array $headers
 				}
 			}
 
-			throw new RestApiError(404, 'UNKNOWN_COLLECTION', 'Unknown collection. See /v1/resources for the list.');
+			throw new Rest_Api_Error(404, 'UNKNOWN_COLLECTION', 'Unknown collection. See /v1/resources for the list.');
 		case 'list':
 			if ($route_res !== null) {
 				return rest_api_send(200, rest_api_list_response($route_res, rest_api_run_query($route_res, $user_id, $_GET, [], false, $route_res['path'])), $headers);
@@ -608,7 +608,7 @@ function rest_api_dispatch(array $route, array $user, array $key, array $headers
 			$child_res = rest_api_resource($rel['resource'], $route_res['plugin']);
 
 			if ($child_res === null || !rest_api_resource_allowed($child_res, $user_id, $scopes)) {
-				throw new RestApiError(404, 'UNKNOWN_COLLECTION', 'Unknown collection. See /v1/resources for the list.');
+				throw new Rest_Api_Error(404, 'UNKNOWN_COLLECTION', 'Unknown collection. See /v1/resources for the list.');
 			}
 
 			// the parent must be visible before its children are listed
@@ -653,7 +653,7 @@ function rest_api_dispatch(array $route, array $user, array $key, array $headers
 			return rest_api_send(200, ['timespans' => $list], $headers);
 	}
 
-	throw new RestApiError(404, 'UNKNOWN_PATH', 'Unknown path');
+	throw new Rest_Api_Error(404, 'UNKNOWN_PATH', 'Unknown path');
 }
 
 /**
@@ -661,7 +661,7 @@ function rest_api_dispatch(array $route, array $user, array $key, array $headers
  *
  * @return array<string,mixed>
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_request_body() : array {
 	$raw = file_get_contents('php://input', false, null, 0, REST_API_WRITE_MAX_BODY + 1);
@@ -693,7 +693,7 @@ function rest_api_write_params(string $type, array $write) : array {
  *
  * @return callable-string
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_write_handler(array $write, string $action) : string {
 	$handler = match ($action) {
@@ -703,7 +703,7 @@ function rest_api_write_handler(array $write, string $action) : string {
 	};
 
 	if ($handler === null) {
-		throw new RestApiError(500, 'INTERNAL_ERROR', 'The collection has no ' . $action . ' handler');
+		throw new Rest_Api_Error(500, 'INTERNAL_ERROR', 'The collection has no ' . $action . ' handler');
 	}
 
 	return $handler;
@@ -723,13 +723,13 @@ function rest_api_write_handler(array $write, string $action) : string {
  *
  * @return Response
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_write_dispatch(array $route, array $user, array $key, array $headers) : Response {
 	$res = $route['res'];
 
 	if ($res === null) {
-		throw new RestApiError(404, 'UNKNOWN_PATH', 'Unknown path');
+		throw new Rest_Api_Error(404, 'UNKNOWN_PATH', 'Unknown path');
 	}
 
 	$write   = rest_api_write_definition($res) ?? ['fields' => []];
@@ -749,7 +749,7 @@ function rest_api_write_dispatch(array $route, array $user, array $key, array $h
 		if (!in_array($param, $allowed, true)) {
 			$names = rest_api_json_names($allowed);
 
-			throw new RestApiError(400, 'UNKNOWN_PARAMETER', 'Unknown query parameter "' . substr(rest_api_json_name((string) $param), 0, 64) . '". Allowed: ' . implode(', ', $names), ['allowed' => $names], [], (string) $param);
+			throw new Rest_Api_Error(400, 'UNKNOWN_PARAMETER', 'Unknown query parameter "' . substr(rest_api_json_name((string) $param), 0, 64) . '". Allowed: ' . implode(', ', $names), ['allowed' => $names], [], (string) $param);
 		}
 	}
 
@@ -798,7 +798,7 @@ function rest_api_write_dispatch(array $route, array $user, array $key, array $h
 			foreach (array_keys($body) as $member) {
 				if (rest_api_field_key((string) $member, [$parent['field'] => true]) !== null) {
 					if ($body[$member] != $parent['id']) {
-						throw new RestApiError(400, 'INVALID_VALUE', rest_api_json_name($parent['field']) . ' must be ' . $parent['id'] . ', the parent in the path', [], [], rest_api_json_name($parent['field']));
+						throw new Rest_Api_Error(400, 'INVALID_VALUE', rest_api_json_name($parent['field']) . ' must be ' . $parent['id'] . ', the parent in the path', [], [], rest_api_json_name($parent['field']));
 					}
 
 					unset($body[$member]);
@@ -817,7 +817,7 @@ function rest_api_write_dispatch(array $route, array $user, array $key, array $h
 		$id      = is_array($created) ? $created['id'] : $created;
 
 		if (!is_int($id) && !is_string($id)) {
-			throw new RestApiError(500, 'SAVE_FAILED', 'The object was not created. See the Cacti log for details.');
+			throw new Rest_Api_Error(500, 'SAVE_FAILED', 'The object was not created. See the Cacti log for details.');
 		}
 
 		// the object exists now: log it even if the caller cannot read it back
@@ -868,7 +868,7 @@ function rest_api_write_dispatch(array $route, array $user, array $key, array $h
 
 				foreach ($body as $member => $value) {
 					if (rest_api_field_key((string) $member, [$field_name => true]) !== null && array_key_exists($field_name, $current) && $value != $current[$field_name]) {
-						throw new RestApiError(400, 'IMMUTABLE_FIELD', rest_api_json_name($field_name) . ' cannot be changed after the object is created', ['field' => rest_api_json_name($field_name)], [], rest_api_json_name($field_name));
+						throw new Rest_Api_Error(400, 'IMMUTABLE_FIELD', rest_api_json_name($field_name) . ' cannot be changed after the object is created', ['field' => rest_api_json_name($field_name)], [], rest_api_json_name($field_name));
 					}
 				}
 			}
@@ -922,7 +922,7 @@ function rest_api_write_dispatch(array $route, array $user, array $key, array $h
 			}
 
 			if (!isset($def['handler'])) {
-				throw new RestApiError(500, 'INTERNAL_ERROR', 'The method ' . $method . ' has no handler');
+				throw new Rest_Api_Error(500, 'INTERNAL_ERROR', 'The method ' . $method . ' has no handler');
 			}
 
 			call_user_func($def['handler'], $id, $body, $current, $ctx);
@@ -941,7 +941,7 @@ function rest_api_write_dispatch(array $route, array $user, array $key, array $h
 			return rest_api_send(200, $data, $headers);
 	}
 
-	throw new RestApiError(404, 'UNKNOWN_PATH', 'Unknown path');
+	throw new Rest_Api_Error(404, 'UNKNOWN_PATH', 'Unknown path');
 }
 
 /**
@@ -963,7 +963,7 @@ function rest_api_write_dispatch(array $route, array $user, array $key, array $h
  *
  * @return string
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_write_replay_body(array $route, array $write, int $user_id, string $body) : string {
 	$res = $route['res'];
@@ -977,7 +977,7 @@ function rest_api_write_replay_body(array $route, array $write, int $user_id, st
 
 	try {
 		$fresh = rest_api_run_query($res, $user_id, [], [['id', 'eq', [$id]]], true)['data'];
-	} catch (RestApiError $e) {
+	} catch (Rest_Api_Error $e) {
 		if ($route['type'] !== 'create' || $e->status !== 404) {
 			throw $e;
 		}

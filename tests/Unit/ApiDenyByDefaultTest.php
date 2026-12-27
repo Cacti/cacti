@@ -79,7 +79,7 @@ test('error details are a development choice, not the default', function () {
 });
 
 test('the entry point passes both settings through', function () use ($api) {
-	expect($api)->toContain("api_respond(api_router(), \$request, api_enabled(read_config_option('api_enabled')), read_config_option('api_developer_mode') === 'on')->send();");
+	expect($api)->toContain("api_respond(api_router(), \$request, api_enabled(read_config_option('api_enabled')), read_config_option('api_developer_mode') === 'on');");
 });
 
 test('the bootstrap include is anchored to the file', function () use ($api) {

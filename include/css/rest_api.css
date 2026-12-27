@@ -1,0 +1,210 @@
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ |                                                                         |
+ | This program is distributed in the hope that it will be useful,         |
+ | but WITHOUT ANY WARRANTY; without even the implied warranty of          |
+ | MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the           |
+ | GNU General Public License for more details.                            |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+ */
+
+/* Colours come from the active Cacti theme; only layout is set here. */
+
+.restApiInline {
+	display: inline-block;
+	margin: 0 4px 2px 0;
+}
+
+.restApiMono,
+.restApiToken,
+.restApiExample {
+	font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace;
+}
+
+.restApiMuted {
+	opacity: 0.7;
+	font-size: 0.9em;
+}
+
+.restApiNewKey p {
+	margin: 4px 0;
+}
+
+.restApiTokenRow {
+	display: flex;
+	gap: 6px;
+	align-items: center;
+	flex-wrap: wrap;
+}
+
+.restApiToken {
+	min-width: 40em;
+	max-width: 100%;
+	padding: 4px;
+	/* themes fix input height, which clips the underscores of a key */
+	height: auto !important;
+	line-height: 1.5 !important;
+}
+
+.restApiExample {
+	white-space: pre-wrap;
+	word-break: break-all;
+	padding: 6px;
+	margin: 4px 0;
+	border: 1px solid rgba(128, 128, 128, 0.4);
+	border-radius: 3px;
+}
+
+.restApiForm td {
+	padding: 3px 6px;
+	vertical-align: top;
+}
+
+.restApiScopes {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(14em, 1fr));
+	gap: 2px 12px;
+	max-width: 60em;
+}
+
+.restApiScopes label {
+	white-space: nowrap;
+}
+
+.restApiBadge {
+	display: inline-block;
+	padding: 1px 6px;
+	border-radius: 8px;
+	font-size: 0.85em;
+	border: 1px solid rgba(128, 128, 128, 0.5);
+	white-space: nowrap;
+}
+
+.restApiBadge-active {
+	background: rgba(46, 160, 67, 0.2);
+}
+
+.restApiBadge-expiring,
+.restApiBadge-grace {
+	background: rgba(210, 153, 34, 0.25);
+}
+
+.restApiBadge-expired {
+	background: rgba(128, 128, 128, 0.2);
+}
+
+.restApiBadge-revoked {
+	background: rgba(218, 54, 51, 0.25);
+}
+
+.restApiDanger {
+	border-color: rgba(218, 54, 51, 0.7) !important;
+}
+
+.restApiHot {
+	font-weight: bold;
+	color: #d73a49;
+}
+
+/* numeric columns: the header lines up with its right aligned cells */
+.cactiTable th.right {
+	text-align: right;
+}
+
+.restApiHint {
+	cursor: help;
+}
+
+.restApiFields {
+	font-size: 0.85em;
+	opacity: 0.8;
+}
+
+/* help boxes fold to their title bar */
+.restApiHelpBox .cactiTableTitleRow {
+	cursor: pointer;
+}
+
+.restApiHelpBox.restApiFolded table.cactiTable {
+	display: none;
+}
+
+.restApiHelp li {
+	margin: 3px 0;
+}
+
+/* Card dashboards (Usage, Status) on core's cards.css: bind the shared palette
+   to the active theme, as apcupsd does, instead of cards.css's light defaults. */
+.restApiCardsToolbar,
+.restApiCards,
+#rest_api_cards_dialog {
+	--cc-cols: 8;
+	--cc-card: transparent;
+	--cc-text: currentColor;
+	--cc-border: color-mix(in srgb, currentColor 18%, transparent);
+	--cc-header-bg: color-mix(in srgb, currentColor 9%, transparent);
+}
+
+/* tile labels that wrap stay centred under their value */
+.restApiCards .ccTileLabel,
+#rest_api_cards_dialog .ccTileLabel {
+	text-align: center;
+}
+
+/* a stat tile that opens the list behind its number */
+a.restApiDashTileLink {
+	color: inherit;
+	text-decoration: none;
+}
+
+a.restApiDashTileLink:hover,
+a.restApiDashTileLink:focus-visible {
+	outline: 2px solid color-mix(in srgb, currentColor 40%, transparent);
+	outline-offset: 1px;
+}
+
+.restApiCards .ccCardBody .ccBar + .ccBarLabel {
+	display: block;
+	margin-bottom: 6px;
+}
+
+.restApiCards .ccCardBody .restApiInline {
+	margin-top: 6px;
+}
+
+.restApiKv {
+	width: 100%;
+	border-collapse: collapse;
+}
+
+.restApiKv th,
+.restApiKv td {
+	padding: 4px 6px;
+	text-align: left;
+	vertical-align: middle;
+}
+
+.restApiKv th {
+	width: 35%;
+	font-weight: normal;
+	opacity: 0.75;
+	white-space: nowrap;
+}
+
+@media (max-width: 1100px) {
+	.restApiCards .ccW2 {
+		grid-column: span 4;
+	}
+
+	.restApiCards .ccW4 {
+		grid-column: span 8;
+	}
+}

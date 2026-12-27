@@ -2013,6 +2013,9 @@ function upgrade_admin_notifications_1_3_0_state(string $id, array $notification
  * @return void
  */
 function upgrade_rest_api() : void {
+	// a repeated upgrade must not give back permissions an administrator removed
+	$new = !db_table_exists('rest_api_keys');
+
 	db_install_execute("CREATE TABLE IF NOT EXISTS rest_api_buckets (
 		scope varchar(64) NOT NULL,
 		tokens double NOT NULL default '0',
@@ -2128,7 +2131,7 @@ function upgrade_rest_api() : void {
 
 	$admin_id = read_config_option('admin_user');
 
-	if (is_numeric($admin_id) && (int) $admin_id > 0) {
+	if ($new && is_numeric($admin_id) && (int) $admin_id > 0) {
 		foreach ([30, 31, 32] as $realm_id) {
 			db_install_execute('INSERT IGNORE INTO user_auth_realm
 				(realm_id, user_id)

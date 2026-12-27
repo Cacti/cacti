@@ -189,7 +189,7 @@ function rest_api_operation_response(array $response, string $target) : array {
 
 	try {
 		$data = rest_api_run_query($res, $viewer['user_id'], [], [['id', 'eq', [substr($target, $slash + 1)]]], true)['data'];
-	} catch (RestApiError $e) {
+	} catch (Rest_Api_Error $e) {
 		return $minimal;
 	}
 
@@ -218,11 +218,11 @@ function rest_api_operation_document_for_viewer(array $row) : array {
  * The google.rpc.Status of a failed operation, in the form Operation.error
  * carries it (numeric code, as in google.longrunning).
  *
- * @param RestApiError $e Error.
+ * @param Rest_Api_Error $e Error.
  *
  * @return array<string,mixed>
  */
-function rest_api_operation_error(RestApiError $e) : array {
+function rest_api_operation_error(Rest_Api_Error $e) : array {
 	$codes = ['CANCELLED' => 1, 'UNKNOWN' => 2, 'INVALID_ARGUMENT' => 3, 'DEADLINE_EXCEEDED' => 4, 'NOT_FOUND' => 5, 'PERMISSION_DENIED' => 7, 'FAILED_PRECONDITION' => 9, 'ABORTED' => 10, 'UNIMPLEMENTED' => 12, 'INTERNAL' => 13, 'UNAVAILABLE' => 14];
 	$body  = rest_api_error_body($e)['error'];
 
@@ -399,7 +399,7 @@ function rest_api_operations_run(int $budget = 60, bool $after_poll = false, ?ar
 			}
 
 			rest_api_operation_finish($id, 'succeeded', is_array($result) ? $result : []);
-		} catch (RestApiError $e) {
+		} catch (Rest_Api_Error $e) {
 			rest_api_operation_finish($id, $e->reason === 'CANCELLED' ? 'cancelled' : 'failed', null, rest_api_operation_error($e));
 		} catch (Throwable $e) {
 			cacti_log('ERROR: RESTAPI operation ' . $id . ' failed: ' . $e->getMessage(), false, 'RESTAPI');

@@ -27,7 +27,7 @@
  * caller's identity, validated filters and ready made permission SQL, but
  * never the raw request.
  */
-final class RestApiContext {
+final class Rest_Api_Context {
 	private int $user_id;
 	private array $resource;
 	private array $filters;
@@ -116,5 +116,19 @@ final class RestApiContext {
 	 */
 	public function aclParams() : array {
 		return [];
+	}
+}
+
+/**
+ * Plugins type their handlers with RestApiContext, the name in the REST API
+ * plugin's documentation. That plugin declares the same name, so the alias is
+ * made only when a handler is about to run and never in the poller, where
+ * both can be loaded.
+ *
+ * @return void
+ */
+function rest_api_context_alias() : void {
+	if (!class_exists('RestApiContext', false)) {
+		class_alias(Rest_Api_Context::class, 'RestApiContext');
 	}
 }

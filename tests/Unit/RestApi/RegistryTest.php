@@ -305,20 +305,22 @@ describe('loosely typed input', function () {
 		expect(end($GLOBALS['rest_api_test_sql'])[0])->not->toContain('last_used');
 	});
 
-	it('honours the forwarded protocol behind a trusted proxy', function () {
-		$config = $GLOBALS['config'];
-
-		$GLOBALS['config']['proxy_headers']  = true;
-		$_SERVER['HTTP_X_FORWARDED_PROTO']   = 'HTTPS';
+	it('takes Cacti\'s word for whether the request is secure, so an untrusted proxy header does not count', function () {
+		$_SERVER['HTTP_X_FORWARDED_PROTO'] = 'https';
 
 		try {
+			$GLOBALS['rest_api_test_https'] = false;
+
+			expect(rest_api_request_is_https())->toBeFalse();
+
+			$GLOBALS['rest_api_test_https'] = true;
+
 			expect(rest_api_request_is_https())->toBeTrue();
 		} finally {
-			$GLOBALS['config'] = $config;
-
-			unset($_SERVER['HTTP_X_FORWARDED_PROTO']);
+			unset($_SERVER['HTTP_X_FORWARDED_PROTO'], $GLOBALS['rest_api_test_https']);
 		}
 	});
+
 
 	it('formats a datetime column given as text', function () {
 		expect(rest_api_format_row(['t' => '2026-01-02 03:04:05'], ['t' => ['type' => 'datetime']], ['t']))->toBe(['t' => date('c', (int) strtotime('2026-01-02 03:04:05'))]);
@@ -391,7 +393,7 @@ describe('operations and changes', function () {
 	});
 
 	it('sends an explicit canonical code when the HTTP status alone does not decide it', function () {
-		$e = new RestApiError(400, 'DEVICE_HAS_GRAPHS', 'has graphs');
+		$e = new Rest_Api_Error(400, 'DEVICE_HAS_GRAPHS', 'has graphs');
 
 		$e->canonical = 'FAILED_PRECONDITION';
 

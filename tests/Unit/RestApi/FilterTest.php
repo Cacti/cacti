@@ -94,7 +94,7 @@ describe('AIP-160 parsing', function () {
 	it('rejects malformed and unsupported filters on the filter field', function (string $filter, string $reason) {
 		try {
 			rest_api_test_filter($filter);
-		} catch (RestApiError $e) {
+		} catch (Rest_Api_Error $e) {
 			expect($e->status)->toBe(400);
 			expect($e->reason)->toBe($reason);
 			expect($e->field)->toBe('filter');
@@ -103,7 +103,7 @@ describe('AIP-160 parsing', function () {
 			return;
 		}
 
-		throw new RuntimeException('expected a RestApiError for ' . $filter);
+		throw new RuntimeException('expected a Rest_Api_Error for ' . $filter);
 	})->with([
 		'unterminated string'  => ['location = "abc', 'INVALID_FILTER'],
 		'stray bang'           => ['status ! 3', 'INVALID_FILTER'],
@@ -139,7 +139,7 @@ describe('AIP-160 parsing', function () {
 	it('refuses free text on a collection without searchable fields', function () {
 		$fields = ['id' => ['type' => 'int', 'ops' => ['eq'], 'search' => false]];
 
-		expect(fn () => rest_api_filter_parse('router', $fields))->toThrow(RestApiError::class, 'no searchable fields');
+		expect(fn () => rest_api_filter_parse('router', $fields))->toThrow(Rest_Api_Error::class, 'no searchable fields');
 	});
 
 	it('lists the comparators of a field', function () {

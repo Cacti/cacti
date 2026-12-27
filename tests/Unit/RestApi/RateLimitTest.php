@@ -75,6 +75,6 @@ describe('graph time window', function () {
 	});
 
 	it('rejects anything else', function (string $value) {
-		expect(fn () => rest_api_parse_time($value, 0, 1800000000))->toThrow(RestApiError::class);
+		expect(fn () => rest_api_parse_time($value, 0, 1800000000))->toThrow(Rest_Api_Error::class);
 	})->with(['yesterday', '-1y', '+1d', '1; DROP TABLE host', '-']);
 });

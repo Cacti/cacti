@@ -131,9 +131,9 @@ function rest_api_cors_headers(string $origin, string $setting, bool $preflight)
  *
  * @param string $reason Failure reason from rest_api_key_authenticate().
  *
- * @return RestApiError
+ * @return Rest_Api_Error
  */
-function rest_api_auth_error(string $reason) : RestApiError {
+function rest_api_auth_error(string $reason) : Rest_Api_Error {
 	[$code, $message] = match ($reason) {
 		'expired'       => ['API_KEY_EXPIRED', 'The API key has expired'],
 		'revoked'       => ['API_KEY_REVOKED', 'The API key has been revoked'],
@@ -144,7 +144,7 @@ function rest_api_auth_error(string $reason) : RestApiError {
 		default         => ['API_KEY_INVALID', 'Invalid API key'],
 	};
 
-	return new RestApiError(401, $code, $message, [], ['WWW-Authenticate' => 'Bearer realm="Cacti", error="invalid_token"']);
+	return new Rest_Api_Error(401, $code, $message, [], ['WWW-Authenticate' => 'Bearer realm="Cacti", error="invalid_token"']);
 }
 
 /**
@@ -156,7 +156,7 @@ function rest_api_auth_error(string $reason) : RestApiError {
  *
  * @return RestApiRoute
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_route(array $segments, string $http = 'GET') : array {
 	$route = ['type' => 'index', 'res' => null, 'id' => 0, 'child' => '', 'cost' => 1, 'label' => '/'];
@@ -217,7 +217,7 @@ function rest_api_route(array $segments, string $http = 'GET') : array {
 	$res = rest_api_resource($name, $plugin);
 
 	if ($res === null) {
-		throw new RestApiError(404, 'UNKNOWN_COLLECTION', 'Unknown collection. See /v1/resources for the list.');
+		throw new Rest_Api_Error(404, 'UNKNOWN_COLLECTION', 'Unknown collection. See /v1/resources for the list.');
 	}
 
 	$route['res']   = $res;
@@ -286,7 +286,7 @@ function rest_api_route(array $segments, string $http = 'GET') : array {
 		throw rest_api_unknown_method($method);
 	}
 
-	throw new RestApiError(404, 'UNKNOWN_PATH', 'Unknown path');
+	throw new Rest_Api_Error(404, 'UNKNOWN_PATH', 'Unknown path');
 }
 
 /**
@@ -298,7 +298,7 @@ function rest_api_route(array $segments, string $http = 'GET') : array {
  *
  * @return int|string
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_route_id(array $res, string $segment) : int|string {
 	$pattern = (string) ($res['id_pattern'] ?? '');
@@ -321,7 +321,7 @@ function rest_api_route_id(array $res, string $segment) : int|string {
  *
  * @return RestApiItemRoute
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_route_item(array $route, string $method, string $http = 'GET') : array {
 	$res   = $route['res'];
@@ -391,7 +391,7 @@ function rest_api_route_item(array $route, string $method, string $http = 'GET')
  *
  * @return RestApiRoute
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_route_create(array $route, string $http) : array {
 	$write = $route['res'] !== null ? rest_api_write_definition($route['res']) : null;
@@ -439,12 +439,12 @@ function rest_api_route_target(array $route) : string {
  * @param string $http    Method used.
  * @param string $allowed Methods the path supports.
  *
- * @return RestApiError
+ * @return Rest_Api_Error
  */
-function rest_api_method_error(string $http, string $allowed) : RestApiError {
+function rest_api_method_error(string $http, string $allowed) : Rest_Api_Error {
 	$allow = implode(', ', array_unique(array_merge(explode(', ', $allowed), in_array('GET', explode(', ', $allowed), true) ? ['HEAD'] : [], ['OPTIONS'])));
 
-	return new RestApiError(405, 'METHOD_NOT_ALLOWED', $http . ' is not supported here; this path allows ' . $allowed, ['method' => substr($http, 0, 16), 'allowed' => $allowed], ['Allow' => $allow]);
+	return new Rest_Api_Error(405, 'METHOD_NOT_ALLOWED', $http . ' is not supported here; this path allows ' . $allowed, ['method' => substr($http, 0, 16), 'allowed' => $allowed], ['Allow' => $allow]);
 }
 
 /**
@@ -457,7 +457,7 @@ function rest_api_method_error(string $http, string $allowed) : RestApiError {
  *
  * @return void
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_require_child(array $route, int $user_id) : void {
 	$parent = $route['parent'];
@@ -467,7 +467,7 @@ function rest_api_require_child(array $route, int $user_id) : void {
 
 	try {
 		rest_api_run_query($route['res'], $user_id, ['read_mask' => 'id'], [['id', 'eq', [$route['id']]], [$parent['field'], 'eq', [$parent['id']]]], true);
-	} catch (RestApiError $e) {
+	} catch (Rest_Api_Error $e) {
 		throw $e->reason === 'RESOURCE_NOT_FOUND' ? rest_api_not_found($route['res'], $name) : $e;
 	}
 }
@@ -478,18 +478,18 @@ function rest_api_require_child(array $route, int $user_id) : void {
  *
  * @param RestApiResource $res Resource.
  *
- * @return RestApiError
+ * @return Rest_Api_Error
  */
-function rest_api_item_error(array $res) : RestApiError {
+function rest_api_item_error(array $res) : Rest_Api_Error {
 	if (!$res['item']) {
-		return new RestApiError(404, 'NO_ITEM_ENDPOINT', $res['title'] . ' has no Get method; filter the collection instead, for example ?filter=hostId=12');
+		return new Rest_Api_Error(404, 'NO_ITEM_ENDPOINT', $res['title'] . ' has no Get method; filter the collection instead, for example ?filter=hostId=12');
 	}
 
 	if (!empty($res['id_pattern'])) {
-		return new RestApiError(400, 'INVALID_RESOURCE_ID', 'Invalid ' . $res['title'] . ' id; list ' . $res['path'] . ' for the valid ids', [], [], 'name');
+		return new Rest_Api_Error(400, 'INVALID_RESOURCE_ID', 'Invalid ' . $res['title'] . ' id; list ' . $res['path'] . ' for the valid ids', [], [], 'name');
 	}
 
-	return new RestApiError(400, 'INVALID_RESOURCE_ID', 'Resource ids are positive integers, as in ' . $res['path'] . '/12', [], [], 'name');
+	return new Rest_Api_Error(400, 'INVALID_RESOURCE_ID', 'Resource ids are positive integers, as in ' . $res['path'] . '/12', [], [], 'name');
 }
 
 /**
@@ -497,10 +497,10 @@ function rest_api_item_error(array $res) : RestApiError {
  *
  * @param string $method Method name after the colon.
  *
- * @return RestApiError
+ * @return Rest_Api_Error
  */
-function rest_api_unknown_method(string $method) : RestApiError {
-	return new RestApiError(404, 'UNKNOWN_METHOD', 'Unknown custom method ":' . substr($method, 0, 64) . '". Graphs support :render, :export and :listColumns; graph templates support :listColumns.');
+function rest_api_unknown_method(string $method) : Rest_Api_Error {
+	return new Rest_Api_Error(404, 'UNKNOWN_METHOD', 'Unknown custom method ":' . substr($method, 0, 64) . '". Graphs support :render, :export and :listColumns; graph templates support :listColumns.');
 }
 
 /**
@@ -514,7 +514,7 @@ function rest_api_unknown_method(string $method) : RestApiError {
  *
  * @return int
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_parse_time(mixed $value, int $default, int $now, string $field = 'start') : int {
 	if ($value === null || $value === '') {
@@ -522,7 +522,7 @@ function rest_api_parse_time(mixed $value, int $default, int $now, string $field
 	}
 
 	if (!is_scalar($value)) {
-		throw new RestApiError(400, 'INVALID_TIME', 'Times must be unix time, now, relative like -1d, or a date', field: $field);
+		throw new Rest_Api_Error(400, 'INVALID_TIME', 'Times must be unix time, now, relative like -1d, or a date', field: $field);
 	}
 
 	$value = strtolower(trim((string) $value));
@@ -549,7 +549,7 @@ function rest_api_parse_time(mixed $value, int $default, int $now, string $field
 		}
 	}
 
-	throw new RestApiError(400, 'INVALID_TIME', 'Times must be unix time, now, relative like -1d, or a date like 2026-12-01 or 2026-12-01T08:00:00Z', field: $field);
+	throw new Rest_Api_Error(400, 'INVALID_TIME', 'Times must be unix time, now, relative like -1d, or a date like 2026-12-01 or 2026-12-01T08:00:00Z', field: $field);
 }
 
 /**
@@ -563,14 +563,14 @@ function rest_api_parse_time(mixed $value, int $default, int $now, string $field
  *
  * @return array{0:int,1:int,2:int|null,3:array<string,mixed>|null}
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_graph_window(array $params, int $user_id, array $extra) : array {
 	$allowed = array_merge(['start', 'end', 'timespan', 'anchor', 'rra_id', 'pretty'], $extra);
 
 	foreach (array_keys($params) as $param) {
 		if (!in_array($param, $allowed, true)) {
-			throw new RestApiError(400, 'UNKNOWN_PARAMETER', 'Unknown query parameter "' . $param . '". Allowed: ' . implode(', ', $allowed), ['allowed' => $allowed], field: (string) $param);
+			throw new Rest_Api_Error(400, 'UNKNOWN_PARAMETER', 'Unknown query parameter "' . $param . '". Allowed: ' . implode(', ', $allowed), ['allowed' => $allowed], field: (string) $param);
 		}
 	}
 
@@ -580,7 +580,7 @@ function rest_api_graph_window(array $params, int $user_id, array $extra) : arra
 
 	if (isset($params['rra_id']) && $params['rra_id'] !== '') {
 		if (!ctype_digit(rest_api_str($params['rra_id']))) {
-			throw new RestApiError(400, 'INVALID_RRA_ID', 'rra_id must be an integer', field: 'rra_id');
+			throw new Rest_Api_Error(400, 'INVALID_RRA_ID', 'rra_id must be an integer', field: 'rra_id');
 		}
 
 		$rra_id = rest_api_int($params['rra_id']);
@@ -597,7 +597,7 @@ function rest_api_graph_window(array $params, int $user_id, array $extra) : arra
  *
  * @return void
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_require_graph(int $graph_id, int $user_id) : void {
 	$ok = db_fetch_cell_prepared('SELECT gl.id

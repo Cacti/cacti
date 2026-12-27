@@ -26,16 +26,16 @@ beforeEach(function (): void {
  *
  * @param callable $fn Call.
  *
- * @return RestApiError
+ * @return Rest_Api_Error
  */
-function rest_api_test_write_error(callable $fn) : RestApiError {
+function rest_api_test_write_error(callable $fn) : Rest_Api_Error {
 	try {
 		$fn();
-	} catch (RestApiError $e) {
+	} catch (Rest_Api_Error $e) {
 		return $e;
 	}
 
-	throw new RuntimeException('expected a RestApiError');
+	throw new RuntimeException('expected a Rest_Api_Error');
 }
 
 /**
@@ -690,7 +690,7 @@ describe('long-running operations', function () {
 	});
 
 	it('carries a failure as a google.rpc.Status with a numeric code', function () {
-		$error = rest_api_operation_error(new RestApiError(404, 'RESOURCE_NOT_FOUND', 'gone'));
+		$error = rest_api_operation_error(new Rest_Api_Error(404, 'RESOURCE_NOT_FOUND', 'gone'));
 
 		expect($error)->toMatchArray(['code' => 5, 'message' => 'gone']);
 		expect($error['details'][0]['reason'])->toBe('RESOURCE_NOT_FOUND');
@@ -732,7 +732,7 @@ describe('long-running operations', function () {
 			return [
 				'test.ok'    => ['handler' => static fn (int $id, array $row, array $params): array => ['n' => $params['n']], 'after_poll' => false],
 				'test.fail'  => ['handler' => static function (): array {
-					throw new RestApiError(499, 'CANCELLED', 'stopped');
+					throw new Rest_Api_Error(499, 'CANCELLED', 'stopped');
 				}, 'after_poll' => false],
 				'test.crash' => ['handler' => static function (): array {
 					throw new RuntimeException('boom');
@@ -1017,5 +1017,25 @@ describe('device poll operations', function () {
 		$GLOBALS['rest_api_test_db']['row'] = ['disabled' => 'on', 'poller_id' => 1, 'total_polls' => 1];
 
 		expect(rest_api_test_write_error(fn () => rest_api_op_device_poll(5, [], ['device_id' => 12]))->reason)->toBe('DEVICE_DISABLED');
+	});
+});
+
+describe('a tree item Cacti did not add', function () {
+	it('is a conflict only when the item is there, and can be retried otherwise', function () {
+		$state = &rest_api_request_state();
+		$seen  = [];
+
+		foreach (['12', false] as $found) {
+			$GLOBALS['rest_api_test_db']['cell'] = $found;
+
+			rest_api_request_committed();
+
+			$e      = rest_api_tree_item_error(1, 2, 30, 0, 0, '');
+			$seen[] = [$e->status, $e->reason, $state['committed']];
+		}
+
+		$state['committed'] = false;
+
+		expect($seen)->toBe([[409, 'ALREADY_EXISTS', true], [409, 'CONCURRENT_UPDATE', false]]);
 	});
 });

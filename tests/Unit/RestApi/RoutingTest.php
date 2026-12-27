@@ -24,14 +24,14 @@ function rest_api_test_route(string $path) : array {
 	return rest_api_route(array_values(array_filter(explode('/', $path), 'rest_api_is_nonempty_string')));
 }
 
-function rest_api_test_route_error(string $path) : RestApiError {
+function rest_api_test_route_error(string $path) : Rest_Api_Error {
 	try {
 		rest_api_test_route($path);
-	} catch (RestApiError $e) {
+	} catch (Rest_Api_Error $e) {
 		return $e;
 	}
 
-	throw new RuntimeException('expected a RestApiError for ' . $path);
+	throw new RuntimeException('expected a Rest_Api_Error for ' . $path);
 }
 
 describe('routing', function () {
@@ -132,7 +132,7 @@ describe('routing', function () {
 
 		try {
 			rest_api_require_child(rest_api_test_route('devices/12/graphs/41'), 1);
-		} catch (RestApiError $e) {
+		} catch (Rest_Api_Error $e) {
 		}
 
 		expect($e)->not->toBeNull();
@@ -197,7 +197,7 @@ describe('routing of changes', function () {
 	it('answers 405 with the methods a path allows', function (string $http, string $path, string $allow) {
 		try {
 			rest_api_route(array_values(array_filter(explode('/', $path), 'rest_api_is_nonempty_string')), $http);
-		} catch (RestApiError $e) {
+		} catch (Rest_Api_Error $e) {
 			expect([$e->status, $e->reason])->toBe([405, 'METHOD_NOT_ALLOWED']);
 			expect($e->headers['Allow'])->toBe($allow);
 

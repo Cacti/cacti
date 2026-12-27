@@ -236,7 +236,7 @@ function rest_api_write_fields(array $write, bool $create) : array {
  *
  * @return mixed
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_cacti_call(callable $fn) : mixed {
 	unset($_SESSION['sess_error_fields'], $_SESSION['sess_messages']);
@@ -249,7 +249,7 @@ function rest_api_cacti_call(callable $fn) : mixed {
 	if (cacti_sizeof($fields)) {
 		$names = rest_api_json_names($fields);
 
-		throw new RestApiError(400, 'INVALID_VALUE', 'Cacti refused the value of ' . implode(', ', $names), ['fields' => $names], [], $names[0]);
+		throw new Rest_Api_Error(400, 'INVALID_VALUE', 'Cacti refused the value of ' . implode(', ', $names), ['fields' => $names], [], $names[0]);
 	}
 
 	return $result;
@@ -265,7 +265,7 @@ function rest_api_cacti_call(callable $fn) : mixed {
  *
  * @return void
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_write_reference(string $table, int $id, string $field, bool $zero = true) : void {
 	if ($id === 0 && $zero) {
@@ -275,7 +275,7 @@ function rest_api_write_reference(string $table, int $id, string $field, bool $z
 	$found = db_fetch_cell_prepared('SELECT id FROM `' . $table . '` WHERE id = ?', [$id]);
 
 	if (empty($found)) {
-		throw new RestApiError(400, 'INVALID_REFERENCE', $field . ' ' . $id . ' does not exist', ['field' => $field], [], $field);
+		throw new Rest_Api_Error(400, 'INVALID_REFERENCE', $field . ' ' . $id . ' does not exist', ['field' => $field], [], $field);
 	}
 }
 
@@ -289,19 +289,19 @@ function rest_api_write_reference(string $table, int $id, string $field, bool $z
  *
  * @return void
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_write_visible(string $collection, int $id, int $user_id, string $field) : void {
 	$res = rest_api_resource($collection);
 
 	if ($res === null || !rest_api_resource_allowed($res, $user_id)) {
-		throw new RestApiError(400, 'INVALID_REFERENCE', $field . ' ' . $id . ' does not exist or you do not have access to it', ['field' => $field], [], $field);
+		throw new Rest_Api_Error(400, 'INVALID_REFERENCE', $field . ' ' . $id . ' does not exist or you do not have access to it', ['field' => $field], [], $field);
 	}
 
 	try {
 		rest_api_run_query($res, $user_id, ['read_mask' => 'id'], [['id', 'eq', [$id]]], true);
-	} catch (RestApiError $e) {
-		throw new RestApiError(400, 'INVALID_REFERENCE', $field . ' ' . $id . ' does not exist or you do not have access to it', ['field' => $field], [], $field);
+	} catch (Rest_Api_Error $e) {
+		throw new Rest_Api_Error(400, 'INVALID_REFERENCE', $field . ' ' . $id . ' does not exist or you do not have access to it', ['field' => $field], [], $field);
 	}
 }
 
@@ -357,7 +357,7 @@ function rest_api_device_defaults() : array {
  *
  * @return int Device id.
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_device_save(int $id, array $v) : int {
 	include_once(CACTI_PATH_LIBRARY . '/api_device.php');
@@ -395,7 +395,7 @@ function rest_api_device_save(int $id, array $v) : int {
 	});
 
 	if (empty($saved) || !is_numeric($saved)) {
-		throw new RestApiError(500, 'SAVE_FAILED', 'Cacti could not save the device. See the Cacti log for details.');
+		throw new Rest_Api_Error(500, 'SAVE_FAILED', 'Cacti could not save the device. See the Cacti log for details.');
 	}
 
 	return (int) $saved;
@@ -409,7 +409,7 @@ function rest_api_device_save(int $id, array $v) : int {
  *
  * @return int
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_device_create(array $values, array $ctx) : int {
 	return rest_api_device_save(0, array_merge(rest_api_device_defaults(), $values));
@@ -425,7 +425,7 @@ function rest_api_device_create(array $values, array $ctx) : int {
  *
  * @return void
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_device_update(int $id, array $values, array $current, array $ctx) : void {
 	$row = rest_api_row(db_fetch_row_prepared('SELECT *
@@ -457,7 +457,7 @@ function rest_api_device_update(int $id, array $values, array $current, array $c
  *
  * @return void
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_device_delete(int $id, array $params, array $current, array $ctx) : void {
 	include_once(CACTI_PATH_LIBRARY . '/utility.php');
@@ -473,7 +473,7 @@ function rest_api_device_delete(int $id, array $params, array $current, array $c
 	$force = filter_var($params['force'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
 	if ($graphs > 0 && !$force) {
-		$e = new RestApiError(400, 'DEVICE_HAS_GRAPHS', 'The device has ' . $graphs . ' graphs; delete with force=true to remove them and their data sources too', ['graphs' => $graphs], [], 'force');
+		$e = new Rest_Api_Error(400, 'DEVICE_HAS_GRAPHS', 'The device has ' . $graphs . ' graphs; delete with force=true to remove them and their data sources too', ['graphs' => $graphs], [], 'force');
 
 		$e->canonical = 'FAILED_PRECONDITION';
 
@@ -487,7 +487,7 @@ function rest_api_device_delete(int $id, array $params, array $current, array $c
 		[$id]));
 
 	if ($sources > 0 && !$force) {
-		$e = new RestApiError(400, 'DEVICE_HAS_DATA_SOURCES', 'The device has ' . $sources . ' data sources; delete with force=true to remove them too', ['dataSources' => $sources], [], 'force');
+		$e = new Rest_Api_Error(400, 'DEVICE_HAS_DATA_SOURCES', 'The device has ' . $sources . ' data sources; delete with force=true to remove them too', ['dataSources' => $sources], [], 'force');
 
 		$e->canonical = 'FAILED_PRECONDITION';
 
@@ -538,7 +538,7 @@ function rest_api_device_disable(int $id, array $body, array $current, array $ct
  *
  * @return array<string,int> Operation parameters.
  *
- * @throws RestApiError When the device is disabled: no cycle would collect it.
+ * @throws Rest_Api_Error When the device is disabled: no cycle would collect it.
  */
 function rest_api_device_poll_prepare(int $id) : array {
 	$host = rest_api_row(db_fetch_row_prepared('SELECT disabled, poller_id, total_polls, UNIX_TIMESTAMP() AS now
@@ -547,7 +547,7 @@ function rest_api_device_poll_prepare(int $id) : array {
 		[$id]));
 
 	if (($host['disabled'] ?? '') === 'on') {
-		$e = new RestApiError(400, 'DEVICE_DISABLED', 'The device is disabled, so no poller cycle collects it; enable it first');
+		$e = new Rest_Api_Error(400, 'DEVICE_DISABLED', 'The device is disabled, so no poller cycle collects it; enable it first');
 
 		$e->canonical = 'FAILED_PRECONDITION';
 
@@ -577,7 +577,7 @@ function rest_api_device_poll_prepare(int $id) : array {
  *
  * @return int
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_site_save(int $id, array $values) : int {
 	include_once(CACTI_PATH_LIBRARY . '/utility.php');
@@ -592,7 +592,7 @@ function rest_api_site_save(int $id, array $values) : int {
 	$site_id  = rest_api_int(sql_save($save, 'sites'));
 
 	if ($site_id <= 0) {
-		throw new RestApiError(500, 'SAVE_FAILED', 'Cacti could not save the site. See the Cacti log for details.');
+		throw new Rest_Api_Error(500, 'SAVE_FAILED', 'Cacti could not save the site. See the Cacti log for details.');
 	}
 
 	if ($previous !== false && isset($save['name']) && $previous !== $save['name']) {
@@ -616,7 +616,7 @@ function rest_api_site_save(int $id, array $values) : int {
  *
  * @return int
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_site_create(array $values, array $ctx) : int {
 	return rest_api_site_save(0, $values);
@@ -632,7 +632,7 @@ function rest_api_site_create(array $values, array $ctx) : int {
  *
  * @return void
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_site_update(int $id, array $values, array $current, array $ctx) : void {
 	rest_api_site_save($id, $values);
@@ -696,11 +696,11 @@ function rest_api_site_delete(int $id, array $params, array $current, array $ctx
  *
  * @return void
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_tree_authorize(int $tree_id, int $user_id) : void {
 	if (function_exists('cacti_authorize_resource') && !cacti_authorize_resource($user_id, $tree_id, 'graph_tree')) {
-		throw new RestApiError(403, 'EDIT_PERMISSION_MISSING', 'You may not change this tree', ['name' => 'trees/' . $tree_id]);
+		throw new Rest_Api_Error(403, 'EDIT_PERMISSION_MISSING', 'You may not change this tree', ['name' => 'trees/' . $tree_id]);
 	}
 }
 
@@ -713,7 +713,7 @@ function rest_api_tree_authorize(int $tree_id, int $user_id) : void {
  *
  * @return int
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_tree_save(int $id, array $values, int $user_id) : int {
 	$save = ['id' => $id, 'last_modified' => date('Y-m-d H:i:s'), 'modified_by' => $user_id];
@@ -733,7 +733,7 @@ function rest_api_tree_save(int $id, array $values, int $user_id) : int {
 	$tree_id = rest_api_int(sql_save($save, 'graph_tree'));
 
 	if ($tree_id <= 0) {
-		throw new RestApiError(500, 'SAVE_FAILED', 'Cacti could not save the tree. See the Cacti log for details.');
+		throw new Rest_Api_Error(500, 'SAVE_FAILED', 'Cacti could not save the tree. See the Cacti log for details.');
 	}
 
 	set_config_option('time_last_change_branch', time());
@@ -749,7 +749,7 @@ function rest_api_tree_save(int $id, array $values, int $user_id) : int {
  *
  * @return int
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_tree_create(array $values, array $ctx) : int {
 	return rest_api_tree_save(0, $values, rest_api_int($ctx['user_id']));
@@ -765,7 +765,7 @@ function rest_api_tree_create(array $values, array $ctx) : int {
  *
  * @return void
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_tree_update(int $id, array $values, array $current, array $ctx) : void {
 	rest_api_tree_save($id, $values, rest_api_int($ctx['user_id']));
@@ -803,7 +803,7 @@ function rest_api_tree_delete(int $id, array $params, array $current, array $ctx
  *
  * @return void
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_tree_item_authorize(int $item_id, int $user_id) : void {
 	rest_api_tree_authorize(rest_api_int(db_fetch_cell_prepared('SELECT graph_tree_id FROM graph_tree_items WHERE id = ?', [$item_id])), $user_id);
@@ -817,7 +817,7 @@ function rest_api_tree_item_authorize(int $item_id, int $user_id) : void {
  *
  * @return int
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_tree_item_create(array $values, array $ctx) : int {
 	include_once(CACTI_PATH_LIBRARY . '/api_tree.php');
@@ -835,15 +835,15 @@ function rest_api_tree_item_create(array $values, array $ctx) : int {
 	rest_api_tree_authorize($tree_id, $user_id);
 
 	if ($kinds > 1) {
-		throw new RestApiError(400, 'INVALID_VALUE', 'A tree item holds one graph, device or site; set only one of localGraphId, hostId and siteId', [], [], 'localGraphId');
+		throw new Rest_Api_Error(400, 'INVALID_VALUE', 'A tree item holds one graph, device or site; set only one of localGraphId, hostId and siteId', [], [], 'localGraphId');
 	}
 
 	if ($kinds === 0 && $title === '') {
-		throw new RestApiError(400, 'REQUIRED_FIELD', 'A branch needs a title', ['field' => 'title'], [], 'title');
+		throw new Rest_Api_Error(400, 'REQUIRED_FIELD', 'A branch needs a title', ['field' => 'title'], [], 'title');
 	}
 
 	if ($parent > 0 && empty(db_fetch_cell_prepared('SELECT id FROM graph_tree_items WHERE id = ? AND graph_tree_id = ? AND local_graph_id = 0 AND host_id = 0 AND site_id = 0', [$parent, $tree_id]))) {
-		throw new RestApiError(400, 'INVALID_REFERENCE', 'parentId must be a branch of the same tree', ['field' => 'parentId'], [], 'parentId');
+		throw new Rest_Api_Error(400, 'INVALID_REFERENCE', 'parentId must be a branch of the same tree', ['field' => 'parentId'], [], 'parentId');
 	}
 
 	if ($graph > 0) {
@@ -862,14 +862,56 @@ function rest_api_tree_item_create(array $values, array $ctx) : int {
 	});
 
 	if (empty($id)) {
-		$e = new RestApiError(409, 'ALREADY_EXISTS', 'That graph, device or site is already on this branch');
-
-		$e->canonical = 'ALREADY_EXISTS';
-
-		throw $e;
+		throw rest_api_tree_item_error($tree_id, $parent, $graph, $host, $site, $title);
 	}
 
 	return rest_api_int($id);
+}
+
+/**
+ * Why Cacti did not add a tree item. It answers false for a duplicate and for
+ * any failure to save, and only a duplicate is final. Nothing was added in
+ * either case, so a failed request is not kept for retries.
+ *
+ * @param int    $tree_id Tree.
+ * @param int    $parent  Parent branch, 0 for the tree itself.
+ * @param int    $graph   Graph id, or 0.
+ * @param int    $host    Device id, or 0.
+ * @param int    $site    Site id, or 0.
+ * @param string $title   Title of a branch.
+ *
+ * @return Rest_Api_Error
+ */
+function rest_api_tree_item_error(int $tree_id, int $parent, int $graph, int $host, int $site, string $title) : Rest_Api_Error {
+	$column = $graph > 0 ? 'local_graph_id' : ($site > 0 ? 'site_id' : 'host_id');
+	$item   = $graph > 0 ? $graph : ($site > 0 ? $site : $host);
+
+	$exists = $item > 0 ? db_fetch_cell_prepared('SELECT id
+		FROM graph_tree_items
+		WHERE `' . $column . '` = ?
+		AND parent = ?
+		AND graph_tree_id = ?',
+		[$item, $parent, $tree_id]) : db_fetch_cell_prepared('SELECT id
+		FROM graph_tree_items
+		WHERE title = ?
+		AND local_graph_id = 0
+		AND host_id = 0
+		AND site_id = 0
+		AND parent = ?
+		AND graph_tree_id = ?',
+			[$title, $parent, $tree_id]);
+
+	if (empty($exists)) {
+		rest_api_request_committed(false);
+
+		return new Rest_Api_Error(409, 'CONCURRENT_UPDATE', 'The tree item was not added: the tree is being changed by another request, or Cacti could not save it; retry', [], ['Retry-After' => '1']);
+	}
+
+	$e = new Rest_Api_Error(409, 'ALREADY_EXISTS', 'That item is already on this branch');
+
+	$e->canonical = 'ALREADY_EXISTS';
+
+	return $e;
 }
 
 /**
@@ -882,11 +924,11 @@ function rest_api_tree_item_create(array $values, array $ctx) : int {
  *
  * @return void
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_tree_item_update(int $id, array $values, array $current, array $ctx) : void {
 	if (array_key_exists('title', $values) && trim(rest_api_str($values['title'])) === '' && ($current['type'] ?? '') === 'branch') {
-		throw new RestApiError(400, 'REQUIRED_FIELD', 'A branch needs a title', ['field' => 'title'], [], 'title');
+		throw new Rest_Api_Error(400, 'REQUIRED_FIELD', 'A branch needs a title', ['field' => 'title'], [], 'title');
 	}
 
 	$sets   = [];
@@ -972,7 +1014,7 @@ function rest_api_tree_item_delete(int $id, array $params, array $current, array
  *
  * @return int Graph id.
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_graph_create(array $values, array $ctx) : int {
 	include_once(CACTI_PATH_LIBRARY . '/template.php');
@@ -987,7 +1029,7 @@ function rest_api_graph_create(array $values, array $ctx) : int {
 	$multiple = db_fetch_cell_prepared('SELECT multiple FROM graph_templates WHERE id = ?', [$template]);
 
 	if ($multiple === false || $multiple === null) {
-		throw new RestApiError(400, 'INVALID_REFERENCE', 'graphTemplateId ' . $template . ' does not exist', ['field' => 'graphTemplateId'], [], 'graphTemplateId');
+		throw new Rest_Api_Error(400, 'INVALID_REFERENCE', 'graphTemplateId ' . $template . ' does not exist', ['field' => 'graphTemplateId'], [], 'graphTemplateId');
 	}
 
 	if ($host > 0) {
@@ -1000,18 +1042,18 @@ function rest_api_graph_create(array $values, array $ctx) : int {
 	$query_template = !empty(db_fetch_cell_prepared('SELECT id FROM snmp_query_graph WHERE graph_template_id = ? LIMIT 1', [$template]));
 
 	if ($query === 0 && $query_template) {
-		throw new RestApiError(400, 'REQUIRED_FIELD', 'Graph template ' . $template . ' belongs to a data query; set snmpQueryId, snmpQueryGraphId and snmpIndex', ['field' => 'snmpQueryId'], [], 'snmpQueryId');
+		throw new Rest_Api_Error(400, 'REQUIRED_FIELD', 'Graph template ' . $template . ' belongs to a data query; set snmpQueryId, snmpQueryGraphId and snmpIndex', ['field' => 'snmpQueryId'], [], 'snmpQueryId');
 	}
 
 	if ($query > 0) {
 		$index = rest_api_str($values['snmp_index'] ?? '');
 
 		if ($index === '' || rest_api_int($values['snmp_query_graph_id'] ?? 0) <= 0) {
-			throw new RestApiError(400, 'REQUIRED_FIELD', 'A data query graph needs snmpQueryGraphId and snmpIndex', ['field' => 'snmpIndex'], [], 'snmpIndex');
+			throw new Rest_Api_Error(400, 'REQUIRED_FIELD', 'A data query graph needs snmpQueryGraphId and snmpIndex', ['field' => 'snmpIndex'], [], 'snmpIndex');
 		}
 
 		if (empty(db_fetch_cell_prepared('SELECT id FROM snmp_query_graph WHERE id = ? AND snmp_query_id = ? AND graph_template_id = ?', [rest_api_int($values['snmp_query_graph_id']), $query, $template]))) {
-			throw new RestApiError(400, 'INVALID_REFERENCE', 'snmpQueryGraphId is not a graph type of data query ' . $query . ' using graph template ' . $template, ['field' => 'snmpQueryGraphId'], [], 'snmpQueryGraphId');
+			throw new Rest_Api_Error(400, 'INVALID_REFERENCE', 'snmpQueryGraphId is not a graph type of data query ' . $query . ' using graph template ' . $template, ['field' => 'snmpQueryGraphId'], [], 'snmpQueryGraphId');
 		}
 
 		$snmp = [
@@ -1021,7 +1063,7 @@ function rest_api_graph_create(array $values, array $ctx) : int {
 			'snmp_index'          => $index,
 		];
 	} elseif ($multiple !== 'on' && !empty(db_fetch_cell_prepared('SELECT id FROM graph_local WHERE graph_template_id = ? AND host_id = ? LIMIT 1', [$template, $host]))) {
-		$e = new RestApiError(409, 'ALREADY_EXISTS', 'The device already has a graph from this template, and the template allows only one');
+		$e = new Rest_Api_Error(409, 'ALREADY_EXISTS', 'The device already has a graph from this template, and the template allows only one');
 
 		$e->canonical = 'ALREADY_EXISTS';
 
@@ -1036,7 +1078,7 @@ function rest_api_graph_create(array $values, array $ctx) : int {
 	$graph_id = is_array($created) ? rest_api_int($created['local_graph_id'] ?? 0) : 0;
 
 	if ($graph_id <= 0) {
-		throw new RestApiError(500, 'SAVE_FAILED', 'Cacti could not create the graph. See the Cacti log for details.');
+		throw new Rest_Api_Error(500, 'SAVE_FAILED', 'Cacti could not create the graph. See the Cacti log for details.');
 	}
 
 	return $graph_id;
@@ -1075,26 +1117,26 @@ function rest_api_graph_delete(int $id, array $params, array $current, array $ct
  *
  * @return array{id:int,extra:array<string,string>}
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_key_create_api(array $values, array $ctx) : array {
 	$user_id = rest_api_int($ctx['user_id']);
 	$scopes  = rest_api_scopes_normalize(rest_api_str($values['scopes'] ?? '*'));
 
 	if ($scopes === false) {
-		throw new RestApiError(400, 'INVALID_VALUE', 'scopes must be * or a comma separated list of collections and plugin:<name> entries', ['field' => 'scopes'], [], 'scopes');
+		throw new Rest_Api_Error(400, 'INVALID_VALUE', 'scopes must be * or a comma separated list of collections and plugin:<name> entries', ['field' => 'scopes'], [], 'scopes');
 	}
 
 	$mine    = rest_api_str($ctx['scopes'] ?? '*');
 
 	if ($mine !== '*' && ($scopes === '*' || array_diff(explode(',', $scopes), explode(',', $mine)))) {
-		throw new RestApiError(403, 'SCOPE_ESCALATION', 'A key can only create keys with the same or fewer scopes than its own: ' . $mine, ['allowed' => $mine], [], 'scopes');
+		throw new Rest_Api_Error(403, 'SCOPE_ESCALATION', 'A key can only create keys with the same or fewer scopes than its own: ' . $mine, ['allowed' => $mine], [], 'scopes');
 	}
 
 	$cidrs = rest_api_cidrs_normalize(rest_api_str($values['allowed_cidrs'] ?? ''));
 
 	if ($cidrs === false) {
-		throw new RestApiError(400, 'INVALID_VALUE', 'allowedCidrs must be IP addresses or CIDR ranges', ['field' => 'allowedCidrs'], [], 'allowedCidrs');
+		throw new Rest_Api_Error(400, 'INVALID_VALUE', 'allowedCidrs must be IP addresses or CIDR ranges', ['field' => 'allowedCidrs'], [], 'allowedCidrs');
 	}
 
 	// a key made by another key is never usable from more networks, or for longer, than that key
@@ -1106,7 +1148,7 @@ function rest_api_key_create_api(array $values, array $ctx) : array {
 		if ($cidrs === '') {
 			$cidrs = $outer;
 		} elseif (!rest_api_cidrs_within($cidrs, $outer)) {
-			throw new RestApiError(403, 'CIDR_ESCALATION', 'A key can only create keys limited to networks within its own: ' . $outer, ['allowed' => $outer], [], 'allowedCidrs');
+			throw new Rest_Api_Error(403, 'CIDR_ESCALATION', 'A key can only create keys limited to networks within its own: ' . $outer, ['allowed' => $outer], [], 'allowedCidrs');
 		}
 
 		// a renewed key stops working at the end of its grace period, before its expiry
@@ -1131,7 +1173,7 @@ function rest_api_key_create_api(array $values, array $ctx) : array {
 	$max = rest_api_setting_int('rest_api_key_max_per_user', 0, 1000);
 
 	if ($max > 0 && $active >= $max) {
-		$e = new RestApiError(429, 'KEY_LIMIT_REACHED', 'You already have the maximum number of keys (' . $max . '); revoke one first', ['max' => $max]);
+		$e = new Rest_Api_Error(429, 'KEY_LIMIT_REACHED', 'You already have the maximum number of keys (' . $max . '); revoke one first', ['max' => $max]);
 
 		$e->canonical = 'RESOURCE_EXHAUSTED';
 
@@ -1143,7 +1185,7 @@ function rest_api_key_create_api(array $values, array $ctx) : array {
 	$key  = rest_api_key_create($user_id, rest_api_str($values['display_name']), $days, $scopes, $cidrs, $user_id, 0, $expires_max);
 
 	if ($key === false) {
-		throw new RestApiError(500, 'SAVE_FAILED', 'The key could not be created. See the Cacti log for details.');
+		throw new Rest_Api_Error(500, 'SAVE_FAILED', 'The key could not be created. See the Cacti log for details.');
 	}
 
 	return ['id' => $key['id'], 'extra' => ['key' => $key['token']]];
@@ -1209,11 +1251,11 @@ function rest_api_operation_cancel_api(int $id, array $body, array $current, arr
  *
  * @return void
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_operation_delete_api(int $id, array $params, array $current, array $ctx) : void {
 	if (empty($current['done'])) {
-		$e = new RestApiError(400, 'OPERATION_RUNNING', 'Only a finished operation can be deleted; cancel it first');
+		$e = new Rest_Api_Error(400, 'OPERATION_RUNNING', 'Only a finished operation can be deleted; cancel it first');
 
 		$e->canonical = 'FAILED_PRECONDITION';
 
@@ -1233,7 +1275,7 @@ function rest_api_operation_delete_api(int $id, array $params, array $current, a
  *
  * @return array<string,mixed>
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_op_device_response(array $row, int $device_id) : array {
 	$res = rest_api_resource('devices');
@@ -1257,7 +1299,7 @@ function rest_api_op_device_response(array $row, int $device_id) : array {
  *
  * @return array<string,mixed>
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_op_device_reindex(int $id, array $row, array $params) : array {
 	include_once(CACTI_PATH_LIBRARY . '/data_query.php');
@@ -1271,7 +1313,7 @@ function rest_api_op_device_reindex(int $id, array $row, array $params) : array 
 
 	foreach ($queries as $i => $query_id) {
 		if (rest_api_operation_progress($id, (int) floor(100 * $i / max(1, count($queries))))) {
-			throw new RestApiError(499, 'CANCELLED', 'The operation was cancelled after ' . $i . ' of ' . count($queries) . ' data queries');
+			throw new Rest_Api_Error(499, 'CANCELLED', 'The operation was cancelled after ' . $i . ' of ' . count($queries) . ' data queries');
 		}
 
 		run_data_query($device_id, $query_id);
@@ -1298,7 +1340,7 @@ function rest_api_op_device_reindex(int $id, array $row, array $params) : array 
  *
  * @return array<string,mixed>|null Null while the device has not been collected yet.
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_op_device_poll(int $id, array $row, array $params) : ?array {
 	$device_id = rest_api_int($params['device_id'] ?? 0);
@@ -1308,11 +1350,11 @@ function rest_api_op_device_poll(int $id, array $row, array $params) : ?array {
 		[$device_id]));
 
 	if ($host === []) {
-		throw new RestApiError(404, 'RESOURCE_NOT_FOUND', 'The device was deleted before it was collected');
+		throw new Rest_Api_Error(404, 'RESOURCE_NOT_FOUND', 'The device was deleted before it was collected');
 	}
 
 	if ($host['disabled'] === 'on') {
-		$e = new RestApiError(400, 'DEVICE_DISABLED', 'The device was disabled before it was collected');
+		$e = new Rest_Api_Error(400, 'DEVICE_DISABLED', 'The device was disabled before it was collected');
 
 		$e->canonical = 'FAILED_PRECONDITION';
 

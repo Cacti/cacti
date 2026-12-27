@@ -99,7 +99,7 @@ function rest_api_timespan_lookup(mixed $value) : ?array {
  *
  * @return array{0:int,1:int,2:array<string,mixed>|null}
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_export_window(array $params, int $user_id) : array {
 	$has_range = (isset($params['start']) && $params['start'] !== '') || (isset($params['end']) && $params['end'] !== '');
@@ -107,7 +107,7 @@ function rest_api_export_window(array $params, int $user_id) : array {
 	$now       = time();
 
 	if ($has_range && $has_span) {
-		throw new RestApiError(400, 'CONFLICTING_PARAMETERS', 'Use either timespan or start/end, not both', field: 'timespan');
+		throw new Rest_Api_Error(400, 'CONFLICTING_PARAMETERS', 'Use either timespan or start/end, not both', field: 'timespan');
 	}
 
 	if ($has_range) {
@@ -115,7 +115,7 @@ function rest_api_export_window(array $params, int $user_id) : array {
 		$end   = rest_api_parse_time($params['end'] ?? null, $now, $now, 'end');
 
 		if ($start >= $end) {
-			throw new RestApiError(400, 'INVALID_TIME_RANGE', 'start must be before end', field: 'start');
+			throw new Rest_Api_Error(400, 'INVALID_TIME_RANGE', 'start must be before end', field: 'start');
 		}
 
 		return [$start, $end, null];
@@ -125,16 +125,16 @@ function rest_api_export_window(array $params, int $user_id) : array {
 		$span = rest_api_timespan_lookup($params['timespan']);
 
 		if ($span === null) {
-			throw new RestApiError(400, 'UNKNOWN_TIMESPAN', 'Unknown timespan. See /v1/timespans for the ids and names', field: 'timespan');
+			throw new Rest_Api_Error(400, 'UNKNOWN_TIMESPAN', 'Unknown timespan. See /v1/timespans for the ids and names', field: 'timespan');
 		}
 	} else {
-		$span = rest_api_timespan_lookup(read_user_setting('default_timespan', GT_LAST_DAY, false, $user_id)) ?? rest_api_timespan_lookup(GT_LAST_DAY) ?? throw new RestApiError(500, 'NO_TIMESPANS', 'Cacti defines no graph time spans');
+		$span = rest_api_timespan_lookup(read_user_setting('default_timespan', GT_LAST_DAY, false, $user_id)) ?? rest_api_timespan_lookup(GT_LAST_DAY) ?? throw new Rest_Api_Error(500, 'NO_TIMESPANS', 'Cacti defines no graph time spans');
 	}
 
 	$anchor = strtolower(rest_api_str($params['anchor'] ?? 'poller'));
 
 	if (!in_array($anchor, ['poller', 'now'], true)) {
-		throw new RestApiError(400, 'INVALID_ANCHOR', 'anchor must be poller or now', field: 'anchor');
+		throw new Rest_Api_Error(400, 'INVALID_ANCHOR', 'anchor must be poller or now', field: 'anchor');
 	}
 
 	[$start, $end, $anchor_time] = rest_api_timespan_window($span['id'], $anchor, $user_id);
@@ -302,7 +302,7 @@ function rest_api_template_export_columns(int $template_id) : array {
  *
  * @return array<string>|null Selected names, null for all.
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_export_selection(mixed $raw, array $columns) : ?array {
 	if ($raw === null || $raw === '' || $raw === '*') {
@@ -310,7 +310,7 @@ function rest_api_export_selection(mixed $raw, array $columns) : ?array {
 	}
 
 	if (!is_string($raw)) {
-		throw new RestApiError(400, 'INVALID_COLUMNS', 'columns must be a comma separated list such as col1,col3', field: 'columns');
+		throw new Rest_Api_Error(400, 'INVALID_COLUMNS', 'columns must be a comma separated list such as col1,col3', field: 'columns');
 	}
 
 	$valid  = array_column($columns, 'name');
@@ -318,7 +318,7 @@ function rest_api_export_selection(mixed $raw, array $columns) : ?array {
 
 	foreach (array_filter(array_map('trim', explode(',', $raw)), 'rest_api_is_nonempty_string') as $name) {
 		if (!in_array($name, $valid, true)) {
-			throw new RestApiError(400, 'UNKNOWN_COLUMN', 'Unknown export column "' . $name . '". Valid columns: ' . implode(', ', $valid), ['valid_columns' => $valid], field: 'columns');
+			throw new Rest_Api_Error(400, 'UNKNOWN_COLUMN', 'Unknown export column "' . $name . '". Valid columns: ' . implode(', ', $valid), ['valid_columns' => $valid], field: 'columns');
 		}
 
 		$wanted[$name] = $name;
@@ -440,7 +440,7 @@ function rest_api_export_document(array $xport, array $xmeta, array $columns, ?a
  * @return string
  */
 function rest_api_export_csv(array $doc) : string {
-	$fh = fopen('php://temp', 'r+') ?: throw new RestApiError(500, 'EXPORT_FAILED', 'Could not open a temporary stream for the CSV');
+	$fh = fopen('php://temp', 'r+') ?: throw new Rest_Api_Error(500, 'EXPORT_FAILED', 'Could not open a temporary stream for the CSV');
 
 	$write = function (array $fields) use ($fh): void {
 		if (function_exists('cacti_csv_write_row')) {

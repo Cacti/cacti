@@ -37,8 +37,18 @@ header_remove('Last-Modified');
 header_remove('X-Powered-By');
 
 $client_ip = get_client_addr();
-$request   = Request::fromGlobals()->withPath(api_request_path($_SERVER, $_GET));
+$path      = api_request_path($_SERVER, $_GET);
+
+// the path of a server without PATH_INFO, not a parameter of the endpoint
+unset($_GET['route'], $_REQUEST['route']);
+
+$request = Request::fromGlobals()->withPath($path);
 
 /* The API is off until an administrator enables it; while it is off every
  * request gets the same empty 404. */
-api_respond(api_router(), $request, api_enabled(read_config_option('api_enabled')), read_config_option('api_developer_mode') === 'on')->send();
+$response = api_respond(api_router(), $request, api_enabled(read_config_option('api_enabled')), read_config_option('api_developer_mode') === 'on');
+
+// a plugin hook may have set a cookie while the request was served
+header_remove('Set-Cookie');
+
+$response->send();

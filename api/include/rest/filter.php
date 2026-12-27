@@ -54,10 +54,10 @@
  * @param string              $message  Message.
  * @param array<string,mixed> $metadata ErrorInfo metadata.
  *
- * @return RestApiError
+ * @return Rest_Api_Error
  */
-function rest_api_filter_error(string $reason, string $message, array $metadata = []) : RestApiError {
-	return new RestApiError(400, $reason, 'filter: ' . $message, $metadata, [], 'filter');
+function rest_api_filter_error(string $reason, string $message, array $metadata = []) : Rest_Api_Error {
+	return new Rest_Api_Error(400, $reason, 'filter: ' . $message, $metadata, [], 'filter');
 }
 
 /**
@@ -67,7 +67,7 @@ function rest_api_filter_error(string $reason, string $message, array $metadata 
  *
  * @return array<int,array{0:string,1:string,2:int}> [type, text, position]; type is ( ) op kw word str.
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_filter_tokens(string $filter) : array {
 	$tokens = [];
@@ -165,7 +165,7 @@ function rest_api_filter_tokens(string $filter) : array {
  *
  * @return RestApiFilterNode|null The filter tree, or null for an empty filter.
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_filter_parse(string $filter, array $fields) : ?array {
 	if (strlen($filter) > REST_API_FILTER_MAX_LENGTH) {
@@ -221,7 +221,7 @@ function rest_api_filter_join(string $op, array $nodes) : array {
  *
  * @return RestApiFilterNode
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_filter_expression(array &$state, int $depth) : array {
 	if ($depth > REST_API_FILTER_MAX_DEPTH) {
@@ -246,7 +246,7 @@ function rest_api_filter_expression(array &$state, int $depth) : array {
  *
  * @return RestApiFilterNode
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_filter_sequence(array &$state, int $depth) : array {
 	$nodes = [rest_api_filter_factor($state, $depth)];
@@ -266,7 +266,7 @@ function rest_api_filter_sequence(array &$state, int $depth) : array {
  *
  * @return RestApiFilterNode
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_filter_factor(array &$state, int $depth) : array {
 	$nodes = [rest_api_filter_term($state, $depth)];
@@ -287,7 +287,7 @@ function rest_api_filter_factor(array &$state, int $depth) : array {
  *
  * @return RestApiFilterNode
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_filter_term(array &$state, int $depth) : array {
 	// NOT recurses here directly, so the nesting bound is checked here too
@@ -363,7 +363,7 @@ function rest_api_filter_term(array &$state, int $depth) : array {
  *
  * @return array{op:'text',value:string}
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_filter_text(string $text, array $fields) : array {
 	$searchable = array_keys(array_filter($fields, function (array $field): bool {
@@ -392,7 +392,7 @@ function rest_api_filter_text(string $text, array $fields) : array {
  *
  * @return array{op:'cmp',field:string,cmp:string,value:mixed}
  *
- * @throws RestApiError
+ * @throws Rest_Api_Error
  */
 function rest_api_filter_restriction(string $name, string $symbol, string $raw, bool $quoted, array $fields) : array {
 	if (strpos($name, '.') !== false) {

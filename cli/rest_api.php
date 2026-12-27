@@ -42,6 +42,13 @@ foreach ($parms as $parameter) {
 	$opts[ltrim($arg, '-')] = $value;
 }
 
+// without a value these would be read as 1, which is a valid id
+foreach (['user', 'name', 'days', 'scopes', 'cidrs', 'revoke-key', 'reason'] as $option) {
+	if (($opts[$option] ?? '') === true) {
+		rest_api_cli_fail('--' . $option . ' needs a value, such as --' . $option . '=<value>');
+	}
+}
+
 if (!cacti_sizeof($opts) || isset($opts['help']) || isset($opts['h'])) {
 	rest_api_cli_usage();
 

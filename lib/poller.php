@@ -1926,7 +1926,8 @@ function update_resource_cache($poller_id = 1) : bool {
 		'locales'  => ['recursive' => true,  'path' => $mpath . '/locales'],
 		'images'   => ['recursive' => true,  'path' => $mpath . '/images'],
 		'mibs'     => ['recursive' => true,  'path' => $mpath . '/mibs'],
-		'cli'      => ['recursive' => true,  'path' => $mpath . '/cli']
+		'cli'      => ['recursive' => true,  'path' => $mpath . '/cli'],
+		'api'      => ['recursive' => true,  'path' => $mpath . '/api']
 	];
 
 	$pollers = db_fetch_cell('SELECT COUNT(*) FROM poller WHERE disabled=""', '', true, $db_conn);

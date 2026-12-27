@@ -66,6 +66,12 @@ if (!function_exists('set_config_option')) {
 	}
 }
 
+if (!function_exists('cacti_is_https')) {
+	function cacti_is_https() {
+		return $GLOBALS['rest_api_test_https'] ?? false;
+	}
+}
+
 if (!function_exists('get_current_page')) {
 	function get_current_page($basename = true) {
 		return $GLOBALS['rest_api_test_page'] ?? 'index.php';
@@ -430,3 +436,7 @@ if (!function_exists('cacti_secret_key')) {
 }
 
 require_once $cacti_root . '/api/include/rest/loader.php';
+
+foreach (['ui', 'cards', 'page_docs', 'page_keys', 'page_admin'] as $page) {
+	require_once $cacti_root . '/api/include/rest/ui/' . $page . '.php';
+}

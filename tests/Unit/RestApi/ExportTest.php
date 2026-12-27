@@ -61,8 +61,8 @@ describe('export columns', function () {
 		expect(rest_api_export_selection(null, $columns))->toBeNull();
 		expect(rest_api_export_selection('*', $columns))->toBeNull();
 		expect(rest_api_export_selection('col3, col1,col3', $columns))->toBe(['col3', 'col1']);
-		expect(fn () => rest_api_export_selection('col4', $columns))->toThrow(RestApiError::class);
-		expect(fn () => rest_api_export_selection(['col1'], $columns))->toThrow(RestApiError::class);
+		expect(fn () => rest_api_export_selection('col4', $columns))->toThrow(Rest_Api_Error::class);
+		expect(fn () => rest_api_export_selection(['col1'], $columns))->toThrow(Rest_Api_Error::class);
 	});
 });
 
@@ -154,12 +154,12 @@ describe('time selection', function () {
 		expect(rest_api_parse_time('2026-12-01T08:00:00Z', 0, 0))->toBe(strtotime('2026-12-01T08:00:00Z'));
 		expect(rest_api_parse_time('2026-12-01', 0, 0))->toBe(strtotime('2026-12-01'));
 		expect(rest_api_parse_time('2026-12-01 08:30+02:00', 0, 0))->toBe(strtotime('2026-12-01 08:30+02:00'));
-		expect(fn () => rest_api_parse_time('2026-13-45x', 0, 0))->toThrow(RestApiError::class);
+		expect(fn () => rest_api_parse_time('2026-13-45x', 0, 0))->toThrow(Rest_Api_Error::class);
 	});
 
 	it('refuses a time span combined with a range', function () {
-		expect(fn () => rest_api_export_window(['timespan' => 'last_day', 'start' => '-1h'], 1))->toThrow(RestApiError::class);
-		expect(fn () => rest_api_export_window(['timespan' => 'nope'], 1))->toThrow(RestApiError::class);
+		expect(fn () => rest_api_export_window(['timespan' => 'last_day', 'start' => '-1h'], 1))->toThrow(Rest_Api_Error::class);
+		expect(fn () => rest_api_export_window(['timespan' => 'nope'], 1))->toThrow(Rest_Api_Error::class);
 	});
 
 	it('uses an explicit range as given', function () {

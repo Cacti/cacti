@@ -2196,6 +2196,16 @@ function html_show_tabs_left() : void {
 			];
 	}
 
+	// the API's keys, limits and usage are kept on the main poller
+	if (POLLER_ID == 1 && (is_realm_allowed(31) || (is_realm_allowed(30) && read_config_option('api_enabled') == 'on'))) {
+		$tabs_left[] =
+			[
+				'title' => __('API'),
+				'id'	   => 'tab-api',
+				'url'   => CACTI_PATH_URL . 'rest_api.php',
+			];
+	}
+
 	// Get Plugin Text Out of Band
 	ob_start();
 	api_plugin_hook('top_graph_header_tabs');

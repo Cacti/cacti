@@ -116,7 +116,7 @@ describe('keys created by a key', function () {
 
 		try {
 			rest_api_key_create_api(['display_name' => 'child', 'allowed_cidrs' => $cidrs], $ctx);
-		} catch (RestApiError $e) {
+		} catch (Rest_Api_Error $e) {
 			expect([$e->status, $e->reason, $e->field])->toBe([403, $reason, 'allowedCidrs']);
 			expect(implode("\n", array_column($GLOBALS['rest_api_test_sql'], 0)))->not->toContain('INSERT INTO rest_api_keys');
 
@@ -192,13 +192,13 @@ describe('scopes of a key made through the API', function () {
 
 		try {
 			rest_api_key_create_api(['display_name' => 'child', 'scopes' => 'graphs;trees'], ['user_id' => 3]);
-		} catch (RestApiError $e) {
+		} catch (Rest_Api_Error $e) {
 			expect([$e->status, $e->reason, $e->field])->toBe([400, 'INVALID_VALUE', 'scopes']);
 			expect(array_filter($GLOBALS['rest_api_test_sql'], fn (array $q): bool => str_contains($q[0], 'INSERT')))->toBe([]);
 
 			return;
 		}
 
-		throw new RuntimeException('expected a RestApiError');
+		throw new RuntimeException('expected a Rest_Api_Error');
 	});
 });

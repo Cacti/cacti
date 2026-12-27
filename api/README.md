@@ -24,7 +24,9 @@ Three permissions control it:
 
 ## Keys
 
-Create a key on the server. It is shown once:
+Users with the REST API User permission create, renew and revoke their own keys under API > My API Keys or in their profile. Administrators see every key, usage and limits on the same tab.
+
+A key can also be created on the server. It is shown once:
 
 ```bash
 php cli/rest_api.php --create-key --user=admin --name="My script" --days=90

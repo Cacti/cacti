@@ -903,20 +903,7 @@ function rest_api_audit(string $event, int $user_id, int $key_id, int $by, array
  * @return bool
  */
 function rest_api_request_is_https() : bool {
-	global $config;
-
-	if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] != 'off') {
-		return true;
-	}
-
-	if (!empty($config['proxy_headers'])) {
-		$proto = strtolower(rest_api_str($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''));
-		$ssl   = strtolower(rest_api_str($_SERVER['HTTP_X_FORWARDED_SSL'] ?? ''));
-
-		return ($proto === 'https' || $ssl === 'on');
-	}
-
-	return false;
+	return cacti_is_https();
 }
 
 /**
