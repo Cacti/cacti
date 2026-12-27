@@ -39,16 +39,12 @@
  * stdin closes, so it cannot outlive the test process.
  */
 
+require_once dirname(__DIR__, 2) . '/Helpers/HttpTestServer.php';
+
 const HOLD_MIN = 0.3;
 const HOLD_MAX = 2.0;
 
-$listener = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
-
-if ($listener === false) {
-	fwrite(STDERR, "listen failed: $errstr\n");
-
-	exit(1);
-}
+$listener = cacti_http_test_listener();
 
 stream_set_blocking($listener, false);
 

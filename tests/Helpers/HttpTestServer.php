@@ -18,6 +18,31 @@
  */
 
 /**
+ * The HTTP fixtures stay up while later tests probe MySQL on 127.0.0.1:33061.
+ * If the OS picks that port, keep it bound until it assigns a different one.
+ * Otherwise the HTTP server and MySQL client both wait for a greeting.
+ *
+ * @return resource Loopback listener owned by the caller.
+ *
+ * @throws RuntimeException If a loopback listener cannot be opened.
+ */
+function cacti_http_test_listener() {
+	$listener = stream_socket_server('tcp://127.0.0.1:0', $errno, $error);
+
+	if ($listener !== false && stream_socket_get_name($listener, false) === '127.0.0.1:33061') {
+		$reserved = $listener;
+		$listener = stream_socket_server('tcp://127.0.0.1:0', $errno, $error);
+		fclose($reserved);
+	}
+
+	if ($listener === false) {
+		throw new RuntimeException('HTTP test listener failed: ' . $error, $errno);
+	}
+
+	return $listener;
+}
+
+/**
  * Start the HTTP test servers on free loopback ports, once per process.
  *
  * The router is PHP's built-in server with several workers, for the device
@@ -35,7 +60,7 @@ function cacti_http_test_server() : array {
 		return $server;
 	}
 
-	$probe = stream_socket_server('tcp://127.0.0.1:0');
+	$probe = cacti_http_test_listener();
 	$port  = (int) substr(strrchr(stream_socket_get_name($probe, false), ':'), 1);
 
 	fclose($probe);
