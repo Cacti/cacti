@@ -4,50 +4,54 @@ This project provides a RESTful API for accessing Cacti monitoring data. Request
 
 ## Overview
 
-The API exposes endpoints to retrieve information about hosts, host templates, poller status, graph lists, Cacti status, boost status, database connectivity, and plugin thresholds. All responses are in JSON format.
+The API reads and changes the objects Cacti manages: devices, graphs, data sources, trees, sites, templates and more, and the data of many plugins. Every request carries an API key, and a caller sees and changes only what their Cacti permissions allow.
 
-**This API is not production ready.**
+It follows the same contract as the REST API plugin for Cacti 1.2.x, so a client works against both. Only the base URL differs.
 
-It refuses to answer unless it is deliberately switched on, because no route in
-it authenticates or authorises anything. Every endpoint would answer whoever
-reached the URL. To run it for development, enable it in the database:
+## Turning it on
 
-```sql
-REPLACE INTO settings (name, value) VALUES ('api_enabled', 'on');
-```
+The API is off until an administrator checks **Enable the REST API** under Settings > REST API. While it is off, every request gets an empty 404.
 
-Error details are withheld on the same basis, since they carry stack traces and
-file paths. To see them while developing:
+It accepts only HTTPS unless **Require HTTPS** is cleared, which is meant for testing.
 
-```sql
-REPLACE INTO settings (name, value) VALUES ('api_developer_mode', 'on');
-```
+Three permissions control it:
 
-Neither setting appears in the web interface on purpose. Adding a toggle that
-exposes host inventory without a password would be worse than leaving the
-switch where an operator has to mean it. See ADR 0001 for the authentication
-this is waiting on.
+| Permission | Allows |
+| --- | --- |
+| REST API User | Holding API keys and reading through the API |
+| REST API Edit | Making changes, together with the Cacti permission for the object |
+| REST API Administration | All keys, usage and limits, and the info, status and plugin paths below |
 
+## Keys
 
-To run the API for development:
+Create a key on the server. It is shown once:
 
 ```bash
-php -S 127.0.0.1:8080 -t public public/index.php
+php cli/rest_api.php --create-key --user=admin --name="My script" --days=90
 ```
 
-For production, this should be served by a proper web server (Apache, Nginx, etc.).
+Send it in a header. A key in the URL is never accepted:
 
-## API Versioning
+```bash
+curl -H "Authorization: Bearer $CACTI_API_KEY" https://cacti.example.com/cacti/api/public/index.php/v1/devices
+```
 
-The API uses URL path versioning. All endpoints are prefixed with a version number:
-- `/v1/` - Current stable version
+`--scopes=devices,graphs` limits a key to some collections and `--cidrs=192.0.2.0/24` to some networks. `--list-keys` and `--revoke-key=<id>` manage existing keys.
 
 ## Endpoints
 
-- `GET /`  
-  Returns a welcome message.
+All endpoints are below the version, `/v1`. The API describes itself for the calling key:
 
-### Version 1 (v1) Endpoints
+- `GET /v1/` lists the collections.
+- `GET /v1/resources` describes every collection and field.
+- `GET /v1/openapi.json` is the OpenAPI 3.1 document.
+- `GET /v1/restapi.proto` is the protobuf description.
+
+`php cli/rest_api.php --docs` prints the complete reference as Markdown.
+
+### Earlier endpoints
+
+These paths predate API keys. They return whole tables without checking permissions row by row, so they need REST API Administration and a key that is not limited to some collections. Use the collections above in new clients.
 
 #### Info Endpoints
 - `GET /v1/info/hosts`  
@@ -88,21 +92,12 @@ The API uses URL path versioning. All endpoints are prefixed with a version numb
 - `GET /v1/plugin/thold/status`  
   Returns threshold status information.
 
-## Usage
+## Web server setup
 
-1. Install Cacti's Composer dependencies into `include/vendor`. The API needs no separate install.
-2. Configure your web server to serve the `public/` directory.
-3. Access the API endpoints as described above using the versioned URLs (e.g., `/v1/info/hosts`).
+`api/public/index.php` is the only entry point. It works at its own URL, as in the example above, with a short path the web server rewrites to it (set **Short API Path** to match), or with `api/public` as the document root of its own site. A server without `PATH_INFO` support can send the path as `?route=/v1/devices`.
 
-## Requirements
+Apache with PHP-FPM drops the `Authorization` header unless `CGIPassAuth On` is set.
 
-- PHP 8.3 or higher (within the supported PHP 8.x series)
-- Composer
-- Cacti database and configuration
+## Errors
 
-## TODO
- - Import Cacti base db_functions
- - Logging
- - Authentication/Authorization
- - Rate limiting
- - API documentation (OpenAPI/Swagger)
+Errors are `google.rpc.Status` objects under `error`. The `reason` in the first detail is stable and meant for programs; the message is for people. Failures inside Cacti are answered without details and written to the Cacti log.

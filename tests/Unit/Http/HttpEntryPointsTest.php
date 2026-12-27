@@ -84,8 +84,70 @@ test('run() answers the request from the globals, and send() sets the status and
 		->and(http_api_routes_probe()['send'])->toBe(['body' => '{"ok":true}', 'status' => 202]);
 });
 
-test('the entry point answers a request with the API off by an empty 404 and reads both settings', function () : void {
+test('the entry point answers a request with the API off by an empty 404, without a session or a cookie', function () : void {
 	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Http/ApiEntryPoint.php', [], true);
 
-	expect($verdict)->toBe(['body' => '', 'status' => 404, 'settings' => ['api_enabled', 'api_developer_mode']]);
+	expect($verdict)->toBe([
+		'body'     => '',
+		'status'   => 404,
+		'settings' => ['api_enabled', 'api_developer_mode'],
+		'path'     => '/v1/status/cacti_status',
+		'marker'   => true,
+		'cookies'  => '0',
+		'session'  => [],
+	]);
 });
+
+function http_api_authentication_probe() : array {
+	static $verdict = null;
+
+	return $verdict ??= cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Http/ApiAuthentication.php', [], true);
+}
+
+test('no versioned route answers without a valid key, and none reads data first', function () : void {
+	$routes = http_api_authentication_probe()['anonymous'];
+
+	expect(count($routes))->toBeGreaterThan(15);
+
+	foreach ($routes as $route => $answer) {
+		expect($answer)->toBe(['status' => 401, 'reason' => 'API_KEY_MISSING', 'read' => []], $route);
+	}
+});
+
+test('a key is refused for the reason that applies', function (string $case, int $status, string $reason) : void {
+	expect(http_api_authentication_probe()['refused'][$case])->toBe(['status' => $status, 'reason' => $reason, 'read' => []]);
+})->with([
+	'malformed'                  => ['malformed', 401, 'API_KEY_INVALID'],
+	'unknown prefix'             => ['unknown', 401, 'API_KEY_INVALID'],
+	'wrong secret'               => ['wrong secret', 401, 'API_KEY_INVALID'],
+	'in the query string'        => ['query string', 401, 'API_KEY_MISSING'],
+	'revoked'                    => ['revoked', 401, 'API_KEY_REVOKED'],
+	'expired'                    => ['expired', 401, 'API_KEY_EXPIRED'],
+	'from another network'       => ['network', 401, 'API_KEY_ADDRESS_DENIED'],
+	'of a disabled account'      => ['disabled', 401, 'ACCOUNT_DISABLED'],
+	'of an account without it'   => ['no realm', 401, 'API_REALM_MISSING'],
+	'over plain HTTP'            => ['plain http', 403, 'HTTPS_REQUIRED'],
+]);
+
+test('the routes that return whole tables need an API administrator and an unlimited key', function () : void {
+	expect(http_api_authentication_probe()['whole tables'])->toBe([
+		'user'          => ['status' => 403, 'reason' => 'PERMISSION_DENIED', 'read' => []],
+		'limited admin' => ['status' => 403, 'reason' => 'PERMISSION_DENIED', 'read' => []],
+		'admin'         => ['status' => 200, 'reason' => '', 'read' => ['get_hosts']],
+	]);
+});
+
+test('the request path is found behind any web server setup', function (array $server, array $query, string $path) : void {
+	require_once dirname(__DIR__, 3) . '/api/include/router.php';
+
+	expect(api_request_path($server, $query))->toBe($path);
+})->with([
+	'PATH_INFO'           => [['PATH_INFO' => '/v1/devices/1:poll', 'REQUEST_URI' => '/x'], [], '/v1/devices/1%3Apoll'],
+	'decoded once'        => [['PATH_INFO' => '/v1/settings/a%2Fb'], [], '/v1/settings/a%252Fb'],
+	'route parameter'     => [['REQUEST_URI' => '/cacti/api/public/index.php?route=/v1/me'], ['route' => '/v1/me'], '/v1/me'],
+	'array route ignored' => [['REQUEST_URI' => '/v1/me'], ['route' => ['/v1/x']], '/v1/me'],
+	'entry point in URI'  => [['REQUEST_URI' => '/cacti/api/public/index.php/v1/me', 'SCRIPT_NAME' => '/cacti/api/public/index.php'], [], '/v1/me'],
+	'rewritten directory' => [['REQUEST_URI' => '/cacti/api/public/v1/me?a=1', 'SCRIPT_NAME' => '/cacti/api/public/index.php'], [], '/v1/me'],
+	'public as the root'  => [['REQUEST_URI' => '/v1/me', 'SCRIPT_NAME' => '/index.php'], [], '/v1/me'],
+	'entry point alone'   => [['REQUEST_URI' => '/cacti/api/public/index.php', 'SCRIPT_NAME' => '/cacti/api/public/index.php'], [], '/'],
+]);

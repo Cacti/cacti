@@ -83,7 +83,8 @@ $tabs = [
 	'authentication' => __('Authentication'),
 	'boost'          => __('Boost'),
 	'spikes'         => __('Spikes'),
-	'mail'           => __('Mail/Reporting/DNS/Proxy')
+	'mail'           => __('Mail/Reporting/DNS/Proxy'),
+	'api'            => __('REST API')
 ];
 
 $tabs_graphs = [
@@ -3831,5 +3832,181 @@ if (!$config['is_web'] || is_realm_allowed(8)) {
 		];
 	}
 }
+
+$rest_api_key_days = [
+	30  => __('%d Days', 30),
+	60  => __('%d Days', 60),
+	90  => __('%d Days', 90),
+	180 => __('%d Days', 180),
+	365 => __('1 Year'),
+	730 => __('%d Years', 2)
+];
+
+$settings['api'] = [
+	'rest_api_general_header' => [
+		'friendly_name' => __('General'),
+		'method'        => 'spacer',
+	],
+	'api_enabled' => [
+		'friendly_name' => __('Enable the REST API'),
+		'description'   => __('When unchecked every API request is answered as if the API did not exist. Keys and settings are kept.'),
+		'method'        => 'checkbox',
+		'default'       => '',
+	],
+	'rest_api_require_https' => [
+		'friendly_name' => __('Require HTTPS'),
+		'description'   => __('Refuse API requests that did not arrive over HTTPS (honours trusted proxy headers). Only disable this for testing.'),
+		'method'        => 'checkbox',
+		'default'       => 'on',
+	],
+	'rest_api_writes_enabled' => [
+		'friendly_name' => __('Allow Changes Through the API'),
+		'description'   => __('When checked, users holding the REST API Edit permission, and the Cacti permission for the object, may create, change and delete objects through the API. When unchecked the API is read-only and every change is refused.'),
+		'method'        => 'checkbox',
+		'default'       => 'on',
+	],
+	'rest_api_cors_origins' => [
+		'friendly_name' => __('Allowed Web Origins (CORS)'),
+		'description'   => __('Web sites whose pages may call the API from a browser, one origin per line, such as https://grafana.example.com. Enter * to allow any site; API keys are still required. Leave empty to refuse browser calls from other sites.'),
+		'method'        => 'textarea',
+		'default'       => '',
+		'textarea_rows' => '3',
+		'textarea_cols' => '60',
+	],
+	'rest_api_public_path' => [
+		'friendly_name' => __('Short API Path'),
+		'description'   => __('Optional public path of the API without the version, for example /cacti/api. It must be mapped to api/public/index.php by a web server rewrite (see api/README.md). Used in key examples, the documentation and the OpenAPI servers list; API responses always use the path the client called. Leave empty for /api/public/index.php.'),
+		'method'        => 'textbox',
+		'default'       => '',
+		'max_length'    => '128',
+		'size'          => '30',
+	],
+	'rest_api_page_size_default' => [
+		'friendly_name' => __('Default Page Size'),
+		'description'   => __('Rows returned when a request does not set pageSize, or sets it to 0.'),
+		'method'        => 'textbox',
+		'default'       => '50',
+		'max_length'    => '5',
+		'size'          => '6',
+	],
+	'rest_api_page_size_max' => [
+		'friendly_name' => __('Maximum Page Size'),
+		'description'   => __('Largest pageSize a client receives; larger requests are reduced to it.'),
+		'method'        => 'textbox',
+		'default'       => '500',
+		'max_length'    => '5',
+		'size'          => '6',
+	],
+	'rest_api_keys_header' => [
+		'friendly_name' => __('API Keys'),
+		'method'        => 'spacer',
+	],
+	'rest_api_key_default_days' => [
+		'friendly_name' => __('Default Key Lifetime'),
+		'description'   => __('Lifetime of new and renewed keys.'),
+		'method'        => 'drop_array',
+		'default'       => '90',
+		'array'         => $rest_api_key_days,
+	],
+	'rest_api_key_max_days' => [
+		'friendly_name' => __('Maximum Key Lifetime'),
+		'description'   => __('Users cannot choose a longer lifetime.'),
+		'method'        => 'drop_array',
+		'default'       => '365',
+		'array'         => $rest_api_key_days,
+	],
+	'rest_api_key_max_per_user' => [
+		'friendly_name' => __('Maximum Keys per User'),
+		'description'   => __('Active keys a user may hold at once.'),
+		'method'        => 'textbox',
+		'default'       => '5',
+		'max_length'    => '3',
+		'size'          => '4',
+	],
+	'rest_api_key_grace_days' => [
+		'friendly_name' => __('Renewal Grace Period (Days)'),
+		'description'   => __('After a key is renewed the old key keeps working this many days so clients can switch over. 0 revokes it immediately.'),
+		'method'        => 'textbox',
+		'default'       => '7',
+		'max_length'    => '2',
+		'size'          => '4',
+	],
+	'rest_api_key_reminder_days' => [
+		'friendly_name' => __('Expiry Reminder (Days)'),
+		'description'   => __('Email the key owner this many days before a key expires. 0 disables reminders.'),
+		'method'        => 'textbox',
+		'default'       => '14',
+		'max_length'    => '3',
+		'size'          => '4',
+	],
+	'rest_api_limits_header' => [
+		'friendly_name' => __('Rate Limits'),
+		'method'        => 'spacer',
+	],
+	'rest_api_rate_user_rpm' => [
+		'friendly_name' => __('Per User Requests per Minute'),
+		'description'   => __('Sustained rate for each user. Administrators can override it per user under API > Limits.'),
+		'method'        => 'textbox',
+		'default'       => '600',
+		'max_length'    => '7',
+		'size'          => '8',
+	],
+	'rest_api_rate_user_burst' => [
+		'friendly_name' => __('Per User Burst'),
+		'description'   => __('Requests a user may make back to back before the sustained rate applies.'),
+		'method'        => 'textbox',
+		'default'       => '120',
+		'max_length'    => '7',
+		'size'          => '8',
+	],
+	'rest_api_rate_system_rpm' => [
+		'friendly_name' => __('System Requests per Minute'),
+		'description'   => __('Sustained rate for all users together. Protects Cacti from overload when many clients are busy at once.'),
+		'method'        => 'textbox',
+		'default'       => '6000',
+		'max_length'    => '8',
+		'size'          => '8',
+	],
+	'rest_api_rate_system_burst' => [
+		'friendly_name' => __('System Burst'),
+		'description'   => __('Requests all users together may make back to back.'),
+		'method'        => 'textbox',
+		'default'       => '1000',
+		'max_length'    => '8',
+		'size'          => '8',
+	],
+	'rest_api_auth_fail_limit' => [
+		'friendly_name' => __('Failed Authentications per IP (5 Minutes)'),
+		'description'   => __('After this many bad keys from one address within 5 minutes, that address is refused until the budget refills.'),
+		'method'        => 'textbox',
+		'default'       => '20',
+		'max_length'    => '5',
+		'size'          => '6',
+	],
+	'rest_api_usage_retention' => [
+		'friendly_name' => __('Usage History (Days)'),
+		'description'   => __('How long per minute usage statistics are kept.'),
+		'method'        => 'textbox',
+		'default'       => '14',
+		'max_length'    => '3',
+		'size'          => '4',
+	],
+	'rest_api_plugins_header' => [
+		'friendly_name' => __('Plugin Resources'),
+		'method'        => 'spacer',
+	],
+	'rest_api_plugin_auto_approve' => [
+		'friendly_name' => __('Automatically Approve Plugin Resources'),
+		'description'   => __('When unchecked, resources published by other plugins stay hidden until approved under API > Plugin Resources. Changed definitions always need approval again unless this is checked.'),
+		'method'        => 'checkbox',
+		'default'       => '',
+	],
+	'rest_api_builtin_plugins' => [
+		'friendly_name' => __('Built-in Plugin Support'),
+		'description'   => __('Serve the data of well known Cacti plugins (Thold, Syslog, Monitor, Apcupsd, HMIB, MacTrack, Weathermap and many more) as soon as they are enabled, using definitions that ship with Cacti. Individual resources can be hidden under API > Plugin Resources.'),
+		'method'        => 'checkbox',
+		'default'       => 'on',
+	],
+];
 
 api_plugin_hook('config_settings');

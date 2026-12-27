@@ -67,3 +67,16 @@ Negative
   so the auth retrofit does not alter output.
 - Tests use Pest under `tests/Unit`, consistent with `tests/Pest.php`, and run before
   implementation.
+
+## Amendment, 2026-12-26
+
+The decision above is changed in three places. The API runs on Cacti's own router
+in `lib/Http`, not Slim. The OpenAPI 3.1 document is generated from the resource
+registry in `api/include/rest`, so it always matches what the caller may use.
+Errors are `google.rpc.Status` objects rather than RFC 9457 problem documents,
+because the API keeps the contract of the REST API plugin for Cacti 1.2.x and a
+client must work against both.
+
+The rest stands: tokens belong to a user, are scoped and revocable, and only a
+keyed hash is stored; every versioned route is denied without one; and each
+resource declares the permission it needs, checked against the existing realms.

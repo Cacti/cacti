@@ -41,6 +41,7 @@ require_once(CACTI_PATH_LIBRARY . '/boost.php');
 require_once(CACTI_PATH_LIBRARY . '/reports.php');
 require_once(CACTI_PATH_LIBRARY . '/rrdcheck.php');
 require_once(CACTI_PATH_LIBRARY . '/snmp.php');
+require_once(CACTI_PATH_BASE . '/api/include/rest/loader.php');
 
 global $poller_db_cnn_id, $remote_db_cnn_id, $logged, $database_hostname;
 
@@ -1125,6 +1126,7 @@ if ($poller_id == 1) {
 	automation_poller_bottom();
 	poller_maintenance();
 	rrdcheck_poller_bottom();
+	rest_api_poller_bottom();
 	api_plugin_hook('poller_bottom');
 	bad_index_check($mibs);
 	host_status_cache_check();

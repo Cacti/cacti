@@ -19,16 +19,26 @@
 
 use Cacti\Http\Request;
 
+include __DIR__ . '/../include/null_session.php';
+
+/* An API request carries its key every time: include/global.php sees this and
+ * starts neither the database session nor the browser form guard. */
+define('CACTI_API_REQUEST', true);
+
 include __DIR__ . '/../include/db_functions.php';
 include __DIR__ . '/../include/arrays.php';
 include __DIR__ . '/../../include/global.php';
 include __DIR__ . '/../include/router.php';
 
-/* Nothing in the routes authenticates or authorises anything: no route
- * consults a realm, a session or a token, so every endpoint answers whoever
- * reaches it.  ADR 0001 describes what this needs and is not built yet.  Until
- * it is, api_respond() refuses to serve unless an operator has deliberately
- * turned the scaffold on. */
-$client_ip = get_client_addr();
+$_SESSION = [];
 
-api_respond(api_router(), Request::fromGlobals(), api_enabled(read_config_option('api_enabled')), read_config_option('api_developer_mode') === 'on')->send();
+header_remove('Set-Cookie');
+header_remove('Last-Modified');
+header_remove('X-Powered-By');
+
+$client_ip = get_client_addr();
+$request   = Request::fromGlobals()->withPath(api_request_path($_SERVER, $_GET));
+
+/* The API is off until an administrator enables it; while it is off every
+ * request gets the same empty 404. */
+api_respond(api_router(), $request, api_enabled(read_config_option('api_enabled')), read_config_option('api_developer_mode') === 'on')->send();

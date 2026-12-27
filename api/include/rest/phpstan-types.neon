@@ -1,0 +1,41 @@
+# Array shapes used in the PHPDoc of api/include/rest; .phpstan.neon includes this
+# file. Aliases cannot refer to themselves, so a filter node's children are plain
+# arrays.
+
+parameters:
+    typeAliases:
+        # A row of db_fetch_row*() or db_fetch_assoc*(): PDO returns scalars or NULL.
+        RestApiRow: 'array<string, scalar|null>'
+        # A field of a resource after rest_api_normalize_resource().
+        RestApiField: 'array{type: string, description: string, realm: array<string>, ops: array<string>, sort: bool, search: bool, sql?: string, link?: string, source?: string, enum?: array<int|string>}'
+        # A resource after rest_api_normalize_resource().
+        RestApiResource: 'array{name: string, path: string, scope: string, plugin: string, title: string, description: string, realm: array<string>, acl: array{device?: string, graph?: string, tree?: string, site?: string, device_allow_zero?: bool}, where: string, children: array<string, array{resource: string, field: string}>, cost: int, item: bool, connection: string, fields: array<string, RestApiField>, default_fields: array<string>, default_sort: string, schema: string, tag?: string, from?: string, id?: string, key?: array<string>|string, handler?: callable-string, acl_callback?: callable-string, id_pattern?: string, row_format?: string, _builtin?: bool, _approved?: bool, _reason?: string, _hidden?: bool, _errors?: array<string>, _dropped?: array<string>, _fingerprint?: string}'
+        # A node of a parsed AIP-160 filter (rest_api_filter_parse()).
+        RestApiFilterNode: 'array{op: "and"|"or", args: array<int, array<string, mixed>>}|array{op: "not", arg: array<string, mixed>}|array{op: "text", value: string}|array{op: "cmp", field: string, cmp: string, value: mixed}'
+        # State of the filter parser (rest_api_filter_expression() and friends).
+        RestApiFilterState: 'array{tokens: array<int, array{0: string, 1: string, 2: int}>, pos: int, terms: int, fields: array<string, RestApiField>}'
+        # A resolved request path (rest_api_route()); RestApiItemRoute is one whose resource is known, RestApiChildRoute one addressed through its parent.
+        # method is the custom method of a write-method route; parent is also set for a Create under a parent (POST trees/3/items).
+        RestApiRoute: 'array{type: string, res: RestApiResource|null, id: int|string, child: string, cost: int, label: string, method?: string, parent?: array{res: RestApiResource, id: int|string, field: string, child: string}}'
+        RestApiItemRoute: 'array{type: string, res: RestApiResource, id: int|string, child: string, cost: int, label: string, method?: string, parent?: array{res: RestApiResource, id: int|string, field: string, child: string}}'
+        RestApiChildRoute: 'array{type: string, res: RestApiResource, id: int|string, child: string, cost: int, label: string, method?: string, parent: array{res: RestApiResource, id: int|string, field: string, child: string}}'
+        # State of the current request (rest_api_request_state()).
+        RestApiRequestState: 'array{key_id: int, user_id: int, label: string, ip: string, start: float, request_id: string, committed: bool, scopes: string, user: array<string, scalar|null>, key: array<string, scalar|null>, headers: array<string, string>}'
+        # A writable field of a write definition (rest_api_write_definitions()).
+        RestApiWriteField: 'array{type: string, required?: bool, create_only?: bool, input_only?: bool, default?: scalar, max?: int, min?: int|float, max_value?: int|float, enum?: array<int|string>, pattern?: string, description?: string}'
+        # A custom method of a write definition: a handler, or a long-running operation.
+        RestApiWriteMethod: 'array{handler?: callable-string, operation?: string, prepare?: callable-string, empty?: bool, description?: string}'
+        # What can be changed in a collection and how (rest_api_write_definitions()).
+        RestApiWrite: 'array{realm?: array<string>, fields: array<string, RestApiWriteField>, create?: callable-string, update?: callable-string, delete?: callable-string, delete_params?: array<string>, authorize?: callable-string, methods?: array<string, RestApiWriteMethod>, etag_ignore?: array<string>, guard_sql?: string, create_extra?: array<string, array{type: string, description: string}>}'
+        # The handler of an operation verb (rest_api_operation_handlers()): the function that does the work and whether it waits for a poller cycle.
+        RestApiOperationHandler: 'array{handler: callable, after_poll: bool}'
+        # A graph export column (rest_api_export_columns_from_items()).
+        RestApiExportColumn: 'array{name: string, legend: string, item_type: string, stacked: bool, data_source: string, consolidation_function: string, cdef: string|null, graph_item_id: int}'
+        # The result of Cacti's rrdtool_function_xport().
+        RestApiXport: 'array{meta: array{start: int|string, step: int|string, end: int|string, rows?: int|string, columns?: int|string, legend?: array<string, string>, stacked_columns?: array<string, mixed>, title_cache?: string, vertical_label?: string, local_graph_id?: int|string, host_id?: int|string}, data?: array<int, array<string, int|float|string|null>>}'
+        # A graph export document (rest_api_export_document()).
+        RestApiExportDoc: 'array{title: string, vertical_label: string, start_date: string, end_date: string, start: int, end: int, step: int, total_rows: int, expected_rows: int, missing_rows: int, graph_id: int, host_id: int, timezone: string, timespan: array<string, mixed>|null, nth_percentile: array<int, array{value: string, format: string}>, summation: array<int, array{value: string, format: string}>, columns: array<int, array{name: string, legend: string, stacked: bool}>, rows: array<int, array<string, int|float|string|null>>}'
+        # An entry of the column reference (rest_api_column_reference()).
+        RestApiColumnRef: 'array{name: string, path: string, title: string, plugin: string|null, builtin: bool, item: bool, description: string, scope: string, cost: int, default_sort: string, children: array<int, string>, fields: array<int, array{name: string, type: string, description: string, default: bool, filters: array<string>, sortable: bool, searchable: bool, enum: array<int|string>|null, link: string|null}>}'
+        # A parsed List or Get query (rest_api_parse_query()).
+        RestApiQuery: 'array{fields: array<string>, filter: RestApiFilterNode|null, sort: array<int, array{0: string, 1: string}>, page_size: int, offset: int, binding: string}'

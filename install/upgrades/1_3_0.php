@@ -796,6 +796,8 @@ function upgrade_to_1_3_0() : void {
 	login_providers_convert_1_3_0();
 
 	upgrade_admin_notifications_1_3_0();
+
+	upgrade_rest_api();
 }
 
 /**
@@ -2002,4 +2004,136 @@ function upgrade_admin_notifications_1_3_0_state(string $id, array $notification
 	db_commit_transaction();
 
 	return $state['settings'];
+}
+
+/**
+ * Creates the REST API tables and gives its permissions to the admin account
+ * and no one else.  The API stays off until an administrator enables it.
+ *
+ * @return void
+ */
+function upgrade_rest_api() : void {
+	db_install_execute("CREATE TABLE IF NOT EXISTS rest_api_buckets (
+		scope varchar(64) NOT NULL,
+		tokens double NOT NULL default '0',
+		updated double NOT NULL default '0',
+		PRIMARY KEY (scope)
+	) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='REST API token buckets (system, user, failed auth per IP)'");
+
+	db_install_execute("CREATE TABLE IF NOT EXISTS rest_api_keys (
+		id int(10) unsigned NOT NULL AUTO_INCREMENT,
+		user_id int(10) unsigned NOT NULL default '0',
+		name varchar(64) NOT NULL default '',
+		prefix char(8) NOT NULL default '',
+		secret_hash char(64) NOT NULL default '',
+		scopes varchar(2048) NOT NULL default '*',
+		allowed_cidrs varchar(1024) NOT NULL default '',
+		created timestamp NOT NULL default CURRENT_TIMESTAMP,
+		created_by int(10) unsigned NOT NULL default '0',
+		expires datetime DEFAULT NULL,
+		last_used datetime DEFAULT NULL,
+		last_ip varchar(45) NOT NULL default '',
+		last_path varchar(255) NOT NULL default '',
+		use_count bigint(20) unsigned NOT NULL default '0',
+		rotated_from int(10) unsigned NOT NULL default '0',
+		rotated_to int(10) unsigned NOT NULL default '0',
+		grace_until datetime DEFAULT NULL,
+		reminded tinyint(3) unsigned NOT NULL default '0',
+		revoked char(2) NOT NULL default '',
+		revoked_at datetime DEFAULT NULL,
+		revoked_by int(10) unsigned NOT NULL default '0',
+		revoked_reason varchar(255) NOT NULL default '',
+		PRIMARY KEY (id),
+		UNIQUE KEY prefix (prefix),
+		KEY user_id (user_id)
+	) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='REST API keys (secrets stored as HMAC only)'");
+
+	db_install_execute("CREATE TABLE IF NOT EXISTS rest_api_locks (
+		name varchar(191) NOT NULL,
+		token char(32) NOT NULL default '',
+		expires datetime NOT NULL,
+		PRIMARY KEY (name),
+		KEY expires (expires)
+	) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='REST API write locks: one change at a time per object, so update guards hold'");
+
+	db_install_execute("CREATE TABLE IF NOT EXISTS rest_api_operations (
+		id int(10) unsigned NOT NULL AUTO_INCREMENT,
+		user_id int(10) unsigned NOT NULL default '0',
+		key_id int(10) unsigned NOT NULL default '0',
+		verb varchar(64) NOT NULL default '',
+		target varchar(255) NOT NULL default '',
+		params text DEFAULT NULL,
+		state varchar(16) NOT NULL default 'queued',
+		progress tinyint(3) unsigned NOT NULL default '0',
+		cancel_requested char(2) NOT NULL default '',
+		result mediumtext DEFAULT NULL,
+		error text DEFAULT NULL,
+		created datetime NOT NULL,
+		started datetime DEFAULT NULL,
+		ended datetime DEFAULT NULL,
+		PRIMARY KEY (id),
+		KEY user_id (user_id),
+		KEY state (state)
+	) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='REST API long-running operations (AIP-151)'");
+
+	db_install_execute("CREATE TABLE IF NOT EXISTS rest_api_plugin_resources (
+		plugin varchar(64) NOT NULL,
+		resource varchar(64) NOT NULL,
+		fingerprint char(64) NOT NULL default '',
+		approved char(2) NOT NULL default '',
+		approved_fp char(64) NOT NULL default '',
+		approved_by int(10) unsigned NOT NULL default '0',
+		approved_at datetime DEFAULT NULL,
+		last_error varchar(512) NOT NULL default '',
+		first_seen timestamp NOT NULL default CURRENT_TIMESTAMP,
+		PRIMARY KEY (plugin,resource)
+	) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='REST API plugin resource approvals'");
+
+	db_install_execute("CREATE TABLE IF NOT EXISTS rest_api_requests (
+		key_id int(10) unsigned NOT NULL,
+		request_id varchar(128) NOT NULL,
+		fingerprint char(64) NOT NULL default '',
+		status smallint(5) unsigned NOT NULL default '0',
+		response mediumtext DEFAULT NULL,
+		created datetime NOT NULL,
+		PRIMARY KEY (key_id,request_id),
+		KEY created (created)
+	) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='REST API write requests by retry key (Idempotency-Key, AIP-155)'");
+
+	db_install_execute("CREATE TABLE IF NOT EXISTS rest_api_usage (
+		ts_minute datetime NOT NULL,
+		key_id int(10) unsigned NOT NULL default '0',
+		user_id int(10) unsigned NOT NULL default '0',
+		resource varchar(96) NOT NULL default '',
+		ip varchar(45) NOT NULL default '',
+		requests int(10) unsigned NOT NULL default '0',
+		throttled int(10) unsigned NOT NULL default '0',
+		errors int(10) unsigned NOT NULL default '0',
+		bytes bigint(20) unsigned NOT NULL default '0',
+		msecs bigint(20) unsigned NOT NULL default '0',
+		PRIMARY KEY (ts_minute,key_id,resource,ip),
+		KEY user_ts (user_id,ts_minute)
+	) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='REST API usage aggregated per minute'");
+
+	db_install_execute("CREATE TABLE IF NOT EXISTS rest_api_user_limits (
+		user_id int(10) unsigned NOT NULL,
+		rpm int(10) unsigned NOT NULL default '0',
+		burst int(10) unsigned NOT NULL default '0',
+		blocked char(2) NOT NULL default '',
+		notes varchar(255) NOT NULL default '',
+		updated timestamp NOT NULL default CURRENT_TIMESTAMP,
+		updated_by int(10) unsigned NOT NULL default '0',
+		PRIMARY KEY (user_id)
+	) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='REST API per user rate limit overrides'");
+
+	$admin_id = read_config_option('admin_user');
+
+	if (is_numeric($admin_id) && (int) $admin_id > 0) {
+		foreach ([30, 31, 32] as $realm_id) {
+			db_install_execute('INSERT IGNORE INTO user_auth_realm
+				(realm_id, user_id)
+				VALUES (?, ?)',
+				[$realm_id, (int) $admin_id]);
+		}
+	}
 }

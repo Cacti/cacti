@@ -45,7 +45,7 @@ $temporary = tempnam(sys_get_temp_dir(), 'cacti-api-index-');
 file_put_contents($temporary, $code);
 $GLOBALS['cacti_fixture_source_map'][realpath($temporary)] = realpath($source);
 
-$_SERVER = ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/v1/status/cacti_status'];
+$_SERVER = ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/cacti/api/public/index.php/v1/status/cacti_status', 'SCRIPT_NAME' => '/cacti/api/public/index.php'];
 $_GET    = [];
 $_POST   = [];
 
@@ -62,4 +62,8 @@ print json_encode([
 	'body'     => $body,
 	'status'   => http_response_code(),
 	'settings' => $GLOBALS['calls'],
+	'path'     => $request->path(),
+	'marker'   => defined('CACTI_API_REQUEST') && CACTI_API_REQUEST === true,
+	'cookies'  => ini_get('session.use_cookies'),
+	'session'  => $_SESSION,
 ], JSON_THROW_ON_ERROR);

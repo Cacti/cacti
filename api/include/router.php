@@ -19,13 +19,15 @@
 
 /*
  * The API routes, kept apart from the entry point so they can be exercised
- * without a web server.  Nothing here authenticates or authorises anything,
- * which is why api_respond() refuses everything unless the API is enabled.
+ * without a web server.  Everything below /v1 goes through
+ * rest_api_middleware(), which refuses a request without a valid API key.
  */
 
 use Cacti\Http\Request;
 use Cacti\Http\Response;
 use Cacti\Http\Router;
+
+require_once(__DIR__ . '/rest/loader.php');
 
 /**
  * Validates that all provided parameters are within the allowed parameter list.
@@ -51,9 +53,51 @@ function api_enabled(mixed $setting) : bool {
 }
 
 /**
- * Build the router with every API route.
+ * The path of an API request below the entry point: /v1/devices for
+ * /cacti/api/public/index.php/v1/devices.  Servers without PATH_INFO support
+ * can send ?route=/v1/devices.
+ *
+ * @param array<string, mixed> $server $_SERVER
+ * @param array<string, mixed> $query  $_GET
  */
-function api_router() : Router {
+function api_request_path(array $server, array $query) : string {
+	$info = $server['PATH_INFO'] ?? '';
+
+	if (!is_string($info) || $info === '') {
+		$info = $query['route'] ?? '';
+	}
+
+	if (is_string($info) && $info !== '') {
+		// PATH_INFO is decoded already and the router decodes the path once
+		return implode('/', array_map('rawurlencode', explode('/', $info)));
+	}
+
+	$uri    = (string) (parse_url((string) ($server['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/');
+	$script = (string) ($server['SCRIPT_NAME'] ?? '');
+
+	foreach ([$script, rtrim(dirname($script), '/')] as $prefix) {
+		if ($prefix !== '' && $prefix !== '.' && str_starts_with($uri, $prefix . '/')) {
+			return substr($uri, strlen($prefix));
+		}
+
+		if ($prefix !== '' && $uri === $prefix) {
+			return '/';
+		}
+	}
+
+	return $uri;
+}
+
+/**
+ * Build the router with every API route.
+ *
+ * @param ?Closure $authenticate Middleware for every versioned route; null for API key authentication.
+ * @param ?Closure $administer   Middleware for the routes that return whole tables; null to require an API administrator.
+ */
+function api_router(?Closure $authenticate = null, ?Closure $administer = null) : Router {
+	$authenticate ??= rest_api_middleware(...);
+	$administer ??= rest_api_admin_middleware(...);
+
 	$app = new Router();
 
 	$app->get('/', function (Request $request) : Response {
@@ -61,9 +105,13 @@ function api_router() : Router {
 	});
 
 	// V1 API Routes Group
-	$app->group('/v1', function (Router $group) : void {
+	$app->group('/v1', function (Router $group) use ($authenticate, $administer) : void {
+		$group->use($authenticate);
+
 		// Info endpoints
-		$group->group('/info', function (Router $infoGroup) : void {
+		$group->group('/info', function (Router $infoGroup) use ($administer) : void {
+			$infoGroup->use($administer);
+
 			$infoGroup->get('/hosts', function (Request $request) : Response {
 				global $allowed_hosts_filter, $client_ip;
 
@@ -117,7 +165,9 @@ function api_router() : Router {
 		});
 
 		// Status endpoints
-		$group->group('/status', function (Router $statusGroup) : void {
+		$group->group('/status', function (Router $statusGroup) use ($administer) : void {
+			$statusGroup->use($administer);
+
 			$statusGroup->get('/poller_status', function (Request $request) : Response {
 				$poller_id = $request->query('poller_id', 0);
 
@@ -143,7 +193,9 @@ function api_router() : Router {
 		});
 
 		// Plugin endpoints
-		$group->group('/plugin', function (Router $pluginGroup) : void {
+		$group->group('/plugin', function (Router $pluginGroup) use ($administer) : void {
+			$pluginGroup->use($administer);
+
 			$pluginGroup->group('/thold', function (Router $tholdGroup) : void {
 				$tholdGroup->get('/thresholds', function (Request $request) : Response {
 					global $allowed_thold_filter, $client_ip;
@@ -163,6 +215,10 @@ function api_router() : Router {
 				$tholdGroup->get('/status', fn () : Response => Response::json(get_threshold_status()));
 			});
 		});
+
+		// Every resource: devices, graphs, trees and so on; the resource registry resolves the path
+		$group->any('/', rest_api_handle(...));
+		$group->any('/{path:.*}', rest_api_handle(...));
 	});
 
 	return $app;
