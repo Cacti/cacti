@@ -94,3 +94,24 @@ test('the shared functions compile without deprecations before a CLI worker star
 	expect(proc_close($process))->toBe(0, $output)
 		->and($errors)->toBe('');
 });
+
+test('array_rekey files a null key under the empty string without a deprecation', function () {
+	$messages = [];
+
+	set_error_handler(function (int $level, string $message) use (&$messages): bool {
+		$messages[] = $message;
+
+		return true;
+	});
+
+	try {
+		$scalar  = array_rekey([['location' => null], ['location' => 'Lab']], 'location', 'location');
+		$columns = array_rekey([['id' => null, 'name' => 'Unset'], ['id' => 4, 'name' => 'Lab']], 'id', ['name']);
+	} finally {
+		restore_error_handler();
+	}
+
+	expect($messages)->toBe([])
+		->and($scalar)->toBe(['' => null, 'Lab' => 'Lab'])
+		->and($columns)->toBe(['' => ['name' => 'Unset'], 4 => ['name' => 'Lab']]);
+});
