@@ -211,6 +211,23 @@ def css_imports_loaded(name, lines, added, entries):
     return covered
 
 
+def css_media_block(source, offset):
+    """Return the start and end of the block an @media header at offset opens.
+
+    Chromium reports no used range for the header itself, so the only evidence
+    that the query matched is a used rule inside its block.
+    """
+    header = re.compile(r'@media\b[^{;]*\{').match(source, offset)
+    if not header:
+        return None
+    depth = 1
+    for token in re.compile(r'/\*.*?\*/|"[^"]*"|\'[^\']*\'|[{}]', re.S).finditer(source, header.end()):
+        depth += {'{': 1, '}': -1}.get(token.group(), 0)
+        if depth == 0:
+            return header.end(), token.start()
+    return None
+
+
 PHP_DECLARATION = re.compile(
     r'(?:<\?php|[{}]|namespace\s+[\w\\]+\s*;|use\s+[\w\\]+(?:\s+as\s+\w+)?\s*;'
     r'|(?:(?:abstract|final|readonly)\s+)*(?:class|interface|trait|enum)\s+\w+[^{;]*(?:\{\s*\}|\{)?'
@@ -422,6 +439,11 @@ def main():
                         enclosing = [r for r in ranges if r['startOffset'] <= offset < r['endOffset']]
                         if enclosing and min(enclosing, key=lambda r: r['endOffset'] - r['startOffset'])['count'] > 0:
                             covered.add(number)
+                    if file.suffix == '.css':
+                        for number, offset in offsets:
+                            block = css_media_block(source, offset)
+                            if block and any(block[0] < r['startOffset'] < block[1] for r in ranges):
+                                covered.add(number)
         if file.suffix == '.css':
             # Chromium never marks an @import rule as used. The import ran when the
             # browser loaded the sheet it names, which has a coverage entry of its own.
