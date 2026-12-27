@@ -19,6 +19,7 @@ on:
       - 'composer.json'
       - 'composer.lock'
       - 'api/**'
+      - 'auth_profile.php'
       - 'cacti.sql'
       - 'cli/rest_api.php'
       - 'include/global*.php'
@@ -26,8 +27,16 @@ on:
       - 'lib/Http/**'
       - 'lib/api_*.php'
       - 'lib/auth.php'
+      - 'lib/data_query.php'
       - 'lib/database.php'
       - 'lib/functions.php'
+      - 'lib/poller.php'
+      - 'lib/rrd.php'
+      - 'lib/snmp.php'
+      - 'lib/template.php'
+      - 'lib/time.php'
+      - 'lib/utility.php'
+      - 'poller.php'
       - 'rest_api.php'
       - 'tests/Pest.php'
       - 'tests/Unit/RestApi/**'
@@ -42,6 +51,7 @@ on:
       - 'composer.json'
       - 'composer.lock'
       - 'api/**'
+      - 'auth_profile.php'
       - 'cacti.sql'
       - 'cli/rest_api.php'
       - 'include/global*.php'
@@ -49,8 +59,16 @@ on:
       - 'lib/Http/**'
       - 'lib/api_*.php'
       - 'lib/auth.php'
+      - 'lib/data_query.php'
       - 'lib/database.php'
       - 'lib/functions.php'
+      - 'lib/poller.php'
+      - 'lib/rrd.php'
+      - 'lib/snmp.php'
+      - 'lib/template.php'
+      - 'lib/time.php'
+      - 'lib/utility.php'
+      - 'poller.php'
       - 'rest_api.php'
       - 'tests/Pest.php'
       - 'tests/Unit/RestApi/**'
@@ -96,7 +114,13 @@ jobs:
       - name: Run the REST API unit tests
         run: |
           set -euo pipefail
-          include/vendor/bin/pest --configuration=tests/phpunit-rest-api.xml --colors=never
+          include/vendor/bin/pest --configuration=tests/phpunit-rest-api.xml --colors=never --log-junit "$RUNNER_TEMP/rest-api-unit.xml"
+
+          # Pest exits 0 when it runs no test or skips them.
+          if ! grep -q '<testsuite name="REST API" .*skipped="0"' "$RUNNER_TEMP/rest-api-unit.xml"; then
+            echo '::error::REST API tests were skipped or did not run'
+            exit 1
+          fi
 
   http:
     name: REST API over HTTP on MariaDB 12.3
