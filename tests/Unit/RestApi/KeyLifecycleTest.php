@@ -157,7 +157,7 @@ describe('keys created by a key', function () {
 describe('key renewal', function () {
 	it('issues a replacement and keeps the old key for the grace period', function () {
 		$GLOBALS['rest_api_test_settings']['rest_api_key_grace_days'] = '7';
-		$GLOBALS['rest_api_test_db']['row']                          = ['id' => 9, 'user_id' => 3, 'name' => 'Grafana', 'scopes' => '*', 'allowed_cidrs' => '', 'rotated_to' => 0];
+		$GLOBALS['rest_api_test_db']['row']                           = ['id' => 9, 'user_id' => 3, 'name' => 'Grafana', 'scopes' => '*', 'allowed_cidrs' => '', 'rotated_to' => 0];
 
 		$new = rest_api_key_rotate(9, 3);
 
@@ -168,8 +168,33 @@ describe('key renewal', function () {
 
 	it('does not renew a key while its owner holds more than the limit allows', function () {
 		$GLOBALS['rest_api_test_settings']['rest_api_key_max_per_user'] = '2';
+		$GLOBALS['rest_api_test_db']['row']                             = ['id' => 9, 'user_id' => 3, 'name' => 'x', 'scopes' => '*', 'allowed_cidrs' => '', 'rotated_to' => 0];
+		$GLOBALS['rest_api_test_db']['cell']                            = '2';
+
+		expect(rest_api_key_rotate(9, 3))->toBeFalse();
+	});
+
+	it('revokes the old key at once without a grace period, and keeps it when the renewal fails', function () {
+		$GLOBALS['rest_api_test_settings']['rest_api_key_grace_days'] = '0';
+
+		$GLOBALS['rest_api_test_db']['row'] = ['id' => 9, 'user_id' => 3, 'name' => 'x', 'scopes' => '*', 'allowed_cidrs' => '', 'rotated_to' => 0];
+
+		$GLOBALS['rest_api_test_insert_id'] = 0;
+
+		try {
+			expect(rest_api_key_rotate(9, 3))->toBeFalse();
+			expect(implode("\n", array_column($GLOBALS['rest_api_test_sql'], 0)))->not->toContain('SET rotated_to = ?');
+		} finally {
+			unset($GLOBALS['rest_api_test_insert_id']);
+		}
+
+		expect(rest_api_key_rotate(9, 3))->toBeArray();
+		expect(implode("\n", array_column($GLOBALS['rest_api_test_sql'], 0)))->toContain('SET rotated_to = ?, revoked = "on"');
+	});
+
+	it('does not renew a key while another change to the owner\'s keys holds the lock', function () {
 		$GLOBALS['rest_api_test_db']['row']  = ['id' => 9, 'user_id' => 3, 'name' => 'x', 'scopes' => '*', 'allowed_cidrs' => '', 'rotated_to' => 0];
-		$GLOBALS['rest_api_test_db']['cell'] = '2';
+		$GLOBALS['rest_api_test_affected']   = 0;
 
 		expect(rest_api_key_rotate(9, 3))->toBeFalse();
 	});

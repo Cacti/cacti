@@ -1176,7 +1176,13 @@ function rest_api_key_create_api(array $values, array $ctx) : array {
 
 	$days = rest_api_int($values['lifetime_days'] ?? 0);
 	$days = $days > 0 ? $days : rest_api_setting_int('rest_api_key_default_days', 1, 3650);
-	$key  = rest_api_key_issue($user_id, 0, function () use ($user_id, $values, $days, $scopes, $cidrs, $expires_max) : array|false {
+
+	// until the key is made nothing has changed, so a refusal can be retried with the same retry key
+	rest_api_request_committed(false);
+
+	$key = rest_api_key_issue($user_id, 0, function () use ($user_id, $values, $days, $scopes, $cidrs, $expires_max) : array|false {
+		rest_api_request_committed();
+
 		return rest_api_key_create($user_id, rest_api_str($values['display_name']), $days, $scopes, $cidrs, $user_id, 0, $expires_max);
 	});
 

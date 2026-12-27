@@ -236,6 +236,10 @@ function rest_api_write_values(array $body, array $writable, array $readable, bo
 		}
 
 		$out[$key] = rest_api_write_cast($given[$key], $field, $json);
+
+		if (!empty($field['required']) && is_string($out[$key]) && trim($out[$key]) === '') {
+			throw new Rest_Api_Error(400, 'REQUIRED_FIELD', $json . ' may not be blank', ['field' => $json], [], $json);
+		}
 	}
 
 	if ($create) {
@@ -859,6 +863,13 @@ function rest_api_request_created(array $data, array $extra) : array {
  * @throws Rest_Api_Error
  */
 function rest_api_write_allowed(array $write, int $user_id) : void {
+	// it would be saved in this collector's own database, where the main server never sees it
+	$offline = rest_api_change_blocked('revoke');
+
+	if ($offline !== '') {
+		throw new Rest_Api_Error(503, 'COLLECTOR_OFFLINE', $offline);
+	}
+
 	if (rest_api_setting('rest_api_writes_enabled') != 'on') {
 		throw new Rest_Api_Error(403, 'API_WRITES_DISABLED', 'Changes through the API are disabled by the administrator');
 	}

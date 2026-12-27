@@ -921,6 +921,7 @@ describe('HTTP: batches', function () {
 		$again = rest_api_e2e('/sites:batchCreate', [], 'POST', $body);
 
 		expect($first['status'])->toBe(200);
+		expect($first['json']['failureCount'])->toBe(1);
 		expect($again['headers']['idempotent-replayed'] ?? '')->toBe('true');
 		expect($again['json'])->toBe($first['json']);
 		expect((int) db_fetch_cell_prepared('SELECT COUNT(*) FROM sites WHERE name = ?', [$name]))->toBe(1);
