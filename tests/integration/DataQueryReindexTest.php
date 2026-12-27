@@ -35,15 +35,24 @@ namespace Cacti\Test\DataQuery;
 
 require_once dirname(__DIR__) . '/Helpers/DataQueryHarness.php';
 
+beforeEach()->saveGlobals(
+	'benchmark_walks', 'clock_samples', 'dq_automation_callback', 'dq_begin_failure',
+	'dq_binary_session', 'dq_capture', 'dq_commit_failure', 'dq_failure', 'dq_failure_at',
+	'dq_get_values', 'dq_remote_db', 'dq_remote_response', 'dq_rollback_failure',
+	'dq_session_failure_size', 'dq_walk_result', 'dq_walk_status', 'dq_walk_warning',
+	'fail_second_walk', 'reverse', 'script', 'script_exit', 'xml'
+);
+
 beforeEach(function () {
 	$GLOBALS['dq_session_before_test'] = $_SESSION ?? null;
 
+	// ->skip() on this hook is checked only after the hook runs, so leave before the setup it guards
 	if (!getenv('CACTI_DQ_DB_PORT')) {
-		$this->markTestSkipped('Set CACTI_DQ_DB_PORT for an isolated cacti_dq_test MariaDB database');
+		return;
 	}
 
 	reset_fixture();
-});
+})->skip(fn () => !getenv('CACTI_DQ_DB_PORT'), 'Set CACTI_DQ_DB_PORT for an isolated cacti_dq_test MariaDB database');
 
 afterEach(function () {
 	if ($GLOBALS['dq_session_before_test'] === null) {
@@ -944,7 +953,7 @@ test('removing a data query from a remote device drops its queued reindex there 
 		return str_contains($query, 'DELETE FROM poller_command');
 	});
 
-	expect(count($deletes))->toBe(2)
+	expect($deletes)->toHaveCount(2)
 		->and(command_count())->toBe(0);
 });
 

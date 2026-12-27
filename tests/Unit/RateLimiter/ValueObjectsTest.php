@@ -231,17 +231,14 @@ describe('Decision', function () {
 	it('throws a typed exception carrying the decision when a refusal must not pass', function () {
 		$decision = new Decision(false, 0, Time::toDateTime(1_000_005.0), 10);
 
-		try {
-			$decision->orFail();
-			$this->fail('A refusal must throw.');
-		} catch (LimitExceededException $e) {
+		expect(fn () => $decision->orFail())->toThrow(function (LimitExceededException $e) use ($decision) {
 			expect($e)->toBeInstanceOf(LimiterException::class)
 				->and($e->getMessage())->toBe('Too many attempts; try again at 1970-01-12T13:46:45+00:00.')
 				->and($e->decision())->toBe($decision)
 				->and($e->retryAt())->toBe($decision->retryAt())
 				->and($e->remaining())->toBe(0)
 				->and($e->capacity())->toBe(10);
-		}
+		});
 	});
 
 	it('counts whole seconds until a retry for a Retry-After header', function () {

@@ -82,6 +82,8 @@ function raise_message(string $id, string $text, int $level) : bool {
 
 \cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/api_device.php', 'api_device_update_host_template', __NAMESPACE__);
 
+beforeEach()->saveGlobals('device_template_test_connections', 'device_template_test_raised');
+
 test('a collector lost after the first write raises its warning once (#9256)', function () {
 	// the device write reaches the collector, then both data query writes do not
 	$GLOBALS['device_template_test_connections'] = [1];

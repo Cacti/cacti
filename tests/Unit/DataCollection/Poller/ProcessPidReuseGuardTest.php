@@ -74,10 +74,6 @@ test('a pid that cannot be valid is never reported running', function () {
 });
 
 test('a pid wider than pid_t is never reported existing or running', function () {
-	if (PHP_INT_SIZE < 8) {
-		test()->markTestSkipped('a 32 bit build cannot express a pid wider than pid_t');
-	}
-
 	/* 4294967295 is the largest value processes.pid can hold. Handing it to an
 	   unguarded posix_kill() is unsafe in two different ways: through PHP 8.4
 	   the argument narrows to a 32 bit pid_t of -1, which kill(2) reads as every
@@ -89,7 +85,7 @@ test('a pid wider than pid_t is never reported existing or running', function ()
 		->and(cacti_process_still_running(4294967295))->toBeFalse()
 		->and(cacti_process_pid_exists(PHP_INT_MAX))->toBeFalse()
 		->and(cacti_process_still_running(PHP_INT_MAX))->toBeFalse();
-});
+})->skip(fn () => PHP_INT_SIZE < 8, 'a 32 bit build cannot express a pid wider than pid_t');
 
 test('every value pid_t can hold is still answered by the kernel', function () {
 	/* The bound sits at pid_t and not below it, so the largest pid_t is still
@@ -104,14 +100,8 @@ test('the running process recognises itself', function () {
 });
 
 test('a permissions failure still means the pid exists', function () {
-	$eperm = defined('SOCKET_EPERM') ? SOCKET_EPERM : 1;
-
-	if (posix_kill(1, 0) || posix_get_last_error() !== $eperm) {
-		test()->markTestSkipped('pid 1 does not produce EPERM for this user');
-	}
-
 	expect(cacti_process_pid_exists(1))->toBeTrue();
-});
+})->skip(fn () => posix_kill(1, 0) || posix_get_last_error() !== (defined('SOCKET_EPERM') ? SOCKET_EPERM : 1), 'pid 1 does not produce EPERM for this user');
 
 test('a pid that has already exited is not reported running', function () {
 	$pipes  = [];
@@ -132,20 +122,13 @@ test('a pid that has already exited is not reported running', function () {
  * the command names under /proc, so it only means anything on Linux.
  */
 test('a live pid belonging to a different program is not reported running', function () {
-	if (!is_dir('/proc')) {
-		test()->markTestSkipped('no /proc, so command names cannot be compared');
-	}
-
-	if (PHP_SAPI !== 'cli') {
-		test()->markTestSkipped('the identity check only applies to CLI callers');
-	}
-
 	$handle = null;
 	$pid    = pid_guard_spawn_foreign($handle);
 
 	if (!is_readable('/proc/' . getmypid() . '/comm') || !is_readable('/proc/' . $pid . '/comm')) {
 		proc_terminate($handle);
 		proc_close($handle);
+		// Depends on the child process started above.
 		test()->markTestSkipped('process command names are not readable under /proc');
 	}
 
@@ -155,7 +138,7 @@ test('a live pid belonging to a different program is not reported running', func
 
 	proc_terminate($handle);
 	proc_close($handle);
-});
+})->skip(fn () => PHP_SAPI !== 'cli', 'the identity check only applies to CLI callers')->skip(fn () => !is_dir('/proc'), 'no /proc, so command names cannot be compared');
 
 /**
  * Where /proc is absent the function is documented to fall back to the bare
@@ -163,10 +146,6 @@ test('a live pid belonging to a different program is not reported running', func
  * silently reporting healthy processes dead.
  */
 test('without /proc the check falls back to plain existence', function () {
-	if (is_dir('/proc')) {
-		test()->markTestSkipped('/proc is present, so the fallback does not apply');
-	}
-
 	$handle = null;
 	$pid    = pid_guard_spawn_foreign($handle);
 
@@ -174,7 +153,7 @@ test('without /proc the check falls back to plain existence', function () {
 
 	proc_terminate($handle);
 	proc_close($handle);
-});
+})->skip(fn () => is_dir('/proc'), '/proc is present, so the fallback does not apply');
 
 test('every registry kill site checks the pid before signalling it', function () {
 	$poller      = file_get_contents(dirname(__DIR__, 4) . '/lib/poller.php');
@@ -220,13 +199,10 @@ test('the identity check is limited to CLI callers', function () {
  * built on the name alone calls a live task dead and lets a second copy start.
  */
 test('a child started through another name for our interpreter is still ours', function () {
-	if (!is_dir('/proc') || PHP_SAPI !== 'cli') {
-		test()->markTestSkipped('the identity check needs /proc and a CLI caller');
-	}
-
 	$alias = sys_get_temp_dir() . '/cacti_php_alias_' . bin2hex(random_bytes(6));
 
 	if (!@symlink(PHP_BINARY, $alias)) {
+		// Whether symlinks can be made here is known only by trying to create one.
 		test()->markTestSkipped('cannot create a second name for the interpreter');
 	}
 
@@ -253,6 +229,7 @@ test('a child started through another name for our interpreter is still ours', f
 		proc_terminate($handle);
 		proc_close($handle);
 		unlink($alias);
+		// Depends on the child process started above.
 		test()->markTestSkipped('this interpreter reports one command name for both paths');
 	}
 
@@ -262,4 +239,4 @@ test('a child started through another name for our interpreter is still ours', f
 	proc_terminate($handle);
 	proc_close($handle);
 	unlink($alias);
-});
+})->skip(fn () => !is_dir('/proc') || PHP_SAPI !== 'cli', 'the identity check needs /proc and a CLI caller');

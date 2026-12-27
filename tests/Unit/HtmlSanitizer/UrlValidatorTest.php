@@ -24,12 +24,12 @@ mutates(UrlValidator::class);
  * @param array<string>      $schemes
  * @param array<string>|null $hosts
  */
-function url_validator(array $schemes = ['http', 'https', 'mailto'], ?array $hosts = null, bool $relative = false, bool $https = false): UrlValidator {
+function url_validator_subject(array $schemes = ['http', 'https', 'mailto'], ?array $hosts = null, bool $relative = false, bool $https = false): UrlValidator {
 	return new UrlValidator(new UrlRule($schemes, $hosts, $relative), $https);
 }
 
 it('returns an allowed absolute URL unchanged', function (string $url): void {
-	expect(url_validator()->validate($url))->toBe($url);
+	expect(url_validator_subject()->validate($url))->toBe($url);
 })->with([
 	'https with path, query and fragment' => ['https://example.com/a/b?c=d&e=f#g'],
 	'http'                                => ['http://example.com'],
@@ -42,7 +42,7 @@ it('returns an allowed absolute URL unchanged', function (string $url): void {
 ]);
 
 it('rejects a scheme that is not allowed', function (string $url): void {
-	expect(url_validator()->validate($url))->toBeNull();
+	expect(url_validator_subject()->validate($url))->toBeNull();
 })->with([
 	'javascript'            => ['javascript:alert(1)'],
 	'mixed-case javascript' => ['JaVaScRiPt:alert(1)'],
@@ -52,7 +52,7 @@ it('rejects a scheme that is not allowed', function (string $url): void {
 ]);
 
 it('rejects characters a browser would strip or reinterpret', function (string $url): void {
-	expect(url_validator(relative: true)->validate($url))->toBeNull();
+	expect(url_validator_subject(relative: true)->validate($url))->toBeNull();
 })->with([
 	'tab inside the scheme'            => ["java\tscript:alert(1)"],
 	'newline inside the scheme'        => ["java\nscript:alert(1)"],
@@ -86,7 +86,7 @@ it('rejects characters a browser would strip or reinterpret', function (string $
 ]);
 
 it('requires exactly two slashes and a host after a special scheme', function (string $url): void {
-	expect(url_validator(['http', 'https', 'ftp', 'ws', 'wss', 'mailto'])->validate($url))->toBeNull();
+	expect(url_validator_subject(['http', 'https', 'ftp', 'ws', 'wss', 'mailto'])->validate($url))->toBeNull();
 })->with([
 	'http without slashes' => ['http:example.com'],
 	'https single slash'   => ['https:/example.com'],
@@ -100,7 +100,7 @@ it('requires exactly two slashes and a host after a special scheme', function (s
 ]);
 
 it('accepts a special scheme followed by a host', function (string $url): void {
-	expect(url_validator(['ftp', 'ws', 'wss'])->validate($url))->toBe($url);
+	expect(url_validator_subject(['ftp', 'ws', 'wss'])->validate($url))->toBe($url);
 })->with([
 	'ftp' => ['ftp://example.com/'],
 	'ws'  => ['ws://example.com/'],
@@ -108,14 +108,14 @@ it('accepts a special scheme followed by a host', function (string $url): void {
 ]);
 
 it('rejects a percent-encoded host', function (): void {
-	expect(url_validator()->validate('https://ex%61mple.com/'))->toBeNull()
-		->and(url_validator(hosts: ['example.com'])->validate('https://ex%61mple.com/'))->toBeNull();
+	expect(url_validator_subject()->validate('https://ex%61mple.com/'))->toBeNull()
+		->and(url_validator_subject(hosts: ['example.com'])->validate('https://ex%61mple.com/'))->toBeNull();
 });
 
 it('matches allowed hosts label-wise and case-insensitively', function (string $url, bool $allowed): void {
 	$expected = $allowed ? $url : null;
 
-	expect(url_validator(['http', 'https', 'mailto', 'ssh'], ['example.com', 'cacti.net', '[::1]'], true)->validate($url))->toBe($expected);
+	expect(url_validator_subject(['http', 'https', 'mailto', 'ssh'], ['example.com', 'cacti.net', '[::1]'], true)->validate($url))->toBe($expected);
 })->with([
 	'exact host'                   => ['https://example.com/', true],
 	'second listed host'           => ['https://cacti.net/', true],
@@ -141,12 +141,12 @@ it('matches allowed hosts label-wise and case-insensitively', function (string $
 ]);
 
 it('lets a hostless data URL bypass host restrictions', function (): void {
-	expect(url_validator(['data'], ['example.com'])->validate('data:image/png;base64,AAAA'))->toBe('data:image/png;base64,AAAA');
+	expect(url_validator_subject(['data'], ['example.com'])->validate('data:image/png;base64,AAAA'))->toBe('data:image/png;base64,AAAA');
 });
 
 it('rejects relative references unless relative URLs are allowed', function (string $url): void {
-	expect(url_validator()->validate($url))->toBeNull()
-		->and(url_validator(relative: true)->validate($url))->toBe($url);
+	expect(url_validator_subject()->validate($url))->toBeNull()
+		->and(url_validator_subject(relative: true)->validate($url))->toBe($url);
 })->with([
 	'path'            => ['a/b'],
 	'absolute path'   => ['/a/b'],
@@ -161,7 +161,7 @@ it('rejects relative references unless relative URLs are allowed', function (str
 ]);
 
 it('rejects a relative reference whose first segment contains a colon', function (string $url): void {
-	expect(url_validator(relative: true)->validate($url))->toBeNull();
+	expect(url_validator_subject(relative: true)->validate($url))->toBeNull();
 })->with([
 	'digit first'           => ['1a:b'],
 	'hyphen first'          => ['-x:y'],
@@ -169,24 +169,24 @@ it('rejects a relative reference whose first segment contains a colon', function
 ]);
 
 it('rejects malformed scheme-relative references', function (string $url): void {
-	expect(url_validator(relative: true)->validate($url))->toBeNull();
+	expect(url_validator_subject(relative: true)->validate($url))->toBeNull();
 })->with([
 	'three slashes' => ['///example.com/'],
 	'no host'       => ['//'],
 ]);
 
 it('upgrades http to https when asked', function (): void {
-	$validator = url_validator(https: true);
+	$validator = url_validator_subject(https: true);
 
 	expect($validator->validate('http://example.com/x'))->toBe('https://example.com/x')
 		->and($validator->validate('HTTP://example.com/'))->toBe('https://example.com/')
 		->and($validator->validate('https://example.com/'))->toBe('https://example.com/')
 		->and($validator->validate('mailto:a@example.com'))->toBe('mailto:a@example.com')
-		->and(url_validator()->validate('http://example.com/'))->toBe('http://example.com/');
+		->and(url_validator_subject()->validate('http://example.com/'))->toBe('http://example.com/');
 });
 
 it('rejects a host whose compatibility form contains a URL delimiter', function (string $url, ?array $hosts): void {
-	expect(url_validator(hosts: $hosts)->validate($url))->toBeNull();
+	expect(url_validator_subject(hosts: $hosts)->validate($url))->toBeNull();
 })->with([
 	'full-width solidus before an allowed suffix' => ["https://evil.example\u{FF0F}.good.example/", ['good.example']],
 	'full-width commercial at'                    => ["https://good.example\u{FF20}evil.example/", null],
@@ -198,15 +198,15 @@ it('rejects a host whose compatibility form contains a URL delimiter', function 
 ]);
 
 it('matches allowed hosts against the compatibility form a browser resolves', function (): void {
-	$validator = url_validator(hosts: ['good.example']);
+	$validator = url_validator_subject(hosts: ['good.example']);
 
 	expect($validator->validate("https://\u{FF47}\u{FF4F}\u{FF4F}\u{FF44}.example/"))->toBe("https://\u{FF47}\u{FF4F}\u{FF4F}\u{FF44}.example/")
 		->and($validator->validate("https://\u{FF25}VIL.example/"))->toBeNull()
-		->and(url_validator()->validate('https://bücher.example/'))->toBe('https://bücher.example/');
+		->and(url_validator_subject()->validate('https://bücher.example/'))->toBe('https://bücher.example/');
 });
 
 it('reads a host in a file URL only after two slashes', function (string $url, ?array $hosts, bool $accepted): void {
-	expect(url_validator(['file'], $hosts)->validate($url))->toBe($accepted ? $url : null);
+	expect(url_validator_subject(['file'], $hosts)->validate($url))->toBe($accepted ? $url : null);
 })->with([
 	'path without a host, any host'       => ['file:/etc/motd', null, true],
 	'bare path without a host, any host'  => ['file:etc/motd', null, true],
@@ -219,9 +219,9 @@ it('reads a host in a file URL only after two slashes', function (string $url, ?
 ]);
 
 it('treats an empty host as this machine only for file URLs', function (): void {
-	expect(url_validator(['http', 'ssh'])->validate('ssh:///x'))->toBeNull()
-		->and(url_validator(relative: true)->validate('///x'))->toBeNull()
-		->and(url_validator(['ssh'])->validate('ssh:x'))->toBe('ssh:x');
+	expect(url_validator_subject(['http', 'ssh'])->validate('ssh:///x'))->toBeNull()
+		->and(url_validator_subject(relative: true)->validate('///x'))->toBeNull()
+		->and(url_validator_subject(['ssh'])->validate('ssh:x'))->toBe('ssh:x');
 });
 
 it('accepts data URLs of the listed media types only', function (string $url, bool $accepted): void {
@@ -243,7 +243,7 @@ it('accepts data URLs of the listed media types only', function (string $url, bo
 ]);
 
 it('accepts data URLs of any media type when no type list is given', function (): void {
-	expect(url_validator(['data'])->validate('data:text/plain,hi'))->toBe('data:text/plain,hi');
+	expect(url_validator_subject(['data'])->validate('data:text/plain,hi'))->toBe('data:text/plain,hi');
 });
 
 it('refuses data URLs longer than the size bound', function (): void {

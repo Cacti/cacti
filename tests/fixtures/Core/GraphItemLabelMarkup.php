@@ -12,4 +12,4 @@ if (PHP_SAPI !== 'cli') {
 	exit;
 }
 require_once dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';
-require dirname(__DIR__, 2) . '/Unit/fixtures/aggregate_label_render_probe.php';
+require dirname(__DIR__) . '/Unit/aggregate_label_render_probe.php';

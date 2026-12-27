@@ -15,7 +15,7 @@ $mode = $argv[1] ?? 'page';
 $argv = isset($argv[3]) ? [$argv[0], '1', $argv[2], $argv[3]] : [$argv[0], '0'];
 require_once dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';
 require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
-require_once dirname(__DIR__, 2) . '/Unit/fixtures/i18n_probe_bootstrap.php';
+require_once dirname(__DIR__) . '/Unit/i18n_probe_bootstrap.php';
 
 if ($i18n_document_attributes === null) {
 	throw new \InvalidArgumentException('Unknown document direction scenario');

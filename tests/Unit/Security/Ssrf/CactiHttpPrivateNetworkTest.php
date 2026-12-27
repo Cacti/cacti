@@ -20,6 +20,7 @@ beforeEach(function () {
 	$this->server = data_input_http_server_start();
 
 	if ($this->server === null) {
+		// The server starts here, so whether it came up is known only now.
 		$this->markTestSkipped('The PHP built-in web server could not be started.');
 	}
 

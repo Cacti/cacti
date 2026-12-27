@@ -80,6 +80,8 @@ function reset_user_perms($id) : void {
 	$GLOBALS['user_copy_failure_writes'][] = 'reset';
 }
 
+beforeEach()->saveGlobals('user_copy_failure_result', 'user_copy_failure_users', 'user_copy_failure_writes');
+
 beforeEach(function () : void {
 	$GLOBALS['user_copy_failure_users'] = [
 		'template' => ['id' => 3, 'username' => 'template', 'realm' => 0, 'password' => 't', 'enabled' => 'on', 'email_address' => ''],

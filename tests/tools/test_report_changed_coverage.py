@@ -24,6 +24,11 @@ class CoverageEvidenceTest(unittest.TestCase):
         with patch.object(GATE.subprocess, 'check_output', side_effect=['base', diff]):
             self.assertEqual(GATE.added_lines('HEAD^'), {})
 
+    def test_the_pest_bootstrap_under_include_is_test_code(self):
+        with patch.object(GATE.subprocess, 'check_output', side_effect=['merge-base\n', '']) as command:
+            self.assertEqual(GATE.added_lines('base'), {})
+            self.assertIn(':(exclude)include/tests/**', command.call_args_list[1].args[0])
+
     def test_deleted_file_headers_do_not_become_added_source_lines(self):
         diff = ('diff --git a/old.css b/old.css\n--- a/old.css\n+++ /dev/null\n'
                 '@@ -1 +0,0 @@\n-body { color: red; }\n'

@@ -149,6 +149,7 @@ namespace CactiReportsListReview {
 
 namespace {
 	require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
+	require_once dirname(__DIR__, 3) . '/Helpers/ReportitStubs.php';
 
 	if (!defined('SESS_USER_ID')) {
 		define('SESS_USER_ID', 'sess_user_id');
@@ -206,25 +207,6 @@ namespace {
 		return $GLOBALS['reports_list_sql'];
 	}
 
-	// ReportIt's report functions, global as the plugin's are
-	if (!function_exists('api_reportit_delete_report')) {
-		function api_reportit_delete_report($id) {
-			$GLOBALS['reportit_calls'][] = "delete $id";
-		}
-	}
-
-	if (!function_exists('api_reportit_take_ownership')) {
-		function api_reportit_take_ownership($id, $user) {
-			$GLOBALS['reportit_calls'][] = "own $id $user";
-		}
-	}
-
-	if (!function_exists('api_reportit_duplicate_report')) {
-		function api_reportit_duplicate_report($id, $name) {
-			$GLOBALS['reportit_calls'][] = "duplicate $id $name";
-		}
-	}
-
 	function reportit_review_actions(string $access, bool $admin, bool $enabled, int $action, array $items) : array {
 		$saved = $_SESSION ?? [];
 
@@ -253,6 +235,12 @@ namespace {
 
 		return $GLOBALS['reportit_calls'];
 	}
+
+	beforeEach()->saveGlobals(
+		'reportit_admin', 'reportit_calls', 'reportit_enabled', 'reportit_owners', 'reportit_realms',
+		'reportit_request', 'reportit_running', 'reports_actions', 'reports_list_access',
+		'reports_list_admin', 'reports_list_mail', 'reports_list_request', 'reports_list_sql'
+	);
 
 	test('the list sorts by the column names every list selects', function (string $requested, string $column) {
 		$GLOBALS['reportit_request'] = ['sort_column' => $requested];

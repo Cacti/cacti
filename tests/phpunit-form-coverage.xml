@@ -10,7 +10,7 @@
     </source>
     <testsuites>
         <testsuite name="Form coverage">
-            <file>Unit/CactiFormTest.php</file>
+            <file>Unit/Ui/Html/CactiFormTest.php</file>
             <file>integration/CactiFormIntegrationTest.php</file>
         </testsuite>
     </testsuites>

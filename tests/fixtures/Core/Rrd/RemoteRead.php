@@ -19,10 +19,10 @@ require_once $root . '/include/global_constants.php';
 require_once $root . '/lib/database.php';
 require_once $root . '/lib/functions.php';
 
-$database_hostname = 'localhost';
-$database_default  = 'cacti';
-$database_port     = 3306;
-$_SESSION          = [];
+$database_hostname                       = 'localhost';
+$database_default                        = 'cacti';
+$database_port                           = 3306;
+$_SESSION                                = [];
 $config[OPTIONS_CLI]['storage_location'] = '';
 require_once __DIR__ . '/ReadSeries.php';
 

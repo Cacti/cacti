@@ -96,6 +96,7 @@ test('production graph_template_connect_task_items() wires a multi-item batch co
 	graph_template_connect_task_items(5, $cache, $conn);
 
 	$expected = [];
+
 	for ($i = 0; $i < 5; $i++) {
 		$expected[110 + $i] = 210 + $i;
 	}

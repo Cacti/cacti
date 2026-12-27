@@ -178,6 +178,13 @@ if (!function_exists('cacti_decrypt_secret')) {
 
 require_once dirname(__DIR__, 4) . '/lib/snmp.php';
 
+beforeEach()->saveGlobals(
+	'banned_snmp_strings', 'snmp_auth_cache_loaded', 'snmp_auth_cache_map', 'snmp_auth_protocols',
+	'snmp_coverage_config', 'snmp_coverage_debug', 'snmp_coverage_host_by_id',
+	'snmp_coverage_host_queries', 'snmp_coverage_host_rows', 'snmp_coverage_item_rows',
+	'snmp_coverage_logs', 'snmp_coverage_reject_ip', 'snmp_error', 'snmp_priv_protocols'
+);
+
 test('uptime selection rejects wall-clock engine times and preserves wrap handling', function () : void {
 	$now = 1784363931;
 

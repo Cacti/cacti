@@ -44,6 +44,8 @@ $cmdPhpSource = file_get_contents(dirname(__DIR__, 2) . '/cmd.php');
 
 preg_match_all('/\$poller_items = db_fetch_assoc_prepared\(.*?\}\)\);\n/s', $cmdPhpSource, $blocks);
 
+beforeEach()->saveGlobals('database_total_queries');
+
 test('both poller_item query + count blocks are present in cmd.php', function () use ($blocks) {
 	expect($blocks[0])->toHaveCount(2);
 });

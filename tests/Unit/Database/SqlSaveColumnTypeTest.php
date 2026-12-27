@@ -18,40 +18,39 @@
  * numeric: saving 'normal' logged "contains an invalid value" and stored an empty value.
  */
 
-require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
+require_once dirname(__DIR__, 2) . '/Helpers/UnitStubs.php';
+require_once dirname(__DIR__, 2) . '/Helpers/FakeMySQLPDO.php';
+require_once dirname(__DIR__, 3) . '/include/vendor/autoload.php';
+require_once dirname(__DIR__, 3) . '/lib/database.php';
 
-// Load only the helper: other unit tests define global stubs for lib/database.php functions.
-if (!function_exists('db_column_type_is_numeric')) {
-	cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/database.php', 'db_column_type_is_numeric', '');
-}
+test('numeric column types are numeric', function (string $type) {
+	expect(db_column_type_is_numeric($type))->toBeTrue($type);
+})->with([
+	'tinyint(1)', 'smallint(5) unsigned', 'mediumint(8)', 'int(10) unsigned', 'int',
+	'INT(11)', 'bigint(20) unsigned', 'decimal(10,2)', 'numeric(5,0)',
+	'float', 'double', 'double precision', 'real', ' int(10) ',
+]);
 
-test('numeric column types are numeric', function () {
-	foreach (array(
-		'tinyint(1)', 'smallint(5) unsigned', 'mediumint(8)', 'int(10) unsigned', 'int',
-		'INT(11)', 'bigint(20) unsigned', 'decimal(10,2)', 'numeric(5,0)',
-		'float', 'double', 'double precision', 'real', ' int(10) ',
-	) as $type) {
-		expect(db_column_type_is_numeric($type))->toBeTrue($type);
-	}
-});
+test('enum, set and text column types are not numeric even when their values look numeric', function (?string $type) {
+	expect(db_column_type_is_numeric($type))->toBeFalse((string) $type);
+})->with([
+	"enum('normal','double','triple')",
+	"enum('int','float')",
+	"set('decimal','bigint')",
+	'varchar(20)', 'text', 'point', 'timestamp', 'date', 'char(1)', '', null,
+]);
 
-test('enum, set and text column types are not numeric even when their values look numeric', function () {
-	foreach (array(
-		"enum('normal','double','triple')",
-		"enum('int','float')",
-		"set('decimal','bigint')",
-		'varchar(20)', 'text', 'point', 'timestamp', 'date', 'char(1)', '', null,
-	) as $type) {
-		expect(db_column_type_is_numeric($type))->toBeFalse((string) $type);
-	}
-});
+test('sql_save stores a word value in a column whose type only mentions a numeric word', function () {
+	$conn = new FakeMySQLPDO();
 
-test('sql_save decides numeric columns with db_column_type_is_numeric', function () {
-	$source = file_get_contents(dirname(__DIR__, 3) . '/lib/database.php');
-	$start  = strpos($source, 'function sql_save(');
-	$end    = strpos($source, "\nfunction ", $start + 1);
-	$body   = substr($source, $start, $end - $start);
+	// SQLite keeps a multi-word type name as written, so this column reports the
+	// type 'enum double triple': numeric to a substring match, text to sql_save()
+	$conn->exec('CREATE TABLE mode_pick (id INTEGER PRIMARY KEY AUTOINCREMENT, mode enum double triple NOT NULL, weight double)');
 
-	expect($body)->toContain("if (db_column_type_is_numeric(\$cols[\$key]['type'])) {")
-		->and($body)->not->toContain("strstr(\$cols[\$key]['type'], 'double')");
+	sql_save(['mode' => 'normal', 'weight' => '2.5'], 'mode_pick', 'id', true, $conn);
+
+	$row = $conn->query('SELECT mode, weight FROM mode_pick')->fetch(PDO::FETCH_ASSOC);
+
+	expect($row['mode'])->toBe('normal')
+		->and((float) $row['weight'])->toBe(2.5);
 });

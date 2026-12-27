@@ -23,7 +23,7 @@
  * either component at both call sites.
  */
 
-function getPluginsSource(): string {
+function pluginHookPathPluginsSource(): string {
 	$src = file_get_contents(__DIR__ . '/../../../../lib/plugins.php');
 	expect($src)->not->toBeFalse('Failed to read lib/plugins.php');
 
@@ -33,23 +33,19 @@ function getPluginsSource(): string {
 // --- source guard parity: both 'name' and 'file' are checked at both sites ---
 
 test('api_plugin_hook guard rejects dotdot in both plugin name and file', function () {
-	$source  = getPluginsSource();
+	$source  = pluginHookPathPluginsSource();
 	$pattern = '/str_contains\(\$plugin_file, \'\.\.\'\) \|\| str_contains\(\$plugin_name, \'\.\.\'\)/';
-	expect(preg_match($pattern, $source))->toBe(1,
-		'api_plugin_hook must reject ".." in both $plugin_file and $plugin_name'
-	);
+	expect($source)->toMatch($pattern, 'api_plugin_hook must reject ".." in both $plugin_file and $plugin_name');
 });
 
 test('api_plugin_hook_function guard rejects dotdot in both name and file', function () {
-	$source  = getPluginsSource();
+	$source  = pluginHookPathPluginsSource();
 	$pattern = '/str_contains\(\$hdata\[\'file\'\], \'\.\.\'\) \|\| str_contains\(\$hdata\[\'name\'\], \'\.\.\'\)/';
-	expect(preg_match($pattern, $source))->toBe(1,
-		'api_plugin_hook_function must reject ".." in both $hdata[\'file\'] and $hdata[\'name\']'
-	);
+	expect($source)->toMatch($pattern, 'api_plugin_hook_function must reject ".." in both $hdata[\'file\'] and $hdata[\'name\']');
 });
 
 test('plugins.php guards the name component at both hook call sites', function () {
-	$source = getPluginsSource();
+	$source = pluginHookPathPluginsSource();
 	// Both api_plugin_hook and api_plugin_hook_function guard the name field.
 	expect(preg_match_all('/str_contains\([^)]*name[^)]*\'\.\.\'\)/', $source))->toBeGreaterThanOrEqual(2,
 		'the name component must be guarded at both hook iteration sites'

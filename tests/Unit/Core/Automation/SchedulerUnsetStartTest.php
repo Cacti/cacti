@@ -21,6 +21,8 @@
 
 $repoRoot = dirname(__DIR__, 4);
 
+beforeEach()->saveGlobals('updates');
+
 describe('scheduler start time', function () use ($repoRoot) {
 	it('does not start a schedule whose start_at was never set (#9386)', function () use ($repoRoot) {
 		$constants = var_export($repoRoot . '/include/global_constants.php', true);

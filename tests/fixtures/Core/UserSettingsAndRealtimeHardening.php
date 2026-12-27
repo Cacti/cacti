@@ -469,7 +469,7 @@ check(\cacti_sanitize_realtime_interval('0', [10 => '10s'], 5) === 5, 'interval 
 check(\cacti_sanitize_realtime_interval('20', [10 => '10s'], 5) === 5, 'interval unlisted');
 
 // 1c. Realtime graph sizes come from one shared list with a 50% default (#7344)
-$savedRealtimeState = [$_SESSION ?? [], $GLOBALS['fixture_request'] ?? [], $GLOBALS['fixture_user_settings'] ?? []];
+$savedRealtimeState               = [$_SESSION ?? [], $GLOBALS['fixture_request'] ?? [], $GLOBALS['fixture_user_settings'] ?? []];
 $GLOBALS['realtime_sizes']        = [100 => '100%', 90 => '90%', 80 => '80%', 70 => '70%', 60 => '60%', 50 => '50%', 40 => '40%'];
 $GLOBALS['realtime_default_size'] = 50;
 $GLOBALS['realtime_window']       = [60 => '1 Minute', 300 => '5 Minutes'];
@@ -484,9 +484,9 @@ check(\cacti_sanitize_realtime_size('') === 50, 'realtime size empty');
 $realtimeSizePattern = "/^(\\t\\tswitch \\(grv\\('action'\\)\\) \\{\\n\\t\\t\\tcase 'init':.*?\\n\\t\\tif \\(\\\$size < 100\\) \\{\\n.*?\\n\\t\\t\\}\\n)/ms";
 
 foreach (['init' => '', 'timespan' => '', 'interval' => '', 'countdown' => '70'] as $action => $requested) {
-	$GLOBALS['fixture_request']  = ['action' => $action, 'local_graph_id' => 5] + ($requested !== '' ? ['size' => $requested] : []);
-	$GLOBALS['fixture_graph_row'] = ['width' => 500, 'height' => 200];
-	$_SESSION                    = [SESS_USER_ID => 1, 'sess_realtime_size' => 60];
+	$GLOBALS['fixture_request']       = ['action' => $action, 'local_graph_id' => 5] + ($requested !== '' ? ['size' => $requested] : []);
+	$GLOBALS['fixture_graph_row']     = ['width' => 500, 'height' => 200];
+	$_SESSION                         = [SESS_USER_ID => 1, 'sess_realtime_size' => 60];
 	$GLOBALS['fixture_user_settings'] = [];
 
 	$res = \cacti_fixture_source_block($root . '/graph_realtime.php', __NAMESPACE__, $realtimeSizePattern,
@@ -501,7 +501,7 @@ foreach (['init' => '', 'timespan' => '', 'interval' => '', 'countdown' => '70']
 }
 
 // a full-size graph keeps its template dimensions
-$GLOBALS['fixture_request']  = ['action' => 'countdown', 'local_graph_id' => 5, 'size' => '100'];
+$GLOBALS['fixture_request']   = ['action' => 'countdown', 'local_graph_id' => 5, 'size' => '100'];
 $res                          = \cacti_fixture_source_block($root . '/graph_realtime.php', __NAMESPACE__, $realtimeSizePattern,
 	['realtime_default_size' => 50]);
 check($res['graph_data_array']['graph_width'] === 500, 'realtime full size keeps the template width');
@@ -516,16 +516,16 @@ check($res['size'] === 50 && grv('size') === 50 && $_SESSION['sess_realtime_size
 
 ob_start();
 \cacti_fixture_source_block($root . '/graph_realtime.php', __NAMESPACE__,
-	"/^(foreach \\(\\\$realtime_sizes as \\\$key => \\\$value\\) \\{\\n.*?^\\}\\n)/ms",
+	'/^(foreach \\(\\$realtime_sizes as \\$key => \\$value\\) \\{\\n.*?^\\}\\n)/ms',
 	['realtime_sizes' => $GLOBALS['realtime_sizes']]);
 $sizeOptions = (string) ob_get_clean();
 check(substr_count($sizeOptions, '<option ') === 7 && str_contains($sizeOptions, '<option value="50" selected="selected">50%</option>'), 'realtime page size options');
 
 // the shared Preview and Tree realtime filter offers the same sizes
 \cacti_fixture_source_function($root . '/lib/html_graph.php', 'inject_realtime_form', __NAMESPACE__);
-$_SESSION = [SESS_USER_ID => 1, 'sess_realtime_window' => 60, 'sess_realtime_dsstep' => 10];
+$_SESSION                         = [SESS_USER_ID => 1, 'sess_realtime_window' => 60, 'sess_realtime_dsstep' => 10];
 $GLOBALS['fixture_user_settings'] = ['realtime_size' => 80];
-$filter = inject_realtime_form();
+$filter                           = inject_realtime_form();
 check(str_contains($filter, "<select name='size' id='size' onChange='realtimeGrapher()'") && str_contains($filter, '<option value="80" selected="selected">80%</option>'), 'realtime filter uses the saved size');
 check($_SESSION['sess_realtime_size'] === 80, 'realtime filter stores the saved size');
 $_SESSION['sess_realtime_size'] = 33;

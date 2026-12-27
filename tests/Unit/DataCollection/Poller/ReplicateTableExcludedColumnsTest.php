@@ -95,6 +95,8 @@ PHP;
 	return implode("\n", $output);
 }
 
+beforeEach()->saveGlobals('remote_rows', 'sql');
+
 test('an excluded column is inserted but left out of the update', function () {
 	$sql = _replicate_sql(5);
 

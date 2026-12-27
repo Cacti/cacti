@@ -84,7 +84,7 @@ db_install_add_column('host', ['name' => 'graphs', 'type' => 'int']);
 db_install_add_column('host', ['name' => 'graphs', 'type' => 'int']);
 db_install_change_column('host', ['old_name' => 'legacy_name', 'name' => 'renamed', 'type' => 'int']);
 db_install_update_table('sites', ['columns' => [['name' => 'region'], ['name' => 'disabled']]]);
-db_install_execute("ALTER TABLE data_source_stats_daily ADD COLUMN p95n DOUBLE, DROP PRIMARY KEY, ADD PRIMARY KEY(local_data_id, rrd_name, cf)");
+db_install_execute('ALTER TABLE data_source_stats_daily ADD COLUMN p95n DOUBLE, DROP PRIMARY KEY, ADD PRIMARY KEY(local_data_id, rrd_name, cf)');
 db_install_execute("UPDATE settings SET value = ''");
 upgrade_to_1_2_20();
 

@@ -24,14 +24,14 @@ declare(strict_types = 1);
  * @group regression
  */
 
-function rrd_source(): string {
+function vdef_emission_rrd_source(): string {
 	$src = file_get_contents(__DIR__ . '/../../../../lib/rrd.php');
 	expect($src)->not->toBeFalse('Failed to read lib/rrd.php');
 
 	return $src;
 }
 
-function vdef_block(string $src): string {
+function vdef_emission_block(string $src): string {
 	$start = strpos($src, 'GRAPH ITEMS: VDEFs START');
 	$end   = strpos($src, 'GRAPH ITEMS: VDEFs END');
 	expect($start)->not->toBeFalse()
@@ -41,17 +41,17 @@ function vdef_block(string $src): string {
 }
 
 test('the VDEF block builds only uncached VDEFs (!isset)', function (): void {
-	$block = vdef_block(rrd_source());
+	$block = vdef_emission_block(vdef_emission_rrd_source());
 
 	expect($block)->toContain('!isset($vdef_cache[$vdef_cache_key])')
 		->and($block)->toContain('$vdef_cache[$vdef_cache_key] = $i');
 });
 
 test('the VDEF cache is not reset inside the item loop', function (): void {
-	$src = rrd_source();
+	$src = vdef_emission_rrd_source();
 
 	// no reset between the loop-local markers (the per-item VDEF block)
-	expect(preg_match('/\$vdef_cache\s*=\s*\[\]/', vdef_block($src)))->toBe(0);
+	expect(vdef_emission_block($src))->not->toMatch('/\$vdef_cache\s*=\s*\[\]/');
 
 	// exactly one initialization, and it precedes the item loop's CDEF/VDEF blocks
 	expect(preg_match_all('/\$vdef_cache\s*=\s*\[\]/', $src, $m, PREG_OFFSET_CAPTURE))->toBe(1)
@@ -59,17 +59,14 @@ test('the VDEF cache is not reset inside the item loop', function (): void {
 });
 
 test('the vdef data source name is only used when cached', function (): void {
-	$src = rrd_source();
+	$src = vdef_emission_rrd_source();
 
-	expect(preg_match(
-		'/if \(\$graph_item\[\'vdef_id\'\] > 0 && isset\(\$vdef_cache\[\$vdef_cache_key\]\)\) \{\s*' .
-		'\$data_source_name = \'vdef\' \. generate_graph_def_name\(\$vdef_cache\[\$vdef_cache_key\]\);/',
-		$src
-	))->toBe(1);
+	expect($src)->toMatch('/if \(\$graph_item\[\'vdef_id\'\] > 0 && isset\(\$vdef_cache\[\$vdef_cache_key\]\)\) \{\s*' .
+		'\$data_source_name = \'vdef\' \. generate_graph_def_name\(\$vdef_cache\[\$vdef_cache_key\]\);/');
 });
 
 test('XPORT emission excludes VDEF-backed items', function (): void {
-	$src = rrd_source();
+	$src = vdef_emission_rrd_source();
 
 	// the AREA/STACK/LINE selector for xport must gate on vdef_id == 0 so a
 	// drawn VDEF item does not emit XPORT:vdefNN and fail the whole export

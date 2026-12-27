@@ -101,6 +101,7 @@ function library_dispatch(): void {
 		}
 	} finally {
 		[$_CACTI_REQUEST, $_REQUEST, $_GET, $_POST, $_SERVER] = $saved;
+
 		if (http_response_code() !== 405) {
 			http_response_code($status ?: 200);
 		}

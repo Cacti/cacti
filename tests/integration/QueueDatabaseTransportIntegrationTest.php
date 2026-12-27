@@ -34,11 +34,16 @@ require_once dirname(__DIR__, 2) . '/lib/database.php';
 require_once dirname(__DIR__, 2) . '/lib/plugins.php';
 require_once dirname(__DIR__, 2) . '/lib/api_queue.php';
 
+beforeEach()->saveGlobals(
+	'affected_rows', 'database_details', 'database_log', 'database_total_queries', 'error_logged'
+);
+
 beforeEach(function () {
 	$dsn = getenv('CACTI_QUEUE_TEST_DSN');
 
+	// ->skip() on this hook is checked only after the hook runs, so leave before the setup it guards
 	if (!is_string($dsn) || !str_starts_with($dsn, 'mysql:')) {
-		test()->markTestSkipped('Set CACTI_QUEUE_TEST_DSN to a dedicated MySQL/MariaDB test database.');
+		return;
 	}
 
 	preg_match('/host=([^;]+)/', $dsn, $host_match);
@@ -88,7 +93,7 @@ beforeEach(function () {
 
 	// Test the schema a fresh install creates, not a copy that can drift from it.
 	$this->db->exec(queue_test_table_definition());
-});
+})->skip(fn () => !is_string(getenv('CACTI_QUEUE_TEST_DSN')) || !str_starts_with(getenv('CACTI_QUEUE_TEST_DSN'), 'mysql:'), 'Set CACTI_QUEUE_TEST_DSN to a dedicated MySQL/MariaDB test database.');
 
 afterEach(function () {
 	unset($GLOBALS['cacti_queue_log_writer'], $GLOBALS['cacti_queue_test_log'], $GLOBALS['cacti_queue_sleeper'], $GLOBALS['cacti_queue_test_sleeps']);
@@ -523,7 +528,7 @@ it('refuses a retry or dead-letter when another session changes the reservation 
 		$this->db->exec('UPDATE queue_messages SET attempts = max_attempts');
 	}
 
-	$writer = proc_open([PHP_BINARY, __DIR__ . '/fixtures/queue_row_writer.php', (string) $id], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+	$writer = proc_open([PHP_BINARY, dirname(__DIR__) . '/fixtures/Integration/queue_row_writer.php', (string) $id], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 	expect(trim((string) fgets($pipes[1])))->toBe('locked');
 
 	try {
@@ -691,7 +696,7 @@ it('acknowledges live deliveries while another process reaps expired leases', fu
 	$this->db->exec("CREATE TRIGGER queue_test_slow_reap BEFORE UPDATE ON queue_messages FOR EACH ROW
 		BEGIN IF NEW.status = 'pending' AND OLD.status = 'reserved' THEN SET @queue_test_slept = SLEEP(0.2); END IF; END");
 
-	$reaper  = proc_open([PHP_BINARY, __DIR__ . '/fixtures/queue_reaper_process.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+	$reaper  = proc_open([PHP_BINARY, dirname(__DIR__) . '/fixtures/Integration/queue_reaper_process.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 	// MySQL shows the trigger's statement while it sleeps, MariaDB the UPDATE.
 	$waiting = $this->db->prepare("SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE ID <> CONNECTION_ID() AND (INFO LIKE '%queue_test_slept%' OR INFO LIKE 'UPDATE queue_messages SET status = %pending%')");
 	$until   = microtime(true) + 10;
@@ -878,7 +883,7 @@ it('drains a queue with concurrent workers without failed acknowledgements', fun
 	$processes = [];
 
 	for ($worker = 1; $worker <= $workers; $worker++) {
-		$process = proc_open([PHP_BINARY, __DIR__ . '/fixtures/queue_worker_process.php', (string) $worker], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+		$process = proc_open([PHP_BINARY, dirname(__DIR__) . '/fixtures/Integration/queue_worker_process.php', (string) $worker], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 		expect($process)->toBeResource();
 		$processes[] = [$process, $pipes];
 	}

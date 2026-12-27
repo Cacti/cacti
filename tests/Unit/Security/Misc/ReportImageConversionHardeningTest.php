@@ -61,10 +61,6 @@ test('reports.php contains no fopen or predictable-path file writes', function (
 });
 
 test('png2jpeg round-trips a minimal valid PNG without touching disk', function () {
-	if (!extension_loaded('gd') || !function_exists('imagecreate')) {
-		test()->markTestSkipped('GD is not available');
-	}
-
 	$im = imagecreate(1, 1);
 	expect($im)->not->toBeFalse('GD must create the source image');
 	imagecolorallocate($im, 255, 0, 0);
@@ -77,13 +73,9 @@ test('png2jpeg round-trips a minimal valid PNG without touching disk', function 
 	expect($jpeg)->toBeString()
 		->and($jpeg)->not->toBe('')
 		->and(substr($jpeg, 0, 2))->toBe("\xFF\xD8");
-});
+})->skip(fn () => !extension_loaded('gd') || !function_exists('imagecreate'), 'GD is not available');
 
 test('png2gif round-trips a minimal valid PNG without touching disk', function () {
-	if (!extension_loaded('gd') || !function_exists('imagecreate')) {
-		test()->markTestSkipped('GD is not available');
-	}
-
 	$im = imagecreate(1, 1);
 	expect($im)->not->toBeFalse('GD must create the source image');
 	imagecolorallocate($im, 255, 0, 0);
@@ -96,4 +88,4 @@ test('png2gif round-trips a minimal valid PNG without touching disk', function (
 	expect($gif)->toBeString()
 		->and($gif)->not->toBe('')
 		->and(substr($gif, 0, 6))->toMatch('/^GIF8[79]a/');
-});
+})->skip(fn () => !extension_loaded('gd') || !function_exists('imagecreate'), 'GD is not available');

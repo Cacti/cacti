@@ -40,12 +40,6 @@
 function csrf_secret_git(string $arguments) : array {
 	$root = dirname(__DIR__, 4);
 
-	/* In a worktree or a submodule .git is a file pointing at the real gitdir,
-	   so testing for a directory would skip where tracking is inspectable. */
-	if (!file_exists($root . '/.git')) {
-		test()->markTestSkipped('not a git checkout, so tracking cannot be inspected');
-	}
-
 	$output = [];
 	$status = 0;
 
@@ -54,13 +48,17 @@ function csrf_secret_git(string $arguments) : array {
 	return ['output' => trim(implode("\n", $output)), 'status' => $status];
 }
 
+/* The two git tests skip outside a checkout. In a worktree or a submodule
+   .git is a file pointing at the real gitdir, so they test that it exists
+   rather than that it is a directory, which would skip where tracking is
+   inspectable. */
 test('the csrf secret is not tracked in the repository', function () {
 	$tracked = csrf_secret_git('ls-files --error-unmatch include/vendor/csrf/csrf-secret.php');
 
 	// a zero status means git knows the file, which is the bug
 	expect($tracked['status'])->not->toBe(0)
 		->and($tracked['output'])->toBe('');
-});
+})->skip(fn () => !file_exists(dirname(__DIR__, 4) . '/.git'), 'not a git checkout, so tracking cannot be inspected');
 
 test('no file under the csrf vendor directory holds a bare secret', function () {
 	$tracked = csrf_secret_git('ls-files include/vendor/csrf/');
@@ -69,7 +67,7 @@ test('no file under the csrf vendor directory holds a bare secret', function () 
 	   tracked any more.  That is a stronger guarantee than scanning what is
 	   there, and it also stops the directory returning with a secret in it. */
 	expect($tracked['output'])->toBe('');
-});
+})->skip(fn () => !file_exists(dirname(__DIR__, 4) . '/.git'), 'not a git checkout, so tracking cannot be inspected');
 
 test('the secret path is still ignored so it cannot be committed again', function () {
 	$gitignore = file_get_contents(CACTI_PATH_BASE . '/.gitignore');

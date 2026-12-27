@@ -90,10 +90,12 @@ test('support_process_tables definitions execute as real SQL against a live data
 	$conn = support_process_tables_integration_connect();
 
 	if (!is_object($conn)) {
+		// Known only after connecting to the database.
 		test()->markTestSkipped('no reachable MySQL/MariaDB connection; start docker-compose or set CACTI_TEST_DB_* to run this test.');
 	}
 
 	if (!db_table_exists('poller_time', false, $conn)) {
+		// Known only after connecting to the database.
 		test()->markTestSkipped('connected, but the Cacti schema is not present (poller_time missing); import cacti.sql to run this test.');
 	}
 
@@ -124,6 +126,7 @@ test('an empty table set produces a clean zero-row result, not a broken query', 
 	$conn = support_process_tables_integration_connect();
 
 	if (!is_object($conn)) {
+		// Known only after connecting to the database.
 		test()->markTestSkipped('no reachable MySQL/MariaDB connection; start docker-compose or set CACTI_TEST_DB_* to run this test.');
 	}
 

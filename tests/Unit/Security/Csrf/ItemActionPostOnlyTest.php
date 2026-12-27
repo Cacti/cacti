@@ -30,7 +30,7 @@
  *
  * @return array<int, string> Action names.
  */
-function guarded_actions() {
+function item_action_guarded_actions() {
 	return [
 		'item_remove', 'item_moveup', 'item_movedown',
 		'item_remove_gsv', 'item_remove_dssv',
@@ -51,7 +51,7 @@ function guarded_actions() {
  * @return string A regex alternation.
  */
 function guarded_action_pattern() {
-	$actions = guarded_actions();
+	$actions = item_action_guarded_actions();
 
 	usort($actions, function ($a, $b) {
 		return strlen($b) - strlen($a);
@@ -102,7 +102,7 @@ test('every state changing action is refused without a POST token', function () 
 
 	$missing = [];
 
-	foreach (guarded_actions() as $action) {
+	foreach (item_action_guarded_actions() as $action) {
 		if (strpos($list, "'" . $action . "'") === false) {
 			$missing[] = $action;
 		}

@@ -58,6 +58,8 @@ require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/ldap.php', 'cacti_ldap_auth', __NAMESPACE__);
 cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/ldap.php', 'cacti_ldap_search_dn', __NAMESPACE__);
 
+beforeEach()->saveGlobals('ldap_failover_attempts', 'ldap_failover_up');
+
 beforeEach(function () : void {
 	$GLOBALS['ldap_failover_attempts'] = [];
 	$GLOBALS['ldap_failover_up']       = ['second'];

@@ -111,13 +111,28 @@ test('the layout request handler only acts on csrf-protected POST requests', fun
 	expect($src)->toContain("case 'layout_publish':");
 });
 
-test('a per-user page filter format setting is registered and defaults to modern', function () use ($root) {
-	$src = file_get_contents($root . '/include/global_settings.php');
+test('a per-user page filter format setting is registered and defaults to modern', function () {
+	global $settings, $settings_user;
 
-	expect($src)->toContain("'page_filter_format' => [");
-	expect($src)->toContain("'modern' => __('Modern')");
-	expect($src)->toContain("'legacy' => __('Legacy')");
-	expect($src)->toContain("'default'       => 'modern',");
+	$saved     = [$settings ?? null, $settings_user ?? null];
+	$savedUser = $_SESSION['sess_user_id'] ?? null;
+	unset($_SESSION['sess_user_id']);
+
+	try {
+		require dirname(__DIR__, 4) . '/include/global_settings.php';
+
+		$field = $settings_user['general']['page_filter_format'];
+
+		expect($field['method'])->toBe('drop_array')
+			->and($field['default'])->toBe('modern')
+			->and($field['array'])->toBe(['modern' => __('Modern'), 'legacy' => __('Legacy')]);
+	} finally {
+		[$settings, $settings_user] = $saved;
+
+		if ($savedUser !== null) {
+			$_SESSION['sess_user_id'] = $savedUser;
+		}
+	}
 });
 
 test('filter_layouts_user_format defaults to modern without an authenticated user', function () {

@@ -208,7 +208,7 @@ $cases['full-disk'] = function () : void {
 	$template = str_repeat('x', 200000);
 	$info     = ['name' => 'Full', 'author' => 'Fixture'];
 
-	$target = 'Full.xml.gz';
+	$target                  = 'Full.xml.gz';
 	$files                   = [];
 	$debug                   = '';
 	$GLOBALS['package_file'] = '';

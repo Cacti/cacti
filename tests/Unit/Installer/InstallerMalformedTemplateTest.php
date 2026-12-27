@@ -34,6 +34,8 @@ foreach (['lib/xml.php' => ['xml2array', 'get_children'], 'lib/import.php' => ['
 	}
 }
 
+beforeEach()->saveGlobals('import_messages');
+
 test('malformed templates return failure before database work', function (string $xml) {
 	$GLOBALS['config']['library_path'] = dirname(__DIR__, 3) . '/lib';
 	$GLOBALS['import_messages']        = [];

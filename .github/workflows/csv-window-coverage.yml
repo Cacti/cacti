@@ -16,7 +16,7 @@ on:
       - 'tests/Unit/Core/Rrd/CsvWindowResolutionContractTest.php'
       - 'tests/Unit/Core/Rrd/PercentileResolutionBehaviorTest.php'
       - 'tests/Unit/Ui/Graph/PercentileContractTest.php'
-      - 'tests/Unit/RrdResolutionStepQueryTest.php'
+      - 'tests/Unit/Security/SqlInjection/RrdResolutionStepQueryTest.php'
       - 'tests/integration/RrdtoolProcessIntegrationTest.php'
       - 'tests/integration/GraphVariablesDivisorContractTest.php'
       - 'tests/bootstrap-unit.php'
@@ -37,7 +37,7 @@ on:
       - 'tests/Unit/Core/Rrd/CsvWindowResolutionContractTest.php'
       - 'tests/Unit/Core/Rrd/PercentileResolutionBehaviorTest.php'
       - 'tests/Unit/Ui/Graph/PercentileContractTest.php'
-      - 'tests/Unit/RrdResolutionStepQueryTest.php'
+      - 'tests/Unit/Security/SqlInjection/RrdResolutionStepQueryTest.php'
       - 'tests/integration/RrdtoolProcessIntegrationTest.php'
       - 'tests/integration/GraphVariablesDivisorContractTest.php'
       - 'tests/bootstrap-unit.php'
@@ -94,7 +94,7 @@ jobs:
             tests/Unit/Core/Rrd/CsvWindowResolutionContractTest.php \
             tests/Unit/Core/Rrd/PercentileResolutionBehaviorTest.php \
             tests/Unit/Ui/Graph/PercentileContractTest.php \
-            tests/Unit/RrdResolutionStepQueryTest.php \
+            tests/Unit/Security/SqlInjection/RrdResolutionStepQueryTest.php \
             tests/integration/RrdtoolProcessIntegrationTest.php \
             tests/integration/GraphVariablesDivisorContractTest.php \
             --coverage \

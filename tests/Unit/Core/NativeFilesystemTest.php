@@ -42,13 +42,13 @@ it('checks every entry before changing files', function () {
 	touch($second);
 	expect(CactiFilesystem::exists([$first, $second]))->toBeTrue()
 		->and(fn () => CactiFilesystem::remove([$first, "bad\0name"]))->toThrow(RuntimeException::class)
-		->and(file_exists($first))->toBeTrue()
+		->and($first)->toBeFile()
 		->and(fn () => CactiFilesystem::remove($this->root . '/.'))->toThrow(RuntimeException::class)
 		->and(fn () => CactiFilesystem::remove('/'))->toThrow(RuntimeException::class)
 		->and(fn () => CactiFilesystem::mkdir($first))->toThrow(RuntimeException::class)
 		->and(fn () => CactiFilesystem::readFile(''))->toThrow(RuntimeException::class);
 	CactiFilesystem::remove([$first, $second, $this->root . '/missing']);
-	expect(file_exists($first))->toBeFalse()->and(file_exists($second))->toBeFalse();
+	expect($first)->not->toBeFile()->and($second)->not->toBeFile();
 });
 
 it('keeps newer copies and refuses to replace a move destination unless forced', function () {
@@ -71,7 +71,7 @@ it('keeps newer copies and refuses to replace a move destination unless forced',
 	}
 
 	CactiFilesystem::rename($old, $new, true);
-	expect(file_exists($old))->toBeFalse()
+	expect($old)->not->toBeFile()
 		->and(fn () => CactiFilesystem::copy($old, $new))->toThrow(RuntimeException::class);
 });
 
@@ -114,7 +114,7 @@ it('removes a tree without following its links', function () {
 	CactiFilesystem::dumpFile($outside . '/data', 'original');
 	symlink($outside, $tree . '/link');
 	CactiFilesystem::remove($tree);
-	expect(file_exists($tree))->toBeFalse()
+	expect($tree)->not->toBeFile()
 		->and(file_get_contents($outside . '/data'))->toBe('original');
 })->skip(DIRECTORY_SEPARATOR !== '/');
 

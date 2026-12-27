@@ -87,6 +87,8 @@ function run_recovery(array $reads, bool $notifications_fail = false) {
 	];
 }
 
+beforeEach()->saveGlobals('recovery_logs', 'recovery_notifications_fail', 'recovery_reads', 'recovery_writes');
+
 test('a recovery that cannot read its rows ends and is reported as failed', function ($reads, $failed, $errors) {
 	expect(run_recovery($reads))->toBe(['failed' => $failed, 'online' => 1, 'errors' => $errors]);
 })->with([

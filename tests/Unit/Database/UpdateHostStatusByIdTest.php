@@ -25,7 +25,7 @@
  * id the read used.
  *
  * This is the structural half: the shipped statement must select and bind
- * on id. Issue7427UpdateHostStatusByIdIntegrationTest.php runs the function
+ * on id. UpdateHostStatusByIdIntegrationTest.php runs the function
  * against a real connection and proves the sibling row survives.
  */
 

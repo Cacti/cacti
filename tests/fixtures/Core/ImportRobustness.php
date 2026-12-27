@@ -156,6 +156,7 @@ $cases['package-details'] = function () : void {
 
 		try {
 			$details = \import_package_get_details($file);
+
 			if (str_contains($bytes, '>!</publickeyname>')) {
 				check($details['public_key_name'] === '', 'Invalid key name did not yield an empty string');
 			}
@@ -205,20 +206,20 @@ $cases['object-shape'] = function () : void {
 foreach (['cdef', 'vdef', 'data_template'] as $type) {
 	$cases['rollback-' . $type] = function () use ($type) : void {
 		$conn = database(template_tables([
-			'cdef_items' => 'id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT, cdef_id INTEGER, sequence INTEGER, type INTEGER, value TEXT',
-			'vdef_items' => 'id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT, vdef_id INTEGER, sequence INTEGER, type INTEGER, value TEXT',
-			'data_template_rrd' => 'id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT, data_template_id INTEGER, local_data_id INTEGER DEFAULT 0',
+			'cdef_items'           => 'id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT, cdef_id INTEGER, sequence INTEGER, type INTEGER, value TEXT',
+			'vdef_items'           => 'id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT, vdef_id INTEGER, sequence INTEGER, type INTEGER, value TEXT',
+			'data_template_rrd'    => 'id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT, data_template_id INTEGER, local_data_id INTEGER DEFAULT 0',
 			'data_template_data'   => 'id INTEGER PRIMARY KEY AUTOINCREMENT, data_template_id INTEGER, local_data_id INTEGER DEFAULT 0, data_source_profile_id INTEGER, rrd_step INTEGER',
 			'data_source_profiles' => "id INTEGER PRIMARY KEY, hash TEXT DEFAULT '', name TEXT DEFAULT '', step INTEGER, heartbeat INTEGER, `default` TEXT DEFAULT ''",
 		]));
 		$GLOBALS['fields_cdef_edit']        = ['name' => []];
 		$GLOBALS['struct_data_source']      = ['data_source_profile_id' => []];
 		$GLOBALS['struct_data_source_item'] = [];
-		$hash = object_hash($type, 'a');
-		$ds   = $type === 'data_template' ? '<ds><data_source_profile_id>1</data_source_profile_id></ds><data/>' : '';
-		$GLOBALS['preview_only'] = true;
-		$xml = "<cacti><$hash><name>Demo</name>$ds</$hash></cacti>";
-		$preview = \import_xml_data($xml, false, 1);
+		$hash                               = object_hash($type, 'a');
+		$ds                                 = $type === 'data_template' ? '<ds><data_source_profile_id>1</data_source_profile_id></ds><data/>' : '';
+		$GLOBALS['preview_only']            = true;
+		$xml                                = "<cacti><$hash><name>Demo</name>$ds</$hash></cacti>";
+		$preview                            = \import_xml_data($xml, false, 1);
 		check(($preview[$type][0]['title'] ?? '') === 'Demo', "Missing $type preview without items");
 		check((int) $conn->query("SELECT COUNT(*) FROM $type")->fetchColumn() === 0, "Preview persisted a $type");
 		$GLOBALS['preview_only'] = false;
@@ -229,8 +230,8 @@ foreach (['cdef', 'vdef', 'data_template'] as $type) {
 		check((int) $conn->query("SELECT COUNT(*) FROM $type")->fetchColumn() === 0, "A broken $type left a parent record");
 		check(!$conn->inTransaction(), "A broken $type left a transaction open");
 
-		$child = object_hash($type . '_item', 'c');
-		$xml   = str_replace('item_000', $child, $xml);
+		$child  = object_hash($type . '_item', 'c');
+		$xml    = str_replace('item_000', $child, $xml);
 		$tables = $type === 'data_template' ? [$type, 'data_template_data', 'data_template_rrd'] : [$type, $type . '_items'];
 
 		foreach ($tables as $table) {
@@ -263,8 +264,8 @@ $cases['transaction-owner'] = function () : void {
 		}
 	});
 	$GLOBALS['fields_cdef_edit'] = ['name' => []];
-	$hash = object_hash('cdef', 'a');
-	$xml = "<cacti><$hash><name>Demo</name><items/></$hash></cacti>";
+	$hash                        = object_hash('cdef', 'a');
+	$xml                         = "<cacti><$hash><name>Demo</name><items/></$hash></cacti>";
 
 	$conn->beginTransaction();
 	$GLOBALS['preview_only'] = true;

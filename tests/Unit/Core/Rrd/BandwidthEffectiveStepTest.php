@@ -35,6 +35,8 @@ if (preg_match('/function bandwidth_summation\(.*?^}\R/ms', $source, $matches) !
 
 eval('namespace BandwidthEffectiveStepTest;' . $matches[0]); // nosemgrep: php.lang.security.eval-use.eval-use
 
+beforeEach()->saveGlobals('bandwidth_fetch_result');
+
 beforeEach(function (): void {
 	$GLOBALS['bandwidth_fetch_result'] = [
 		'data_source_names' => ['traffic'],

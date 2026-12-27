@@ -57,6 +57,8 @@ function form_target_filter(string $format) : CactiTableFilter {
 	return $filter;
 }
 
+beforeEach()->saveGlobals('form_id', 'form_open');
+
 beforeEach(function () {
 	$GLOBALS['form_id']   = null;
 	$GLOBALS['form_open'] = false;
@@ -115,9 +117,8 @@ test('a filter drawn inside an editor form adds no form of its own (#9234)', fun
 		->and(substr_count($html, '</form>'))->toBe(1)
 		->and($html)->toContain("id='graph_edit'")
 		// The editor fields from the filter and after it are all inside the one form.
-		->and(strpos($html, "name='host_id'"))->toBeGreaterThan(strpos($html, '<form'))
-		->and(strpos($html, "name='local_graph_id'"))->toBeGreaterThan(strpos($html, '<form'))
-		->and(strpos($html, "name='title'"))->toBeLessThan(strpos($html, '</form>'))
+		->and($html)->toContainInOrder('<form', "name='host_id'", "name='title'", '</form>')
+		->and($html)->toContainInOrder('<form', "name='local_graph_id'", "name='title'", '</form>')
 		// Saving the editor must not be turned into a filter reload.
 		->and($html)->not->toContain("$('#graphs').submit(")
 		// Saved layouts would move the fields into a dialog outside the form.

@@ -67,7 +67,7 @@ test('structured copies follow the file destination and verbosity without changi
 	$config[OPTIONS_CLI]['log_destination'] = 1;
 	$config[OPTIONS_CLI]['log_verbosity']   = POLLER_VERBOSITY_NONE;
 	cacti_log('disabled');
-	expect(file_exists($this->json))->toBeFalse();
+	expect($this->json)->not->toBeFile();
 
 	$config[OPTIONS_CLI]['log_verbosity']   = POLLER_VERBOSITY_LOW;
 	$config[OPTIONS_CLI]['log_destination'] = 2;
@@ -156,11 +156,11 @@ test('rotation keeps same-day archives and expires only dated regular files', fu
 	touch($this->json . '-20250101.other');
 	$sink->write(LogEvent::legacy('one', 'TEST'));
 	$sink->rotate($date, 0);
-	expect(file_exists($this->json . '-20250101'))->toBeTrue();
+	expect($this->json . '-20250101')->toBeFile();
 	$sink->write(LogEvent::legacy('two', 'TEST'));
 	$sink->rotate($date, 7);
-	expect(file_exists($this->json . '-20250101'))->toBeFalse();
-	expect(file_exists($this->json . '-20250101.other'))->toBeTrue();
+	expect($this->json . '-20250101')->not->toBeFile();
+	expect($this->json . '-20250101.other')->toBeFile();
 	expect(file_get_contents($this->json . '-20260305'))->toContain('one');
 	expect(file_get_contents($this->json . '-20260305-1'))->toContain('two');
 });
@@ -229,8 +229,8 @@ test('rotation refuses to modify the primary log directory', function () {
 	touch($this->json);
 	chmod($this->json, 0600);
 	Dispatcher::rotate($this->dir, $this->dir . '/cacti.log', new DateTimeImmutable(), 1);
-	expect(file_exists($this->json))->toBeTrue();
-	expect(file_exists($this->json . '.lock'))->toBeFalse();
+	expect($this->json)->toBeFile();
+	expect($this->json . '.lock')->not->toBeFile();
 });
 
 test('a recursive or broken PSR string conversion cannot stop a poll', function () {
@@ -253,7 +253,7 @@ test('a web root cannot be used as the JSON output directory', function () {
 		$_SERVER['DOCUMENT_ROOT']          = $this->dir;
 		$GLOBALS['config']['log_json_dir'] = $this->dir;
 		cacti_log('outside only');
-		expect(file_exists($this->json))->toBeFalse();
+		expect($this->json)->not->toBeFile();
 	} finally {
 		if ($old === null) {
 			unset($_SERVER['DOCUMENT_ROOT']);

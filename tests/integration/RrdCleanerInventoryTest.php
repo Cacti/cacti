@@ -9,8 +9,9 @@ require_once dirname(__DIR__, 2) . '/lib/rrdcleaner.php';
 beforeEach(function () {
 	global $config, $database_sessions, $database_hostname, $database_port, $database_default;
 
+	// ->skip() on this hook is checked only after the hook runs, so leave before the setup it guards
 	if (!getenv('CACTI_TEST_MYSQL_DSN')) {
-		$this->markTestSkipped('Requires a disposable Cacti database');
+		return;
 	}
 	$this->db = new PDO(getenv('CACTI_TEST_MYSQL_DSN'), getenv('CACTI_TEST_MYSQL_USER'), getenv('CACTI_TEST_MYSQL_PASS'), [
 		PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT
@@ -36,7 +37,7 @@ beforeEach(function () {
 	mkdir($this->root, 0700, true);
 	$this->original_rra = $config['rra_path'] ?? null;
 	$config['rra_path'] = $this->root;
-});
+})->skip(fn () => !getenv('CACTI_TEST_MYSQL_DSN'), 'Requires a disposable Cacti database');
 
 afterEach(function () {
 	global $config, $database_sessions, $database_hostname, $database_port, $database_default;
@@ -70,6 +71,7 @@ test('an RRA directory that cannot be read leaves the list unchanged', function 
 		clearstatcache(true);
 
 		if (is_readable($this->root) && is_executable($this->root)) {
+			// Known only after the permission change above, which some users bypass.
 			$this->markTestSkipped('Filesystem permissions allow this user to read mode 0000');
 		}
 		expect(fn () => rrdclean_publish_inventory(rrdclean_local_entries($this->root, $this->archive), $this->root))

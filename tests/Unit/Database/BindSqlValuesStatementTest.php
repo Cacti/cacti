@@ -160,6 +160,8 @@ function only_query() : array {
 	return [$sql, $params];
 }
 
+beforeEach()->saveGlobals('bind_sql_unit');
+
 beforeEach(function () : void {
 	$GLOBALS['bind_sql_unit'] = ['queries' => [], 'results' => [], 'commands' => []];
 });

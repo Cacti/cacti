@@ -93,17 +93,17 @@ function boost_test_seed_common(PDO $conn): void {
 	// three local_data_ids owned by process_handler=1, one owned by a
 	// different child (must never appear in that child's results), one
 	// past the flush watermark (must be excluded by local_data_id <= $last_id)
-	$conn->exec("INSERT INTO poller_output_boost_local_data_ids VALUES (1, 1)");
-	$conn->exec("INSERT INTO poller_output_boost_local_data_ids VALUES (2, 1)");
-	$conn->exec("INSERT INTO poller_output_boost_local_data_ids VALUES (3, 1)");
-	$conn->exec("INSERT INTO poller_output_boost_local_data_ids VALUES (4, 2)"); // other child
-	$conn->exec("INSERT INTO poller_output_boost_local_data_ids VALUES (99, 1)"); // beyond $last_id
+	$conn->exec('INSERT INTO poller_output_boost_local_data_ids VALUES (1, 1)');
+	$conn->exec('INSERT INTO poller_output_boost_local_data_ids VALUES (2, 1)');
+	$conn->exec('INSERT INTO poller_output_boost_local_data_ids VALUES (3, 1)');
+	$conn->exec('INSERT INTO poller_output_boost_local_data_ids VALUES (4, 2)'); // other child
+	$conn->exec('INSERT INTO poller_output_boost_local_data_ids VALUES (99, 1)'); // beyond $last_id
 
-	$conn->exec("INSERT INTO data_local VALUES (1, 10)");
-	$conn->exec("INSERT INTO data_local VALUES (2, 20)");
-	$conn->exec("INSERT INTO data_local VALUES (3, 30)");
-	$conn->exec("INSERT INTO data_local VALUES (4, 40)");
-	$conn->exec("INSERT INTO data_local VALUES (99, 90)");
+	$conn->exec('INSERT INTO data_local VALUES (1, 10)');
+	$conn->exec('INSERT INTO data_local VALUES (2, 20)');
+	$conn->exec('INSERT INTO data_local VALUES (3, 30)');
+	$conn->exec('INSERT INTO data_local VALUES (4, 40)');
+	$conn->exec('INSERT INTO data_local VALUES (99, 90)');
 }
 
 test('single-table fast path returns rows filtered by last_id and process_handler, sorted by local_data_id/timestamp/rrd_name', function () {

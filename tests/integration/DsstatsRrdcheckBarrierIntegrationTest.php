@@ -96,9 +96,8 @@ beforeEach(function () {
 
 	$this->db_globals = [$database_sessions, $database_hostname, $database_port, $database_default];
 
+	// ->skip() on this hook is checked only after the hook runs, so leave before the setup it guards
 	if (!function_exists('pcntl_fork')) {
-		test()->markTestSkipped('ext-pcntl not available; cannot fork a real late-registering child.');
-
 		return;
 	}
 
@@ -108,14 +107,14 @@ beforeEach(function () {
 	// without ever calling unlink() on a path that may not exist --
 	// PHPUnit 10+ surfaces E_WARNING from a failed unlink() as a test
 	// warning even under the "@" operator.
-	$this->dbFileBase = tempnam(sys_get_temp_dir(), 'cacti_barrier_handoff_');
+	$this->dbFileBase  = tempnam(sys_get_temp_dir(), 'cacti_barrier_handoff_');
 	$this->dbFile      = $this->dbFileBase . '.sqlite';
 
 	$setup = new PDO('sqlite:' . $this->dbFile);
 	$setup->exec('PRAGMA busy_timeout = 5000');
 	$setup->exec('CREATE TABLE processes (pid INTEGER, tasktype TEXT, taskname TEXT, taskid INTEGER)');
 	$setup = null;
-});
+})->skip(fn () => !function_exists('pcntl_fork'), 'ext-pcntl not available; cannot fork a real late-registering child.');
 
 afterEach(function () {
 	global $database_sessions, $database_hostname, $database_port, $database_default;

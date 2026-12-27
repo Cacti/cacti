@@ -33,7 +33,7 @@
  *   guard_shell_exec_result()   - string|false|null from shell_exec()
  *   guard_preg_match_offsets()  - nullable offsets from preg_match captures
  *   guard_version_bits()        - float|int input cast before bitwise ops
- *   guard_pclose()              - resource|false from popen()
+ *   phpstan_guard_pclose()              - resource|false from popen()
  *   guard_foreach_iterable()    - array|false before foreach
  */
 
@@ -121,10 +121,10 @@ function guard_version_bits(float|int $newver, bool $hex): int|string {
 	return $hex ? dechex($newver) : $newver;
 }
 
-// --- Stub: guard_pclose (pattern from lib/rrd.php, poller/cmd.php) ---
+// --- Stub: phpstan_guard_pclose (pattern from lib/rrd.php, poller/cmd.php) ---
 // popen() returns resource|false. pclose() must not be called on false.
 
-function guard_pclose(mixed $fp): bool {
+function phpstan_guard_pclose(mixed $fp): bool {
 	if ($fp !== false) {
 		// In production: pclose($fp)
 		return true;
@@ -403,25 +403,25 @@ test('version_bits: large version number hex mode', function () {
 });
 
 // =====================================================================
-// guard_pclose tests
+// phpstan_guard_pclose tests
 // =====================================================================
 
 test('pclose: non-false handle returns true', function () {
-	expect(guard_pclose(true))->toBeTrue();
+	expect(phpstan_guard_pclose(true))->toBeTrue();
 });
 
 test('pclose: integer handle (resource sim) returns true', function () {
-	expect(guard_pclose(1))->toBeTrue();
+	expect(phpstan_guard_pclose(1))->toBeTrue();
 });
 
 test('pclose: false handle returns false', function () {
-	expect(guard_pclose(false))->toBeFalse();
+	expect(phpstan_guard_pclose(false))->toBeFalse();
 });
 
 test('pclose: null handle returns false', function () {
 	// null !== false, so guard passes; null would cause pclose() to warn in
 	// production, but the guard pattern only tests for false specifically.
-	expect(guard_pclose(null))->toBeTrue();
+	expect(phpstan_guard_pclose(null))->toBeTrue();
 });
 
 // =====================================================================

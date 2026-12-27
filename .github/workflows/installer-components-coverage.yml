@@ -13,7 +13,7 @@ on:
       - 'lib/installer.php'
       - 'install/**'
       - 'cli/prepare_install.sh'
-      - 'phpunit-installer-components.xml'
+      - 'tests/phpunit-installer-components.xml'
       - 'tests/Unit/Installer/InstallerComponentsTest.php'
   pull_request:
     branches: [develop]
@@ -27,7 +27,7 @@ on:
       - 'lib/installer.php'
       - 'install/**'
       - 'cli/prepare_install.sh'
-      - 'phpunit-installer-components.xml'
+      - 'tests/phpunit-installer-components.xml'
       - 'tests/Unit/Installer/InstallerComponentsTest.php'
   workflow_dispatch:
 
@@ -47,6 +47,6 @@ jobs:
     uses: ./.github/workflows/script-coverage.yml
     with:
       job-name: Installer components PHP ${{ matrix.php }} 100% coverage
-      phpunit-config: phpunit-installer-components.xml
+      phpunit-config: tests/phpunit-installer-components.xml
       php-version: ${{ matrix.php }}
       min-coverage: 100

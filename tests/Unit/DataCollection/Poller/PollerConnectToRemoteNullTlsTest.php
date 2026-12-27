@@ -68,6 +68,8 @@ PHP;
 	return json_decode(implode("\n", $output), true) ?? ['output' => implode("\n", $output)];
 }
 
+beforeEach()->saveGlobals('row');
+
 test('a collector without TLS settings connects although its TLS columns are NULL', function () {
 	expect(array_slice(_connect_args([]), 7))->toBe([false, '', '', '', '', true]);
 });

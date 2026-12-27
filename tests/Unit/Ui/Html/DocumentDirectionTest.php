@@ -36,7 +36,7 @@ function document_direction_verdict(array $scenario = ['0']) : array {
 	$key = implode(' ', $scenario);
 
 	if (!isset($verdicts[$key])) {
-		$verdicts[$key] = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/document_direction_probe.php', $scenario);
+		$verdicts[$key] = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Unit/document_direction_probe.php', $scenario);
 	}
 
 	return $verdicts[$key];

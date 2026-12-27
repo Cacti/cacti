@@ -269,6 +269,12 @@ beforeAll(function () : void {
 	cacti_fixture_source_function(expiry_root() . '/user_admin.php', 'user', __NAMESPACE__);
 });
 
+beforeEach()->saveGlobals(
+	'actions', 'auth_realms', 'error', 'expiry_cells', 'expiry_disable_before_stamp', 'expiry_filters',
+	'expiry_list_rows', 'expiry_list_sql', 'expiry_request', 'expiry_sign_in',
+	'expiry_upgrade_columns', 'item_rows'
+);
+
 beforeEach(function () : void {
 	global $database_sessions, $database_hostname, $database_port, $database_default;
 
@@ -627,7 +633,7 @@ test('the 1.3.0 upgrade adds the disabled reason column once and can be rerun', 
 	// upgrade_to_1_3_0() runs it
 	cacti_fixture_source_block(expiry_root() . '/install/upgrades/1_3_0.php', __NAMESPACE__, '/^(\tupgrade_user_auth_disabled_reason_1_3_0\(\);)$/m');
 
-	expect(count($GLOBALS['expiry_upgrade_columns']))->toBe(3);
+	expect($GLOBALS['expiry_upgrade_columns'])->toHaveCount(3);
 });
 
 test('User Management marks and filters accounts disabled for inactivity and shows the days since the last login', function (int $status, string $where) : void {

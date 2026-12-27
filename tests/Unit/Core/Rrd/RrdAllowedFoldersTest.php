@@ -77,22 +77,22 @@ afterEach(function (): void {
 });
 
 test('an RRDfile in the RRA folder may be written', function (): void {
-	expect(rrd_path_is_writable_location(CACTI_PATH_RRA . '/1/1.rrd'))->toBeTrue()
-		->and(rrd_path_is_writable_location(CACTI_PATH_RRA . '/../1.rrd'))->toBeFalse();
+	expect(CACTI_PATH_RRA . '/1/1.rrd')->toPassRrdPathCheck()
+		->and(CACTI_PATH_RRA . '/../1.rrd')->not->toPassRrdPathCheck();
 });
 
 test('an RRDfile elsewhere may be written only when its folder is listed', function (): void {
 	$options = &rrd_folder_test_options();
 	$inside  = $this->root . '/disk2/device/1.rrd';
 
-	expect(rrd_path_is_writable_location($inside))->toBeFalse();
+	expect($inside)->not->toPassRrdPathCheck();
 
 	$options['rrd_additional_paths'] = "relative\n  " . $this->root . "/disk2/ \r\n" . $this->root . '/missing';
 
-	expect(rrd_path_is_writable_location($inside))->toBeTrue()
-		->and(rrd_path_is_writable_location($this->root . '/disk22/1.rrd'))->toBeFalse()
-		->and(rrd_path_is_writable_location($this->root . '/disk2/../disk22/1.rrd'))->toBeFalse()
-		->and(rrd_path_is_writable_location($this->root . '/missing/1.rrd'))->toBeFalse();
+	expect($inside)->toPassRrdPathCheck()
+		->and($this->root . '/disk22/1.rrd')->not->toPassRrdPathCheck()
+		->and($this->root . '/disk2/../disk22/1.rrd')->not->toPassRrdPathCheck()
+		->and($this->root . '/missing/1.rrd')->not->toPassRrdPathCheck();
 });
 
 test('a folder that is missing, relative or the root of the file system is not used', function (): void {

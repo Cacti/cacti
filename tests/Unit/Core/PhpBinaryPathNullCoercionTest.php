@@ -102,13 +102,10 @@ test('poller maintenance casts the binary path before escaping it', function ():
 test('no shipped file escapes the binary path without casting it first', function (): void {
 	$root = dirname(__DIR__, 3);
 
-	if (!function_exists('exec') || str_contains((string) ini_get('disable_functions'), 'exec')) {
-		test()->markTestSkipped('exec is disabled, so the shipped file list is unavailable');
-	}
-
 	exec('git -C ' . escapeshellarg($root) . ' ls-files "*.php"', $tracked, $status);
 
 	if ($status !== 0 || $tracked === []) {
+		// Known only after running the command above.
 		test()->markTestSkipped('not a git checkout, so the shipped file list is unknown');
 	}
 
@@ -131,7 +128,7 @@ test('no shipped file escapes the binary path without casting it first', functio
 
 	// there were 21 of these; a new one is easier to add than to notice
 	expect($unguarded)->toBe([]);
-});
+})->skip(fn () => !function_exists('exec') || str_contains((string) ini_get('disable_functions'), 'exec'), 'exec is disabled, so the shipped file list is unavailable');
 
 /**
  * The callers treat an unset path as "assume it is on the PATH", so the cast

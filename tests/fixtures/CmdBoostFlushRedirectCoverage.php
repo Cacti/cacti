@@ -20,7 +20,7 @@ if ($source === false) {
 	throw new RuntimeException('Unable to read cmd.php for the Boost flush guard probe.');
 }
 
-$needle = "if (read_config_option('boost_rrd_update_enable') == 'on') {";
+$needle  = "if (read_config_option('boost_rrd_update_enable') == 'on') {";
 $targets = [];
 
 foreach (explode("\n", $source) as $index => $text) {

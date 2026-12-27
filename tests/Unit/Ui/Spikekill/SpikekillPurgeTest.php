@@ -71,6 +71,8 @@ function spike_purge(string $folder, array $files, array|false $paths) : array {
 	return $left;
 }
 
+beforeEach()->saveGlobals('spike_purge_folder', 'spike_purge_paths', 'spike_purge_queries');
+
 beforeEach(function () : void {
 	$this->base = dirname(CACTI_PATH_RRA);
 

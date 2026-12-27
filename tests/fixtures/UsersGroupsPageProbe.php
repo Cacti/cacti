@@ -345,15 +345,15 @@ switch ($scenario) {
 		slice('lib/html_utility.php', 'cacti_redirect_host_key');
 		slice('lib/html_utility.php', 'validate_redirect_url');
 
-		$block = "/^(\\tif \\(isset\\(\\\$_SERVER\\['HTTP_REFERER'\\]\\)\\) \\{\\n\\t\\t\\\$referer = \\\$_SERVER\\['HTTP_REFERER'\\];\\n.*?\\n\\t\\}\\n)/ms";
+		$block                  = "/^(\\tif \\(isset\\(\\\$_SERVER\\['HTTP_REFERER'\\]\\)\\) \\{\\n\\t\\t\\\$referer = \\\$_SERVER\\['HTTP_REFERER'\\];\\n.*?\\n\\t\\}\\n)/ms";
 		$_SERVER['SERVER_NAME'] = 'cacti.example';
 
 		foreach ([
-			'https://elsewhere.example/steal'                       => 'graph_view.php',
-			'javascript:alert(1)'                                   => 'graph_view.php',
-			'graph_view.php?action=tree&predefined_timespan=7'      => 'graph_view.php?action=tree',
+			'https://elsewhere.example/steal'                         => 'graph_view.php',
+			'javascript:alert(1)'                                     => 'graph_view.php',
+			'graph_view.php?action=tree&predefined_timespan=7'        => 'graph_view.php?action=tree',
 			'https://cacti.example/cacti/graphs.php?action=edit&id=3' => '/cacti/graphs.php?action=edit&id=3',
-			'auth_profile.php?action=edit'                          => 'graph_view.php',
+			'auth_profile.php?action=edit'                            => 'graph_view.php',
 		] as $referer => $expected) {
 			$_SESSION                = [];
 			$_SERVER['HTTP_REFERER'] = $referer;
@@ -381,8 +381,8 @@ switch ($scenario) {
 		break;
 	case 'password-prompt':
 		// an account without a password is not asked for its current one
-		$prompt = "/^(if \\(\\\$skip_current\\) \\{\\n\\t\\\$title_message.*?\\n\\}\\n)/ms";
-		$name   = "/^<\\?php (if \\(\\\$skip_current\\) \\{ \\?>\\n.*?<\\?php \\} \\?>\\n)/ms";
+		$prompt = '/^(if \\(\\$skip_current\\) \\{\\n\\t\\$title_message.*?\\n\\}\\n)/ms';
+		$name   = '/^<\\?php (if \\(\\$skip_current\\) \\{ \\?>\\n.*?<\\?php \\} \\?>\\n)/ms';
 
 		check(region('auth_changepassword.php', $prompt, ['skip_current' => true])['title_message'], 'Please enter your new Cacti password.', 'the prompt without a password');
 		check(region('auth_changepassword.php', $prompt, ['skip_current' => false])['title_message'], 'Please enter your current password and your new<br>Cacti password.', 'the prompt with a password');
@@ -447,7 +447,7 @@ switch ($scenario) {
 	case 'user-device-filter':
 	case 'group-device-filter':
 		// the device permission filter stays on the device tab
-		$file = $scenario === 'user-device-filter' ? 'user_admin.php' : 'user_group_admin.php';
+		$file                       = $scenario === 'user-device-filter' ? 'user_admin.php' : 'user_group_admin.php';
 		$GLOBALS['fixture_request'] = ['id' => 4];
 
 		slice($file, 'device_filter');
@@ -466,7 +466,7 @@ switch ($scenario) {
 		break;
 	case 'user-template-action':
 		// the replace-settings action posts the template user under the name its handler reads
-		$vars = region('user_admin.php', "/^(\\t\\t\\\$form_data = \\[\\n.*?\\n\\t\\t\\];\\n)/ms", [
+		$vars = region('user_admin.php', '/^(\\t\\t\\$form_data = \\[\\n.*?\\n\\t\\t\\];\\n)/ms', [
 			'actions'     => [5 => 'Replace User Settings'],
 			'auth_realms' => [],
 			'user_realm'  => 0,
@@ -583,7 +583,7 @@ switch ($scenario) {
 		// a valid token, and a refused request changes nothing
 		$post = $scenario === 'profile-post-clear';
 
-		$_SERVER['REQUEST_METHOD']     = $post ? 'POST' : 'GET';
+		$_SERVER['REQUEST_METHOD']      = $post ? 'POST' : 'GET';
 		$GLOBALS['fixture_token_valid'] = $post;
 		$GLOBALS['fixture_request']     = $scenario === 'profile-get-reset'
 			? ['action' => 'reset_default', 'name' => 'default_view_mode']
@@ -624,7 +624,7 @@ switch ($scenario) {
 			return $stored[$params[0]] ?? '';
 		};
 
-		$vars = region('user_group_admin.php', "/^(\\t\\tforeach \\(\\\$tab_fields as \\\$field_name => \\\$field_array\\) \\{\\n.*?\\n\\t\\t\\}\\n)/ms", [
+		$vars = region('user_group_admin.php', '/^(\\t\\tforeach \\(\\$tab_fields as \\$field_name => \\$field_array\\) \\{\\n.*?\\n\\t\\t\\}\\n)/ms', [
 			'form_array' => [],
 			'tab_fields' => [
 				'default_view_mode' => ['method' => 'drop_array'],

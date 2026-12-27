@@ -68,10 +68,6 @@ function rrd_mutation_run_process(array $arguments) : string|false {
 test('RRD XML mutation transaction restores through the real binary', function () {
 	$binary = getenv('RRDTOOL_TEST_BINARY');
 
-	if (!is_string($binary) || !is_executable($binary)) {
-		$this->markTestSkipped('Set RRDTOOL_TEST_BINARY to an executable RRDtool binary.');
-	}
-
 	$directory = sys_get_temp_dir() . '/cacti-rrd-mutation-integration-' . bin2hex(random_bytes(6));
 	mkdir($directory, 0700, true);
 	$file = $directory . "/device's metrics.rrd";
@@ -113,4 +109,4 @@ test('RRD XML mutation transaction restores through the real binary', function (
 
 		rmdir($directory);
 	}
-});
+})->skip(fn () => !is_string(getenv('RRDTOOL_TEST_BINARY')) || !is_executable(getenv('RRDTOOL_TEST_BINARY')), 'Set RRDTOOL_TEST_BINARY to an executable RRDtool binary.');

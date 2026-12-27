@@ -82,7 +82,7 @@ test('package_private_tmpdir creates a private, mode 0700 directory', function (
 	$dir = package_private_tmpdir();
 
 	try {
-		expect(is_dir($dir))->toBeTrue()
+		expect($dir)->toBeDirectory()
 			->and(fileperms($dir) & 0777)->toBe(0700)
 			->and(substr($dir, -1))->not->toBe('/');
 	} finally {

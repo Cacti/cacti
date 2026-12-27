@@ -50,15 +50,8 @@ test('userland cannot raise E_STRICT, so the removed key is unreachable', functi
 	/* 2048 is the E_STRICT level, spelled numerically because naming the
 	   constant is itself deprecated on PHP 8.4 */
 	$strict = 2048;
-	$raised = false;
 
-	try {
-		trigger_error('probe', $strict);
-	} catch (\ValueError $e) {
-		$raised = true;
-	}
-
-	expect($raised)->toBeTrue();
+	expect(fn () => trigger_error('probe', $strict))->toThrow(\ValueError::class);
 });
 
 test('the error maps name their levels directly instead of patching them in', function () use ($basePath): void {

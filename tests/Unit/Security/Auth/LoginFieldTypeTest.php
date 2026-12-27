@@ -35,6 +35,8 @@ function sanitize_search_string(string $string) : string {
 	return $string;
 }
 
+beforeEach()->saveGlobals('login_field_username');
+
 test('a username posted as a list is read as empty', function () : void {
 	$GLOBALS['login_field_username'] = ['alice'];
 

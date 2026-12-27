@@ -18,7 +18,7 @@ use Cacti\HtmlSanitizer\MarkupFilter;
 use Cacti\HtmlSanitizer\SanitizerPolicy;
 use Cacti\HtmlSanitizer\UrlRule;
 
-function behaviour_links(SanitizerPolicy $policy, string $href): string {
+function link_media_behaviour_links(SanitizerPolicy $policy, string $href): string {
 	return (new MarkupFilter($policy->keepElement('a', 'href')))->clean('<a href="' . htmlspecialchars($href, ENT_QUOTES) . '">x</a>');
 }
 
@@ -28,10 +28,10 @@ test('Links to web and mail addresses are kept and script URLs are removed', fun
 
 	// When links with several schemes are cleaned
 	// Then web and mail links keep their address and the others lose it
-	expect(behaviour_links($policy, 'https://example.org/a?b=c'))->toBe('<a href="https://example.org/a?b=c">x</a>')
-		->and(behaviour_links($policy, 'mailto:ops@example.org'))->toBe('<a href="mailto:ops@example.org">x</a>')
-		->and(behaviour_links($policy, 'javascript:run()'))->toBe('<a>x</a>')
-		->and(behaviour_links($policy, 'data:text/html,hi'))->toBe('<a>x</a>');
+	expect(link_media_behaviour_links($policy, 'https://example.org/a?b=c'))->toBe('<a href="https://example.org/a?b=c">x</a>')
+		->and(link_media_behaviour_links($policy, 'mailto:ops@example.org'))->toBe('<a href="mailto:ops@example.org">x</a>')
+		->and(link_media_behaviour_links($policy, 'javascript:run()'))->toBe('<a>x</a>')
+		->and(link_media_behaviour_links($policy, 'data:text/html,hi'))->toBe('<a>x</a>');
 });
 
 test('A scheme disguised with whitespace, controls or entities is not accepted', function (string $href): void {
@@ -39,7 +39,7 @@ test('A scheme disguised with whitespace, controls or entities is not accepted',
 	$policy = new SanitizerPolicy();
 
 	// When a link hides a script scheme
-	$output = behaviour_links($policy, $href);
+	$output = link_media_behaviour_links($policy, $href);
 
 	// Then the address is removed
 	expect($output)->toBe('<a>x</a>');
@@ -69,10 +69,10 @@ test('Links can be limited to a list of hosts and their subdomains', function ()
 
 	// When links to several hosts are cleaned
 	// Then only example.org and its subdomains keep their address
-	expect(behaviour_links($policy, 'https://example.org/'))->toBe('<a href="https://example.org/">x</a>')
-		->and(behaviour_links($policy, 'https://docs.example.org/'))->toBe('<a href="https://docs.example.org/">x</a>')
-		->and(behaviour_links($policy, 'https://example.org.evil.test/'))->toBe('<a>x</a>')
-		->and(behaviour_links($policy, 'https://example.org@evil.test/'))->toBe('<a>x</a>');
+	expect(link_media_behaviour_links($policy, 'https://example.org/'))->toBe('<a href="https://example.org/">x</a>')
+		->and(link_media_behaviour_links($policy, 'https://docs.example.org/'))->toBe('<a href="https://docs.example.org/">x</a>')
+		->and(link_media_behaviour_links($policy, 'https://example.org.evil.test/'))->toBe('<a>x</a>')
+		->and(link_media_behaviour_links($policy, 'https://example.org@evil.test/'))->toBe('<a>x</a>');
 });
 
 test('Relative links are removed unless the navigation rule accepts them', function (): void {
@@ -82,8 +82,8 @@ test('Relative links are removed unless the navigation rule accepts them', funct
 
 	// When a path-only link is cleaned
 	// Then only the relaxed policy keeps it
-	expect(behaviour_links($strict, '/cacti/index.php'))->toBe('<a>x</a>')
-		->and(behaviour_links($relaxed, '/cacti/index.php'))->toBe('<a href="/cacti/index.php">x</a>');
+	expect(link_media_behaviour_links($strict, '/cacti/index.php'))->toBe('<a>x</a>')
+		->and(link_media_behaviour_links($relaxed, '/cacti/index.php'))->toBe('<a href="/cacti/index.php">x</a>');
 });
 
 test('Plain HTTP addresses are upgraded when the policy asks for it', function (): void {
@@ -91,7 +91,7 @@ test('Plain HTTP addresses are upgraded when the policy asks for it', function (
 	$policy = (new SanitizerPolicy())->upgradeInsecureUrls();
 
 	// When an http link is cleaned
-	$output = behaviour_links($policy, 'http://example.org/x');
+	$output = link_media_behaviour_links($policy, 'http://example.org/x');
 
 	// Then it points to the https address
 	expect($output)->toBe('<a href="https://example.org/x">x</a>');

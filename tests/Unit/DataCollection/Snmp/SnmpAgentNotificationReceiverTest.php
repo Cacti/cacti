@@ -57,6 +57,8 @@ if (preg_match('/function snmpagent_notification\(.*?^}\R/ms', $source, $matches
 
 eval('namespace SnmpAgentNotificationReceiverTest;' . $matches[0]);
 
+beforeEach()->saveGlobals('snmpagent_event_severity', 'snmpagent_notification_logs');
+
 beforeEach(function () {
 	$GLOBALS['snmpagent_notification_receiver_test_prior_config'] = $GLOBALS['config'] ?? null;
 	$GLOBALS['config']                                            = array();

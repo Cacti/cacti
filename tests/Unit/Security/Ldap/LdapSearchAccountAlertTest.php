@@ -130,6 +130,8 @@ PHP;
 	return $result;
 }
 
+beforeEach()->saveGlobals('debounce_calls', 'debounce_last', 'emails', 'logs', 'notification_enabled', 'settings');
+
 test('only a rejected or missing search account is treated as a configuration error', function () {
 	$result = ldap_search_account_alert_run(['attempts' => 0, 'last_alert' => '']);
 

@@ -117,6 +117,10 @@ function automation_reports_automation_stubs(string $repoRoot) : string {
 		PHP;
 }
 
+beforeEach()->saveGlobals(
+	'allowed', 'messages', 'mock_fields', 'mock_params', 'queries', 'updates', 'visible_templates'
+);
+
 describe('automation credential column filtering', function () use ($repoRoot): void {
 	it('refuses all eight SNMP credential columns in api_automation_column_exists(), get_query_fields(), and build_rule_item_filter()', function () use ($repoRoot): void {
 		$apiPath = var_export($repoRoot . '/lib/api_automation.php', true);

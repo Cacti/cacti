@@ -14,27 +14,61 @@
  * here and the sibling graph-render path (GHSA-hcj6-pmvx-fwgr).
  */
 
-$root   = dirname(__DIR__, 4);
-$source = file_get_contents($root . '/lib/rrd.php');
+require_once dirname(__DIR__, 3) . '/Helpers/UnitStubs.php';
+require_once dirname(__DIR__, 4) . '/lib/rrd.php';
 
-test('__rrd_execute strips control characters before executing', function () use ($source) {
-	$pos = strpos($source, 'function __rrd_execute(');
+/**
+ * Run __rrd_execute() against a stand-in rrdtool process and return what the
+ * process received on stdin (null when nothing was written) plus the return value.
+ */
+function rrd_execute_capture(string $command) : array {
+	$capture = tempnam(sys_get_temp_dir(), 'rrdcap');
+	$script  = 'IFS= read -r line; printf "%s" "$line" > ' . escapeshellarg($capture) . '; echo "OK u:0.00 s:0.00 r:0.00"';
+	$proc    = proc_open(['sh', '-c', $script], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 
-	expect($pos)->not->toBeFalse();
+	$process          = new stdClass();
+	$process->process = $proc;
+	$process->stdin   = $pipes[0];
+	$process->stdout  = $pipes[1];
+	$process->stderr  = $pipes[2];
+	$process->alive   = true;
 
-	$end  = strpos($source, "\nfunction ", $pos + 1);
-	$body = substr($source, $pos, $end - $pos);
+	$result   = __rrd_execute($command, false, RRDTOOL_OUTPUT_BOOLEAN, $process);
+	$received = file_get_contents($capture);
 
-	expect($body)->toContain('rrd_strip_control_chars($command_line)');
+	foreach ($pipes as $pipe) {
+		if (is_resource($pipe)) {
+			fclose($pipe);
+		}
+	}
+	proc_close($proc);
+	unlink($capture);
+
+	return [$result, $received];
+}
+
+test('__rrd_execute strips control characters before executing', function () {
+	[$result, $received] = rrd_execute_capture("create /rra/legit.rrd DS:ds:GAUGE:600:0:|query_x|\nfetch /rra/other.rrd AVERAGE");
+
+	// the injected newline never reaches the pipe, so no second command is framed
+	expect($result)->toBeTrue();
+	expect($received)->toBe('create /rra/legit.rrd DS:ds:GAUGE:600:0:|query_x|fetch /rra/other.rrd AVERAGE');
+
+	[$result, $received] = rrd_execute_capture("create /rra/a.rrd\r\n\x00info /rra/b.rrd");
+
+	expect($result)->toBeTrue();
+	expect($received)->toBe('create /rra/a.rrdinfo /rra/b.rrd');
 });
 
-test('rrd_strip_control_chars removes the control bytes that enable pipe injection', function () use ($source) {
-	$pos = strpos($source, 'function rrd_strip_control_chars(');
+test('rrd_strip_control_chars removes the control bytes that enable pipe injection', function () {
+	$controls = '';
 
-	expect($pos)->not->toBeFalse();
+	for ($i = 0; $i <= 0x1f; $i++) {
+		$controls .= chr($i);
+	}
+	$controls .= chr(0x7f);
 
-	$end  = strpos($source, "\nfunction ", $pos + 1);
-	$body = substr($source, $pos, $end - $pos);
-
-	expect($body)->toContain('\x00-\x1f');
+	expect(rrd_strip_control_chars("a{$controls}b"))->toBe('ab');
+	expect(rrd_strip_control_chars("x\r\ny\0z"))->toBe('xyz');
+	expect(rrd_strip_control_chars('graph - DEF:a=/rra/x.rrd:ds:AVERAGE'))->toBe('graph - DEF:a=/rra/x.rrd:ds:AVERAGE');
 });

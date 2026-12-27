@@ -11,11 +11,7 @@ require_once dirname(__DIR__, 3) . '/Helpers/FakeMySQLPDO.php';
 require_once dirname(__DIR__, 4) . '/lib/import.php';
 
 beforeEach(function (): void {
-	global $database_sessions, $database_hostname, $database_port, $database_default;
-
-	$this->session = "$database_hostname:$database_port:$database_default";
-	$this->prior   = $database_sessions[$this->session] ?? null;
-	$this->conn    = new FakeMySQLPDO();
+	$this->conn = FakeMySQLPDO::forCurrentSession();
 
 	$this->conn->exec('CREATE TABLE graph_templates_item (id INTEGER PRIMARY KEY, hash TEXT, graph_template_id INTEGER, local_graph_id INTEGER, local_graph_template_item_id INTEGER)');
 
@@ -35,18 +31,6 @@ beforeEach(function (): void {
 
 	foreach ($rows as $row) {
 		$insert->execute($row);
-	}
-
-	$database_sessions[$this->session] = $this->conn;
-});
-
-afterEach(function (): void {
-	global $database_sessions;
-
-	if ($this->prior === null) {
-		unset($database_sessions[$this->session]);
-	} else {
-		$database_sessions[$this->session] = $this->prior;
 	}
 });
 

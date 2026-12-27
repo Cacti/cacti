@@ -145,6 +145,8 @@ class ChangedPhpCoverageTest(unittest.TestCase):
         with patch.object(GATE.subprocess, 'check_output', side_effect=['merge-base\n', diff]) as command:
             self.assertEqual(GATE.added_lines('base', Path('.')), {'lib/a.php': {5, 6}})
             self.assertIn('merge-base', command.call_args_list[1].args[0])
+            # Pest's own bootstrap under include/ is test code, like tests/.
+            self.assertIn(':(exclude)include/tests/**', command.call_args_list[1].args[0])
 
     def test_missing_entrypoint_fails_even_if_library_is_fully_covered(self):
         result = {'covered': 100, 'executable': 100, 'files': {

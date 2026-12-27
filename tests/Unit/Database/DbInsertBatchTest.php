@@ -36,6 +36,8 @@ class DbInsertBatchRecordingPDO extends FakeMySQLPDO {
 	}
 }
 
+beforeEach()->saveGlobals('database_last_error');
+
 beforeEach(function () {
 	global $database_sessions, $database_hostname, $database_port, $database_default;
 

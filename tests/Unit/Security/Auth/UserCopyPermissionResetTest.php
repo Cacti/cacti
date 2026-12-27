@@ -62,6 +62,8 @@ function reset_user_perms($id) : void {
 	$GLOBALS['user_copy_resets'][] = $id;
 }
 
+beforeEach()->saveGlobals('user_copy_resets', 'user_copy_users');
+
 beforeEach(function () : void {
 	// the template and the existing user share the default reset_perms of 0
 	$GLOBALS['user_copy_users'] = [

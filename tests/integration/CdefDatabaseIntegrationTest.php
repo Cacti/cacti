@@ -154,10 +154,6 @@ test('CDEF dependencies block deletion and aggregate totalling reports invalid d
 });
 
 test('CDEF resolution executes against MariaDB with production table shapes', function () : void {
-	if (getenv('CACTI_CDEF_REAL_DB') !== '1') {
-		$this->markTestSkipped('set CACTI_CDEF_REAL_DB=1 with CACTI_TEST_DB_* to run the MariaDB proof');
-	}
-
 	$host = getenv('CACTI_TEST_DB_HOST') ?: '127.0.0.1';
 	$port = getenv('CACTI_TEST_DB_PORT') ?: '3306';
 	$name = getenv('CACTI_TEST_DB_NAME') ?: 'cacti_test';
@@ -175,4 +171,4 @@ test('CDEF resolution executes against MariaDB with production table shapes', fu
 		->and(get_cdef(1))->toBe('CURRENT_DATA_SOURCE,8,*')
 		->and(get_cdef(2))->toBe('CURRENT_DATA_SOURCE,8,*,2')
 		->and(get_cdef(6))->toBeNull();
-});
+})->skip(fn () => getenv('CACTI_CDEF_REAL_DB') !== '1', 'set CACTI_CDEF_REAL_DB=1 with CACTI_TEST_DB_* to run the MariaDB proof');

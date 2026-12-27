@@ -191,16 +191,12 @@ test('htmx loader and CSRF wiring share the request nonce in migration mode', fu
 test('htmx_script_tag integrity matches the sha384 of the vendored file', function () use ($htmx_test_asset_created) {
 	global $config;
 
-	if ($htmx_test_asset_created) {
-		$this->markTestSkipped('The release HTMX asset is not present in this source checkout.');
-	}
-
 	$config[OPTIONS_CLI]['htmx_enabled'] = 'on';
 
 	$expected = 'sha384-' . base64_encode((string) hash_file('sha384', CACTI_PATH_BASE . '/include/js/htmx.js', true));
 
 	expect(htmx_script_tag())->toContain("integrity='" . $expected . "'");
-});
+})->skip(fn () => $htmx_test_asset_created, 'The release HTMX asset is not present in this source checkout.');
 
 test('htmx_script_tag cache-busts with md5 of the vendored file', function () {
 	global $config;

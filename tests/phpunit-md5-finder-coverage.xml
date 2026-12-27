@@ -10,7 +10,7 @@
     </source>
     <testsuites>
         <testsuite name="MD5 finder coverage">
-            <file>Unit/CactiMd5FileFinderTest.php</file>
+            <file>Unit/Security/Misc/CactiMd5FileFinderTest.php</file>
         </testsuite>
     </testsuites>
 </phpunit>

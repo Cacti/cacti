@@ -19,16 +19,16 @@ require_once dirname(__DIR__, 3) . '/lib/reports.php';
 require_once dirname(__DIR__, 3) . '/lib/rrd.php';
 
 beforeEach(function () {
-	$this->session = $_SESSION ?? [];
-	$this->separators = $GLOBALS['datechar'] ?? null;
-	$GLOBALS['datechar'] = ['-', '/', '.'];
-	$this->settings = $GLOBALS['config'][OPTIONS_CLI] ?? [];
+	$this->session                                           = $_SESSION ?? [];
+	$this->separators                                        = $GLOBALS['datechar'] ?? null;
+	$GLOBALS['datechar']                                     = ['-', '/', '.'];
+	$this->settings                                          = $GLOBALS['config'][OPTIONS_CLI] ?? [];
 	$GLOBALS['config'][OPTIONS_CLI]['reports_log_verbosity'] = '0';
 });
 
 afterEach(function () {
-	$_SESSION = $this->session;
-	$GLOBALS['datechar'] = $this->separators;
+	$_SESSION                       = $this->session;
+	$GLOBALS['datechar']            = $this->separators;
 	$GLOBALS['config'][OPTIONS_CLI] = $this->settings;
 });
 
@@ -40,9 +40,9 @@ test('core, reports and legends preserve the configured date order and separator
 	foreach (['m-d-Y', 'M-d-Y', 'd-m-Y', 'd-M-Y', 'Y-m-d', 'Y-M-d'] as $id => $pattern) {
 		foreach (['-', '/', '.'] as $separator => $character) {
 			$config[OPTIONS_CLI]['default_date_format'] = (string) $id;
-			$config[OPTIONS_CLI]['default_datechar'] = (string) $separator;
-			$_SESSION[OPTIONS_USER] = $config[OPTIONS_CLI];
-			$expected = str_replace('-', $character, $pattern) . ' H:i:s';
+			$config[OPTIONS_CLI]['default_datechar']    = (string) $separator;
+			$_SESSION[OPTIONS_USER]                     = $config[OPTIONS_CLI];
+			$expected                                   = str_replace('-', $character, $pattern) . ' H:i:s';
 
 			expect(date_time_format())->toBe($expected)
 				->and(reports_date_time_format())->toBe($expected)
@@ -53,7 +53,7 @@ test('core, reports and legends preserve the configured date order and separator
 
 test('reports use the core fallback for an unknown date format', function () {
 	$GLOBALS['config'][OPTIONS_CLI]['default_date_format'] = '99';
-	$GLOBALS['config'][OPTIONS_CLI]['default_datechar'] = '1';
+	$GLOBALS['config'][OPTIONS_CLI]['default_datechar']    = '1';
 
 	expect(date_time_format())->toBe('Y/m/d H:i:s')
 		->and(reports_date_time_format())->toBe('Y/m/d H:i:s');
@@ -61,16 +61,16 @@ test('reports use the core fallback for an unknown date format', function () {
 
 test('graph legends use the core fallback for an unknown date format', function () {
 	$GLOBALS['config'][OPTIONS_CLI]['default_date_format'] = '99';
-	$GLOBALS['config'][OPTIONS_CLI]['default_datechar'] = '1';
-	$_SESSION[OPTIONS_USER] = $GLOBALS['config'][OPTIONS_CLI];
-	$graph = ['graph_start' => 0, 'graph_end' => 3600];
+	$GLOBALS['config'][OPTIONS_CLI]['default_datechar']    = '1';
+	$_SESSION[OPTIONS_USER]                                = $GLOBALS['config'][OPTIONS_CLI];
+	$graph                                                 = ['graph_start' => 0, 'graph_end' => 3600];
 
 	expect(rrdtool_function_format_graph_date($graph))->toContain('From ' . date('Y/m/d', 0));
 });
 
 test('an unknown separator falls back to slash without losing format zero', function () {
 	$GLOBALS['config'][OPTIONS_CLI]['default_date_format'] = '0';
-	$GLOBALS['config'][OPTIONS_CLI]['default_datechar'] = '99';
+	$GLOBALS['config'][OPTIONS_CLI]['default_datechar']    = '99';
 
 	expect(reports_date_time_format())->toBe('m/d/Y H:i:s');
 });
@@ -91,7 +91,7 @@ test('the bootstrap constant agrees with the default used after settings load', 
 test('invalid settings use the same fallback in all contexts', function () {
 	foreach (['', '99', false, []] as $value) {
 		$GLOBALS['config'][OPTIONS_CLI]['default_date_format'] = $value;
-		$GLOBALS['config'][OPTIONS_CLI]['default_datechar'] = $value;
+		$GLOBALS['config'][OPTIONS_CLI]['default_datechar']    = $value;
 
 		expect(date_time_format())->toBe('Y/m/d H:i:s')
 			->and(reports_date_time_format())->toBe('Y/m/d H:i:s');
@@ -100,15 +100,15 @@ test('invalid settings use the same fallback in all contexts', function () {
 
 test('CLI uses current site preferences even with session data', function () {
 	$GLOBALS['config'][OPTIONS_CLI]['default_date_format'] = '0';
-	$GLOBALS['config'][OPTIONS_CLI]['default_datechar'] = '0';
-	$_SESSION[OPTIONS_USER] = ['default_date_format' => '2', 'default_datechar' => '2'];
+	$GLOBALS['config'][OPTIONS_CLI]['default_datechar']    = '0';
+	$_SESSION[OPTIONS_USER]                                = ['default_date_format' => '2', 'default_datechar' => '2'];
 
 	expect(cacti_date(0, 'UTC'))->toBe('01-01-1970')
 		->and(cacti_time(-1, 'UTC'))->toBe('23:59:59')
 		->and(cacti_datetime(-1, 'UTC'))->toBe('12-31-1969 23:59:59');
 
 	$GLOBALS['config'][OPTIONS_CLI]['default_date_format'] = '4';
-	$GLOBALS['config'][OPTIONS_CLI]['default_datechar'] = '2';
+	$GLOBALS['config'][OPTIONS_CLI]['default_datechar']    = '2';
 
 	expect(cacti_date_format(0, timezone: 'UTC'))->toBe('1970.01.01 00:00:00')
 		->and(cacti_date_format(0, 'long', 'UTC', 'en-US'))->toBe('Thursday, 1970 January 01 00:00:00');
@@ -116,7 +116,7 @@ test('CLI uses current site preferences even with session data', function () {
 
 test('explicit zones preserve instants across gaps, overlaps and calendar boundaries', function () {
 	$state = [date_default_timezone_get(), getenv('TZ')];
-	$zone = new DateTimeZone('America/New_York');
+	$zone  = new DateTimeZone('America/New_York');
 
 	foreach ([
 		['2024-03-10 06:59:59', $zone, '2024-03-10 01:59:59 -05:00'],
@@ -150,13 +150,10 @@ test('localized names follow the display zone and preserve escaped characters', 
 test('unusable locales and unavailable tokenization fall back to native names', function () {
 	expect(cacti_date_format(0, 'F', 'UTC', str_repeat('a', INTL_MAX_LOCALE_LEN + 1)))->toBe('January');
 
-	$limit = ini_set('pcre.backtrack_limit', '0');
-
-	try {
-		$month = cacti_date_format(0, 'F', 'UTC', 'fr-FR');
-	} finally {
-		ini_set('pcre.backtrack_limit', $limit);
-	}
+	// The backtracking limit has no effect on a compiled pattern, and this
+	// process may already have compiled it, so tokenize in a child without JIT.
+	$code  = 'require ' . var_export(CACTI_PATH_INCLUDE . '/vendor/autoload.php', true) . '; require ' . var_export(CACTI_PATH_LIBRARY . '/CactiDate.php', true) . '; echo cacti_date_format(0, "F", "UTC", "fr-FR", false);';
+	$month = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' -d pcre.jit=0 -d pcre.backtrack_limit=0 -r ' . escapeshellarg($code) . ' 2>&1');
 
 	expect($month)->toBe('January');
 });
@@ -168,16 +165,16 @@ test('relative displays and graph ranges use one overridable clock', function ()
 	// Pest loads the bootstrap in a separate scope.
 	require CACTI_PATH_INCLUDE . '/global_arrays.php';
 
-	$clock = Clock::get();
+	$clock                                                 = Clock::get();
 	$GLOBALS['config'][OPTIONS_CLI]['default_date_format'] = '4';
-	$GLOBALS['config'][OPTIONS_CLI]['default_datechar'] = '0';
+	$GLOBALS['config'][OPTIONS_CLI]['default_datechar']    = '0';
 
 	try {
 		Clock::set(new MockClock('@946728000'));
-		$range = ['graph_start' => -3600, 'graph_end' => -1];
+		$range    = ['graph_start' => -3600, 'graph_end' => -1];
 		$absolute = ['graph_start' => 946724400, 'graph_end' => 946727999];
-		$mixed = ['graph_start' => -3600, 'graph_end' => 1];
-		$missing = [];
+		$mixed    = ['graph_start' => -3600, 'graph_end' => 1];
+		$missing  = [];
 
 		expect(cacti_now())->toBe(946728000)
 			->and(cacti_duration(0))->toBe('0s')

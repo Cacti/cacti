@@ -66,6 +66,8 @@ if (preg_match('/function security_log_input_validation_failure\(.*?^}\R/ms', $s
 
 eval('namespace InputValidationSecurityLogTest;' . $matches[0]);
 
+beforeEach()->saveGlobals('validation_client_addr', 'validation_security_logs');
+
 beforeEach(function () : void {
 	$GLOBALS['validation_security_logs']  = [];
 	$GLOBALS['validation_client_addr']    = '192.0.2.10';

@@ -61,6 +61,8 @@ function srv(string $name, mixed $value) : void {
 	$GLOBALS['timespan_request'][$name] = $value;
 }
 
+beforeEach()->saveGlobals('timespan_request');
+
 beforeEach(function () : void {
 	$GLOBALS['timespan_request'] = [];
 	unset($_SESSION['sess_current_timespan']);

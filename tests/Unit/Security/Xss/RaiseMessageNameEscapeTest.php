@@ -93,6 +93,8 @@ function raise_message_9737_calls(string $root, string $function = 'raise_messag
 	return $calls;
 }
 
+beforeEach()->saveGlobals('messages', 'no_http_headers');
+
 beforeEach(function () {
 	global $messages, $no_http_headers;
 

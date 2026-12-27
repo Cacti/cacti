@@ -72,6 +72,11 @@ function db_execute_prepared($sql, $params = [], $log = true, $db_conn = false) 
 	return true;
 }
 
+beforeEach()->saveGlobals(
+	'installer_default_attempts', 'installer_default_fail_at', 'installer_saved_defaults',
+	'installer_write_fault', 'settings'
+);
+
 beforeEach(function () {
 	$GLOBALS['installer_write_fault']      = '';
 	$GLOBALS['installer_default_fail_at']  = 0;
@@ -122,6 +127,7 @@ test('poller configuration is rewritten in place when only the file is writable'
 
 	try {
 		if (is_writable($directory)) {
+			// Known only after the permission change above, which some users bypass.
 			$this->markTestSkipped('The directory stays writable for this user');
 		}
 

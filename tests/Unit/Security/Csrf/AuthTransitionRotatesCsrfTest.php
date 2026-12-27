@@ -44,6 +44,8 @@ function csrf_guard() : \CactiCsrfGuard {
 	return $GLOBALS['csrf_transition_guard'];
 }
 
+beforeEach()->saveGlobals('csrf_transition_account', 'csrf_transition_guard');
+
 beforeEach(function () {
 	$_SESSION = [];
 

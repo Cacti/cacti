@@ -46,6 +46,8 @@ if (preg_match('/function variable_nth_percentile\(.*?^}\R/ms', $source, $matche
 
 eval('namespace PercentileResolutionBehaviorTest;' . $matches[0]); // nosemgrep: php.lang.security.eval-use.eval-use
 
+beforeEach()->saveGlobals('graph_item_types', 'percentile_fetch_requests');
+
 beforeEach(function () use (&$savedGlobals): void {
 	foreach (['graph_item_types', 'percentile_fetch_requests'] as $name) {
 		$savedGlobals[$name] = [

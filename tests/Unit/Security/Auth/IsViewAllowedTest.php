@@ -14,63 +14,81 @@
 
 require_once __DIR__ . '/../../../../lib/functions.php';
 require_once __DIR__ . '/../../../../lib/auth.php';
+require_once dirname(__DIR__, 3) . '/Helpers/FakeMySQLPDO.php';
 
 /*
- * Tests for the $allowed_views whitelist in is_view_allowed().
- * The function requires a DB session, so we test the whitelist
- * validation layer in isolation by calling the function with
- * no active session -- invalid views return false before the
- * session check, valid views return false at the session check.
+ * is_view_allowed() puts the view name into SQL as a column, so only the four
+ * view columns may get that far. A SQLite user table stands in for the
+ * database: each view column is 'on' for the signed-in user, and no group
+ * overrides it.
  */
 
-test('rejects SQL injection attempt in view parameter', function () {
-	unset($_SESSION);
-	expect(is_view_allowed("1; DROP TABLE user_auth; --"))->toBeFalse();
+beforeEach(function () : void {
+	global $database_sessions, $database_hostname, $database_port, $database_default;
+
+	$this->saved = [$database_sessions, $database_hostname, $database_port, $database_default, $_SESSION ?? null];
+
+	$database_hostname = 'is-view-allowed';
+	$database_port     = 0;
+	$database_default  = 'is-view-allowed';
+
+	$db = new FakeMySQLPDO();
+	$db->exec('CREATE TABLE user_auth (id INTEGER PRIMARY KEY, show_tree TEXT, show_list TEXT, show_preview TEXT, graph_settings TEXT, password TEXT, username TEXT, enabled TEXT, realm TEXT, show_console TEXT)');
+	// db_table_exists() caches its answer for the life of the process, so an
+	// earlier test may already have decided whether the group tables exist.
+	// Empty group tables give the same result either way: no group decides,
+	// and the user's own column does.
+	$db->exec('CREATE TABLE user_auth_group (id INTEGER PRIMARY KEY, enabled TEXT, show_tree TEXT, show_list TEXT, show_preview TEXT, graph_settings TEXT)');
+	$db->exec('CREATE TABLE user_auth_group_members (group_id INTEGER, user_id INTEGER)');
+
+	// A refused view is logged, and logging reads its settings.
+	$db->exec('CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT)');
+	$db->exec("INSERT INTO user_auth VALUES (7, 'on', 'on', 'on', 'on', 'on', 'on', 'on', 'on', 'on')");
+
+	$this->db = $db;
+
+	$database_sessions = ["$database_hostname:$database_port:$database_default" => $db];
+	$_SESSION          = [SESS_USER_ID => 7];
 });
 
-test('rejects empty string view', function () {
-	unset($_SESSION);
-	expect(is_view_allowed(''))->toBeFalse();
-});
+afterEach(function () : void {
+	global $database_sessions, $database_hostname, $database_port, $database_default;
 
-test('rejects arbitrary column name', function () {
-	unset($_SESSION);
-	expect(is_view_allowed('password'))->toBeFalse();
-});
+	[$database_sessions, $database_hostname, $database_port, $database_default, $session] = $this->saved;
 
-test('rejects view with backtick injection', function () {
-	unset($_SESSION);
-	expect(is_view_allowed('show_tree` FROM user_auth; --'))->toBeFalse();
-});
-
-test('accepts show_tree as valid view', function () {
-	// Will return false due to no session, but won't hit the whitelist rejection
-	unset($_SESSION);
-	// show_tree is in the whitelist, so it passes validation but fails at session check
-	expect(is_view_allowed('show_tree'))->toBeFalse();
-});
-
-test('accepts show_list as valid view', function () {
-	unset($_SESSION);
-	expect(is_view_allowed('show_list'))->toBeFalse();
-});
-
-test('accepts show_preview as valid view', function () {
-	unset($_SESSION);
-	expect(is_view_allowed('show_preview'))->toBeFalse();
-});
-
-test('accepts graph_settings as valid view', function () {
-	unset($_SESSION);
-	expect(is_view_allowed('graph_settings'))->toBeFalse();
-});
-
-test('allowed views list contains exactly 4 entries', function () {
-	// Verify by testing all known valid views pass and one extra fails
-	$valid = ['show_tree', 'show_list', 'show_preview', 'graph_settings'];
-	$invalid = ['show_console', 'enabled', 'username', 'password', 'realm'];
-
-	foreach ($invalid as $view) {
-		expect(is_view_allowed($view))->toBeFalse();
+	if ($session === null) {
+		unset($_SESSION);
+	} else {
+		$_SESSION = $session;
 	}
+});
+
+test('allows a view that is switched on for the user', function (string $view) {
+	expect(is_view_allowed($view))->toBeTrue();
+})->with(['show_tree', 'show_list', 'show_preview', 'graph_settings']);
+
+test('refuses a name outside the list of views, even when its column is on', function (string $view) {
+	expect(is_view_allowed($view))->toBeFalse();
+})->with([
+	'statement separator' => ['1; DROP TABLE user_auth; --'],
+	'empty'               => [''],
+	'backtick'            => ['show_tree` FROM user_auth; --'],
+	'password'            => ['password'],
+	'username'            => ['username'],
+	'enabled'             => ['enabled'],
+	'realm'               => ['realm'],
+	'show_console'        => ['show_console'],
+]);
+
+test('refuses a view that is switched off for the user', function () {
+	$this->db->exec("UPDATE user_auth SET show_list = '' WHERE id = 7");
+
+	expect(is_view_allowed('show_list'))->toBeFalse()
+		->and(is_view_allowed('show_tree'))->toBeTrue();
+});
+
+test('refuses every view without a signed-in user', function () {
+	unset($_SESSION);
+
+	expect(is_view_allowed('show_tree'))->toBeFalse();
 });

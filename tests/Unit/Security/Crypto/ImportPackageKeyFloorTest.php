@@ -207,7 +207,7 @@ test('a package signed with a trusted 1024-bit key is refused and writes no file
 		expect(import_package($package, 1, false, false, false, false, false))->toBeFalse();
 	});
 
-	expect(file_exists($this->target))->toBeFalse();
+	expect($this->target)->not->toBeFile();
 });
 
 test('a preview of a package signed with a 1024-bit key is refused', function () {
@@ -218,7 +218,7 @@ test('a preview of a package signed with a 1024-bit key is refused', function ()
 
 	expect(import_read_package_data($package, $public_key, true))->toBeFalse();
 	expect(import_package($package, 1, false, false, true, false, false))->toBeFalse();
-	expect(file_exists($this->target))->toBeFalse();
+	expect($this->target)->not->toBeFile();
 });
 
 test('a package signed with a trusted 2048-bit key still imports', function () {
@@ -231,7 +231,7 @@ test('a package signed with a trusted 2048-bit key still imports', function () {
 		expect(import_package($package, 1, false, false, false, false, false))->toBeArray();
 	});
 
-	expect(file_exists($this->target))->toBeTrue();
+	expect($this->target)->toBeFile();
 });
 
 test('the shipped device packages still verify', function () {

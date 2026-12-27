@@ -62,8 +62,6 @@ test('aggregate graph list sort URL keeps text filter via grv not gfrv', functio
 	// still pins that the sort URL passes the filter through grv(), not gfrv()
 	// (which applies FILTER_VALIDATE_INT and would die_html_input_error() on a
 	// non-numeric filter).
-	expect(preg_match("/rawurlencode\(\s*grv\(\s*'filter'\s*\)\s*\)/", $src))->toBe(1,
-		"the sort URL must build its filter param via grv('filter')");
-	expect(preg_match("/rawurlencode\(\s*gfrv\(\s*'filter'\s*\)\s*\)/", $src))->toBe(0,
-		"the sort URL must not switch to gfrv('filter')");
+	expect($src)->toMatch("/rawurlencode\(\s*grv\(\s*'filter'\s*\)\s*\)/", "the sort URL must build its filter param via grv('filter')");
+	expect($src)->not->toMatch("/rawurlencode\(\s*gfrv\(\s*'filter'\s*\)\s*\)/", "the sort URL must not switch to gfrv('filter')");
 });

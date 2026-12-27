@@ -291,3 +291,24 @@ function cacti_fixture_source_region(string $file, string $pattern, string $name
 
 	return $temporary;
 }
+
+/**
+ * Return a production function's text, from $signature up to the next
+ * top-level function, or '' when $signature is not in $contents. Matching the
+ * whole signature, not just the name, keeps a changed signature from passing.
+ */
+function cacti_source_function_text(string $contents, string $signature) : string {
+	$func_pos = strpos($contents, $signature);
+
+	if ($func_pos === false) {
+		return '';
+	}
+
+	$func_end = strpos($contents, "\nfunction ", $func_pos + 1);
+
+	if ($func_end === false) {
+		$func_end = strlen($contents);
+	}
+
+	return substr($contents, $func_pos, $func_end - $func_pos);
+}

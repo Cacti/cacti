@@ -214,6 +214,13 @@ final class RegisteredCactiQueueMessage implements CactiQueueMessageInterface {
 	}
 }
 
+beforeEach()->saveGlobals(
+	'cacti_queue_clock', 'cacti_queue_config_reader', 'cacti_queue_hook_provider',
+	'cacti_queue_log_writer', 'cacti_queue_sleeper', 'cacti_queue_test_hooks', 'cacti_queue_test_log',
+	'cacti_queue_test_now', 'cacti_queue_test_settings', 'cacti_queue_transport_instances',
+	'cacti_queue_transport_routes'
+);
+
 beforeEach(function () {
 	queue_api_test_reset_runtime();
 	$GLOBALS['cacti_queue_config_reader'] = static fn (string $name) : string => (string) ($GLOBALS['cacti_queue_test_settings'][$name] ?? '');
@@ -949,11 +956,12 @@ it('logs invalid configured routes once per value and falls back to the default 
 
 it('validates queue settings before the settings page saves them', function () {
 	$source = (string) file_get_contents(dirname(__DIR__, 4) . '/settings.php');
-	$check  = strpos($source, '$violations += api_queue_settings_violations($snapshot);');
 
-	expect($check)->not->toBeFalse()
-		->and(strpos($source, "require_once(CACTI_PATH_LIBRARY . '/api_queue.php');"))->toBeLessThan($check)
-		->and($check)->toBeLessThan(strpos($source, 'if (cacti_sizeof($violations) > 0) {'));
+	expect($source)->toContainInOrder(
+		"require_once(CACTI_PATH_LIBRARY . '/api_queue.php');",
+		'$violations += api_queue_settings_violations($snapshot);',
+		'if (cacti_sizeof($violations) > 0) {'
+	);
 });
 
 it('falls back to the Cacti configuration and plugin hook APIs', function () {

@@ -16,15 +16,11 @@ require_once dirname(__DIR__, 2) . '/Helpers/UnitStubs.php';
 require_once dirname(__DIR__, 3) . '/include/vendor/autoload.php';
 require_once dirname(__DIR__, 3) . '/lib/database.php';
 
+/* db_connect_real() short-circuits and returns false when the pdo_mysql
+   extension is not loaded (PDO::MYSQL_ATTR_FOUND_ROWS is undefined), which
+   would let these tests pass without exercising the retry path. They skip
+   instead, so green output reflects real coverage. */
 it('returns false without throwing when MySQL is unreachable', function () {
-	// db_connect_real() short-circuits and returns false when the
-	// pdo_mysql extension is not loaded (PDO::MYSQL_ATTR_FOUND_ROWS is
-	// undefined), which would let this test pass without exercising the
-	// retry path. Skip explicitly so green output reflects real coverage.
-	if (!extension_loaded('pdo_mysql')) {
-		test()->markTestSkipped('pdo_mysql extension not loaded; retry path cannot be exercised.');
-	}
-
 	// 127.0.0.1:1 is reserved (tcpmux) and effectively guaranteed closed
 	// on dev hosts. The function loops $retries+1 times and applies a 2s
 	// PDO::ATTR_TIMEOUT internally; with retries=1 the worst-case wall
@@ -44,20 +40,17 @@ it('returns false without throwing when MySQL is unreachable', function () {
 	$elapsed = microtime(true) - $start;
 
 	if ($elapsed > 10) {
+		// Known only once the connection attempt has been timed.
 		test()->markTestSkipped(
 			sprintf('db_connect_real took %.1fs to fail; environment may be '
 				. 'rerouting 127.0.0.1:1.', $elapsed)
 		);
 	}
 
-	expect($result)->toBe(false);
-});
+	expect($result)->toBeFalse();
+})->skip(fn () => !extension_loaded('pdo_mysql'), 'pdo_mysql extension not loaded; retry path cannot be exercised.');
 
 it('builds the SSL driver options before failing on an unreachable MySQL', function (string $ca, string $capath) {
-	if (!extension_loaded('pdo_mysql')) {
-		test()->markTestSkipped('pdo_mysql extension not loaded; SSL options cannot be exercised.');
-	}
-
 	// Any existing file or directory satisfies the existence checks; the
 	// connection is refused before TLS, so their contents never matter.
 	$result = db_connect_real(
@@ -76,8 +69,8 @@ it('builds the SSL driver options before failing on an unreachable MySQL', funct
 		true
 	);
 
-	expect($result)->toBe(false);
-})->with([
+	expect($result)->toBeFalse();
+})->skip(fn () => !extension_loaded('pdo_mysql'), 'pdo_mysql extension not loaded; SSL options cannot be exercised.')->with([
 	'CA file' => [__FILE__, ''],
 	'CA path' => ['', __DIR__],
 ]);

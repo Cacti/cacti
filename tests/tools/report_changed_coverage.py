@@ -21,7 +21,7 @@ def added_lines(base):
     base = subprocess.check_output(['git', 'merge-base', base, 'HEAD'], text=True).strip()
     diff = subprocess.check_output(
         ['git', 'diff', '--no-ext-diff', '--no-textconv', '--unified=0', base, 'HEAD', '--', '*.php', '*.js', '*.css',
-         ':(exclude)tests/**', ':(exclude)include/vendor/**'], text=True)
+         ':(exclude)tests/**', ':(exclude)include/tests/**', ':(exclude)include/vendor/**'], text=True)
     files = {}
     name = None
     line = 0

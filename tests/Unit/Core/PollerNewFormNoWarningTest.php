@@ -102,6 +102,8 @@ function render_poller_form(?int $id) : array {
 	return [$warnings, $GLOBALS['fixture_buttons']];
 }
 
+beforeEach()->saveGlobals('fields_poller_edit', 'fixture_buttons', 'fixture_poller_id');
+
 test('the new data collector form raises no PHP warning and has no Delete button (#9248)', function () : void {
 	[$warnings, $buttons] = render_poller_form(null);
 

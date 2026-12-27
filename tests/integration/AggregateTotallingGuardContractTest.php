@@ -22,8 +22,7 @@ test('rrd.php keeps the empty cdef guard that makes full totalling safe', functi
 	expect($src)->not->toBeFalse('Failed to read lib/rrd.php');
 
 	$pattern = '/if\s*\(\s*\$cdef_string\s*===\s*\'\'\s*\)\s*\{[^}]*continue;/s';
-	expect(preg_match($pattern, $src))->toBe(1,
-		'the empty cdef guard must stay in lib/rrd.php while totalling covers GPRINT items');
+	expect($src)->toMatch($pattern, 'the empty cdef guard must stay in lib/rrd.php while totalling covers GPRINT items');
 });
 
 test('totalling replaces CURRENT_DATA_SOURCE for both total types', function () use ($root) {
@@ -32,8 +31,7 @@ test('totalling replaces CURRENT_DATA_SOURCE for both total types', function () 
 
 	foreach (['SIMILAR_DATA_SOURCES_NODUPS', 'ALL_DATA_SOURCES_NODUPS'] as $replacement) {
 		$pattern = "/str_replace\('CURRENT_DATA_SOURCE',\s*'" . $replacement . "'/";
-		expect(preg_match($pattern, $src))->toBe(1,
-			"totalling must build the $replacement cdef");
+		expect($src)->toMatch($pattern, "totalling must build the $replacement cdef");
 	}
 });
 
@@ -51,8 +49,7 @@ test('totalling query and cdef update operate on the same item set', function ()
 	expect(strpos($body, 'SELECT id, cdef_id'))->not->toBeFalse('item selection missing');
 
 	$pattern = '/UPDATE graph_templates_item\s+SET cdef_id\s*=\s*\?\s+WHERE id\s*=\s*\?/s';
-	expect(preg_match($pattern, $body))->toBe(1,
-		'cdef update must remain prepared and keyed by item id');
+	expect($body)->toMatch($pattern, 'cdef update must remain prepared and keyed by item id');
 });
 
 test('aggregate caller rolls back and surfaces CDEF totalling failures', function () use ($root) {

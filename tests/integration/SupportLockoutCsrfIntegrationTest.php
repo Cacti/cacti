@@ -108,12 +108,14 @@ function lockout_csrf_integration_connect(): mixed {
 	return db_connect_real($database_hostname, $database_username, $database_password, $database_default, 'mysql', $database_port, 1);
 }
 
+beforeEach()->saveGlobals('database_password', 'database_username', 'no_http_headers');
+
 beforeEach(function () {
 	global $no_http_headers, $config;
 
-	$no_http_headers = true;
-	$_SESSION        = [];
-	$_REQUEST        = [];
+	$no_http_headers                   = true;
+	$_SESSION                          = [];
+	$_REQUEST                          = [];
 	$config[OPTIONS_CLI]['admin_user'] = '1';
 });
 
@@ -121,10 +123,12 @@ test('a locked, then unlocked, maintenance toggle round-trips through the real s
 	$conn = lockout_csrf_integration_connect();
 
 	if (!is_object($conn)) {
+		// Known only after connecting to the database.
 		test()->markTestSkipped('no reachable MySQL/MariaDB connection; start docker-compose or set CACTI_TEST_DB_* to run this test.');
 	}
 
 	if (!db_table_exists('settings', false, $conn)) {
+		// Known only after connecting to the database.
 		test()->markTestSkipped('connected, but the Cacti schema is not present (settings missing); import cacti.sql to run this test.');
 	}
 

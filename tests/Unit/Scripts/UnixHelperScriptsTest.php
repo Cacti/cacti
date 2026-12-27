@@ -45,11 +45,8 @@ function unix_helper_run(string $script, array $commands, array $args = [], bool
 	return (string) $output;
 }
 
-beforeEach(function () {
-	if (PHP_OS_FAMILY === 'Windows' || trim((string) shell_exec('command -v perl')) === '') {
-		$this->markTestSkipped('perl and a POSIX shell are required');
-	}
-});
+beforeEach()
+	->skip(fn () => PHP_OS_FAMILY === 'Windows' || trim((string) shell_exec('command -v perl')) === '', 'perl and a POSIX shell are required');
 
 function unix_helper_ping(string $reply): array {
 	return ['ping' => "cat <<'EOF'\nPING 192.0.2.1 (192.0.2.1) 56(84) bytes of data.\n$reply\nEOF\n"];

@@ -34,13 +34,10 @@ $run_orb = static function (array $arguments): array {
 };
 
 it('has all required PHP extensions in the Orb machine', function () use ($orb_available, $run_orb) {
-	if (!$orb_available()) {
-		test()->markTestSkipped('orb CLI not available');
-	}
-
 	[$probeStatus] = $run_orb(['true']);
 
 	if ($probeStatus !== 0) {
+		// Known only after running the command above.
 		test()->markTestSkipped('orb CLI is installed but no usable machine is available');
 	}
 
@@ -55,16 +52,13 @@ it('has all required PHP extensions in the Orb machine', function () use ($orb_a
 
 		expect($status)->toBe(0, "Missing required Orb PHP extension: $ext\n$output");
 	}
-});
+})->skip(fn () => !$orb_available(), 'orb CLI not available');
 
 it('can run a Cacti CLI command in the Orb machine', function () use ($orb_available, $run_orb) {
-	if (!$orb_available()) {
-		test()->markTestSkipped('orb CLI not available');
-	}
-
 	[$probeStatus] = $run_orb(['true']);
 
 	if ($probeStatus !== 0) {
+		// Known only after running the command above.
 		test()->markTestSkipped('orb CLI is installed but no usable machine is available');
 	}
 
@@ -72,4 +66,4 @@ it('can run a Cacti CLI command in the Orb machine', function () use ($orb_avail
 
 	expect($status)->toBe(0, $output)
 		->and($output)->toContain('Cacti');
-});
+})->skip(fn () => !$orb_available(), 'orb CLI not available');

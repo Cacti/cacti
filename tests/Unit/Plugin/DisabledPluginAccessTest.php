@@ -160,6 +160,8 @@ function disabled_plugin_run_auth_probe(array $scenario) : array {
 	];
 }
 
+beforeEach()->saveGlobals('database_total_queries', 'plugins_integrated');
+
 test('api_plugin_get_script_plugin extracts plugin directories and ignores core or sibling paths (#1406)', function () : void {
 	expect(api_plugin_get_script_plugin('/var/www/cacti/plugins/monitor/monitor.php', '/plugins/monitor/monitor.php', '/var/www/cacti/plugins', '/'))->toBe('monitor')
 		->and(api_plugin_get_script_plugin('/var/www/cacti/plugins/monitor/ajax/status.php', '/plugins/monitor/ajax/status.php', '/var/www/cacti/plugins', '/'))->toBe('monitor')

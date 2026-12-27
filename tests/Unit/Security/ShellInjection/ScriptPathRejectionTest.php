@@ -32,6 +32,8 @@ if (!function_exists(__NAMESPACE__ . '\\get_full_script_path')) {
 	\cacti_fixture_source_function($root . '/lib/functions.php', 'get_full_test_script_path', __NAMESPACE__);
 }
 
+beforeEach()->saveGlobals('script_path_rejection');
+
 beforeEach(function () {
 	$GLOBALS['script_path_rejection'] = [
 		'rows'   => [],

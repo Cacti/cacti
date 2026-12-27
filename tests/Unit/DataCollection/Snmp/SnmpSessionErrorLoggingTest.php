@@ -106,6 +106,8 @@ eval('namespace SnmpSessionErrorLoggingTest;' . $matches[0]);
 preg_match('/function cacti_snmp_session_call\(.*?^}\R/ms', $source, $matches);
 eval('namespace SnmpSessionErrorLoggingTest;' . $matches[0]);
 
+beforeEach()->saveGlobals('snmp_session_error_logs');
+
 beforeEach(function () {
 	$GLOBALS['snmp_session_error_logs'] = [];
 });
@@ -165,11 +167,9 @@ test('a warning captured before an exception remains the preferred diagnostic', 
 	$session = new FakeSnmpSession(0, '');
 	$warning = '';
 
-	try {
+	expect(function () use ($session, &$warning) {
 		cacti_snmp_session_call($session, 'warningThenThrow', [], $warning);
-	} catch (\RuntimeException $e) {
-		expect($e->getMessage())->toBe('Generic operation exception');
-	}
+	})->toThrow(\RuntimeException::class, 'Generic operation exception');
 
 	expect($warning)->toBe('Specific transport warning')
 		->and(substr_count($source, "if (\$warning === '')"))->toBeGreaterThanOrEqual(3);

@@ -27,17 +27,17 @@ require_once $root . '/lib/rrd.php';
 
 // Simulate a signed-in request with no saved site settings in the database.
 $settings['general'] = [
-	'default_date_format' => ['default' => '2'],
-	'default_datechar' => ['default' => '2'],
+	'default_date_format'     => ['default' => '2'],
+	'default_datechar'        => ['default' => '2'],
 	'client_timezone_support' => ['default' => '1'],
 ];
-$_SESSION[SESS_USER_ID] = 1;
-$_SESSION[OPTIONS_USER] = ['default_date_format' => '0', 'default_datechar' => '0', 'client_timezone_support' => '1'];
-$_SESSION[SESS_PHP_TZ] = 'UTC';
+$_SESSION[SESS_USER_ID]   = 1;
+$_SESSION[OPTIONS_USER]   = ['default_date_format' => '0', 'default_datechar' => '0', 'client_timezone_support' => '1'];
+$_SESSION[SESS_PHP_TZ]    = 'UTC';
 $_COOKIE['CactiTimeZone'] = '345';
 
-$state = [date_default_timezone_get(), getenv('TZ')];
-$range = ['graph_start' => 1709168523, 'graph_end' => 1709172123];
+$state  = [date_default_timezone_get(), getenv('TZ')];
+$range  = ['graph_start' => 1709168523, 'graph_end' => 1709172123];
 $legend = rrdtool_function_format_graph_date($range);
 
 if (!str_contains($legend, 'From 02-29-2024 06\:47\:03 To 02-29-2024 07\:47\:03') || $state !== [date_default_timezone_get(), getenv('TZ')]) {

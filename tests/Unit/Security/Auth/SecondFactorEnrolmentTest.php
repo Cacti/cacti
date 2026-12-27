@@ -59,6 +59,8 @@ function auth_throttle_attempt(string $action, string $account, string $realm, ?
 function auth_throttle_clear(string $action, string $account, string $realm, ?int $userId = null) : void {
 }
 
+beforeEach()->saveGlobals('enrolment_secret', 'enrolment_writes');
+
 beforeEach(function () : void {
 	$GLOBALS['enrolment_writes'] = [];
 });

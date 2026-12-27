@@ -104,7 +104,7 @@ test('the signed payload never appears unmasked in a rendered token', function (
 
 	[, $mac] = csrf_test_unmask($token);
 
-	expect(str_contains(Base64Url::decode(substr($token, 4)), $mac))->toBeFalse()
+	expect(Base64Url::decode(substr($token, 4)))->not->toContain($mac)
 		->and(str_contains($token, Base64Url::encode($mac)))->toBeFalse();
 });
 
@@ -211,15 +211,10 @@ test('a token issued slightly ahead of this server clock is accepted', function 
 });
 
 test('a maximum age outside one second to one week is refused', function (int $maxAge) {
-	expect(fn () => csrf_test_manager(null, $maxAge))
-		->toThrow(InvalidTokenLifetime::class, 'between one second and one week');
-
-	try {
-		csrf_test_manager(null, $maxAge);
-	} catch (InvalidTokenLifetime $error) {
+	expect(fn () => csrf_test_manager(null, $maxAge))->toThrow(function (InvalidTokenLifetime $error) {
 		expect($error)->toBeInstanceOf(CsrfException::class)
 			->and($error)->toBeInstanceOf(InvalidArgumentException::class);
-	}
+	}, 'between one second and one week');
 })->with([0, -1, 604801, PHP_INT_MAX]);
 
 test('the shortest and longest maximum ages expire at the configured second', function (int $seconds) {

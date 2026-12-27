@@ -43,14 +43,15 @@ require_once dirname(__DIR__) . '/Helpers/RateLimiter/TestDatabase.php';
 mutates(DatabaseStorage::class);
 
 beforeEach(function () {
+	// ->skip() on this hook is checked only after the hook runs, so leave before the setup it guards
 	if (!TestDatabase::configured()) {
-		$this->markTestSkipped('Set CACTI_RATELIMIT_DB_HOST to run the rate limiter database tests.');
+		return;
 	}
 
 	$this->pdo = TestDatabase::connect();
 	TestDatabase::createTable($this->pdo);
 	$this->storage = new DatabaseStorage($this->pdo, TestDatabase::SECRET);
-});
+})->skip(fn () => !TestDatabase::configured(), 'Set CACTI_RATELIMIT_DB_HOST to run the rate limiter database tests.');
 
 /**
  * @param list<list<string>> $commands Worker argument lists.
@@ -61,7 +62,7 @@ function rl_workers(array $commands) : array {
 	$running = [];
 
 	foreach ($commands as $arguments) {
-		$process = proc_open(array_merge([PHP_BINARY, '-d', 'xdebug.mode=off', __DIR__ . '/fixtures/rate_limiter_worker.php'], $arguments), [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+		$process = proc_open(array_merge([PHP_BINARY, '-d', 'xdebug.mode=off', dirname(__DIR__) . '/fixtures/Integration/rate_limiter_worker.php'], $arguments), [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 
 		if (!is_resource($process)) {
 			throw new RuntimeException('Could not start a worker.');
@@ -282,17 +283,20 @@ describe('DatabaseStorage', function () {
 		$started = microtime(true);
 
 		try {
-			$this->storage->withLock('busy', function () use (&$calls) : void {
-				$calls++;
+			// A full closure, not fn (): $calls must be the variable the lock callback
+			// increments, not a copy.
+			expect(function () use (&$calls) {
+				$this->storage->withLock('busy', function () use (&$calls) : void {
+					$calls++;
+				});
+			})->toThrow(function (StorageContentionException $e) use (&$calls, $started) {
+				expect($e->getMessage())->toStartWith('The limiter record is busy and the attempt cannot be counted: ')
+					->and($e->getMessage())->toContain('Lock wait timeout exceeded')
+					->and($e->getPrevious())->toBeInstanceOf(PDOException::class)
+					->and($calls)->toBe(0)
+					->and(microtime(true) - $started)->toBeGreaterThan(1.8)
+					->and(microtime(true) - $started)->toBeLessThan(3.0);
 			});
-			$this->fail('The lock is held by another connection.');
-		} catch (StorageContentionException $e) {
-			expect($e->getMessage())->toStartWith('The limiter record is busy and the attempt cannot be counted: ')
-				->and($e->getMessage())->toContain('Lock wait timeout exceeded')
-				->and($e->getPrevious())->toBeInstanceOf(PDOException::class)
-				->and($calls)->toBe(0)
-				->and(microtime(true) - $started)->toBeGreaterThan(1.8)
-				->and(microtime(true) - $started)->toBeLessThan(3.0);
 		} finally {
 			$holder->rollBack();
 		}
@@ -347,12 +351,9 @@ describe('DatabaseStorage', function () {
 
 		$this->pdo->exec('DROP TABLE rate_limiter_state');
 
-		try {
-			$this->storage->fetch('k');
-			$this->fail('The table is gone.');
-		} catch (StorageException $e) {
+		expect(fn () => $this->storage->fetch('k'))->toThrow(function (StorageException $e) {
 			expect($e->getMessage())->toStartWith('Limiter storage failed: SQLSTATE[42S02]');
-		}
+		});
 
 		expect(fn () => $this->storage->fetch('k'))->toThrow(StorageException::class, "Table '" . TestDatabase::name() . ".rate_limiter_state' doesn't exist")
 			->and(fn () => $this->storage->save(WindowState::fresh('k', 60, 1.0)))->toThrow(StorageException::class)
@@ -445,11 +446,10 @@ describe('database faults', function () {
 		$this->pdo->exec('SET SESSION TRANSACTION READ ONLY');
 
 		try {
-			$this->storage->withLock('k', static fn () : null => null);
-			$this->fail('A read-only session cannot take the row lock.');
-		} catch (StorageException $e) {
-			expect($e)->not->toBeInstanceOf(StorageContentionException::class)
-				->and($e->getMessage())->toContain('READ ONLY');
+			expect(fn () => $this->storage->withLock('k', static fn () : null => null))->toThrow(function (StorageException $e) {
+				expect($e)->not->toBeInstanceOf(StorageContentionException::class)
+					->and($e->getMessage())->toContain('READ ONLY');
+			});
 		} finally {
 			$this->pdo->exec('SET SESSION TRANSACTION READ WRITE');
 		}
@@ -473,6 +473,11 @@ describe('database faults', function () {
 
 describe('state size under the sql_mode Cacti runs with', function () {
 	beforeEach(function () {
+		// the file's skip applies after the hooks run, and without a database there is no connection
+		if (!TestDatabase::configured()) {
+			return;
+		}
+
 		// lib/database.php drops the strict modes and adds these.
 		$this->pdo->exec("SET SESSION sql_mode = 'ALLOW_INVALID_DATES,NO_ENGINE_SUBSTITUTION'");
 	});

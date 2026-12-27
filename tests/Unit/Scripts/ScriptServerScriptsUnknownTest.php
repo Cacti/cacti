@@ -36,6 +36,8 @@ foreach ($ss_scripts as $ss_script) {
 	require_once dirname(__DIR__, 3) . '/scripts/' . $ss_script . '.php';
 }
 
+beforeEach()->saveGlobals('called_by_script_server');
+
 beforeEach(function () {
 	global $database_hostname, $database_port, $database_default, $database_sessions;
 

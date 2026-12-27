@@ -18,10 +18,6 @@ require_once CACTI_PATH_LIBRARY . '/rrd.php';
 test('statistics agree with the graph legend and export variable on the same native archive', function (): void {
 	global $config, $graph_item_types, $database_sessions, $database_hostname, $database_port, $database_default, $database_total_queries;
 
-	if (!is_executable('/usr/bin/rrdtool')) {
-		$this->markTestSkipped('The graph comparison needs RRDtool.');
-	}
-
 	$saved     = [$config, $graph_item_types, $database_sessions, $database_total_queries];
 	$directory = sys_get_temp_dir() . '/rrd-stats-' . bin2hex(random_bytes(8));
 	$path      = $directory . '/interface.rrd';
@@ -92,4 +88,4 @@ test('statistics agree with the graph legend and export variable on the same nat
 		[$config, $graph_item_types, $database_sessions, $database_total_queries] = $saved;
 		CactiFilesystem::remove($directory);
 	}
-});
+})->skip(fn () => !is_executable('/usr/bin/rrdtool'), 'The graph comparison needs RRDtool.');

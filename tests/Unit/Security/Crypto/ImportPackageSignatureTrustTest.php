@@ -45,7 +45,7 @@ require_once dirname(__DIR__, 4) . '/lib/xml.php';
  * key rather than the Cacti key.  Returns the .xml.gz path; $public_key
  * receives the PEM that the Package carries.
  */
-function selfSignedPackage(string &$public_key, bool $names_key = true, int $algorithm = OPENSSL_ALGO_SHA256): string {
+function signatureTrustSelfSignedPackage(string &$public_key, bool $names_key = true, int $algorithm = OPENSSL_ALGO_SHA256): string {
 	$key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
 	openssl_pkey_export($key, $private_key);
 	$public_key = openssl_pkey_get_details($key)['key'];
@@ -93,7 +93,7 @@ function selfSignedPackage(string &$public_key, bool $names_key = true, int $alg
 	return $path;
 }
 
-function importSourceFile(string $name): string {
+function signatureTrustImportSourceFile(string $name): string {
 	$src = file_get_contents(dirname(__DIR__, 4) . "/$name");
 	expect($src)->not->toBeFalse("Failed to read $name");
 
@@ -102,7 +102,7 @@ function importSourceFile(string $name): string {
 
 beforeEach(function () {
 	$this->package_key = '';
-	$this->package     = selfSignedPackage($this->package_key);
+	$this->package     = signatureTrustSelfSignedPackage($this->package_key);
 });
 
 afterEach(function () {
@@ -126,7 +126,7 @@ test('a package that names no key is not trusted', function () {
 	// import_package_get_public_key() substitutes the built in Cacti key when
 	// the element is absent, so the gate must not ask it for the verdict.
 	$key     = '';
-	$package = selfSignedPackage($key, false);
+	$package = signatureTrustSelfSignedPackage($key, false);
 
 	try {
 		expect(import_get_package_info($package)['pubkey'])->toBe('');
@@ -176,7 +176,7 @@ test('a preview of an untrusted package is still readable', function () {
 });
 
 test('the gate no longer short circuits before it reads the verdict', function () {
-	expect(importSourceFile('lib/import.php'))
+	expect(signatureTrustImportSourceFile('lib/import.php'))
 		->not->toContain('!import_validate_signature($xmlfile) && !$preview');
 });
 
@@ -218,7 +218,7 @@ test('a trusted key cannot make a SHA-1 signed package importable', function () 
 	global $database_sessions, $database_hostname, $database_port, $database_default;
 
 	$publicKey = '';
-	$package   = selfSignedPackage($publicKey, true, OPENSSL_ALGO_SHA1);
+	$package   = signatureTrustSelfSignedPackage($publicKey, true, OPENSSL_ALGO_SHA1);
 	$session   = "$database_hostname:$database_port:$database_default";
 	$prior     = $database_sessions[$session] ?? null;
 	$conn      = new FakeMySQLPDO();
@@ -247,12 +247,12 @@ test('a trusted key cannot make a SHA-1 signed package importable', function () 
 });
 
 test('trust_signer no longer reaches the import', function () {
-	expect(importSourceFile('package_import.php'))->not->toContain('trust_signer');
-	expect(importSourceFile('include/global_settings.php'))->not->toContain('trust_signer');
+	expect(signatureTrustImportSourceFile('package_import.php'))->not->toContain('trust_signer');
+	expect(signatureTrustImportSourceFile('include/global_settings.php'))->not->toContain('trust_signer');
 });
 
 test('a key is force trusted only by the accept action', function () {
-	$src    = importSourceFile('package_import.php');
+	$src    = signatureTrustImportSourceFile('package_import.php');
 	$accept = strpos($src, 'function package_accept_key(');
 
 	expect($accept)->not->toBeFalse();

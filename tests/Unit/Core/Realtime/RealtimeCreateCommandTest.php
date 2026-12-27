@@ -7,6 +7,8 @@ beforeAll(function (): void {
 	$GLOBALS['realtime_create_verdict'] = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/RealtimeCreateCommand.php');
 });
 
+beforeEach()->saveGlobals('realtime_create_verdict');
+
 test('a data source whose create command cannot be built is skipped', function (string $scenario): void {
 	$r = $GLOBALS['realtime_create_verdict'][$scenario];
 

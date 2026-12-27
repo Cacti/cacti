@@ -54,6 +54,8 @@ function nth_percentile_with_stats(array $stats, bool $peak) : mixed {
 	return nth_percentile_under_test([1 => ['traffic_in']], 0, 300, 95, 0, $peak);
 }
 
+beforeEach()->saveGlobals('nth_percentile_stub_json');
+
 test('peak request returns the MAX based statistics when present', function () {
 	$result = nth_percentile_with_stats([
 		'avg'  => ['traffic_in' => 100],

@@ -25,7 +25,7 @@ test('proxy maintenance only passes on plain relative names of files that no Dat
 		->and($proxy['unreadable'])->toBe([false, [], 1]);
 
 	foreach ($proxy['logs'] as $line) {
-		expect(preg_match('/[\x00-\x1f]/', $line))->toBe(0);
+		expect($line)->not->toMatch('/[\x00-\x1f]/');
 	}
 });
 

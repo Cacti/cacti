@@ -27,29 +27,12 @@
 $boostPollerPath = __DIR__ . '/../../../../poller_boost.php';
 $boostLibPath    = __DIR__ . '/../../../../lib/boost.php';
 
-test('poller_boost.php passes PHP syntax check', function () use ($boostPollerPath): void {
-	$contents = file_get_contents($boostPollerPath);
-	expect($contents)->not->toBeFalse("Cannot read $boostPollerPath");
-
-	try {
-		$tokens = token_get_all($contents, TOKEN_PARSE);
-		expect($tokens)->not->toBeEmpty();
-	} catch (\ParseError $e) {
-		expect(false)->toBeTrue("Parse error in poller_boost.php: " . $e->getMessage());
-	}
-});
-
-test('lib/boost.php passes PHP syntax check', function () use ($boostLibPath): void {
-	$contents = file_get_contents($boostLibPath);
-	expect($contents)->not->toBeFalse("Cannot read $boostLibPath");
-
-	try {
-		$tokens = token_get_all($contents, TOKEN_PARSE);
-		expect($tokens)->not->toBeEmpty();
-	} catch (\ParseError $e) {
-		expect(false)->toBeTrue("Parse error in lib/boost.php: " . $e->getMessage());
-	}
-});
+test('the boost sources parse', function (string $path): void {
+	expect(token_get_all((string) file_get_contents($path), TOKEN_PARSE))->not->toBeEmpty();
+})->with([
+	'poller_boost.php' => [$boostPollerPath],
+	'lib/boost.php'    => [$boostLibPath],
+]);
 
 test('generated archive table name passes child validation regex', function (): void {
 	// The parent sets: $archive_table = 'poller_output_boost_arch_' . time()
@@ -58,7 +41,7 @@ test('generated archive table name passes child validation regex', function (): 
 	$pattern = '/^poller_output_boost_arch_\d+$/';
 
 	$generated = 'poller_output_boost_arch_' . time();
-	expect(preg_match($pattern, $generated))->toBe(1, "Generated name '$generated' must pass child validation");
+	expect($generated)->toMatch($pattern, "Generated name '$generated' must pass child validation");
 });
 
 test('SHOW TABLES LIKE pattern covers the generated archive table name format', function (): void {
@@ -69,7 +52,7 @@ test('SHOW TABLES LIKE pattern covers the generated archive table name format', 
 	$pattern    = '/^poller_output_boost_arch/';  // PHP equivalent of LIKE 'poller_output_boost_arch%'
 	$generated  = 'poller_output_boost_arch_' . time();
 
-	expect(preg_match($pattern, $generated))->toBe(1, "Generated name '$generated' must match LIKE prefix");
+	expect($generated)->toMatch($pattern, "Generated name '$generated' must match LIKE prefix");
 });
 
 test('child validation regex rejects injection attempts', function (): void {
@@ -87,7 +70,7 @@ test('child validation regex rejects injection attempts', function (): void {
 	];
 
 	foreach ($bad as $value) {
-		expect(preg_match($pattern, $value))->toBe(0, "Pattern must reject '$value'");
+		expect($value)->not->toMatch($pattern, "Pattern must reject '$value'");
 	}
 });
 

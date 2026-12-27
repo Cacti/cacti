@@ -36,6 +36,7 @@ it('opens the connection with the utf8mb4 character set', function () {
 	$conn = db_connect_charset_test_connect();
 
 	if (!is_object($conn)) {
+		// Known only after connecting to the database.
 		test()->markTestSkipped('no reachable MySQL/MariaDB connection; set CACTI_TEST_DB_* to run this test.');
 	}
 
@@ -48,6 +49,7 @@ it('stores and returns a four byte character unchanged', function () {
 	$conn = db_connect_charset_test_connect();
 
 	if (!is_object($conn)) {
+		// Known only after connecting to the database.
 		test()->markTestSkipped('no reachable MySQL/MariaDB connection; set CACTI_TEST_DB_* to run this test.');
 	}
 
