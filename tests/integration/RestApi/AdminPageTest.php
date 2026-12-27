@@ -45,6 +45,13 @@ function rest_api_rendered(callable $page) : DOMXPath {
 }
 
 describe('API Keys administration page', function () {
+	beforeEach(function () : void {
+		// the main test run has this folder too, without the REST API's functions
+		if (getenv('REST_API_E2E_BASE') === false) {
+			$this->markTestSkipped('REST_API_E2E_BASE is not set');
+		}
+	});
+
 	it('prints the search text only as the value of the search box', function () {
 		set_request_var('status', 'all');
 		set_request_var('filter', REST_API_HOSTILE_TEXT);

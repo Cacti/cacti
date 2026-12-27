@@ -148,10 +148,30 @@ function rest_api_page_user(string $name, array $realms, string $password) : int
 	return $user_id;
 }
 
+/**
+ * Remove the accounts of these tests with everything they own and the plugin, by name, so
+ * that what an interrupted run left goes as well.
+ *
+ * @return void
+ */
+function rest_api_page_leftovers_remove() : void {
+	foreach (rest_api_rows(db_fetch_assoc("SELECT id FROM user_auth WHERE username IN ('e2e-page-admin', 'e2e-page-user')")) as $row) {
+		foreach (['rest_api_keys', 'rest_api_usage', 'rest_api_user_limits', 'user_auth_realm', 'settings_user'] as $table) {
+			db_execute_prepared("DELETE FROM $table WHERE user_id = ?", [$row['id']]);
+		}
+
+		db_execute_prepared('DELETE FROM user_auth WHERE id = ?', [$row['id']]);
+	}
+
+	db_execute("DELETE FROM plugin_config WHERE name = 'e2e-page-audit'");
+}
+
 beforeAll(function () : void {
 	if (getenv('REST_API_E2E_BASE') === false) {
 		return;
 	}
+
+	rest_api_page_leftovers_remove();
 
 	$password = bin2hex(random_bytes(12));
 	$base     = (string) preg_replace('#api/public/index\.php/v1$#', '', (string) getenv('REST_API_E2E_BASE'));
@@ -170,7 +190,13 @@ beforeAll(function () : void {
 	];
 
 	// a plugin whose table is missing, for the list of plugin resources
-	db_execute("REPLACE INTO plugin_config (directory, name, status, author, webpage, version) VALUES ('audit', 'Audit', 1, '', '', '1.0')");
+	if (empty(db_fetch_cell("SELECT COUNT(*) FROM plugin_config WHERE directory = 'audit'"))) {
+		db_execute("INSERT INTO plugin_config (directory, name, status, version) VALUES ('audit', 'e2e-page-audit', 1, '1.0')");
+	}
+
+	// for the lists of keys and limits
+	rest_api_key_create($GLOBALS['rest_api_pages']['admin_id'], 'e2e listed key', 30, 'devices', '', $GLOBALS['rest_api_pages']['admin_id']);
+	db_execute_prepared("INSERT INTO rest_api_user_limits (user_id, rpm, burst, notes) VALUES (?, 5000, 100, 'e2e listed limit')", [$GLOBALS['rest_api_pages']['admin_id']]);
 
 	// something for the lists: requests of both users, refused ones and one from an address
 	foreach (['admin_id' => [40, 3, 2], 'user_id' => [900, 0, 30]] as $who => [$requests, $throttled, $errors]) {
@@ -190,15 +216,7 @@ afterAll(function () : void {
 		return;
 	}
 
-	foreach ([$pages['admin_id'], $pages['user_id']] as $user_id) {
-		foreach (['rest_api_keys', 'rest_api_usage', 'rest_api_user_limits', 'user_auth_realm', 'settings_user'] as $table) {
-			db_execute_prepared("DELETE FROM $table WHERE user_id = ?", [$user_id]);
-		}
-
-		db_execute_prepared('DELETE FROM user_auth WHERE id = ?', [$user_id]);
-	}
-
-	db_execute("DELETE FROM plugin_config WHERE directory = 'audit' AND version = '1.0' AND author = ''");
+	rest_api_page_leftovers_remove();
 	set_config_option('rest_api_builtin_hidden', (string) $pages['hidden']);
 	set_config_option('rest_api_page_size_default', (string) $pages['sizes'][0]);
 	set_config_option('rest_api_page_size_max', (string) $pages['sizes'][1]);
@@ -215,31 +233,36 @@ describe('REST API pages', function () {
 		}
 	});
 
-	it('shows an administrator every tab', function (string $query, string $text) {
+	it('shows an administrator every tab', function (string $query, string $text, string $absent = '') {
 		$answer = $this->admin->get('rest_api.php?' . str_replace('USER', (string) $this->user_id, $query));
 
 		expect($answer['status'])->toBe(200);
 		expect($answer['page']->query('//li[contains(@class, "subTab")]/a')->length)->toBeGreaterThanOrEqual(9);
 		expect($answer['body'])->toContain($text);
+
+		if ($absent !== '') {
+			expect($answer['body'])->not->toContain($absent);
+		}
+
 		expect($answer['body'])->not->toMatch('/\b(Warning|Notice|Deprecated|Fatal error)<?\/?b?>?: /');
 	})->with([
 		'status'            => ['tab=status', 'Maintenance'],
 		'usage'             => ['tab=usage&window=60', 'e2e-page-user'],
 		'usage of one user' => ['tab=usage&window=1440&user_id=USER', '192.0.2.9'],
-		'usage, bad window' => ['tab=usage&window=17', 'Peak Rate vs Limit'],
-		'limits'            => ['tab=limits', 'Page'],
+		'usage, bad window' => ['tab=usage&window=17', "<option value='15' selected>"],
+		'limits'            => ['tab=limits', 'e2e listed limit'],
 		'limit of one user' => ['tab=limits&user_id=USER', 'e2e-page-user'],
-		'blocked users'     => ['tab=limits&blocked=on', 'Blocked'],
-		'keys'              => ['tab=keys&status=all&filter=', 'Key'],
-		'keys, active'      => ['tab=keys&status=active&filter=e2e', 'Key'],
-		'keys, recent'      => ['tab=keys&status=recent', 'Key'],
+		'blocked users'     => ['tab=limits&blocked=on', "name='blocked'", 'e2e listed limit'],
+		'keys'              => ['tab=keys&status=all&filter=', 'e2e listed key'],
+		'keys, active'      => ['tab=keys&status=active&filter=e2e', 'e2e listed key'],
+		'keys, revoked'     => ['tab=keys&status=revoked', "name='filter'", 'e2e listed key'],
 		'resources'         => ['tab=resources', 'audit'],
 		'hidden resources'  => ['tab=resources&publisher=api&status=unavailable&plugin=audit', 'audit'],
 		'endpoints'         => ['tab=docs', '/devices'],
 		'one group'         => ['tab=docs&tag=Devices', '/devices/{id}'],
-		'graph export'      => ['tab=export', 'timespan'],
-		'my keys'           => ['tab=mykeys', 'Key'],
-		'columns'           => ['tab=columns&resource=devices', 'hostname'],
+		'graph export'      => ['tab=export', "name='template_id'"],
+		'my keys'           => ['tab=mykeys', 'e2e listed key'],
+		'columns'           => ['tab=columns&resource=/devices', "<option value='/devices' selected>"],
 		'unknown tab'       => ['tab=nothing', 'Maintenance'],
 	]);
 
@@ -359,7 +382,7 @@ describe('REST API pages', function () {
 	});
 
 	it('hides and publishes built-in plugin resources and runs the maintenance', function () {
-		$path   = (string) array_key_first(rest_api_builtin_resources(true));
+		$path   = 'plugins/audit/' . array_key_first(rest_api_builtin_descriptor('audit')['resources']);
 		$hidden = fn () : array => array_filter(explode(',', (string) db_fetch_cell("SELECT value FROM settings WHERE name = 'rest_api_builtin_hidden'")));
 
 		expect($this->admin->submit('builtin_hide', ['path' => $path]))->toContain('Resource hidden from the API');
