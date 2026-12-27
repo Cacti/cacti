@@ -3,21 +3,14 @@
 
 namespace CopyUserCliPasswordTest;
 
+use Cacti\Console\Command\CopyUserCommand;
+use Cacti\Console\Testing\ConsoleTester;
 use FakeMySQLPDO;
-use RuntimeException;
 
 require_once dirname(__DIR__, 3) . '/Helpers/FakeMySQLPDO.php';
-require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 require_once dirname(__DIR__, 4) . '/lib/auth.php';
 require_once dirname(__DIR__, 4) . '/lib/html_validate.php';
 require_once dirname(__DIR__, 4) . '/lib/plugins.php';
-
-/**
- * Stands in for the end of the script, so a failing branch fails one test in
- * place of ending the whole run.
- */
-final class CliExit extends RuntimeException {
-}
 
 beforeAll(function () {
 	require_once dirname(__DIR__, 3) . '/Helpers/RequestCoverage.php';
@@ -30,7 +23,7 @@ beforeEach(function () {
 	$this->previous      = $database_sessions[$this->connectionKey] ?? null;
 	$this->db            = new FakeMySQLPDO();
 
-	// the column cache is keyed by connection object id, which a freed connection of an earlier test can share
+	// The column cache uses object IDs, which PHP can reuse between fixtures.
 	db_column_type_cache_reset();
 
 	$database_sessions[$this->connectionKey] = $this->db;
@@ -47,7 +40,6 @@ beforeEach(function () {
 afterEach(function () {
 	global $database_sessions;
 
-	// leave no column list for the next connection that reuses this one's object id
 	db_column_type_cache_reset();
 
 	if ($this->previous === null) {
@@ -57,35 +49,17 @@ afterEach(function () {
 	}
 });
 
-/**
- * Run the unchanged copy section of cli/copy_user.php with parsed options and
- * return what it printed and the stored password hash of the new account.
- */
-function copy_with_cli(string $salt, string $new_user = 'new-user', string $template_user = 'template') : array {
-	$region = cacti_fixture_source_region(
-		dirname(__DIR__, 4) . '/cli/copy_user.php',
-		"/^(print 'Template User\\.\\.: '.*?^print PHP_EOL \\. 'User copied successfully' \\. PHP_EOL;\n)/ms",
-		__NAMESPACE__
-	);
+function copy_with_cli(string $salt, string $new_user = 'new-user') : array {
+	$args = ['user:copy', 'template', $new_user];
 
-	// die() and exit() would end the test run: throw with the status the script would leave, on the same line
-	file_put_contents($region, preg_replace_callback(
-		'/\b(?:die|exit)\((?:(\d+)|([^;]*))\);/',
-		static fn (array $m) : string => 'print ' . ($m[2] ?? "''") . '; throw new \\' . CliExit::class . '(\'\', ' . (int) $m[1] . ');',
-		file_get_contents($region)
-	));
-
-	$data = ['tfa_enabled' => '', 'tfa_secret' => ''];
-
-	ob_start();
-
-	try {
-		require $region;
-	} finally {
-		$output = ob_get_clean();
+	if ($salt !== '') {
+		$args[] = '-p=' . $salt;
 	}
 
-	return [$output, db_fetch_cell_prepared('SELECT password FROM user_auth WHERE username = ?', [$new_user])];
+	$run = ConsoleTester::of(new CopyUserCommand())->run($args);
+	expect($run->status)->toBe(0, $run->errors);
+
+	return [$run->output, db_fetch_cell_prepared('SELECT password FROM user_auth WHERE username = ?', [$new_user])];
 }
 
 it('stores only a hashed placeholder and reports no password when none is given', function () {
@@ -105,49 +79,54 @@ it('stores only a hashed placeholder and reports no password when none is given'
 });
 
 it('sets the initial password from an explicit -p value', function () {
-	[$output, $hash] = copy_with_cli('chosen-prefix');
+	[$output, $hash] = copy_with_cli('chosen-prefix', 'explicit-user');
 
-	expect(compat_password_verify('chosen-prefix_new-user', $hash))->toBeTrue()
-		->and($output)->toContain('chosen-prefix')
+	expect(compat_password_verify('chosen-prefix_explicit-user', $hash))->toBeTrue()
+		->and($output)->not->toContain('chosen-prefix')
+		->and($output)->toContain('Initial password: set')
 		->and($output)->toContain('Copying User...: 0 extra option(s)');
 });
 
 it('leaves with a failure status when the template user does not exist', function () {
-	$status = null;
+	$run = ConsoleTester::of(new CopyUserCommand())->run(['user:copy', 'missing', 'new-user']);
 
-	try {
-		copy_with_cli('', 'new-user', 'missing');
-	} catch (CliExit $e) {
-		$status = $e->getCode();
-	}
-
-	expect($status)->toBe(1);
+	expect($run->status)->toBe(1);
 });
 
 it('leaves with a failure status when the user is not copied', function () {
 	$this->db->exec("INSERT INTO user_auth VALUES (2, 'taken', 0, 'x', '', 'on', '', '', '', '', '')");
+	$run = ConsoleTester::of(new CopyUserCommand())->run(['user:copy', 'template', 'taken']);
 
-	$status = null;
-
-	try {
-		copy_with_cli('', 'taken');
-	} catch (CliExit $e) {
-		$status = $e->getCode();
-	}
-
-	expect($status)->toBe(1);
+	expect($run->status)->toBe(1);
 });
 
 it('describes the -p option and the result without it in the help', function () {
-	cacti_fixture_source_function(dirname(__DIR__, 4) . '/cli/copy_user.php', 'display_help', __NAMESPACE__);
+	$run = ConsoleTester::of(new CopyUserCommand())->run(['user:copy', '--help']);
 
-	ob_start();
-	display_help();
-	$help = ob_get_clean();
-
-	expect($help)->toContain('-p=<salt>')
-		->and($help)->toContain('without -p the user cannot sign in until a password is set');
+	expect($run->status)->toBe(0)
+		->and($run->output)->toContain('-p, -P, --salt=SALT')
+		->and($run->output)->toContain('Without -p the user cannot sign in until a password is set');
 });
 
-function display_version() : void {
-}
+it('reads an empty -p as no prefix and keeps both user names', function () {
+	$run = ConsoleTester::of(new CopyUserCommand())->run(['user:copy', '-p=', 'template', 'empty-prefix']);
+
+	expect($run->status)->toBe(0, $run->errors)
+		->and($run->output)->toContain('Template User..: template')
+		->and($run->output)->toContain('New User.......: empty-prefix')
+		->and($run->output)->toContain('set a password before the user signs in');
+});
+
+it('refuses an empty value for the other options before it writes anything', function (string $option, string $message) {
+	$run = ConsoleTester::of(new CopyUserCommand())->run(['user:copy', $option, 'template', 'refused-user']);
+
+	expect($run->status)->toBe(1)
+		->and($run->errors)->toContain($message)
+		->and((int) db_fetch_cell_prepared('SELECT COUNT(*) FROM user_auth WHERE username = ?', ['refused-user']))->toBe(0);
+})->with([
+	['-f=', "Value for 'Full Name' cannot be blank"],
+	['-e=', "Value for 'Email' cannot be blank"],
+	['-t=', "Value for 'Two-Factor Secret' cannot be blank"],
+	['-l=', "Value for 'Locked' must be yes/no or on/off"],
+	['-r=', "Value for 'Require Change' must be yes/no or on/off"],
+]);

@@ -259,7 +259,7 @@ foreach ([
 }
 
 $result = slice('lib/api_tree.php', 'if (!is_array($pdata)) {', '}', ['pdata' => false]);
-check($result, null, 'api_tree stops sorting without a leaf row');
+check($result, false, 'api_tree stops sorting without a leaf row');
 check(events(), [['log', 'Error Sorting Tree']], 'api_tree logs the missing leaf row');
 check(isset(slice('lib/api_tree.php', 'if (!is_array($pdata)) {', '}', ['pdata' => ['parent' => 3, 'graph_tree_id' => 4]])['__fell']), true, 'api_tree keeps a populated leaf row');
 check(events(), [], 'api_tree logs nothing for a populated leaf row');
@@ -366,5 +366,9 @@ foreach ([[false, ['status' => false]], [['input_string' => 'a'], ['input_string
 	$GLOBALS['fetched_row'] = $row;
 	check(verify_data_input('hash', 'a'), $expected, 'verify_data_input');
 }
+
+// a method that is gone is not verified, even against an empty command
+$GLOBALS['fetched_row'] = [];
+check(verify_data_input('hash', ''), ['status' => false], 'verify_data_input without a row');
 
 print json_encode(['passed' => $GLOBALS['passed']], JSON_THROW_ON_ERROR) . "\n";

@@ -4,10 +4,14 @@
 /*
  * Runs the plugin-service lines of the entry points that Pest cannot load:
  * the Plugins page actions, the Available list filter and status row,
- * cli/plugin_manage.php's install step, the HTTP repository setting and the
- * 1.3.0 upgrade of plugin_available. Each fragment runs from the unchanged
- * file against stubs, and the checks confirm what each one did.
+ * the native plugin:manage command, the HTTP repository setting and the
+ * 1.3.0 upgrade of plugin_available. The command runs through the console
+ * parser and dispatcher with the plugin services supplied by its fixture.
  */
+
+use Cacti\Console\Command\PackageFixture;
+use Cacti\Console\Command\PluginManageCommand;
+use Cacti\Console\Testing\ConsoleTester;
 
 if (php_sapi_name() !== 'cli') {
 	http_response_code(404);
@@ -84,7 +88,7 @@ final class FixtureInstaller {
 	public function __call(string $method, array $arguments) : FixtureResult {
 		$GLOBALS['fixture_calls'][] = [$method, ...$arguments];
 
-		return new FixtureResult($GLOBALS['fixture_ok'] ?? true, 'outcome of ' . $method);
+		return new FixtureResult(true, 'outcome of ' . $method);
 	}
 }
 
@@ -201,7 +205,7 @@ function __esc(string $format, mixed ...$args) : string {
 }
 
 /**
- * Stub for debug() as cli/fetch_plugins.php defines it.
+ * Stub for existing callers that define debug().
  *
  * @param string $message The message.
  */
@@ -240,28 +244,6 @@ function htmle(string $value) : string {
 }
 
 /**
- * Stub for api_plugin_enable().
- *
- * @param string $plugin The plugin.
- *
- * @return bool The configured outcome.
- */
-function api_plugin_enable(string $plugin) : bool {
-	return $GLOBALS['fixture_ok'] ?? true;
-}
-
-/**
- * Stub for api_plugin_disable().
- *
- * @param string $plugin The plugin.
- *
- * @return bool The configured outcome.
- */
-function api_plugin_disable(string $plugin) : bool {
-	return $GLOBALS['fixture_ok'] ?? true;
-}
-
-/**
  * Stub for plugin_check_configuration().
  *
  * @param string $plugin The plugin.
@@ -271,17 +253,6 @@ function api_plugin_disable(string $plugin) : bool {
 function plugin_check_configuration(string $plugin) : bool {
 	$GLOBALS['fixture_calls'][] = ['check', $plugin];
 
-	return true;
-}
-
-/**
- * Stub for plugin_awaiting_upgrade().
- *
- * @param string $plugin The plugin.
- *
- * @return bool True, as for a plugin awaiting upgrade.
- */
-function plugin_awaiting_upgrade(string $plugin) : bool {
 	return true;
 }
 
@@ -387,83 +358,54 @@ $from = line_of($page, "if (\$plugin['remote_status'] == '-1') {");
 cacti_fixture_map_fragment($page, $from, $from + 2, '$row = ""; $plugin = ["plugin" => "thold", "remote_status" => "-1"];', [$from + 2 => "\$row .= ' / ' . __esc('Not Compatible, \\'%s\\'', \$status['requires']); }\n\$GLOBALS['fixture_row'] = \$row;\n"]);
 check(str_contains($GLOBALS['fixture_row'], '&lt;b&gt;'), 'The remote status column did not escape the compatibility text');
 
-// cli/plugin_manage.php reports a failed install.
-$cli  = $root . '/cli/plugin_manage.php';
-$from = line_of($cli, '$outcome = plugin_installer()->install($plugin);');
+// Run the command behind cli/plugin_manage.php with the same service boundaries as NativePackageTest.
+require_once $root . '/include/vendor/autoload.php';
+require_once $root . '/lib/CactiFilesystem.php';
+require_once $root . '/tests/fixtures/Console/NativePackageFixture.php';
+cacti_fixture_source_function($root . '/lib/functions.php', 'cacti_sizeof', '');
+define('CACTI_PATH_LIBRARY', $root . '/lib');
+define('CACTI_PATH_PLUGINS', sys_get_temp_dir() . '/cacti-plugin-service-' . bin2hex(random_bytes(8)));
 
-foreach ([true, false] as $ok) {
-	$GLOBALS['fixture_ok'] = $ok;
-	ob_start();
-	cacti_fixture_map_fragment($cli, $from, $from + 5, '$plugin = "thold";');
-	$printed = (string) ob_get_clean();
-	check($ok ? $printed === '' : $printed === 'ERROR: outcome of install' . PHP_EOL, 'cli/plugin_manage.php printed ' . $printed);
+$tester = ConsoleTester::of(new PluginManageCommand());
+$help   = $tester->run(['plugin:manage', '--help']);
+check($help->status === 0 && str_contains($help->output, '--upgrade') && str_contains($help->output, 'Run a pending plugin upgrade.'), 'The CLI help does not describe --upgrade');
+
+foreach (['install', 'uninstall', 'enable', 'disable'] as $action) {
+	$run = $tester->run(['plugin:manage', '--upgrade', '--' . $action, '--plugin=pending']);
+	check($run->status === 1 && str_contains($run->errors, '--upgrade can not be combined') && PackageFixture::$actions === [], 'CLI allowed --upgrade with --' . $action);
 }
 
-// cli/plugin_manage.php uninstalls through the service and reports a failure.
-$from = line_of($cli, '$outcome = plugin_installer()->uninstall($plugin);');
+CactiFilesystem::mkdirPrivate(CACTI_PATH_PLUGINS);
 
-foreach ([true, false] as $ok) {
-	$GLOBALS['fixture_ok'] = $ok;
-	ob_start();
-	cacti_fixture_map_fragment($cli, $from, $from + 5, '$plugin = "thold"; $success = true;', [$from + 5 => "}\n\$GLOBALS['fixture_success'] = \$success;\n"]);
-	$printed = (string) ob_get_clean();
-	check($GLOBALS['fixture_success'] === $ok && ($ok ? $printed === '' : $printed === 'ERROR: outcome of uninstall' . PHP_EOL), 'cli/plugin_manage.php uninstall printed ' . $printed);
+try {
+	CactiFilesystem::mkdir([CACTI_PATH_PLUGINS . '/stats', CACTI_PATH_PLUGINS . '/broken']);
+	$installed = $tester->run(['plugin:manage', '--install', '--plugin=stats']);
+	$failed    = $tester->run(['plugin:manage', '--install', '--plugin=broken']);
+} finally {
+	CactiFilesystem::remove(CACTI_PATH_PLUGINS);
 }
 
-// cli/plugin_manage.php parses --upgrade, refuses it with --install, and runs it.
-$from = line_of($cli, '$upgrade   = false;');
-cacti_fixture_map_fragment($cli, $from, $from, '');
+check($installed->status === 0 && $installed->errors === '' && PackageFixture::$plugins['stats'] === 4, 'CLI did not install the plugin');
+check($failed->status === 1 && str_contains($failed->errors, 'ERROR: installation failed'), 'CLI did not report the installer failure');
 
-$from = line_of($cli, '$longopts = [');
-cacti_fixture_map_fragment($cli, $from, line_of($cli, "'help'") + 1, '', [line_of($cli, "'help'") + 1 => "];\n\$GLOBALS['fixture_longopts'] = \$longopts;\n"]);
-check(in_array('upgrade', $GLOBALS['fixture_longopts'], true), 'cli/plugin_manage.php does not accept --upgrade');
-
-$from = line_of($cli, '$upgrade = true;');
-cacti_fixture_map_fragment($cli, $from, $from, '');
-
-$from = line_of($cli, 'if ($upgrade && ($install || $uninstall || $enable || $disable)) {');
-ob_start();
-cacti_fixture_map_fragment($cli, $from, $from + 4, '$upgrade = true; $install = false; $uninstall = false; $enable = false; $disable = true;', [$from + 3 => "\$GLOBALS['fixture_exit'] = 1;\n"]);
-check(str_contains((string) ob_get_clean(), '--upgrade can not be combined') && ($GLOBALS['fixture_exit'] ?? 0) === 1, 'cli/plugin_manage.php allowed --upgrade with --install');
-
-$from = line_of($cli, '$outcome = plugin_installer()->upgrade($plugin);');
-
-foreach ([true, false] as $ok) {
-	$GLOBALS['fixture_ok'] = $ok;
-	ob_start();
-	cacti_fixture_map_fragment($cli, $from, $from + 6, '$plugin = "thold"; $success = true;', [$from + 6 => "}\n\$GLOBALS['fixture_success'] = \$success;\n"]);
-	$printed = (string) ob_get_clean();
-	check($GLOBALS['fixture_success'] === $ok && $printed === ($ok ? 'NOTE: ' : 'ERROR: ') . 'outcome of upgrade' . PHP_EOL, 'cli/plugin_manage.php upgrade printed ' . $printed);
+foreach (['disable' => 'locked', 'enable' => 'disabled'] as $action => $refused) {
+	PackageFixture::$actions = [];
+	$run                     = $tester->run(['plugin:manage', '--' . $action, '--plugin=pending']);
+	check($run->status === 1 && str_contains($run->errors, 'Awaiting Upgrade') && PackageFixture::$actions === [], 'CLI allowed --' . $action . ' during a pending upgrade');
+	$run = $tester->run(['plugin:manage', '--' . $action, '--plugin=stats']);
+	check($run->status === 0 && $run->errors === '' && PackageFixture::$actions === [[$action, 'stats']], 'CLI did not ' . $action . ' the plugin');
+	$run = $tester->run(['plugin:manage', '--' . $action, '--plugin=' . $refused]);
+	check($run->status === 1 && str_starts_with($run->errors, 'ERROR:'), 'CLI did not report a refused --' . $action);
 }
 
-cacti_fixture_source_function($cli, 'display_help', '');
-ob_start();
-display_help();
-check(str_contains((string) ob_get_clean(), '--upgrade    - Finish the upgrade'), 'The CLI help does not describe --upgrade');
-
-// cli/plugin_manage.php reports an Enable or Disable the plugin lock refused.
-foreach (['api_plugin_disable($plugin)', 'api_plugin_enable($plugin)'] as $call) {
-	$from = line_of($cli, 'if (!' . $call . ') {');
-
-	foreach ([true, false] as $ok) {
-		$GLOBALS['fixture_ok'] = $ok;
-		ob_start();
-		cacti_fixture_map_fragment($cli, $from, $from + 3, '$plugin = "thold"; $success = true;', [$from + 3 => "}\n\$GLOBALS['fixture_success'] = \$success;\n"]);
-		$printed = (string) ob_get_clean();
-		check($GLOBALS['fixture_success'] === $ok && ($ok ? $printed === '' : str_starts_with($printed, 'ERROR:')), 'cli/plugin_manage.php reported ' . $call . ' as ' . $printed);
-	}
-}
-
-// cli/plugin_manage.php refuses --enable and --disable while an upgrade is pending.
-$from = line_of($cli, 'if (($disable || $enable) && plugin_awaiting_upgrade($plugin)) {');
-ob_start();
-
-// The fragment's continue needs a loop around it.
-cacti_fixture_map_fragment($cli, $from, $from + 5, '$plugin = "thold"; $success = true; $disable = true; $enable = false;', [
-	$from     => "foreach ([0] as \$unused) { if ((\$disable || \$enable) && plugin_awaiting_upgrade(\$plugin)) {\n",
-	$from + 5 => "} }\n\$GLOBALS['fixture_success'] = \$success;\n",
-]);
-check(str_contains((string) ob_get_clean(), 'Awaiting Upgrade') && $GLOBALS['fixture_success'] === false, 'cli/plugin_manage.php enabled or disabled a plugin awaiting upgrade');
+$run = $tester->run(['plugin:manage', '--upgrade', '--plugin=pending']);
+check($run->status === 0 && $run->errors === '' && str_contains($run->output, 'NOTE: upgrade requested'), 'CLI did not report the successful upgrade');
+$run = $tester->run(['plugin:manage', '--upgrade', '--plugin=stats']);
+check($run->status === 1 && trim($run->errors) === 'ERROR: upgrade requested', 'CLI did not report the failed upgrade');
+$run = $tester->run(['plugin:manage', '--uninstall', '--plugin=stats']);
+check($run->status === 0 && $run->errors === '' && !isset(PackageFixture::$plugins['stats']), 'CLI did not uninstall the plugin');
+$run = $tester->run(['plugin:manage', '--uninstall', '--plugin=locked']);
+check($run->status === 1 && trim($run->errors) === 'ERROR: uninstall failed', 'CLI did not report the failed uninstall');
 
 // The HTTP repository opt-in is a checkbox that is off by default.
 $settings = $root . '/include/global_settings.php';
@@ -486,7 +428,7 @@ foreach ([false, true] as $has) {
 	check(in_array(['install_sql', 'DELETE FROM plugin_available'], $GLOBALS['fixture_calls'], true) === !$has, 'The upgrade cache reset ran ' . ($has ? 'again' : 'never'));
 }
 
-// plugin_fetch_latest_plugins() prints progress through the command's debug().
+// The fallback forwards progress to an existing caller's debug() function.
 cacti_fixture_source_function($root . '/lib/plugins.php', 'plugin_fetch_debug', '');
 $GLOBALS['fixture_calls'] = [];
 plugin_fetch_debug('progress');

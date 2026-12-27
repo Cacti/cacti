@@ -116,3 +116,46 @@ test('a branch is drawn closed only when it has a child', function () {
 	expect(implode('', create_branch(['id' => 1, 'title' => 'parent'])))->toContain("class='jstree-closed'")
 		->and(implode('', create_branch(['id' => 2, 'title' => 'child'])))->not->toContain('jstree-closed');
 });
+
+test('the link of a data query index carries the whole index', function () {
+	require_once CACTI_PATH_LIBRARY . '/data_query.php';
+
+	$indexes = ['eth0', '7', '2001:db8::1', 'Research & Dev', 'R&D', '50%25', 'a#1', 'a+b', "Bob's", 'Zürich'];
+	$pdo     = TreeSqliteFixture::$pdo;
+
+	$pdo->exec('CREATE TABLE IF NOT EXISTS host_snmp_query (host_id INTEGER, snmp_query_id INTEGER, sort_field TEXT, title_format TEXT)');
+	$pdo->exec('CREATE TABLE IF NOT EXISTS host_snmp_cache (host_id INTEGER, snmp_query_id INTEGER, field_name TEXT, field_value TEXT, snmp_index TEXT)');
+	$pdo->exec("INSERT INTO host_snmp_query VALUES (12, 3, 'name', '|query_name|')");
+	TreeSqliteFixture::insert('snmp_query', [['id' => 3, 'name' => 'Interfaces']]);
+
+	foreach ($indexes as $i => $index) {
+		TreeSqliteFixture::insert('graph_local', [['id' => 100 + $i, 'host_id' => 12, 'snmp_query_id' => 3, 'snmp_index' => $index]]);
+		$pdo->prepare("INSERT INTO host_snmp_cache VALUES (12, 3, 'name', ?, ?)")->execute(["name $i", $index]);
+	}
+
+	try {
+		$html = implode('', create_data_query_branch(['id' => 4, 'host_id' => 12]));
+	} finally {
+		$pdo->exec('DROP TABLE host_snmp_query');
+		$pdo->exec('DROP TABLE host_snmp_cache');
+	}
+
+	$document = new \DOMDocument();
+	$document->loadHTML('<?xml encoding="utf-8"?>' . $html, LIBXML_NOERROR);
+	$linked = [];
+
+	foreach ($document->getElementsByTagName('a') as $link) {
+		$url = parse_url($link->getAttribute('href'));
+		parse_str($url['query'], $query);
+
+		if (str_starts_with($query['hgd'], 'dqi:')) {
+			expect($url)->not->toHaveKey('fragment');
+			$linked[] = html_tree_parse_host_group_data($query['hgd'])['index'];
+		}
+	}
+
+	sort($indexes);
+	sort($linked);
+
+	expect($linked)->toBe($indexes);
+});

@@ -3137,6 +3137,11 @@ function cactiIsPostActionUrl(href) {
 		"ajax_dnd"
 	],
 	"tree.php": [
+		"copy_node",
+		"create_node",
+		"delete_node",
+		"move_node",
+		"rename_node",
 		"sortasc",
 		"sortdesc",
 		"ajax_dnd",
@@ -3180,6 +3185,8 @@ function cactiIsPostActionUrl(href) {
 		"upgrade"
 	],
 	"host.php": [
+		"gt_remove",
+		"query_remove",
 		"reindex",
 		"gt_add",
 		"query_add",

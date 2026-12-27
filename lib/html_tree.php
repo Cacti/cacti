@@ -247,7 +247,7 @@ function grow_dhtml_trees() : void {
 				deffereds = (function(name, deferreds) {
 					return deferreds.pipe(function () {
 						return $.Deferred(function(def) {
-							id = $('a[id^='+name+']').first().attr('id');
+							id = $('a[id^="'+$.escapeSelector(name)+'"]').first().attr('id');
 
 							if (lastNode == name) {
 								$('#jstree').jstree('select_node', id, function() {
@@ -305,7 +305,7 @@ function grow_dhtml_trees() : void {
 					if (data.node.id.search('tree_anchor') >= 0) {
 						href=$('#'+data.node.id).find('a:first').attr('href');
 					} else {
-						href=$('#'+data.node.id).find('a:first').attr('href');
+						href=$('#'+$.escapeSelector(data.node.id)).find('a:first').attr('href');
 					}
 
 					origHref = href;
@@ -462,20 +462,24 @@ function get_tree_path() : array {
 				}
 
 				if (isrv('hgd')) {
-					$parts = explode(':', grv('hgd'));
+					$host_group = html_tree_parse_host_group_data(grv('hgd'));
 
-					switch($parts[0]) {
+					switch($host_group['type']) {
 						case 'gt':
-							$nnodes[] = $nstack . '-gt-' . $parts[1];
+							$nnodes[] = $nstack . '-gt-' . $host_group['id'];
 
 							break;
 						case 'dq':
-							$nnodes[] = $nstack . '-dq-' . $parts[1];
+							$nnodes[] = $nstack . '-dq-' . $host_group['id'];
 
 							break;
 						case 'dqi':
-							$nnodes[] = $nstack . '-dqi-' . $parts[1] . '-' . $parts[2];
-							$nnodes[] = $nstack . '-dq-' . $parts[1];
+							$nnodes[] = $nstack . '-dq-' . $host_group['id'];
+
+							// the id that the tree gives the node of this index, up to its unique number
+							if ($host_group['index'] !== '') {
+								$nnodes[] = $nstack . '-dq-' . $host_group['id'] . '-' . urlencode($host_group['index']) . '-uid-';
+							}
 
 							break;
 						default:
@@ -946,7 +950,7 @@ function create_data_query_branch(array $leaf, int $site_id = -1, int $ht = -1) 
 					foreach ($sfd as $snmp_index => $sort_field_value) {
 						$unique_id++;
 
-						$dhtml_tree[] = "\t\t\t\t\t\t\t\t<li id='tbranch-" . $leaf['id'] . ($site_id > 0 ? '-site-' . $site_id . ($ht > 0 ? '-ht-' . $ht : '') . '-host-' . $leaf['host_id'] : '') . '-dq-' . $data_query['id'] . '-' . urlencode($snmp_index) . "-uid-$unique_id' data-jstree='{ \"type\" : \"graph\" }'><a class='treepick' href='" . htmle(CACTI_PATH_URL . 'graph_view.php?action=tree&node=tbranch-' . $leaf['id'] . '&host_id=' . $leaf['host_id'] . '&site_id=' . $site_id . '&host_template_id=' . $ht . '&hgd=dqi:' . $data_query['id'] . ':' . $snmp_index) . "'>" . htmle($sort_field_value) . "</a></li>\n";
+						$dhtml_tree[] = "\t\t\t\t\t\t\t\t<li id='tbranch-" . $leaf['id'] . ($site_id > 0 ? '-site-' . $site_id . ($ht > 0 ? '-ht-' . $ht : '') . '-host-' . $leaf['host_id'] : '') . '-dq-' . $data_query['id'] . '-' . urlencode($snmp_index) . "-uid-$unique_id' data-jstree='{ \"type\" : \"graph\" }'><a class='treepick' href='" . htmle(CACTI_PATH_URL . 'graph_view.php?action=tree&node=tbranch-' . $leaf['id'] . '&host_id=' . $leaf['host_id'] . '&site_id=' . $site_id . '&host_template_id=' . $ht . '&hgd=dqi:' . $data_query['id'] . ':' . rawurlencode((string) $snmp_index)) . "'>" . htmle($sort_field_value) . "</a></li>\n";
 					}
 
 					$dhtml_tree[] = "\t\t\t\t\t\t\t</ul>\n";
@@ -1224,7 +1228,8 @@ function html_tree_parse_host_group_data(mixed $host_group_data) : array {
 		return $result;
 	}
 
-	$parts = explode(':', $host_group_data);
+	// an index such as an IPv6 or MAC address has colons of its own
+	$parts = explode(':', $host_group_data, 3);
 
 	if (!in_array($parts[0], ['gt', 'dq', 'dqi'], true) || !isset($parts[1]) || !ctype_digit($parts[1])) {
 		return $result;
@@ -1627,7 +1632,7 @@ function grow_right_pane_tree(int $tree_id, int $leaf_id, string $host_group_dat
 	$total_rows = cacti_sizeof($graph_list);
 
 	// generate page list
-	$nav = html_nav_bar(CACTI_PATH_URL . 'graph_view.php?action=tree_content&tree_id=' . $tree_id . '&leaf_id=' . $leaf_id . '&node=' . grv('node') . '&hgd=' . $host_group_data, MAX_DISPLAY_PAGES, grv('page'), $graph_rows, $total_rows, grv('columns'), __('Graphs'), 'page', 'main');
+	$nav = html_nav_bar(CACTI_PATH_URL . 'graph_view.php?action=tree_content&tree_id=' . $tree_id . '&leaf_id=' . $leaf_id . '&node=' . grv('node') . '&hgd=' . rawurlencode($host_group_data), MAX_DISPLAY_PAGES, grv('page'), $graph_rows, $total_rows, grv('columns'), __('Graphs'), 'page', 'main');
 
 	print $nav;
 

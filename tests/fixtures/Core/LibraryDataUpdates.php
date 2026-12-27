@@ -18,8 +18,13 @@ define('CACTI_PATH_LIBRARY', $root . '/lib');
 define('CACTI_PHP_SNMP', false);
 define('VALID_HOST_FIELDS', '(hostname)');
 
-foreach (['lib/functions.php' => ['repair_system_data_input_methods'], 'lib/utility.php' => ['push_out_host', 'push_out_host_field_column'],
-	'lib/data_query.php'         => ['query_snmp_host', 'data_query_index_lookup', 'data_query_index_exists']] as $file => $functions) {
+foreach (['Mailer' => \Symfony\Component\Mailer\Mailer::class, 'Email' => \Symfony\Component\Mime\Email::class,
+	'Address'         => \Symfony\Component\Mime\Address::class, 'Transport' => \Symfony\Component\Mailer\Transport::class] as $short => $class) {
+	class_alias($class, __NAMESPACE__ . '\\' . $short);
+}
+
+foreach (['lib/functions.php' => ['mailer', 'repair_system_data_input_methods'], 'lib/utility.php' => ['push_out_host', 'push_out_host_field_column'],
+	'lib/data_query.php'         => ['query_snmp_host', 'data_query_regexp', 'data_query_index_lookup', 'data_query_index_exists']] as $file => $functions) {
 	foreach ($functions as $function) {
 		\cacti_fixture_source_function($root . '/' . $file, $function, __NAMESPACE__);
 	}

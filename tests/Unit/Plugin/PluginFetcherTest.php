@@ -304,15 +304,19 @@ test('fetching the latest plugins records releases and the default branch, follo
 
 		$resolver = static fn (string $host) : array => in_array($host, ['api.github.test', 'codeload.test'], true) ? ['127.0.0.1'] : [];
 		$fetcher  = new PluginFetcher($api, $resolver, true, '', ['codeload.test'], 1000);
+		$progress = [];
 		ob_start();
 
 		try {
-			$found = plugin_fetch_latest_plugins($fetcher);
+			$found = plugin_fetch_latest_plugins($fetcher, static function (string $message) use (&$progress) : void {
+				$progress[] = $message;
+			});
 		} finally {
 			$output = ob_get_clean();
 		}
 
-		expect($output)->toContain("Plugin 'empty' v9 was skipped")
+		expect($progress)->toBe(['Fetched User cacti with key', 'Queueing Plugin cacti/plugin_empty', 'Queueing Plugin cacti/plugin_fixture'])
+			->and($output)->toContain("Plugin 'empty' v9 was skipped")
 			->and($output)->toContain("Plugin 'empty' main was skipped");
 
 		$rows = $h->db->query('SELECT tag_name, is_branch, compat, archive FROM plugin_available ORDER BY tag_name')->fetchAll();

@@ -305,7 +305,7 @@ if (str_starts_with($scenario, 'device-')) {
 	foreach (['form_save', 'form_actions'] as $function) {
 		cacti_fixture_source_function($root . '/sites.php', $function, __NAMESPACE__);
 	}
-	foreach (['api_tree_delete_node', 'api_tree_parse_node_data'] as $function) {
+	foreach (['api_tree_delete_node', 'api_tree_renumber_siblings', 'api_tree_parse_node_data'] as $function) {
 		cacti_fixture_source_function($root . '/lib/api_tree.php', $function, __NAMESPACE__);
 	}
 	foreach (['tree_visible_branches_cache', 'reset_tree_visible_branches'] as $function) {
@@ -319,14 +319,24 @@ if (str_starts_with($scenario, 'device-')) {
 	}
 	function api_tree_release_write_lock($tree_id) {
 	}
+	function db_begin_transaction() {
+		return $GLOBALS['db']->beginTransaction();
+	}
+	function db_commit_transaction() {
+		return $GLOBALS['db']->commit();
+	}
+	function db_rollback_transaction() {
+		return $GLOBALS['db']->rollBack();
+	}
+	$db->exec('CREATE TABLE reports_items (item_type INTEGER, tree_id INTEGER, branch_id INTEGER)');
 	$request = ['save_component_site' => 1, 'id' => 1, 'name' => 'New Site', 'address1' => '', 'address2' => '', 'city' => '', 'state' => '', 'postal_code' => '', 'country' => '', 'timezone' => 'UTC', 'latitude' => '', 'longitude' => '', 'zoom' => '12', 'alternate_id' => '', 'notes' => 'Updated'];
 	$db->exec('CREATE TABLE sites (
 		id INTEGER PRIMARY KEY, name TEXT, disabled TEXT, region TEXT, address1 TEXT, address2 TEXT, city TEXT,
 		state TEXT, postal_code TEXT, country TEXT, timezone TEXT, latitude TEXT,
 		longitude TEXT, zoom TEXT, alternate_id TEXT, notes TEXT)');
 	$db->exec("INSERT INTO sites (id,name) VALUES (1,'Old Site'),(2,'Other Site')");
-	$db->exec('CREATE TABLE graph_tree_items (id INTEGER PRIMARY KEY, graph_tree_id INTEGER, site_id INTEGER, parent INTEGER)');
-	$db->exec('INSERT INTO graph_tree_items VALUES (1,1,1,0),(2,2,1,0),(3,1,2,0),(4,1,0,0)');
+	$db->exec('CREATE TABLE graph_tree_items (id INTEGER PRIMARY KEY, graph_tree_id INTEGER, site_id INTEGER, parent INTEGER, position INTEGER, host_id INTEGER DEFAULT 0, local_graph_id INTEGER DEFAULT 0)');
+	$db->exec('INSERT INTO graph_tree_items (id, graph_tree_id, site_id, parent, position) VALUES (1,1,1,0,1),(2,2,1,0,1),(3,1,2,0,2),(4,1,0,0,3)');
 	$db->exec('CREATE TABLE automation_networks (id INTEGER PRIMARY KEY, site_id TEXT)');
 	$db->exec("INSERT INTO automation_networks VALUES (1,'1'),(2,'2')");
 	$db->exec("INSERT INTO host (id, site_id, deleted) VALUES (8,'1','on')");
@@ -343,6 +353,7 @@ if (str_starts_with($scenario, 'device-')) {
 			check(db_fetch_cell_prepared('SELECT site_id FROM host WHERE id = 7') === '0', 'A failed lookup left the host assigned to the deleted site');
 		} elseif ($scenario === 'site-delete') {
 			check(db_fetch_cell_prepared('SELECT COUNT(*) FROM sites') === 1 && db_fetch_cell_prepared('SELECT COUNT(*) FROM graph_tree_items') === 2, 'Site delete left tree entries or removed unrelated entries');
+			check(db_fetch_assoc_prepared('SELECT id, position FROM graph_tree_items ORDER BY id') === [['id' => 3, 'position' => 1], ['id' => 4, 'position' => 2]], 'Site delete left a gap in the sibling positions');
 			check(db_fetch_cell_prepared('SELECT site_id FROM host WHERE id = 7') === '0' && isset($settings['time_last_change_branch']), 'Site delete left host assignment or tree cache stale');
 			check(db_fetch_cell_prepared('SELECT site_id FROM host WHERE id = 8') === '0', 'Site delete left a removed device assigned to the site');
 			check(tree_visible_branches_cache() === [], 'Site delete kept the visible tree branches of this request');

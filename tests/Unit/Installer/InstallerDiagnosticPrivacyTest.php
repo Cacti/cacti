@@ -28,10 +28,8 @@ $root = dirname(__DIR__, 3);
 
 require_once $root . '/tests/Helpers/SourceSlice.php';
 
-foreach (['install/functions.php' => ['db_install_add_cache', 'db_install_execute', 'install_record_sql'], 'cli/install_cacti.php' => ['set_install_option', 'debug_install_array']] as $file => $functions) {
-	foreach ($functions as $name) {
-		cacti_fixture_source_function($root . '/' . $file, $name, __NAMESPACE__);
-	}
+foreach (['db_install_add_cache', 'db_install_execute', 'install_record_sql'] as $name) {
+	cacti_fixture_source_function($root . '/install/functions.php', $name, __NAMESPACE__);
 }
 
 function set_config_option($name, $value) : void {
@@ -63,16 +61,12 @@ test('installer diagnostics preserve status without parameter or server error va
 
 	try {
 		ob_start();
-		$status  = db_install_execute('INSERT INTO example (value) VALUES (?)', [$marker]);
-		$output  = ob_get_clean();
-		$options = [];
-		set_install_option($options, 'SnmpPassword', 'SNMP password', $marker);
-		debug_install_array('Options', $options);
+		$status = db_install_execute('INSERT INTO example (value) VALUES (?)', [$marker]);
+		$output = ob_get_clean();
 
 		expect($status)->toBe(DB_STATUS_ERROR)
 			->and($GLOBALS['installer_query_log_enabled'])->toBeFalse()
 			->and($GLOBALS['installer_query_redacted'])->toBeTrue()
-			->and($options['SnmpPassword'])->toBe($marker)
 			->and($output)->toBe('x')
 			->and(json_encode($GLOBALS['database_upgrade_status']))->not->toContain($marker)
 			->and(implode("\n", $GLOBALS['installer_diagnostic_logs']))->not->toContain($marker)

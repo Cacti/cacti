@@ -587,6 +587,19 @@ expect_same(array_slice(calls('found')[0][1], 0, 4), [7, 55, 'edge.example.net',
 discover(['os' => ['description_pattern' => '', 'populate_location' => ''] + $template, 'snmp' => ['snmp_sysLocation' => '']]);
 expect_same(array_key_exists('description', calls('add')[0][0]) || array_key_exists('location', calls('add')[0][0]), false, 'plain added device');
 
+// A pattern that names a missing or unknown value or an SQL function, which is not evaluated, leaves the system name.
+foreach (['|sysName| |sysLocation|', "CONCAT('|sysName|', '-x')", "concat ('|sysName|', '-x')", "LEFT('|sysName|',4)", "UPPER('|sysName|')", "TRIM(LEADING 'x' FROM '|sysName|')",
+	'|sysname|', '|sysName| |sysContact|', '|unknown|', '|unknown||sysName|'] as $pattern) {
+	discover(['os' => ['description_pattern' => $pattern] + $template, 'snmp' => ['snmp_sysLocation' => '']]);
+	expect_same(array_key_exists('description', calls('add')[0][0]), false, 'description pattern ' . $pattern);
+}
+
+// Other text is kept, and the text of the device is not read as part of the pattern.
+foreach ([['rack', 'edge', 'rack'], ['Lab (|sysName|) | 4', 'edge', 'Lab (edge) | 4'], ['Lab(|sysName|)', 'edge', 'Lab(edge)'], ['|sysName| rack(3)', 'edge', 'edge rack(3)'], ['|sysName| (|ipAddress|)', 'a |ipAddress| LEFT(b) |c|', 'a |ipAddress| LEFT(b) |c| (192.0.2.10)']] as [$pattern, $name, $description]) {
+	discover(['os' => ['description_pattern' => $pattern] + $template, 'snmp' => ['snmp_sysName' => $name]]);
+	expect_same(calls('add')[0][0]['description'] ?? null, $description, 'description pattern ' . $pattern);
+}
+
 // A dry run, a missing template and a disabled add record the device only.
 foreach (['dry run' => [['os' => $template, 'dryrun' => true], ''], 'no template' => [[], ''], 'add disabled' => [['os' => $template, 'network' => ['add_to_cacti' => ''] + NETWORK], 'Fixture OS']] as $label => [$scenario, $os]) {
 	discover($scenario);

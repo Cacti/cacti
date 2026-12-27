@@ -52,6 +52,7 @@ function import_xml_data(string &$xml_data, bool $import_as_new, int $profile_id
 	return array_shift($GLOBALS['import_results']);
 }
 
+\cacti_fixture_source_function($root . '/lib/import.php', 'import_package_file_destination', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/lib/import.php', 'import_package', __NAMESPACE__);
 
 $private        = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);

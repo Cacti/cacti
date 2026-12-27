@@ -24,6 +24,9 @@
 
 namespace InstallerEntryFailureCoverage;
 
+use Cacti\Console\Command\InstallCactiCommand;
+use Cacti\Console\Testing\ConsoleTester;
+
 require_once dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';
 require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 $root      = dirname(__DIR__, 3);
@@ -50,9 +53,9 @@ $expected       = $mode === 'vendor' ? 'FATAL: The include/vendor directory is n
 $expectedStatus = 500;
 
 if ($mode === 'cli-option') {
-	$expected       = 'ERROR: Invalid SNMP option format';
+	$expected       = 'Expected --snmp=key:value';
 	$expectedStatus = false;
-	\cacti_fixture_source_function($root . '/cli/install_cacti.php', 'set_install_multioption', __NAMESPACE__);
+	require_once $root . '/include/vendor/autoload.php';
 } elseif (isset($blocks[$mode])) {
 	[$file, $start, $end] = $blocks[$mode];
 	$source               = file_get_contents($root . '/' . $file);
@@ -97,8 +100,29 @@ register_shutdown_function(static function () use ($mode, $expected, $expectedSt
 });
 
 if ($mode === 'cli-option') {
-	$options = [];
-	set_install_multioption($options, 'SNMP', 'SNMP', 'synthetic-private-value', '');
+	// Exercise the native option validation without invoking the database bootstrap.
+	$fixture = sys_get_temp_dir() . '/installer-entry-' . bin2hex(random_bytes(8));
+	mkdir($fixture . '/install', 0700, true);
+	define('CACTI_PATH_INSTALL', $fixture . '/install');
+	define('CACTI_PATH_LIBRARY', $fixture . '/install');
+	$files = ['preflight.php', 'functions.php', 'poller.php'];
+
+	try {
+		foreach ($files as $file) {
+			touch($fixture . '/install/' . $file);
+		}
+
+		$run = ConsoleTester::of(new InstallCactiCommand($fixture))->run(['system:install', '--snmp=synthetic-private-value']);
+		print $run->output . $run->errors;
+	} finally {
+		foreach ($files as $file) {
+			unlink($fixture . '/install/' . $file);
+		}
+		rmdir($fixture . '/install');
+		rmdir($fixture);
+	}
+
+	exit($run->status);
 } else {
 	require $temporary;
 }

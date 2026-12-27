@@ -34,9 +34,9 @@ require_once dirname(__DIR__, 4) . '/lib/poller.php';
  */
 function process_kill_guard_sites() : array {
 	return [
-		'cli/batchgapfix.php',
+		'lib/Console/Command/BatchGapFixCommand.php',
 		'cli/float_rrdfiles.php',
-		'cli/poller_reindex_hosts.php',
+		'lib/Console/Command/PollerReindexHostsCommand.php',
 		'cli/rebuild_poller_cache.php',
 		'lib/dsstats.php',
 		'lib/rrdcheck.php',
@@ -53,7 +53,7 @@ function process_kill_guard_sites() : array {
  * function it forbids, and matching one argument shape missed the scalar form
  * these files actually use.
  *
- * @param  string $src The file contents.
+ * @param string $src The file contents.
  *
  * @return string The same file with comments and string literals dropped.
  */
@@ -79,7 +79,7 @@ function process_kill_guard_code(string $src) : string {
  * Whether the file still reaches posix_kill() itself. These files have no
  * business calling it at all now, whatever the argument looks like.
  *
- * @param  string $src The file contents.
+ * @param string $src The file contents.
  *
  * @return bool True when a raw signal call survives in the code.
  */

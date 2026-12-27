@@ -191,6 +191,11 @@ foreach (['array_rekey', 'cacti_count', 'cacti_sizeof', 'cacti_object_hash', 'cl
 	cacti_fixture_source_function($root . '/lib/functions.php', $function, '');
 }
 
+// The launcher reads its version during bootstrap, before running the command.
+function get_cacti_cli_version() : string {
+	return 'test';
+}
+
 // the log shows the background command, and a path without a file is not started
 function read_config_option(string $option) : string {
 	return $option === 'path_php_binary' ? '/nonexistent/php' : '';
