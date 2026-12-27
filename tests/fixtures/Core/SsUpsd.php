@@ -48,12 +48,21 @@ function db_table_exists($table, $log = true, $db_conn = false) {
 	return true;
 }
 
-function db_fetch_cell_prepared($sql, $params = array(), $col_name = '', $log = true, $db_conn = false) {
-	return isset($GLOBALS['upsd_stats'][$params[0]]) ? $params[0] + 10 : false;
+function read_config_option($name) {
+	return $name === 'poller_interval' ? 60 : '';
 }
 
-function db_fetch_row_prepared($sql, $params = array(), $log = true, $db_conn = false) {
-	return $GLOBALS['upsd_stats'][$params[0] - 10];
+function db_fetch_assoc_prepared($sql, $params = array(), $log = true, $db_conn = false) {
+	$id = $params[0];
+
+	if (!isset($GLOBALS['upsd_stats'][$id])) {
+		return array();
+	}
+
+	$stats = $GLOBALS['upsd_stats'][$id];
+	$row   = $stats + array('ups_id' => $id + 10, 'status' => 3, 'sample_age' => 0, 'error_message' => '');
+
+	return !empty($GLOBALS['upsd_shared']) ? array($row, array('ups_id' => null)) : array($row);
 }
 
 function cacti_sizeof($array) {
@@ -88,5 +97,23 @@ $results['on_battery'] = array(
 );
 
 $results['nut_power_status'] = array(ss_upsd('upsd_power_status', 4), ss_upsd('upsd_power_status', 5));
+
+// Reuse one host in a persistent script server across changes of state.
+foreach (array(
+	'limit'     => array('sample_age' => 120),
+	'expired'   => array('sample_age' => 121),
+	'future'    => array('sample_age' => -1),
+	'unknown'   => array('sample_age' => null),
+	'failed'    => array('status' => 1, 'error_message' => 'timeout'),
+	'pending'   => array('status' => 0),
+	'missing'   => array('ups_id' => null),
+	'battery'   => array('status' => 1, 'ups_load_percent' => 0),
+	'conflict'  => array(),
+	'recovered' => array('ups_load_percent' => 87)
+) as $case => $changes) {
+	$GLOBALS['upsd_shared'] = $case === 'conflict';
+	$GLOBALS['upsd_stats'][6] = $changes + $GLOBALS['upsd_stats'][1];
+	$results['load'][$case] = ss_upsd('upsd_load', 6);
+}
 
 print json_encode($results, JSON_THROW_ON_ERROR) . PHP_EOL;

@@ -95,3 +95,18 @@ test('a NUT UPS without time on battery reports 0 on line power and U on battery
 		'on_battery:1 time_on_batt:U',
 	));
 });
+
+test('the script server returns only current readings from one UPS', function (string $case, string $value) {
+	expect(ss_upsd_fixture()['load'][$case])->toBe('loadpct:' . $value);
+})->with(array(
+	'one missed poll'            => array('limit', '20'),
+	'past two intervals'         => array('expired', 'U'),
+	'future sample'              => array('future', 'U'),
+	'no sample time'             => array('unknown', 'U'),
+	'failed poll'                => array('failed', 'U'),
+	'awaiting first poll'        => array('pending', 'U'),
+	'no stats row'               => array('missing', 'U'),
+	'zero load on battery'       => array('battery', '0'),
+	'second owner without stats' => array('conflict', 'U'),
+	'fresh value after recovery' => array('recovered', '87'),
+));
