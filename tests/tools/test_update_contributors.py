@@ -390,6 +390,17 @@ class GrowthTest(unittest.TestCase):
                 self.assertNotIn(new, text)
                 self.assertTrue(calls)
 
+    def test_a_malformed_table_in_the_open_pull_request_is_counted_again(self):
+        page = self.PAGE.format('Counted through November 30, 2026.')
+        good = self.PAGE.format(TOOL.growth_text(date(2026, 12, 31), [[958, 1572, 1400]] * 3, 435))
+        clean = self.refresh(page, date(2027, 1, 1))[0]
+        for wrong in ['December 31, 2026', '1,572', '958', '435']:
+            for text in {'December 31, 2026': ['Foo 1, 2026']}.get(wrong, [',,,', '1572', '0958', '\u0661\u0662']):
+                with self.subTest(wrong=wrong, text=text):
+                    pending = good.replace(wrong, text)
+                    self.assertNotEqual(pending, good)
+                    self.assertEqual(self.refresh(page, date(2027, 1, 1), pending=pending)[0], clean)
+
     def test_a_readme_without_the_markers_is_left_alone(self):
         self.assertEqual(self.refresh('intro\n', date(2027, 1, 1)), ('intro\n', []))
 

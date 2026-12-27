@@ -565,13 +565,10 @@ def growth_table(through: date) -> str:
     return growth_text(through, [commits, merged, plugins], bots)
 
 
-def growth_block(text: str) -> tuple[str, date | None]:
-    """Text between the activity markers, and the last day it counts."""
+def growth_block(text: str) -> str:
+    """Text between the activity markers."""
     match = re.search(re.escape(GROWTH_START) + "(.*?)" + re.escape(GROWTH_END), text, re.DOTALL)
-    if not match:
-        return "", None
-    counted = re.search(r"Counted through (\w+ \d+, \d+)\.", match[1])
-    return match[1], datetime.strptime(counted[1], "%B %d, %Y").date() if counted else None
+    return match[1] if match else ""
 
 
 def update_growth(today: date, pending: str = "") -> None:
@@ -581,14 +578,16 @@ def update_growth(today: date, pending: str = "") -> None:
     pull request is kept, so a rerun does not change it and dismiss approvals.
     """
     text = README.read_text(encoding="utf-8")
-    old, counted = growth_block(text)
+    old = growth_block(text)
+    counted = re.search(r"Counted through (\w+ \d+, \d+)\.", old)
     through = today.replace(day=1) - timedelta(days=1)
-    if not old or (counted and counted >= through):
+    if not old or (counted and datetime.strptime(counted[1], "%B %d, %Y").date() >= through):
         return
     try:
-        table, _ = growth_block(pending)
+        table = growth_block(pending)
         # The branch of the open pull request can hold anything, so only this script's own text is kept.
-        written = re.escape(growth_text(through, [[0] * GROWTH_YEARS] * 3, 0)).replace(r"\ 0\ ", r"\ [\d,]+\ ")
+        number = r"\ (?:0|[1-9][0-9]{0,2}(?:,[0-9]{3})*)\ "
+        written = re.escape(growth_text(through, [[0] * GROWTH_YEARS] * 3, 0)).replace(r"\ 0\ ", number)
         if not re.fullmatch(f"\n{written}\n", table):
             table = f"\n{growth_table(through)}\n"
     except (subprocess.CalledProcessError, ValueError) as error:
