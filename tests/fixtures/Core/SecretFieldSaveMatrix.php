@@ -218,6 +218,8 @@ namespace Cacti\Test\SecretFieldSave {
 	\cacti_fixture_source_function($root . '/lib/html_form.php', 'form_checkbox', __NAMESPACE__);
 	\cacti_fixture_source_function($root . '/lib/html_form.php', 'form_secret_is_stored', __NAMESPACE__);
 	\cacti_fixture_source_function($root . '/lib/html_form.php', 'form_secret_value', __NAMESPACE__);
+	\cacti_fixture_source_function($root . '/lib/html_settings.php', 'settings_form_value', __NAMESPACE__);
+	\cacti_fixture_source_function($root . '/lib/html_settings.php', 'settings_form_fields', __NAMESPACE__);
 	\cacti_fixture_source_function($root . '/settings.php', 'display_settings', __NAMESPACE__);
 	\cacti_fixture_source_function($root . '/settings.php', 'save_settings', __NAMESPACE__);
 	\cacti_fixture_source_function($root . '/pollers.php', 'poller_stored_dbpass', __NAMESPACE__);

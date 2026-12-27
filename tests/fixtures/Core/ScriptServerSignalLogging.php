@@ -46,6 +46,7 @@ function db_close(mixed &$db_conn = false): bool {
 	return true;
 }
 
+\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/functions.php', 'cacti_sizeof', __NAMESPACE__);
 \cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/functions.php', 'cacti_count', __NAMESPACE__);
 \cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/script_server.php', 'script_server_log_token', __NAMESPACE__);
 \cacti_fixture_source_function(dirname(__DIR__, 3) . '/script_server.php', 'sig_handler', __NAMESPACE__);

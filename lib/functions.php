@@ -11269,11 +11269,14 @@ function cacti_ptoa(string $title, string $addr) : void {
 }
 
 function cacti_sizeof(mixed $array) : int {
-	return ($array === false || !is_array($array)) ? 0 : count($array);
+	return is_array($array) ? count($array) : 0;
 }
 
+/**
+ * Compatibility name for callers that use count-style terminology.
+ */
 function cacti_count(mixed $array) : int {
-	return ($array === false || !is_array($array)) ? 0 : count($array);
+	return cacti_sizeof($array);
 }
 
 /**

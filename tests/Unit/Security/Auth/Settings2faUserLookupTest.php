@@ -19,6 +19,7 @@ use Cacti\Auth\FreshAuthentication as Fresh;
 require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 // The slice drops the file's own use statements, so alias the imported class.
 class_alias(Fresh::class, __NAMESPACE__ . '\FreshAuthentication');
+\cacti_fixture_source_function(dirname(__DIR__, 4) . '/auth_profile.php', 'auth_profile_current_user', __NAMESPACE__);
 \cacti_fixture_source_function(dirname(__DIR__, 4) . '/auth_profile.php', 'settings_2fa', __NAMESPACE__);
 
 /**

@@ -23,6 +23,7 @@
 */
 
 require('./include/auth.php');
+require_once(CACTI_PATH_LIBRARY . '/html_plugins.php');
 require_once(CACTI_PATH_LIBRARY . '/poller.php');
 
 global $local_db_cnn_id;
@@ -1533,54 +1534,7 @@ function format_plugin_row(array $plugin, bool $last_plugin, bool $include_order
 
 	$row .= "<td class='nowrap'>" . filter_value($plugin['description'], grv('filter')) . '</td>';
 
-	if ($plugin['status'] == '-1') {
-		$status = plugin_is_compatible($plugin['plugin']);
-		$row .= "<td class='nowrap'>" . __esc('Not Compatible, \'%s\'', $status['requires']);
-	} elseif ($plugin['status'] < -1) {
-		$row .= "<td class='nowrap'>" . __('Plugin Error');
-	} else {
-		$row .= "<td class='nowrap'>" . $status_names[$plugin['status']];
-	}
-
-	if ($plugin['last_updated'] != '0000-00-00 00:00:00') {
-		if (read_config_option('github_allow_unsafe') == 'on') {
-			$newer = db_fetch_cell_prepared('SELECT COUNT(*)
-				FROM plugin_available
-				WHERE plugin = ?
-				AND published_at > ?',
-				[$plugin['plugin'], $plugin['last_updated']]);
-		} else {
-			$newer = db_fetch_cell_prepared('SELECT COUNT(*)
-				FROM plugin_available
-				WHERE plugin = ?
-				AND last_updated > ?
-				AND is_branch = 0',
-				[$plugin['plugin'], $plugin['last_updated']]);
-		}
-	} else {
-		$newer = 0;
-	}
-
-	if ($newer > 0) {
-		$row .= ", <a class='pic deviceUp' href='" . htmle('plugins.php?action=list&state=6&type=3&filter=' . $plugin['plugin']) . "'>" . __('New Version') . '</a>';
-	}
-
-	if (POLLER_ID > 1) {
-		if (isset($plugin['capabilities']) && (str_contains($plugin['capabilities'], 'remote_collect:1') || str_contains($plugin['capabilities'], 'remote_poller:1'))) {
-			if ($plugin['remote_status'] == '-1') {
-				$status = plugin_is_compatible($plugin['plugin']);
-				$row .= ' / ' . __esc('Not Compatible, \'%s\'', $status['requires']);
-			} elseif ($plugin['remote_status'] < -1) {
-				$row .= ' / ' . __('Plugin Error');
-			} else {
-				$row .= ' / ' . $status_names[$plugin['remote_status']];
-			}
-		} else {
-			$row .= ' / ' . __('N/A');
-		}
-	}
-
-	$row .= '</td>';
+	$row .= plugin_status_cell($plugin, $status_names);
 
 	if ($plugin['requires'] != '') {
 		$requires = explode(' ', $plugin['requires']);

@@ -14,15 +14,15 @@
 
 require_once dirname(__DIR__, 2) . '/Helpers/UnitStubs.php';
 
-it('cacti_sizeof handles various inputs', function (): void {
-	expect(cacti_sizeof([1, 2, 3]))->toBe(3);
-	expect(cacti_sizeof([]))->toBe(0);
-	expect(cacti_sizeof(false))->toBe(0);
-	expect(cacti_sizeof(null))->toBe(0);
-	expect(cacti_sizeof('not an array'))->toBe(0);
-});
-
-it('cacti_count handles various inputs', function (): void {
-	expect(cacti_count([1, 2]))->toBe(2);
-	expect(cacti_count(false))->toBe(0);
-});
+it('counts only arrays through both public helpers', function (mixed $value, int $size) : void {
+	expect(cacti_sizeof($value))->toBe($size)
+		->and(cacti_count($value))->toBe($size);
+})->with([
+	'list'             => [[1, 2, 3], 3],
+	'map'              => [['a' => null, 'b' => false], 2],
+	'empty'            => [[], 0],
+	'query failure'    => [false, 0],
+	'missing'          => [null, 0],
+	'text'             => ['not an array', 0],
+	'countable object' => [fn () => new ArrayObject([1]), 0],
+]);
