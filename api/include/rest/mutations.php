@@ -1080,6 +1080,11 @@ function rest_api_graph_delete(int $id, array $params, array $current, array $ct
 function rest_api_key_create_api(array $values, array $ctx) : array {
 	$user_id = rest_api_int($ctx['user_id']);
 	$scopes  = rest_api_scopes_normalize(rest_api_str($values['scopes'] ?? '*'));
+
+	if ($scopes === false) {
+		throw new RestApiError(400, 'INVALID_VALUE', 'scopes must be * or a comma separated list of collections and plugin:<name> entries', ['field' => 'scopes'], [], 'scopes');
+	}
+
 	$mine    = rest_api_str($ctx['scopes'] ?? '*');
 
 	if ($mine !== '*' && ($scopes === '*' || array_diff(explode(',', $scopes), explode(',', $mine)))) {

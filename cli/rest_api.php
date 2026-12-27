@@ -60,6 +60,10 @@ if (isset($opts['create-key'])) {
 	$scopes = rest_api_scopes_normalize((string) ($opts['scopes'] ?? '*'));
 	$cidrs  = rest_api_cidrs_normalize((string) ($opts['cidrs'] ?? ''));
 
+	if ($scopes === false) {
+		rest_api_cli_fail('--scopes must be * or a comma separated list of collections and plugin:<name> entries');
+	}
+
 	if ($cidrs === false) {
 		rest_api_cli_fail('--cidrs must be IP addresses or CIDR ranges');
 	}

@@ -321,13 +321,14 @@ function rest_api_key_hash(string $secret) : string {
 }
 
 /**
- * Normalise a scope list. '*' means every resource the user may see.
+ * Normalise a scope list. '*' means every resource the user may see. An empty
+ * list or an entry that is no scope name is refused, not read as '*'.
  *
  * @param array<string>|string $scopes Scope names.
  *
- * @return string Comma separated list stored on the key.
+ * @return string|false Comma separated list stored on the key.
  */
-function rest_api_scopes_normalize(array|string $scopes) : string {
+function rest_api_scopes_normalize(array|string $scopes) : string|false {
 	if (is_string($scopes)) {
 		$scopes = explode(',', $scopes);
 	}
@@ -341,12 +342,14 @@ function rest_api_scopes_normalize(array|string $scopes) : string {
 			return '*';
 		}
 
-		if (preg_match('/^(plugin:)?[a-z0-9][a-zA-Z0-9_-]{0,63}$/', $scope)) {
-			$clean[$scope] = $scope;
+		if (!preg_match('/^(plugin:)?[a-z0-9][a-zA-Z0-9_-]{0,63}$/', $scope)) {
+			return false;
 		}
+
+		$clean[$scope] = $scope;
 	}
 
-	return count($clean) ? implode(',', $clean) : '*';
+	return count($clean) ? implode(',', $clean) : false;
 }
 
 /**

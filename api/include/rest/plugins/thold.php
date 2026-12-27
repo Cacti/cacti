@@ -102,13 +102,13 @@ function rest_api_builtin_thold() : array {
 
 	$r['log'] = [
 		'title'       => 'Threshold Log',
-		'description' => 'Threshold breach, notification and restoral history. Row permissions follow the device.',
+		'description' => 'Threshold breach, notification and restoral history. Row permissions follow the graph the threshold belongs to.',
 		'realm'       => $view,
 		'from'        => 'plugin_thold_log AS tl
 			LEFT JOIN host AS h
 			ON h.id = tl.host_id',
 		'id'          => 'tl.id',
-		'acl'         => ['device' => 'tl.host_id'],
+		'acl'         => ['graph' => 'tl.local_graph_id'],
 		'cost'        => 2,
 		'fields'      => [
 			'id'              => ['sql' => 'tl.id',                  'type' => 'int',      'description' => 'Log entry id.'],

@@ -8,6 +8,8 @@
             <directory>Unit</directory>
             <!-- Defines dedicated SNMP stubs and must only run via phpunit-snmp.xml. -->
             <exclude>Unit/DataCollection/Snmp/SnmpCoverageTest.php</exclude>
+            <!-- Stubs Cacti's global functions and must only run via phpunit-rest-api.xml. -->
+            <exclude>Unit/RestApi</exclude>
         </testsuite>
 		<testsuite name="Integration">
 			<directory>integration</directory>
