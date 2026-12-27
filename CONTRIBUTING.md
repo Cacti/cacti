@@ -34,6 +34,19 @@ That chains the individual targets, each of which can be run on its own:
 
 Install the pre-commit hook with `composer install-hooks`.
 
+## Dependencies
+
+`composer install` uses the versions in `composer.lock`, resolved for PHP 8.3.
+Run `composer update` only when a change is meant to update a dependency, and
+commit the new `composer.lock` with it. On `develop`, do not commit the packages
+Composer installs under `include/vendor`.
+
+Release packages are built with `composer install --no-dev`. Check the build
+host with `composer check-platform-reqs --no-dev`. A `release/*` tag runs the
+release-artifact workflow, which attaches the archive, its SHA-256 checksum, and
+a CycloneDX SBOM to a draft release for a maintainer to publish. It also records
+a provenance attestation.
+
 ## Changelog
 
 Do not edit `CHANGELOG` directly. Add a fragment under `changelog.d/` named for

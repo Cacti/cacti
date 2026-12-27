@@ -1,334 +1,229 @@
-# Cacti
+<p align="center">
+  <img src="images/cacti_logo.svg" alt="Cacti logo" height="160">
+</p>
 
-[![Cacti Commit Audit](https://github.com/Cacti/cacti/actions/workflows/syntax.yml/badge.svg)](https://github.com/Cacti/cacti/actions/workflows/syntax.yml)
-[![Project Status](https://opensource.box.com/badges/active.svg)](https://opensource.box.com/badges)
-[![Translation Status](https://translate.cacti.net/widgets/cacti/-/core/svg-badge.svg)](https://translate.cacti.net)
-[![Average issue resolution time](https://isitmaintained.com/badge/resolution/cacti/cacti.svg)](https://isitmaintained.com/project/cacti/cacti)
-[![Open issues](https://isitmaintained.com/badge/open/cacti/cacti.svg)](https://isitmaintained.com/project/cacti/cacti)
+<h1 align="center">Cacti</h1>
 
----
+<p align="center">
+  <strong>See your whole network. Remember everything it did.</strong><br>
+  Open-source monitoring and graphing, in active development since 2001.
+</p>
 
-## Overview
+<p align="center">
+  <a href="https://github.com/Cacti/cacti/actions/workflows/syntax.yml"><img src="https://github.com/Cacti/cacti/actions/workflows/syntax.yml/badge.svg?branch=develop" alt="Cacti Commit Audit status"></a>
+  <a href="https://github.com/Cacti/cacti/releases"><img src="https://img.shields.io/github/v/release/Cacti/cacti?label=release" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--2.0-blue" alt="License: GPL-2.0"></a>
+  <a href="https://translate.cacti.net"><img src="https://translate.cacti.net/widgets/cacti/-/core/svg-badge.svg" alt="Translation status"></a>
+</p>
 
-Cacti is an open-source network monitoring and graphing platform built on RRDtool.
+<p align="center">
+  <a href="https://www.cacti.net">Website</a> ·
+  <a href="https://github.com/Cacti/documentation/blob/develop/README.md">Documentation</a> ·
+  <a href="https://www.cacti.net/info/downloads">Downloads</a> ·
+  <a href="https://forums.cacti.net">Forums</a> ·
+  <a href="#plugins">Plugins</a>
+</p>
 
-It provides a scalable framework to collect, store, and visualize time-series data from network devices, servers, and applications.
+![Cacti network dashboard showing availability, latency, incidents, a site map, and degraded devices](docs/images/readme/dashboard.png)
 
-Ian Berry made the [first commit](https://github.com/Cacti/cacti/commit/eb59dd520f710a827967399984773f133550c132), "Initial revision", on May 18, 2002.
+When a link slows down at 3 a.m., you need to know what changed, when it started, and whether it has happened before. Cacti answers with a picture. It polls your routers, switches, servers, and applications, keeps years of measurements in compact RRDtool files, and turns them into graphs you can zoom from the last hour to the last year.
+
+Point it at your network and let it work: Cacti discovers devices, matches them to templates, and builds their graphs for you. Start with one server, then add remote data collectors as you grow. It runs on your own hardware, your data stays with you, and it is free software under the GPL.
+
+**25+ years of development · 30+ official plugins · 160+ credited contributors · 12 themes**
+
+## Contents
+
+- [Features](#features)
+- [Dashboards and the Card API](#dashboards-and-the-card-api)
+- [Plugins](#plugins)
+- [What's coming in 2.0](#whats-coming-in-20)
+- [Project history and growth](#project-history-and-growth)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Upgrading a source checkout](#upgrading-a-source-checkout)
+- [Development](#development)
+- [Community and support](#community-and-support)
+- [Security](#security)
+- [Contributors](#contributors)
+- [License](#license)
+
+## Features
+
+- **Data collection:** SNMP v1, v2c, and v3, over IPv4 or IPv6, plus scripts, command output, databases, and custom input methods.
+- **Two pollers:** a built-in PHP poller, and [Spine](https://github.com/Cacti/spine), a faster poller written in C.
+- **Remote data collectors:** poll devices from more than one location.
+- **Discovery and automation:** find devices on the network, then create their graphs and tree entries from rules.
+- **Templates:** reuse graph, data source, and device definitions.
+- **Graphing:** zoom and time navigation, real-time view, CSV export, and RRDtool features such as VDEFs and stacked lines.
+- **Access control:** permissions for users and groups.
+- **Themes:** 12 on `develop`, both light and dark.
+
+![Cacti graphs for CPU, load average, users, memory, processes, and interface traffic](docs/images/readme/graphs.png)
+
+<sub>Screenshots show the `develop` branch with demo data.</sub>
+
+## Dashboards and the Card API
+
+The Card API, on `develop` and coming in 1.2.32, gives Cacti pages and plugins a shared way to build dashboards from movable cards. Drag cards to rearrange them, expand one for detail, or refresh it in place. Sixteen chart types, from gauges and sparklines to donuts and box plots, follow the user's Cacti theme.
+
+![Card API chart gallery with gauges, status tiles, distributions, trends, and donut charts](docs/images/readme/card-api.png)
+
+The dashboard at the top of this page comes from the [Intropage](https://github.com/Cacti/plugin_intropage) plugin. To build your own, start with the [Card API guide](https://github.com/Cacti/documentation/blob/develop/Card-API.md) and the [chart reference](https://github.com/Cacti/documentation/blob/develop/Card-API-Charts.md).
+
+## Plugins
+
+The Cacti organization maintains **more than 30 plugins**, each in its own repository. A selection:
+
+| Area | Plugins |
+|---|---|
+| Alerting and availability | [Thold](https://github.com/Cacti/plugin_thold), [Monitor](https://github.com/Cacti/plugin_monitor), [Service Check](https://github.com/Cacti/plugin_servcheck), [Alarm Manager](https://github.com/Cacti/plugin_alarmmanager), [Maintenance](https://github.com/Cacti/plugin_maint) |
+| Traffic, logs, and telemetry | [FlowView](https://github.com/Cacti/plugin_flowview), [Syslog](https://github.com/Cacti/plugin_syslog), [Data Streams](https://github.com/Cacti/plugin_stream) |
+| Maps and dashboards | [Weathermap](https://github.com/Cacti/plugin_weathermap), [GPSMap](https://github.com/Cacti/plugin_gpsmap), [Intropage](https://github.com/Cacti/plugin_intropage) |
+| Inventory and configuration | [MacTrack](https://github.com/Cacti/plugin_mactrack), [Router Configs](https://github.com/Cacti/plugin_routerconfigs), [Evidence](https://github.com/Cacti/plugin_evidence) |
+| Reporting and integration | [ReportIt](https://github.com/Cacti/plugin_reportit), [Audit](https://github.com/Cacti/plugin_audit), [REST API](https://github.com/Cacti/plugin_restapi) |
+
+See the [plugin catalog](https://github.com/Cacti/documentation/blob/develop/supported-plugins.md) for descriptions and install directories, or [write your own](https://github.com/Cacti/documentation/blob/develop/Plugin-Development.md). Check each plugin's README for the Cacti version it needs.
+
+## What's coming in 2.0
+
+Cacti 2.0 is the next major release, built on the `develop` branch. The code still reports its version as 1.3.0 while that work continues.
+
+**Already in `develop`:**
+
+- **Safer sign-in:** two-factor authentication, OpenID Connect single sign-on, and limits on repeated sign-in attempts.
+- **Plugins from the browser:** download, install, upgrade, archive, and restore plugins in Plugin Management.
+- **Data over HTTP:** collect values from JSON endpoints without writing a script.
+- **Health checks:** see a collector's poller and queue state on its Technical Support page or command line, once the check is scheduled.
+- **One command line:** `bin/cacti` brings the separate CLI scripts together.
+- **Saved filter layouts:** keep your favorite page filters. Administrators can publish layouts for everyone.
+- **For plugin developers:** a queue API, a form API, and a supported way to read RRD data.
+
+**Planned or under discussion:**
+
+- A production-ready REST API with token authentication ([#7300](https://github.com/Cacti/cacti/issues/7300))
+- A more resilient and efficient polling engine ([#7034](https://github.com/Cacti/cacti/issues/7034))
+- gRPC and OpenConfig streaming telemetry ([#7033](https://github.com/Cacti/cacti/issues/7033))
+- Optional PostgreSQL support ([#7301](https://github.com/Cacti/cacti/issues/7301))
+- Graphs shown in each site's own time zone ([#6259](https://github.com/Cacti/cacti/issues/6259))
+
+Plans can change, and no release date is set here. Follow the [2.0 milestone](https://github.com/Cacti/cacti/milestone/2) for progress.
+
+## Project history and growth
+
+Ian Berry started Cacti in 2001. The project was [registered on SourceForge](https://sourceforge.net/projects/cacti/) on September 2, 2001, and the [first commit](https://github.com/Cacti/cacti/commit/eb59dd520f710a827967399984773f133550c132) in this repository dates from May 18, 2002.
 
 <!-- HISTORY:START - Updated by .github/scripts/update-contributors.py -->
 As of December 18, 2026, this repository holds 24 years and 7 months of history and 16,883 commits.
 <!-- HISTORY:END -->
 
-Core capabilities include:
+<!-- GROWTH:START - Updated by .github/scripts/update-contributors.py -->
+| Activity | 2024 | 2025 | 2026 |
+|---|---:|---:|---:|
+| Commits to `develop` | 958 | 572 | 1,413 |
+| Pull requests merged in public Cacti repositories | 240 | 168 | 5,201 |
+| Official plugins | 26 | 26 | 31 |
 
-- Automated device discovery
-- Local and remote data collection
-- Graph, data source, and RRA templating
-- SNMP polling (v1, v2c, and v3) and IPv6 support
-- Role-based access control (RBAC)
-- Plugin framework
-- Dynamic graph viewing and export options
+<sub>Counted through December 26, 2026. The 2026 pull requests include 435 opened by bots. Plugins are counted from the date their repository was created.</sub>
+<!-- GROWTH:END -->
 
----
+## Requirements
 
-## Cacti Theme
-
-![Cacti theme device inventory with synthetic monitoring data](docs/validation/images/cacti-theme-desktop.png)
-
-This browser E2E fixture contains four demo devices with response times, traffic
-measurements, and alert states. It uses the shipped Cacti theme stylesheets.
-See [theme validation](docs/validation/cacti-theme.md) for the narrow-screen
-details screenshot and reproduction commands.
-
-## Dark Theme
-
-![Dark theme inventory with seeded device measurements](docs/validation/images/dark-theme-desktop.png)
-
-The Dark browser fixture exercises keyboard focus, gradient contrast, and
-wrapped details titles using synthetic monitoring data. See
-[Dark theme validation](docs/validation/dark-theme.md) for screenshots and tests.
-
-## Deepness Theme
-
-![Deepness inventory with seeded device measurements](docs/validation/images/deepness-theme-desktop.png)
-
-The Deepness fixture checks wrapped titles and readable status messages on dark
-rows. See [Deepness theme validation](docs/validation/deepness-theme.md) for the
-narrow details screenshot and browser tests.
-
-## Midwinter Theme
-
-![Midwinter dark inventory with seeded measurements](docs/validation/images/midwinter-dark-theme-desktop.png)
-
-![Midwinter light inventory with seeded measurements](docs/validation/images/midwinter-light-theme-desktop.png)
-
-Both Midwinter palettes have browser coverage for details controls and row-state
-contrast. See [Midwinter theme validation](docs/validation/midwinter-theme.md) for
-narrow-screen screenshots and reproduction commands.
-
-## Modern Theme
-
-![Modern inventory with seeded device measurements](docs/validation/images/modern-theme-desktop.png)
-
-The Modern fixture checks keyboard focus, wrapped titles, and readable green
-gradients. See [Modern theme validation](docs/validation/modern-theme.md) for
-the narrow details screenshot and browser tests.
-
-## Paw Theme
-
-![Paw inventory with seeded device measurements](docs/validation/images/paw-theme-desktop.png)
-
-The Paw fixture checks wrapped titles and readable links across row states.
-See [Paw theme validation](docs/validation/paw-theme.md) for the narrow details
-screenshot and browser tests.
-
-## Raspberry Theme
-
-![Raspberry inventory with seeded device measurements](docs/validation/images/raspberry-theme-desktop.png)
-
-The Raspberry fixture checks wrapped titles and readable links on light and
-selected rows. See [Raspberry theme validation](docs/validation/raspberry-theme.md)
-for the narrow details screenshot and browser tests.
-
-## Sunrise Theme
-
-![Sunrise inventory with seeded device measurements](docs/validation/images/sunrise-theme-desktop.png)
-
-The Sunrise fixture checks wrapped titles and readable highlighted options.
-See [Sunrise theme validation](docs/validation/sunrise-theme.md) for the narrow
-details screenshot and browser tests.
-
-## Paper Plane Theme
-
-![Paper Plane inventory with seeded measurements](docs/validation/images/paper-plane-theme-desktop.png)
-
-The Paper Plane fixture checks wrapped titles and readable text on dark,
-alternating, hovered, and selected rows. See
-[Paper Plane theme validation](docs/validation/paper-plane-theme.md) for screenshots
-and browser tests.
-
-Cacti also ships the Canvas, Daybreak, and Emerald themes.
-
----
-
-## Release Branches
-
-Cacti maintains two primary branches:
-
-| Branch | Purpose |
-|---|---|
-| `1.2.x` | Stable long-lived release series |
-| `develop` | Active development toward Cacti 1.3.x |
-
-For the latest published version, see [GitHub Releases](https://github.com/Cacti/cacti/releases).
-
----
-
-## System Requirements
-
-Minimum supported dependencies by branch:
-
-| Dependency | Cacti `1.2.x` | Cacti `develop` (1.3.x) |
+| Dependency | `1.2.x` (stable) | `develop` (2.0) |
 |---|---|---|
-| MariaDB | 10.5+ | 10.11+ |
-| MySQL | 8.0+ | 8.4+ |
 | PHP | 8.2+ | 8.3+ |
-| RRDtool | 1.7+ | 1.8+ |
+| MariaDB | 10.5+ | 10.11+ |
+| or MySQL | 8.0+ | 8.4+ |
+| RRDtool | 1.7+ | 1.8+ (1.10+ recommended) |
 | Net-SNMP | 5.9+ | 5.9+ |
 
-Notes:
+You also need a web server with PHP support and the PHP command line for the poller. Except on Windows, PHP needs the `posix` extension, and `pcntl` for the command line.
 
-- RRDtool 1.10+ is recommended but not required; 1.8 remains the minimum for 1.3.x. RRDtool 1.10 includes the newer dynamic graph features that arrived in 1.9, and older releases draw the legend box of a TICK graph item over the start of its text. Cacti indents TICK legends for those releases when the RRDtool version in its settings is older than 1.10, so keep that setting matched to the installed binary.
-- A web server with PHP support is required.
-- The PHP CLI or CGI binary should be available for scheduled polling and maintenance scripts.
-- `php-snmp` is supported. When both `php-snmp` and the Net-SNMP binaries are available, `php-snmp` is used by default. To force the Net-SNMP binaries, set `$php_snmp_support = false;` in `include/config.php`.
-- PHP 8.6 support on `develop` is experimental. CI tests it, but the locked `league/oauth2-client` package does not allow PHP 8.6 yet.
+RHEL, Rocky Linux, and AlmaLinux (8+ for `1.2.x`, 9+ for `develop`), Debian, and Ubuntu are well supported.
 
-Operating system guidance:
+<details>
+<summary>Version notes</summary>
 
-- `1.2.x`: RHEL/Rocky/Alma 8+ (or equivalent) is a common baseline.
-- `1.3.x`: RHEL/Rocky/Alma 9+ or CentOS Stream 9+ is preferred for modern PHP packaging.
-- Debian and Ubuntu are also well supported.
+- **RRDtool:** 1.10 includes the dynamic graph features added in 1.9. Older releases draw the legend box of a TICK item over its text. Cacti works around this when the RRDtool version in its settings is older than 1.10, so keep that setting matched to the installed binary.
+- **SNMP:** Cacti uses `php-snmp` when it is available. To use the Net-SNMP binaries instead, set `$php_snmp_support = false;` in `include/config.php`. Support for some SNMPv3 protocols depends on how Net-SNMP was compiled.
+- **PHP 8.6:** experimental on `develop`. CI tests it, but the locked `league/oauth2-client` package does not allow it yet.
 
----
+</details>
 
-## Installation (Source Checkout)
+## Installation
 
-Clone the repository:
+**For production**, download the [latest release](https://www.cacti.net/info/downloads) and follow the guide for your platform:
+[Enterprise Linux](https://github.com/Cacti/documentation/blob/develop/Install-Under-Enterprise-Linux-LAMP.md) ·
+[Debian and Ubuntu](https://github.com/Cacti/documentation/blob/develop/Installing-Under-Ubuntu-Debian.md) ·
+[Windows](https://github.com/Cacti/documentation/blob/develop/Installing-Under-Windows.md)
+
+**To run the development branch**, clone it and install the locked dependencies as the user that owns the Cacti files. You need Composer and Node.js.
 
 ```bash
 git clone https://github.com/Cacti/cacti.git
 cd cacti
-```
-
-Dependency management:
-
-- On `develop`, install dependencies with Composer before serving Cacti. Composer-managed packages under `include/vendor` are generated and intentionally not committed. The other libraries in that directory are legacy code that Composer does not manage, and they stay in the repository.
-- On `1.2.x`, the runtime packages are committed, so a source checkout does not need this step.
-- On `develop`, `composer install` uses the committed lock file resolved against Cacti's PHP 8.3 floor.
-- Use `composer update` only in an intentional dependency-update change, and commit the resulting `composer.lock` update.
-- Release packages must build `include/vendor` from the lock file with `composer install --no-dev` and check the build host with `composer check-platform-reqs --no-dev`.
-- Tags under `release/*` build a deterministic archive, SHA-256 checksum, CycloneDX SBOM, and GitHub provenance attestation through the release-artifact workflow.
-
-Install the Composer dependencies on `develop`:
-
-```bash
 composer install
-```
-
-Everywhere except Windows, Cacti also needs the PHP extension `posix`, and `pcntl` for the command line. Composer does not check for them; the Cacti installer does.
-
-For a source checkout, install the locked browser dependencies before configuring
-the web server. Node.js is required for this build; release archives already
-contain the generated assets. Run this command as the owner of the Cacti files:
-
-```bash
 npm ci
 ```
 
-Then configure your database and web server, and complete the setup using the official documentation:
+Then configure the database and web server using the [installation instructions](https://github.com/Cacti/documentation/blob/develop/General-Installing-Instructions.md), and open Cacti in a browser to finish the setup.
 
-https://github.com/Cacti/documentation
+| Branch | Purpose |
+|---|---|
+| [`1.2.x`](https://github.com/Cacti/cacti/tree/1.2.x) | Stable release series |
+| [`develop`](https://github.com/Cacti/cacti/tree/develop) | Development toward 2.0 |
 
----
+See the [milestones](https://github.com/Cacti/cacti/milestones) for work planned for upcoming releases.
 
-## Database Upgrades and Schema Checks
+## Upgrading a source checkout
 
-When running from source (especially `develop`), schema updates may be required after pulling changes.
-
-Run these commands as the user that owns the Cacti files (`cacti` in these examples).
-
-Upgrade the database schema:
+Back up the database first. On `develop` only, update the dependencies. The `1.2.x` branch already includes them.
 
 ```bash
-sudo -u cacti php -q cli/upgrade_database.php --forcever="$(cat include/cacti_version)"
+sudo -u cacti composer install
+sudo -u cacti npm ci
 ```
 
-If needed, force a re-upgrade from an earlier version:
+Then, on either branch, update the database schema. Run every command as the user that owns the Cacti files (`cacti` here):
 
 ```bash
-sudo -u cacti php -q cli/upgrade_database.php --forcever=<older_version>
-```
-
-Audit schema consistency:
-
-```bash
+sudo -u cacti php -q cli/upgrade_database.php
 sudo -u cacti php -q cli/audit_database.php --report
 ```
 
----
+The last command reports differences from the expected schema. `upgrade_database.php` stops when the database already reports the current version, which is common on `develop` between releases. To apply newer schema changes there, pass the last release with `--forcever=1.2.31`.
 
-## Data Collection and Polling
+## Development
 
-Cacti collects data through data sources, which can use:
-
-- SNMP
-- Scripts
-- Command output
-- Databases
-- Custom input methods
-
-Polling engines:
-
-| Poller | Description |
-|---|---|
-| PHP Poller | Built-in polling engine |
-| Spine | High-performance C-based poller |
-
-Spine supports SNMPv1, SNMPv2c, and SNMPv3, including over IPv6. Support for some advanced protocols depends on how Net-SNMP was compiled on your platform.
-
----
-
-## Features
-
-- Device discovery and automation workflows
-- Reusable templates for graphs and data sources
-- Distributed remote data collectors
-- Plugin architecture for extensibility
-- Dynamic graph interactions (time navigation, real-time view, CSV export)
-- Fine-grained user and group permissions using RBAC
-- Broad RRDtool graphing support (including VDEFs and stacked lines)
-
----
-
-## Documentation
-
-Official documentation is maintained in a separate repository:
-
-https://github.com/Cacti/documentation
-
----
-
-## Development and Validation
-
-Install the locked Composer dependencies before running PHP contracts. From the
-repository root:
+Contributions are welcome. Fork the repository, create a branch, and open a pull request. [CONTRIBUTING.md](CONTRIBUTING.md) covers setup, changelog fragments, and the checks CI enforces. Run them all with:
 
 ```bash
-composer install
-include/vendor/bin/pest --configuration=tests/phpunit.xml --testsuite=Unit,Integration
-composer run-script phpstan -- --memory-limit=2G
+composer check
 ```
 
-Coverage reports for the PRs checked on October 14, 2026 measure changed
-first-party executable statements. Applicable changes exceed 80%; this is not
-whole-project coverage. Formatting-only PHP changes are checked for equivalent
-syntax trees. Documentation, workflow definitions, lockfiles, and generated
-vendor bundles are outside this execution metric. The [validation snapshot](docs/validation/pr-coverage-2026-10-14.json)
-records the measured counts and scope.
+More for developers:
 
-Run the disposable browser and SQL/RRD profile with Docker and mise installed:
+- [Architecture decisions](docs/adr/README.md) and [internal API guides](docs/development)
+- [Performance profiling](tests/performance/README.txt) and [recorded results](docs/performance)
+- [Theme screenshots and browser tests](docs/validation)
+- [Documentation repository](https://github.com/Cacti/documentation), which also takes pull requests
 
-```bash
-bash tests/performance/profile.sh
-```
+## Community and support
 
-The runner selects Node 26 and Python 3.12 through mise and seeds 500 disabled
-devices and 50 deterministic RRD graphs. It profiles all shipped themes, AJAX
-navigation, real-time responses, and graph rendering with Boost enabled and
-disabled. Containers are removed after the run; the printed results directory
-retains traces, CPU and memory measurements, SQL counts, and Callgrind profiles.
-See [profiling instructions](tests/performance/README.txt) and the
-[measured rendering change](docs/performance/graph-array-reuse-2026-10-14.json).
-The October 14 profile found 400 redundant option-array loads across 200 graph
-renders. Removing those loads reduced median warm PHP CPU use by 70.7% without
-Boost and 46.6% with Boost in the equally instrumented fixture. Browser profiles
-still show retained DOM growth and expensive Midwinter styling.
+- **Questions:** [Cacti forums](https://forums.cacti.net)
+- **Bugs and feature requests:** [GitHub issues](https://github.com/Cacti/cacti/issues)
+- **Translations:** [translate.cacti.net](https://translate.cacti.net)
 
-Timings include Xdebug overhead and use synthetic data; they do not measure live
-SNMP, collector throughput, or production fleet capacity. The current fixture
-uses RRDtool 1.7.2 for basic rendering; it does not exercise newer RRDtool features.
+## Security
 
----
-
-## Contributing
-
-Contributions are welcome.
-
-1. Fork this repository.
-2. Create a branch for your change.
-3. Submit a pull request.
-
-You can also help improve the documentation:
-
-https://github.com/Cacti/documentation
-
----
-
-## Community
-
-Community support is available on the Cacti forums:
-
-https://forums.cacti.net
-
----
+Do not report vulnerabilities in public issues. Use [private vulnerability reporting](https://github.com/Cacti/cacti/security/advisories/new) or email `developers@cacti.net`. See [SECURITY.md](SECURITY.md) for supported versions and the disclosure policy.
 
 ## Contributors
 
-Thanks go to these wonderful people ([emoji key](https://allcontributors.org/docs/en/emoji-key)):
+Thanks to everyone who has contributed. A nightly job keeps this list up to date. People credited on Cacti's About page come first; see the [emoji key](https://allcontributors.org/docs/en/emoji-key) for what each symbol means.
 
-People credited on Cacti's About page come first. Within each group, the order depends mostly on how many months a person has been active, and less on how many commits they made. A nightly job keeps this list up to date.
+<details>
+<summary>Show all contributors</summary>
 
 <!-- ALL-CONTRIBUTORS-LIST:START - Do not remove or modify this section -->
 <!-- markdownlint-disable -->
@@ -555,14 +450,10 @@ People credited on Cacti's About page come first. Within each group, the order d
 
 <!-- ALL-CONTRIBUTORS-LIST:END -->
 
-This project follows the [all-contributors](https://github.com/all-contributors/all-contributors) specification. Contributions of any kind are welcome.
-
----
+</details>
 
 ## License
 
-Cacti is licensed under the GNU General Public License v2.0.
-
-See [LICENSE](./LICENSE) for details.
+Cacti is licensed under the [GNU General Public License v2.0](LICENSE).
 
 Copyright (c) 2004-2026 The Cacti Group, Inc.
