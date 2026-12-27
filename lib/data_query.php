@@ -1199,6 +1199,37 @@ function data_query_snmp_walk_empty(object $session) : bool {
 }
 
 /**
+ * Resolve the XML field format for an explicit GET or walk.
+ */
+function data_query_snmp_output_format(array $field) : int {
+	$format = $field['output_format'] ?? '';
+
+	if ($format == 'hex') {
+		return SNMP_STRING_OUTPUT_HEX;
+	}
+
+	return $format == 'ascii' ? SNMP_STRING_OUTPUT_ASCII : SNMP_STRING_OUTPUT_GUESS;
+}
+
+/**
+ * Use the existing session unless a field requests its own output format.
+ * Session failures return false. A formatted GET uses the string 'U'.
+ *
+ * @return array{mixed, bool} Raw result and whether the lookup failed
+ */
+function data_query_snmp_get_field(object $session, array $host, string $oid, array $field) : array {
+	if (!isset($field['output_format'])) {
+		$value = cacti_snmp_session_get($session, $oid);
+
+		return [$value, $value === false];
+	}
+
+	$value = cacti_snmp_get_from_host($host, $oid, data_query_snmp_output_format($field));
+
+	return [$value, $value === 'U'];
+}
+
+/**
  * Queries SNMP data for a specific host and SNMP query ID.
  *
  * @param int $host_id       The ID of the host to query.
@@ -1517,22 +1548,7 @@ function query_snmp_host(int $host_id, int $snmp_query_id) : ?bool {
 						query_debug_timer_offset('data_query', __esc('oid_rewrite at OID: \'%s\' new OID: \'%s\'', $orig_oid , $oid));
 					}
 
-					if (isset($field_array['output_format'])) {
-						if ($field_array['output_format'] == 'hex') {
-							$value_output_format = SNMP_STRING_OUTPUT_HEX;
-						} elseif ($field_array['output_format'] == 'ascii') {
-							$value_output_format = SNMP_STRING_OUTPUT_ASCII;
-						} else {
-							$value_output_format = SNMP_STRING_OUTPUT_GUESS;
-						}
-
-						$value = cacti_snmp_get_from_host($host, $oid, $value_output_format);
-
-						$failed = $value === 'U';
-					} else {
-						$value  = cacti_snmp_session_get($session, $oid);
-						$failed = $value === false;
-					}
+					[$value, $failed] = data_query_snmp_get_field($session, $host, $oid, $field_array);
 
 					query_debug_timer_offset('data_query', __esc('Executing SNMP get for data @ \'%s\' [value=\'%s\']', $oid, $value));
 
@@ -1615,17 +1631,7 @@ function query_snmp_host(int $host_id, int $snmp_query_id) : ?bool {
 
 					debug_log_insert('data_query', __esc('Executing SNMP get for %s oids (%s)' , cacti_count($oids), implode(', ', $oids)));
 
-					$value_output_format = SNMP_STRING_OUTPUT_GUESS;
-
-					if (isset($field_array['output_format'])) {
-						if ($field_array['output_format'] == 'hex') {
-							$value_output_format = SNMP_STRING_OUTPUT_HEX;
-						} elseif ($field_array['output_format'] == 'ascii') {
-							$value_output_format = SNMP_STRING_OUTPUT_ASCII;
-						} else {
-							$value_output_format = SNMP_STRING_OUTPUT_GUESS;
-						}
-					}
+					$value_output_format = data_query_snmp_output_format($field_array);
 
 					$results = [];
 
@@ -1673,22 +1679,7 @@ function query_snmp_host(int $host_id, int $snmp_query_id) : ?bool {
 					$oid = $field_array['oid'] . '.' . $index;
 					$oid .= isset($field_array['oid_suffix']) ? ('.' . $field_array['oid_suffix']) : '';
 
-					if (isset($field_array['output_format'])) {
-						if ($field_array['output_format'] == 'hex') {
-							$value_output_format = SNMP_STRING_OUTPUT_HEX;
-						} elseif ($field_array['output_format'] == 'ascii') {
-							$value_output_format = SNMP_STRING_OUTPUT_ASCII;
-						} else {
-							$value_output_format = SNMP_STRING_OUTPUT_GUESS;
-						}
-
-						$value = cacti_snmp_get_from_host($host, $oid, $value_output_format);
-
-						$failed = $value === 'U';
-					} else {
-						$value  = cacti_snmp_session_get($session, $oid);
-						$failed = $value === false;
-					}
+					[$value, $failed] = data_query_snmp_get_field($session, $host, $oid, $field_array);
 
 					if (!$failed) {
 						$value = preg_replace('/' . str_replace('VALUE/REGEXP:', '', $field_array['source']) . '/', '\\1', $value);
@@ -1705,13 +1696,7 @@ function query_snmp_host(int $host_id, int $snmp_query_id) : ?bool {
 			query_debug_timer_offset('data_query', __esc('Located input field \'%s\' [walk]', $field_name));
 
 			if (isset($field_array['output_format'])) {
-				if ($field_array['output_format'] == 'hex') {
-					$value_output_format = SNMP_STRING_OUTPUT_HEX;
-				} elseif ($field_array['output_format'] == 'ascii') {
-					$value_output_format = SNMP_STRING_OUTPUT_ASCII;
-				} else {
-					$value_output_format = SNMP_STRING_OUTPUT_GUESS;
-				}
+				$value_output_format = data_query_snmp_output_format($field_array);
 
 				$data = cacti_snmp_walk($host['hostname'], $host['snmp_community'], $field_array['oid'], $host['snmp_version'],
 					$host['snmp_username'], $host['snmp_password'], $host['snmp_auth_protocol'],

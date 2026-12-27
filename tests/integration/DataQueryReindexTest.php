@@ -816,6 +816,8 @@ test('a field with an output format is requested in that format', function ($fie
 	'value as text'     => [['source' => 'value', 'output_format' => 'ascii'], SNMP_STRING_OUTPUT_ASCII],
 	'regexp as hex'     => [['source' => 'VALUE/REGEXP:^(.*)$', 'output_format' => 'hex'], SNMP_STRING_OUTPUT_HEX],
 	'rewritten indexes' => [['source' => 'value', 'output_format' => 'hex', 'rewrite_index' => '|index|'], SNMP_STRING_OUTPUT_HEX],
+	'unknown format'    => [['source' => 'value', 'output_format' => 'other'], SNMP_STRING_OUTPUT_GUESS],
+	'implicit format'   => [['source' => 'value', 'rewrite_index' => '|index|'], SNMP_STRING_OUTPUT_GUESS],
 ]);
 
 test('a walk-method field uses the SNMP retries of the Device, as its gets do', function () {

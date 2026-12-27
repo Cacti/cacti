@@ -99,7 +99,7 @@ function load_functions(string $file, array $names) : void {
 
 load_functions($root . '/lib/snmp.php', ['cacti_snmp_get_from_host']);
 load_functions($root . '/lib/data_query.php', [
-	'run_data_query', 'query_script_host', 'query_snmp_host', 'data_query_format_record',
+	'run_data_query', 'query_script_host', 'query_snmp_host', 'data_query_snmp_get_field', 'data_query_snmp_output_format', 'data_query_format_record',
 	'data_query_update_host_cache_from_buffer', 'query_check_suitable',
 	'get_best_data_query_index_type', 'get_ordered_index_type_list',
 	'update_data_query_sort_cache', 'verify_index_order', 'data_query_remap_indexes',
