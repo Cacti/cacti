@@ -56,8 +56,23 @@ body:
       options:
         - cmd.php
         - spine
+        - Not applicable or unknown
     validations:
       required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Affected components
+      description: If relevant, include the plugin and its version, browser, or whether polling runs on the main server or a remote collector.
+    validations:
+      required: false
+  - type: textarea
+    id: regression
+    attributes:
+      label: Last working version
+      description: If this worked before, give the last known working release or commit and the first failing one you tested. Mention any upgrade or configuration change.
+    validations:
+      required: false
   - type: textarea
     id: steps
     attributes:
@@ -92,6 +107,6 @@ body:
     id: screenshots
     attributes:
       label: Screenshots and additional context
-      description: Drag images here, or add anything else that helps.
+      description: Remove credentials, session identifiers and private device details before attaching screenshots or configuration excerpts.
     validations:
       required: false

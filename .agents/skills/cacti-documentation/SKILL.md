@@ -7,4 +7,6 @@ Identify the reader and the action they need to complete. Route operator instruc
 
 Check each behavioral claim against the target revision. For a CLI procedure, compare option names, defaults and exit behavior with the help and the option handler. For the web UI, verify the navigation path and visible labels under the relevant realm. For a plugin, check the installed directory name, supported core version and lifecycle operation. Keep released and development behavior identifiable where they differ.
 
+For contributor instructions, follow the [task index](../../../AGENTS.md#contributor-skills) from a fresh checkout. Check that each link resolves and that the skill name matches its directory. Keep shared rules in `AGENTS.md` and task-specific details in the relevant skill. Verify any referenced command against the target branch's scripts or CI job.
+
 Give prerequisites, a working example, and the result the reader can observe. Use a disposable setup for examples that change data. Render the edited page using the owning repository's documentation checks. Follow links from the page and back from its navigation entry; verify images render and use sanitized examples. Report the edition, code revision, and steps exercised. If a step was verified only by reading code, say which one.

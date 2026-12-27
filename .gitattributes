@@ -36,8 +36,9 @@ include/js/jquery.tablesorter.widgets.js -text
 CHANGELOG merge=union
 
 # Development-only paths are excluded from `git archive`, which is how the
-# release tarball is built. Keep build/ and patches/ exportable: the release
-# runs `npm ci` inside the archived tree and its postinstall needs them.
+# release tarball is built. Keep build/ available for the npm postinstall
+# step that assembles frontend assets inside the archived tree.
+/.agents/           export-ignore
 /.codespell.cfg     export-ignore
 /.dockerignore      export-ignore
 /.editorconfig      export-ignore

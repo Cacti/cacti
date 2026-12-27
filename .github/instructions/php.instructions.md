@@ -4,7 +4,7 @@ applyTo: "**/*.php"
 
 # Cacti PHP instructions
 
-Use these instructions for PHP changes in Cacti organization repositories. Repository-local `AGENTS.md`, `CONTRIBUTING.md`, Composer scripts, and CI workflows take precedence when they are more specific.
+Follow [the shared Cacti instructions](../../AGENTS.md) and [contribution guide](../../CONTRIBUTING.md). Check the target branch before applying these PHP conventions to a plugin or maintenance release.
 
 ## Establish the repository contract first
 
@@ -36,15 +36,15 @@ Use these instructions for PHP changes in Cacti organization repositories. Repos
 ## Input, authorization, CSRF, and output
 
 - Treat all request, session, database, device, SNMP, file, and command output as untrusted at the relevant boundary.
-- Do not read `$_GET`, `$_POST`, or `$_REQUEST` directly in new code. Use Cacti request helpers such as `get_filter_request_var()` / `gfrv()`, `get_request_var()` / `grv()`, `get_nfilter_request_var()` / `gnrv()`, and the repository's form validation helpers.
-- Understand request caching: once `gfrv()` has validated a variable, later `grv()` or `gnrv()` calls for that variable retrieve the cached value. Do not add misleading duplicate validation or casts, but ensure every externally controlled variable has an appropriate validation point.
+- Use [Cacti request helpers](../../lib/html_utility.php) for external input. On `develop`, choose `request_int()`, `request_bool()`, `request_enum()` or `request_string()` when their default and error handling fit. Check absent, empty and zero values separately.
+- Trace each path to `grv()` or `gnrv()`. A prior `gfrv()` for that name validates and caches the value. Check whether `srv()` or another write replaced it. Preserve SQL binding, authorization and output escaping even after validation.
 - Validate by allowlist and expected type, range, or format. Never rely on escaping as input validation.
 - Enforce authorization on the server for every privileged page and action. Hiding a control in the UI is not authorization. For plugins, keep realm registration, upgrade/repair behavior, and action-level permission checks consistent.
 - Protect state-changing forms and AJAX requests with Cacti's CSRF mechanism. AJAX posts include `__csrf_magic: csrfMagicToken` unless a repository-local helper supplies it.
 - Escape at output time for the exact context. Use Cacti's HTML text and attribute helpers; use `html_escape_attr()` for attribute contexts. Do not use a text-context escape helper for JavaScript, JSON, URL, or HTML attributes.
 - Build local URLs with `cacti_url()` where available and redirect with `cacti_redirect()`. Do not redirect to unvalidated user-controlled destinations.
 - Encode JSON with the repository's safe JSON conventions and return the correct content type. Do not build JSON by concatenating strings.
-- Wrap user-visible strings in `__()` and pass the plugin text domain where the surrounding plugin does so.
+- Wrap user-visible strings in `__()` and use the plugin's text domain where applicable. For core, follow the [catalog workflow](../../.agents/skills/cacti-localization/SKILL.md) when adding, changing or removing strings.
 
 ## Database access
 
@@ -65,7 +65,7 @@ Use these instructions for PHP changes in Cacti organization repositories. Repos
 ## Files, commands, logging, and secrets
 
 - Treat file paths and archive contents as untrusted. Constrain them to the intended base directory and reject traversal or unexpected file types.
-- Avoid shell execution when a PHP or Cacti API exists. When execution is necessary, keep the executable fixed, validate arguments, and escape each argument with `escapeshellarg()`; never concatenate raw input into a command.
+- Prefer PHP APIs. For external programs on `develop`, use [CactiProcess::run()](../../docs/development/running-commands.md) with a fixed executable and validated arguments as an array. Pass raw argument values without shell quoting. Check the timeout, exit status and output required by the caller.
 - Use `cacti_log()` and related repository helpers rather than ad hoc log files or `error_log()` when application logging is intended.
 - Do not log credentials, tokens, session identifiers, SNMP secrets, database passwords, or full sensitive request payloads.
 - Never commit generated configuration containing secrets. Keep `.dist` examples inert and clearly placeholder-based.
@@ -79,7 +79,7 @@ Use these instructions for PHP changes in Cacti organization repositories. Repos
 
 ## Tests and verification
 
-- Add or update the smallest relevant automated test for changed behavior. Use the repository's existing Pest/PHPUnit structure and bootstrap; do not impose core's directory layout on plugins that use a different layout.
+- Follow the [regression test workflow](../../.agents/skills/cacti-regression-test/SKILL.md) to reproduce the failure and confirm discovery. Use functional Pest tests in the appropriate category for core. Check the plugin's own bootstrap and supported versions before choosing its test layout.
 - Name tests after behavior, not an issue or advisory number. Put the tracking identifier in the test description or docblock when useful.
 - Do not declare or conditionally redefine Cacti core functions at test-file scope. Shared Pest collection can make those definitions order-dependent; use the repository's configurable stubs or fixtures.
 - Test both the success path and important failure boundaries, especially validation, authorization, CSRF, escaping, SQL construction, upgrades, and compatibility behavior.
