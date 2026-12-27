@@ -55,7 +55,7 @@ function rest_api_insights(int $user_id, string $scopes) : array {
 		return [];
 	}
 
-	require_once $file;
+	require_once(CACTI_PATH_PLUGINS . '/mcp/lib/rest_insights.php');
 
 	/** @var string $provider Optional plugin callable. */
 	$provider = 'mcp_rest_insights';
@@ -67,14 +67,14 @@ function rest_api_insights(int $user_id, string $scopes) : array {
  * Convert HTTP query strings to the types declared by the tool. Its registry
  * checks ranges, required arguments, exposure and row permissions.
  *
- * @param RestApiRoute         $route Route.
+ * @param RestApiRoute        $route Route.
  * @param array<string,mixed> $tool  Visible tool.
  * @param array<string,mixed> $query Query parameters.
  *
  * @return array<string,mixed>
  */
 function rest_api_insight_run(array $route, array $tool, array $query) : array {
-	$args = [];
+	$args   = [];
 	$schema = (array) ($tool['inputSchema'] ?? []);
 	$fields = (array) ($schema['properties'] ?? []);
 
@@ -91,7 +91,7 @@ function rest_api_insight_run(array $route, array $tool, array $query) : array {
 			throw new Rest_Api_Error(400, 'UNKNOWN_PARAMETER', 'Unknown or invalid parameter', field: $name);
 		}
 
-		$field = (array) $fields[$name];
+		$field       = (array) $fields[$name];
 		$args[$name] = match ($field['type'] ?? '') {
 			'integer' => preg_match('/^[0-9]+$/D', $value) ? (int) $value : $value,
 			'number'  => is_numeric($value) && is_finite((float) $value) ? (float) $value : $value,
@@ -122,7 +122,7 @@ function rest_api_insight_run(array $route, array $tool, array $query) : array {
  */
 function rest_api_metrics(int $user_id) : string {
 	$errors_sql = db_column_exists('host', 'current_errors') ? 'SUM(current_errors)' : 'NULL';
-	$rows = db_fetch_assoc_prepared("SELECT status, COUNT(*) AS devices, $errors_sql AS errors
+	$rows       = db_fetch_assoc_prepared("SELECT status, COUNT(*) AS devices, $errors_sql AS errors
 		FROM host WHERE disabled <> 'on' AND id IN (" . rest_api_acl_device_sql($user_id) . ') GROUP BY status', []);
 
 	if ($rows === false) {
@@ -162,7 +162,7 @@ function rest_api_metrics(int $user_id) : string {
  * @return array<string,mixed>
  */
 function rest_api_inventory_sync(array $res, int $user_id, array $body) : array {
-	$body = rest_api_normalize_params($body);
+	$body  = rest_api_normalize_params($body);
 	$after = $body['after_id'] ?? 0;
 	$known = $body['known'] ?? [];
 
@@ -177,19 +177,19 @@ function rest_api_inventory_sync(array $res, int $user_id, array $body) : array 
 	}
 
 	$forced = [['id', 'gt', [$after]]];
-	$end = null;
+	$end    = null;
 
 	if (count($known) === 100) {
-		$end = max(array_keys($known));
+		$end      = max(array_keys($known));
 		$forced[] = ['id', 'lte', [$end]];
 	}
 
-	$write = rest_api_write_definition($res);
-	$ignore = $write['etag_ignore'] ?? [];
-	$fields = array_diff(array_keys(rest_api_resource_fields($res, $user_id)), $ignore);
-	$result = rest_api_run_query($res, $user_id, ['read_mask' => implode(',', $fields), 'order_by' => 'id', 'page_size' => '100'], $forced);
+	$write   = rest_api_write_definition($res);
+	$ignore  = $write['etag_ignore'] ?? [];
+	$fields  = array_diff(array_keys(rest_api_resource_fields($res, $user_id)), $ignore);
+	$result  = rest_api_run_query($res, $user_id, ['read_mask' => implode(',', $fields), 'order_by' => 'id', 'page_size' => '100'], $forced);
 	$changes = [];
-	$rows = rest_api_rows($result['data']);
+	$rows    = rest_api_rows($result['data']);
 
 	// A full page may be followed by another page even if the count changed.
 	if ($rows && count($rows) === $result['query']['page_size']) {
@@ -197,7 +197,7 @@ function rest_api_inventory_sync(array $res, int $user_id, array $body) : array 
 	}
 
 	foreach ($rows as $row) {
-		$id = rest_api_int($row['id']);
+		$id          = rest_api_int($row['id']);
 		$fingerprint = rest_api_etag($row);
 
 		if (($known[$id] ?? '') !== $fingerprint) {
@@ -250,7 +250,7 @@ function rest_api_preview(array $res, array $write, int $user_id, array $values,
 		}
 	}
 
-	$fields = rest_api_resource_fields($res, $user_id);
+	$fields  = rest_api_resource_fields($res, $user_id);
 	$changes = [];
 
 	foreach ($values as $field => $value) {

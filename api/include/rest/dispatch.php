@@ -541,7 +541,7 @@ function rest_api_dispatch(array $route, array $user, array $key, array $headers
 				throw new Rest_Api_Error(403, 'PERMISSION_DENIED', 'Metrics require an unrestricted key, API administration and device access');
 			}
 
-			$headers['Content-Type'] = 'text/plain; version=0.0.4; charset=utf-8';
+			$headers['Content-Type']  = 'text/plain; version=0.0.4; charset=utf-8';
 			$headers['Cache-Control'] = 'private, no-store';
 
 			return rest_api_body_response(rest_api_metrics($user_id), 200, $headers);

@@ -46,3 +46,54 @@ it('passes typed query arguments without permitting a different graph', function
 	$tool['run'] = fn () => ['status' => 404, 'reason' => 'GRAPH_NOT_FOUND'];
 	expect(fn () => rest_api_insight_run($route, $tool, []))->toThrow(Rest_Api_Error::class);
 });
+
+it('compares inventory in bounded pages without treating later rows as deleted', function () {
+	$res = rest_api_resource('sites');
+	$GLOBALS['rest_api_test_settings']['rest_api_page_size_max'] = '1';
+	$GLOBALS['rest_api_test_db']['assoc'] = [['id' => 4, 'display_name' => 'Branch office']];
+	$GLOBALS['rest_api_test_db']['cell'] = 2;
+	$known = array_fill(1, 100, str_repeat('a', 32));
+	$first = rest_api_inventory_sync($res, 1, ['known' => $known]);
+	expect($first['next_id'])->toBe(4);
+	expect($first['removed'])->toBe(['sites/1', 'sites/2', 'sites/3']);
+	$known[4] = $first['changes'][0]['fingerprint'];
+	expect(rest_api_inventory_sync($res, 1, ['known' => $known])['changes'])->toBe([]);
+	$GLOBALS['rest_api_test_db']['assoc'] = [];
+	expect(rest_api_inventory_sync($res, 1, ['afterId' => 4, 'known' => [5 => $known[5]]])['removed'])->toBe(['sites/5']);
+	expect(fn () => rest_api_inventory_sync($res, 1, ['afterId' => -1]))->toThrow(Rest_Api_Error::class);
+	expect(fn () => rest_api_inventory_sync($res, 1, ['known' => [1 => 'bad']]))->toThrow(Rest_Api_Error::class);
+});
+
+it('compares readable settings and keeps stored SNMP values out of previews', function () {
+	$res = rest_api_resource('devices');
+	$write = rest_api_write_definition($res);
+	$GLOBALS['rest_api_test_db']['cell'] = 1;
+	$GLOBALS['rest_api_test_db']['row'] = ['snmp_version' => 3, 'snmp_auth_protocol' => 'SHA', 'snmp_password' => 'fixture-only'];
+	$current = ['id' => 12, 'description' => 'old'];
+	$values = ['description' => 'new', 'snmp_username' => 'private'];
+	$preview = rest_api_preview($res, $write, 1, $values, $current);
+	expect($preview['changes'])->toBe([
+		['field' => 'description', 'before' => 'old', 'after' => 'new'],
+		['field' => 'snmpUsername', 'redacted' => true],
+	]);
+	expect(fn () => rest_api_preview($res, $write, 1, ['snmp_password' => 'small'], $current))->toThrow(Rest_Api_Error::class);
+	expect(rest_api_preview($res, $write, 1, ['description' => 'old'], $current)['changes'])->toBe([]);
+});
+
+it('reports gauges only for supported columns and distinguishes database failure from zero', function () {
+	$GLOBALS['rest_api_test_db']['assoc'] = [['status' => 3, 'devices' => 4, 'errors' => 2]];
+	try {
+		expect(rest_api_metrics(1))->toContain('cacti_devices{state="up"} 4')->not->toContain('cacti_poll_errors');
+		$GLOBALS['rest_api_test_errors'] = true;
+		expect(rest_api_metrics(1))->toContain("cacti_poll_errors 2\n");
+		$GLOBALS['rest_api_test_db']['assoc'] = false;
+		expect(fn () => rest_api_metrics(1))->toThrow(Rest_Api_Error::class);
+	} finally {
+		unset($GLOBALS['rest_api_test_errors']);
+	}
+});
+
+it('accepts a read-only sync request and rejects an invalid provider', function () {
+	expect(rest_api_route(['devices:sync'], 'POST')['type'])->toBe('sync');
+	expect(fn () => rest_api_insight_run(rest_api_route(['events']), [], []))->toThrow(Rest_Api_Error::class);
+});

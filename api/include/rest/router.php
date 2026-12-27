@@ -171,7 +171,7 @@ function rest_api_route(array $segments, string $http = 'GET') : array {
 		return $route;
 	}
 
-	$path = implode('/', $segments);
+	$path     = implode('/', $segments);
 	$template = preg_replace('#^([a-z]+)/([1-9][0-9]{0,9})(?=[:/])#', '$1/{id}', $path);
 
 	if ($path === 'metrics' || ($template !== null && isset(REST_API_INSIGHTS[$template]) && !str_contains($path, '{'))) {

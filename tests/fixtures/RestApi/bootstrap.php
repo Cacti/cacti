@@ -249,9 +249,15 @@ if (!function_exists('api_plugin_enable_hooks')) {
 	}
 }
 
+if (!function_exists('db_column_exists')) {
+	function db_column_exists($table, $column, $log = true, $db_conn = false) {
+		return $table === 'host' && $column === 'current_errors' && !empty($GLOBALS['rest_api_test_errors']);
+	}
+}
+
 if (!function_exists('api_plugin_is_enabled')) {
 	function api_plugin_is_enabled($plugin) {
-		return in_array($plugin, ['restapi', 'testplugin', 'backup'], true);
+		return in_array($plugin, ['restapi', 'testplugin', 'backup'], true) || ($plugin === 'mcp' && !empty($GLOBALS['rest_api_test_mcp']));
 	}
 }
 
