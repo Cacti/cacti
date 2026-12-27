@@ -89,17 +89,320 @@ msgstr ""
 msgid "This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details."
 msgstr ""
 
-#: aggregate_graphs.php aggregate_templates.php automation_graph_rules.php
-#: automation_networks.php automation_snmp.php automation_templates.php
-#: automation_tree_rules.php cdef.php color.php color_templates.php
-#: data_input.php data_queries.php data_source_profiles.php data_sources.php
-#: data_templates.php gprint_presets.php graph_templates.php graphs.php
-#: host.php host_templates.php include/global_arrays.php
+#: admin_notifications.php aggregate_graphs.php aggregate_templates.php
+#: automation_graph_rules.php automation_networks.php automation_snmp.php
+#: automation_templates.php automation_tree_rules.php cdef.php color.php
+#: color_templates.php data_input.php data_queries.php data_source_profiles.php
+#: data_sources.php data_templates.php gprint_presets.php graph_templates.php
+#: graphs.php host.php host_templates.php include/global_arrays.php
 #: include/global_settings.php layouts.php lib/api_automation.php lib/html.php
 #: lib/html_filter.php lib/html_form.php lib/html_reports.php links.php
 #: login_providers.php managers.php package_keys.php package_repos.php
 #: pollers.php sites.php tree.php user_admin.php user_group_admin.php vdef.php
 msgid "Delete"
+msgstr ""
+
+#: admin_notifications.php automation_graph_rules.php automation_networks.php
+#: automation_tree_rules.php data_sources.php host.php
+#: include/global_arrays.php links.php login_providers.php managers.php
+#: package_repos.php plugins.php pollers.php sites.php user_admin.php
+#: user_group_admin.php
+msgid "Enable"
+msgstr ""
+
+#: admin_notifications.php automation_graph_rules.php automation_networks.php
+#: automation_tree_rules.php data_sources.php host.php
+#: include/global_arrays.php links.php login_providers.php managers.php
+#: package_repos.php plugins.php pollers.php sites.php user_admin.php
+#: user_group_admin.php
+msgid "Disable"
+msgstr ""
+
+#: admin_notifications.php
+msgid "Change Debounce Interval"
+msgstr ""
+
+#: admin_notifications.php data_sources.php include/global_arrays.php
+#: include/global_settings.php lib/html_filter.php support.php
+#, php-format
+msgid "%d Seconds"
+msgstr ""
+
+#: admin_notifications.php
+msgid "The Admin Notifications were Reset.  The next occurrence of each will be sent."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Admin Notification not found."
+msgstr ""
+
+#: admin_notifications.php
+#, php-format
+msgid "Another Admin Notification already uses the Notification Pattern %s."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Core Admin Notifications can not be deleted.  They were skipped."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Core Admin Notifications can not be deleted."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Debounce Interval"
+msgstr ""
+
+#: admin_notifications.php
+msgid "Click 'Continue' to Delete the following Admin Notification.  It is registered again the next time it is raised."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Click 'Continue' to Delete the following Admin Notifications.  They are registered again the next time they are raised."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Delete Admin Notification"
+msgstr ""
+
+#: admin_notifications.php
+msgid "Delete Admin Notifications"
+msgstr ""
+
+#: admin_notifications.php
+msgid "Click 'Continue' to Enable the following Admin Notification."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Click 'Continue' to Enable the following Admin Notifications."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Enable Admin Notification"
+msgstr ""
+
+#: admin_notifications.php
+msgid "Enable Admin Notifications"
+msgstr ""
+
+#: admin_notifications.php
+msgid "Click 'Continue' to Disable the following Admin Notification.  It will no longer be sent."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Click 'Continue' to Disable the following Admin Notifications.  They will no longer be sent."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Disable Admin Notification"
+msgstr ""
+
+#: admin_notifications.php
+msgid "Disable Admin Notifications"
+msgstr ""
+
+#: admin_notifications.php
+msgid "Click 'Continue' to change the Debounce Interval of the following Admin Notification."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Click 'Continue' to change the Debounce Interval of the following Admin Notifications."
+msgstr ""
+
+#: admin_notifications.php
+msgid "The notification ids this Admin Notification applies to.  A pattern ending in '*' matches every id that begins with the text before the '*', for example 'thold_breach:*'.  Each matching id is debounced separately."
+msgstr ""
+
+#: admin_notifications.php api/include/rest/ui/page_admin.php
+#: api/include/rest/ui/page_docs.php api/include/rest/ui/ui.php
+#: automation_networks.php automation_snmp.php data_input.php data_queries.php
+#: data_source_profiles.php graph_templates.php include/global_form.php
+#: layouts.php lib/html_reports.php lib/installer.php lib/vdef.php
+#: login_providers.php managers.php package_import.php package_repos.php
+#: pollers.php sites.php support.php user_admin.php utilities.php
+msgid "Name"
+msgstr ""
+
+#: admin_notifications.php
+msgid "The name of this Admin Notification."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Notification Pattern"
+msgstr ""
+
+#: admin_notifications.php graphs.php lib/html.php
+msgid "Source"
+msgstr ""
+
+#: admin_notifications.php
+msgid "Whether Cacti, core, or the named Plugin raises this Admin Notification."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Core"
+msgstr ""
+
+#: admin_notifications.php aggregate_templates.php auth_profile.php
+#: automation_graph_rules.php automation_networks.php automation_tree_rules.php
+#: data_debug.php data_sources.php host.php include/global_arrays.php
+#: include/global_form.php include/global_settings.php lib/api_automation.php
+#: lib/html_reports.php links.php login_providers.php managers.php
+#: package_repos.php sites.php user_admin.php user_group_admin.php
+#: utilities.php
+msgid "Enabled"
+msgstr ""
+
+#: admin_notifications.php
+msgid "Send this Admin Notification.  A disabled Admin Notification is still counted, but never sent."
+msgstr ""
+
+#: admin_notifications.php
+msgid "After this Admin Notification is sent, how long to suppress it before it can be sent again.  'Always Notify' sends every occurrence."
+msgstr ""
+
+#: admin_notifications.php
+#, php-format
+msgid "Admin Notification [edit: %s]"
+msgstr ""
+
+#: admin_notifications.php api/include/rest/ui/page_admin.php
+#: api/include/rest/ui/page_docs.php api/include/rest/ui/ui.php data_debug.php
+#: data_sources.php data_templates.php graph_templates.php graphs.php
+#: graphs_new.php host.php host_templates.php lib/clog_webapi.php lib/html.php
+#: lib/html_graph.php lib/html_reports.php lib/html_tree.php managers.php
+#: package_import.php plugins.php rrdcheck.php support.php tree.php
+#: user_admin.php user_log.php utilities.php
+msgid "All"
+msgstr ""
+
+#: admin_notifications.php
+msgid "Reset Admin Notifications"
+msgstr ""
+
+#: admin_notifications.php
+msgid "Reset the Admin Notifications shown by the current filter?"
+msgstr ""
+
+#: admin_notifications.php
+msgid "When each of them, and each id their patterns matched, was last sent is cleared, so the next occurrence of each is sent immediately.  Their totals are kept."
+msgstr ""
+
+#: admin_notifications.php api/include/rest/ui/ui.php auth_profile.php
+#: automation_snmp.php automation_templates.php cdef.php color_templates.php
+#: data_input.php data_queries.php data_source_profiles.php host_templates.php
+#: lib/clog_webapi.php lib/html.php lib/html_filter.php lib/html_form.php
+#: lib/html_graph.php logout.php package_import.php package_keys.php
+#: package_repos.php plugins.php user_log.php vdef.php
+msgid "Cancel"
+msgstr ""
+
+#: admin_notifications.php auth_profile.php
+msgid "Reset"
+msgstr ""
+
+#: admin_notifications.php
+msgid "Clear when the Admin Notifications shown were last sent, so the next occurrence of each is sent"
+msgstr ""
+
+#: admin_notifications.php include/global_arrays.php lib/plugins.php
+msgid "Admin Notifications"
+msgstr ""
+
+#: admin_notifications.php
+msgid "The name of this Admin Notification.  Only the name of an Admin Notification from a Plugin can be changed."
+msgstr ""
+
+#: admin_notifications.php
+msgid "The notification ids this Admin Notification applies to.  A pattern ending in '*' matches every id that begins with the text before the '*'.  Each matching id is debounced separately."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Whether the Admin Notification is raised by Cacti, core, or by the named Plugin."
+msgstr ""
+
+#: admin_notifications.php api/include/rest/ui/page_admin.php
+#: api/include/rest/ui/ui.php automation_devices.php automation_graph_rules.php
+#: automation_networks.php automation_tree_rules.php data_debug.php
+#: data_sources.php data_templates.php host.php lib/api_automation.php
+#: lib/html_reports.php lib/installer.php managers.php package_import.php
+#: plugins.php pollers.php rest_api.php support.php templates_import.php
+#: user_admin.php user_group_admin.php utilities.php
+msgid "Status"
+msgstr ""
+
+#: admin_notifications.php
+msgid "Whether the Admin Notification is sent."
+msgstr ""
+
+#: admin_notifications.php
+msgid "After the Admin Notification is sent, how long it is suppressed before it can be sent again."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Instances"
+msgstr ""
+
+#: admin_notifications.php
+msgid "The number of different ids this Admin Notification Pattern has matched.  Each is debounced separately."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Last Sent"
+msgstr ""
+
+#: admin_notifications.php
+msgid "The last time the Admin Notification was sent."
+msgstr ""
+
+#: admin_notifications.php
+msgid "The number of times the Admin Notification was raised, including the times it was suppressed."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Total Logged"
+msgstr ""
+
+#: admin_notifications.php
+msgid "The number of times the Admin Notification was sent."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Total Sent"
+msgstr ""
+
+#: admin_notifications.php
+msgid "Next Send"
+msgstr ""
+
+#: admin_notifications.php
+msgid "The earliest time the Admin Notification is sent again for the id it was last sent for.  Another id that the pattern matches is debounced separately."
+msgstr ""
+
+#: admin_notifications.php aggregate_templates.php auth_profile.php
+#: automation_graph_rules.php automation_networks.php automation_tree_rules.php
+#: data_debug.php data_sources.php data_templates.php host.php
+#: include/global_arrays.php include/global_form.php
+#: include/global_settings.php lib/api_automation.php lib/html.php
+#: lib/html_reports.php lib/html_utility.php links.php login_providers.php
+#: managers.php pollers.php sites.php user_admin.php user_group_admin.php
+#: utilities.php
+msgid "Disabled"
+msgstr ""
+
+#: admin_notifications.php
+msgid "Immediately"
+msgstr ""
+
+#: admin_notifications.php api/include/rest/ui/page_admin.php
+#: api/include/rest/ui/ui.php automation_networks.php include/global_arrays.php
+#: include/global_settings.php lib/CactiHealth.php lib/html_reports.php
+#: support.php user_admin.php
+msgid "Never"
+msgstr ""
+
+#: admin_notifications.php
+msgid "No Admin Notifications Found"
 msgstr ""
 
 #: aggregate_graphs.php
@@ -330,7 +633,7 @@ msgid "Aggregate Graph does not Exist"
 msgstr ""
 
 #: aggregate_graphs.php lib/html.php lib/html_graph.php lib/html_reports.php
-#: utilities.php
+#: support.php utilities.php
 msgid "Details"
 msgstr ""
 
@@ -405,7 +708,8 @@ msgstr ""
 msgid "Graph Configuration"
 msgstr ""
 
-#: aggregate_graphs.php
+#: aggregate_graphs.php api/include/rest/ui/page_admin.php
+#: api/include/rest/ui/page_docs.php lib/html_form.php
 msgid "Show"
 msgstr ""
 
@@ -413,7 +717,8 @@ msgstr ""
 msgid "Hide Item Details"
 msgstr ""
 
-#: aggregate_graphs.php automation_devices.php automation_graph_rules.php
+#: aggregate_graphs.php api/include/rest/ui/page_admin.php
+#: api/include/rest/ui/ui.php automation_devices.php automation_graph_rules.php
 #: automation_tree_rules.php data_debug.php data_sources.php data_templates.php
 #: graph_templates.php graphs.php graphs_new.php host.php host_templates.php
 #: lib/api_automation.php lib/clog_webapi.php lib/html.php lib/html_filter.php
@@ -444,13 +749,14 @@ msgstr ""
 msgid "Part of Aggregate"
 msgstr ""
 
-#: aggregate_graphs.php automation_devices.php automation_graph_rules.php
-#: automation_tree_rules.php data_debug.php data_sources.php data_templates.php
-#: graph_templates.php graphs.php graphs_new.php host.php host_templates.php
-#: lib/api_automation.php lib/clog_webapi.php lib/html.php lib/html_filter.php
-#: lib/html_graph.php lib/html_reports.php lib/html_tree.php managers.php
-#: plugins.php rrdcheck.php rrdcleaner.php support.php user_admin.php
-#: user_group_admin.php user_log.php utilities.php
+#: aggregate_graphs.php api/include/rest/ui/page_admin.php
+#: automation_devices.php automation_graph_rules.php automation_tree_rules.php
+#: data_debug.php data_sources.php data_templates.php graph_templates.php
+#: graphs.php graphs_new.php host.php host_templates.php lib/api_automation.php
+#: lib/clog_webapi.php lib/html.php lib/html_filter.php lib/html_graph.php
+#: lib/html_reports.php lib/html_tree.php managers.php plugins.php rrdcheck.php
+#: rrdcleaner.php support.php user_admin.php user_group_admin.php user_log.php
+#: utilities.php
 msgid "Go"
 msgstr ""
 
@@ -507,7 +813,8 @@ msgstr ""
 msgid "Size"
 msgstr ""
 
-#: aggregate_graphs.php aggregate_templates.php automation_templates.php
+#: aggregate_graphs.php aggregate_templates.php
+#: api/include/rest/ui/page_admin.php automation_templates.php
 #: automation_tree_rules.php cdef.php color.php color_templates.php
 #: data_input.php data_queries.php data_source_profiles.php data_sources.php
 #: data_templates.php gprint_presets.php graph_templates.php host_templates.php
@@ -517,13 +824,15 @@ msgstr ""
 msgid "No"
 msgstr ""
 
-#: aggregate_graphs.php aggregate_templates.php automation_templates.php
-#: automation_tree_rules.php cdef.php color.php color_templates.php
-#: data_debug.php data_input.php data_queries.php data_source_profiles.php
-#: data_sources.php data_templates.php gprint_presets.php graph_templates.php
-#: host_templates.php include/global_settings.php lib/api_automation.php
-#: lib/installer.php links.php login_providers.php package_repos.php
-#: support.php tree.php user_admin.php user_group_admin.php vdef.php
+#: aggregate_graphs.php aggregate_templates.php
+#: api/include/rest/ui/page_admin.php api/include/rest/ui/ui.php
+#: automation_templates.php automation_tree_rules.php cdef.php color.php
+#: color_templates.php data_debug.php data_input.php data_queries.php
+#: data_source_profiles.php data_sources.php data_templates.php
+#: gprint_presets.php graph_templates.php host_templates.php
+#: include/global_settings.php lib/api_automation.php lib/installer.php
+#: links.php login_providers.php package_repos.php support.php tree.php
+#: user_admin.php user_group_admin.php vdef.php
 msgid "Yes"
 msgstr ""
 
@@ -660,9 +969,9 @@ msgstr ""
 msgid "Graphs Using"
 msgstr ""
 
-#: aggregate_templates.php graphs.php host_templates.php
-#: include/global_arrays.php include/global_form.php lib/html_reports.php
-#: tree.php
+#: aggregate_templates.php api/include/rest/ui/page_docs.php graphs.php
+#: host_templates.php include/global_arrays.php include/global_form.php
+#: lib/html_reports.php tree.php
 msgid "Graph Template"
 msgstr ""
 
@@ -670,27 +979,1219 @@ msgstr ""
 msgid "Aggregate Automation"
 msgstr ""
 
-#: aggregate_templates.php auth_profile.php automation_graph_rules.php
-#: automation_networks.php automation_tree_rules.php data_debug.php
-#: data_sources.php data_templates.php host.php include/global_arrays.php
-#: include/global_form.php include/global_settings.php lib/api_automation.php
-#: lib/html.php lib/html_reports.php lib/html_utility.php links.php
-#: login_providers.php managers.php pollers.php sites.php user_admin.php
-#: user_group_admin.php utilities.php
-msgid "Disabled"
-msgstr ""
-
-#: aggregate_templates.php auth_profile.php automation_graph_rules.php
-#: automation_networks.php automation_tree_rules.php data_debug.php
-#: data_sources.php host.php include/global_arrays.php include/global_form.php
-#: include/global_settings.php lib/api_automation.php lib/html_reports.php
-#: links.php login_providers.php managers.php package_repos.php sites.php
-#: user_admin.php user_group_admin.php utilities.php
-msgid "Enabled"
-msgstr ""
-
 #: aggregate_templates.php
 msgid "No Aggregate Templates Found"
+msgstr ""
+
+#: api/include/rest/builtin.php
+#, php-format
+msgid "Not in this plugin version: %s"
+msgstr ""
+
+#: api/include/rest/functions.php
+msgid "API Key"
+msgstr ""
+
+#: api/include/rest/functions.php api/include/rest/ui/page_admin.php
+#: data_debug.php data_sources.php data_templates.php
+msgid "Active"
+msgstr ""
+
+#: api/include/rest/functions.php api/include/rest/ui/page_admin.php
+msgid "Expiring Soon"
+msgstr ""
+
+#: api/include/rest/functions.php
+msgid "Renewed (Grace Period)"
+msgstr ""
+
+#: api/include/rest/functions.php
+msgid "Expired"
+msgstr ""
+
+#: api/include/rest/functions.php api/include/rest/ui/page_admin.php
+msgid "Revoked"
+msgstr ""
+
+#: api/include/rest/functions.php
+#, php-format
+msgid "Cacti API key \"%s\" expires on %s"
+msgstr ""
+
+#: api/include/rest/functions.php
+#, php-format
+msgid "Your Cacti API key \"%s\" (cacti_%s_...) expires on %s. Open your Cacti profile, API Keys tab, and choose Renew to issue a replacement."
+msgstr ""
+
+#: api/include/rest/functions.php
+msgid "This data collector cannot reach the main Cacti server. Make the change there, or try again once it is connected."
+msgstr ""
+
+#: api/include/rest/functions.php
+msgid "The REST API is switched off, so no keys can be created."
+msgstr ""
+
+#: api/include/rest/registry.php
+#, php-format
+msgid "Plugin: %s"
+msgstr ""
+
+#: api/include/rest/ui/cards.php
+msgid "No Refresh"
+msgstr ""
+
+#: api/include/rest/ui/cards.php
+msgid "Open in a dialog"
+msgstr ""
+
+#: api/include/rest/ui/cards.php data_debug.php lib/clog_webapi.php
+#: lib/html_filter.php support.php utilities.php
+msgid "Refresh"
+msgstr ""
+
+#: api/include/rest/ui/cards.php
+msgid "Remove from page"
+msgstr ""
+
+#: api/include/rest/ui/cards.php
+msgid "Drag to reorder card"
+msgstr ""
+
+#: api/include/rest/ui/cards.php
+msgid "Add Card"
+msgstr ""
+
+#: api/include/rest/ui/cards.php
+msgid "Choose a card"
+msgstr ""
+
+#: api/include/rest/ui/cards.php
+#, php-format
+msgid "+%d more"
+msgstr ""
+
+#: api/include/rest/ui/cards.php
+#, php-format
+msgid "%d min"
+msgstr ""
+
+#: api/include/rest/ui/cards.php
+#, php-format
+msgid "%d h"
+msgstr ""
+
+#: api/include/rest/ui/cards.php
+#, php-format
+msgid "%d d"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php api/include/rest/ui/page_keys.php
+msgid "The key was revoked."
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Choose a user and non negative limits."
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Limit saved."
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+#, php-format
+msgid "Page sizes must be whole numbers from 1 to %s, and the default cannot exceed the maximum."
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Row limits saved."
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "The user now uses the default limits."
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Resource approved."
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Resource hidden from the API."
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Nothing was changed. The definition is invalid or changed since the page was loaded; look at it again."
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Resource published."
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Maintenance completed."
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+#, php-format
+msgid "Last %d Minutes"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php include/global_arrays.php
+msgid "Last Hour"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php include/global_arrays.php
+#, php-format
+msgid "Last %d Hours"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php include/global_arrays.php
+msgid "Last Day"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php include/global_arrays.php
+msgid "Last Week"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php include/global_arrays.php lib/plugins.php
+msgid "Configuration"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php auth_profile.php
+#: include/global_settings.php
+msgid "API Keys"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php include/global_settings.php
+msgid "Rate Limits"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php include/global_settings.php rest_api.php
+msgid "Plugin Resources"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php host.php
+msgid "Maintenance"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php include/global_settings.php support.php
+msgid "Summary"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "System Summary"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Peak Rate vs Limit"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Average Rate vs Limit"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Burst Tokens Left"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Throttling and Errors"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Requests per Minute"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Users Nearest Their Limit"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Open these requests on the Usage tab"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php api/include/rest/ui/ui.php
+msgid "Requests"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Average per Minute"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Peak per Minute"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Last 2 Minutes"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Throttled (429)"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php host.php include/global_settings.php
+#: lib/clog_webapi.php
+msgid "Errors"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Active Users"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "List these users"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Client Addresses"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "List these addresses"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+#, php-format
+msgid "%s/min"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "System Limit"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "User Limit"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+#, php-format
+msgid "Tokens Left of %s"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "requests per minute at the peak"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+#, php-format
+msgid "of %s/min"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+#, php-format
+msgid "of %s"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+#, php-format
+msgid "Throttled: %s of requests"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+#, php-format
+msgid "Errors: %s of requests"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Requests per minute"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+#, php-format
+msgid "Peak %s per minute, limit %s"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+#, php-format
+msgid "%s: %s of %s per minute"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "No API requests in this window."
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php data_debug.php lib/html.php support.php
+#: user_log.php
+msgid "User"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Unauthenticated"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Back to all users"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php lib/html_graph.php
+msgid "Window"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Who Is Querying"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php package_keys.php
+msgid "Keys"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Avg / Min"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Peak / Min"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Limit / Min"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Throttled"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Avg ms"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php managers.php
+msgid "Data"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Addresses"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Last Seen"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "(unauthenticated)"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+#, php-format
+msgid "* the user has an administrator override. Peaks at or above %d%% of the limit are highlighted."
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Key Name"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "(deleted)"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "By Endpoint"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Endpoint"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "By Client Address"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Address"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php include/global_arrays.php user_admin.php
+#: user_group_admin.php
+msgid "Users"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Usable"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "In Grace Period"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Revoked (30 Days)"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "User, key name, client address, or the key prefix of a leaked key"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php api/include/rest/ui/ui.php
+#: login_providers.php
+msgid "Scopes"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php api/include/rest/ui/ui.php
+msgid "Allowed From"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php api/include/rest/ui/ui.php
+#: include/global_form.php
+msgid "Created"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php api/include/rest/ui/ui.php
+msgid "Expires"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php api/include/rest/ui/ui.php
+msgid "Last Used"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php api/include/rest/ui/ui.php
+#: automation_templates.php host.php include/global_arrays.php
+#: lib/api_automation.php lib/html.php lib/html_reports.php links.php
+#: plugins.php utilities.php
+msgid "Actions"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "No keys found."
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php api/include/rest/ui/ui.php
+msgid "Anywhere"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php api/include/rest/ui/ui.php
+msgid "Revoke"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Revoke this key now?"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Rows per Request"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php include/global_settings.php
+msgid "Default Page Size"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php include/global_settings.php
+msgid "Rows returned when a request does not set pageSize, or sets it to 0."
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php include/global_settings.php
+msgid "Largest pageSize a client receives; larger requests are reduced to it."
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php include/global_settings.php
+msgid "Maximum Page Size"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php auth_changepassword.php
+#: auth_resetpassword.php graphs_new.php lib/html_filter.php lib/html_form.php
+#: lib/html_graph.php lib/html_tree.php pollers.php settings.php
+msgid "Save"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Paging and Row Limits"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+#, php-format
+msgid "Every List request returns at most the Maximum Page Size. Clients read larger results a page at a time with %s and the %s of the previous response, or any row range with %s: %s returns rows 201 to 400. A larger %s is reduced to the maximum. These are the same values as under Settings > REST API."
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Set a Per User Override"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Search for a user"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "0 uses the default"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Burst"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Block API Access"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php host_templates.php
+#: include/global_form.php plugins.php pollers.php sites.php
+msgid "Notes"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Rate Limit Levels"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Every request is charged first to the caller's user bucket and then to the shared system bucket. Graph images cost 10 tokens, graph data 5, everything else 1 unless a plugin sets a higher cost."
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+#, php-format
+msgid "System: %s requests/minute, burst %s. Default per user: %s requests/minute, burst %s. Change the defaults under Settings > REST API."
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Overrides"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "All Overrides"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Blocked Users"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Current Overrides"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Blocked"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Requests / Min"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php data_source_profiles.php
+#: lib/api_automation.php package_import.php templates_import.php
+msgid "Updated"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "No overrides. Every user has the default limits."
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "No user is blocked."
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php api/include/rest/ui/ui.php
+#: data_source_profiles.php include/global_arrays.php include/global_form.php
+#: login_providers.php package_repos.php plugins.php
+msgid "Default"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Remove"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Served"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Approved"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Hidden"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Plugin disabled"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Pending approval"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Changed since approval"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php cdef.php
+msgid "Invalid"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php lib/CactiHealth.php user_admin.php
+#: user_group_admin.php
+msgid "Unavailable"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php include/global_arrays.php lib/html.php
+msgid "API"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Plugin"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Need Attention"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php lib/plugins.php plugins.php
+msgid "Plugins"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "All Plugins"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Publisher"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "All Publishers"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "All Statuses"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "About Plugin Resources"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Other plugins can publish read-only resources through the restapi_resources hook. A resource is served only after an administrator approves it here, and needs approval again whenever its definition changes."
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Built-in resources ship with the REST API and are served as soon as their plugin is enabled. Columns the installed plugin version lacks are left out automatically; credentials and secrets are never published. A plugin that publishes the same resource itself through the restapi_resources hook takes precedence once approved."
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Resources"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Built-in Plugin Support is turned off under Settings > REST API."
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Fields"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php api/include/rest/ui/page_docs.php
+msgid "Path"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php auth_login.php user_admin.php
+#: user_group_admin.php
+msgid "Realm"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "No plugin resources match."
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Built-in resources need no approval."
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php automation_devices.php
+#: automation_networks.php automation_snmp.php data_debug.php
+#: data_source_profiles.php host.php lib/functions.php lib/html_reports.php
+#: lib/spikekill.php lib/utility.php package_repos.php plugins.php pollers.php
+#: support.php user_admin.php user_log.php utilities.php
+msgid "N/A"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Hide"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Approve"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Publish this resource through the API?"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Short API URL"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+#, php-format
+msgid "To serve the API at %s instead of %s, add one of these rules to the web server configuration for Cacti, then set Settings > REST API > Short API Path to %s. The long path keeps working. More layouts, including a dedicated host name, are in api/README.md."
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Apache (VirtualHost, requires mod_rewrite)"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "nginx (server block, before the generic PHP location)"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "API Enabled"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "HTTPS Required"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "No (testing only)"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php api/include/rest/ui/page_docs.php
+msgid "Base URL"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "List these keys"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Users with Keys"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "List these overrides"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php include/global_settings.php
+msgid "System Burst"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Default User Limit"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "User Overrides"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "List these resources"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Built-in Served"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Built-in Unavailable"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Plugin Approved"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Awaiting Approval"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Since the Last Run"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Usage Kept (Days)"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Runs hourly from the poller: purges old usage, ends grace periods, deletes keys revoked or expired more than 90 days ago and emails expiry reminders."
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "Run Now"
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "The refresh interval could not be saved."
+msgstr ""
+
+#: api/include/rest/ui/page_admin.php
+msgid "The card layout could not be saved."
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php
+msgid "Cacti REST API"
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php include/global_settings.php
+#: lib/functions.php
+msgid "Authentication"
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php
+msgid "OpenAPI"
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php
+msgid "Authorization: Bearer &lt;key&gt; &mdash; manage keys under"
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php api/include/rest/ui/ui.php rest_api.php
+msgid "My API Keys"
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php
+msgid "Download OpenAPI JSON"
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php api/include/rest/ui/ui.php rest_api.php
+msgid "Endpoints"
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php user_admin.php
+msgid "Group"
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php data_templates.php lib/functions.php
+msgid "Method"
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php api/include/rest/ui/ui.php
+#: automation_devices.php include/global_form.php lib/api_automation.php
+#: lib/installer.php login_providers.php managers.php package.php support.php
+#: user_admin.php user_group_admin.php
+msgid "Description"
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php
+msgid "Parameters"
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php auth_profile.php
+#: include/global_settings.php lib/html.php login_providers.php managers.php
+#: user_admin.php user_group_admin.php
+msgid "General"
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php lib/html_graph.php lib/html_tree.php
+msgid "Columns"
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php
+msgid "Object"
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php
+msgid "All Objects"
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php
+msgid "How to Query"
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php
+#, php-format
+msgid "Choose columns with %s (or %s for every column you may see). Every row also carries its resource name, such as %s."
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php
+#, php-format
+msgid "Filter with one AIP-160 expression using the comparators in the Filters column, e.g. %s or %s."
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php
+#, php-format
+msgid "Combine restrictions with AND, OR, NOT and parentheses; %s matches a substring, %s a non-empty value, and a bare word searches the Search columns, e.g. %s."
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php
+#, php-format
+msgid "Order with %s. Page with %s and the %s of the previous response, or read any row range with %s."
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php
+msgid "Only the columns and rows your Cacti permissions allow are listed and returned. Credentials such as SNMP communities and passwords are never available."
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php rest_api.php
+msgid "Graph Export"
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php
+msgid "Your account cannot view graphs or graph templates."
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php
+msgid "Export Columns by Graph Template"
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php
+#, php-format
+msgid "%d graphs"
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php
+msgid "Graph Data Export"
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php
+#, php-format
+msgid "%s returns the same content as Cacti's graph export (Export Graph CSV): Title, Vertical Label, Start and End Date, Step, Total, Expected and Missing Rows, Graph ID, Host ID, Nth Percentile and Summation lines, then one row per step with a value for each exported graph item."
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php
+#, php-format
+msgid "Time range: %s with a Cacti time span name or id (the graph page time selector, anchored at the last poller run like Cacti, or %s), or %s and %s as unix time, relative (%s) or a date (%s). Without either, your Cacti default time span is used."
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php
+#, php-format
+msgid "Columns: %s returns only those columns. The columns are numbered in graph item order; the table below lists them for every graph of the chosen template."
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php
+#, php-format
+msgid "%s returns the CSV layout of Cacti's export instead of JSON."
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php
+#, php-format
+msgid "Per graph, %s gives the columns with the legends filled in; per template, %s."
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php
+msgid "Columns Returned by /graphs/{id}:export"
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php
+msgid "Column"
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php
+msgid "Legend (CSV header)"
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php
+msgid "Item Type"
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php data_debug.php data_queries.php
+#: data_sources.php data_templates.php graphs.php include/global_arrays.php
+#: include/global_form.php lib/api_aggregate.php lib/html.php rrdcheck.php
+msgid "Data Source"
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php lib/html.php
+msgid "Consolidation"
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php include/global_arrays.php
+#: lib/api_aggregate.php lib/html.php
+msgid "CDEF"
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php
+msgid "This template has no exportable items (only AREA, STACK and LINE items without a VDEF are exported)."
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php
+msgid "Examples"
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php
+msgid "Legend variables such as |host_description| or |query_ifName| are filled in per graph. Graphs of this template you may see:"
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php
+msgid "Time Spans (timespan=)"
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php
+msgid "Current End"
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php
+msgid "Current Start"
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php managers.php
+msgid "Id"
+msgstr ""
+
+#: api/include/rest/ui/page_docs.php
+msgid "timespan="
+msgstr ""
+
+#: api/include/rest/ui/page_keys.php
+msgid "That key does not exist."
+msgstr ""
+
+#: api/include/rest/ui/page_keys.php
+msgid "The key could not be revoked."
+msgstr ""
+
+#: api/include/rest/ui/page_keys.php
+#, php-format
+msgid "A replacement key was issued. The old key keeps working for %d days."
+msgstr ""
+
+#: api/include/rest/ui/page_keys.php
+msgid "The key could not be renewed."
+msgstr ""
+
+#: api/include/rest/ui/page_keys.php
+msgid "Give the key a name of up to 64 characters."
+msgstr ""
+
+#: api/include/rest/ui/page_keys.php
+msgid "Choose a valid lifetime."
+msgstr ""
+
+#: api/include/rest/ui/page_keys.php
+msgid "You already have the maximum number of active keys."
+msgstr ""
+
+#: api/include/rest/ui/page_keys.php
+msgid "Select the resources the key may use."
+msgstr ""
+
+#: api/include/rest/ui/page_keys.php
+msgid "Allowed Networks must be IP addresses or CIDR ranges."
+msgstr ""
+
+#: api/include/rest/ui/page_keys.php
+msgid "The key could not be created. See the Cacti log."
+msgstr ""
+
+#: api/include/rest/ui/ui.php
+#, php-format
+msgid "%s (help)"
+msgstr ""
+
+#: api/include/rest/ui/ui.php
+msgid "Show or hide help"
+msgstr ""
+
+#: api/include/rest/ui/ui.php
+#, php-format
+msgid "New API Key: %s"
+msgstr ""
+
+#: api/include/rest/ui/ui.php
+msgid "Copy or download this key now. It is shown only once and cannot be retrieved later. Keep it in a password manager or a secrets store."
+msgstr ""
+
+#: api/include/rest/ui/ui.php tree.php user_admin.php user_group_admin.php
+msgid "Copy"
+msgstr ""
+
+#: api/include/rest/ui/ui.php host_templates.php
+msgid "Download"
+msgstr ""
+
+#: api/include/rest/ui/ui.php
+msgid "Example:"
+msgstr ""
+
+#: api/include/rest/ui/ui.php data_source_profiles.php
+#: include/global_arrays.php include/global_settings.php user_admin.php
+#, php-format
+msgid "%d Days"
+msgstr ""
+
+#: api/include/rest/ui/ui.php
+#, php-format
+msgid "%d Year(s)"
+msgstr ""
+
+#: api/include/rest/ui/ui.php
+msgid "Issue a replacement key? The current key keeps working for the grace period."
+msgstr ""
+
+#: api/include/rest/ui/ui.php
+msgid "Renew"
+msgstr ""
+
+#: api/include/rest/ui/ui.php
+msgid "Revoke this key now? Clients using it will stop working immediately."
+msgstr ""
+
+#: api/include/rest/ui/ui.php
+msgid "You have no API keys yet."
+msgstr ""
+
+#: api/include/rest/ui/ui.php
+msgid "Create an API Key"
+msgstr ""
+
+#: api/include/rest/ui/ui.php
+#, php-format
+msgid "You already have the maximum of %d active keys. Revoke one to create another."
+msgstr ""
+
+#: api/include/rest/ui/ui.php
+msgid "e.g. Grafana dashboard"
+msgstr ""
+
+#: api/include/rest/ui/ui.php
+msgid "Lifetime"
+msgstr ""
+
+#: api/include/rest/ui/ui.php
+msgid "All resources I can see"
+msgstr ""
+
+#: api/include/rest/ui/ui.php
+msgid "Allowed Networks"
+msgstr ""
+
+#: api/include/rest/ui/ui.php
+msgid "Leave empty to allow the key from anywhere."
+msgstr ""
+
+#: api/include/rest/ui/ui.php
+msgid "Optional, e.g. 10.0.0.0/8, 192.168.1.20"
+msgstr ""
+
+#: api/include/rest/ui/ui.php
+msgid "Create Key"
+msgstr ""
+
+#: api/include/rest/ui/ui.php
+msgid "Using the API"
+msgstr ""
+
+#: api/include/rest/ui/ui.php
+msgid "Base URL:"
+msgstr ""
+
+#: api/include/rest/ui/ui.php
+msgid "Send the key in the Authorization header as a bearer token. Keys inherit exactly your Cacti permissions, narrowed by their scopes."
+msgstr ""
+
+#: api/include/rest/ui/ui.php rest_api.php
+msgid "Column Reference"
+msgstr ""
+
+#: api/include/rest/ui/ui.php
+msgid "Related collections:"
+msgstr ""
+
+#: api/include/rest/ui/ui.php
+#, php-format
+msgid "Default sort: %s. Scope: %s. Request cost: %d."
+msgstr ""
+
+#: api/include/rest/ui/ui.php
+msgid "Field"
+msgstr ""
+
+#: api/include/rest/ui/ui.php lib/clog_webapi.php lib/html.php
+#: lib/html_reports.php lib/rrd.php package_import.php package_repos.php
+#: support.php utilities.php
+msgid "Type"
+msgstr ""
+
+#: api/include/rest/ui/ui.php
+msgid "Filters"
+msgstr ""
+
+#: api/include/rest/ui/ui.php
+msgid "Sort"
 msgstr ""
 
 #: auth_2fa.php lib/auth.php
@@ -801,12 +2302,6 @@ msgstr ""
 msgid "Confirm password"
 msgstr ""
 
-#: auth_changepassword.php auth_resetpassword.php graphs_new.php
-#: lib/html_filter.php lib/html_form.php lib/html_graph.php lib/html_tree.php
-#: pollers.php settings.php
-msgid "Save"
-msgstr ""
-
 #: auth_changepassword.php auth_profile.php auth_resetpassword.php
 #: include/auth.php lib/html_form.php permission_denied.php pollers.php
 msgid "Return"
@@ -863,10 +2358,6 @@ msgstr ""
 msgid "Password"
 msgstr ""
 
-#: auth_login.php user_admin.php user_group_admin.php
-msgid "Realm"
-msgstr ""
-
 #: auth_login.php
 msgid "Keep me signed in"
 msgstr ""
@@ -890,11 +2381,6 @@ msgstr ""
 
 #: auth_profile.php
 msgid "Confirm your identity in the 2FA settings tab."
-msgstr ""
-
-#: auth_profile.php include/global_settings.php lib/html.php
-#: login_providers.php managers.php user_admin.php user_group_admin.php
-msgid "General"
 msgstr ""
 
 #: auth_profile.php
@@ -1005,14 +2491,6 @@ msgstr ""
 msgid "Confirm"
 msgstr ""
 
-#: auth_profile.php automation_snmp.php automation_templates.php cdef.php
-#: color_templates.php data_input.php data_queries.php data_source_profiles.php
-#: host_templates.php lib/clog_webapi.php lib/html.php lib/html_filter.php
-#: lib/html_form.php lib/html_graph.php logout.php package_import.php
-#: package_keys.php package_repos.php plugins.php user_log.php vdef.php
-msgid "Cancel"
-msgstr ""
-
 #: auth_profile.php
 msgid "2FA Settings"
 msgstr ""
@@ -1067,10 +2545,6 @@ msgstr ""
 
 #: auth_profile.php
 msgid "User Sessions Cleared"
-msgstr ""
-
-#: auth_profile.php
-msgid "Reset"
 msgstr ""
 
 #: auth_resetpassword.php
@@ -1221,12 +2695,6 @@ msgstr ""
 msgid "Contact"
 msgstr ""
 
-#: automation_devices.php include/global_form.php lib/api_automation.php
-#: lib/installer.php login_providers.php managers.php package.php support.php
-#: user_admin.php user_group_admin.php
-msgid "Description"
-msgstr ""
-
 #: automation_devices.php
 msgid "OS"
 msgstr ""
@@ -1237,14 +2705,6 @@ msgstr ""
 
 #: automation_devices.php include/global_arrays.php utilities.php
 msgid "SNMP"
-msgstr ""
-
-#: automation_devices.php automation_graph_rules.php automation_networks.php
-#: automation_tree_rules.php data_debug.php data_sources.php data_templates.php
-#: host.php lib/api_automation.php lib/html_reports.php lib/installer.php
-#: managers.php package_import.php plugins.php pollers.php templates_import.php
-#: user_admin.php user_group_admin.php utilities.php
-msgid "Status"
 msgstr ""
 
 #: automation_devices.php
@@ -1295,34 +2755,12 @@ msgstr ""
 msgid "Discovered Devices"
 msgstr ""
 
-#: automation_devices.php automation_networks.php automation_snmp.php
-#: data_debug.php data_source_profiles.php host.php lib/functions.php
-#: lib/html_reports.php lib/spikekill.php lib/utility.php package_repos.php
-#: plugins.php pollers.php support.php user_admin.php user_log.php
-#: utilities.php
-msgid "N/A"
-msgstr ""
-
 #: automation_graph_rules.php automation_networks.php automation_snmp.php
 #: automation_tree_rules.php cdef.php color_templates.php data_input.php
 #: data_queries.php data_source_profiles.php data_templates.php
 #: graph_templates.php graphs.php host_templates.php include/global_arrays.php
 #: sites.php vdef.php
 msgid "Duplicate"
-msgstr ""
-
-#: automation_graph_rules.php automation_networks.php automation_tree_rules.php
-#: data_sources.php host.php include/global_arrays.php links.php
-#: login_providers.php managers.php package_repos.php plugins.php pollers.php
-#: sites.php user_admin.php user_group_admin.php
-msgid "Enable"
-msgstr ""
-
-#: automation_graph_rules.php automation_networks.php automation_tree_rules.php
-#: data_sources.php host.php include/global_arrays.php links.php
-#: login_providers.php managers.php package_repos.php plugins.php pollers.php
-#: sites.php user_admin.php user_group_admin.php
-msgid "Disable"
 msgstr ""
 
 #: automation_graph_rules.php
@@ -1712,14 +3150,6 @@ msgstr ""
 msgid "General Settings"
 msgstr ""
 
-#: automation_networks.php automation_snmp.php data_input.php data_queries.php
-#: data_source_profiles.php graph_templates.php include/global_form.php
-#: layouts.php lib/html_reports.php lib/installer.php lib/vdef.php
-#: login_providers.php managers.php package_import.php package_repos.php
-#: pollers.php sites.php support.php user_admin.php utilities.php
-msgid "Name"
-msgstr ""
-
 #: automation_networks.php
 msgid "Give this Network a meaningful name."
 msgstr ""
@@ -1728,7 +3158,7 @@ msgstr ""
 msgid "New Network Discovery Range"
 msgstr ""
 
-#: automation_networks.php host.php
+#: automation_networks.php host.php support.php
 msgid "Data Collector"
 msgstr ""
 
@@ -1816,7 +3246,7 @@ msgid "%d Minute"
 msgstr ""
 
 #: automation_networks.php data_sources.php include/global_arrays.php
-#: include/global_settings.php lib/html_filter.php
+#: include/global_settings.php lib/functions.php lib/html_filter.php
 #, php-format
 msgid "%d Minutes"
 msgstr ""
@@ -1828,7 +3258,7 @@ msgid "%d Hour"
 msgstr ""
 
 #: automation_networks.php data_source_profiles.php include/global_arrays.php
-#: include/global_settings.php
+#: include/global_settings.php lib/functions.php
 #, php-format
 msgid "%d Hours"
 msgstr ""
@@ -2011,17 +3441,12 @@ msgstr ""
 msgid "Last Started"
 msgstr ""
 
-#: automation_networks.php pollers.php utilities.php
+#: automation_networks.php lib/CactiHealth.php pollers.php utilities.php
 msgid "Running"
 msgstr ""
 
 #: automation_networks.php pollers.php utilities.php
 msgid "Idle"
-msgstr ""
-
-#: automation_networks.php include/global_arrays.php
-#: include/global_settings.php lib/html_reports.php user_admin.php
-msgid "Never"
 msgstr ""
 
 #: automation_networks.php
@@ -2199,7 +3624,8 @@ msgstr ""
 msgid "Port"
 msgstr ""
 
-#: automation_snmp.php include/global_settings.php support.php
+#: automation_snmp.php include/global_settings.php lib/CactiHealth.php
+#: support.php
 msgid "Timeout"
 msgstr ""
 
@@ -2381,7 +3807,7 @@ msgstr ""
 msgid "Export Device Rules"
 msgstr ""
 
-#: automation_templates.php cdef.php data_input.php host.php
+#: automation_templates.php cdef.php data_input.php host.php lib/CactiUnits.php
 #: lib/Plugin/PluginInstaller.php lib/api_automation.php lib/auth.php
 #: lib/functions.php lib/html_utility.php lib/import.php lib/installer.php
 #: lib/plugins.php lib/rrd.php login_providers.php package_import.php
@@ -2520,12 +3946,6 @@ msgstr ""
 
 #: automation_templates.php
 msgid "Graph Rule Name"
-msgstr ""
-
-#: automation_templates.php host.php include/global_arrays.php
-#: lib/api_automation.php lib/html.php lib/html_reports.php links.php
-#: plugins.php utilities.php
-msgid "Actions"
 msgstr ""
 
 #: automation_templates.php
@@ -2866,10 +4286,6 @@ msgstr ""
 #: cdef.php
 #, php-format
 msgid "CDEF Name: %s"
-msgstr ""
-
-#: cdef.php
-msgid "Invalid"
 msgstr ""
 
 #: cdef.php
@@ -3297,18 +4713,8 @@ msgstr ""
 msgid "Data Source repair received an invalid Data Source ID."
 msgstr ""
 
-#: data_debug.php data_queries.php data_sources.php data_templates.php
-#: graphs.php include/global_arrays.php include/global_form.php
-#: lib/api_aggregate.php lib/html.php rrdcheck.php
-msgid "Data Source"
-msgstr ""
-
 #: data_debug.php
 msgid "The Data Source to Debug"
-msgstr ""
-
-#: data_debug.php lib/html.php support.php user_log.php
-msgid "User"
 msgstr ""
 
 #: data_debug.php
@@ -3345,10 +4751,6 @@ msgstr ""
 
 #: data_debug.php
 msgid "Determines if the Data Source is located in the Poller Cache."
-msgstr ""
-
-#: data_debug.php data_sources.php data_templates.php
-msgid "Active"
 msgstr ""
 
 #: data_debug.php
@@ -3496,7 +4898,7 @@ msgstr ""
 msgid "Rerun Analysis"
 msgstr ""
 
-#: data_debug.php
+#: data_debug.php support.php
 msgid "Check"
 msgstr ""
 
@@ -3542,20 +4944,12 @@ msgstr ""
 msgid "Command"
 msgstr ""
 
-#: data_debug.php data_sources.php data_templates.php graph_templates.php
-#: graphs.php graphs_new.php host.php host_templates.php lib/clog_webapi.php
-#: lib/html.php lib/html_graph.php lib/html_reports.php lib/html_tree.php
-#: managers.php package_import.php plugins.php rrdcheck.php support.php
-#: tree.php user_admin.php user_log.php utilities.php
-msgid "All"
-msgstr ""
-
 #: data_debug.php data_sources.php lib/clog_webapi.php user_log.php
 #: utilities.php
 msgid "Deleted/Invalid"
 msgstr ""
 
-#: data_debug.php user_log.php
+#: data_debug.php lib/CactiHealth.php user_log.php
 msgid "Failed"
 msgstr ""
 
@@ -3581,11 +4975,6 @@ msgstr ""
 
 #: data_debug.php lib/clog_webapi.php login_providers.php
 msgid "Debug"
-msgstr ""
-
-#: data_debug.php lib/clog_webapi.php lib/html_filter.php support.php
-#: utilities.php
-msgid "Refresh"
 msgstr ""
 
 #: data_debug.php rrdcheck.php user_log.php
@@ -4065,11 +5454,6 @@ msgstr ""
 msgid "Imported"
 msgstr ""
 
-#: data_source_profiles.php lib/api_automation.php package_import.php
-#: templates_import.php
-msgid "Updated"
-msgstr ""
-
 #: data_source_profiles.php
 #, php-format
 msgid "Data Source Profile '%s' %s Failed!"
@@ -4264,7 +5648,7 @@ msgstr ""
 msgid "%d Years"
 msgstr ""
 
-#: data_source_profiles.php
+#: data_source_profiles.php include/global_settings.php
 msgid "1 Year"
 msgstr ""
 
@@ -4297,13 +5681,7 @@ msgid "%d Day"
 msgstr ""
 
 #: data_source_profiles.php include/global_arrays.php
-#: include/global_settings.php user_admin.php
-#, php-format
-msgid "%d Days"
-msgstr ""
-
-#: data_source_profiles.php include/global_arrays.php
-#: include/global_settings.php
+#: include/global_settings.php lib/functions.php
 msgid "1 Hour"
 msgstr ""
 
@@ -4321,11 +5699,6 @@ msgstr ""
 
 #: data_source_profiles.php
 msgid "The name of this Data Source Profile."
-msgstr ""
-
-#: data_source_profiles.php include/global_arrays.php include/global_form.php
-#: login_providers.php package_repos.php plugins.php
-msgid "Default"
 msgstr ""
 
 #: data_source_profiles.php
@@ -4663,12 +6036,6 @@ msgid "External"
 msgstr ""
 
 #: data_sources.php include/global_arrays.php include/global_settings.php
-#: lib/html_filter.php support.php
-#, php-format
-msgid "%d Seconds"
-msgstr ""
-
-#: data_sources.php include/global_arrays.php include/global_settings.php
 msgid "1 Minute"
 msgstr ""
 
@@ -4935,10 +6302,6 @@ msgstr ""
 
 #: data_templates.php
 msgid "No Data Templates Found"
-msgstr ""
-
-#: data_templates.php lib/functions.php
-msgid "Method"
 msgstr ""
 
 #: data_templates.php lib/html_filter.php
@@ -5782,10 +7145,6 @@ msgstr ""
 msgid "Non Templated"
 msgstr ""
 
-#: graphs.php lib/html.php
-msgid "Source"
-msgstr ""
-
 #: graphs.php
 msgid "Graph Management [ Custom Graphs List Applied - Clear to Reset ]"
 msgstr ""
@@ -5922,26 +7281,16 @@ msgid "WARNING: Cacti Page:%s for User:%s Generated a Fatal Error %d!"
 msgstr ""
 
 #: help.php
-#, php-format
-msgid "The Document page '%s' count not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
+msgid "Help Not Found"
 msgstr ""
 
 #: help.php
-msgid "Cacti GitHub Site"
-msgstr ""
-
-#: help.php
-msgid "Open a ticket at "
+msgid "This page has no Help page."
 msgstr ""
 
 #: help.php
 #, php-format
-msgid "The Help File %s was not located on the Cacti Documentation Website."
-msgstr ""
-
-#: help.php
-#, php-format
-msgid "The Document page '%s' count not be reached locally."
+msgid "The Help page '%s' is not in the local documentation.  Download the documentation into the 'docs' folder, or uncheck 'Local Page Help Only' to use the Cacti website."
 msgstr ""
 
 #: host.php
@@ -6226,7 +7575,7 @@ msgstr ""
 msgid "Last Reindex"
 msgstr ""
 
-#: host.php include/global_arrays.php
+#: host.php include/global_arrays.php support.php
 msgid "Duration"
 msgstr ""
 
@@ -6309,10 +7658,6 @@ msgstr ""
 msgid "The total number of Data Sources generated from this Device."
 msgstr ""
 
-#: host.php include/global_settings.php lib/clog_webapi.php
-msgid "Errors"
-msgstr ""
-
 #: host.php
 msgid "The total number current data collection errors on this Device.  Enable Device Debug to track them."
 msgstr ""
@@ -6385,10 +7730,6 @@ msgstr ""
 msgid "The Date that the Device was added to Cacti."
 msgstr ""
 
-#: host.php
-msgid "Maintenance"
-msgstr ""
-
 #: host.php lib/api_automation.php
 msgid "Not Up"
 msgstr ""
@@ -6400,10 +7741,6 @@ msgstr ""
 
 #: host.php
 msgid "Export the filtered Devices"
-msgstr ""
-
-#: host_templates.php
-msgid "Download"
 msgstr ""
 
 #: host_templates.php
@@ -6689,10 +8026,6 @@ msgstr ""
 
 #: host_templates.php plugins.php
 msgid "Archive Date"
-msgstr ""
-
-#: host_templates.php include/global_form.php plugins.php pollers.php sites.php
-msgid "Notes"
 msgstr ""
 
 #: host_templates.php
@@ -7746,16 +9079,8 @@ msgstr ""
 msgid "Public Keys"
 msgstr ""
 
-#: include/global_arrays.php lib/plugins.php
-msgid "Configuration"
-msgstr ""
-
 #: include/global_arrays.php lib/html.php
 msgid "Settings"
-msgstr ""
-
-#: include/global_arrays.php user_admin.php user_group_admin.php
-msgid "Users"
 msgstr ""
 
 #: include/global_arrays.php
@@ -7918,7 +9243,7 @@ msgstr ""
 msgid "Disk I/O Stats"
 msgstr ""
 
-#: include/global_arrays.php
+#: include/global_arrays.php support.php
 msgid "Health Stats"
 msgstr ""
 
@@ -8064,6 +9389,18 @@ msgid "Show User Help Links"
 msgstr ""
 
 #: include/global_arrays.php
+msgid "REST API User"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "REST API Administration"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "REST API Edit"
+msgstr ""
+
+#: include/global_arrays.php
 msgid "Plugin Administration"
 msgstr ""
 
@@ -8081,10 +9418,6 @@ msgstr ""
 
 #: include/global_arrays.php
 msgid "System Administration"
-msgstr ""
-
-#: include/global_arrays.php lib/api_aggregate.php lib/html.php
-msgid "CDEF"
 msgstr ""
 
 #: include/global_arrays.php
@@ -8128,25 +9461,8 @@ msgid "Last Half Hour"
 msgstr ""
 
 #: include/global_arrays.php
-msgid "Last Hour"
-msgstr ""
-
-#: include/global_arrays.php
-#, php-format
-msgid "Last %d Hours"
-msgstr ""
-
-#: include/global_arrays.php
-msgid "Last Day"
-msgstr ""
-
-#: include/global_arrays.php
 #, php-format
 msgid "Last %d Days"
-msgstr ""
-
-#: include/global_arrays.php
-msgid "Last Week"
 msgstr ""
 
 #: include/global_arrays.php
@@ -8914,7 +10230,7 @@ msgstr ""
 msgid "[Success]"
 msgstr ""
 
-#: include/global_arrays.php
+#: include/global_arrays.php lib/CactiHealth.php
 msgid "[Skipped]"
 msgstr ""
 
@@ -10165,10 +11481,6 @@ msgid "Additional Information"
 msgstr ""
 
 #: include/global_form.php
-msgid "Created"
-msgstr ""
-
-#: include/global_form.php
 msgid "Date/time the device was added to Cacti"
 msgstr ""
 
@@ -10732,7 +12044,7 @@ msgstr ""
 msgid "Device Defaults"
 msgstr ""
 
-#: include/global_settings.php
+#: include/global_settings.php lib/CactiHealth.php
 msgid "Queue"
 msgstr ""
 
@@ -10748,10 +12060,6 @@ msgstr ""
 msgid "Visual"
 msgstr ""
 
-#: include/global_settings.php lib/functions.php
-msgid "Authentication"
-msgstr ""
-
 #: include/global_settings.php lib/clog_webapi.php
 msgid "Boost"
 msgstr ""
@@ -10762,6 +12070,10 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "Mail/Reporting/DNS/Proxy"
+msgstr ""
+
+#: include/global_settings.php
+msgid "REST API"
 msgstr ""
 
 #: include/global_settings.php
@@ -11237,7 +12549,7 @@ msgid "Local Page Help Only"
 msgstr ""
 
 #: include/global_settings.php
-msgid "By default Cacti page help is located at docs.cacti.net.  However, if your system does not have access to the Internet, you may download the documentation locally in HTML format and host it in the 'docs' location of you Cacti server.  If you choose only to leverage the local location for page help documentation, check this checkbox."
+msgid "By default Cacti page help is located at www.cacti.net/docs.  However, if your system does not have access to the Internet, you may download the documentation locally in HTML format and host it in the 'docs' location of you Cacti server.  If you choose only to leverage the local location for page help documentation, check this checkbox."
 msgstr ""
 
 #: include/global_settings.php
@@ -12362,10 +13674,6 @@ msgstr ""
 msgid "How would you like the Data Collector output errors logged?  Options include: 'Detailed' which details every error, 'Summary' which provides the number of output errors per Device, and 'None', which does not provide error counts."
 msgstr ""
 
-#: include/global_settings.php support.php
-msgid "Summary"
-msgstr ""
-
 #: include/global_settings.php
 msgid "Detailed"
 msgstr ""
@@ -12723,7 +14031,7 @@ msgstr ""
 msgid "An account will automatically be unlocked after this many minutes.  Even if the correct password is entered, the account will not unlock until this time limit has been met.  Max of 1440 minutes (1 Day)"
 msgstr ""
 
-#: include/global_settings.php
+#: include/global_settings.php lib/functions.php
 msgid "1 Day"
 msgstr ""
 
@@ -14185,7 +15493,7 @@ msgstr ""
 msgid "System Setting"
 msgstr ""
 
-#: include/global_settings.php
+#: include/global_settings.php lib/functions.php
 msgid "1 Week"
 msgstr ""
 
@@ -14195,6 +15503,146 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "For users with Console access only, how long this user can stay logged in before being automatically logged out.  Note that if you have not been active in more than an hour, you may have to refresh your browser.  Also note that this setting has no affect when Authentication Cookies are enabled."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Enable the REST API"
+msgstr ""
+
+#: include/global_settings.php
+msgid "When unchecked every API request is answered as if the API did not exist. Keys and settings are kept."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Require HTTPS"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Refuse API requests that did not arrive over HTTPS (honours trusted proxy headers). Only disable this for testing."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Allow Changes Through the API"
+msgstr ""
+
+#: include/global_settings.php
+msgid "When checked, users holding the REST API Edit permission, and the Cacti permission for the object, may create, change and delete objects through the API. When unchecked the API is read-only and every change is refused."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Allowed Web Origins (CORS)"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Web sites whose pages may call the API from a browser, one origin per line, such as https://grafana.example.com. Enter * to allow any site; API keys are still required. Leave empty to refuse browser calls from other sites."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Short API Path"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Optional public path of the API without the version, for example /cacti/api. It must be mapped to api/public/index.php by a web server rewrite (see api/README.md). Used in key examples, the documentation and the OpenAPI servers list; API responses always use the path the client called. Leave empty for /api/public/index.php."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Default Key Lifetime"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Lifetime of new and renewed keys."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Maximum Key Lifetime"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Users cannot choose a longer lifetime."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Maximum Keys per User"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Active keys a user may hold at once. 0 stops users from creating keys, on the web pages and through the API."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Renewal Grace Period (Days)"
+msgstr ""
+
+#: include/global_settings.php
+msgid "After a key is renewed the old key keeps working this many days so clients can switch over. 0 revokes it immediately."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Expiry Reminder (Days)"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Email the key owner this many days before a key expires. 0 disables reminders."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Per User Requests per Minute"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Sustained rate for each user. Administrators can override it per user under API > Limits."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Per User Burst"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Requests a user may make back to back before the sustained rate applies."
+msgstr ""
+
+#: include/global_settings.php
+msgid "System Requests per Minute"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Sustained rate for all users together. Protects Cacti from overload when many clients are busy at once."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Requests all users together may make back to back."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Failed Authentications per IP (5 Minutes)"
+msgstr ""
+
+#: include/global_settings.php
+msgid "After this many bad keys from one address within 5 minutes, that address is refused until the budget refills."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Usage History (Days)"
+msgstr ""
+
+#: include/global_settings.php
+msgid "How long per minute usage statistics are kept."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Automatically Approve Plugin Resources"
+msgstr ""
+
+#: include/global_settings.php
+msgid "When unchecked, resources published by other plugins stay hidden until approved under API > Plugin Resources. Changed definitions always need approval again unless this is checked."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Built-in Plugin Support"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Serve the data of well known Cacti plugins (Thold, Syslog, Monitor, Apcupsd, HMIB, MacTrack, Weathermap and many more) as soon as they are enabled, using definitions that ship with Cacti. Individual resources can be hidden under API > Plugin Resources."
 msgstr ""
 
 #: index.php
@@ -14494,6 +15942,42 @@ msgstr ""
 msgid "Access Denied!  You are not a member of the required group."
 msgstr ""
 
+#: lib/CactiCurlSmtpTransport.php
+#, php-format
+msgid "PHP cURL is unavailable in %s."
+msgstr ""
+
+#: lib/CactiCurlSmtpTransport.php
+#, php-format
+msgid "The cURL library in %s does not support %s."
+msgstr ""
+
+#: lib/CactiCurlSmtpTransport.php
+#, php-format
+msgid "PHP cURL does not support SMTP OAuth2 in %s."
+msgstr ""
+
+#: lib/CactiCurlSmtpTransport.php
+msgid "Invalid SMTP host."
+msgstr ""
+
+#: lib/CactiCurlSmtpTransport.php
+msgid "Unable to initialize SMTP with cURL."
+msgstr ""
+
+#: lib/CactiCurlSmtpTransport.php
+msgid "Unable to configure SMTP with cURL."
+msgstr ""
+
+#: lib/CactiCurlSmtpTransport.php
+#, php-format
+msgid "SMTP server rejected the submission (%d)."
+msgstr ""
+
+#: lib/CactiCurlSmtpTransport.php lib/functions.php
+msgid "SMTP error: "
+msgstr ""
+
 #: lib/CactiDate.php
 #, php-format
 msgid "%s ago"
@@ -14502,6 +15986,79 @@ msgstr ""
 #: lib/CactiDate.php
 #, php-format
 msgid "in %s"
+msgstr ""
+
+#: lib/CactiForm.php
+msgid "Enter a valid value."
+msgstr ""
+
+#: lib/CactiForm.php
+msgid "This field is required."
+msgstr ""
+
+#: lib/CactiForm.php
+#, php-format
+msgid "Enter at most %d characters."
+msgstr ""
+
+#: lib/CactiForm.php
+msgid "Select a valid option."
+msgstr ""
+
+#: lib/CactiForm.php
+msgid "Enter a decimal number."
+msgstr ""
+
+#: lib/CactiForm.php
+msgid "Enter a whole number."
+msgstr ""
+
+#: lib/CactiForm.php
+#, php-format
+msgid "Enter at most %d decimal places."
+msgstr ""
+
+#: lib/CactiForm.php
+#, php-format
+msgid "Enter a value of at least %s."
+msgstr ""
+
+#: lib/CactiForm.php
+#, php-format
+msgid "Enter a value of at most %s."
+msgstr ""
+
+#: lib/CactiHealth.php support.php
+msgid "Poller Stats"
+msgstr ""
+
+#: lib/CactiHealth.php lib/installer.php
+msgid "Warning"
+msgstr ""
+
+#: lib/CactiHealth.php managers.php utilities.php
+msgid "Time"
+msgstr ""
+
+#: lib/CactiHealth.php lib/html_filter.php
+msgid "OK"
+msgstr ""
+
+#: lib/CactiHealth.php lib/graphs.php
+msgid "Not Applicable"
+msgstr ""
+
+#: lib/CactiMailer.php
+msgid "Mailer Error: No recipient address set!!<br>If using the <i>Test Mail</i> link, please set the <b>Alert e-mail</b> setting."
+msgstr ""
+
+#: lib/CactiMailer.php lib/functions.php
+#, php-format
+msgid "Error attaching file: %s"
+msgstr ""
+
+#: lib/CactiMailerTransport.php
+msgid "SMTP delivery is uncertain. Check the relay before resending."
 msgstr ""
 
 #: lib/CactiValidator.php
@@ -14614,22 +16171,17 @@ msgid "Plugin '%s' cannot be upgraded. %s"
 msgstr ""
 
 #: lib/Plugin/PluginInstaller.php
-#, php-format
-msgid "Plugin '%s' files are at version %s, but the plugin still records version %s. It finishes the upgrade itself when one of its pages is opened."
-msgstr ""
-
-#: lib/Plugin/PluginInstaller.php
 msgid "The new version was not recorded."
 msgstr ""
 
 #: lib/Plugin/PluginInstaller.php
 #, php-format
-msgid "Plugin '%s' was upgraded from %s to %s."
+msgid "Plugin '%s' files are at version %s, but the plugin still records version %s. It finishes the upgrade itself when one of its pages is opened."
 msgstr ""
 
 #: lib/Plugin/PluginInstaller.php
 #, php-format
-msgid "Plugin '%s' files belong to user %s. Run this command as that user, not as root."
+msgid "Plugin '%s' was upgraded from %s to %s."
 msgstr ""
 
 #: lib/Plugin/PluginInstaller.php
@@ -14691,6 +16243,11 @@ msgstr ""
 #: lib/Plugin/PluginInstaller.php
 #, php-format
 msgid "Plugin '%s' could not be switched off before its files changed."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' files belong to user %s. Run this command as that user, not as root."
 msgstr ""
 
 #: lib/Plugin/PluginInstaller.php
@@ -15531,11 +17088,11 @@ msgid "New Branch"
 msgstr ""
 
 #: lib/auth.php
-msgid "You must change your password to access this area of Cacti."
+msgid "Password Change Required"
 msgstr ""
 
 #: lib/auth.php
-msgid "Password Change Required"
+msgid "You must change your password to access this area of Cacti."
 msgstr ""
 
 #: lib/auth.php
@@ -15592,7 +17149,7 @@ msgstr ""
 msgid "Granted"
 msgstr ""
 
-#: lib/auth.php
+#: lib/auth.php lib/html_reports.php
 msgid "Restricted"
 msgstr ""
 
@@ -15875,11 +17432,6 @@ msgstr ""
 
 #: lib/clog_webapi.php
 msgid "Tail Lines"
-msgstr ""
-
-#: lib/clog_webapi.php lib/html.php lib/html_reports.php lib/rrd.php
-#: package_import.php package_repos.php support.php utilities.php
-msgid "Type"
 msgstr ""
 
 #: lib/clog_webapi.php tree.php
@@ -16514,61 +18066,12 @@ msgstr ""
 
 #: lib/functions.php
 #, php-format
-msgid "OAuth2 token refresh failed: %s"
+msgid "Unsupported OAuth2 provider: %s"
 msgstr ""
 
 #: lib/functions.php
 #, php-format
-msgid "Unsupported OAuth2 provider: %s"
-msgstr ""
-
-#: lib/CactiMailer.php
-msgid "Mailer Error: No recipient address set!!<br>If using the <i>Test Mail</i> link, please set the <b>Alert e-mail</b> setting."
-msgstr ""
-
-#: lib/CactiMailer.php lib/functions.php
-#, php-format
-msgid "Error attaching file: %s"
-msgstr ""
-
-#: lib/CactiMailerTransport.php
-msgid "SMTP delivery is uncertain. Check the relay before resending."
-msgstr ""
-
-#: lib/CactiCurlSmtpTransport.php
-#, php-format
-msgid "PHP cURL is unavailable in %s."
-msgstr ""
-
-#: lib/CactiCurlSmtpTransport.php
-#, php-format
-msgid "The cURL library in %s does not support %s."
-msgstr ""
-
-#: lib/CactiCurlSmtpTransport.php
-#, php-format
-msgid "PHP cURL does not support SMTP OAuth2 in %s."
-msgstr ""
-
-#: lib/CactiCurlSmtpTransport.php
-msgid "Invalid SMTP host."
-msgstr ""
-
-#: lib/CactiCurlSmtpTransport.php
-msgid "Unable to initialize SMTP with cURL."
-msgstr ""
-
-#: lib/CactiCurlSmtpTransport.php
-msgid "Unable to configure SMTP with cURL."
-msgstr ""
-
-#: lib/CactiCurlSmtpTransport.php
-#, php-format
-msgid "SMTP server rejected the submission (%d)."
-msgstr ""
-
-#: lib/CactiCurlSmtpTransport.php lib/functions.php
-msgid "SMTP error: "
+msgid "OAuth2 token refresh failed: %s"
 msgstr ""
 
 #: lib/functions.php
@@ -16670,15 +18173,15 @@ msgid "WARNING: Key Cacti Include File \"%s\" missing.  Please locate and replac
 msgstr ""
 
 #: lib/functions.php
+msgid "Always Notify"
+msgstr ""
+
+#: lib/functions.php
 msgid "System Device"
 msgstr ""
 
 #: lib/graphs.php
 msgid "Aggregated Device"
-msgstr ""
-
-#: lib/graphs.php
-msgid "Not Applicable"
 msgstr ""
 
 #: lib/graphs.php
@@ -16751,10 +18254,6 @@ msgstr ""
 
 #: lib/html.php
 msgid "Seq#"
-msgstr ""
-
-#: lib/html.php
-msgid "Consolidation"
 msgstr ""
 
 #: lib/html.php
@@ -17391,51 +18890,7 @@ msgid "Rename Layout"
 msgstr ""
 
 #: lib/html_filter.php
-msgid "OK"
-msgstr ""
-
-#: lib/html_filter.php
 msgid "Delete the selected layout?"
-msgstr ""
-
-#: lib/CactiForm.php
-msgid "Enter a valid value."
-msgstr ""
-
-#: lib/CactiForm.php
-msgid "This field is required."
-msgstr ""
-
-#: lib/CactiForm.php
-#, php-format
-msgid "Enter at most %d characters."
-msgstr ""
-
-#: lib/CactiForm.php
-msgid "Select a valid option."
-msgstr ""
-
-#: lib/CactiForm.php
-msgid "Enter a whole number."
-msgstr ""
-
-#: lib/CactiForm.php
-msgid "Enter a decimal number."
-msgstr ""
-
-#: lib/CactiForm.php
-#, php-format
-msgid "Enter a value of at least %s."
-msgstr ""
-
-#: lib/CactiForm.php
-#, php-format
-msgid "Enter a value of at most %s."
-msgstr ""
-
-#: lib/CactiForm.php
-#, php-format
-msgid "Enter at most %d decimal places."
 msgstr ""
 
 #: lib/html_form.php
@@ -17487,7 +18942,7 @@ msgstr ""
 msgid "Certificate expired on %s"
 msgstr ""
 
-#: lib/html_form.php
+#: lib/html_form.php support.php
 #, php-format
 msgid "Expired: %s"
 msgstr ""
@@ -17582,10 +19037,6 @@ msgid "%d Column"
 msgstr ""
 
 #: lib/html_graph.php lib/html_tree.php
-msgid "Columns"
-msgstr ""
-
-#: lib/html_graph.php lib/html_tree.php
 msgid "Save filter to the database"
 msgstr ""
 
@@ -17595,10 +19046,6 @@ msgstr ""
 
 #: lib/html_graph.php
 msgid "[ Custom Graph List Applied - Filtering from List ]"
-msgstr ""
-
-#: lib/html_graph.php
-msgid "Window"
 msgstr ""
 
 #: lib/html_graph.php support.php
@@ -17981,6 +19428,10 @@ msgstr ""
 msgid "You do not have permission to view this Report."
 msgstr ""
 
+#: lib/html_reports.php rrdcheck.php rrdcleaner.php
+msgid "Deleted"
+msgstr ""
+
 #: lib/html_reports.php
 msgid "Item Type to be added."
 msgstr ""
@@ -18136,12 +19587,12 @@ msgstr ""
 
 #: lib/html_reports.php
 #, php-format
-msgid ", Device: %s"
+msgid ", Branch: %s"
 msgstr ""
 
 #: lib/html_reports.php
 #, php-format
-msgid ", Branch: %s"
+msgid ", Device: %s"
 msgstr ""
 
 #: lib/html_reports.php
@@ -18669,10 +20120,6 @@ msgstr ""
 
 #: lib/installer.php
 msgid "Passed"
-msgstr ""
-
-#: lib/installer.php
-msgid "Warning"
 msgstr ""
 
 #: lib/installer.php
@@ -20018,10 +21465,6 @@ msgstr ""
 msgid "Plugin '%s' is Awaiting Upgrade. Run its Upgrade before enabling, disabling or checking it."
 msgstr ""
 
-#: lib/plugins.php plugins.php
-msgid "Plugins"
-msgstr ""
-
 #: lib/plugins.php
 msgid "Legacy Plugin"
 msgstr ""
@@ -20040,6 +21483,11 @@ msgid "Not Stated"
 msgstr ""
 
 #: lib/plugins.php
+#, php-format
+msgid "Plugin '%s' %s was skipped because its archive could not be downloaded."
+msgstr ""
+
+#: lib/plugins.php
 msgid "Unable to retrieve Cacti Plugins due to the Base API Repository URL or User not being set in Configuration > Settings > General > GitHub/GitLab API Settings."
 msgstr ""
 
@@ -20054,11 +21502,6 @@ msgstr ""
 
 #: lib/plugins.php
 msgid "Unable to get archive from GitHub/GitLab location."
-msgstr ""
-
-#: lib/plugins.php
-#, php-format
-msgid "Plugin '%s' %s was skipped because its archive could not be downloaded."
 msgstr ""
 
 #: lib/plugins.php
@@ -21796,10 +23239,6 @@ msgid "The OAuth2/OpenID Connect Client Secret issued by the Identity Provider."
 msgstr ""
 
 #: login_providers.php
-msgid "Scopes"
-msgstr ""
-
-#: login_providers.php
 msgid "A space delimited list of OAuth2 scopes to request."
 msgstr ""
 
@@ -21958,10 +23397,6 @@ msgid "SNMP Notification Receivers"
 msgstr ""
 
 #: managers.php
-msgid "Id"
-msgstr ""
-
-#: managers.php
 msgid "No SNMP Notification Receivers"
 msgstr ""
 
@@ -22008,14 +23443,6 @@ msgstr ""
 
 #: managers.php
 msgid "Purge the Notification Receiver Log"
-msgstr ""
-
-#: managers.php
-msgid "Data"
-msgstr ""
-
-#: managers.php utilities.php
-msgid "Time"
 msgstr ""
 
 #: managers.php utilities.php
@@ -22507,10 +23934,6 @@ msgid "Delete Public Key"
 msgid_plural "Delete Public Keys"
 msgstr[0] ""
 msgstr[1] ""
-
-#: package_keys.php
-msgid "Keys"
-msgstr ""
 
 #: package_keys.php
 msgid "Home Page"
@@ -23805,7 +25228,7 @@ msgstr ""
 msgid "The last time this Data Collector completed."
 msgstr ""
 
-#: pollers.php
+#: pollers.php support.php
 msgid "Last Update"
 msgstr ""
 
@@ -23823,6 +25246,18 @@ msgstr ""
 
 #: pollers.php
 msgid "No Data Collectors Found"
+msgstr ""
+
+#: rest_api.php
+msgid "Usage"
+msgstr ""
+
+#: rest_api.php
+msgid "Limits"
+msgstr ""
+
+#: rest_api.php
+msgid "All Keys"
 msgstr ""
 
 #: rrdcheck.php
@@ -23847,10 +25282,6 @@ msgstr ""
 
 #: rrdcheck.php
 msgid "Message"
-msgstr ""
-
-#: rrdcheck.php rrdcleaner.php
-msgid "Deleted"
 msgstr ""
 
 #: rrdcheck.php
@@ -24343,10 +25774,6 @@ msgstr ""
 
 #: support.php
 msgid "Background Processes"
-msgstr ""
-
-#: support.php
-msgid "Poller Stats"
 msgstr ""
 
 #: support.php
@@ -25237,10 +26664,6 @@ msgstr ""
 msgid "Cut"
 msgstr ""
 
-#: tree.php user_admin.php user_group_admin.php
-msgid "Copy"
-msgstr ""
-
 #: tree.php
 msgid "Paste"
 msgstr ""
@@ -25579,10 +27002,6 @@ msgid "User Settings %s"
 msgstr ""
 
 #: user_admin.php user_group_admin.php
-msgid "Unavailable"
-msgstr ""
-
-#: user_admin.php user_group_admin.php
 msgid "Permissions"
 msgstr ""
 
@@ -25641,10 +27060,6 @@ msgstr ""
 
 #: user_admin.php
 msgid "Domain"
-msgstr ""
-
-#: user_admin.php
-msgid "Group"
 msgstr ""
 
 #: user_admin.php
@@ -25982,11 +27397,11 @@ msgid "Click 'Continue' to purge the User Log.<br><br><br>Note: If logging is se
 msgstr ""
 
 #: user_log.php
-msgid "Local Auth"
+msgid "Basic Auth"
 msgstr ""
 
 #: user_log.php
-msgid "Basic Auth"
+msgid "Local Auth"
 msgstr ""
 
 #: user_log.php
@@ -26560,256 +27975,4 @@ msgstr ""
 
 #: vdef.php
 msgid "No VDEFs"
-msgstr ""
-
-#: admin_notifications.php
-msgid "Change Debounce Interval"
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"The Admin Notifications were Reset.  The next occurrence of each will be "
-"sent."
-msgstr ""
-
-#: admin_notifications.php
-msgid "Admin Notification not found."
-msgstr ""
-
-#: admin_notifications.php
-#, php-format
-msgid "Another Admin Notification already uses the Notification Pattern %s."
-msgstr ""
-
-#: admin_notifications.php
-msgid "Core Admin Notifications can not be deleted.  They were skipped."
-msgstr ""
-
-#: admin_notifications.php
-msgid "Core Admin Notifications can not be deleted."
-msgstr ""
-
-#: admin_notifications.php
-msgid "Debounce Interval"
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"Click 'Continue' to Delete the following Admin Notification.  It is "
-"registered again the next time it is raised."
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"Click 'Continue' to Delete the following Admin Notifications.  They are "
-"registered again the next time they are raised."
-msgstr ""
-
-#: admin_notifications.php
-msgid "Delete Admin Notification"
-msgstr ""
-
-#: admin_notifications.php
-msgid "Delete Admin Notifications"
-msgstr ""
-
-#: admin_notifications.php
-msgid "Click 'Continue' to Enable the following Admin Notification."
-msgstr ""
-
-#: admin_notifications.php
-msgid "Click 'Continue' to Enable the following Admin Notifications."
-msgstr ""
-
-#: admin_notifications.php
-msgid "Enable Admin Notification"
-msgstr ""
-
-#: admin_notifications.php
-msgid "Enable Admin Notifications"
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"Click 'Continue' to Disable the following Admin Notification.  It will no "
-"longer be sent."
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"Click 'Continue' to Disable the following Admin Notifications.  They will no"
-" longer be sent."
-msgstr ""
-
-#: admin_notifications.php
-msgid "Disable Admin Notification"
-msgstr ""
-
-#: admin_notifications.php
-msgid "Disable Admin Notifications"
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"Click 'Continue' to change the Debounce Interval of the following Admin "
-"Notification."
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"Click 'Continue' to change the Debounce Interval of the following Admin "
-"Notifications."
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"The notification ids this Admin Notification applies to.  A pattern ending "
-"in '*' matches every id that begins with the text before the '*', for "
-"example 'thold_breach:*'.  Each matching id is debounced separately."
-msgstr ""
-
-#: admin_notifications.php
-msgid "The name of this Admin Notification."
-msgstr ""
-
-#: admin_notifications.php
-msgid "Notification Pattern"
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"Whether Cacti, core, or the named Plugin raises this Admin Notification."
-msgstr ""
-
-#: admin_notifications.php
-msgid "Core"
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"Send this Admin Notification.  A disabled Admin Notification is still "
-"counted, but never sent."
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"After this Admin Notification is sent, how long to suppress it before it can"
-" be sent again.  'Always Notify' sends every occurrence."
-msgstr ""
-
-#: admin_notifications.php
-#, php-format
-msgid "Admin Notification [edit: %s]"
-msgstr ""
-
-#: admin_notifications.php
-msgid "Reset Admin Notifications"
-msgstr ""
-
-#: admin_notifications.php
-msgid "Reset the Admin Notifications shown by the current filter?"
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"When each of them, and each id their patterns matched, was last sent is "
-"cleared, so the next occurrence of each is sent immediately.  Their totals "
-"are kept."
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"Clear when the Admin Notifications shown were last sent, so the next "
-"occurrence of each is sent"
-msgstr ""
-
-#: admin_notifications.php include/global_arrays.php lib/plugins.php
-msgid "Admin Notifications"
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"The name of this Admin Notification.  Only the name of an Admin Notification"
-" from a Plugin can be changed."
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"The notification ids this Admin Notification applies to.  A pattern ending "
-"in '*' matches every id that begins with the text before the '*'.  Each "
-"matching id is debounced separately."
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"Whether the Admin Notification is raised by Cacti, core, or by the named "
-"Plugin."
-msgstr ""
-
-#: admin_notifications.php
-msgid "Whether the Admin Notification is sent."
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"After the Admin Notification is sent, how long it is suppressed before it "
-"can be sent again."
-msgstr ""
-
-#: admin_notifications.php
-msgid "Instances"
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"The number of different ids this Admin Notification Pattern has matched.  "
-"Each is debounced separately."
-msgstr ""
-
-#: admin_notifications.php
-msgid "Last Sent"
-msgstr ""
-
-#: admin_notifications.php
-msgid "The last time the Admin Notification was sent."
-msgstr ""
-
-#: admin_notifications.php
-msgid "Total Logged"
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"The number of times the Admin Notification was raised, including the times "
-"it was suppressed."
-msgstr ""
-
-#: admin_notifications.php
-msgid "Total Sent"
-msgstr ""
-
-#: admin_notifications.php
-msgid "The number of times the Admin Notification was sent."
-msgstr ""
-
-#: admin_notifications.php
-msgid "Next Send"
-msgstr ""
-
-#: admin_notifications.php
-msgid ""
-"The earliest time the Admin Notification is sent again for the id it was "
-"last sent for.  Another id that the pattern matches is debounced separately."
-msgstr ""
-
-#: admin_notifications.php
-msgid "Immediately"
-msgstr ""
-
-#: admin_notifications.php
-msgid "No Admin Notifications Found"
-msgstr ""
-
-#: lib/functions.php
-msgid "Always Notify"
 msgstr ""

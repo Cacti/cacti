@@ -42,10 +42,16 @@ foreach ($parms as $parameter) {
 	$opts[ltrim($arg, '-')] = $value;
 }
 
-// without a value these would be read as 1, which is a valid id
+// without a value these would be read as 1, which is a valid id; an empty one is usually an unset shell variable
 foreach (['user', 'name', 'days', 'scopes', 'cidrs', 'revoke-key', 'reason'] as $option) {
-	if (($opts[$option] ?? '') === true) {
+	if (isset($opts[$option]) && ($opts[$option] === true || trim((string) $opts[$option]) === '')) {
 		rest_api_cli_fail('--' . $option . ' needs a value, such as --' . $option . '=<value>');
+	}
+}
+
+foreach (['days', 'revoke-key'] as $option) {
+	if (isset($opts[$option]) && !ctype_digit((string) $opts[$option])) {
+		rest_api_cli_fail('--' . $option . ' must be a whole number');
 	}
 }
 

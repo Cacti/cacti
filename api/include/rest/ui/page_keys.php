@@ -53,7 +53,11 @@ function rest_api_keys_post(string $action, int $user_id) : never {
 		$return = 'rest_api.php?tab=mykeys';
 	}
 
-	if ($action === 'create') {
+	$blocked = rest_api_change_blocked($action);
+
+	if ($blocked !== '') {
+		raise_message('rest_api_err', $blocked, MESSAGE_LEVEL_ERROR);
+	} elseif ($action === 'create') {
 		rest_api_keys_create($user_id);
 	} else {
 		$id  = rest_api_int(get_filter_request_var('id'));

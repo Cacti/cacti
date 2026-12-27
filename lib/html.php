@@ -2197,7 +2197,7 @@ function html_show_tabs_left() : void {
 	}
 
 	// the API's keys, limits and usage are kept on the main poller
-	if (POLLER_ID == 1 && (is_realm_allowed(31) || (is_realm_allowed(30) && read_config_option('api_enabled') == 'on'))) {
+	if (POLLER_ID == 1 && is_realm_allowed(30) && (read_config_option('api_enabled') == 'on' || is_realm_allowed(31))) {
 		$tabs_left[] =
 			[
 				'title' => __('API'),

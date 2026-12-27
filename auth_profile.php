@@ -146,7 +146,8 @@ switch (grv('action')) {
 			unset($tabs['2fa']);
 		}
 
-		if (read_config_option('api_enabled') == 'on' && is_realm_allowed(30)) {
+		// keys are kept on the main server
+		if (POLLER_ID == 1 && read_config_option('api_enabled') == 'on' && is_realm_allowed(30)) {
 			$tabs['rest_api'] = [
 				'display' => __('API Keys'),
 				'url'     => CACTI_PATH_URL . 'auth_profile.php?tab=rest_api'

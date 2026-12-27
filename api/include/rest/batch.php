@@ -109,14 +109,10 @@ function rest_api_batch_cost(array $route, int $user_id) : float {
 	if ($route['type'] === 'batch-get' || $route['type'] === 'batch-export') {
 		$count = min(substr_count(rest_api_str($_GET['ids'] ?? ''), ',') + 1, REST_API_BATCH_MAX_GET);
 	} else {
-		try {
-			$requests = rest_api_request_body()['requests'] ?? [];
-		} catch (Rest_Api_Error $e) {
-			// refused with this error once the request is served
-			$requests = [];
-		}
-
-		$count = min(is_array($requests) ? count($requests) : 1, REST_API_BATCH_MAX_WRITE);
+		// only counted here; a body that cannot be read is refused once the request is served
+		$body     = json_decode((string) file_get_contents('php://input', false, null, 0, REST_API_WRITE_MAX_BODY), true);
+		$requests = is_array($body) ? $body['requests'] ?? [] : [];
+		$count    = min(is_array($requests) ? count($requests) : 1, REST_API_BATCH_MAX_WRITE);
 	}
 
 	return (float) min(max(1, $count) * $route['cost'], rest_api_user_limits($user_id)['burst'], rest_api_system_limits()['burst']);

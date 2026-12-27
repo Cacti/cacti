@@ -48,7 +48,14 @@ function rest_api_admin_post(string $action, int $user_id) : never {
 		exit;
 	}
 
-	$tab = 'usage';
+	$tab     = 'usage';
+	$blocked = rest_api_change_blocked($action);
+
+	if ($blocked !== '') {
+		raise_message('rest_api_err', $blocked, MESSAGE_LEVEL_ERROR);
+
+		$action = '';
+	}
 
 	switch ($action) {
 		case 'revoke_key':
@@ -122,35 +129,11 @@ function rest_api_admin_post(string $action, int $user_id) : never {
 			$plugin   = rest_api_str(get_nfilter_request_var('plugin'));
 			$resource = rest_api_str(get_nfilter_request_var('resource'));
 
-			$row = rest_api_row(db_fetch_row_prepared('SELECT fingerprint, last_error
-				FROM rest_api_plugin_resources
-				WHERE plugin = ?
-				AND resource = ?',
-				[$plugin, $resource]));
-
-			if (!cacti_sizeof($row)) {
-				break;
+			if (rest_api_resource_review($action === 'approve', $plugin, $resource, rest_api_str(get_nfilter_request_var('fingerprint')), $user_id)) {
+				raise_message('rest_api_ok', $action === 'approve' ? __('Resource approved.') : __('Resource hidden from the API.'), MESSAGE_LEVEL_INFO);
+			} else {
+				raise_message('rest_api_err', __('Nothing was changed. The definition is invalid or changed since the page was loaded; look at it again.'), MESSAGE_LEVEL_ERROR);
 			}
-
-			if ($action === 'approve' && $row['last_error'] === '') {
-				db_execute_prepared('UPDATE rest_api_plugin_resources
-					SET approved = "on", approved_fp = fingerprint, approved_by = ?, approved_at = NOW()
-					WHERE plugin = ?
-					AND resource = ?',
-					[$user_id, $plugin, $resource]);
-
-				raise_message('rest_api_ok', __('Resource approved.'), MESSAGE_LEVEL_INFO);
-			} elseif ($action === 'unapprove') {
-				db_execute_prepared('UPDATE rest_api_plugin_resources
-					SET approved = "", approved_fp = "", approved_by = ?, approved_at = NOW()
-					WHERE plugin = ?
-					AND resource = ?',
-					[$user_id, $plugin, $resource]);
-
-				raise_message('rest_api_ok', __('Resource hidden from the API.'), MESSAGE_LEVEL_INFO);
-			}
-
-			rest_api_audit('resource.' . $action, 0, 0, $user_id, ['resource' => $plugin . '/' . $resource]);
 
 			break;
 		case 'builtin_hide':
@@ -880,7 +863,7 @@ function rest_api_admin_keys() : void {
 	$params = [];
 
 	if ($status === 'usable') {
-		$where[] = 'k.revoked = "" AND (k.expires IS NULL OR k.expires > NOW() OR k.grace_until > NOW())';
+		$where[] = 'k.revoked = "" AND (COALESCE(k.grace_until, k.expires) IS NULL OR COALESCE(k.grace_until, k.expires) > NOW())';
 	} elseif ($status === 'revoked') {
 		$where[] = 'k.revoked = "on"';
 	} elseif ($status === 'recent') {
@@ -1188,7 +1171,7 @@ function rest_api_admin_resources() : void {
 
 	rest_api_ui_help_start('resources', __('About Plugin Resources'));
 
-	print '<p>' . __('Other plugins can publish read-only resources through the restapi_resources hook. A resource is served only after an administrator approves it here, and needs approval again whenever its definition changes. See docs/PLUGIN_DEVELOPERS.md.') . '</p>';
+	print '<p>' . __('Other plugins can publish read-only resources through the restapi_resources hook. A resource is served only after an administrator approves it here, and needs approval again whenever its definition changes.') . '</p>';
 	print '<p>' . __('Built-in resources ship with the REST API and are served as soon as their plugin is enabled. Columns the installed plugin version lacks are left out automatically; credentials and secrets are never published. A plugin that publishes the same resource itself through the restapi_resources hook takes precedence once approved.') . '</p>';
 
 	rest_api_ui_help_end();
@@ -1246,7 +1229,7 @@ function rest_api_admin_resources() : void {
 			$form   = ['plugin' => rest_api_str($source['plugin']), 'resource' => rest_api_str($source['resource'])];
 
 			if (in_array($row['status'], ['pending', 'changed'], true)) {
-				print rest_api_ui_button_form($url, $form + ['action' => 'approve'], __('Approve'), __('Publish this resource through the API?'));
+				print rest_api_ui_button_form($url, $form + ['action' => 'approve', 'fingerprint' => rest_api_str($source['fingerprint'])], __('Approve'), __('Publish this resource through the API?'));
 			}
 
 			if ($source['approved'] === 'on') {

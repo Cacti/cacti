@@ -52,6 +52,19 @@ function rest_api_test_batch_error(callable $fn) : Rest_Api_Error {
 	throw new RuntimeException('expected a Rest_Api_Error');
 }
 
+/**
+ * A delete handler that breaks for one device.
+ *
+ * @param int $id Device.
+ *
+ * @return void
+ */
+function rest_api_test_batch_delete(int $id) : void {
+	if ($id === 13) {
+		throw new RuntimeException('broken');
+	}
+}
+
 describe('batch routes', function () {
 	it('routes each method with the cost of one item', function (string $http, string $path, string $type, int $cost, string $label) {
 		expect(rest_api_route([$path], $http))->type->toBe($type)->cost->toBe($cost)->label->toBe($label);
@@ -226,5 +239,51 @@ describe('batch methods in the descriptions', function () {
 			->toContain('repeated UpdateTreeItemRequest requests = 1')
 			->toContain('TreeItem tree_item = 3;')
 			->not->toContain('BatchCreateKeys');
+	});
+});
+
+describe('batches end to end on stubbed queries', function () {
+	it('charges a batch of changes at least one change', function () {
+		$GLOBALS['rest_api_test_db']['row'] = ['rpm' => '600', 'burst' => '30', 'blocked' => ''];
+
+		expect(rest_api_batch_cost(rest_api_route(['devices:batchDelete'], 'POST'), 9202))->toBe(5.0);
+	});
+
+	it('gets the objects in the order asked for', function () {
+		$GLOBALS['rest_api_test_db']['assoc'] = function (string $sql, array $params): array {
+			return [['id' => end($params)]];
+		};
+
+		$data = rest_api_batch_get((array) rest_api_resource('graphTemplates'), 1, ['ids' => '9,4', 'read_mask' => 'id']);
+
+		expect($data)->toBe(['graph_templates' => [['name' => 'graphTemplates/9', 'id' => 9], ['name' => 'graphTemplates/4', 'id' => 4]]]);
+	});
+
+	it('replaces a replayed object the caller may no longer read with an error', function () {
+		$GLOBALS['rest_api_test_db']['assoc'] = [];
+
+		$route = rest_api_route(['devices:batchUpdate'], 'POST');
+		$body  = rest_api_batch_replay_body($route, rest_api_write_definition($route['res']) ?? [], 1, '{"results":[{"status":200,"device":{"id":12,"name":"devices/12","notes":"private"}},{"status":400,"error":{"code":400}}],"successCount":1,"failureCount":1}');
+		$data  = json_decode($body, true);
+
+		expect($body)->not->toContain('private');
+		expect(array_column($data['results'], 'status'))->toBe([404, 400]);
+	});
+
+	it('makes each change, and goes on after one that breaks', function () {
+		$GLOBALS['rest_api_test_db']['assoc'] = [['id' => 12]];
+
+		$write = ['fields' => [], 'delete' => 'rest_api_test_batch_delete'];
+		$route = rest_api_route(['devices:batchDelete'], 'POST');
+		$state = &rest_api_request_state();
+		$data  = rest_api_batch_write($route, $write, ['user_id' => 1, 'key_id' => 1, 'username' => 'admin'], ['requests' => [['name' => 'devices/13'], ['name' => 'devices/12']]]);
+
+		$kept = $state['changed'];
+
+		$state['changed'] = $state['committed'] = false;
+
+		expect($data['results'][0]['error']['details'][0]['reason'])->toBe('INTERNAL_ERROR');
+		expect($data['results'][1])->toBe(['status' => 200]);
+		expect([$data['success_count'], $data['failure_count'], $kept])->toBe([1, 1, true]);
 	});
 });

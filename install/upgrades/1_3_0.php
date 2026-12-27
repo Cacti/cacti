@@ -2051,6 +2051,18 @@ function upgrade_rest_api() : void {
 		KEY user_id (user_id)
 	) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='REST API keys (secrets stored as HMAC only)'");
 
+	// straight after the table that marks them as done, so an interrupted upgrade does not skip them
+	$admin_id = read_config_option('admin_user');
+
+	if ($new && is_numeric($admin_id) && (int) $admin_id > 0) {
+		foreach ([30, 31, 32] as $realm_id) {
+			db_install_execute('INSERT IGNORE INTO user_auth_realm
+				(realm_id, user_id)
+				VALUES (?, ?)',
+				[$realm_id, (int) $admin_id]);
+		}
+	}
+
 	db_install_execute("CREATE TABLE IF NOT EXISTS rest_api_locks (
 		name varchar(191) NOT NULL,
 		token char(32) NOT NULL default '',
@@ -2128,15 +2140,4 @@ function upgrade_rest_api() : void {
 		updated_by int(10) unsigned NOT NULL default '0',
 		PRIMARY KEY (user_id)
 	) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='REST API per user rate limit overrides'");
-
-	$admin_id = read_config_option('admin_user');
-
-	if ($new && is_numeric($admin_id) && (int) $admin_id > 0) {
-		foreach ([30, 31, 32] as $realm_id) {
-			db_install_execute('INSERT IGNORE INTO user_auth_realm
-				(realm_id, user_id)
-				VALUES (?, ?)',
-				[$realm_id, (int) $admin_id]);
-		}
-	}
 }

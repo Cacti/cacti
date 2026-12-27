@@ -1121,3 +1121,42 @@ function rest_api_scope_choices(int $user_id) : array {
 
 	return $choices;
 }
+
+/**
+ * Approve or hide a resource a plugin publishes. An approval holds for the
+ * definition the administrator was shown: one that changed since, or does
+ * not pass validation, is not approved.
+ *
+ * @param bool   $approve     Approve; false to hide.
+ * @param string $plugin      Plugin.
+ * @param string $resource    Resource.
+ * @param string $fingerprint Fingerprint of the definition shown.
+ * @param int    $user_id     Administrator.
+ *
+ * @return bool True when the resource was changed.
+ */
+function rest_api_resource_review(bool $approve, string $plugin, string $resource, string $fingerprint, int $user_id) : bool {
+	if ($approve) {
+		db_execute_prepared('UPDATE rest_api_plugin_resources
+			SET approved = "on", approved_fp = fingerprint, approved_by = ?, approved_at = NOW()
+			WHERE plugin = ?
+			AND resource = ?
+			AND fingerprint = ?
+			AND last_error = ""',
+			[$user_id, $plugin, $resource, $fingerprint]);
+	} else {
+		db_execute_prepared('UPDATE rest_api_plugin_resources
+			SET approved = "", approved_fp = "", approved_by = ?, approved_at = NOW()
+			WHERE plugin = ?
+			AND resource = ?',
+			[$user_id, $plugin, $resource]);
+	}
+
+	if (db_affected_rows() < 1) {
+		return false;
+	}
+
+	rest_api_audit($approve ? 'resource.approve' : 'resource.unapprove', 0, 0, $user_id, ['resource' => $plugin . '/' . $resource]);
+
+	return true;
+}

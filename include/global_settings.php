@@ -3917,7 +3917,7 @@ $settings['api'] = [
 	],
 	'rest_api_key_max_per_user' => [
 		'friendly_name' => __('Maximum Keys per User'),
-		'description'   => __('Active keys a user may hold at once.'),
+		'description'   => __('Active keys a user may hold at once. 0 stops users from creating keys, on the web pages and through the API.'),
 		'method'        => 'textbox',
 		'default'       => '5',
 		'max_length'    => '3',

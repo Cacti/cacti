@@ -440,3 +440,39 @@ describe('remote data collectors', function () {
 		expect(strpos($poller, 'api/include/rest/loader.php'))->toBeGreaterThan(strpos($poller, 'rrdcheck_poller_bottom();'));
 	});
 });
+
+describe('changes from the web pages', function () {
+	it('are refused on a data collector that lost the main server, and new keys while the API is off', function (int $poller, string $connection, string $enabled, array $blocked) {
+		$config = $GLOBALS['config'];
+
+		$GLOBALS['config']['poller_id']                 = $poller;
+		$GLOBALS['config']['connection']                = $connection;
+		$GLOBALS['rest_api_test_settings']['api_enabled'] = $enabled;
+
+		$seen = array_values(array_filter(['create', 'renew', 'revoke'], function (string $action): bool {
+			return rest_api_change_blocked($action) !== '';
+		}));
+
+		$GLOBALS['config'] = $config;
+
+		expect($seen)->toBe($blocked);
+	})->with([
+		'main server'                 => [1, 'online', 'on', []],
+		'connected collector'         => [2, 'online', 'on', []],
+		'collector on its own'        => [2, 'recovery', 'on', ['create', 'renew', 'revoke']],
+		'main server, API turned off' => [1, 'online', '', ['create', 'renew']],
+	]);
+});
+
+describe('approving a plugin resource', function () {
+	it('holds for the definition shown and is logged only when it happened', function () {
+		$GLOBALS['rest_api_test_affected'] = [0, 1];
+
+		$stale = rest_api_resource_review(true, 'example', 'items', 'old', 1);
+		$logs  = count($GLOBALS['rest_api_test_log']);
+		$fresh = rest_api_resource_review(true, 'example', 'items', 'new', 1);
+
+		expect([$stale, $logs, $fresh, count($GLOBALS['rest_api_test_log'])])->toBe([false, 0, true, 1]);
+		expect(end($GLOBALS['rest_api_test_sql'])[1])->toBe([1, 'example', 'items', 'new']);
+	});
+});

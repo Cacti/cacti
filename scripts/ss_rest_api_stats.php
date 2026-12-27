@@ -18,10 +18,9 @@
  */
 
 /*
- * Script server function that lets Cacti graph its own REST API. Import
- * templates/cacti_graph_template_rest_api_usage.xml and add the graph to
- * the device of the Cacti server. Rates are averages over the last full
- * poller interval, taken from the per-minute usage table.
+ * Script server function that returns the REST API's usage, for a data
+ * input method of the type Script Server. Rates are averages over the last
+ * full poller interval, taken from the per-minute usage table.
  *
  *   php scripts/ss_rest_api_stats.php
  */

@@ -1162,3 +1162,27 @@ function rest_api_str(mixed $value) : string {
 function rest_api_str_list(mixed $value) : array {
 	return array_map('rest_api_str', (array) $value);
 }
+
+/**
+ * Why the web pages may not make a change to the API's keys and settings
+ * now. A remote data collector that lost its connection would write to its
+ * own database: the main server would never know the new key, and a revoked
+ * key would keep working there.
+ *
+ * @param string $action create, renew, or another change.
+ *
+ * @return string Message for the user, '' when the change may be made.
+ */
+function rest_api_change_blocked(string $action) : string {
+	global $config;
+
+	if (rest_api_int($config['poller_id'] ?? 1) > 1 && ($config['connection'] ?? 'online') !== 'online') {
+		return __('This data collector cannot reach the main Cacti server. Make the change there, or try again once it is connected.');
+	}
+
+	if (($action === 'create' || $action === 'renew') && rest_api_str(read_config_option('api_enabled')) !== 'on') {
+		return __('The REST API is switched off, so no keys can be created.');
+	}
+
+	return '';
+}
