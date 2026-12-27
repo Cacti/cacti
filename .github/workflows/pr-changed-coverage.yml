@@ -34,6 +34,7 @@ on:
       - 'lib/reports.php'
       - 'include/layout.js'
       - 'install/install.js'
+      - 'tests/e2e/fixtures/**'
       - 'tests/e2e/installer-coverage.sh'
       - 'tests/fixtures/Installer/**'
       - 'include/css/graph_drilldown.css'

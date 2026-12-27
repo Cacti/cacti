@@ -10,38 +10,8 @@
  * vendored jQuery.
  */
 
-const { test, expect } = require('@playwright/test');
-const fs = require('node:fs');
-const path = require('node:path');
-const root = path.resolve(__dirname, '../../..');
-require('./fixture-coverage').collectCoverage(test);
-
+const { test, expect } = require('../fixtures/layout');
 const origin = 'https://cacti.test';
-const layout = fs.readFileSync(path.join(root, 'include/layout.js'), 'utf8');
-
-// Returns source from layout.js, padded so it keeps its line numbers and named
-// so changed-line coverage maps back to include/layout.js.
-function padded(start, end) {
-	return '\n'.repeat(layout.slice(0, start).split('\n').length - 1) + layout.slice(start, end) +
-		`\n//# sourceURL=${origin}/cacti/include/layout.js`;
-}
-
-function slice(name) {
-	const start = layout.indexOf(`function ${name}(`);
-	expect(start, name).toBeGreaterThan(-1);
-	let depth = 0;
-	for (let offset = layout.indexOf('{', start); offset < layout.length; offset++) {
-		if (layout[offset] === '{') depth++;
-		if (layout[offset] === '}' && --depth === 0) {
-			return padded(start, offset + 1);
-		}
-	}
-	throw new Error(`Unable to extract ${name}()`);
-}
-
-const names = ['basename', 'cactiIsSameOrigin', 'sanitizeAjaxOptions', 'loadUrl', 'postUrl', 'cactiIsPostActionUrl',
-	'cactiPreparePostRequest', 'cactiPreparePostRequestFromUrl', 'cactiParseUrl', 'cactiSameOriginPath',
-	'cactiIsViewAction', 'cactiMovePostActionToBody', 'cactiHistoryQuery', 'cactiLoadRefusedGet', 'cactiPostActionPrefilter'];
 
 // hold answers a navigation to a bare page with 204, so the page and the coverage
 // of the code that navigated stay put.
@@ -67,9 +37,11 @@ async function boot(page, start = '/cacti/graph_view.php', hold = false) {
 	});
 
 	await page.goto(origin + start);
-	await page.addScriptTag({ path: path.join(root, 'include/js/jquery.js') });
+	// The real include/layout.js, which registers the jQuery prefilter itself.
+	// The services below are outside this change and are replaced after it loads.
+	await page.load({ globals: { urlPath: '/cacti/', csrfMagicToken: 'token' } });
 	await page.addScriptTag({ content: `
-		var urlPath = '/cacti/', csrfMagicToken = 'token', cont, statePushed;
+		var Pace = {stop() {}, bar: {render() {}}};
 		var handled = [], errors = [];
 		function setCactiTabCookie() {}
 		function clearAllTimeouts() {}
@@ -80,18 +52,11 @@ async function boot(page, start = '/cacti/graph_view.php', hold = false) {
 		$.toast = function () { return {reset() {}}; };
 		$.ajaxQ = {abortAll() {}};
 	` });
-	for (const name of names) {
-		await page.addScriptTag({ content: slice(name) });
-	}
-	const register = '$.ajaxPrefilter(cactiPostActionPrefilter);';
-	const at = layout.indexOf(register);
-	expect(at).toBeGreaterThan(-1);
-	await page.addScriptTag({ content: padded(at, at + register.length) });
 	requests.length = 0;
 	return requests;
 }
 
-test('a POST carries the action PHP would run in its body, not in its URL', async ({ page }) => {
+test('a POST carries the action PHP would run in its body, not in its URL', async ({ cactiPage: page }) => {
 	await boot(page);
 
 	const moved = await page.evaluate(() => {
@@ -121,7 +86,7 @@ test('a POST carries the action PHP would run in its body, not in its URL', asyn
 	expect(moved.prepared).toEqual({ url: '/cacti/host.php', data: 'action=query_reload&__csrf_magic=token&a=1' });
 });
 
-test('a graph view action, another origin, opaque data or a URL without an action is left alone', async ({ page }) => {
+test('a graph view action, another origin, opaque data or a URL without an action is left alone', async ({ cactiPage: page }) => {
 	await boot(page);
 
 	const kept = await page.evaluate(() => {
@@ -146,7 +111,7 @@ test('a graph view action, another origin, opaque data or a URL without an actio
 	expect(kept.opaque).toEqual({ url: 'host.php?action=query_reload', same: true });
 });
 
-test('a same-origin path that begins with // keeps the origin', async ({ page }) => {
+test('a same-origin path that begins with // keeps the origin', async ({ cactiPage: page }) => {
 	await boot(page);
 
 	const urls = await page.evaluate(origin => ({
@@ -165,7 +130,7 @@ test('a same-origin path that begins with // keeps the origin', async ({ page })
 	}
 });
 
-test('the jQuery prefilter moves the action out of every urlencoded POST URL, plugins included', async ({ page }) => {
+test('the jQuery prefilter moves the action out of every urlencoded POST URL, plugins included', async ({ cactiPage: page }) => {
 	const requests = await boot(page);
 
 	await page.evaluate(() => Promise.all([
@@ -181,7 +146,7 @@ test('the jQuery prefilter moves the action out of every urlencoded POST URL, pl
 	]));
 });
 
-test('postUrl() keeps a POST action out of history and a graph view action in it', async ({ page }) => {
+test('postUrl() keeps a POST action out of history and a graph view action in it', async ({ cactiPage: page }) => {
 	const requests = await boot(page);
 
 	const handled = await page.evaluate(() => Promise.all([
@@ -196,7 +161,7 @@ test('postUrl() keeps a POST action out of history and a graph view action in it
 	]));
 });
 
-test('a page load refused as POST-only opens the bare page as a new history entry', async ({ page }) => {
+test('a page load refused as POST-only opens the bare page as a new history entry', async ({ cactiPage: page }) => {
 	await boot(page);
 	const length = await page.evaluate(() => history.length);
 
@@ -206,7 +171,7 @@ test('a page load refused as POST-only opens the bare page as a new history entr
 	expect(await page.evaluate(() => history.length)).toBe(length + 1);
 });
 
-test('a refused history entry is replaced, so Back does not return to it', async ({ page }) => {
+test('a refused history entry is replaced, so Back does not return to it', async ({ cactiPage: page }) => {
 	await boot(page, '/cacti/tree.php?action=item_moveup&id=2');
 	const length = await page.evaluate(() => history.length);
 
@@ -216,7 +181,7 @@ test('a refused history entry is replaced, so Back does not return to it', async
 	expect(await page.evaluate(() => history.length)).toBe(length);
 });
 
-test('a refused page whose path begins with // opens the bare page on this origin', async ({ page }) => {
+test('a refused page whose path begins with // opens the bare page on this origin', async ({ cactiPage: page }) => {
 	await boot(page);
 
 	await page.evaluate(origin => { loadUrl({ url: origin + '//other.example/cacti/tree.php?action=item_moveup&id=2' }); }, origin);
@@ -225,7 +190,7 @@ test('a refused page whose path begins with // opens the bare page on this origi
 	expect(new URL(page.url()).origin).toBe(origin);
 });
 
-test('other failures, and a refusal of the bare page, keep the error handling', async ({ page }) => {
+test('other failures, and a refusal of the bare page, keep the error handling', async ({ cactiPage: page }) => {
 	await boot(page);
 
 	await page.evaluate(() => {
@@ -239,7 +204,7 @@ test('other failures, and a refusal of the bare page, keep the error handling', 
 	expect(await page.evaluate(() => errors.sort())).toEqual([405, 405, 500, 500]);
 	expect(page.url()).toBe(origin + '/cacti/graph_view.php');
 });
-test('each refusal opens the bare page without an error, for HTML and JSON loads', async ({ page }) => {
+test('each refusal opens the bare page without an error, for HTML and JSON loads', async ({ cactiPage: page }) => {
 	const requests = await boot(page, '/cacti/tree.php?action=item_moveup&id=2', true);
 
 	const opened = () => requests.filter(request => !request.url.includes('?')).map(request => request.url);

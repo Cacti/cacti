@@ -1217,7 +1217,7 @@ function query_snmp_host(int $host_id, int $snmp_query_id) : ?bool {
 	$host = db_fetch_row_prepared('SELECT hostname, snmp_community, snmp_version,
 		snmp_username, snmp_password, snmp_auth_protocol, snmp_priv_passphrase,
 		snmp_priv_protocol, snmp_context, snmp_engine_id, snmp_port, snmp_timeout,
-		ping_retries, max_oids, bulk_walk_size
+		snmp_retries, max_oids, bulk_walk_size
 		FROM host
 		WHERE id = ?',
 		[$host_id]);
@@ -1483,6 +1483,7 @@ function query_snmp_host(int $host_id, int $snmp_query_id) : ?bool {
 			if ($field_array['source'] == 'value' && !isset($field_array['rewrite_index'])) {
 				$oid_rewrite_pattern     = null;
 				$oid_rewrite_replacement = null;
+				$rewrite_failed          = null;
 
 				if (isset($field_array['oid_rewrite_pattern']) && isset($field_array['oid_rewrite_replacement'])) {
 					$oid_rewrite_pattern     = '/' . str_replace('OID/REGEXP:', '', $field_array['oid_rewrite_pattern']) . '/';
@@ -1497,7 +1498,22 @@ function query_snmp_host(int $host_id, int $snmp_query_id) : ?bool {
 					// rewrite the oid if required
 					if (isset($oid_rewrite_pattern)) {
 						$orig_oid = $oid;
-						$oid      = preg_replace($oid_rewrite_pattern, $oid_rewrite_replacement, $oid);
+						$oid      = @preg_replace($oid_rewrite_pattern, $oid_rewrite_replacement, $oid);
+
+						// A pattern that does not compile fails the read instead of requesting an empty OID; log it once per field.
+						if ($oid === null) {
+							if (!isset($rewrite_failed)) {
+								$rewrite_failed = preg_last_error_msg();
+
+								cacti_log(sprintf('WARNING: Device[%d] DQ[%d] field [%s] OID rewrite pattern \'%s\' failed for OID %s: %s',
+									$host_id, $snmp_query_id, $field_name, $oid_rewrite_pattern, $orig_oid, $rewrite_failed), false, 'REINDEX');
+							}
+
+							$output_array[] = data_query_format_record($host_id, $snmp_query_id, $field_name, $rewrite_value, 'U', $index, $orig_oid, true);
+
+							continue;
+						}
+
 						query_debug_timer_offset('data_query', __esc('oid_rewrite at OID: \'%s\' new OID: \'%s\'', $orig_oid , $oid));
 					}
 
@@ -1510,11 +1526,7 @@ function query_snmp_host(int $host_id, int $snmp_query_id) : ?bool {
 							$value_output_format = SNMP_STRING_OUTPUT_GUESS;
 						}
 
-						$value = cacti_snmp_get($host['hostname'], $host['snmp_community'], $oid, $host['snmp_version'],
-							$host['snmp_username'], $host['snmp_password'], $host['snmp_auth_protocol'],
-							$host['snmp_priv_passphrase'], $host['snmp_priv_protocol'], $host['snmp_context'],
-							$host['snmp_port'], $host['snmp_timeout'], SNMP_POLLER, $host['snmp_engine_id'],
-							$value_output_format);
+						$value = cacti_snmp_get_from_host($host, $oid, $value_output_format);
 
 						$failed = $value === 'U';
 					} else {
@@ -1618,11 +1630,7 @@ function query_snmp_host(int $host_id, int $snmp_query_id) : ?bool {
 					$results = [];
 
 					foreach ($oids as $oid) {
-						$results[$oid] = cacti_snmp_get($host['hostname'], $host['snmp_community'], $oid, $host['snmp_version'],
-							$host['snmp_username'], $host['snmp_password'], $host['snmp_auth_protocol'],
-							$host['snmp_priv_passphrase'], $host['snmp_priv_protocol'], $host['snmp_context'],
-							$host['snmp_port'], $host['snmp_timeout'], SNMP_POLLER, $host['snmp_engine_id'],
-							$value_output_format);
+						$results[$oid] = cacti_snmp_get_from_host($host, $oid, $value_output_format);
 					}
 
 					if (cacti_sizeof($results)) {
@@ -1674,11 +1682,7 @@ function query_snmp_host(int $host_id, int $snmp_query_id) : ?bool {
 							$value_output_format = SNMP_STRING_OUTPUT_GUESS;
 						}
 
-						$value = cacti_snmp_get($host['hostname'], $host['snmp_community'], $oid, $host['snmp_version'],
-							$host['snmp_username'], $host['snmp_password'], $host['snmp_auth_protocol'],
-							$host['snmp_priv_passphrase'], $host['snmp_priv_protocol'], $host['snmp_context'],
-							$host['snmp_port'], $host['snmp_timeout'], SNMP_POLLER, $host['snmp_engine_id'],
-							$value_output_format);
+						$value = cacti_snmp_get_from_host($host, $oid, $value_output_format);
 
 						$failed = $value === 'U';
 					} else {
@@ -1712,7 +1716,7 @@ function query_snmp_host(int $host_id, int $snmp_query_id) : ?bool {
 				$data = cacti_snmp_walk($host['hostname'], $host['snmp_community'], $field_array['oid'], $host['snmp_version'],
 					$host['snmp_username'], $host['snmp_password'], $host['snmp_auth_protocol'],
 					$host['snmp_priv_passphrase'], $host['snmp_priv_protocol'], $host['snmp_context'],
-					$host['snmp_port'], $host['snmp_timeout'], $host['ping_retries'], $walk_size, 'SNMP',
+					$host['snmp_port'], $host['snmp_timeout'], $host['snmp_retries'], $walk_size, 'SNMP',
 					$host['snmp_engine_id'], $value_output_format);
 
 				$snmp_data = [];

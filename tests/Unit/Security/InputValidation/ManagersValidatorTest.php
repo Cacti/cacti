@@ -51,8 +51,9 @@ it('validates snmp_version (NotBlank, Regex /^[1-3]$/)', function () {
 });
 
 it('validates snmp_auth_protocol (Regex optional)', function () {
-    $constraints = [new Assert\Regex('/^(\[None\]|MD5|SHA|SHA224|SHA256|SHA392|SHA512)?$/')];
+    $constraints = [new Assert\Regex('/^(\[None\]|MD5|SHA|SHA224|SHA256|SHA384|SHA512)?$/')];
     expect(CactiValidator::isValid('MD5', $constraints))->toBeTrue();
+    expect(CactiValidator::isValid('SHA384', $constraints))->toBeTrue();
     expect(CactiValidator::isValid('[None]', $constraints))->toBeTrue();
     expect(CactiValidator::isValid('', $constraints))->toBeTrue();
     expect(CactiValidator::isValid('INVALID', $constraints))->toBeFalse();

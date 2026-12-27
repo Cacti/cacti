@@ -15,6 +15,9 @@ on:
       - 'tests/Unit/Security/Csrf/PostOnlyGetSafetyTest.php'
       - 'tests/js/csrf_post_actions.test.js'
       - 'tests/js/auth_profile_post_actions.test.js'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tests/js/helpers/**'
   pull_request:
     branches: [develop]
     paths:
@@ -29,6 +32,9 @@ on:
       - 'tests/Unit/Security/Csrf/PostOnlyGetSafetyTest.php'
       - 'tests/js/csrf_post_actions.test.js'
       - 'tests/js/auth_profile_post_actions.test.js'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tests/js/helpers/**'
   workflow_dispatch:
 
 permissions:
@@ -66,6 +72,10 @@ jobs:
 
       - name: Verify guarded actions and links
         run: include/vendor/bin/pest --configuration=tests/phpunit.xml tests/Unit/Security/Csrf/ItemActionPostOnlyTest.php tests/Unit/Security/Csrf/PostOnlyGetSafetyTest.php
+
+      # The tests run the real include/layout.js in happy-dom, a root dev dependency.
+      - name: Install the JavaScript test dependencies
+        run: npm ci --ignore-scripts
 
       - name: Verify browser POST construction
         run: node --test tests/js/csrf_post_actions.test.js tests/js/auth_profile_post_actions.test.js

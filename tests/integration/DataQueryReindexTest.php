@@ -797,6 +797,67 @@ test('every SNMP GET path keeps a failed identity from replacing the cache', fun
 	'rewrite index'        => [['source' => 'VALUE/REGEXP:^(.*)$', 'rewrite_index' => '|index|'], 'U'],
 ]);
 
+test('a field with an output format is requested in that format', function ($field, $format) {
+	sql('UPDATE data_input SET type_id=?', [DATA_INPUT_TYPE_SNMP_QUERY]);
+	sql("UPDATE host SET snmp_retries=4, snmp_engine_id='8000'");
+	$GLOBALS['xml'] = ['oid_index' => '.1.2.1', 'index_order' => 'ifName', 'fields' => [
+		'ifName' => $field + ['direction' => 'input', 'method' => 'get', 'oid' => '.1.2.2'],
+	]];
+	$GLOBALS['benchmark_walks'] = ['.1.2.1' => ['.1.2.1.1' => '1', '.1.2.1.2' => '2']];
+	$GLOBALS['dq_get_args']     = [];
+
+	query_snmp_host(1, 1);
+
+	// retries, environ, engineid and value_output_format of cacti_snmp_get()
+	expect($GLOBALS['dq_get_args'])->toHaveCount(2)
+		->and(array_slice($GLOBALS['dq_get_args'][0], 12))->toEqual([4, SNMP_POLLER, '8000', $format]);
+})->with([
+	'value as hex'      => [['source' => 'value', 'output_format' => 'hex'], SNMP_STRING_OUTPUT_HEX],
+	'value as text'     => [['source' => 'value', 'output_format' => 'ascii'], SNMP_STRING_OUTPUT_ASCII],
+	'regexp as hex'     => [['source' => 'VALUE/REGEXP:^(.*)$', 'output_format' => 'hex'], SNMP_STRING_OUTPUT_HEX],
+	'rewritten indexes' => [['source' => 'value', 'output_format' => 'hex', 'rewrite_index' => '|index|'], SNMP_STRING_OUTPUT_HEX],
+]);
+
+test('a walk-method field uses the SNMP retries of the Device, as its gets do', function () {
+	sql('UPDATE data_input SET type_id=?', [DATA_INPUT_TYPE_SNMP_QUERY]);
+	sql('UPDATE host SET snmp_retries=4, ping_retries=9');
+	$GLOBALS['xml'] = ['oid_index' => '.1.2.1', 'index_order' => 'ifName', 'fields' => [
+		'ifName'  => ['direction' => 'input', 'method' => 'get', 'source' => 'value', 'oid' => '.1.2.2', 'output_format' => 'hex'],
+		'ifAlias' => ['direction' => 'input', 'method' => 'walk', 'source' => 'value', 'oid' => '.1.2.3', 'output_format' => 'ascii'],
+	]];
+	$GLOBALS['benchmark_walks'] = ['.1.2.1' => ['.1.2.1.1' => '1', '.1.2.1.2' => '2']];
+	$GLOBALS['dq_walk_args']    = [];
+	$GLOBALS['dq_get_args']     = [];
+
+	query_snmp_host(1, 1);
+
+	// A field with an output format is walked and read without the session.
+	// retries is the thirteenth argument of both cacti_snmp_walk() and cacti_snmp_get().
+	expect(array_column($GLOBALS['dq_walk_args'], 12))->toEqual([4])
+		->and(array_unique(array_column($GLOBALS['dq_get_args'], 12)))->toEqual([4]);
+});
+
+test('an OID rewrite pattern that does not compile fails the read and is logged', function ($field) {
+	sql('UPDATE data_input SET type_id=?', [DATA_INPUT_TYPE_SNMP_QUERY]);
+	$before         = cache_snapshot();
+	$rewrite        = ['oid_rewrite_pattern' => 'OID/REGEXP:(', 'oid_rewrite_replacement' => '.1.2.3'];
+	$GLOBALS['xml'] = ['oid_index' => '.1.2.1', 'index_order' => 'ifName', 'fields' => [
+		'ifName' => $field + $rewrite + ['direction' => 'input', 'method' => 'get', 'source' => 'value', 'oid' => '.1.2.2'],
+	]];
+	$GLOBALS['benchmark_walks'] = ['.1.2.1' => ['.1.2.1.1' => '1', '.1.2.1.2' => '2']];
+
+	// No request is sent for an OID that could not be rewritten, and the cache is kept.
+	expect(query_snmp_host(1, 1))->toBeFalse()
+		->and($GLOBALS['dq_gets'])->not->toContain('')
+		->and(cache_snapshot())->toBe($before)
+		->and(array_values(array_filter($GLOBALS['dq_logs'], static fn ($line) => str_contains($line, 'OID rewrite pattern'))))
+		->toHaveCount(1)
+		->each->toContain('WARNING: Device[1] DQ[1] field [ifName] OID rewrite pattern \'/(/\' failed for OID .1.2.2.1: ');
+})->with([
+	'session get'   => [[]],
+	'output format' => [['output_format' => 'hex']],
+]);
+
 test('the SNMP walk wrapper records a failed walk for the empty table check', function () {
 	$session = new class extends FixtureNativeSnmpSession {
 		public $info = ['hostname' => 'fixture.invalid', 'timeout' => 500];

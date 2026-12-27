@@ -931,6 +931,7 @@ function snmpagent_notification(string $notification, string $mib, array $varbin
 					$args = array_merge([
 						'-v', '1',
 						'-c', $notification_manager['snmp_community'],
+						'--',
 						$snmp_trap_receiver,
 						$enterprise_oid,
 						'', '6', $specific_trap_number, ''
@@ -943,6 +944,7 @@ function snmpagent_notification(string $notification, string $mib, array $varbin
 					}
 
 					$args = array_merge($args, [
+						'--',
 						$snmp_trap_receiver,
 						'', $enterprise_oid
 					], $snmp_notification_varbinds);
@@ -960,9 +962,13 @@ function snmpagent_notification(string $notification, string $mib, array $varbin
 					$args[] = '-u';
 					$args[] = $notification_manager['snmp_username'];
 
-					if ($notification_manager['snmp_password'] && $notification_manager['snmp_priv_passphrase']) {
+					// a passphrase counts only while its protocol is used
+					$auth = $notification_manager['snmp_password'] && !in_array($notification_manager['snmp_auth_protocol'], ['', '[None]'], true);
+					$priv = $notification_manager['snmp_priv_passphrase'] && !in_array($notification_manager['snmp_priv_protocol'], ['', '[None]'], true);
+
+					if ($auth && $priv) {
 						$snmp_security_level = 'authPriv';
-					} elseif ($notification_manager['snmp_password']) {
+					} elseif ($auth) {
 						$snmp_security_level = 'authNoPriv';
 					} else {
 						$snmp_security_level = 'noAuthNoPriv';
@@ -986,6 +992,7 @@ function snmpagent_notification(string $notification, string $mib, array $varbin
 					}
 
 					$args = array_merge($args, [
+						'--',
 						$snmp_trap_receiver,
 						'', $enterprise_oid
 					], $snmp_notification_varbinds);

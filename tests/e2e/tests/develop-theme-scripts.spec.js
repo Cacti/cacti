@@ -11,6 +11,7 @@ const { test, expect } = require('@playwright/test');
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '../../..');
+const { installLoader } = require('../fixtures/layout');
 require('./fixture-coverage').collectCoverage(test);
 
 const origin = 'http://cacti-theme.test';
@@ -119,16 +120,17 @@ for (const [theme, expected] of Object.entries(classicThemes)) {
 	});
 }
 
-// Emerald: everything themeReady() wires up, with the real storage and rebind helpers.
-const layoutSource = fs.readFileSync(path.join(root, 'include/layout.js'), 'utf8');
-function layoutFunction(signature) {
-	const start = layoutSource.indexOf(signature);
-	let depth = 0;
-	for (let offset = layoutSource.indexOf('{', start); offset < layoutSource.length; offset++) {
-		if (layoutSource[offset] === '{') depth++;
-		if (layoutSource[offset] === '}' && --depth === 0) return layoutSource.slice(start, offset + 1) + ';';
-	}
-	throw new Error(`${signature} not found in include/layout.js`);
+// The real layout.js, which brings jQuery UI and the shared storage helper with it, so
+// the theme scripts get the real rebind(). The jQuery UI widgets stay inert, as in
+// openPage(), because the fixture markup is not built for them.
+async function loadLayout(page) {
+	await installLoader(page);
+	await page.load({ scripts: ['include/js/js.storage.js', 'include/layout.js'] });
+	await page.evaluate(() => {
+		for (const name of ['button', 'controlgroup', 'draggable', 'menu', 'selectmenu', 'tooltip']) {
+			$.fn[name] = function () { return this; };
+		}
+	});
 }
 
 test('emerald themeReady decorates filters, builds the menus and keeps navigation state', async ({ page }) => {
@@ -142,8 +144,7 @@ test('emerald themeReady decorates filters, builds the menus and keeps navigatio
 		'<li class="menuitem" id="menu-b"><a class="active" href="#b">B</a><ul><li><a>Other</a></li></ul></li>' +
 		'<li class="menuitem" id="menu-c"><ul><li><a>Last</a></li></ul><a class="active" href="#c">C</a></li>' +
 		'</ul></div></div>');
-	await loadScript(page, 'include/js/js.storage.js');
-	await page.addScriptTag({ content: layoutFunction('$.fn.rebind = function') });
+	await loadLayout(page);
 	await loadClassicTheme(page, 'emerald');
 	await page.evaluate(() => {
 		$.fx.off = true;
@@ -229,8 +230,7 @@ const classicPage = '<div class="cactiLoginLogo"></div><span class="loggedInAs" 
 for (const [theme, expected] of Object.entries(classicSetup)) {
 	test(`${theme} wires the shared classic page setup with its own changes`, async ({ page }) => {
 		await openPage(page, classicPage);
-		await loadScript(page, 'include/js/js.storage.js');
-		await page.addScriptTag({ content: layoutFunction('$.fn.rebind = function') });
+		await loadLayout(page);
 		await loadClassicTheme(page, theme);
 		await page.evaluate(() => {
 			$.fx.off = true;

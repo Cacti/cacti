@@ -317,6 +317,9 @@ namespace {
 		}
 	}
 
+	cacti_fixture_source_function($root . '/lib/html_form.php', 'form_secret_value', '');
+	cacti_fixture_source_function($root . '/lib/html_form.php', 'form_snmp_secret_value', '');
+	cacti_fixture_source_function($root . '/lib/html_form.php', 'form_snmp_secret_forget', '');
 	cacti_fixture_source_function($root . '/lib/graph_template_input.php', 'graph_template_input_column_is_allowed', '');
 
 	cacti_fixture_source_function($root . '/lib/graph_template_input.php', 'graph_template_input_relationships_are_valid', '');
