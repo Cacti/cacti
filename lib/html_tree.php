@@ -2359,21 +2359,21 @@ function tree_edit_items() : void {
  */
 function tree_edit_item_column(string $type, string $id, string $filter, string $title, string $heading, callable $render) : void {
 	$form = $id === 'hosts' ? 'devices' : $id;
-	print "</td><td class='treeItemsArea treeItemsArea" . htmle($type) . "'>\n";
+	print "</td><td class='treeItemsArea treeItemsArea" . html_escape_attr($type) . "'>\n";
 
 	html_start_box($title, '100%', false, 3, 'center', '');
 
 	?>
 	<tr class='even noprint'>
 		<td>
-		<form id='form_tree_<?php print htmle($form); ?>' action='tree.php'>
+		<form id='form_tree_<?php print html_escape_attr($form); ?>' action='tree.php'>
 			<table role='presentation' class='filterTable'>
 				<tr>
 					<td>
-						<label for='<?php print htmle($filter); ?>'><?php print __('Search'); ?></label>
+						<label for='<?php print html_escape_attr($filter); ?>'><?php print __('Search'); ?></label>
 					</td>
 					<td>
-						<input type='text' class='ui-state-default ui-corner-all' id='<?php print htmle($filter); ?>' name='<?php print htmle($filter); ?>' size='25' value='<?php print htmlerv($filter); ?>'>
+						<input type='text' class='ui-state-default ui-corner-all' id='<?php print html_escape_attr($filter); ?>' name='<?php print html_escape_attr($filter); ?>' size='25' value='<?php print html_escape_attr(gnrv($filter)); ?>'>
 					</td>
 				</tr>
 			</table>
@@ -2386,7 +2386,7 @@ function tree_edit_item_column(string $type, string $id, string $filter, string 
 	html_start_box('', '100%', false, 3, 'center', '');
 	html_header([$heading]);
 
-	print "<tr class='tableRow'><td style='padding:7px;'><div id='" . htmle($id) . "' style='display:none;'>\n";
+	print "<tr class='tableRow'><td style='padding:7px;'><div id='" . html_escape_attr($id) . "' style='display:none;'>\n";
 	$render();
 	print "</div></td></tr>\n";
 
