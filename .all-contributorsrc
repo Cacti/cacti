@@ -226,20 +226,20 @@
       ]
     },
     {
-      "login": "EkaterinePapava",
-      "name": "Ekaterine Papava",
-      "avatar_url": "https://avatars.githubusercontent.com/u/96391731?v=4",
-      "profile": "https://github.com/EkaterinePapava",
+      "login": "yeager",
+      "name": "Daniel Nylander",
+      "avatar_url": "https://avatars.githubusercontent.com/u/1206564?v=4",
+      "profile": "https://github.com/yeager",
       "contributions": [
         "code",
         "translation"
       ]
     },
     {
-      "login": "yeager",
-      "name": "Daniel Nylander",
-      "avatar_url": "https://avatars.githubusercontent.com/u/1206564?v=4",
-      "profile": "https://github.com/yeager",
+      "login": "EkaterinePapava",
+      "name": "Ekaterine Papava",
+      "avatar_url": "https://avatars.githubusercontent.com/u/96391731?v=4",
+      "profile": "https://github.com/EkaterinePapava",
       "contributions": [
         "code",
         "translation"
@@ -1648,6 +1648,15 @@
       "contributions": [
         "code",
         "test"
+      ]
+    },
+    {
+      "login": "Lem4d",
+      "name": "Lem4d",
+      "avatar_url": "https://avatars.githubusercontent.com/u/52767575?v=4",
+      "profile": "https://github.com/Lem4d",
+      "contributions": [
+        "code"
       ]
     },
     {

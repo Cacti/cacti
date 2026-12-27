@@ -17,7 +17,7 @@ It provides a scalable framework to collect, store, and visualize time-series da
 Ian Berry made the [first commit](https://github.com/Cacti/cacti/commit/eb59dd520f710a827967399984773f133550c132), "Initial revision", on May 18, 2002.
 
 <!-- HISTORY:START - Updated by .github/scripts/update-contributors.py -->
-As of December 18, 2026, this repository holds 24 years and 7 months of history and 16,883 commits.
+As of December 27, 2026, this repository holds 24 years, 7 months, and 9 days of history and 16,920 commits.
 <!-- HISTORY:END -->
 
 Core capabilities include:
@@ -355,8 +355,8 @@ People credited on Cacti's About page come first. Within each group, the order d
       <tr>
         <td align="center" valign="top" width="14.28%"><a href="https://github.com/DavidLiedke"><img src="https://avatars.githubusercontent.com/u/25581728?v=4" width="100px;" alt="David Liedke"/><br /><sub><b>David Liedke</b></sub></a><br /><span title="Code">💻</span><span title="Security">🛡️</span><span title="Documentation">📖</span><span title="Translation">🌍</span></td>
         <td align="center" valign="top" width="14.28%"><a href="https://github.com/reboot1983"><img src="https://avatars.githubusercontent.com/u/20405704?v=4" width="100px;" alt="Patrick Rademaker"/><br /><sub><b>Patrick Rademaker</b></sub></a><br /><span title="Code">💻</span><span title="Security">🛡️</span><span title="Documentation">📖</span><span title="Translation">🌍</span><span title="Reviewed Pull Requests">👀</span></td>
-        <td align="center" valign="top" width="14.28%"><a href="https://github.com/EkaterinePapava"><img src="https://avatars.githubusercontent.com/u/96391731?v=4" width="100px;" alt="Ekaterine Papava"/><br /><sub><b>Ekaterine Papava</b></sub></a><br /><span title="Code">💻</span><span title="Translation">🌍</span></td>
         <td align="center" valign="top" width="14.28%"><a href="https://github.com/yeager"><img src="https://avatars.githubusercontent.com/u/1206564?v=4" width="100px;" alt="Daniel Nylander"/><br /><sub><b>Daniel Nylander</b></sub></a><br /><span title="Code">💻</span><span title="Translation">🌍</span></td>
+        <td align="center" valign="top" width="14.28%"><a href="https://github.com/EkaterinePapava"><img src="https://avatars.githubusercontent.com/u/96391731?v=4" width="100px;" alt="Ekaterine Papava"/><br /><sub><b>Ekaterine Papava</b></sub></a><br /><span title="Code">💻</span><span title="Translation">🌍</span></td>
         <td align="center" valign="top" width="14.28%"><a href="https://github.com/micke2k"><img src="https://avatars.githubusercontent.com/u/16924668?v=4" width="100px;" alt="micke2k"/><br /><sub><b>micke2k</b></sub></a><br /><span title="Code">💻</span><span title="Design">🎨</span></td>
         <td align="center" valign="top" width="14.28%"><a href="https://github.com/thurban"><img src="https://avatars.githubusercontent.com/u/17292964?v=4" width="100px;" alt="Thomas Urban"/><br /><sub><b>Thomas Urban</b></sub></a><br /><span title="Code">💻</span><span title="Reviewed Pull Requests">👀</span></td>
         <td align="center" valign="top" width="14.28%"><a href="https://github.com/paulgevers"><img src="https://avatars.githubusercontent.com/u/3652166?v=4" width="100px;" alt="Paul Gevers"/><br /><sub><b>Paul Gevers</b></sub></a><br /><span title="Code">💻</span><span title="Documentation">📖</span><span title="Translation">🌍</span><span title="Tests">⚠️</span></td>
@@ -546,6 +546,7 @@ People credited on Cacti's About page come first. Within each group, the order d
         <td align="center" valign="top" width="14.28%"><a href="https://github.com/mael-chouteau"><img src="https://avatars.githubusercontent.com/u/101983244?v=4" width="100px;" alt="mael-chouteau"/><br /><sub><b>mael-chouteau</b></sub></a><br /><span title="Code">💻</span></td>
         <td align="center" valign="top" width="14.28%"><a href="https://github.com/mixneko"><img src="https://avatars.githubusercontent.com/u/12106753?v=4" width="100px;" alt="mixneko"/><br /><sub><b>mixneko</b></sub></a><br /><span title="Code">💻</span><span title="Translation">🌍</span></td>
         <td align="center" valign="top" width="14.28%"><a href="https://github.com/kenny-ish"><img src="https://avatars.githubusercontent.com/u/114967656?v=4" width="100px;" alt="kenny-ish"/><br /><sub><b>kenny-ish</b></sub></a><br /><span title="Code">💻</span><span title="Tests">⚠️</span></td>
+        <td align="center" valign="top" width="14.28%"><a href="https://github.com/Lem4d"><img src="https://avatars.githubusercontent.com/u/52767575?v=4" width="100px;" alt="Lem4d"/><br /><sub><b>Lem4d</b></sub></a><br /><span title="Code">💻</span></td>
         <td align="center" valign="top" width="14.28%"><a href="https://github.com/00gh"><img src="https://avatars.githubusercontent.com/u/36605979?v=4" width="100px;" alt="00gh"/><br /><sub><b>00gh</b></sub></a><br /><span title="Reviewed Pull Requests">👀</span></td>
         <td align="center" valign="top" width="14.28%"><a href="https://github.com/dk-dksoft"><img src="https://avatars.githubusercontent.com/u/48943297?v=4" width="100px;" alt="Dmitrii"/><br /><sub><b>Dmitrii</b></sub></a><br /><span title="Reviewed Pull Requests">👀</span></td>
       </tr>
