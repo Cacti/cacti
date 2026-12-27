@@ -331,6 +331,16 @@ switch ($scenario) {
 
 		break;
 	case 'profile-graph-views':
+		// A deleted account cannot load graph preferences for another user.
+		slice('lib/html_utility.php', 'validate_redirect_url');
+		slice('auth_profile.php', 'auth_profile_current_user');
+		slice('auth_profile.php', 'settings');
+		$GLOBALS['fixture_config']['auth_method'] = AUTH_METHOD_CACTI;
+		$_SESSION[SESS_USER_ID]                   = 7;
+		$GLOBALS['fixture_request']['id']         = 12;
+		check(settings(), false, 'a missing account stops the profile form');
+		check(array_column(calls('db_fetch_row_prepared'), 1), [[7]], 'the profile uses the session account');
+
 		// every allowed view keeps its own entry in the default view choices
 		$vars = region('auth_profile.php', "/^(\\tunset\\(\\\$graph_views\\);\\n.*?\\tunset\\(\\\$settings_user\\['general'\\]\\['default_view_mode'\\]\\);\\n\\t\\}\\n)/ms", ['settings_user' => ['general' => ['default_view_mode' => []]]]);
 		check($vars['settings_user']['general']['default_view_mode']['array'], [1 => 'Tree View', 2 => 'List View', 3 => 'Preview View'], 'the default view choices');

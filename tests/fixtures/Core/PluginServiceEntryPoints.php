@@ -160,9 +160,13 @@ function read_config_option(string $name) : mixed {
  * @return int The count.
  */
 function db_fetch_cell_prepared(string $sql, array $params = []) : int {
-	$GLOBALS['fixture_calls'][] = ['sql', preg_replace('/\s+/', ' ', $sql)];
+	if (!str_contains($sql, 'FROM plugin_available')) {
+		return 0;
+	}
 
-	return 0;
+	$GLOBALS['fixture_calls'][] = ['sql', preg_replace('/\s+/', ' ', $sql), $params];
+
+	return $GLOBALS['fixture_updates'] ?? 0;
 }
 
 /**
@@ -387,6 +391,36 @@ $plugin = [
 $row = plugin_status_cell($plugin, []);
 check(substr_count($row, 'Requires: Cacti &lt;b&gt;9&lt;/b&gt;') === 2, 'Both compatibility messages must escape the requirement');
 check(str_contains($GLOBALS['fixture_calls'][0][1], 'AND is_branch = 0'), 'The newer-release check did not exclude branches');
+check(!str_contains($row, 'New Version'), 'No update link should appear without a newer release');
+
+// When branch updates are allowed, the installed row links to newer publications.
+foreach (['cacti_strtoupper', 'filter_value'] as $function) {
+	cacti_fixture_source_function($root . '/lib/functions.php', $function, '');
+}
+
+foreach (['plugin_actions', 'plugin_display_compat', 'format_plugin_row'] as $function) {
+	cacti_fixture_source_function($page, $function, '');
+}
+
+$GLOBALS['fixture_option']['github_allow_unsafe'] = 'on';
+$GLOBALS['fixture_updates']                       = 1;
+$GLOBALS['fixture_calls']                         = [];
+
+$status_names = [2 => 'Configuration Issues'];
+$row          = format_plugin_row([
+	'status'      => '2',
+	'dir_md5sum'  => '',
+	'webpage'     => '',
+	'description' => 'Thresholds',
+	'requires'    => '',
+	'author'      => 'Cacti',
+	'compat'      => '1.2',
+	'version'     => '1.0',
+] + $plugin, true, false, 'plugin_config');
+[, $query, $params] = $GLOBALS['fixture_calls'][0];
+check(str_contains($query, 'published_at > ?') && !str_contains($query, 'is_branch'), 'Branch updates compare publication dates');
+check($params === ['thold', $plugin['last_updated']], 'The update query uses the installed plugin and date');
+check(str_contains($row, "href='plugins.php?action=list&amp;state=6&amp;type=3&amp;filter=thold'>New Version</a>"), 'An available update must link to the plugin');
 
 $plugin['last_updated']  = '0000-00-00 00:00:00';
 $plugin['status']        = '1';

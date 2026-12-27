@@ -269,6 +269,12 @@ namespace Cacti\Test\SecretFieldSave {
 		$count++;
 	};
 
+	// Grouped controls use each item's stored value and validation state.
+	$GLOBALS['stored'] = ['log_pstats' => 'on'];
+	$fields            = ['poller_log' => ['method' => 'checkbox_group', 'items' => ['log_pstats' => [], 'log_pwarn' => []]]];
+	$items             = settings_form_fields($fields, 'poller')['poller_log']['items'];
+	$check($items === ['log_pstats' => ['form_id' => 1, 'value' => 'on'], 'log_pwarn' => ['value' => false]], 'grouped log settings');
+
 	// Rendering: neither the stored value nor the new-record default reaches the page.
 	foreach ([['stored-smtp-secret', '', 1], ['', 'main-db-secret', 0]] as [$value, $default, $id]) {
 		$_SESSION = [];
