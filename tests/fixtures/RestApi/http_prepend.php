@@ -29,5 +29,8 @@
 // printer. Cacti loads the autoloader first here, and nothing would be printed.
 $_SERVER['COLLISION_PRINTER'] = 'DefaultPrinter';
 
+// Records coverage where the coverage jobs ask for it, and does nothing elsewhere.
+require_once dirname(__DIR__, 2) . '/Helpers/RequestCoverage.php';
+
 require_once dirname(__DIR__, 3) . '/include/cli_check.php';
 require_once CACTI_PATH_BASE . '/api/include/rest/loader.php';
