@@ -23,6 +23,31 @@
 */
 
 /**
+ * A resource read from one table with an id and a name, sorted by name unless
+ * the resource says otherwise. The id and name fields always come from here.
+ *
+ * @param string              $table      Table name.
+ * @param string              $alias      Table alias.
+ * @param string              $id_label   Description of the id field.
+ * @param string              $name_label Description of the name field.
+ * @param array<string,mixed> $resource   The rest of the resource. Its fields follow id and name.
+ *
+ * @return array<string,mixed>
+ */
+function rest_api_named_resource(string $table, string $alias, string $id_label, string $name_label, array $resource) : array {
+	$resource['fields'] = [
+		'id'   => ['sql' => $alias . '.id',   'type' => 'int',    'description' => $id_label],
+		'name' => ['sql' => $alias . '.name', 'type' => 'string', 'description' => $name_label, 'search' => true],
+	] + (array) ($resource['fields'] ?? []);
+
+	return $resource + [
+		'from'         => $table . ' AS ' . $alias,
+		'id'           => $alias . '.id',
+		'default_sort' => 'name',
+	];
+}
+
+/**
  * Core resources. Every column that can leave the API is listed here
  * explicitly; nothing is ever selected with *.
  *
@@ -96,17 +121,13 @@ function rest_api_core_resources() : array {
 		],
 	];
 
-	$r['sites'] = [
+	$r['sites'] = rest_api_named_resource('sites', 's', 'Site id.', 'Site name.', [
 		'title'       => 'Sites',
 		'schema'      => 'Site',
 		'description' => 'Physical or logical sites that group devices.',
 		'realm'       => ['sites.php', 'graph_view.php'],
-		'from'        => 'sites AS s',
-		'id'          => 's.id',
 		'acl'         => ['site' => 's.id'],
 		'fields'      => [
-			'id'           => ['sql' => 's.id',           'type' => 'int',    'description' => 'Site id.'],
-			'name'         => ['sql' => 's.name',         'type' => 'string', 'description' => 'Site name.', 'search' => true],
 			'address1'     => ['sql' => 's.address1',     'type' => 'string', 'description' => 'Address line 1.'],
 			'address2'     => ['sql' => 's.address2',     'type' => 'string', 'description' => 'Address line 2.'],
 			'city'         => ['sql' => 's.city',         'type' => 'string', 'description' => 'City.', 'search' => true],
@@ -120,30 +141,24 @@ function rest_api_core_resources() : array {
 			'notes'        => ['sql' => 's.notes',        'type' => 'string', 'description' => 'Notes. Requires the Sites realm.', 'realm' => ['sites.php'], 'ops' => []],
 		],
 		'default_fields' => ['id', 'name', 'city', 'state', 'country'],
-		'default_sort'   => 'name',
 		'children'       => [
 			'devices' => ['resource' => 'devices', 'field' => 'site_id'],
 		],
-	];
+	]);
 
-	$r['deviceTemplates'] = [
+	$r['deviceTemplates'] = rest_api_named_resource('host_template', 'ht', 'Template id.', 'Template name.', [
 		'title'       => 'Device Templates',
 		'schema'      => 'DeviceTemplate',
 		'description' => 'Device templates.',
 		'realm'       => ['host_templates.php', 'host.php', 'graph_view.php'],
-		'from'        => 'host_template AS ht',
-		'id'          => 'ht.id',
 		'fields'      => [
-			'id'    => ['sql' => 'ht.id',    'type' => 'int',    'description' => 'Template id.'],
-			'name'  => ['sql' => 'ht.name',  'type' => 'string', 'description' => 'Template name.', 'search' => true],
 			'class' => ['sql' => 'ht.class', 'type' => 'string', 'description' => 'Device class.'],
 		],
 		'default_fields' => ['id', 'name', 'class'],
-		'default_sort'   => 'name',
 		'children'       => [
 			'devices' => ['resource' => 'devices', 'field' => 'host_template_id'],
 		],
-	];
+	]);
 
 	$r['graphs'] = [
 		'title'       => 'Graphs',
@@ -176,24 +191,19 @@ function rest_api_core_resources() : array {
 		'default_sort'   => 'title',
 	];
 
-	$r['graphTemplates'] = [
+	$r['graphTemplates'] = rest_api_named_resource('graph_templates', 'gt', 'Template id.', 'Template name.', [
 		'title'       => 'Graph Templates',
 		'schema'      => 'GraphTemplate',
 		'description' => 'Graph templates.',
 		'realm'       => ['graph_templates.php', 'graphs.php', 'graph_view.php'],
-		'from'        => 'graph_templates AS gt',
-		'id'          => 'gt.id',
 		'fields'      => [
-			'id'       => ['sql' => 'gt.id',              'type' => 'int',    'description' => 'Template id.'],
-			'name'     => ['sql' => 'gt.name',            'type' => 'string', 'description' => 'Template name.', 'search' => true],
 			'multiple' => ['sql' => "gt.multiple = 'on'", 'type' => 'bool',   'description' => 'True when a device may have several graphs from this template.'],
 		],
 		'default_fields' => ['id', 'name'],
-		'default_sort'   => 'name',
 		'children'       => [
 			'graphs' => ['resource' => 'graphs', 'field' => 'graph_template_id'],
 		],
-	];
+	]);
 
 	$r['dataSources'] = [
 		'title'       => 'Data Sources',
@@ -259,71 +269,50 @@ function rest_api_core_resources() : array {
 		'default_sort'   => 'id',
 	];
 
-	$r['dataTemplates'] = [
-		'title'       => 'Data Templates',
-		'schema'      => 'DataTemplate',
-		'description' => 'Data source templates.',
-		'realm'       => ['data_templates.php', 'data_sources.php'],
-		'from'        => 'data_template AS dt',
-		'id'          => 'dt.id',
-		'fields'      => [
-			'id'   => ['sql' => 'dt.id',   'type' => 'int',    'description' => 'Template id.'],
-			'name' => ['sql' => 'dt.name', 'type' => 'string', 'description' => 'Template name.', 'search' => true],
-		],
+	$r['dataTemplates'] = rest_api_named_resource('data_template', 'dt', 'Template id.', 'Template name.', [
+		'title'          => 'Data Templates',
+		'schema'         => 'DataTemplate',
+		'description'    => 'Data source templates.',
+		'realm'          => ['data_templates.php', 'data_sources.php'],
 		'default_fields' => ['id', 'name'],
-		'default_sort'   => 'name',
 		'children'       => [
 			'dataSources' => ['resource' => 'dataSources', 'field' => 'data_template_id'],
 		],
-	];
+	]);
 
-	$r['dataSourceProfiles'] = [
+	$r['dataSourceProfiles'] = rest_api_named_resource('data_source_profiles', 'dsp', 'Profile id.', 'Profile name.', [
 		'title'       => 'Data Source Profiles',
 		'schema'      => 'DataSourceProfile',
 		'description' => 'Data source profiles (step, heartbeat and retention).',
 		'realm'       => ['data_source_profiles.php', 'data_sources.php'],
-		'from'        => 'data_source_profiles AS dsp',
-		'id'          => 'dsp.id',
 		'fields'      => [
-			'id'             => ['sql' => 'dsp.id',               'type' => 'int',    'description' => 'Profile id.'],
-			'name'           => ['sql' => 'dsp.name',             'type' => 'string', 'description' => 'Profile name.', 'search' => true],
 			'step'           => ['sql' => 'dsp.step',             'type' => 'int',    'description' => 'Step in seconds.'],
 			'heartbeat'      => ['sql' => 'dsp.heartbeat',        'type' => 'int',    'description' => 'Heartbeat in seconds.'],
 			'x_files_factor' => ['sql' => 'dsp.x_files_factor',   'type' => 'float',  'description' => 'RRD xff.'],
 			'default'        => ['sql' => "dsp.`default` = 'on'", 'type' => 'bool',   'description' => 'True for the default profile.'],
 		],
 		'default_fields' => ['id', 'name', 'step', 'heartbeat', 'default'],
-		'default_sort'   => 'name',
-	];
+	]);
 
-	$r['dataQueries'] = [
+	$r['dataQueries'] = rest_api_named_resource('snmp_query', 'sq', 'Data query id.', 'Name.', [
 		'title'       => 'Data Queries',
 		'schema'      => 'DataQuery',
 		'description' => 'Data queries (SNMP and script queries).',
 		'realm'       => ['data_queries.php', 'host.php'],
-		'from'        => 'snmp_query AS sq',
-		'id'          => 'sq.id',
 		'fields'      => [
-			'id'            => ['sql' => 'sq.id',            'type' => 'int',    'description' => 'Data query id.'],
-			'name'          => ['sql' => 'sq.name',          'type' => 'string', 'description' => 'Name.', 'search' => true],
 			'description'   => ['sql' => 'sq.description',   'type' => 'string', 'description' => 'Description.'],
 			'data_input_id' => ['sql' => 'sq.data_input_id', 'type' => 'int',    'description' => 'Data input method id.'],
 		],
 		'default_fields' => ['id', 'name', 'description'],
-		'default_sort'   => 'name',
-	];
+	]);
 
-	$r['trees'] = [
+	$r['trees'] = rest_api_named_resource('graph_tree', 'gt', 'Tree id.', 'Tree name.', [
 		'title'       => 'Trees',
 		'schema'      => 'Tree',
 		'description' => 'Graph trees the caller may view.',
 		'realm'       => ['graph_view.php', 'tree.php'],
-		'from'        => 'graph_tree AS gt',
-		'id'          => 'gt.id',
 		'acl'         => ['tree' => 'gt.id'],
 		'fields'      => [
-			'id'            => ['sql' => 'gt.id',            'type' => 'int',      'description' => 'Tree id.'],
-			'name'          => ['sql' => 'gt.name',          'type' => 'string',   'description' => 'Tree name.', 'search' => true],
 			'sequence'      => ['sql' => 'gt.sequence',      'type' => 'int',      'description' => 'Display order.'],
 			'sort_type'     => ['sql' => 'gt.sort_type',     'type' => 'int',      'description' => 'Sort type code.'],
 			'enabled'       => ['sql' => "gt.enabled = 'on'", 'type' => 'bool',     'description' => 'True when the tree is published.'],
@@ -334,7 +323,7 @@ function rest_api_core_resources() : array {
 		'children'       => [
 			'items' => ['resource' => 'treeItems', 'field' => 'tree_id'],
 		],
-	];
+	]);
 
 	$item_type = "CASE WHEN gti.local_graph_id > 0 THEN 'graph' WHEN gti.host_id > 0 THEN 'device' WHEN gti.site_id > 0 THEN 'site' ELSE 'branch' END";
 
