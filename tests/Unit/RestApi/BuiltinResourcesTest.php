@@ -194,3 +194,31 @@ it('does not call a threshold acknowledged while thold waits for someone', funct
 	expect($field['sql'])->toBe("td.acknowledgment <> 'on'")
 		->and($field['description'])->toStartWith('False while');
 });
+
+it('reads whether a threshold is enabled and in alert as thold does', function () : void {
+	$fields = rest_api_builtin_descriptor('thold')['resources']['thresholds']['fields'];
+
+	$db = new PDO('sqlite::memory:');
+	$db->exec("CREATE TABLE thold_data (thold_per_enabled TEXT, thold_template_id INT, template_enabled TEXT, thold_enabled TEXT, thold_type INT, thold_alert INT, bl_alert INT)");
+
+	// per threshold switch, template id, follows the template, enabled by the template, type, alert, baseline alert
+	$cases = [
+		[['on', 0, '', 'on', 0, 0, 0], true, 'normal'],
+		[['', 0, '', 'on', 0, 2, 0], false, 'high'],
+		[['on', 0, '', 'off', 2, 1, 0], true, 'low'],
+		[['on', 5, 'on', 'off', 1, 0, 2], false, 'high'],
+		[['on', 5, '', 'off', 1, 0, 1], true, 'low'],
+		[['', 5, 'on', 'on', 1, 0, -1], false, 'normal'],
+		// was a baseline threshold in alert once
+		[['on', 0, '', 'on', 0, 0, 2], true, 'normal'],
+	];
+
+	foreach ($cases as [$row, $enabled, $state]) {
+		$db->exec('DELETE FROM thold_data');
+		$db->prepare('INSERT INTO thold_data VALUES (?, ?, ?, ?, ?, ?, ?)')->execute($row);
+
+		$found = $db->query('SELECT ' . $fields['enabled']['sql'] . ' AS enabled, ' . $fields['state']['sql'] . ' AS state FROM thold_data AS td')->fetch(PDO::FETCH_ASSOC);
+
+		expect([(bool) $found['enabled'], $found['state']])->toBe([$enabled, $state]);
+	}
+})->skip(!extension_loaded('pdo_sqlite'), 'needs pdo_sqlite');

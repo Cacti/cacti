@@ -31,9 +31,13 @@
 function rest_api_builtin_thold() : array {
 	$view  = ['thold_graph.php', 'thold.php'];
 	$type  = "CASE td.thold_type WHEN 0 THEN 'high_low' WHEN 1 THEN 'baseline' WHEN 2 THEN 'time_based' ELSE 'unknown' END";
-	$state = "CASE WHEN td.thold_alert = 2 THEN 'high' WHEN td.thold_alert = 1 THEN 'low' ELSE 'normal' END";
+	// a baseline threshold keeps its alert in bl_alert, which may be stale in one that was changed to another type
+	$state = "CASE CASE td.thold_type WHEN 1 THEN td.bl_alert ELSE td.thold_alert END WHEN 2 THEN 'high' WHEN 1 THEN 'low' ELSE 'normal' END";
 
-	$status = "CASE tl.status WHEN 0 THEN 'restoral' WHEN 1 THEN 'trigger_alert' WHEN 2 THEN 'alert_retrigger' WHEN 3 THEN 'notify_warning' WHEN 4 THEN 'notify_alert' WHEN 5 THEN 'notify_restoral' WHEN 6 THEN 'trigger_warning' WHEN 7 THEN 'restoral_to_warning' WHEN 8 THEN 'warning_retrigger' ELSE 'unknown' END";
+	// the condition thold itself uses to pick the thresholds to check
+	$enabled = "td.thold_per_enabled = 'on' AND (td.thold_template_id = 0 OR td.template_enabled <> 'on' OR td.thold_enabled = 'on')";
+
+	$status = "CASE tl.status WHEN 0 THEN 'restoral' WHEN 1 THEN 'trigger_alert' WHEN 2 THEN 'alert_retrigger' WHEN 3 THEN 'notify_warning' WHEN 4 THEN 'notify_alert' WHEN 5 THEN 'notify_restoral' WHEN 6 THEN 'trigger_warning' WHEN 7 THEN 'restoral_to_warning' WHEN 8 THEN 'warning_retrigger' WHEN 99 THEN 'acknowledged' ELSE 'unknown' END";
 
 	$r = [];
 
@@ -47,7 +51,7 @@ function rest_api_builtin_thold() : array {
 		'fields'      => [
 			'id'                 => ['sql' => 'td.id',                     'type' => 'int',      'description' => 'Threshold id.'],
 			'name'               => ['sql' => 'td.name_cache',             'type' => 'string',   'description' => 'Threshold name with variables substituted.', 'search' => true],
-			'enabled'            => ['sql' => "td.thold_enabled = 'on'",   'type' => 'bool',     'description' => 'True when the threshold is enabled.'],
+			'enabled'            => ['sql' => $enabled,                    'type' => 'bool',     'description' => 'True when the threshold is enabled, by itself and by the template it follows.'],
 			...rest_api_builtin_device_fields('td'),
 			'local_graph_id'     => ['sql' => 'td.local_graph_id',         'type' => 'int',      'description' => 'Graph id.', 'link' => 'graphs'],
 			'local_data_id'      => ['sql' => 'td.local_data_id',          'type' => 'int',      'description' => 'Data source id.', 'link' => 'dataSources'],
@@ -74,14 +78,14 @@ function rest_api_builtin_thold() : array {
 			'bl_fail_count'      => ['sql' => 'td.bl_fail_count',          'type' => 'int',      'description' => 'Baseline consecutive breaches.'],
 			'lastread'           => ['sql' => 'td.lastread',               'type' => 'string',   'description' => 'Last value read.'],
 			'oldvalue'           => ['sql' => 'td.oldvalue',               'type' => 'string',   'description' => 'Previous value.'],
-			'lasttime'           => ['sql' => 'td.lasttime',               'type' => 'datetime', 'description' => 'Time of the last breach or restoral.'],
+			'lasttime'           => ['sql' => 'td.lasttime',               'type' => 'datetime', 'description' => 'Time of the last reading.'],
 			'lastchanged'        => ['sql' => 'td.lastchanged',            'type' => 'datetime', 'description' => 'Time the state last changed.'],
 			'repeat_alert'       => ['sql' => 'td.repeat_alert',           'type' => 'int',      'description' => 'Re-alert cycle in polling intervals.'],
 			'acknowledged'       => ['sql' => "td.acknowledgment <> 'on'", 'type' => 'bool',     'description' => 'False while an alert waits for someone to acknowledge it, true otherwise.'],
-			'exempt'             => ['sql' => "td.exempt = 'on'",          'type' => 'bool',     'description' => 'True when exempt from weekend/holiday rules.'],
+			'exempt'             => ['sql' => "td.exempt = 'on'",          'type' => 'bool',     'description' => 'True when the threshold is not checked on weekends.'],
 			'notify_alert'       => ['sql' => 'td.notify_alert',           'type' => 'int',      'description' => 'Alert notification list id.', 'link' => 'plugins/thold/notificationLists'],
 			'notify_warning'     => ['sql' => 'td.notify_warning',         'type' => 'int',      'description' => 'Warning notification list id.', 'link' => 'plugins/thold/notificationLists'],
-			'data_type'          => ['sql' => 'td.data_type',              'type' => 'int',      'description' => 'Data manipulation: 0 exact, 1 CDEF, 2 percentage, 3 RPN expression.'],
+			'data_type'          => ['sql' => 'td.data_type',              'type' => 'int',      'description' => 'Data manipulation: 0 exact, 1 CDEF, 2 percentage, 3 RPN expression, 4 upper and lower bytes.'],
 			'cdef'               => ['sql' => 'td.cdef',                   'type' => 'int',      'description' => 'CDEF id when data_type is 1.'],
 			'percent_ds'         => ['sql' => 'td.percent_ds',             'type' => 'string',   'description' => 'Data source used for percentages.'],
 			'expression'         => ['sql' => 'td.expression',             'type' => 'string',   'description' => 'RPN expression when data_type is 3.'],
@@ -113,9 +117,9 @@ function rest_api_builtin_thold() : array {
 			'threshold_id'    => ['sql' => 'tl.threshold_id',        'type' => 'int',      'description' => 'Threshold id.', 'link' => 'plugins/thold/thresholds'],
 			'threshold_value' => ['sql' => 'tl.threshold_value',     'type' => 'string',   'description' => 'Threshold value that was crossed.'],
 			'current'         => ['sql' => 'tl.current',             'type' => 'string',   'description' => 'Measured value.'],
-			'status'          => ['sql' => 'tl.status',              'type' => 'int',      'description' => 'Status code (thold ST_* constants).', 'enum' => [0, 1, 2, 3, 4, 5, 6, 7, 8]],
+			'status'          => ['sql' => 'tl.status',              'type' => 'int',      'description' => 'Status code (thold ST_* constants, 99 acknowledged).', 'enum' => [0, 1, 2, 3, 4, 5, 6, 7, 8, 99]],
 			'status_text'     => ['sql' => $status,                  'type' => 'string',   'description' => 'Status as text.', 'ops' => ['eq', 'in']],
-			'type'            => ['sql' => 'tl.type',                'type' => 'int',      'description' => 'Threshold type code.'],
+			'type'            => ['sql' => 'tl.type',                'type' => 'int',      'description' => 'Threshold type code, 99 for an acknowledgment.'],
 			'description'     => ['sql' => 'tl.description',         'type' => 'string',   'description' => 'Event description.', 'search' => true],
 		],
 		'default_sort' => '-time',
