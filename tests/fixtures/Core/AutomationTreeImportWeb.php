@@ -32,11 +32,30 @@ require_once $root . '/lib/api_automation.php';
 
 const CACTI_WEB = true;
 
-foreach (['automation_import_text', 'automation_tree_rule_save', 'automation_template_save', 'automation_tree_rule_import', 'automation_template_import'] as $function) {
+foreach (['automation_import_text', 'automation_import_tree_entry', 'automation_tree_rule_save', 'automation_template_save', 'automation_tree_rule_import', 'automation_template_import'] as $function) {
 	\cacti_fixture_source_function($root . '/lib/api_automation.php', $function, __NAMESPACE__);
 }
 
 $GLOBALS['passed'] = 0;
+
+// SQLite has no advisory locks. Track the locks owned by this import separately
+// from the lock held by a competing writer.
+function api_tree_acquire_write_lock(int $tree_id) : bool {
+	$GLOBALS['attempted_locks'][] = $tree_id;
+
+	if ($tree_id === $GLOBALS['busy_tree']) {
+		return false;
+	}
+
+	$GLOBALS['held_trees'][$tree_id] = true;
+
+	return true;
+}
+
+function api_tree_release_write_lock(int $tree_id) : void {
+	check(isset($GLOBALS['held_trees'][$tree_id]), 'the import releases only locks it owns');
+	unset($GLOBALS['held_trees'][$tree_id]);
+}
 
 function check(bool $condition, string $label) : void {
 	if (!$condition) {
@@ -59,6 +78,23 @@ $conn->exec("INSERT INTO host_template VALUES (1, 'host', 'Router')");
 $conn->exec("INSERT INTO automation_templates VALUES (2, 'template', 1)");
 
 $database_sessions["$database_hostname:$database_port:$database_default"] = $conn;
+
+$conn->exec("INSERT INTO graph_tree VALUES (1, 'North'), (2, 'South'), (3, 'Shared'), (4, 'Shared')");
+$GLOBALS['held_trees'] = [];
+
+foreach ([[0, 'South', [0]], [2, 'South', [0, 1, 2]], [null, 'Shared', [0, 1]]] as [$busy, $name, $expected]) {
+	$GLOBALS['attempted_locks'] = [];
+
+	$GLOBALS['busy_tree'] = $busy;
+	$rules                = [['tree_data' => ['name' => 'North']], ['tree_data' => ['name' => $name]]];
+	$result               = automation_import_tree_entry($rules, static function () : array {
+		throw new RuntimeException('A blocked or ambiguous import reached the save callback');
+	});
+
+	check(array_keys($result) === ['failure'], 'a blocked or ambiguous import reports failure');
+	check($GLOBALS['attempted_locks'] === $expected, 'the import stops at the blocked or ambiguous tree');
+	check($GLOBALS['held_trees'] === [], 'a rejected import leaves no tree locked');
+}
 
 // A tree rule that names no tree to build its path in cannot be placed.
 $rule = [

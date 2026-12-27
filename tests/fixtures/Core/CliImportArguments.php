@@ -83,7 +83,6 @@ if ($mode === 'template-import-library') {
 	$run = ConsoleTester::of(new ImportTemplateCommand())->run(['template:import']);
 	check($run->status === 1 && str_contains($run->errors, 'no filename'), 'The command bootstraps before checking the path');
 	check(class_exists('CactiTemplate', false), 'The command loads the template API');
-	check(str_contains((string) file_get_contents($root . '/templates_import.php'), "require_once(CACTI_PATH_LIBRARY . '/CactiTemplate.php');"), 'The page loads the template API');
 	print "PASS: $mode\n";
 
 	exit(0);
@@ -120,7 +119,7 @@ switch ($mode) {
 		break;
 	case 'template-import-failure':
 		CactiTemplate::$result = (object) ['error' => 'object_failed', 'messages' => ['XML parse error.'], 'details' => ['graph_template' => [[]]]];
-		$run = $tester->run([...$args, '--remove-orphans', '--replace-svalues']);
+		$run                   = $tester->run([...$args, '--remove-orphans', '--replace-svalues']);
 		check(CactiTemplate::$call === ['import', '<cacti/>', 1, true, true], 'The selected import options reach the template API');
 		check(str_contains($run->output, 'Read 8 bytes of XML data'), 'The file is read');
 		check($run->status === 1 && $GLOBALS['cli_display_call'] === ['web' => false, 'preview' => false], 'Partial results are displayed before the failure');

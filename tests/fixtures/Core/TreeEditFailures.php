@@ -105,6 +105,14 @@ try {
 
 	check(array_column(tree_rows(), 'title') === ['Branch', 'Held', 'Other', 'Branch', 'Created'], 'the valid copy and create each stored one branch and the move none');
 
+	// A negative position is refused without setting a more specific HTTP error.
+	$before = tree_rows();
+	http_response_code(200);
+	request(['position' => '-1'] + $blocks['create'][1]);
+	run_page_block($source, $page, $blocks['create'][0]);
+	check(http_response_code() === 409, 'an invalid create position returns a conflict');
+	check(tree_rows() === $before, 'an invalid create position leaves the tree unchanged');
+
 	// Tree 2 cannot be emptied, so deleting trees 2 and 3 removes only tree 3.
 	TreeSqliteFixture::$pdo->exec("CREATE TRIGGER keep_items BEFORE DELETE ON graph_tree_items WHEN OLD.graph_tree_id = 2
 		BEGIN SELECT RAISE(ABORT, 'tree is in use'); END");

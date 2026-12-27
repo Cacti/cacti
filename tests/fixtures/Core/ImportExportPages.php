@@ -337,6 +337,11 @@ switch ($mode) {
 
 		break;
 	case 'template-import-result':
+		// Run the page's own includes before exercising the isolated save handler.
+		define(__NAMESPACE__ . '\CACTI_PATH_LIBRARY', $root . '/lib');
+		\cacti_fixture_source_block($root . '/templates_import.php', __NAMESPACE__, '~\n((?:require_once\(CACTI_PATH_LIBRARY[^\n]+;\n)+)~');
+		check(class_exists(\CactiTemplate::class, false), 'The page loads the template API');
+
 		\cacti_fixture_source_function($root . '/templates_import.php', 'form_save', __NAMESPACE__);
 
 		$upload = tempnam(sys_get_temp_dir(), 'cacti-template-');
