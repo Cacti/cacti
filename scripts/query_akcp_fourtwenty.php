@@ -76,7 +76,7 @@ if ($cmd == 'index') {
 		// SPAGENT-MIB::sensorProbeTempIndex.1 = INTEGER: -1
 		// It's not worth doing anything if this is clearly not a valid sensor for this query.
 		if ($return_arr[$i] >= 0) {
-			$index_get  = $i;
+			$index_get  = $return_arr[$i];
 			$index_type = cacti_snmp_get($hostname, $snmp_community,
 				$oids['sensorProbeSensorType'] . ".$index_get", $snmp_version, $snmp_auth_username,
 				$snmp_auth_password, $snmp_auth_protocol, $snmp_priv_passphrase, $snmp_priv_protocol,
@@ -121,7 +121,7 @@ elseif ($cmd == 'query' && isset($query_field)) {
 		// SPAGENT-MIB::sensorProbeTempIndex.1 = INTEGER: -1
 		// It's not worth doing anything if this is clearly not a valid sensor for this query.
 		if ($arr_index[$i] >= 0) {
-			$index_get  = $i;
+			$index_get  = $arr_index[$i];
 			$index_type = cacti_snmp_get($hostname, $snmp_community,
 				$oids['sensorProbeSensorType'] . ".$index_get", $snmp_version, $snmp_auth_username,
 				$snmp_auth_password, $snmp_auth_protocol, $snmp_priv_passphrase, $snmp_priv_protocol,

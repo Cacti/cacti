@@ -769,10 +769,6 @@ function settings_2fa() : bool {
 		return true;
 	}
 
-	form_start('auth_profile.php', 'chk');
-
-	html_start_box(__('2FA Settings'), '100%', true, 3, 'center', '');
-
 	$current_user = db_fetch_row_prepared('SELECT *
 		FROM user_auth
 		WHERE id = ?',
@@ -782,6 +778,10 @@ function settings_2fa() : bool {
 	if (!is_array($current_user) || !cacti_sizeof($current_user)) {
 		return false;
 	}
+
+	form_start('auth_profile.php', 'chk');
+
+	html_start_box(__('2FA Settings'), '100%', true, 3, 'center', '');
 
 	$fields_user = [
 		'username' => [

@@ -25,14 +25,17 @@
 /**
  * Create a private 0700 per-run working directory for RRD float operations.
  *
+ * The system temporary directory may be a symbolic link, as /tmp is on macOS. A
+ * link passed as $base_dir is refused.
+ *
  * @param string|null $base_dir Optional parent directory (defaults to sys_get_temp_dir())
  *
  * @return string|false Path to the created directory, or false on failure
  */
 function float_rrd_create_private_temp_dir(?string $base_dir = null) : string|false {
-	$root = ($base_dir !== null && $base_dir !== '') ? $base_dir : sys_get_temp_dir();
+	$root = ($base_dir !== null && $base_dir !== '') ? $base_dir : realpath(sys_get_temp_dir());
 
-	if (!is_dir($root) || is_link($root)) {
+	if ($root === false || !is_dir($root) || is_link($root)) {
 		return false;
 	}
 

@@ -708,7 +708,7 @@ function draw_cacti_process_filter(bool $render = false, array $tables = []) : v
  * @return array<string,array{label:string,table:string,select:string}>
  */
 function support_process_tables() : array {
-	$poller_interval = (int) read_config_option('poller_interval');
+	$poller_interval = read_poller_interval();
 
 	// the full set of process tables known to Cacti.  the key is the table name
 	// for core entries so the db_table_exists() gate below matches prior behavior.

@@ -934,6 +934,12 @@ function resolve_dependencies(string $type, int $id, array $dep_array) : array {
 			// in the first turn, search all inherited cdef items related to all cdef's known on highest recursion level
 			$search_cdef_items = array_rekey($cdef_items, 'cdef_id', 'cdef_id');
 
+			/* every CDEF met so far.  Without an inheritance cycle each turn finds
+			 * the CDEFs one level deeper, so more turns than CDEFs means CDEFs
+			 * inherit each other and the search has to stop */
+			$seen_cdefs = $search_cdef_items;
+			$turns      = 0;
+
 			if (cacti_sizeof($cdef_items) > 0) {
 				while ($recursive) {
 					/* are there any inherited cdef's within those referenced by any graph item?
@@ -957,7 +963,9 @@ function resolve_dependencies(string $type, int $id, array $dep_array) : array {
 						 * first during re-import */
 						$cdef_items = array_merge_recursive($inherited_cdef_items, $cdef_items);
 						// for the next turn, search only new cdef's
-						$search_cdef_items = $inherited_cdef_items;
+						$search_cdef_items = array_rekey($inherited_cdef_items, 'cdef_id', 'cdef_id');
+						$seen_cdefs += $search_cdef_items;
+						$recursive = (++$turns <= cacti_sizeof($seen_cdefs));
 					} else {
 						// else stop recursion
 						$recursive = false;

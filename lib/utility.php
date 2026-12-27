@@ -1152,29 +1152,32 @@ function data_input_whitelist_check(int $data_input_id) : bool {
 		return true;
 	}
 
-	// whitelist is configured but does not exist, means nothing whitelisted
-	if (!file_exists(CACTI_WHITELIST)) {
-		return false;
-	}
+	// load whitelist, but only once within process execution, failures included
+	if ($data_input_whitelist === null) {
+		include_once(CACTI_PATH_LIBRARY . '/template.php');
 
-	// load whitelist, but only once within process execution
-	if ($data_input_whitelist == null) {
+		/* a missing, empty or corrupt whitelist refuses the Data Input types that
+		 * run a script or command, including the indexed script query types
+		 * that have no input string, as for graph creation.  SNMP, SNMP query and
+		 * internal types are still allowed.  The poller cache checks every Data
+		 * Source, so the verdicts are cached and the failure is logged once per
+		 * process */
+		$data_input_whitelist = data_input_whitelist_read(CACTI_WHITELIST);
+
+		if ($data_input_whitelist === false) {
+			cacti_log('ERROR: Input whitelist file ' . CACTI_WHITELIST . ' is missing or cannot be read.  Data Inputs that run a script or command will not run.  Run CLI command php cli/input_whitelist.php --update to remediate.');
+		}
+
 		$data_input_ids = array_rekey(
 			db_fetch_assoc('SELECT * FROM data_input'),
-			'hash', ['id', 'name', 'input_string']
+			'hash', ['id', 'name', 'input_string', 'type_id']
 		);
-
-		$data_input_whitelist = json_decode((string) file_get_contents(CACTI_WHITELIST), true);
-
-		if ($data_input_whitelist === null) {
-			cacti_log('ERROR: Failed to parse input whitelist file: ' . CACTI_WHITELIST);
-
-			return true;
-		}
 
 		if (cacti_sizeof($data_input_ids)) {
 			foreach ($data_input_ids as $hash => $id) {
-				if ($id['input_string'] != '') {
+				if ($data_input_whitelist === false) {
+					$validated_input_ids[$id['id']] = !data_input_type_runs_command((int) $id['type_id']);
+				} elseif ($id['input_string'] != '') {
 					if (isset($data_input_whitelist[$hash])) {
 						if ($data_input_whitelist[$hash] == $id['input_string']) {
 							$validated_input_ids[$id['id']] = true;
@@ -1197,8 +1200,10 @@ function data_input_whitelist_check(int $data_input_id) : bool {
 		if ($validated_input_ids[$data_input_id] == true) {
 			return true;
 		} else {
-			cacti_log('WARNING: Data Input ' . $data_input_id . ' failing validation check.');
-			$notified[$data_input_id] = true;
+			if (!isset($notified[$data_input_id])) {
+				cacti_log('WARNING: Data Input ' . $data_input_id . ' failing validation check.');
+				$notified[$data_input_id] = true;
+			}
 
 			return false;
 		}
@@ -2256,7 +2261,12 @@ function utilities_php_modules() : string {
 }
 
 function memory_bytes(mixed $val) : mixed {
-	$val  = trim($val);
+	$val = trim($val);
+
+	if ($val === '') {
+		return 0;
+	}
+
 	$last = cacti_strtolower($val[strlen($val) - 1]);
 	$val  = (float) trim($val, 'GMKgmk');
 
@@ -2371,10 +2381,7 @@ function utilities_get_system_memory() : array {
 }
 
 function utility_php_sort_extensions(mixed $a, mixed $b) : int {
-	$name_a = $a['name'] ?? '';
-	$name_b = $b['name'] ?? '';
-
-	return strcasecmp($name_a, $name_b);
+	return strcasecmp((string) $a, (string) $b);
 }
 
 function utility_php_extensions() : array {
@@ -2464,7 +2471,7 @@ function utility_get_formatted_bytes(mixed $input_value, string $wanted_type, mi
 		$input_value = floatval($matches[1]);
 
 		if (isset($matches[2])) {
-			$default_type = $matches[2];
+			$default_type = cacti_strtoupper($matches[2]);
 		}
 
 		if (isset($multiplier[$default_type])) {

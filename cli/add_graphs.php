@@ -425,7 +425,7 @@ if (cacti_sizeof($parms)) {
 
 	// Verify the host's existence
 	if (!isset($hosts[$host_id]) || $host_id == 0) {
-		print 'ERROR: Unknown Host ID ($host_id)' . PHP_EOL;
+		print 'ERROR: Unknown Host ID (' . $host_id . ')' . PHP_EOL;
 		print 'Try --list-hosts' . PHP_EOL;
 
 		exit(1);
@@ -487,7 +487,7 @@ if (cacti_sizeof($parms)) {
 		foreach ($dsGraph['snmpField'] as $snmpField) {
 			if ($snmpField != '') {
 				if (!isset($snmpFields[$snmpField])) {
-					print 'ERROR: Unknown snmp-field ' . $dsGraph['snmpField'][$index_filter] . ' for host $host_id' . PHP_EOL;
+					print 'ERROR: Unknown snmp-field ' . $dsGraph['snmpField'][$index_filter] . ' for host ' . $host_id . PHP_EOL;
 					print 'Try --list-snmp-fields' . PHP_EOL;
 
 					exit(1);

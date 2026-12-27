@@ -1781,7 +1781,7 @@ function log_install_level(string $option, int $default_level) : int {
 
 // TODO: Why is option passed to this function?
 function log_install_level_sanitize(mixed $level, int $default_level = POLLER_VERBOSITY_NONE, string $option = '') : int {
-	if ($level == 0) {
+	if ($level === '' || $level === null || $level == 0) {
 		$level = $default_level;
 	}
 
@@ -1926,8 +1926,7 @@ function repair_automation() : void {
 function install_full_sync() : array {
 	include_once(CACTI_PATH_LIBRARY . '/poller.php');
 
-	$pinterval = read_config_option('poller_interval');
-	$gap_time  = $pinterval * 2;
+	$gap_time = 2 * read_poller_interval();
 
 	// counter arrays
 	$failed    = [];

@@ -226,7 +226,7 @@ if (CACTI_CONNECTION == 'online') {
 snmp_auth_cache_refresh();
 
 // get number of polling items from the database
-$poller_interval = intval(read_config_option('poller_interval'));
+$poller_interval = read_poller_interval();
 
 // retrieve the last time the poller ran
 $poller_lastrun  = intval(read_config_option('poller_lastrun_' . $poller_id));
@@ -340,24 +340,17 @@ if ($poller_id == 1) {
 	$active_profiles = read_config_option('active_profiles');
 }
 
-// assume a scheduled task of either 60 or 300 seconds
-if (!empty($poller_interval)) {
-	$poller_runs = intval($cron_interval / $poller_interval);
+// assume a scheduled task of either 60 or 300 seconds, which can be shorter than
+// the Poller Interval; the check for running too often then skips most runs between
+$poller_runs = max(1, intval($cron_interval / $poller_interval));
 
-	if ($active_profiles != 1) {
-		$sql_where   = "WHERE rrd_next_step <= $poller_interval AND h.disabled = '' AND pi.poller_id = $poller_id";
-	} else {
-		$sql_where   = "WHERE pi.poller_id = $poller_id AND h.disabled = ''";
-	}
-
-	define('MAX_POLLER_RUNTIME', $poller_runs * $poller_interval - 2);
+if ($active_profiles != 1) {
+	$sql_where = "WHERE rrd_next_step <= $poller_interval AND h.disabled = '' AND pi.poller_id = $poller_id";
 } else {
-	$sql_where       = "WHERE pi.poller_id = $poller_id AND h.disabled = ''";
-
-	$poller_runs     = 1;
-	$poller_interval = 300;
-	define('MAX_POLLER_RUNTIME', 298);
+	$sql_where = "WHERE pi.poller_id = $poller_id AND h.disabled = ''";
 }
+
+define('MAX_POLLER_RUNTIME', $poller_runs * $poller_interval - 2);
 
 $num_polling_items = db_fetch_cell('SELECT ' . SQL_NO_CACHE . ' COUNT(*)
 	FROM poller_item AS pi
@@ -1232,7 +1225,7 @@ function poller_start_http_handoff(int $poller_id, string $extra_parms) : bool {
 }
 
 function poller_heartbeat_check() : void {
-	$poller_interval = read_config_option('poller_interval');
+	$poller_interval = read_poller_interval();
 
 	$heartbeat_pollers = db_fetch_assoc_prepared('SELECT *, UNIX_TIMESTAMP() - UNIX_TIMESTAMP(last_status) AS heartbeat
 		FROM poller

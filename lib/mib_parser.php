@@ -112,7 +112,7 @@ class MibParser extends MibCache {
 			} else {
 				switch($text[$i]) {
 					case ':':
-						if ($text[$i + 1] == ':' && $text[$i + 2] == '=') {
+						if (($text[$i + 1] ?? '') == ':' && ($text[$i + 2] ?? '') == '=') {
 							if ($token !== '') {
 								$tokens[] = $token;
 								$token    = '';
@@ -126,7 +126,7 @@ class MibParser extends MibCache {
 
 						break;
 					case '.':
-						if ($text[$i + 1] == '.') {
+						if (($text[$i + 1] ?? '') == '.') {
 							if ($token !== '') {
 								$tokens[] = $token;
 								$token    = '';
@@ -165,7 +165,7 @@ class MibParser extends MibCache {
 
 						break;
 					case '-':
-						if ($text[$i + 1] == '-') {
+						if (($text[$i + 1] ?? '') == '-') {
 							$in_comment = true;
 						} else {
 							$token .= $text[$i];
@@ -469,7 +469,7 @@ class MibParser extends MibCache {
 						'otype'       => $otype,
 						'kind'        => $kind,
 						'mib'         => $object['MIB'],
-						'description' => $object['DESCRIPTION']
+						'description' => $object['DESCRIPTION'] ?? ''
 					];
 
 					if ($otype == 'OBJECT-GROUP' && isset($object['OBJECTS'])) {
@@ -496,7 +496,7 @@ class MibParser extends MibCache {
 						'otype'       => $otype,
 						'kind'        => $kind,
 						'mib'         => $object['MIB'],
-						'description' => $object['DESCRIPTION']
+						'description' => $object['DESCRIPTION'] ?? ''
 					];
 				}
 			}

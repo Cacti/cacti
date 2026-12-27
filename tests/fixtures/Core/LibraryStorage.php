@@ -537,7 +537,7 @@ function library_business_hours(int $graph): void {
 			library_expect(str_contains($result['graph_defs'], ',TIME,' . strtotime($day . ' 09:00 UTC') . ',LT'), true, 'Business shading starts at configured local time');
 			library_expect(str_contains($result['graph_defs'], ',TIME,' . strtotime($day . ' 17:00 UTC') . ',GT'), true, 'Business shading ends at configured local time');
 			library_expect(str_contains($result['graph_defs'], 'AREA:dslimit0#CCCCCC7F'), $weekday, 'Weekend preference controls the actual area');
-			library_expect($meta['ignoreItems'], 1, 'Decorative business series is excluded from data export');
+			library_expect($meta['ignoreItems'] ?? 0, $weekday ? 1 : 0, 'Only a drawn business series is excluded from data export');
 			$image = rrdtool_function_graph($graph, '', ['graph_start' => $start, 'graph_end' => $end, 'image_format' => 'png']);
 			library_expect(is_string($image) && str_starts_with($image, "\x89PNG\r\n\x1a\n"), true, 'RRDtool executes the business-hour graph definitions');
 		}

@@ -169,6 +169,10 @@ final readonly class DependencyPreflight {
 			// Composer's generated platform check covers transitive platform requirements.
 			// Capture its diagnostic output; only controlled messages reach web/CLI output.
 			ob_start();
+			// Composer 2.2 ends the check with a fatal E_USER_ERROR instead of an exception.
+			set_error_handler(static function () : never {
+				throw new \RuntimeException('Composer platform check failed');
+			}, E_USER_ERROR);
 
 			try {
 				if ($this->warnings() === []) {
@@ -190,6 +194,7 @@ final readonly class DependencyPreflight {
 			} catch (\Throwable) {
 				$errors[] = 'Composer platform or autoloader verification failed. Run composer check-platform-reqs --no-dev and cli/prepare_install.sh in this PHP environment.';
 			} finally {
+				restore_error_handler();
 				ob_end_clean();
 			}
 		}

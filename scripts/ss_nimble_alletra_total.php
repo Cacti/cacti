@@ -39,7 +39,7 @@ function ss_nimble_alletra_total(int $host_id = 0) : mixed {
 	global $environ, $poller_id, $config;
 
 	if ($host_id <= 0) {
-		return 'iowrites:0 iowritebytes:0 ioreads:0 ioreadbytes:0 ioreadhits:0' . PHP_EOL;
+		return 'iowrites:U iowritebytes:U ioreads:U ioreadbytes:U ioreadhits:U' . PHP_EOL;
 	}
 
 	$host = db_fetch_row_prepared('SELECT *
@@ -81,7 +81,7 @@ function ss_nimble_alletra_total(int $host_id = 0) : mixed {
 		if (is_numeric($x)) {
 			$result .= $name . ':' . $x . ' ';
 		} else {
-			$result .= $name . ':0 ';
+			$result .= $name . ':U ';
 		}
 	}
 

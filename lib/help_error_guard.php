@@ -30,14 +30,14 @@
  * registered Cacti realm page or an existing top-level PHP script under
  * the Cacti installation directory.
  *
- * @param string               $raw_page    Raw page parameter from the request
+ * @param mixed                $raw_page    Raw page parameter from the request; only a string can name a page
  * @param array<string, mixed> $known_pages Map of registered Cacti script filenames
  * @param string               $base_path   Filesystem path to the Cacti installation root
  *
  * @return string|null Validated script basename, or null when unrecognized
  */
-function help_resolve_error_page(string $raw_page, array $known_pages, string $base_path) : ?string {
-	if (str_contains($raw_page, "\0")) {
+function help_resolve_error_page(mixed $raw_page, array $known_pages, string $base_path) : ?string {
+	if (!is_string($raw_page) || str_contains($raw_page, "\0")) {
 		return null;
 	}
 

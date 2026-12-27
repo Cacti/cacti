@@ -1578,7 +1578,7 @@ function save_settings() : void {
 
 	api_plugin_hook_function('global_settings_update');
 
-	$gone_time = read_config_option('poller_interval') * 2;
+	$gone_time = 2 * read_poller_interval();
 
 	$pollers = array_rekey(
 		db_fetch_assoc('SELECT

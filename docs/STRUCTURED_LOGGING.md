@@ -32,6 +32,11 @@ maintenance process rotates only the directory it can access and is configured
 to use. The mirror rejects links, shared hard links, group-writable paths
 and permissions granted to other users outside the owning group.
 
+Processes take turns to write. An event is left out of the mirror, but not out of
+the text log, when the file stays locked for a tenth of a second. For the next ten
+seconds, the process waits only a thousandth of a second for each event. PHP's
+error log reports how many writes failed in that process.
+
 ## Read and forward events
 
 For a smoke test, run this as an account with read access.

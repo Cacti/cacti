@@ -378,7 +378,7 @@ function api_scheduler_augment_save(array $save, array $post) : array {
 	}
 
 	$start_at   = strtotime($save['start_at']);
-	$poller_int = read_config_option('poller_interval');
+	$poller_int = read_poller_interval();
 
 	/**
 	 * The next_start is really when the report will be checked if it's time to

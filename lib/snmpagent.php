@@ -50,7 +50,7 @@ function snmpagent_cacti_stats_update(array $data) : bool {
 		'cactiStatsPollerHostsPerProcess'     => $data[5],
 		'cactiStatsPollerItems'               => $data[6],
 		'cactiStatsPollerRrrdsProcessed'      => $data[7],
-		'cactiStatsPollerUtilization'         => round($data[0] / read_config_option('poller_interval', true) * 100, 10)
+		'cactiStatsPollerUtilization'         => round($data[0] / read_poller_interval(true) * 100, 10)
 	];
 
 	try {
@@ -72,7 +72,7 @@ function snmpagent_global_settings_update() : void {
 	$mc->object('cactiApplRrdtoolVersion')->set(get_rrdtool_version());
 	$mc->object('cactiApplPollerEnabled')->set((read_config_option('poller_enabled', true) == 'on') ? 1 : 2);
 	$mc->object('cactiApplPollerType')->set(read_config_option('poller_type', true));
-	$mc->object('cactiApplPollerInterval')->set(read_config_option('poller_interval', true));
+	$mc->object('cactiApplPollerInterval')->set(read_poller_interval(true));
 	$mc->object('cactiApplPollerMaxProcesses')->set(read_config_option('concurrent_processes', true));
 	$mc->object('cactiApplPollerLoadBalance')->set((read_config_option('process_leveling', true) == 'on') ? 1 : 2);
 	$mc->object('cactiApplSpineMaxThreads')->set(read_config_option('max_threads', true));

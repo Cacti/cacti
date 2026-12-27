@@ -100,7 +100,7 @@ function do_rrdcheck(int $thread_id = 1) : void {
 	$real_time   = 0;
 	$dsses       = 0;
 
-	$poller_interval = read_config_option('poller_interval');
+	$poller_interval = read_poller_interval();
 
 	rrdcheck_debug(sprintf('Processing %s for Thread', $thread_id));
 
@@ -796,11 +796,13 @@ function rrdcheck_error_handler(int $errno, string $errmsg, string $filename, in
 			E_USER_ERROR        => 'User Error',
 			E_USER_WARNING      => 'User Warning',
 			E_USER_NOTICE       => 'User Notice',
-			E_RECOVERABLE_ERROR => 'Catchable Fatal Error'
+			E_RECOVERABLE_ERROR => 'Catchable Fatal Error',
+			E_DEPRECATED        => 'Deprecated',
+			E_USER_DEPRECATED   => 'User Deprecated'
 		];
 
 		// create an error string for the log
-		$err = "ERRNO:'" . $errno . "' TYPE:'" . $errortype[$errno] .
+		$err = "ERRNO:'" . $errno . "' TYPE:'" . ($errortype[$errno] ?? 'Unknown') .
 			"' MESSAGE:'" . $errmsg . "' IN FILE:'" . $filename .
 			"' LINE NO:'" . $linenum . "'";
 
@@ -1055,7 +1057,7 @@ function rrdcheck_launch_children(string $type) : int {
 	for ($i = 1; $i <= $processes; $i++) {
 		rrdcheck_debug(sprintf('Launching rrdcheck Process Number %s for Type %s', $i, $type));
 
-		cacti_log(sprintf('NOTE: Launching rrdcheck Process Number %s for Type %s', $i, $type), false, 'BOOST', POLLER_VERBOSITY_MEDIUM);
+		cacti_log(sprintf('NOTE: Launching rrdcheck Process Number %s for Type %s', $i, $type), false, 'RRDCHECK', POLLER_VERBOSITY_MEDIUM);
 
 		exec_background($php_binary, CACTI_PATH_BASE . "/poller_rrdcheck.php --type=$sub_type --child=$i" . ($debug ? ' --debug' : ''));
 	}
@@ -1107,9 +1109,9 @@ function rrdcheck_kill_running_processes() : void {
 	if (cacti_sizeof($processes)) {
 		foreach (cacti_process_registry_local_rows($processes) as $p) {
 			if (cacti_process_still_running((int) $p['pid'])) {
-				cacti_log(sprintf('WARNING: Killing rrdcheck %s PID %d due to another due to signal or overrun.', ucfirst($p['taskname']), $p['pid']), false, 'BOOST');
+				cacti_log(sprintf('WARNING: Killing rrdcheck %s PID %d due to another due to signal or overrun.', ucfirst($p['taskname']), $p['pid']), false, 'RRDCHECK');
 
-				cacti_process_kill((int) $p['pid'], SIGTERM, 'BOOST');
+				cacti_process_kill((int) $p['pid'], SIGTERM, 'RRDCHECK');
 			}
 
 			unregister_process($p['tasktype'], $p['taskname'], $p['taskid'], $p['pid']);
