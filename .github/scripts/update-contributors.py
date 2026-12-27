@@ -25,7 +25,7 @@ import os
 import re
 import subprocess
 from collections import Counter
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 REPO = os.environ.get("GITHUB_REPOSITORY") or "Cacti/cacti"
@@ -37,6 +37,9 @@ ABOUT = Path("about.php")
 FIRST_COMMIT = date(2002, 5, 18)
 HISTORY_START = "<!-- HISTORY:START - Updated by .github/scripts/update-contributors.py -->"
 HISTORY_END = "<!-- HISTORY:END -->"
+GROWTH_START = "<!-- GROWTH:START - Updated by .github/scripts/update-contributors.py -->"
+GROWTH_END = "<!-- GROWTH:END -->"
+GROWTH_YEARS = 3
 
 # about.php headings, in the order their members are listed in the README.
 ABOUT_GROUPS = ["Emeritus Members", "Active Developers", "Honorable Mentions"]
@@ -518,6 +521,83 @@ def update_history(today: date, commits: int, pending: str) -> None:
     README.write_text(f"{before}\n{history_sentence(today, commits)}\n{after}", encoding="utf-8")
 
 
+def merged_pull_requests(first: date, last: date, author: str = "") -> int:
+    # Public only, so a run with a maintainer's token counts the same as the workflow's.
+    # An incomplete search returns a low count. Text here makes int() raise, which keeps the old table.
+    jq = 'if .incomplete_results then "incomplete" else .total_count end'
+    query = f"org:{REPO.split('/')[0]} is:pr is:merged is:public merged:{first}..{last}{author}"
+    return int(run(["gh", "api", "-X", "GET", "search/issues", "-f", f"q={query}", "--jq", jq]))
+
+
+def growth_text(through: date, counts: list[list[int]], bots: int) -> str:
+    years = range(through.year - GROWTH_YEARS + 1, through.year + 1)
+    names = ["Commits to `develop`", "Pull requests merged in public Cacti repositories", "Official plugins"]
+    return "\n".join(
+        [
+            f"| Activity | {' | '.join(map(str, years))} |",
+            "|---" + "|---:" * GROWTH_YEARS + "|",
+            *(f"| {name} | {' | '.join(f'{count:,}' for count in row)} |" for name, row in zip(names, counts)),
+            "",
+            f"<sub>Counted through {through:%B} {through.day}, {through.year}. The {through.year} pull requests include"
+            f" {bots:,} opened by bots. Plugins are counted from the date their repository was created.</sub>",
+        ]
+    )
+
+
+def growth_table(through: date) -> str:
+    """Activity per year, up to and including the day in through."""
+    years = range(through.year - GROWTH_YEARS + 1, through.year + 1)
+    spans = [(date(year, 1, 1), min(date(year, 12, 31), through)) for year in years]
+    commits = [
+        # --since would stop at the first older commit, and dates are not in order.
+        int(run(["git", "rev-list", "--count", f"--since-as-filter={a}T00:00:00Z", f"--until={b}T23:59:59Z", "HEAD"]))
+        for a, b in spans
+    ]
+    merged = [merged_pull_requests(a, b) for a, b in spans]
+    bots = sum(merged_pull_requests(*spans[-1], f" author:app/{app}") for app in ("dependabot", "github-actions"))
+
+    endpoint = f"orgs/{REPO.split('/')[0]}/repos?type=public&per_page=100"
+    lines = run(["gh", "api", "--paginate", endpoint, "--jq", ".[] | @json"]).splitlines()
+    repos = [json.loads(line) for line in lines]
+    created = [repo["created_at"][:10] for repo in repos if repo["name"].startswith("plugin_") and repo["size"]]
+    plugins = [sum(day <= last.isoformat() for day in created) for _, last in spans]
+
+    return growth_text(through, [commits, merged, plugins], bots)
+
+
+def growth_block(text: str) -> tuple[str, date | None]:
+    """Text between the activity markers, and the last day it counts."""
+    match = re.search(re.escape(GROWTH_START) + "(.*?)" + re.escape(GROWTH_END), text, re.DOTALL)
+    if not match:
+        return "", None
+    counted = re.search(r"Counted through (\w+ \d+, \d+)\.", match[1])
+    return match[1], datetime.strptime(counted[1], "%B %d, %Y").date() if counted else None
+
+
+def update_growth(today: date, pending: str = "") -> None:
+    """Refresh the activity table once a month.
+
+    Counts stop at the end of the last whole month. A table already in the open
+    pull request is kept, so a rerun does not change it and dismiss approvals.
+    """
+    text = README.read_text(encoding="utf-8")
+    old, counted = growth_block(text)
+    through = today.replace(day=1) - timedelta(days=1)
+    if not old or (counted and counted >= through):
+        return
+    try:
+        table, _ = growth_block(pending)
+        # The branch of the open pull request can hold anything, so only this script's own text is kept.
+        written = re.escape(growth_text(through, [[0] * GROWTH_YEARS] * 3, 0)).replace(r"\ 0\ ", r"\ [\d,]+\ ")
+        if not re.fullmatch(f"\n{written}\n", table):
+            table = f"\n{growth_table(through)}\n"
+    except (subprocess.CalledProcessError, ValueError) as error:
+        # The contributor list does not depend on these counts.
+        print(f"activity table not refreshed: {error}")
+        return
+    README.write_text(text.replace(GROWTH_START + old, GROWTH_START + table), encoding="utf-8")
+
+
 def badge_evidence(badge: str, sources: list[str]) -> str:
     if not sources:
         return badge
@@ -586,7 +666,11 @@ def main() -> None:
     # Not a reason to open a pull request, so only refreshed along with one.
     if changed:
         commits = int(run(["git", "rev-list", "--count", "HEAD"]))
-        update_history(datetime.now(timezone.utc).date(), commits, pending_readme())
+        today = datetime.now(timezone.utc).date()
+        # First, because update_history() compares the rest of the README with the open pull request.
+        pending = pending_readme()
+        update_growth(today, pending)
+        update_history(today, commits, pending)
 
     summary = os.environ.get("CONTRIBUTOR_SUMMARY")
     if summary:
