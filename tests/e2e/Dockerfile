@@ -1,5 +1,5 @@
 # PHP-FPM runtime for the disposable browser fixture.
-FROM php:8.2.36-fpm-alpine3.24@sha256:dea99001700a53a56dd6d2ea88aa92e10dbcc9a1de2e60b42e0c24285682525c AS fixture
+FROM php:8.2.37-fpm-alpine3.24@sha256:c7179520fd4b068df53468d9f39daedbf92de8b8ce5ede5950b0dab4dddbfd64 AS fixture
 
 LABEL org.opencontainers.image.title="cacti-e2e-php" \
       org.opencontainers.image.source="https://github.com/Cacti/cacti" \
