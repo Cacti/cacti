@@ -39,7 +39,7 @@ function management_access(string $page, int $user, array $request, array $optio
 	static $pipes = [];
 
 	/* the probe loads other functions for each of these keys */
-	$kind = json_encode(['page' => $page] + array_intersect_key($options, array_flip(['write', 'template', 'draw_item', 'list'])), JSON_THROW_ON_ERROR);
+	$kind = json_encode(['page' => $page] + array_intersect_key($options, array_flip(['write', 'template', 'draw_item', 'list', 'draw_edit'])), JSON_THROW_ON_ERROR);
 
 	if (!isset($pipes[$kind])) {
 		$process = proc_open([PHP_BINARY, '-d', 'display_errors=stderr', $probe, $kind, 'serve'], [['pipe', 'r'], ['pipe', 'w'], STDERR], $opened);
@@ -931,6 +931,30 @@ test('the aggregate lists show the graphs the user may manage', function () : vo
 			->and($items(MANAGEMENT_ADMIN, 'false'))->toBe([1, 2, 3, 4, 5, 6, 7, 17]);
 	}
 });
+
+test('the edit page reports a missing aggregate graph when the request names none', function (array $request) : void {
+	foreach ([MANAGEMENT_ADMIN, MANAGEMENT_RESTRICTED] as $user) {
+		expect(management_aggregate($user, ['action' => 'edit'] + $request, ['draw_edit' => true]))
+			->toBe(['reached' => [], 'messages' => ['missing_aggregate'], 'location' => 'Location: aggregate_graphs.php']);
+	}
+})->with(['no id' => [[]], 'id 0' => [['id' => 0]]]);
+
+test('the New Graphs page opens the first device that it would also open by its id', function (int $method, array $sql, string $title) : void {
+	/* device 20 is the first by name, and is not permitted */
+	$options = ['method' => $method, 'sql' => ["UPDATE host SET description = 'a first' WHERE id = 20", 'DELETE FROM user_auth_perms WHERE user_id = 3 AND type = 1', ...$sql]];
+	$by_id   = static fn (int $host_id) : bool => management_access('graphs_new.php', MANAGEMENT_RESTRICTED, ['host_id' => $host_id], $options)['reached'] === [['graphs']];
+	$opened  = array_values(array_filter([20, 10, 11, 12], $by_id));
+
+	expect(management_access('graphs_new.php', MANAGEMENT_RESTRICTED, [], ['list' => true] + $options)['reached'][0][1])->toStartWith($title)
+		->and($opened[0] ?? 0)->toBe(['New Graphs [ own -' => 10, 'New Graphs [ own without graphs -' => 12, 'New Graphs [ Search' => 0][$title]);
+})->with([
+	'permissive'                        => [1, [], 'New Graphs [ own -'],
+	'restrictive, device only'          => [2, [], 'New Graphs [ own -'],
+	'device based'                      => [3, [], 'New Graphs [ own -'],
+	'template based, device only'       => [4, [], 'New Graphs [ own without graphs -'],
+	'restrictive, nothing permitted'    => [2, ['DELETE FROM user_auth_perms WHERE user_id = 3'], 'New Graphs [ Search'],
+	'template based, nothing permitted' => [4, ['DELETE FROM user_auth_perms WHERE user_id = 3'], 'New Graphs [ Search'],
+]);
 
 test('the New Graphs page shows and reloads only a device the user may use', function () : void {
 	foreach (['on', ''] as $hide_disabled) {

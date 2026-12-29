@@ -143,6 +143,40 @@ function new_graphs_require_device(int $host_id) : void {
 }
 
 /**
+ * Returns the device the page opens without a device in the request, which is the first one by
+ * description that the current user may use.
+ *
+ * @return array The id, description, hostname and host_template_id, or nothing without a device.
+ */
+function new_graphs_get_default_device() : array {
+	$total_rows = -1;
+	$hosts      = get_allowed_devices('', 'description', '1', $total_rows, (int) $_SESSION[SESS_USER_ID], 0, [], false);
+
+	if (cacti_sizeof($hosts)) {
+		return $hosts[0];
+	}
+
+	// that list needs a permitted graph under some permission methods, and new_graphs_require_device() does not
+	$hosts    = db_fetch_assoc("SELECT id FROM host WHERE deleted = '' ORDER BY description, id");
+	$host_ids = is_array($hosts) ? array_column($hosts, 'id') : [];
+
+	foreach (array_chunk($host_ids, 1000) as $chunk) {
+		$allowed = array_intersect($chunk, get_manageable_devices($chunk));
+
+		if (cacti_sizeof($allowed)) {
+			$host = db_fetch_row_prepared('SELECT id, description, hostname, host_template_id
+				FROM host
+				WHERE id = ?',
+				[reset($allowed)]);
+
+			return is_array($host) ? $host : [];
+		}
+	}
+
+	return [];
+}
+
+/**
  * Ends a request to create graphs on a device or from a graph template that would leave the
  * current user with a graph they may not manage, and returns them to the page.
  *
@@ -523,10 +557,7 @@ function graphs() : void {
 			WHERE id = ?',
 			[gfrv('host_id')]);
 	} else {
-		$total_rows = -1;
-
-		// the first device the user may use
-		$host = get_allowed_devices('', 'description', '1', $total_rows, (int) $_SESSION[SESS_USER_ID], 0, [], false)[0] ?? [];
+		$host = new_graphs_get_default_device();
 
 		if (cacti_sizeof($host)) {
 			srv('host_id', $host['id']);

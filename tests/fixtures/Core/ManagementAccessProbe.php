@@ -359,6 +359,13 @@ function get_graph_parent(int|string $id, string $direction) : int {
 	return 1;
 }
 
+function aggregate_prune_graphs(int $local_graph_id = 0) : void {
+}
+
+function validate_redirect_url(string $url, string $default) : string {
+	return $default;
+}
+
 /* these functions only record that the request reached them */
 foreach ([
 	'top_header', 'bottom_footer', 'csrf_require_post', 'add_tree_names_to_actions_array', 'input_validate_input_number',
@@ -369,7 +376,7 @@ foreach ([
 }
 
 foreach ([
-	'item', 'graph_edit', 'move_graph_group', 'api_delete_graphs', 'api_graph_change_device', 'api_reapply_suggested_graph_title',
+	'item', ...(empty($scenario['draw_edit']) ? ['graph_edit'] : []), 'move_graph_group', 'api_delete_graphs', 'api_graph_change_device', 'api_reapply_suggested_graph_title',
 	'data_edit', 'ds_edit', 'data_sources', 'api_data_source_remove_multi', 'api_data_source_change_host', 'api_data_source_enable',
 	'api_data_source_disable', 'api_reapply_suggested_data_source_data', 'api_graph_remove_multi', 'api_duplicate_graph',
 	'api_aggregate_remove_multi', 'api_aggregate_convert_template', 'api_aggregate_create', 'api_aggregate_convert_to_graph',
@@ -479,8 +486,8 @@ $slices = [
 	'lib/database.php'     => ['db_in_params', 'array_to_sql_or'],
 	'lib/graph_template_input.php' => ['graph_template_input_column_is_allowed', 'graph_template_input_value_is_allowed'],
 	'graphs.php'           => ['get_current_graph_template', 'form_save', 'form_actions', 'item_movedown', 'item_moveup', 'item_remove', 'graph_management_allowed', 'graph_management_require_allowed', 'graph_management_require_save', 'graph_management_with_data_sources', 'graph_management_selected_items', 'graph_management_require_data_sources'],
-	'graphs_new.php'       => ['form_save', 'host_new_graphs_save', 'store_get_selected_dq_index', 'new_graphs_require_allowed', 'new_graphs_require_device', 'host_reload_query', ...(empty($scenario['list']) ? [] : ['graphs'])],
-	'aggregate_graphs.php' => ['form_save', 'form_save_aggregate', 'form_actions', 'item_movedown', 'item_moveup', 'item_remove', 'aggregate_graph_require_allowed', 'aggregate_graph_get_local_id', 'aggregate_graph_require_save', 'aggregate_graph_selected_items', 'aggregate_graph_where', ...(empty($scenario['list']) ? [] : ['aggregate_graph', 'aggregate_items'])],
+	'graphs_new.php'       => ['form_save', 'host_new_graphs_save', 'store_get_selected_dq_index', 'new_graphs_require_allowed', 'new_graphs_require_device', 'new_graphs_get_default_device', 'host_reload_query', ...(empty($scenario['list']) ? [] : ['graphs'])],
+	'aggregate_graphs.php' => ['form_save', 'form_save_aggregate', 'form_actions', 'item_movedown', 'item_moveup', 'item_remove', 'aggregate_graph_require_allowed', 'aggregate_graph_get_local_id', 'aggregate_graph_require_save', 'aggregate_graph_selected_items', 'aggregate_graph_where', ...(empty($scenario['list']) ? [] : ['aggregate_graph', 'aggregate_items']), ...(empty($scenario['draw_edit']) ? [] : ['graph_edit'])],
 	'data_sources.php'     => ['form_save', 'form_actions', 'ds_rrd_add', 'ds_rrd_remove', 'ds_enable', 'ds_disable', 'data_source_authorized', 'data_source_require_authorized', 'data_sources_with_manageable_graphs'],
 ];
 

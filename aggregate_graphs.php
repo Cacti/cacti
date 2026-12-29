@@ -66,7 +66,7 @@ switch (grv('action')) {
 
 		break;
 	case 'edit':
-		// graph_edit() reports a missing graph
+		// without an id graph_edit() reports a missing graph, for every user
 		if ((int) gfrv('id') != 0) {
 			aggregate_graph_require_allowed((int) grv('id'));
 		}
@@ -1194,7 +1194,7 @@ function graph_edit() : bool {
 	// ====================================================
 
 	// purge any old graphs
-	aggregate_prune_graphs(grv('id'));
+	aggregate_prune_graphs((int) grv('id'));
 
 	if (isrv('reset')) {
 		$_SESSION['aggregate_referer'] = 'aggregate_graphs.php';
