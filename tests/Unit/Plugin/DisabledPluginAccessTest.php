@@ -337,3 +337,43 @@ test('include/auth.php blocks direct web, ajax, json, and text requests to disab
 	expect($core_plugins['stdout'])->toBe('PROBE_ALLOWED_REACHED')
 		->and($core_settings['stdout'])->toBe('PROBE_ALLOWED_REACHED');
 });
+
+test('a plugin whose directory is a symlink is recognised by the file that runs', function () : void {
+	$root = sys_get_temp_dir() . '/cacti-linked-plugin-' . bin2hex(random_bytes(6));
+
+	mkdir($root . '/cacti/plugins/inside', 0700, true);
+	mkdir($root . '/elsewhere/monitor-1.0', 0700, true);
+	mkdir($root . '/elsewhere/monitor-1.0-old', 0700, true);
+	mkdir($root . '/cacti/install', 0700, true);
+	symlink($root . '/elsewhere/monitor-1.0', $root . '/cacti/plugins/monitor');
+
+	$scripts = [
+		'/elsewhere/monitor-1.0/index.php'     => 'monitor',
+		'/elsewhere/monitor-1.0-old/index.php' => '',
+		'/cacti/plugins/monitor/index.php'     => 'monitor',
+		'/cacti/plugins/inside/index.php'      => 'inside',
+		'/cacti/plugins/index.php'             => '',
+		'/cacti/install/index.php'             => '',
+		'/cacti/index.php'                     => '',
+	];
+
+	try {
+		foreach (array_keys($scripts) as $script) {
+			touch($root . $script);
+		}
+
+		foreach ($scripts as $script => $plugin) {
+			expect(api_plugin_get_script_plugin($root . $script, '/index.php', $root . '/cacti/plugins', '/'))->toBe($plugin, $script);
+		}
+	} finally {
+		foreach (array_keys($scripts) as $script) {
+			if (is_file($root . $script)) {
+				unlink($root . $script);
+			}
+		}
+
+		unlink($root . '/cacti/plugins/monitor');
+		array_map('rmdir', [$root . '/cacti/plugins/inside', $root . '/cacti/plugins', $root . '/cacti/install', $root . '/cacti',
+			$root . '/elsewhere/monitor-1.0', $root . '/elsewhere/monitor-1.0-old', $root . '/elsewhere', $root]);
+	}
+});

@@ -1143,6 +1143,18 @@ function api_plugin_get_script_plugin(?string $script_filename = null, ?string $
 				}
 			}
 		}
+
+		// A symlinked plugin runs from its own directory, outside the plugins directory.
+		// Core pages sit next to the plugins directory and need no search.
+		if ($real_script !== false && $real_base !== false && dirname($real_script) !== dirname($real_base)) {
+			foreach (array_diff(scandir($real_base) ?: [], ['.', '..']) as $plugin) {
+				$real_plugin = realpath($real_base . '/' . $plugin);
+
+				if ($real_plugin !== false && str_starts_with($real_script, $real_plugin . DIRECTORY_SEPARATOR)) {
+					return $plugin;
+				}
+			}
+		}
 	}
 
 	$name = $script_name ?? (is_string($_SERVER['SCRIPT_NAME'] ?? null) ? $_SERVER['SCRIPT_NAME'] : '');

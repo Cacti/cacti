@@ -19,7 +19,7 @@
 
 require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 
-foreach (['resolve_executed_script', 'get_executed_script', 'get_current_page'] as $function) {
+foreach (['resolve_executed_script', 'get_page_scripts', 'get_executed_script', 'get_current_page'] as $function) {
 	cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/functions.php', $function, 'CurrentPageResolution');
 }
 
@@ -36,7 +36,7 @@ function current_page_served(array $files, string $path, array $options = [], ?s
 
 	$functions = "<?php\nfunction cacti_log(string \$message) : void { print 'LOGGED '; }\n";
 
-	foreach (['resolve_executed_script', 'get_executed_script', 'get_current_page'] as $function) {
+	foreach (['resolve_executed_script', 'get_page_scripts', 'get_executed_script', 'get_current_page'] as $function) {
 		$functions .= \Cacti\Tests\Helpers\PhpSource::functionDefinition((string) file_get_contents(dirname(__DIR__, 3) . '/lib/functions.php'), $function)['code'] . "\n";
 	}
 
@@ -112,6 +112,19 @@ it('keeps the named script only while it is running', function (string $named, a
 	'an unresolvable but identical name'   => ['gone.php', ['gone.php'], 'gone.php'],
 ]);
 
+it('counts only the page itself as the running script', function (array $frames, bool $router, array $expected) : void {
+	$trace = array_map(static fn (array $frame) : array => array_filter(['file' => $frame[0], 'function' => $frame[1]]), $frames);
+
+	expect(CurrentPageResolution\get_page_scripts($trace, $router))->toBe($expected);
+})->with([
+	'page that calls a function file' => [[['plugins.php', 'get_executed_script'], ['auth.php', 'plugin_check'], ['page.php', 'require']], false, ['page.php']],
+	'web server page'                 => [[['functions.php', 'get_executed_script'], ['page.php', 'get_current_page']], false, ['page.php']],
+	'router that includes a page'     => [[['plugins.php', 'get_executed_script'], ['auth.php', 'plugin_check'], ['page.php', 'require'], ['router.php', 'include']], true, ['page.php', 'router.php']],
+	'router with an include helper'   => [[['page.php', 'get_executed_script'], ['serve.php', 'require'], ['router.php', 'serve_page']], true, ['page.php', 'router.php']],
+	'router that calls a function'    => [[['functions.php', 'get_executed_script'], ['router.php', 'get_current_page']], true, ['router.php']],
+	'callback started by PHP'         => [[['page.php', 'get_executed_script'], [null, '{closure}']], false, []],
+]);
+
 it('does not accept a named script with a null byte', function () : void {
 	$page = $this->dir . '/page.php';
 
@@ -122,13 +135,19 @@ const CURRENT_PAGE_PRINT = "<?php require_once __DIR__ . '/functions.inc'; print
 
 it('names the running page in a web request', function (string $path, array $options, ?string $router, string $expected) : void {
 	$files = [
-		'page.php'     => CURRENT_PAGE_PRINT,
-		'other.php'    => CURRENT_PAGE_PRINT,
-		'prepend.php'  => '<?php $prepended = true;',
-		'include.php'  => "<?php require __DIR__ . '/page.php';",
-		'mismatch.php' => "<?php \$_SERVER['SCRIPT_FILENAME'] = __DIR__ . '/other.php'; require __DIR__ . '/page.php';",
-		'pass.php'     => '<?php return false;',
-		'late.php'     => "<?php require_once __DIR__ . '/functions.inc'; get_current_page(); register_shutdown_function(static function () { print get_current_page(); });",
+		'page.php'        => CURRENT_PAGE_PRINT,
+		'other.php'       => CURRENT_PAGE_PRINT,
+		'prepend.php'     => '<?php $prepended = true;',
+		'include.php'     => "<?php require __DIR__ . '/page.php';",
+		'mismatch.php'    => "<?php \$_SERVER['SCRIPT_FILENAME'] = __DIR__ . '/other.php'; require __DIR__ . '/page.php';",
+		'pass.php'        => '<?php return false;',
+		'late_router.php' => "<?php require __DIR__ . '/late.php';",
+		'helper.php'      => "<?php require_once __DIR__ . '/functions.inc'; function page_from_helper() { return get_current_page(); }",
+		'calls.php'       => "<?php require __DIR__ . '/helper.php'; print page_from_helper();",
+		'nested.php'      => "<?php require __DIR__ . '/page.php';",
+		'called.php'      => "<?php \$_SERVER['SCRIPT_FILENAME'] = __DIR__ . '/helper.php'; require __DIR__ . '/calls.php';",
+		'included.php'    => "<?php \$_SERVER['SCRIPT_FILENAME'] = __DIR__ . '/page.php'; require __DIR__ . '/nested.php';",
+		'late.php'        => "<?php require_once __DIR__ . '/functions.inc'; get_current_page(); register_shutdown_function(static function () { print get_current_page(); });",
 	];
 
 	expect(current_page_served($files, $path, $options, $router))->toBe($expected);
@@ -139,6 +158,9 @@ it('names the running page in a web request', function (string $path, array $opt
 	'page included by a router'               => ['page.php', [], 'include.php', 'page.php'],
 	'SCRIPT_FILENAME names a script not run'  => ['page.php', [], 'mismatch.php', 'mismatch.php'],
 	'shutdown function'                       => ['late.php', [], null, 'late.php'],
+	'shutdown function of an included page'   => ['late.php', [], 'late_router.php', 'late.php'],
+	'SCRIPT_FILENAME names a function file'   => ['page.php', [], 'called.php', 'called.php'],
+	'SCRIPT_FILENAME names an included file'  => ['page.php', [], 'included.php', 'included.php'],
 ]);
 
 it('names the script on the command line', function (string $script_name, string $script_filename, string $page) : void {
