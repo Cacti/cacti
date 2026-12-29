@@ -1167,7 +1167,7 @@ function api_plugin_is_enabled($plugin, $force = false) {
  * Extracts the plugin directory name when the current request executes a script inside the
  * plugins directory. Used as part of Cacti's lib functionality.
  *
- * @param string|null $script_filename Optional override for $_SERVER['SCRIPT_FILENAME'].
+ * @param string|null $script_filename Optional override for the path of the running script.
  * @param string|null $script_name Optional override for $_SERVER['SCRIPT_NAME'].
  * @param string|null $plugins_path Optional override for $config['base_path'] . '/plugins'.
  * @param string|null $url_path Optional override for $config['url_path'].
@@ -1177,7 +1177,7 @@ function api_plugin_is_enabled($plugin, $force = false) {
 function api_plugin_get_script_plugin($script_filename = null, $script_name = null, $plugins_path = null, $url_path = null) {
 	global $config;
 
-	$filename = $script_filename !== null ? (string) $script_filename : ((isset($_SERVER['SCRIPT_FILENAME']) && is_string($_SERVER['SCRIPT_FILENAME'])) ? $_SERVER['SCRIPT_FILENAME'] : '');
+	$filename = $script_filename !== null ? (string) $script_filename : get_executed_script();
 	$base     = $plugins_path !== null ? (string) $plugins_path : (!empty($config['base_path']) ? $config['base_path'] . '/plugins' : '');
 
 	if ($filename !== '' && $base !== '') {
@@ -1266,7 +1266,7 @@ function api_plugin_realm_is_disabled($realm_id, $force = false) {
  * functionality.
  *
  * @param int $realm_id The resolved realm ID for the current page.
- * @param string|null $script_filename Optional override for $_SERVER['SCRIPT_FILENAME'].
+ * @param string|null $script_filename Optional override for the path of the running script.
  * @param string|null $script_name Optional override for $_SERVER['SCRIPT_NAME'].
  * @param bool $force Bypass the per-request plugin status cache when true.
  *
