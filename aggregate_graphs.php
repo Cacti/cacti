@@ -1259,9 +1259,8 @@ function graph_edit() : bool {
 	} else {
 		raise_message('missing_aggregate', __('Aggregate Graph Accessed does not exist'), MESSAGE_LEVEL_ERROR);
 
-		$referer = validate_redirect_url($_SERVER['HTTP_REFERER'] ?? '', 'aggregate_graphs.php');
-
-		header('Location: ' . $referer);
+		// the referer can be this same address, for example after the graph was deleted
+		header('Location: aggregate_graphs.php');
 
 		exit;
 	}

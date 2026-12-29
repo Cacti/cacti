@@ -362,10 +362,6 @@ function get_graph_parent(int|string $id, string $direction) : int {
 function aggregate_prune_graphs(int $local_graph_id = 0) : void {
 }
 
-function validate_redirect_url(string $url, string $default) : string {
-	return $default;
-}
-
 /* these functions only record that the request reached them */
 foreach ([
 	'top_header', 'bottom_footer', 'csrf_require_post', 'add_tree_names_to_actions_array', 'input_validate_input_number',
@@ -491,6 +487,11 @@ $slices = [
 	'data_sources.php'     => ['form_save', 'form_actions', 'ds_rrd_add', 'ds_rrd_remove', 'ds_enable', 'ds_disable', 'data_source_authorized', 'data_source_require_authorized', 'data_sources_with_manageable_graphs'],
 ];
 
+if (!empty($scenario['draw_edit'])) {
+	array_push($slices['lib/html_utility.php'], 'validate_redirect_url', 'cacti_redirect_host_key');
+	array_push($slices['lib/functions.php'], 'is_urlencoded', 'sanitize_uri');
+}
+
 foreach (array_diff(['graphs.php', 'graphs_new.php', 'aggregate_graphs.php', 'data_sources.php'], [$scenario['page']]) as $page) {
 	unset($slices[$page]);
 }
@@ -543,6 +544,11 @@ $_REQUEST       = array_map(static fn (mixed $value) : mixed => is_int($value) ?
 /* the tests give the selection as JSON, and the form sends it serialized */
 if (isset($_REQUEST['selected_items'])) {
 	$_REQUEST['selected_items'] = serialize(array_map(strval(...), json_decode($_REQUEST['selected_items'], true, 512, JSON_THROW_ON_ERROR)));
+}
+
+if (isset($scenario['referer'])) {
+	$_SERVER['SERVER_NAME']  = 'cacti.example';
+	$_SERVER['HTTP_REFERER'] = $scenario['referer'];
 }
 
 $_POST          = $_REQUEST;

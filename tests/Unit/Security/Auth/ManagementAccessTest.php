@@ -939,7 +939,18 @@ test('the edit page reports a missing aggregate graph when the request names non
 	}
 })->with(['no id' => [[]], 'id 0' => [['id' => 0]]]);
 
-test('the New Graphs page opens the first device that it would also open by its id', function (int $method, array $sql, string $title) : void {
+/* the browser sends the same referer again after a redirect, so a redirect to it would not end */
+test('the edit page of a missing aggregate graph returns to the list and not to the referer', function (string $query) : void {
+	parse_str($query, $request);
+
+	expect(management_aggregate(MANAGEMENT_ADMIN, $request, ['draw_edit' => true, 'referer' => 'http://cacti.example/aggregate_graphs.php?' . $query]))
+		->toBe(['reached' => [], 'messages' => ['missing_aggregate'], 'location' => 'Location: aggregate_graphs.php']);
+})->with([
+	'no id'             => ['action=edit'],
+	'deleted meanwhile' => ['action=edit&tab=items&id=99'],
+]);
+
+test('the New Graphs page opens the first allowed device, or without one the first device it would open by its id', function (int $method, array $sql, string $title) : void {
 	/* device 20 is the first by name, and is not permitted */
 	$options = ['method' => $method, 'sql' => ["UPDATE host SET description = 'a first' WHERE id = 20", 'DELETE FROM user_auth_perms WHERE user_id = 3 AND type = 1', ...$sql]];
 	$by_id   = static fn (int $host_id) : bool => management_access('graphs_new.php', MANAGEMENT_RESTRICTED, ['host_id' => $host_id], $options)['reached'] === [['graphs']];
