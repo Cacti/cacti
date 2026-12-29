@@ -371,8 +371,9 @@ function html_graph_ordering_wire_env(PDO $conn) : void {
 	$_SESSION['sess_current_timespan_begin_now'] = time() - 3600;
 	$_SESSION['sess_current_timespan_end_now']   = time();
 
-	$_SERVER['SCRIPT_NAME'] = '/graph_view.php';
-	$_SERVER['PHP_SELF']    = '/graph_view.php';
+	$_SERVER['SCRIPT_NAME']     = '/graph_view.php';
+	$_SERVER['SCRIPT_FILENAME'] = dirname(__DIR__, 3) . '/graph_view.php';
+	$_SERVER['PHP_SELF']        = '/graph_view.php';
 
 	if (empty($_SERVER['REQUEST_URI'])) {
 		$_SERVER['REQUEST_URI'] = '/graph_view.php?action=preview';

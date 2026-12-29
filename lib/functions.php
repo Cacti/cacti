@@ -6752,6 +6752,12 @@ function get_browser_query_string() : string {
  * @return mixed The basename of the current script file
  */
 function get_current_page(bool $basename = true) : mixed {
+	/* Prefer the file that actually executed: under some path configurations
+	 * SCRIPT_NAME can carry a trailing name that is not the executed script. */
+	if ($basename && !empty($_SERVER['SCRIPT_FILENAME'])) {
+		return basename($_SERVER['SCRIPT_FILENAME']);
+	}
+
 	if (isset($_SERVER['SCRIPT_NAME']) && $_SERVER['SCRIPT_NAME'] != '') {
 		if ($basename) {
 			return basename($_SERVER['SCRIPT_NAME']);

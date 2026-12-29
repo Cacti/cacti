@@ -191,6 +191,7 @@ function sortable_keys(array $header) : array {
 function table_request(array $spec) : array {
 	$script                          = $spec['script'];
 	$_SERVER['SCRIPT_NAME']          = '/' . $script;
+	$_SERVER['SCRIPT_FILENAME']      = dirname(__DIR__, 3) . '/' . $script;
 	$_REQUEST                        = $spec['request'] ?? [];
 	$_SESSION                        = $spec['session'] ?? [];
 	$GLOBALS['fixture_natural_sort'] = $spec['natural'] ?? false;

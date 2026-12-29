@@ -126,8 +126,9 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
 $request_uri = (string) ($_SERVER['REQUEST_URI'] ?? '/');
 $path        = (string) parse_url($request_uri, PHP_URL_PATH);
 
-$_SERVER['SCRIPT_NAME'] = $path;
-$_SERVER['PHP_SELF']    = $path;
+$_SERVER['SCRIPT_NAME']     = $path;
+$_SERVER['SCRIPT_FILENAME'] = dirname(__DIR__, 3) . $path;
+$_SERVER['PHP_SELF']        = $path;
 
 // Authenticate as user 2 by default (policy_trees = deny, explicitly allowed tree 5 only).
 $as_user = isset($_GET['as_user']) && is_numeric($_GET['as_user']) ? (int) $_GET['as_user'] : 2;

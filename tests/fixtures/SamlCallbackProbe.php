@@ -42,7 +42,7 @@ function db_fetch_row_prepared(...$args) {
 }
 
 session_start();
-$_SERVER = array_merge($_SERVER, ['REQUEST_METHOD' => 'POST', 'HTTPS' => 'on', 'SERVER_PORT' => 443, 'HTTP_HOST' => 'cacti.fixture', 'SERVER_NAME' => 'cacti.fixture', 'SCRIPT_NAME' => '/login_sso.php', 'REQUEST_URI' => '/login_sso.php?action=acs&realm=1001']);
+$_SERVER = array_merge($_SERVER, ['REQUEST_METHOD' => 'POST', 'HTTPS' => 'on', 'SERVER_PORT' => 443, 'HTTP_HOST' => 'cacti.fixture', 'SERVER_NAME' => 'cacti.fixture', 'SCRIPT_NAME' => '/login_sso.php', 'SCRIPT_FILENAME' => dirname(__DIR__, 2) . '/login_sso.php', 'REQUEST_URI' => '/login_sso.php?action=acs&realm=1001']);
 $key     = openssl_pkey_new(['private_key_bits' => 2048]);
 $csr     = openssl_csr_new(['commonName' => 'fixture'], $key, ['digest_alg' => 'sha256']);
 $cert    = openssl_csr_sign($csr, null, $key, 1, ['digest_alg' => 'sha256']);

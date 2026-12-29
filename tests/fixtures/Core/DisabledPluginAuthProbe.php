@@ -260,6 +260,10 @@ api_plugin_load_realms();
 $_SESSION[SESS_USER_ID]  = 1;
 $_SESSION[SESS_USER_2FA] = time();
 
+if (!empty($scenario['signed_out'])) {
+	$_SESSION = [];
+}
+
 if (($scenario['mode'] ?? '') === 'plugins') {
 	$plugins_integrated = ['spikekill', 'clog', 'realtime'];
 	$assert             = static function (bool $condition, string $message) : void {

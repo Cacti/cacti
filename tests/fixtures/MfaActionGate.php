@@ -46,6 +46,7 @@ namespace Cacti\Auth {
 	$GLOBALS['mfa_gate_confirmed'] = false;
 	$GLOBALS['mfa_gate_passed']    = false;
 	$_SERVER['SCRIPT_NAME']        = '/auth_profile.php';
+	$_SERVER['SCRIPT_FILENAME']    = dirname(__DIR__, 2) . '/auth_profile.php';
 	$_SESSION[SESS_USER_ID]        = 21;
 	$_REQUEST                      = match ($argv[1]) {
 		'scalar'  => ['action' => 'disable_2fa'],

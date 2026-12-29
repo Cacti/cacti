@@ -55,6 +55,7 @@ cat > /var/www/html/basic-auth-endpoint.php <<'PHP'
 if (function_exists('opcache_invalidate')) { opcache_invalidate(__DIR__ . '/include/config.php', true); }
 $_SERVER['PHP_SELF'] = '/index.php';
 $_SERVER['SCRIPT_NAME'] = '/index.php';
+$_SERVER['SCRIPT_FILENAME'] = __DIR__ . '/index.php';
 // Pages that admit the guest account (graph_view.php and friends) set this first.
 if (isset($_GET['guest_page'])) { $guest_account = true; }
 require __DIR__ . '/include/auth.php';

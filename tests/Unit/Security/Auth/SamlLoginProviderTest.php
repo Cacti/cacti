@@ -74,7 +74,7 @@ beforeEach(function () {
 	$this->samlState                    = [$_SERVER, $_POST, $_SESSION ?? [], $config[OPTIONS_CLI]['base_url'] ?? null];
 	$config[OPTIONS_CLI]['base_url']    = 'https://cacti.fixture';
 	$_SERVER                            = array_merge($_SERVER, ['REQUEST_METHOD' => 'POST', 'HTTPS' => 'on', 'SERVER_PORT' => 443,
-		'HTTP_HOST'                                                                  => 'cacti.fixture', 'SERVER_NAME' => 'cacti.fixture', 'SCRIPT_NAME' => '/login_sso.php',
+		'HTTP_HOST'                                                                  => 'cacti.fixture', 'SERVER_NAME' => 'cacti.fixture', 'SCRIPT_NAME' => '/login_sso.php', 'SCRIPT_FILENAME' => dirname(__DIR__, 4) . '/login_sso.php',
 		'REQUEST_URI'                                                                => '/login_sso.php?action=acs&realm=1001']);
 	$_SESSION                           = [];
 });
