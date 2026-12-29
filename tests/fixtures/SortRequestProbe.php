@@ -37,6 +37,7 @@ require_once $root . '/lib/html_utility.php';
 require_once $root . '/lib/html.php';
 require_once $root . '/include/global_languages.php';
 
+$_SERVER['SCRIPT_FILENAME'] = $root . $spec['script'];
 $_SERVER['SCRIPT_NAME'] = $spec['script'];
 $_SESSION               = $spec['session'] ?? [];
 $_REQUEST               = $spec['request'] ?? [];

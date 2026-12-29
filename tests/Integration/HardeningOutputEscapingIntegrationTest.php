@@ -91,6 +91,7 @@ t_ok(strpos(filter_value('L', '', 'https://example.test/x'), 'href="https://exam
 
 /* ---- draw_navigation_text url escaping ---- */
 $_SERVER['SCRIPT_NAME'] = '/zzprobe_nav.php';
+$_SERVER['SCRIPT_FILENAME'] = $root . $_SERVER['SCRIPT_NAME'];
 $_SERVER['REQUEST_URI'] = '/zzprobe_nav.php';
 $_GET = array(); $_REQUEST = array();
 $GLOBALS['navigation'] = array(
@@ -114,6 +115,7 @@ db_execute("INSERT INTO plugin_config (directory,name,status,author,webpage,vers
 $x10 = render_sub(
 	"chdir(" . var_export($root, true) . "); \$config=array();\n" .
 	"\$_SERVER['REQUEST_METHOD']='GET'; \$_SERVER['SCRIPT_NAME']='/plugins.php'; \$_SERVER['REQUEST_URI']='/plugins.php'; \$_SERVER['HTTP_HOST']='localhost';\n" .
+	"\$_SERVER['SCRIPT_FILENAME']=getcwd() . \$_SERVER['SCRIPT_NAME'];\n" .
 	"\$_GET=array('header'=>'false'); \$_REQUEST=\$_GET;\n" .
 	"include('./include/global.php'); \$_SESSION['sess_user_id']=1;\n" .
 	"ob_start(); include('./plugins.php'); echo ob_get_clean();\n"
@@ -128,6 +130,7 @@ db_execute("DELETE FROM colors WHERE hex='a1b2c3'");
 $d6 = render_sub(
 	"chdir(" . var_export($root, true) . "); \$config=array();\n" .
 	"\$_SERVER['REQUEST_METHOD']='GET'; \$_SERVER['SCRIPT_NAME']='/color.php'; \$_SERVER['REQUEST_URI']='/color.php'; \$_SERVER['HTTP_HOST']='localhost';\n" .
+	"\$_SERVER['SCRIPT_FILENAME']=getcwd() . \$_SERVER['SCRIPT_NAME'];\n" .
 	"\$_GET=array('action'=>''); \$_REQUEST=\$_GET;\n" .
 	"include('./include/global.php'); \$_SESSION['sess_user_id']=1;\n" .
 	"ob_start(); include('./color.php'); ob_end_clean();\n" .
