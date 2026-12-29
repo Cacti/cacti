@@ -86,7 +86,7 @@ describe('key authentication', function () {
 		$new = rest_api_key_generate();
 		$key = ['id' => 5, 'user_id' => 3, 'secret_hash' => rest_api_key_hash($new['secret']), 'allowed_cidrs' => '', 'revoked' => '', 'expires' => null, 'grace_until' => null];
 
-		key_lifecycle_db($key, ['id' => 3, 'enabled' => 'on', 'locked' => 'on']);
+		key_lifecycle_db($key, ['id' => 3, 'enabled' => 'on', 'locked' => 'on', 'failed_attempts' => '0', 'lastfail' => '0']);
 		expect(rest_api_key_authenticate($new['token'], '192.0.2.1'))->toBe('user_disabled');
 
 		key_lifecycle_db($key, ['id' => 3, 'enabled' => 'on', 'locked' => '']);
@@ -95,6 +95,53 @@ describe('key authentication', function () {
 		$selects = array_filter(array_column($GLOBALS['rest_api_test_sql'], 0), fn (string $sql): bool => str_contains($sql, 'FROM user_auth'));
 		expect(implode("\n", $selects))->toContain('locked');
 	});
+
+	it('accepts the owner of a key again once a lock from failed sign-ins has expired', function (array $account, array $settings, bool $accepted) {
+		$new = rest_api_key_generate();
+		$key = ['id' => 5, 'user_id' => 3, 'secret_hash' => rest_api_key_hash($new['secret']), 'allowed_cidrs' => '', 'revoked' => '', 'expires' => null, 'grace_until' => null];
+
+		// seconds since the last failed sign-in, or null when none is on record
+		$account['lastfail'] = $account['lastfail'] === null ? 0 : time() - $account['lastfail'];
+
+		$GLOBALS['rest_api_test_settings'] = $settings + ['secpass_lockfailed' => '3', 'secpass_unlocktime' => '10'];
+		key_lifecycle_db($key, $account + ['id' => 3, 'username' => 'api', 'enabled' => 'on', 'locked' => 'on', 'failed_attempts' => '3']);
+
+		$result = rest_api_key_authenticate($new['token'], '192.0.2.1');
+
+		expect(is_array($result) ? 'accepted' : $result)->toBe($accepted ? 'accepted' : 'user_disabled');
+
+		// the account itself stays as it is: only a sign-in or an administrator unlocks it
+		expect(implode("\n", array_column($GLOBALS['rest_api_test_sql'], 0)))->not->toContain('UPDATE');
+	})->with([
+		'unlock time passed'                      => [['lastfail' => 660], [], true],
+		'unlock time not reached'                 => [['lastfail' => 540], [], false],
+		'last failure in the future'              => [['lastfail' => -86400], [], false],
+		'unlock time above one day, day passed'   => [['lastfail' => 86460], ['secpass_unlocktime' => '99999'], true],
+		'unlock time above one day, not passed'   => [['lastfail' => 86340], ['secpass_unlocktime' => '99999'], false],
+		'automatic unlock disabled'               => [['lastfail' => 660], ['secpass_unlocktime' => '0'], false],
+		'account locking disabled'                => [['lastfail' => 660, 'failed_attempts' => '0'], ['secpass_lockfailed' => '0'], false],
+		'settings missing'                        => [['lastfail' => 660, 'failed_attempts' => '0'], ['secpass_lockfailed' => '', 'secpass_unlocktime' => ''], false],
+		'administrator, no failure'               => [['lastfail' => null, 'failed_attempts' => '0'], [], false],
+		'administrator, count reached, no time'   => [['lastfail' => null], [], false],
+		'administrator, after a few failures'     => [['lastfail' => 660, 'failed_attempts' => '2'], [], false],
+		'more failures than the limit'            => [['lastfail' => 660, 'failed_attempts' => '4'], [], false],
+		'disabled account'                        => [['lastfail' => 660, 'enabled' => ''], [], false],
+	]);
+
+	it('reports a wrong secret, a revoked key or a denied address before it looks at the lock', function (array $change, string $reason) {
+		$new = rest_api_key_generate();
+		$key = ['id' => 5, 'user_id' => 3, 'secret_hash' => rest_api_key_hash($new['secret']), 'allowed_cidrs' => '', 'revoked' => '', 'expires' => null, 'grace_until' => null];
+
+		$GLOBALS['rest_api_test_settings'] = ['secpass_lockfailed' => '3', 'secpass_unlocktime' => '10'];
+		key_lifecycle_db($change + $key, ['id' => 3, 'username' => 'api', 'enabled' => 'on', 'locked' => 'on', 'failed_attempts' => '3', 'lastfail' => time() - 660]);
+
+		expect(rest_api_key_authenticate($new['token'], '192.0.2.1'))->toBe($reason);
+		expect(implode("\n", array_column($GLOBALS['rest_api_test_sql'], 0)))->not->toContain('user_auth')->not->toContain('UPDATE');
+	})->with([
+		'wrong secret'   => [['secret_hash' => str_repeat('0', 64)], 'invalid'],
+		'revoked'        => [['revoked' => 'on'], 'revoked'],
+		'denied address' => [['allowed_cidrs' => '10.0.0.0/8'], 'cidr'],
+	]);
 
 	it('reports an unknown prefix as invalid without revealing it', function () {
 		key_lifecycle_db([], []);

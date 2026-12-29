@@ -797,6 +797,30 @@ function rest_api_key_status_label(string $status) : string {
 }
 
 /**
+ * Whether a lock came from failed sign-ins and Cacti's Auto Unlock time for it has passed.
+ *
+ * Cacti lifts such a lock only at the next sign-in, which an account used only through the API never makes.
+ * Nothing is written here: the account stays locked for sign-in until Cacti or an administrator unlocks it.
+ *
+ * Cacti does not record who locked an account. Failed sign-ins lock it when their count reaches Lock Accounts,
+ * and sign-ins to a locked account are not counted, so the count stays equal to that setting. An administrator's
+ * lock normally leaves the count below it. Any count but the exact one is treated as an administrator's lock.
+ *
+ * @param RestApiRow $user The failed_attempts and lastfail columns of the locked account.
+ *
+ * @return bool
+ */
+function rest_api_lock_expired(array $user) : bool {
+	$limit   = (int) read_config_option('secpass_lockfailed');
+	$minutes = min((int) read_config_option('secpass_unlocktime'), 1440);
+	$failed  = (int) $user['lastfail'];
+
+	return $limit > 0 && $minutes > 0 && $failed > 0
+		&& (int) $user['failed_attempts'] === $limit
+		&& time() - $failed > $minutes * 60;
+}
+
+/**
  * Authenticate a bearer token.
  *
  * @param string $token Presented token.
@@ -835,13 +859,13 @@ function rest_api_key_authenticate(string $token, string $ip) : array|string {
 		return 'cidr';
 	}
 
-	$user = rest_api_row(db_fetch_row_prepared('SELECT id, username, full_name, email_address, enabled, locked
+	$user = rest_api_row(db_fetch_row_prepared('SELECT id, username, full_name, email_address, enabled, locked, failed_attempts, lastfail
 		FROM user_auth
 		WHERE id = ?',
 		[$key['user_id']]));
 
-	// sign-in refuses a locked account too, whether an administrator or failed logins locked it
-	if (!cacti_sizeof($user) || $user['enabled'] != 'on' || $user['locked'] == 'on') {
+	// sign-in refuses a locked account too, until the unlock time of a lock from failed logins has passed
+	if (!cacti_sizeof($user) || $user['enabled'] != 'on' || ($user['locked'] == 'on' && !rest_api_lock_expired($user))) {
 		return 'user_disabled';
 	}
 
