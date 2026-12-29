@@ -14,8 +14,8 @@
 
 /*
  * include/auth.php decides from the page name whether a request needs a login
- * and which realm it needs. Both must follow the file that ran, not a trailing
- * name in SCRIPT_NAME. Each case runs the real include/auth.php in its own
+ * and which realm it needs. Both must follow the file that runs, also when
+ * SCRIPT_NAME names another page. Each case runs the real include/auth.php in its own
  * process against an in-memory database.
  */
 
@@ -62,8 +62,8 @@ test('a signed-out request for a protected page is asked to log in', function (s
 		->and($output)->not->toContain('PROBE_ALLOWED_REACHED');
 })->with(['settings.php', 'plugins/monitor/monitor.php']);
 
-test('a trailing name does not exempt a protected page from login', function (string $file, string $name) : void {
-	$output = executed_page_auth_output($file, '/cacti/' . $file . '/' . $name, ['signed_out' => true, 'auth_text' => true]);
+test('login is required by the page that runs, whatever page SCRIPT_NAME names', function (string $file, string $named) : void {
+	$output = executed_page_auth_output($file, '/cacti/' . $named, ['signed_out' => true, 'auth_text' => true]);
 
 	expect($output)->toContain('You must be logged in to access this area of Cacti.')
 		->and($output)->not->toContain('PROBE_ALLOWED_REACHED');
@@ -75,21 +75,21 @@ test('the pages that need no login stay exempt', function (string $page) : void 
 	expect($output)->toBe('PROBE_ALLOWED_REACHED');
 })->with(EXECUTED_PAGE_NO_LOGIN);
 
-test('the realm of the executed page is required', function (string $trailing) : void {
-	$output = executed_page_auth_output('settings.php', '/cacti/settings.php' . $trailing, ['deny_user' => true]);
+test('the realm of the page that runs is required, whatever page SCRIPT_NAME names', function (string $named) : void {
+	$output = executed_page_auth_output('settings.php', '/cacti/' . $named, ['deny_user' => true]);
 
 	expect($output)->toContain('You are not permitted to access this section of Cacti.')
 		->and($output)->not->toContain('PROBE_ALLOWED_REACHED');
 })->with([
-	'no trailing name'              => [''],
-	'name of a page the user has'   => ['/index.php'],
-	'name of a page with no realm'  => ['/about.php'],
+	'the same page'              => ['settings.php'],
+	'a page the user may open'   => ['index.php'],
+	'a page that needs no realm' => ['about.php'],
 ]);
 
-test('a user with the realm of the executed page is let in', function (string $file, string $script_name) : void {
-	expect(executed_page_auth_output($file, $script_name))->toBe('PROBE_ALLOWED_REACHED');
+test('a user with the realm of the page that runs is let in', function (string $file, string $named) : void {
+	expect(executed_page_auth_output($file, '/cacti/' . $named))->toBe('PROBE_ALLOWED_REACHED');
 })->with([
-	'core page'                      => ['settings.php', '/cacti/settings.php'],
-	'core page with trailing name'   => ['settings.php', '/cacti/settings.php/extra.php'],
-	'plugin page'                    => ['plugins/monitor/monitor.php', '/cacti/plugins/monitor/monitor.php'],
+	'core page'                             => ['settings.php', 'settings.php'],
+	'core page when another page is named'  => ['settings.php', 'unregistered.php'],
+	'plugin page'                           => ['plugins/monitor/monitor.php', 'plugins/monitor/monitor.php'],
 ]);

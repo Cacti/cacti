@@ -48,23 +48,25 @@ set -euo pipefail
 php -r 'file_put_contents("/tmp/cacti-basic-passwords", "basic_one:" . password_hash("fixture-pass", PASSWORD_BCRYPT) . "\nbasic_two:" . password_hash("fixture-pass", PASSWORD_BCRYPT) . "\nbasic_three:" . password_hash("fixture-pass", PASSWORD_BCRYPT) . "\no\x27brien:" . password_hash("fixture-pass", PASSWORD_BCRYPT) . "\nobrien:" . password_hash("fixture-pass", PASSWORD_BCRYPT) . "\n");'
 chmod 644 /tmp/cacti-basic-passwords
 cp /var/www/html/include/config.php /tmp/basic-original-config.php
-cat > /var/www/html/basic-auth-endpoint.php <<'PHP'
+# The page is named by the file that runs, so the endpoint is an index.php.
+mkdir -p /var/www/html/basic-auth-endpoint
+cat > /var/www/html/basic-auth-endpoint/index.php <<'PHP'
 <?php
 // Disposable test endpoint; the production authentication entry point runs unchanged.
 // Config changes in this test must not wait for OPcache's timestamp interval.
-if (function_exists('opcache_invalidate')) { opcache_invalidate(__DIR__ . '/include/config.php', true); }
+if (function_exists('opcache_invalidate')) { opcache_invalidate('/var/www/html/include/config.php', true); }
 $_SERVER['PHP_SELF'] = '/index.php';
 $_SERVER['SCRIPT_NAME'] = '/index.php';
-$_SERVER['SCRIPT_FILENAME'] = __DIR__ . '/index.php';
 // Pages that admit the guest account (graph_view.php and friends) set this first.
 if (isset($_GET['guest_page'])) { $guest_account = true; }
-require __DIR__ . '/include/auth.php';
+chdir('/var/www/html');
+require '/var/www/html/include/auth.php';
 header('Content-Type: application/json');
 print json_encode(['user_id' => (int) $_SESSION[SESS_USER_ID]]);
 PHP
 cat > /etc/apache2/conf-available/cacti-basic-test.conf <<'APACHE'
-Alias /basic-verified.php /var/www/html/basic-auth-endpoint.php
-Alias /basic-unverified.php /var/www/html/basic-auth-endpoint.php
+Alias /basic-verified.php /var/www/html/basic-auth-endpoint/index.php
+Alias /basic-unverified.php /var/www/html/basic-auth-endpoint/index.php
 <Location /basic-verified.php>
     AuthType Basic
     AuthName "Cacti test"

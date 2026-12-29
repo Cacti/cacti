@@ -1107,7 +1107,7 @@ function api_plugin_is_enabled(string $plugin, bool $force = false) : bool {
  * Extracts the plugin directory name when the current request executes a script
  * inside the plugins directory.
  *
- * @param ?string $script_filename Optional override for $_SERVER['SCRIPT_FILENAME'].
+ * @param ?string $script_filename Optional override for the path of the running script.
  * @param ?string $script_name     Optional override for $_SERVER['SCRIPT_NAME'].
  * @param ?string $plugins_path    Optional override for CACTI_PATH_PLUGINS.
  * @param ?string $url_path        Optional override for CACTI_PATH_URL.
@@ -1116,7 +1116,7 @@ function api_plugin_is_enabled(string $plugin, bool $force = false) : bool {
  */
 function api_plugin_get_script_plugin(?string $script_filename = null, ?string $script_name = null,
 	?string $plugins_path = null, ?string $url_path = null) : string {
-	$filename = $script_filename ?? (is_string($_SERVER['SCRIPT_FILENAME'] ?? null) ? $_SERVER['SCRIPT_FILENAME'] : '');
+	$filename = $script_filename ?? get_executed_script();
 	$base     = $plugins_path ?? (defined('CACTI_PATH_PLUGINS') ? (string) CACTI_PATH_PLUGINS : '');
 
 	if ($filename !== '' && $base !== '') {
@@ -1200,7 +1200,7 @@ function api_plugin_realm_is_disabled(int $realm_id, bool $force = false) : bool
  * plugin, either by script path inside CACTI_PATH_PLUGINS or by plugin realm ID.
  *
  * @param int     $realm_id        The resolved realm ID for the current page.
- * @param ?string $script_filename Optional override for $_SERVER['SCRIPT_FILENAME'].
+ * @param ?string $script_filename Optional override for the path of the running script.
  * @param ?string $script_name     Optional override for $_SERVER['SCRIPT_NAME'].
  * @param bool    $force           Bypass the per-request plugin status cache when true.
  */

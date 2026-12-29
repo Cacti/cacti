@@ -138,7 +138,7 @@ function header(string $value) : void {
 	$GLOBALS['fixture_headers'][] = $value;
 }
 
-foreach (['lib/functions.php' => ['sanitize_sql_column', 'get_current_page', 'get_current_script_name'],
+foreach (['lib/functions.php' => ['sanitize_sql_column', 'resolve_executed_script', 'get_executed_script', 'get_current_page', 'get_current_script_name'],
 	'lib/html_utility.php'       => ['validate_store_request_vars', 'update_order_string', 'get_order_string', 'validate_sort_column',
 		'cacti_validate_sort_column', 'remove_column_from_order_string', 'get_order_string_page'],
 	'lib/html.php'      => ['html_header_sort_register', 'html_header_sort_order', 'html_header_sort_column',
