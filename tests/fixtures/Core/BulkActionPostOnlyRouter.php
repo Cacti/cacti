@@ -200,6 +200,10 @@ function graph_management_selected_items(array $ids) : array {
 	return $ids;
 }
 
+function aggregate_graph_selected_items(array $ids) : array {
+	return $ids;
+}
+
 function get_manageable_data_sources(array $ids) : array {
 	return $ids;
 }

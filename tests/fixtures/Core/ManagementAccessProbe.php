@@ -2,8 +2,8 @@
 // Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
 
 /*
- * Runs one graphs.php, graphs_new.php or data_sources.php request through the unchanged action
- * switch, form_save(), form_actions() and item functions of the page, with the
+ * Runs one graphs.php, graphs_new.php, aggregate_graphs.php or data_sources.php request through
+ * the unchanged action switch, form_save(), form_actions() and item functions of the page, with the
  * unchanged permission functions of lib/auth.php reading an SQLite database.
  * The pages, saves and bulk functions behind the checks only record that the
  * request reached them. A refused request ends the process, so the verdict is
@@ -12,7 +12,7 @@
  *   php ManagementAccessProbe.php '{"page": "graphs.php", "user": 3, "request": {...}}'
  *
  * With "serve" as the second argument the first one holds only the keys that
- * decide which functions exist (page, write, template and draw_item). The probe
+ * decide which functions exist (page, write, template, draw_item and list). The probe
  * loads them once, then reads one request a line from the standard input and
  * forks for each, so a request that exits ends only its fork. That needs the
  * pcntl and posix extensions.
@@ -30,11 +30,14 @@
  * and graph 2 item 22. Data source 9 is on device 12, which has no graphs and
  * which user 3 may use.
  *
+ * Aggregate graph 7 is row 70 of the aggregate graphs. The tests add others with "sql".
+ *
  * The scenario adds rows with "sql", lets a save go on to the rows it writes with
  * "write", runs the template change of lib/template.php with "template", offers the
  * graph template in "output_type" on the Change Graph Template confirmation, and
  * makes every query that contains the text in "fail" fail. With "saved_host" a save
- * also records its device.
+ * also records its device. With "list" the aggregate graph lists and the New Graphs page run
+ * up to the rows or the title they show.
  */
 
 namespace CactiManagementAccessProbe;
@@ -44,6 +47,8 @@ if (PHP_SAPI !== 'cli') {
 
 	exit;
 }
+
+define('CACTI_PATH_URL', '/');
 
 $serving   = false;
 $linesFile = '';
@@ -65,6 +70,10 @@ register_shutdown_function(static function () : void {
 
 	if (isset($GLOBALS['scenario']['fail'])) {
 		$GLOBALS['out']['cached'] = $_SESSION[SESS_SIMPLE_PERMS] ?? [];
+	}
+
+	while (ob_get_level() > 0) {
+		ob_end_clean();
 	}
 
 	if ($GLOBALS['serving'] === false) {
@@ -220,7 +229,7 @@ function get_common_graph_templates(array $graph) : string {
 function form_continue_confirmation(array $form_data) : void {
 	reached('confirm', $form_data['general']['item_array'], $form_data['general']['item_list']);
 
-	if (gnrv('drp_action') == '1') {
+	if (gnrv('drp_action') == '1' && isset($form_data['options'][1]['extra'])) {
 		$type = $form_data['options'][1]['extra']['delete_type'];
 
 		reached('delete types', array_map(intval(...), isset($type['items']) ? array_values(array_column($type['items'], 'radio_value')) : array_keys($type['options'])));
@@ -238,14 +247,18 @@ if (empty($scenario['write'])) {
 	\cacti_fixture_source_function($root . '/graphs.php', 'parse_validate_graph_template_id', __NAMESPACE__);
 }
 
-function template_row_belongs_to(string $table, int $id, int $object_id, bool $live) : bool {
-	if (!empty($GLOBALS['scenario']['write']) || str_starts_with(grv('action'), 'item_') || grv('action') === 'rrd_remove') {
-		return true;
+if ($scenario['page'] === 'aggregate_graphs.php') {
+	\cacti_fixture_source_function($root . '/lib/template.php', 'template_row_belongs_to', __NAMESPACE__);
+} else {
+	function template_row_belongs_to(string $table, int $id, int $object_id, bool $live) : bool {
+		if (!empty($GLOBALS['scenario']['write']) || str_starts_with(grv('action'), 'item_') || grv('action') === 'rrd_remove') {
+			return true;
+		}
+
+		reached('save');
+
+		exit;
 	}
-
-	reached('save');
-
-	exit;
 }
 
 function sql_save(array $save, string $table) : int {
@@ -356,9 +369,12 @@ foreach ([
 }
 
 foreach ([
-	'item', 'graph_edit', 'graphs', 'move_graph_group', 'api_delete_graphs', 'api_graph_change_device', 'api_reapply_suggested_graph_title',
+	'item', 'graph_edit', 'move_graph_group', 'api_delete_graphs', 'api_graph_change_device', 'api_reapply_suggested_graph_title',
 	'data_edit', 'ds_edit', 'data_sources', 'api_data_source_remove_multi', 'api_data_source_change_host', 'api_data_source_enable',
 	'api_data_source_disable', 'api_reapply_suggested_data_source_data', 'api_graph_remove_multi', 'api_duplicate_graph',
+	'api_aggregate_remove_multi', 'api_aggregate_convert_template', 'api_aggregate_create', 'api_aggregate_convert_to_graph',
+	'api_aggregate_associate', 'api_aggregate_disassociate', 'reports_add_graphs', 'api_tree_item_save', 'run_data_query',
+	'aggregate_graph_templates_graph_save', 'push_out_aggregates',
 ] as $name) {
 	eval('namespace ' . __NAMESPACE__ . '; function ' . $name . '(mixed ...$args) : bool { reached(\'' . $name . '\', ...$args); return true; }');
 }
@@ -370,6 +386,52 @@ function db_fetch_insert_id() : int {
 if (!empty($scenario['write']) || !empty($scenario['draw_item'])) {
 	function __esc(string $text, mixed ...$args) : string {
 		return $text;
+	}
+}
+
+if (empty($scenario['list'])) {
+	foreach (['graphs', 'aggregate_graph', 'aggregate_items'] as $name) {
+		eval('namespace ' . __NAMESPACE__ . '; function ' . $name . '() : void { reached(\'' . $name . '\'); }');
+	}
+} else {
+	foreach (['draw_aggregate_filter', 'form_start', 'form_end', 'html_start_box', 'html_end_box', 'html_header_sort_checkbox', 'form_alternate_row', 'form_end_row', 'form_selectable_cell', 'form_selectable_ecell', 'draw_actions_dropdown', 'purge_old_graphs', 'validate_store_request_vars', 'form_hidden_box'] as $name) {
+		eval('namespace ' . __NAMESPACE__ . '; function ' . $name . '(mixed ...$args) : void {}');
+	}
+
+	foreach (['get_order_string', 'title_trim', 'filter_value', 'validate_is_regex'] as $name) {
+		eval('namespace ' . __NAMESPACE__ . '; function ' . $name . '(mixed ...$args) : string { return \'\'; }');
+	}
+
+	function __esc(string $text, mixed ...$args) : string {
+		return vsprintf($text, $args);
+	}
+
+	function html_nav_bar(string $url, int $pages, int $page, int $rows, int $total_rows, mixed ...$args) : string {
+		reached('rows', $total_rows);
+
+		return '';
+	}
+
+	function form_checkbox_cell(string $title, int $id) : void {
+		reached('row', $id);
+	}
+
+	/* the New Graphs page names its device in the title of the filter */
+	function draw_graphs_new_filter(bool $render, string $label, mixed $host, array $queries) : never {
+		reached('title', $label);
+
+		exit;
+	}
+
+	class CactiTableFilter {
+		public function __construct(mixed ...$args) {
+		}
+
+		public function set_filter_array(array $filters) : void {
+		}
+
+		public function render() : void {
+		}
 	}
 }
 
@@ -417,11 +479,12 @@ $slices = [
 	'lib/database.php'     => ['db_in_params', 'array_to_sql_or'],
 	'lib/graph_template_input.php' => ['graph_template_input_column_is_allowed', 'graph_template_input_value_is_allowed'],
 	'graphs.php'           => ['get_current_graph_template', 'form_save', 'form_actions', 'item_movedown', 'item_moveup', 'item_remove', 'graph_management_allowed', 'graph_management_require_allowed', 'graph_management_require_save', 'graph_management_with_data_sources', 'graph_management_selected_items', 'graph_management_require_data_sources'],
-	'graphs_new.php'       => ['form_save', 'host_new_graphs_save', 'store_get_selected_dq_index', 'new_graphs_require_allowed'],
+	'graphs_new.php'       => ['form_save', 'host_new_graphs_save', 'store_get_selected_dq_index', 'new_graphs_require_allowed', 'new_graphs_require_device', 'host_reload_query', ...(empty($scenario['list']) ? [] : ['graphs'])],
+	'aggregate_graphs.php' => ['form_save', 'form_save_aggregate', 'form_actions', 'item_movedown', 'item_moveup', 'item_remove', 'aggregate_graph_require_allowed', 'aggregate_graph_get_local_id', 'aggregate_graph_require_save', 'aggregate_graph_selected_items', 'aggregate_graph_where', ...(empty($scenario['list']) ? [] : ['aggregate_graph', 'aggregate_items'])],
 	'data_sources.php'     => ['form_save', 'form_actions', 'ds_rrd_add', 'ds_rrd_remove', 'ds_enable', 'ds_disable', 'data_source_authorized', 'data_source_require_authorized', 'data_sources_with_manageable_graphs'],
 ];
 
-foreach (array_diff(['graphs.php', 'graphs_new.php', 'data_sources.php'], [$scenario['page']]) as $page) {
+foreach (array_diff(['graphs.php', 'graphs_new.php', 'aggregate_graphs.php', 'data_sources.php'], [$scenario['page']]) as $page) {
 	unset($slices[$page]);
 }
 
@@ -477,7 +540,7 @@ if (isset($_REQUEST['selected_items'])) {
 
 $_POST          = $_REQUEST;
 $_SESSION       = [SESS_USER_ID => $scenario['user']] + ($scenario['session'] ?? []);
-$actions        = [];
+$actions        = $agg_item_actions = [];
 $struct_aggregate = $alignment = $graph_timespans = [];
 $graph_item_types = [4 => 'AREA'];
 
@@ -498,10 +561,14 @@ foreach ([
 	'INSERT INTO data_template_rrd (id, local_data_id) VALUES (21, 1), (22, 2), (23, 3), (24, 4), (28, 8), (29, 0)',
 	'CREATE TABLE data_input_fields (id INTEGER, data_input_id INTEGER, input_output TEXT, type_code TEXT, sequence INTEGER)',
 	'CREATE TABLE data_input_data (data_template_data_id INTEGER, data_input_field_id INTEGER, value TEXT)',
+	'CREATE TABLE snmp_query (id INTEGER, name TEXT)',
+	'CREATE TABLE host_snmp_query (host_id INTEGER, snmp_query_id INTEGER)',
 	'CREATE TABLE snmp_query_graph (id INTEGER, snmp_query_id INTEGER, graph_template_id INTEGER)',
 	'INSERT INTO snmp_query_graph VALUES (77, 1, 5), (78, 1, 6)',
-	'CREATE TABLE aggregate_graphs (local_graph_id INTEGER)',
-	'INSERT INTO aggregate_graphs VALUES (7)',
+	'CREATE TABLE aggregate_graphs (id INTEGER, local_graph_id INTEGER, aggregate_template_id INTEGER DEFAULT 0, graph_template_id INTEGER DEFAULT 0, title_format TEXT)',
+	'INSERT INTO aggregate_graphs (id, local_graph_id) VALUES (70, 7)',
+	'CREATE TABLE aggregate_graphs_items (aggregate_graph_id INTEGER, local_graph_id INTEGER)',
+	'CREATE TABLE aggregate_graph_templates (id INTEGER, name TEXT)',
 	'CREATE TABLE graph_template_input (id INTEGER, graph_template_id INTEGER, column_name TEXT)',
 	"INSERT INTO graph_template_input VALUES (51, 5, 'task_item_id'), (61, 6, 'task_item_id')",
 	'CREATE TABLE graph_template_input_defs (graph_template_input_id INTEGER, graph_template_item_id INTEGER)',
@@ -526,6 +593,18 @@ foreach ([
 	...$scenario['sql'] ?? [],
 ] as $sql) {
 	$db->exec($sql);
+}
+
+/* the lists print around their rows, and the verdict must stay the only output */
+if (!empty($scenario['list'])) {
+	ob_start(static fn () : string => '');
+}
+
+/* graph_edit() draws the Items tab after the rest of its page */
+if (grv('action') === 'list_items') {
+	aggregate_items();
+
+	exit;
 }
 
 \cacti_fixture_source_block($root . '/' . $scenario['page'], __NAMESPACE__, "/^(switch \\(grv\\('action'\\)\\) \\{\n.*?^\\}\n)/ms");

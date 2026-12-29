@@ -57,6 +57,7 @@ set_default_action();
 switch (grv('action')) {
 	case 'save':
 		csrf_require_post();
+		aggregate_graph_require_save();
 		form_save();
 
 		break;
@@ -65,18 +66,29 @@ switch (grv('action')) {
 
 		break;
 	case 'edit':
+		// graph_edit() reports a missing graph
+		if ((int) gfrv('id') != 0) {
+			aggregate_graph_require_allowed((int) grv('id'));
+		}
+
 		top_header();
 		graph_edit();
 		bottom_footer();
 
 		break;
 	case 'item_remove':
+		aggregate_graph_require_allowed((int) gfrv('local_graph_id'));
+
 		item_remove();
 
 		header('Location: aggregate_graphs.php?action=edit&id=' . gfrv('local_graph_id'));
 
 		break;
 	case 'item_edit':
+		if ((int) gfrv('aggregate_graph_id') != 0) {
+			aggregate_graph_require_allowed(aggregate_graph_get_local_id((int) grv('aggregate_graph_id')));
+		}
+
 		top_header();
 
 		item_edit();
@@ -85,12 +97,16 @@ switch (grv('action')) {
 
 		break;
 	case 'item_movedown':
+		aggregate_graph_require_allowed((int) gfrv('local_graph_id'));
+
 		item_movedown();
 
 		header('Location: aggregate_graphs.php?action=edit&id=' . gfrv('local_graph_id'));
 
 		break;
 	case 'item_moveup':
+		aggregate_graph_require_allowed((int) gfrv('local_graph_id'));
+
 		item_moveup();
 
 		header('Location: aggregate_graphs.php?action=edit&id=' . gfrv('local_graph_id'));
@@ -115,6 +131,120 @@ function add_tree_names_to_actions_array() : void {
 			$actions['tr_' . $tree['id']] = __('Place on a Tree (%s)', $tree['name']);
 		}
 	}
+}
+
+/**
+ * Ends a request for an aggregate graph the current user may not manage, and returns them to the
+ * list. As when viewing it, the permission of the aggregate graph itself decides, and not the
+ * permissions of its member graphs.
+ *
+ * @param int $local_graph_id The graph to change.
+ */
+function aggregate_graph_require_allowed(int $local_graph_id) : void {
+	if (!cacti_sizeof(get_manageable_graphs([$local_graph_id]))) {
+		raise_message('permission_denied');
+
+		cacti_redirect('aggregate_graphs.php');
+	}
+}
+
+/**
+ * Returns the graph of an aggregate, for the requests that name the aggregate and not its graph.
+ *
+ * @param int $aggregate_graph_id The row in aggregate_graphs.
+ *
+ * @return int The id of the graph, or 0 when it could not be read.
+ */
+function aggregate_graph_get_local_id(int $aggregate_graph_id) : int {
+	return (int) db_fetch_cell_prepared('SELECT local_graph_id FROM aggregate_graphs WHERE id = ?', [$aggregate_graph_id]);
+}
+
+/**
+ * Checks a save request for the graph that form_save() is to change. A graph item must belong to
+ * that graph, and may use only a data source the user may manage or the one it already holds.
+ */
+function aggregate_graph_require_save() : void {
+	if (isrv('save_component_graph')) {
+		aggregate_graph_require_allowed((int) gfrv('local_graph_id'));
+
+		return;
+	}
+
+	if (!isrv('save_component_item')) {
+		return;
+	}
+
+	if (gfrv('aggregate_graph_id') > 0) {
+		aggregate_graph_require_allowed(aggregate_graph_get_local_id((int) grv('aggregate_graph_id')));
+
+		return;
+	}
+
+	// the overrides of an aggregate template belong to no graph
+	if (gfrv('aggregate_template_id') > 0) {
+		return;
+	}
+
+	$item_id      = (int) gfrv('graph_template_item_id');
+	$task_item_id = (int) gfrv('task_item_id');
+
+	aggregate_graph_require_allowed((int) gfrv('local_graph_id'));
+
+	$allowed = $item_id == 0 || template_row_belongs_to('graph_templates_item', $item_id, (int) grv('local_graph_id'), true);
+
+	if ($allowed && $task_item_id != 0 && $task_item_id != db_fetch_cell_prepared('SELECT task_item_id FROM graph_templates_item WHERE id = ?', [$item_id])) {
+		$local_data_id = db_fetch_cell_prepared('SELECT local_data_id FROM data_template_rrd WHERE id = ?', [$task_item_id]);
+		$allowed       = $local_data_id !== false && ($local_data_id == 0 || cacti_sizeof(get_manageable_data_sources([$local_data_id])) > 0);
+	}
+
+	if (!$allowed) {
+		raise_message('permission_denied');
+
+		cacti_redirect('aggregate_graphs.php');
+	}
+}
+
+/**
+ * Returns the selected graphs that the current user may use the bulk action of the request on, and
+ * says so when it leaves some out.
+ *
+ * @param array $local_graph_ids The selected graphs.
+ *
+ * @return array The ids of the graphs the action may use.
+ */
+function aggregate_graph_selected_items(array $local_graph_ids) : array {
+	$allowed = get_manageable_graphs($local_graph_ids);
+
+	if (grv('drp_action') == '10' || grv('drp_action') == '11') {
+		// these actions change the aggregate graph and not the selected graphs
+		aggregate_graph_require_allowed((int) gfrv('local_graph_id'));
+	} elseif (grv('drp_action') == '3' && !cacti_sizeof(get_manageable_graphs_after_change([0], 0, 0))) {
+		// the user must be able to open the new aggregate graph
+		$allowed = [];
+	}
+
+	if (cacti_sizeof($allowed) < cacti_sizeof($local_graph_ids)) {
+		raise_message('permission_denied');
+	}
+
+	return $allowed;
+}
+
+/**
+ * Limits a list of graphs to the ones get_manageable_graphs() returns.
+ *
+ * @param string $sql_where The condition of the list, for graph_local AS gl and host AS h.
+ *
+ * @return string The condition with the permissions of the current user.
+ */
+function aggregate_graph_where(string $sql_where) : string {
+	$user_id = (int) $_SESSION[SESS_USER_ID];
+
+	if (get_simple_graph_perms($user_id)) {
+		return $sql_where;
+	}
+
+	return get_policy_where(read_config_option('graph_auth_method'), get_policies($user_id), $sql_where . ($sql_where != '' ? ' AND ' : 'WHERE ') . "(h.id IS NULL OR h.deleted = '')");
 }
 
 function form_save() : void {
@@ -508,6 +638,12 @@ function item_movedown() : void {
 	gfrv('local_graph_id');
 	// ====================================================
 
+	if (!template_row_belongs_to('graph_templates_item', (int) grv('id'), (int) grv('local_graph_id'), true)) {
+		raise_message('graph_item_mismatch', __('The Graph Item no longer exists or does not belong to this Graph.'), MESSAGE_LEVEL_ERROR);
+
+		return;
+	}
+
 	$arr     = get_graph_group(grv('id'));
 	$next_id = get_graph_parent(grv('id'), 'next');
 
@@ -526,6 +662,12 @@ function item_moveup() : void {
 	gfrv('local_graph_id');
 	// ====================================================
 
+	if (!template_row_belongs_to('graph_templates_item', (int) grv('id'), (int) grv('local_graph_id'), true)) {
+		raise_message('graph_item_mismatch', __('The Graph Item no longer exists or does not belong to this Graph.'), MESSAGE_LEVEL_ERROR);
+
+		return;
+	}
+
 	$arr         = get_graph_group(grv('id'));
 	$previous_id = get_graph_parent(grv('id'), 'previous');
 
@@ -539,7 +681,14 @@ function item_moveup() : void {
 function item_remove() : void {
 	// ================= input validation =================
 	gfrv('id');
+	gfrv('local_graph_id');
 	// ====================================================
+
+	if (!template_row_belongs_to('graph_templates_item', (int) grv('id'), (int) grv('local_graph_id'), true)) {
+		raise_message('graph_item_mismatch', __('The Graph Item no longer exists or does not belong to this Graph.'), MESSAGE_LEVEL_ERROR);
+
+		return;
+	}
 
 	db_execute_prepared('DELETE FROM graph_templates_item WHERE id = ?', [grv('id')]);
 }
@@ -736,6 +885,10 @@ function form_actions() : void {
 
 		$selected_items = sanitize_unserialize_selected_items(gnrv('selected_items'));
 
+		if (is_array($selected_items)) {
+			$selected_items = aggregate_graph_selected_items($selected_items);
+		}
+
 		if ($selected_items != false) {
 			if (grv('drp_action') == '1') { // delete
 				api_aggregate_remove_multi($selected_items);
@@ -796,8 +949,9 @@ function form_actions() : void {
 
 		exit;
 	} else {
-		$ilist  = '';
-		$iarray = [];
+		$ilist    = '';
+		$iarray   = [];
+		$selected = [];
 
 		// default form variables
 		$aggregate_templates = [];
@@ -810,31 +964,29 @@ function form_actions() : void {
 				input_validate_input_number($matches[1], 'chk[1]');
 				// ====================================================
 
-				$ilist .= '<li>' . htmle(get_graph_title(intval($matches[1]))) . '</li>';
-
-				$iarray[] = $matches[1];
+				$selected[] = intval($matches[1]);
 			}
+		}
+
+		// the action skips a graph the user may not change, so do not offer it
+		foreach (aggregate_graph_selected_items($selected) as $local_graph_id) {
+			$ilist .= '<li>' . htmle(get_graph_title($local_graph_id)) . '</li>';
+
+			$iarray[] = (string) $local_graph_id;
 		}
 
 		if (cacti_sizeof($iarray)) {
 			if (grv('drp_action') == '2') {
-				$local_graph_ids = [];
-
-				// determine the common graph template if any
-				foreach ($_POST as $var => $val) {
-					if (preg_match('/^chk_([0-9]+)$/', $var, $matches)) {
-						$local_graph_ids[] = $matches[1];
-					}
-				}
-
 				/**
+				 * determine the common graph template if any
+				 *
 				 * for whatever reason,  subquery performance in mysql is sub-optimal.
 				 * Therefore, let's do this as a few queries instead.
 				 */
 				$task_items = array_rekey(db_fetch_assoc_prepared('SELECT DISTINCT task_item_id
 					FROM graph_templates_item
-					WHERE local_graph_id IN (' . trim(str_repeat('?, ', cacti_sizeof($local_graph_ids)), ', ') . ')',
-					$local_graph_ids), 'task_item_id', 'task_item_id');
+					WHERE local_graph_id IN (' . trim(str_repeat('?, ', cacti_sizeof($iarray)), ', ') . ')',
+					$iarray), 'task_item_id', 'task_item_id');
 
 				if (cacti_sizeof($task_items)) {
 					$graph_templates = db_fetch_assoc_prepared('SELECT DISTINCT graph_template_id
@@ -1650,12 +1802,16 @@ function aggregate_items() : void {
 		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . db_in_clause('agi.local_graph_id', grv('local_graph_ids'));
 	}
 
+	$sql_where = aggregate_graph_where($sql_where);
+
 	$sql_params = array_merge([$aggregate_id], $sql_where_params);
 
 	$sql = "SELECT COUNT(DISTINCT gl.id) AS total
 		FROM graph_templates_graph AS gtg
 		INNER JOIN graph_local AS gl
 		ON gtg.local_graph_id=gl.id
+		LEFT JOIN host AS h
+		ON h.id = gl.host_id
 		LEFT JOIN (
 			SELECT DISTINCT local_graph_id
 			FROM aggregate_graphs_items
@@ -1673,6 +1829,8 @@ function aggregate_items() : void {
 		FROM graph_templates_graph AS gtg
 		INNER JOIN graph_local AS gl
 		ON gtg.local_graph_id=gl.id
+		LEFT JOIN host AS h
+		ON h.id = gl.host_id
 		LEFT JOIN (
 			SELECT DISTINCT local_graph_id
 			FROM aggregate_graphs_items
@@ -2041,6 +2199,8 @@ function aggregate_graph() : void {
 		$sql_params[] = grv('template_id');
 	}
 
+	$sql_where = aggregate_graph_where($sql_where);
+
 	$sql = "SELECT COUNT(DISTINCT gl.id) AS total
 		FROM graph_templates_graph AS gtg
 		INNER JOIN graph_local AS gl
@@ -2049,6 +2209,8 @@ function aggregate_graph() : void {
 		ON gtg.local_graph_id = ag.local_graph_id
 		LEFT JOIN aggregate_graph_templates AS agt
 		ON agt.id = ag.aggregate_template_id
+		LEFT JOIN host AS h
+		ON h.id = gl.host_id
 		$sql_where";
 
 	$total_rows = get_total_row_data($_SESSION[SESS_USER_ID], $sql, $sql_params, 'aggregate_graph');
@@ -2065,6 +2227,8 @@ function aggregate_graph() : void {
 		ON gl.id = ag.local_graph_id
 		LEFT JOIN aggregate_graph_templates AS agt
 		ON agt.id = ag.aggregate_template_id
+		LEFT JOIN host AS h
+		ON h.id = gl.host_id
 		$sql_where
 		AND ag.id IS NOT NULL
 		$sql_order

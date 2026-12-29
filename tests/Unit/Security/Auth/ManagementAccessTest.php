@@ -39,7 +39,7 @@ function management_access(string $page, int $user, array $request, array $optio
 	static $pipes = [];
 
 	/* the probe loads other functions for each of these keys */
-	$kind = json_encode(['page' => $page] + array_intersect_key($options, array_flip(['write', 'template', 'draw_item'])), JSON_THROW_ON_ERROR);
+	$kind = json_encode(['page' => $page] + array_intersect_key($options, array_flip(['write', 'template', 'draw_item', 'list'])), JSON_THROW_ON_ERROR);
 
 	if (!isset($pipes[$kind])) {
 		$process = proc_open([PHP_BINARY, '-d', 'display_errors=stderr', $probe, $kind, 'serve'], [['pipe', 'r'], ['pipe', 'w'], STDERR], $opened);
@@ -762,3 +762,199 @@ test('a graph policy of Allow does not open the data sources of a refused device
 	expect($open(['DELETE FROM user_auth_perms WHERE item_id = 12']))->toBe(management_refused('data_sources.php'))
 		->and($open([])['reached'])->toBe([['ds_edit']]);
 })->with([2, 4]);
+
+/*
+ * Aggregate graphs 7 and 17 both have graphs 1 and 2 as members. User 3 may manage aggregate
+ * graph 7 and member graph 1, and not aggregate graph 17 and member graph 2.
+ */
+const MANAGEMENT_AGGREGATES = [
+	'INSERT INTO graph_local (id, host_id) VALUES (17, 0)',
+	"INSERT INTO graph_templates_graph (local_graph_id, title_cache, width, height) VALUES (17, 'Graph 17', 1, 1)",
+	'INSERT INTO aggregate_graphs (id, local_graph_id) VALUES (71, 17)',
+	'UPDATE aggregate_graphs SET graph_template_id = 5',
+	'INSERT INTO user_auth_perms VALUES (3, 1, 1)',
+	'INSERT INTO aggregate_graphs_items VALUES (70, 1), (70, 2), (71, 1), (71, 2)',
+	'INSERT INTO graph_templates_item (id, local_graph_id, graph_template_id, sequence, task_item_id) VALUES (107, 7, 0, 1, 21), (108, 7, 0, 2, 22), (117, 17, 0, 1, 22), (500, 0, 5, 1, 0)',
+];
+
+function management_aggregate(int $user, array $request, array $options = []) : array {
+	return management_access('aggregate_graphs.php', $user, $request, ['sql' => [...MANAGEMENT_AGGREGATES, ...$options['sql'] ?? []]] + $options);
+}
+
+dataset('aggregate graph requests', [
+	'edit page'     => [['action' => 'edit'], ['id' => 7], ['id' => 17], 'graph_edit'],
+	'graph save'    => [['action' => 'save', 'save_component_graph' => 1, 'graph_template_id' => 5, 'title_format' => 'x', 'template_propogation' => 'on'], ['local_graph_id' => 7], ['local_graph_id' => 17], 'aggregate_graph_templates_graph_save'],
+	'override form' => [['action' => 'item_edit', 'id' => 500], ['aggregate_graph_id' => 70], ['aggregate_graph_id' => 71], 'item_edit'],
+	'override save' => [['action' => 'save', 'save_component_item' => 1, 'aggregate_template_id' => 0, 'local_graph_id' => 7, 'graph_template_item_id' => 500], ['aggregate_graph_id' => 70], ['aggregate_graph_id' => 71], 'INSERT'],
+	'item save'     => [['action' => 'save', 'save_component_item' => 1, 'aggregate_template_id' => 0, 'aggregate_graph_id' => 0, 'graph_type_id' => 4, 'sequence' => 1, 'alpha' => 'FF', 'task_item_id' => 21], ['local_graph_id' => 7, 'graph_template_item_id' => 107], ['local_graph_id' => 17, 'graph_template_item_id' => 117], 'save'],
+	'item remove'   => [['action' => 'item_remove'], ['local_graph_id' => 7, 'id' => 107], ['local_graph_id' => 17, 'id' => 117], 'DELETE'],
+	'item up'       => [['action' => 'item_moveup'], ['local_graph_id' => 7, 'id' => 107], ['local_graph_id' => 17, 'id' => 117], 'move_graph_group'],
+	'item down'     => [['action' => 'item_movedown'], ['local_graph_id' => 7, 'id' => 107], ['local_graph_id' => 17, 'id' => 117], 'move_graph_group'],
+	'delete'        => [['action' => 'actions', 'drp_action' => '1'], ['selected_items' => '[7]'], ['selected_items' => '[17]'], 'api_aggregate_remove_multi'],
+	'migrate'       => [['action' => 'actions', 'drp_action' => '2'], ['selected_items' => '[7]'], ['selected_items' => '[17]'], 'api_aggregate_convert_template'],
+	'report'        => [['action' => 'actions', 'drp_action' => '4', 'report_id' => 1, 'timespan' => 1, 'align' => 1], ['selected_items' => '[7]'], ['selected_items' => '[17]'], 'reports_add_graphs'],
+	'convert'       => [['action' => 'actions', 'drp_action' => '5'], ['selected_items' => '[7]'], ['selected_items' => '[17]'], 'api_aggregate_convert_to_graph'],
+	'tree'          => [['action' => 'actions', 'drp_action' => 'tr_1', 'tree_id' => 1, 'tree_item_id' => 0], ['selected_items' => '[7]'], ['selected_items' => '[17]'], 'api_tree_item_save'],
+	'associate'     => [['action' => 'actions', 'drp_action' => '10', 'selected_items' => '[1]'], ['local_graph_id' => 7], ['local_graph_id' => 17], 'api_aggregate_associate'],
+	'disassociate'  => [['action' => 'actions', 'drp_action' => '11', 'selected_items' => '[1]'], ['local_graph_id' => 7], ['local_graph_id' => 17], 'api_aggregate_disassociate'],
+]);
+
+/* aggregate graph 7 has a member the user may not manage, so the permission of the aggregate graph decides */
+test('an aggregate graph request reaches the aggregate graphs the user may manage and no others', function (array $request, array $own, array $other, string $reached) : void {
+	foreach ([1, 2, 3, 4] as $method) {
+		foreach ([
+			[MANAGEMENT_ADMIN, [$own, $other]],
+			[MANAGEMENT_GROUP, [$own, $other]],
+			[MANAGEMENT_RESTRICTED, [$own]],
+		] as [$user, $allowed]) {
+			foreach ($allowed as $target) {
+				$result = management_aggregate($user, $target + $request, ['method' => $method]);
+
+				expect($result['reached'][0][0] ?? null)->toBe($reached, "method $method user $user")
+					->and($result['messages'])->not->toContain('permission_denied');
+			}
+		}
+
+		expect(management_aggregate(MANAGEMENT_RESTRICTED, $other + $request, ['method' => $method]))->toBe(management_refused('aggregate_graphs.php'), "method $method");
+	}
+})->with('aggregate graph requests');
+
+test('a bulk action on aggregate graphs skips the ones the user may not manage and says so', function (string $action, array $reached) : void {
+	$request = ['action' => 'actions', 'drp_action' => $action, 'tree_id' => 1, 'tree_item_id' => 0, 'report_id' => 1, 'timespan' => 1, 'align' => 1];
+	$result  = management_aggregate(MANAGEMENT_RESTRICTED, ['selected_items' => '[7,17]'] + $request);
+	$admin   = management_aggregate(MANAGEMENT_ADMIN, ['selected_items' => '[7,17]'] + $request);
+
+	expect($result['reached'])->toHaveCount(1)
+		->and(array_slice($result['reached'][0], 0, count($reached)))->toEqual($reached)
+		->and($result['messages'][0])->toBe('permission_denied')
+		->and(json_encode($admin['reached']))->toContain('17')
+		->and($admin['messages'])->not->toContain('permission_denied');
+})->with([
+	'delete'  => ['1', ['api_aggregate_remove_multi', [7]]],
+	'migrate' => ['2', ['api_aggregate_convert_template', [7]]],
+	'report'  => ['4', ['reports_add_graphs', 1, 7]],
+	'convert' => ['5', ['api_aggregate_convert_to_graph', [7]]],
+	'tree'    => ['tr_1', ['api_tree_item_save', 0, 1, 2, 0, '', 7]],
+]);
+
+test('an aggregate graph gains or loses only member graphs the user may manage', function (string $action, string $reached, string $hide_disabled) : void {
+	/* graph 3 is on a disabled device */
+	$request = ['action' => 'actions', 'drp_action' => $action, 'local_graph_id' => 7, 'selected_items' => '[1,2,3]'];
+	$options = ['hide_disabled' => $hide_disabled];
+
+	expect(management_aggregate(MANAGEMENT_RESTRICTED, $request, $options))->toBe(['reached' => [[$reached, 7, [1, 3]]], 'messages' => ['permission_denied'], 'location' => 'Location: aggregate_graphs.php?action=edit&tab=items&id=7'])
+		->and(management_aggregate(MANAGEMENT_ADMIN, $request, $options)['reached'])->toBe([[$reached, 7, [1, 2, 3]]])
+		->and(management_aggregate(MANAGEMENT_ADMIN, ['local_graph_id' => 0] + $request, $options))->toBe(management_refused('aggregate_graphs.php'));
+})->with([
+	'associate'    => ['10', 'api_aggregate_associate'],
+	'disassociate' => ['11', 'api_aggregate_disassociate'],
+])->with(['on', '']);
+
+test('combining aggregate graphs needs permission for each one and for the new one', function () : void {
+	$request = ['action' => 'actions', 'drp_action' => '3', 'aggregate_name' => 'New', 'selected_items' => '[7,17]'];
+
+	/* user 3 has permission for graph 7 only, and with template 0 also for a new graph without a device */
+	expect(management_aggregate(MANAGEMENT_RESTRICTED, $request))->toBe(management_refused('aggregate_graphs.php'))
+		->and(management_aggregate(MANAGEMENT_RESTRICTED, ['selected_items' => '[7]'] + $request))->toBe(management_refused('aggregate_graphs.php'))
+		->and(management_aggregate(MANAGEMENT_EXCEPTIONS, $request, ['sql' => ['INSERT INTO user_auth_perms VALUES (6, 17, 1), (6, 0, 4)']]))->toMatchArray(['reached' => [['api_aggregate_create', 'New', [7]]], 'messages' => ['permission_denied']])
+		->and(management_aggregate(MANAGEMENT_ADMIN, $request)['reached'])->toBe([['api_aggregate_create', 'New', [7, 17]]]);
+});
+
+test('the confirmation lists only the aggregate graphs the action will change', function () : void {
+	$request = ['action' => 'actions', 'drp_action' => '1', 'chk_7' => 'on', 'chk_17' => 'on'];
+	$result  = management_aggregate(MANAGEMENT_RESTRICTED, $request);
+
+	expect($result['reached'])->toBe([['confirm', ['7'], '<li>Graph 7</li>']])
+		->and($result['messages'])->toBe(['permission_denied'])
+		->and(management_aggregate(MANAGEMENT_ADMIN, $request)['reached'][0][1])->toBe(['7', '17']);
+});
+
+test('an item request changes only an item of the aggregate graph it names', function () : void {
+	$save = ['action' => 'save', 'save_component_item' => 1, 'aggregate_template_id' => 0, 'aggregate_graph_id' => 0, 'local_graph_id' => 7, 'graph_type_id' => 4, 'sequence' => 1, 'alpha' => 'FF'];
+
+	foreach ([MANAGEMENT_RESTRICTED, MANAGEMENT_ADMIN] as $user) {
+		/* item 117 is on graph 17, and item 500 on the graph template */
+		foreach ([117, 500] as $id) {
+			foreach (['item_remove', 'item_moveup', 'item_movedown'] as $action) {
+				$result = management_aggregate($user, ['action' => $action, 'local_graph_id' => 7, 'id' => $id]);
+
+				expect($result['reached'])->toBe([])
+					->and($result['messages'])->toBe(['graph_item_mismatch']);
+			}
+
+			expect(management_aggregate($user, ['graph_template_item_id' => $id, 'task_item_id' => 0] + $save))->toBe(management_refused('aggregate_graphs.php'));
+		}
+
+		expect(management_aggregate($user, ['local_graph_id' => 0, 'graph_template_item_id' => 500, 'task_item_id' => 0] + $save))->toBe(management_refused('aggregate_graphs.php'));
+	}
+
+	/* item 108 already holds data source item 22, which user 3 may not manage */
+	foreach ([[0, 0, true], [107, 21, true], [107, 23, true], [108, 22, true], [107, 29, true], [107, 22, false], [0, 22, false], [108, 28, false]] as [$item, $source, $saved]) {
+		$request = ['graph_template_item_id' => $item, 'task_item_id' => $source] + $save;
+
+		expect(management_aggregate(MANAGEMENT_RESTRICTED, $request)['reached'])->toBe($saved ? [['save']] : [], "item $item data source item $source")
+			->and(management_aggregate(MANAGEMENT_ADMIN, $request)['reached'])->toBe([['save']]);
+	}
+});
+
+test('an aggregate request is refused when the permission or its aggregate graph cannot be read', function () : void {
+	$edit = fn (int $user, array $request, string $fail) : array => management_aggregate($user, $request, ['fail' => $fail]);
+
+	expect($edit(MANAGEMENT_RESTRICTED, ['action' => 'edit', 'id' => 7], 'FROM graph_templates_graph'))->toMatchArray(['reached' => [], 'messages' => ['permission_denied']])
+		->and($edit(MANAGEMENT_ADMIN, ['action' => 'item_edit', 'aggregate_graph_id' => 71, 'id' => 500], 'SELECT local_graph_id FROM aggregate_graphs'))->toMatchArray(['reached' => [], 'messages' => ['permission_denied']]);
+});
+
+test('the overrides of an aggregate template need no graph permission', function () : void {
+	/* the form keeps the graph that was edited last, which the user may not manage */
+	$request = ['aggregate_template_id' => 40, 'aggregate_graph_id' => 0, 'local_graph_id' => 17];
+
+	expect(management_aggregate(MANAGEMENT_RESTRICTED, ['action' => 'item_edit', 'id' => 500] + $request)['reached'])->toBe([['item_edit']])
+		->and(management_aggregate(MANAGEMENT_RESTRICTED, ['action' => 'item_edit', 'id' => 500, 'aggregate_template_id' => 40])['reached'])->toBe([['item_edit']])
+		->and(management_aggregate(MANAGEMENT_RESTRICTED, ['action' => 'save', 'save_component_item' => 1, 'graph_template_item_id' => 500] + $request, ['sql' => ['ALTER TABLE aggregate_graph_templates ADD COLUMN graph_template_id INTEGER', "INSERT INTO aggregate_graph_templates VALUES (40, 'AT', 5)"]])['reached'][0][0])->toBe('INSERT');
+});
+
+test('the aggregate lists show the graphs the user may manage', function () : void {
+	$list = fn (int $user, array $request, array $options = []) : array => management_aggregate($user, $request + ['rows' => 30, 'page' => 1, 'template_id' => -1], ['list' => true] + $options)['reached'];
+	$all  = ['action' => 'edit', 'tab' => 'items'];
+
+	expect($list(MANAGEMENT_RESTRICTED, []))->toBe([['rows', 1], ['row', 7]])
+		->and($list(MANAGEMENT_ADMIN, []))->toBe([['rows', 2], ['row', 7], ['row', 17]])
+		->and($list(MANAGEMENT_GROUP, []))->toBe([['rows', 2], ['row', 7], ['row', 17]]);
+
+	/* the items tab, for the members and for every graph; graph 3 is on a disabled device */
+	foreach (['on', ''] as $hide_disabled) {
+		$items = fn (int $user, string $matching) : array => array_column(array_slice($list($user, ['action' => 'list_items', 'id' => 7, 'matching' => $matching], ['hide_disabled' => $hide_disabled, 'sql' => ['UPDATE aggregate_graphs SET graph_template_id = 0']]), 1), 1);
+
+		expect($items(MANAGEMENT_RESTRICTED, 'on'))->toBe([1])
+			->and($items(MANAGEMENT_ADMIN, 'on'))->toBe([1, 2])
+			->and($items(MANAGEMENT_RESTRICTED, 'false'))->toBe([1, 3, 7])
+			->and($items(MANAGEMENT_ADMIN, 'false'))->toBe([1, 2, 3, 4, 5, 6, 7, 17]);
+	}
+});
+
+test('the New Graphs page shows and reloads only a device the user may use', function () : void {
+	foreach (['on', ''] as $hide_disabled) {
+		$page = fn (int $user, array $request, array $options = []) : array => management_access('graphs_new.php', $user, $request, ['hide_disabled' => $hide_disabled] + $options);
+
+		/* devices 10, 11 (disabled) and 12 (without graphs) are permitted, and device 20 is not */
+		foreach ([10, 11, 12] as $host_id) {
+			expect($page(MANAGEMENT_RESTRICTED, ['host_id' => $host_id])['reached'])->toBe([['graphs']])
+				->and($page(MANAGEMENT_RESTRICTED, ['action' => 'query_reload', 'id' => 1, 'host_id' => $host_id])['reached'])->toEqual([['run_data_query', $host_id, 1]]);
+		}
+
+		expect($page(MANAGEMENT_RESTRICTED, ['host_id' => 20]))->toBe(management_refused('graphs_new.php'))
+			->and($page(MANAGEMENT_RESTRICTED, ['action' => 'query_reload', 'id' => 1, 'host_id' => 20]))->toBe(management_refused('graphs_new.php'));
+
+		foreach ([MANAGEMENT_ADMIN, MANAGEMENT_GROUP] as $user) {
+			expect($page($user, ['host_id' => 20])['reached'])->toBe([['graphs']])
+				->and($page($user, ['action' => 'query_reload', 'id' => 1, 'host_id' => 20])['reached'])->toEqual([['run_data_query', 20, 1]]);
+		}
+
+		/* without a device the page opens the first one, and device 20 is now the first by name */
+		$title = fn (int $user, array $sql = []) : string => $page($user, [], ['list' => true, 'sql' => ["UPDATE host SET description = 'a first' WHERE id = 20", ...$sql]])['reached'][0][1];
+
+		expect($title(MANAGEMENT_ADMIN))->toContain('a first')
+			->and($title(MANAGEMENT_RESTRICTED))->toContain('[ own -')
+			->and($title(MANAGEMENT_RESTRICTED, ['DELETE FROM user_auth_perms WHERE user_id = 3']))->toBe('New Graphs [ Search for a Device First ]');
+	}
+});

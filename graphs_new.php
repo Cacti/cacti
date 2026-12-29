@@ -53,6 +53,8 @@ switch (grv('action')) {
 
 		break;
 	case 'query_reload':
+		new_graphs_require_device((int) gfrv('host_id'));
+
 		host_reload_query();
 
 		header('Location: graphs_new.php?host_id=' . grv('host_id'));
@@ -75,6 +77,10 @@ switch (grv('action')) {
 
 		break;
 	default:
+		if (isrv('host_id') && gfrv('host_id') > 0) {
+			new_graphs_require_device((int) grv('host_id'));
+		}
+
 		top_header();
 		graphs();
 		bottom_footer();
@@ -121,6 +127,19 @@ function store_get_selected_dq_index(int $snmp_query_id) : mixed {
 	$_SESSION['sess_sgg_' . $snmp_query_id] = $selected;
 
 	return $selected;
+}
+
+/**
+ * Ends a request for a device the current user may not use, and returns them to the page.
+ *
+ * @param int $host_id The device to show or to reload a data query of.
+ */
+function new_graphs_require_device(int $host_id) : void {
+	if (!cacti_sizeof(get_manageable_devices([$host_id]))) {
+		raise_message('permission_denied');
+
+		cacti_redirect('graphs_new.php');
+	}
 }
 
 /**
@@ -504,10 +523,10 @@ function graphs() : void {
 			WHERE id = ?',
 			[gfrv('host_id')]);
 	} else {
-		$host = db_fetch_row('SELECT id, description, hostname, host_template_id
-			FROM host
-			ORDER BY description ASC
-			LIMIT 1');
+		$total_rows = -1;
+
+		// the first device the user may use
+		$host = get_allowed_devices('', 'description', '1', $total_rows, (int) $_SESSION[SESS_USER_ID], 0, [], false)[0] ?? [];
 
 		if (cacti_sizeof($host)) {
 			srv('host_id', $host['id']);
