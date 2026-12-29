@@ -58,7 +58,7 @@ describe('key authentication', function () {
 	it('accepts a valid key of an enabled user with API access', function () {
 		$new   = rest_api_key_generate();
 		$key   = ['id' => 5, 'user_id' => 3, 'secret_hash' => rest_api_key_hash($new['secret']), 'allowed_cidrs' => '', 'revoked' => '', 'expires' => null, 'grace_until' => null];
-		$user  = ['id' => 3, 'username' => 'api', 'enabled' => 'on'];
+		$user  = ['id' => 3, 'username' => 'api', 'enabled' => 'on', 'locked' => ''];
 
 		key_lifecycle_db($key, $user);
 
@@ -72,14 +72,28 @@ describe('key authentication', function () {
 		$new  = rest_api_key_generate();
 		$key  = ['id' => 5, 'user_id' => 3, 'secret_hash' => rest_api_key_hash($new['secret']), 'allowed_cidrs' => '', 'revoked' => '', 'expires' => null, 'grace_until' => null];
 
-		key_lifecycle_db(['secret_hash' => str_repeat('0', 64)] + $key, ['id' => 3, 'enabled' => 'on']);
+		key_lifecycle_db(['secret_hash' => str_repeat('0', 64)] + $key, ['id' => 3, 'enabled' => 'on', 'locked' => '']);
 		expect(rest_api_key_authenticate($new['token'], '192.0.2.1'))->toBe('invalid');
 
-		key_lifecycle_db($key, ['id' => 3, 'enabled' => '']);
+		key_lifecycle_db($key, ['id' => 3, 'enabled' => '', 'locked' => '']);
 		expect(rest_api_key_authenticate($new['token'], '192.0.2.1'))->toBe('user_disabled');
 
-		key_lifecycle_db(['allowed_cidrs' => '10.0.0.0/8'] + $key, ['id' => 3, 'enabled' => 'on']);
+		key_lifecycle_db(['allowed_cidrs' => '10.0.0.0/8'] + $key, ['id' => 3, 'enabled' => 'on', 'locked' => '']);
 		expect(rest_api_key_authenticate($new['token'], '192.0.2.1'))->toBe('cidr');
+	});
+
+	it('refuses a key while the account that owns it is locked', function () {
+		$new = rest_api_key_generate();
+		$key = ['id' => 5, 'user_id' => 3, 'secret_hash' => rest_api_key_hash($new['secret']), 'allowed_cidrs' => '', 'revoked' => '', 'expires' => null, 'grace_until' => null];
+
+		key_lifecycle_db($key, ['id' => 3, 'enabled' => 'on', 'locked' => 'on']);
+		expect(rest_api_key_authenticate($new['token'], '192.0.2.1'))->toBe('user_disabled');
+
+		key_lifecycle_db($key, ['id' => 3, 'enabled' => 'on', 'locked' => '']);
+		expect(rest_api_key_authenticate($new['token'], '192.0.2.1'))->toBeArray();
+
+		$selects = array_filter(array_column($GLOBALS['rest_api_test_sql'], 0), fn (string $sql): bool => str_contains($sql, 'FROM user_auth'));
+		expect(implode("\n", $selects))->toContain('locked');
 	});
 
 	it('reports an unknown prefix as invalid without revealing it', function () {

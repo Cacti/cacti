@@ -31,7 +31,7 @@ require dirname(__DIR__, 3) . '/include/vendor/autoload.php';
 $GLOBALS['read']     = [];
 $GLOBALS['settings'] = ['rest_api_require_https' => ''];
 $GLOBALS['key']      = [];
-$GLOBALS['user']     = ['id' => 7, 'username' => 'probe', 'full_name' => '', 'email_address' => '', 'enabled' => 'on'];
+$GLOBALS['user']     = ['id' => 7, 'username' => 'probe', 'full_name' => '', 'email_address' => '', 'enabled' => 'on', 'locked' => ''];
 $GLOBALS['realms']   = [30];
 
 function read_config_option(string $name, bool $force = false) : mixed {

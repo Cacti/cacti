@@ -139,7 +139,7 @@ function rest_api_auth_error(string $reason) : Rest_Api_Error {
 		'expired'       => ['API_KEY_EXPIRED', 'The API key has expired'],
 		'revoked'       => ['API_KEY_REVOKED', 'The API key has been revoked'],
 		'cidr'          => ['API_KEY_ADDRESS_DENIED', 'The API key may not be used from this address'],
-		'user_disabled' => ['ACCOUNT_DISABLED', 'The account that owns this key is disabled'],
+		'user_disabled' => ['ACCOUNT_DISABLED', 'The account that owns this key is disabled or locked'],
 		'blocked'       => ['ACCOUNT_BLOCKED', 'API access for this account is blocked by the administrator'],
 		'no_realm'      => ['API_REALM_MISSING', 'The account that owns this key does not have API Access'],
 		default         => ['API_KEY_INVALID', 'Invalid API key'],

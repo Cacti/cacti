@@ -835,12 +835,13 @@ function rest_api_key_authenticate(string $token, string $ip) : array|string {
 		return 'cidr';
 	}
 
-	$user = rest_api_row(db_fetch_row_prepared('SELECT id, username, full_name, email_address, enabled
+	$user = rest_api_row(db_fetch_row_prepared('SELECT id, username, full_name, email_address, enabled, locked
 		FROM user_auth
 		WHERE id = ?',
 		[$key['user_id']]));
 
-	if (!cacti_sizeof($user) || $user['enabled'] != 'on') {
+	// sign-in refuses a locked account too, whether an administrator or failed logins locked it
+	if (!cacti_sizeof($user) || $user['enabled'] != 'on' || $user['locked'] == 'on') {
 		return 'user_disabled';
 	}
 
