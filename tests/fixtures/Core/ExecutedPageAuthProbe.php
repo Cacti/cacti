@@ -142,7 +142,7 @@ class CactiSecureHeaders {
 	}
 }
 
-foreach (['resolve_executed_script', 'get_executed_script', 'get_current_page'] as $function) {
+foreach (['resolve_executed_script', 'get_page_scripts', 'get_executed_script', 'get_current_page'] as $function) {
 	cacti_fixture_source_function($root . '/lib/functions.php', $function, '');
 }
 

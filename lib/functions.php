@@ -5828,7 +5828,7 @@ function get_browser_query_string() {
  * is returned. Paths that cannot be resolved never count as a match.
  *
  * @param string $named The script path the server names.
- * @param array $running The files on the call stack, outermost last.
+ * @param array $running The files that can be the page, outermost last.
  *
  * @return string The path, or an empty string when no file is known to be running.
  */
@@ -5847,6 +5847,41 @@ function resolve_executed_script($named, $running) {
 }
 
 /**
+ * Returns the files that can be the page of a request, outermost last. Used as part of
+ * Cacti's lib functionality.
+ *
+ * The outermost file on the call stack is the page. A router script for PHP's
+ * built-in server is itself outermost, so there the first file it includes
+ * counts as well. Other files on the stack only help to build the page.
+ *
+ * @param array $trace A debug_backtrace() result.
+ * @param bool $router Whether a router script may be running.
+ *
+ * @return array The files, or an empty array outside a page.
+ */
+function get_page_scripts($trace, $router) {
+	$outer = end($trace);
+
+	if (!isset($outer['file'])) {
+		return array();
+	}
+
+	if ($router) {
+		$includes = array('include', 'include_once', 'require', 'require_once');
+
+		for ($i = count($trace) - 2; $i >= 0; $i--) {
+			$file = $trace[$i]['file'] ?? $outer['file'];
+
+			if ($file !== $outer['file'] && in_array($trace[$i + 1]['function'], $includes, true)) {
+				return array($file, $outer['file']);
+			}
+		}
+	}
+
+	return array($outer['file']);
+}
+
+/**
  * Returns the path of the page script that is running. Used as part of Cacti's lib
  * functionality.
  *
@@ -5858,7 +5893,7 @@ function resolve_executed_script($named, $running) {
  * @return string The path, or an empty string when it is not known.
  */
 function get_executed_script() {
-	static $page = '';
+	static $pages = array();
 
 	$named = $_SERVER['SCRIPT_FILENAME'] ?? '';
 	$named = is_string($named) ? $named : '';
@@ -5867,20 +5902,14 @@ function get_executed_script() {
 		return $named;
 	}
 
-	$trace   = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS);
-	$running = array_column($trace, 'file');
-	$outer   = end($trace);
+	$found = get_page_scripts(debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS), PHP_SAPI === 'cli-server');
 
-	/* PHP starts shutdown and output callbacks itself, outside the page */
-	if (isset($outer['file'])) {
-		$page = $outer['file'];
-	} elseif ($page !== '') {
-		$running[] = $page;
-	} else {
-		$running = [];
+	/* PHP starts shutdown and output callbacks outside the page, so remember it */
+	if ($found !== array()) {
+		$pages = $found;
 	}
 
-	return resolve_executed_script($named, $running);
+	return resolve_executed_script($named, $pages);
 }
 
 /**
