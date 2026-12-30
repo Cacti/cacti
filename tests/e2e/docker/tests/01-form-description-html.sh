@@ -40,13 +40,13 @@ run_curl -o /dev/null \
 run_curl -L -o /tmp/c01_body "http://127.0.0.1/settings.php?tab=path"
 BODY=$("${DC[@]}" exec -T cacti-master cat /tmp/c01_body)
 
-if echo "$BODY" | grep -q '&lt;strong&gt;'; then
+if grep -q '&lt;strong&gt;' <<< "$BODY"; then
     echo "FAIL: '&lt;strong&gt;' present in settings.php?tab=path body — html_escape() regression detected" >&2
     echo "$BODY" | grep -n -m 3 '&lt;strong&gt;' | sed 's/^/    /' >&2
     exit 1
 fi
 
-if ! echo "$BODY" | grep -q '<strong>'; then
+if ! grep -q '<strong>' <<< "$BODY"; then
     echo "FAIL: no literal <strong> markup in settings.php?tab=path — page may not have rendered" >&2
     echo "$BODY" | head -c 400 >&2
     exit 1
@@ -56,15 +56,15 @@ fi
 run_curl -L -o /tmp/c01_body "http://127.0.0.1/settings.php?tab=general"
 BODY=$("${DC[@]}" exec -T cacti-master cat /tmp/c01_body)
 
-if echo "$BODY" | grep -q '&lt;br&gt;'; then
+if grep -q '&lt;br&gt;' <<< "$BODY"; then
     echo "FAIL: '&lt;br&gt;' present in settings.php?tab=general body — html_escape() regression detected" >&2
     echo "$BODY" | grep -n -m 3 '&lt;br&gt;' | sed 's/^/    /' >&2
     exit 1
 fi
 
-if ! echo "$BODY" | grep -qE '<br[^a-z]|<br>'; then
+if ! grep -qE '<br[^a-z]|<br>' <<< "$BODY"; then
     # Not every general-tab description renders <br>; fall back to <strong>/<i>.
-    if ! echo "$BODY" | grep -qE '<strong>|<i>'; then
+    if ! grep -qE '<strong>|<i>' <<< "$BODY"; then
         echo "FAIL: no literal HTML markup in settings.php?tab=general descriptions" >&2
         exit 1
     fi
