@@ -157,6 +157,31 @@ foreach ([POLLER_ACTION_SCRIPT => 'SCRIPT', POLLER_ACTION_SCRIPT_PHP => 'SERVER'
 	]);
 }
 
+foreach ([POLLER_ACTION_SCRIPT => 'SCRIPT', POLLER_ACTION_SCRIPT_PHP => 'SERVER'] as $action => $type) {
+	test("cmd.php masks a device credential that a $type repeats in its reply", function () use ($action, $type) {
+		$GLOBALS['cmd_device_reply'] = "no reply for c0mmunity with auth'pass";
+
+		$item = [
+			'local_data_id'        => 4,
+			'host_id'              => 7,
+			'action'               => $action,
+			'arg1'                 => "/usr/bin/php -q /opt/cacti/scripts/q.php 'host1' 'c0mmunity' " . \cacti_escapeshellarg("auth'pass"),
+			'snmp_community'       => 'c0mmunity',
+			'snmp_password'        => "auth'pass",
+			'snmp_priv_passphrase' => '',
+		];
+		$error_ds = [];
+
+		collect_device_data($item, $error_ds, 25);
+
+		expect($GLOBALS['cmd_mask_log'])->not->toBeEmpty();
+
+		foreach ($GLOBALS['cmd_mask_log'] as $line) {
+			expect($line)->toEndWith("] $type: /usr/bin/php -q /opt/cacti/scripts/q.php host1 ******** ********, output: no reply for ******** with ********");
+		}
+	});
+}
+
 test('cmd.php masks the credentials in every recache log line that names the command', function () {
 	$GLOBALS['cmd_device_reply'] = '42';
 	$GLOBALS['poller_id']        = 1;

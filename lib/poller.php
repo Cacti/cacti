@@ -133,6 +133,39 @@ function script_server_log_request(int $pid, int $ctr, string $include_file, str
 }
 
 /**
+ * Lists the secret values in a Script Server request: its secret input
+ * fields, and the arguments that the request log masks as device credentials.
+ *
+ * @param string $request The request line.
+ *
+ * @return array The values, as the function receives them.
+ */
+function script_server_request_secrets(string $request) : array {
+	$values = poller_redact_input_secrets($request)[1];
+
+	/** @var list<string> $params */
+	$params = [];
+
+	parseArgs(script_server_split_request($request)[2], $params);
+
+	foreach ($params as $param) {
+		// a device credential, as an argument or as a part of a colon delimited one
+		foreach (array_merge([$param], explode(':', $param)) as $field) {
+			if (script_server_redact_params([$field]) !== [$field]) {
+				$values[] = $field;
+			}
+		}
+
+		// the SNMP fields of a data query request, which script_server_redact_args() masks
+		if (preg_match('/^[0-3]:\d*:\d*:\d*:\d*:(.+)$/s', $param, $matches)) {
+			$values = array_merge($values, [$matches[1]], explode(':', $matches[1]));
+		}
+	}
+
+	return $values;
+}
+
+/**
  * Masks any device SNMP credential among Script Server arguments before they
  * are logged.
  *
@@ -217,9 +250,10 @@ function script_server_log_response(int $pid, int $ctr, mixed $result, ?bool $en
 		$result  = ($encoded !== false ? $encoded : print_r($result, true));
 	}
 
-	// a function can repeat a secret input field of its request in its result,
-	// and a result that was encoded above carries the value as JSON writes it
-	$values = poller_redact_input_secrets($request)[1];
+	// a function can repeat a secret input field or a device credential of its
+	// request in its result, and a result that was encoded above carries the
+	// value as JSON writes it
+	$values = script_server_request_secrets($request);
 
 	foreach ($values as $value) {
 		$values[] = substr((string) json_encode($value), 1, -1);
@@ -702,13 +736,14 @@ function poller_secret_input_pattern(string $input_string, array $fields) : arra
 }
 
 /**
- * Returns the patterns of the script and Script Server data input methods.
+ * Returns the patterns of the script and Script Server data input methods
+ * that have a secret input field.
  *
  * The patterns depend on the data input methods and not on the data sources,
  * so they are read once and kept for the life of the poller process, which
  * ends with the poller run.
  *
- * @return array One poller_secret_input_pattern() per method, or an empty array when no method has a secret input field.
+ * @return array One poller_secret_input_pattern() per method with a secret input field.
  */
 function poller_secret_input_patterns() : array {
 	static $patterns = null;
@@ -719,7 +754,6 @@ function poller_secret_input_patterns() : array {
 
 	$found   = [];
 	$methods = [];
-	$secret  = false;
 
 	$rows = db_fetch_assoc_prepared("SELECT di.id, di.input_string, dif.data_name, dif.type_code
 		FROM data_input AS di
@@ -738,15 +772,13 @@ function poller_secret_input_patterns() : array {
 
 	foreach ($methods as $method) {
 		$pattern = poller_secret_input_pattern($method['input_string'], $method['fields']);
-		$secret  = $secret || $pattern['secret'];
 
-		$found[$pattern['pattern']] = $pattern;
+		if ($pattern['secret']) {
+			$found[$pattern['pattern']] = $pattern;
+		}
 	}
 
-	// the methods without a secret field are kept to tell their commands from
-	// those of a method with one that runs the same script; without any
-	// secret field there is nothing to look for
-	$patterns = $secret ? $found : [];
+	$patterns = $found;
 
 	return $patterns;
 }
@@ -757,10 +789,11 @@ function poller_secret_input_patterns() : array {
  *
  * A field is found by its position in the command and not by its value, so a
  * short or common value does not change the rest of the line.  A command that
- * starts like the commands of a method with a secret field, and that no
- * method produces, was made from another input string: the place of its
- * fields is not known, so each of its quoted words is masked.  The same holds
- * when a pattern cannot be evaluated.
+ * starts like the commands of a method with a secret field, and that no such
+ * method produces, was made from another input string or by a method without
+ * a secret field that runs the same script.  The text does not tell which,
+ * and the place of its fields is not known, so each of its quoted words is
+ * masked.  The same holds when a pattern cannot be evaluated.
  *
  * @param string     $command  The command of a poller item, as it is run.
  * @param array|null $patterns Rows from poller_secret_input_pattern(), or null to load them once from the database.
@@ -776,7 +809,8 @@ function poller_redact_input_secrets(string $command, ?array $patterns = null) :
 		$found = preg_match($pattern['pattern'], $command, $matches, PREG_OFFSET_CAPTURE);
 
 		if ($found === 1) {
-			$known = true;
+			// a method without a secret field does not tell where the fields are
+			$known = $known || $pattern['secret'];
 
 			foreach (array_slice($matches, 1) as [$word, $offset]) {
 				$spans[$offset] = strlen($word);
@@ -832,7 +866,7 @@ function poller_redact_input_secrets(string $command, ?array $patterns = null) :
  */
 function poller_redact_input_output(string $output, array $values) : string {
 	foreach ($values as $value) {
-		if (strlen($value) < 4 && str_contains($output, $value)) {
+		if ($value !== '' && strlen($value) < 4 && str_contains($output, $value)) {
 			return '********';
 		}
 	}

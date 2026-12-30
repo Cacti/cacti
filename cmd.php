@@ -987,11 +987,12 @@ function collect_device_data(array &$item, array &$error_ds, int $script_timeout
 
 			// mask the secret input fields by position, then the device credentials
 			// in every escaped form, then the SNMP auth fields; a script can repeat
-			// a secret input field in its output, where it is masked by its value
+			// a secret input field or a device credential in its output, where it
+			// is masked by its value
 			[$log_arg1, $log_secrets] = poller_redact_input_secrets($item['arg1']);
 
 			$log_arg1   = script_server_redact_command(poller_redact_snmp_secrets($log_arg1, $item));
-			$log_output = poller_redact_input_output($output, $log_secrets);
+			$log_output = poller_redact_snmp_secrets(poller_redact_input_output($output, $log_secrets), $item);
 
 			if ($output == 'U') {
 				$error_ds[$ds] = $ds;

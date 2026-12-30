@@ -77,7 +77,7 @@ foreach (['parseArgs', 'script_server_log_token', 'script_server_redact_args', '
 	cacti_fixture_source_function($root . '/lib/script_server.php', $function, __NAMESPACE__);
 }
 
-foreach (['script_server_process_descriptors', 'script_server_log_request', 'script_server_redact_params', 'poller_redact_snmp_secrets', 'poller_input_field_is_secret', 'poller_secret_input_pattern', 'poller_secret_input_patterns', 'poller_redact_input_secrets', 'poller_redact_input_output', 'exec_poll', 'exec_with_timeout'] as $function) {
+foreach (['script_server_process_descriptors', 'script_server_log_request', 'script_server_redact_params', 'poller_redact_snmp_secrets', 'poller_input_field_is_secret', 'poller_secret_input_pattern', 'poller_secret_input_patterns', 'poller_redact_input_secrets', 'poller_redact_input_output', 'script_server_request_secrets', 'script_server_log_response', 'exec_poll', 'exec_with_timeout'] as $function) {
 	cacti_fixture_source_function($root . '/lib/poller.php', $function, __NAMESPACE__);
 }
 
@@ -125,7 +125,7 @@ ss_cov_check(str_contains($log, "PARMS: 'host1', '********', '3:161:500:1:10:<re
 
 // a secret input field is masked by its position in the command, not by its value
 ss_cov_check(poller_input_field_is_secret('arg1', 'SNMP_COMMUNITY') && poller_input_field_is_secret('db_password', '') && !poller_input_field_is_secret('port', ''), 'secret input fields recognised');
-ss_cov_check(count(poller_secret_input_patterns()) === 4 && array_sum(array_column(poller_secret_input_patterns(), 'secret')) === 2, 'input field patterns read once');
+ss_cov_check(count(poller_secret_input_patterns()) === 2 && poller_secret_input_patterns() === poller_secret_input_patterns(), 'input field patterns read once');
 ss_cov_check(poller_redact_input_secrets("/usr/bin/php -q /x/scripts/in_cov.php 'host1' '6379' '6379' ok") === ["/usr/bin/php -q /x/scripts/in_cov.php 'host1' '6379' '********' ok", ['6379']], 'input field masked by position');
 ss_cov_check(poller_redact_input_secrets("/usr/bin/php -q /x/scripts/in_cov.php 'host1' '6379' '' ok")[0] === "/usr/bin/php -q /x/scripts/in_cov.php 'host1' '6379' '' ok", 'empty input field kept');
 ss_cov_check(poller_redact_input_secrets("/x/scripts/plain_cov.php 'host1'") === ["/x/scripts/plain_cov.php 'host1'", []], 'method without a secret field kept');
@@ -161,6 +161,14 @@ ss_cov_check(poller_redact_input_output('no login for hidden', ['hidden']) === '
 script_server_log_request(1, 2, '/x/scripts/ss_in_cov.php', 'ss_in_cov', ['host1', 'hidden'], true, "/x/scripts/ss_in_cov.php ss_in_cov 'host1' 'hidden'");
 $log = ss_cov_log();
 ss_cov_check(str_contains($log, "PARMS: 'host1', '********'") && !str_contains($log, 'hidden'), 'request input field masked');
+
+// the response log masks what the request log masks, when the function repeats it
+script_server_log_response(1, 3, 'no login for hidden', true, "/x/scripts/ss_in_cov.php ss_in_cov 'host1' 'hidden'");
+script_server_log_response(1, 4, ['error' => 'c0mmunity and user'], true, '/x/ss_cov.php ss_cov host1 c0mmunity 3:161:500:1:10::user:authpass:SHA');
+script_server_log_response(1, 5, null, true);
+script_server_log_response(1, 6, 'not logged', false);
+$log = ss_cov_log();
+ss_cov_check(str_contains($log, "CTR[3] RESPONSE:'no login for ********'") && str_contains($log, 'CTR[4] RESPONSE:\'{"error":"******** and ********"}\'') && str_contains($log, "CTR[5] RESPONSE:''") && !str_contains($log, 'CTR[6]'), 'response masked');
 
 // poller_redact_snmp_secrets(): every escaped form, longest credential first
 $item = ['snmp_community' => 'pub', 'snmp_password' => "pubp'ass\"x", 'snmp_priv_passphrase' => ''];
@@ -236,10 +244,12 @@ $error_ds                    = [];
 collect_device_data($item, $error_ds, 25);
 ss_cov_check(str_contains(ss_cov_log(), '] SERVER: /usr/bin/php -q /x/scripts/in_cov.php host1 6379 ******** ok, output: 42'), 'data source input field masked');
 
-$GLOBALS['cmd_device_reply'] = 'no login for hidden';
+// a reply that repeats the password field and the device community
+$GLOBALS['cmd_device_reply'] = 'no login for hidden as c0v-community';
+$item['snmp_community']      = 'c0v-community';
 collect_device_data($item, $error_ds, 25);
 $log = ss_cov_log();
-ss_cov_check(substr_count($log, 'ok, output: no login for ********') === 2 && !str_contains($log, 'hidden'), 'data source reply masked');
+ss_cov_check(substr_count($log, 'ok, output: no login for ******** as ********') === 2 && !str_contains($log, 'hidden') && !str_contains($log, 'c0v-community'), 'data source reply masked');
 
 $GLOBALS['cmd_device_reply'] = '42';
 $script                      = PHP_BINARY . ' -r ' . escapeshellarg('print "42\n";') . ' /x/ss_q.php ss_q';

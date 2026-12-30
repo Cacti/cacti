@@ -59,13 +59,13 @@ function db_fetch_assoc_prepared($sql, $params = []) {
 	return $rows;
 }
 
-// the Script Server compares its arguments with the device credentials
+// the Script Server compares its arguments with the credentials of the devices
 function db_fetch_assoc($sql) {
-	return [];
+	return [['snmp_community' => 'c0mmunity', 'snmp_password' => 'authpass1', 'snmp_priv_passphrase' => '']];
 }
 
 if (!function_exists(__NAMESPACE__ . '\\poller_redact_input_secrets')) {
-	foreach (['poller_redact_snmp_secrets', 'poller_input_field_is_secret', 'poller_secret_input_pattern', 'poller_secret_input_patterns', 'poller_redact_input_secrets', 'poller_redact_input_output', 'exec_poll', 'exec_with_timeout', 'script_server_log_request', 'script_server_log_response', 'script_server_redact_params'] as $function) {
+	foreach (['poller_redact_snmp_secrets', 'poller_input_field_is_secret', 'poller_secret_input_pattern', 'poller_secret_input_patterns', 'poller_redact_input_secrets', 'poller_redact_input_output', 'exec_poll', 'exec_with_timeout', 'script_server_log_request', 'script_server_log_response', 'script_server_request_secrets', 'script_server_redact_params'] as $function) {
 		\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/poller.php', $function, __NAMESPACE__);
 	}
 }
@@ -247,8 +247,8 @@ test('the patterns are read once for the process', function () {
 	$patterns = poller_secret_input_patterns();
 
 	// two of the four methods have a secret field in their input string
-	expect($patterns)->toHaveCount(4)
-		->and(array_sum(array_column($patterns, 'secret')))->toBe(2)
+	expect($patterns)->toHaveCount(2)
+		->and(array_column($patterns, 'secret'))->toBe([true, true])
 		->and(poller_secret_input_patterns())->toBe($patterns)
 		->and($GLOBALS['input_secret_queries'])->toBe(1);
 
@@ -316,6 +316,25 @@ test('the Script Server masks a secret field that a function repeats in its resu
 		"DEBUG: PID[12] CTR[6] RESPONSE:'42'",
 		"DEBUG: PID[12] CTR[7] RESPONSE:'it's hidden'",
 		"DEBUG: PID[12] CTR[8] RESPONSE:'{\"error\":\"********\"}'",
+	]);
+});
+
+test('the Script Server masks a device credential of its request that a function repeats in its result', function () {
+	// a credential as an argument of its own, and the SNMP fields of a data query request
+	script_server_log_response(12, 3, 'no reply for c0mmunity', true, "/c/scripts/ss_q.php ss_q 'host1' 'c0mmunity' get");
+	script_server_log_response(12, 4, 'no reply for c0mmunity', true, '/c/scripts/ss_q.php ss_q host1 7 2:161:500:1:10:c0mmunity:::::: get x');
+	script_server_log_response(12, 5, 'no reply for 0ther-community as user-one', true, '/c/scripts/ss_q.php ss_q host1 7 3:161:500:1:10:0ther-community:user-one:authpass1:SHA:privpass2:AES: get x');
+	script_server_log_response(12, 6, 'privpass2 and authpass1 refused', true, '/c/scripts/ss_q.php ss_q host1 7 3:161:500:1:10:0ther-community:user-one:authpass1:SHA:privpass2:AES: get x');
+	script_server_log_response(12, 7, '42', true, '/c/scripts/ss_q.php ss_q host1 7 2:161:500:1:10:c0mmunity:::::: get x');
+	script_server_log_response(12, 8, 'host1 has no index 7', true, '/c/scripts/ss_q.php ss_q host1 7 2:161:500:1:10:c0mmunity:::::: get x');
+
+	expect($GLOBALS['input_secret_log'])->toBe([
+		"DEBUG: PID[12] CTR[3] RESPONSE:'no reply for ********'",
+		"DEBUG: PID[12] CTR[4] RESPONSE:'no reply for ********'",
+		"DEBUG: PID[12] CTR[5] RESPONSE:'no reply for ******** as ********'",
+		"DEBUG: PID[12] CTR[6] RESPONSE:'******** and ******** refused'",
+		"DEBUG: PID[12] CTR[7] RESPONSE:'42'",
+		"DEBUG: PID[12] CTR[8] RESPONSE:'host1 has no index 7'",
 	]);
 });
 
@@ -424,16 +443,29 @@ test('a command of a secret method that its pattern does not explain has every q
 	'another option'  => ["/usr/bin/php -q /c/scripts/x.php --list 'value' 'host1'", "/usr/bin/php -q /c/scripts/x.php --list 'value' 'host1'"],
 ]);
 
-test('a command that another data input method explains is not changed', function () {
-	// both methods run the same script, and only one has a secret field
+test('a command that starts like those of a secret method is masked whole when only a method without a secret field explains it', function () {
+	// both methods run the same script, and only one has a secret field; the
+	// text of a command does not tell which of them made it, and a command of
+	// the secret method from an earlier input string can have the same form
 	$patterns = array_merge(
 		input_secret_patterns('<path_cacti>/scripts/x.sh <host> <port> <password>', ['host', 'port', 'password']),
 		input_secret_patterns('<path_cacti>/scripts/x.sh <host> status <port>', ['host', 'port'])
 	);
 
-	expect(input_secret_mask("/c/scripts/x.sh 'host1' status '6379'", $patterns))->toBe("/c/scripts/x.sh 'host1' status '6379'")
+	expect(input_secret_mask("/c/scripts/x.sh 'hidden' status 'host1'", $patterns))->toBe("/c/scripts/x.sh '********' status '********'")
 		->and(input_secret_mask("/c/scripts/x.sh 'host1' '6379' 'hidden'", $patterns))->toBe("/c/scripts/x.sh 'host1' '6379' '********'")
-		->and(input_secret_mask("/c/scripts/x.sh 'host1' other '6379'", $patterns))->toBe("/c/scripts/x.sh '********' other '********'");
+		->and(input_secret_mask("/c/scripts/x.sh 'host1' other '6379'", $patterns))->toBe("/c/scripts/x.sh '********' other '********'")
+		->and(input_secret_mask("/c/scripts/y.sh 'host1' status '6379'", $patterns))->toBe("/c/scripts/y.sh 'host1' status '6379'");
+});
+
+test('two secret methods that run the same script keep the fields of each other in place', function () {
+	$patterns = array_merge(
+		input_secret_patterns('<path_cacti>/scripts/x.sh <host> <port> <password> ok', ['host', 'port', 'password']),
+		input_secret_patterns('<path_cacti>/scripts/x.sh <host> <port> <password> fail', ['host', 'port', 'password'])
+	);
+
+	expect(input_secret_mask("/c/scripts/x.sh 'host1' '6379' 'hidden' ok", $patterns))->toBe("/c/scripts/x.sh 'host1' '6379' '********' ok")
+		->and(input_secret_mask("/c/scripts/x.sh 'host1' '6379' 'hidden' fail", $patterns))->toBe("/c/scripts/x.sh 'host1' '6379' '********' fail");
 });
 
 test('every quoted word is masked when a pattern cannot be evaluated', function (string $limit, string $path, string $expected) {
