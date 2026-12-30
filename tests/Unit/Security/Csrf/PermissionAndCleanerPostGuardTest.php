@@ -66,6 +66,10 @@ test('the cleaner buttons post their action with the token', function () use ($p
 	}
 
 	expect($result['buttons']['rescan'])->toBe("postUrl({ url: 'rrdcleaner.php?action=rescan' }, { __csrf_magic: csrfMagicToken })");
+
+	// 1 queues a file for deletion and 3 for archiving, as the row actions do.
+	expect($result['buttons']['remall'])->toContain('action=remall&raction=1&')
+		->and($result['buttons']['arcall'])->toContain('action=arcall&raction=3&');
 });
 
 test('no page links the permission removal action by GET', function () {

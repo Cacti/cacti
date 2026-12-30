@@ -426,7 +426,7 @@ function create_rrdcleaner_filter() : array {
 				'action'   => 'default',
 				'title'    => __('Delete All RRDfiles'),
 				'status'   => __('Scheduling Purging of All Unknowns'),
-				'callback' => 'postUrl({ url: \'rrdcleaner.php?action=remall&raction=3&clear=1\', funcEnd: \'finishFinalize\' }, { __csrf_magic: csrfMagicToken })'
+				'callback' => 'postUrl({ url: \'rrdcleaner.php?action=remall&raction=1&clear=1\', funcEnd: \'finishFinalize\' }, { __csrf_magic: csrfMagicToken })'
 			],
 			'arcall' => [
 				'method'   => 'button',
