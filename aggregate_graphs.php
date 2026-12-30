@@ -62,6 +62,11 @@ switch (get_request_var('action')) {
 		form_actions();
 		break;
 	case 'edit':
+		/* without an id graph_edit() reports a missing Aggregate Graph, for every user */
+		if (get_filter_request_var('id') > 0) {
+			aggregate_graph_require_allowed(get_request_var('id'));
+		}
+
 		top_header();
 		graph_edit();
 		bottom_footer();
@@ -93,6 +98,55 @@ function add_tree_names_to_actions_array() {
 }
 
 /**
+ * Ends a request for an Aggregate Graph the current user may not manage, and returns them to
+ * the Aggregate Graph list. As when viewing it, the permission of the Aggregate Graph itself
+ * decides, and not the permissions of its member Graphs. Used as part of Cacti's aggregate
+ * graphs functionality.
+ *
+ * @param int $local_graph_id The Graph to change.
+ *
+ * @return void Returns only when the user may make the change.
+ */
+function aggregate_graph_require_allowed($local_graph_id) {
+	if ($local_graph_id <= 0 || !is_graph_allowed($local_graph_id, 0, false)) {
+		raise_message('permission_denied');
+
+		/* the full page, which the console's AJAX loader also takes its content from */
+		header('Location: aggregate_graphs.php');
+		exit;
+	}
+}
+
+/**
+ * Returns the selected Graphs that the current user may use the bulk action of the request on,
+ * and says so when it leaves some out. Used as part of Cacti's aggregate graphs functionality.
+ *
+ * @param array $local_graph_ids The selected Graphs.
+ *
+ * @return array The ids of the Graphs the action may use.
+ */
+function aggregate_graph_selected_items($local_graph_ids) {
+	if (get_request_var('drp_action') == '10' || get_request_var('drp_action') == '11') {
+		/* these actions change the Aggregate Graph and not the selected Graphs */
+		aggregate_graph_require_allowed(get_filter_request_var('local_graph_id'));
+	}
+
+	$allowed = array();
+
+	foreach ($local_graph_ids as $local_graph_id) {
+		if ((int) $local_graph_id > 0 && is_graph_allowed((int) $local_graph_id, 0, false)) {
+			$allowed[] = (int) $local_graph_id;
+		}
+	}
+
+	if (cacti_sizeof($allowed) < cacti_sizeof($local_graph_ids)) {
+		raise_message('permission_denied');
+	}
+
+	return $allowed;
+}
+
+/**
  * Handles the form save. Used as part of Cacti's aggregate graphs functionality.
  *
  * @return void No value is returned.
@@ -104,6 +158,8 @@ function form_save() {
 		header('Location: aggregate_graphs.php?header=false&action=edit&id=' . get_nfilter_request_var('id'));
 		return null;
 	}
+
+	aggregate_graph_require_allowed(get_filter_request_var('local_graph_id'));
 
 	$success = aggregate_transaction(function () {
 		return aggregate_graph_form_save();
@@ -313,6 +369,10 @@ function form_actions() {
 		$selected_items = sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items'));
 
 		if ($selected_items != false) {
+			$selected_items = aggregate_graph_selected_items($selected_items);
+		}
+
+		if (cacti_sizeof($selected_items)) {
 			if (get_request_var('drp_action') == '1') { // delete
 				api_aggregate_remove_multi($selected_items);
 			} elseif (get_request_var('drp_action') == '2') { // migrate to template
@@ -365,6 +425,7 @@ function form_actions() {
 
 	/* setup some variables */
 	$graph_list = ''; $i = 0;
+	$selected   = array();
 
 	/* loop through each of the graphs selected on the previous page and get more info about them */
 	foreach ($_POST as $var => $val) {
@@ -373,11 +434,16 @@ function form_actions() {
 			input_validate_input_number($matches[1]);
 			/* ==================================================== */
 
-			$graph_list .= '<li>' . html_escape(get_graph_title($matches[1])) . '</li>';
-			$graph_array[$i] = $matches[1];
-
-			$i++;
+			$selected[] = $matches[1];
 		}
+	}
+
+	/* the action skips a graph the user may not manage, so do not offer it */
+	foreach (aggregate_graph_selected_items($selected) as $local_graph_id) {
+		$graph_list .= '<li>' . html_escape(get_graph_title($local_graph_id)) . '</li>';
+		$graph_array[$i] = $local_graph_id;
+
+		$i++;
 	}
 
 	top_header();
@@ -403,11 +469,7 @@ function form_actions() {
 			$save_html = "<input type='button' class='ui-button ui-corner-all ui-widget cactiReturnTo' value='" . __esc('Cancel') . "'>&nbsp;<input type='submit' class='ui-button ui-corner-all ui-widget' value='" . __esc('Continue') . "' title='" . __esc('Delete Graph(s)') . "'>";
 		} elseif (get_request_var('drp_action') == '2') { // migrate to aggregate
 			/* determine the common graph template if any */
-			foreach ($_POST as $var => $val) {
-				if (preg_match('/^chk_([0-9]+)$/', $var, $matches)) {
-					$local_graph_ids[] = $matches[1];
-				}
-			}
+			$local_graph_ids = $graph_array;
 
 			/* the member graphs tell which Graph Template an Aggregate is built from, the total
 			 * items point at Data Template rows that several Graph Templates share */

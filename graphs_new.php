@@ -138,11 +138,33 @@ function store_get_selected_dq_index($snmp_query_id) {
 }
 
 /**
+ * Ends a request for a Device the current user may not use, and returns them to the page. Used
+ * as part of Cacti's graphs new functionality.
+ *
+ * @param int $host_id The Device to create Graphs for or to reload a Data Query of.
+ *
+ * @return void Returns only when the user may use the Device.
+ */
+function new_graphs_require_device($host_id) {
+	/* "Hide Disabled Devices" is a display choice; a disabled device can still be managed */
+	if ($host_id > 0 && !is_device_allowed($host_id, 0, false)) {
+		raise_message('permission_denied');
+
+		/* the full page, which the console's AJAX loader also takes its content from */
+		header('Location: graphs_new.php');
+		exit;
+	}
+}
+
+/**
  * Handles the form save. Used as part of Cacti's graphs new functionality.
  *
  * @return void No value is returned.
  */
 function form_save() {
+	/* both steps create Graphs on the Device of the request */
+	new_graphs_require_device(get_filter_request_var('host_id'));
+
 	if (isset_request_var('save_component_graph')) {
 		$form_data = array();
 
@@ -218,6 +240,8 @@ function host_reload_query() {
 	get_filter_request_var('id');
 	get_filter_request_var('host_id');
 	/* ==================================================== */
+
+	new_graphs_require_device(get_request_var('host_id'));
 
 	run_data_query(get_request_var('host_id'), get_request_var('id'));
 }

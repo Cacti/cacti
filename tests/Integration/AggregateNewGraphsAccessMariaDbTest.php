@@ -1,0 +1,151 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * The Aggregate Graphs page changes only the graphs the user may manage, and
+ * the New Graphs page creates graphs and reloads data queries only on a device
+ * the user may use, against a real database. "Hide Disabled Devices" only
+ * changes what lists show, so a disabled device stays in use. The fixture
+ * describes the users, devices and graphs.
+ */
+
+function aggregate_new_graphs_request(int $user_id, string $page, string $function, array $request) : array {
+	$status = 0;
+
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__) . '/fixtures/Core/AggregateNewGraphsAccessMariaDb.php') . ' ' . $user_id . ' ' . $page . ' ' . $function . ' ' . escapeshellarg(json_encode($request)) . ' 2>&1', $output, $status);
+
+	$result = json_decode(implode("\n", $output), true);
+
+	expect($status)->toBe(0, implode("\n", $output))
+		->and($result)->toBeArray(implode("\n", $output));
+
+	return $result;
+}
+
+function aggregate_bulk_action(int $user_id, string $action, array $selected, array $request = []) : array {
+	return aggregate_new_graphs_request($user_id, 'aggregate_graphs', 'form_actions', ['drp_action' => $action, 'selected_items' => serialize($selected)] + $request);
+}
+
+function aggregate_new_graphs_denied(string $page) : array {
+	return ['applied' => [], 'messages' => ['permission_denied'], 'headers' => ['Location: ' . $page . '.php']];
+}
+
+$skip = !getenv('PROCESS_DB_HOST') && !getenv('BOOST_DB_HOST');
+$why  = 'Set PROCESS_DB_HOST to a disposable MariaDB server';
+
+test('the bulk actions of the Aggregate Graphs page skip an Aggregate Graph the user may not manage', function (string $action, string $change) {
+	foreach ([5, 7] as $user_id) {
+		$refused = aggregate_bulk_action($user_id, $action, [22], ['tree_id' => 1, 'tree_item_id' => 0]);
+		$mixed   = aggregate_bulk_action($user_id, $action, [21, 22], ['tree_id' => 1, 'tree_item_id' => 0]);
+
+		expect($refused['applied'])->toBe([], "user $user_id")
+			->and($refused['messages'])->toBe(['permission_denied'])
+			->and($mixed['applied'])->toBe([in_array($change, ['report', 'tree'], true) ? [$change, 21] : [$change, [21]]], "user $user_id")
+			->and($mixed['messages'][0])->toBe('permission_denied');
+	}
+
+	$admin = aggregate_bulk_action(1, $action, [21, 22], ['tree_id' => 1, 'tree_item_id' => 0]);
+
+	expect(array_column($admin['applied'], 0))->each->toBe($change)
+		->and(json_encode($admin['applied']))->toContain('21')->toContain('22')
+		->and($admin['messages'])->not->toContain('permission_denied');
+})->with([
+	'Delete'                               => ['1', 'delete'],
+	'Migrate Aggregate to use a Template'  => ['2', 'migrate'],
+	'Create New Aggregate from Aggregates' => ['3', 'create'],
+	'Place Graphs on Report'               => ['4', 'report'],
+	'Convert to Normal Graph'              => ['5', 'convert'],
+	'Place on a Tree'                      => ['tr_1', 'tree'],
+])->skip($skip, $why);
+
+test('graphs are associated only with an Aggregate Graph the user may manage, and only the graphs they may manage', function (string $action, string $change) {
+	expect(aggregate_bulk_action(5, $action, [11], ['local_graph_id' => 22]))->toBe(aggregate_new_graphs_denied('aggregate_graphs'))
+		->and(aggregate_bulk_action(7, $action, [11], ['local_graph_id' => 22]))->toBe(aggregate_new_graphs_denied('aggregate_graphs'))
+		->and(aggregate_bulk_action(5, $action, [12], ['local_graph_id' => 21])['applied'])->toBe([]);
+
+	// graph 16 is on a disabled device, which the user hides and may still use
+	$own = aggregate_bulk_action(5, $action, [11, 12, 16], ['local_graph_id' => 21]);
+
+	expect($own['applied'])->toBe([[$change, 21, [11, 16]]])
+		->and($own['messages'])->toBe(['permission_denied'])
+		->and(aggregate_bulk_action(5, $action, [11, 16], ['local_graph_id' => 21])['messages'])->toBe([])
+		->and(aggregate_bulk_action(1, $action, [11, 12, 16], ['local_graph_id' => 22]))->toBe([
+			'applied'  => [[$change, 22, [11, 12, 16]]],
+			'messages' => [],
+			'headers'  => ['Location: aggregate_graphs.php?header=false&action=edit&tab=items&id=22'],
+		]);
+})->with([
+	'Associate with Aggregate'    => ['10', 'associate'],
+	'Disassociate with Aggregate' => ['11', 'disassociate'],
+])->skip($skip, $why);
+
+test('the confirmation of a bulk action offers only the graphs the action will change', function () {
+	$mixed  = aggregate_new_graphs_request(5, 'aggregate_graphs', 'form_actions', ['drp_action' => '1', 'chk_21' => 'on', 'chk_22' => 'on']);
+	$own    = aggregate_new_graphs_request(5, 'aggregate_graphs', 'form_actions', ['drp_action' => '1', 'chk_21' => 'on']);
+	$admin  = aggregate_new_graphs_request(1, 'aggregate_graphs', 'form_actions', ['drp_action' => '1', 'chk_21' => 'on', 'chk_22' => 'on']);
+	$member = aggregate_new_graphs_request(5, 'aggregate_graphs', 'form_actions', ['drp_action' => '10', 'local_graph_id' => 21, 'chk_11' => 'on', 'chk_12' => 'on', 'chk_16' => 'on']);
+
+	expect($mixed['offered'])->toBe([[21], ['OWN-AGGREGATE']])
+		->and($mixed['messages'])->toBe(['permission_denied'])
+		->and($own['offered'])->toBe([[21], ['OWN-AGGREGATE']])
+		->and($own['messages'])->toBe([])
+		->and($admin['offered'])->toBe([[21, 22], ['OWN-AGGREGATE', 'OTHER-AGGREGATE']])
+		->and($admin['messages'])->toBe([])
+		->and($member['offered'])->toBe([[11, 16], ['OWN-GRAPH', 'OWN-DISABLED-GRAPH']])
+		->and($member['messages'])->toBe(['permission_denied'])
+		->and(aggregate_new_graphs_request(5, 'aggregate_graphs', 'form_actions', ['drp_action' => '10', 'local_graph_id' => 22, 'chk_11' => 'on']))->toBe(aggregate_new_graphs_denied('aggregate_graphs'));
+})->skip($skip, $why);
+
+test('an Aggregate Graph is saved only by a user who may manage it', function () {
+	$save = ['save_component_graph' => '1', 'title_format' => 'Changed'];
+
+	expect(aggregate_new_graphs_request(5, 'aggregate_graphs', 'form_save', $save + ['local_graph_id' => 22]))->toBe(aggregate_new_graphs_denied('aggregate_graphs'))
+		->and(aggregate_new_graphs_request(7, 'aggregate_graphs', 'form_save', $save + ['local_graph_id' => 22]))->toBe(aggregate_new_graphs_denied('aggregate_graphs'))
+		->and(aggregate_new_graphs_request(5, 'aggregate_graphs', 'form_save', $save))->toBe(aggregate_new_graphs_denied('aggregate_graphs'))
+		->and(aggregate_new_graphs_request(5, 'aggregate_graphs', 'form_save', $save + ['local_graph_id' => 21])['applied'])->toBe([['save', 21]])
+		->and(aggregate_new_graphs_request(7, 'aggregate_graphs', 'form_save', $save + ['local_graph_id' => 21])['applied'])->toBe([['save', 21]])
+		->and(aggregate_new_graphs_request(1, 'aggregate_graphs', 'form_save', $save + ['local_graph_id' => 22])['applied'])->toBe([['save', 22]]);
+})->skip($skip, $why);
+
+test('the New Graphs page creates graphs only on a device the user may use', function () {
+	$form = ['save_component_graph' => '1', 'cg_7' => 'on'];
+	$save = ['save_component_new_graphs' => '1', 'selected_graphs_array' => serialize(['cg' => [7 => [7 => true]]])];
+
+	foreach ([5, 7] as $user_id) {
+		expect(aggregate_new_graphs_request($user_id, 'graphs_new', 'form_save', $save + ['host_id' => 2]))->toBe(aggregate_new_graphs_denied('graphs_new'), "user $user_id")
+			->and(aggregate_new_graphs_request($user_id, 'graphs_new', 'form_save', $form + ['host_id' => 2]))->toBe(aggregate_new_graphs_denied('graphs_new'), "user $user_id")
+			->and(aggregate_new_graphs_request($user_id, 'graphs_new', 'form_save', $save + ['host_id' => 3])['applied'])->toBe([['create', 3, 'cg', 7]])
+			->and(aggregate_new_graphs_request($user_id, 'graphs_new', 'form_save', $form + ['host_id' => 3])['applied'])->toBe([['form', 3]])
+			// a disabled device, which the user hides and may still use
+			->and(aggregate_new_graphs_request($user_id, 'graphs_new', 'form_save', $save + ['host_id' => 6])['applied'])->toBe([['create', 6, 'cg', 7]])
+			->and(aggregate_new_graphs_request($user_id, 'graphs_new', 'form_save', $form + ['host_id' => 6])['applied'])->toBe([['form', 6]]);
+	}
+
+	// a graph without a device has no device to check
+	expect(aggregate_new_graphs_request(5, 'graphs_new', 'form_save', $save + ['host_id' => 0]))->toBe([
+		'applied'  => [['create', 0, 'cg', 7]],
+		'messages' => [],
+		'headers'  => ['Location: graphs_new.php?host_id=0&header=false'],
+	])
+		->and(aggregate_new_graphs_request(1, 'graphs_new', 'form_save', $save + ['host_id' => 2])['applied'])->toBe([['create', 2, 'cg', 7]])
+		->and(aggregate_new_graphs_request(1, 'graphs_new', 'form_save', $save + ['host_id' => 6])['applied'])->toBe([['create', 6, 'cg', 7]]);
+})->skip($skip, $why);
+
+test('the New Graphs page reloads a data query only on a device the user may use', function () {
+	expect(aggregate_new_graphs_request(5, 'graphs_new', 'host_reload_query', ['host_id' => 2, 'id' => 4]))->toBe(aggregate_new_graphs_denied('graphs_new'))
+		->and(aggregate_new_graphs_request(7, 'graphs_new', 'host_reload_query', ['host_id' => 2, 'id' => 4]))->toBe(aggregate_new_graphs_denied('graphs_new'))
+		->and(aggregate_new_graphs_request(5, 'graphs_new', 'host_reload_query', ['host_id' => 3, 'id' => 4])['applied'])->toBe([['reindex', 3, 4]])
+		->and(aggregate_new_graphs_request(5, 'graphs_new', 'host_reload_query', ['host_id' => 6, 'id' => 4])['applied'])->toBe([['reindex', 6, 4]])
+		->and(aggregate_new_graphs_request(1, 'graphs_new', 'host_reload_query', ['host_id' => 2, 'id' => 4])['applied'])->toBe([['reindex', 2, 4]]);
+})->skip($skip, $why);

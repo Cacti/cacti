@@ -117,6 +117,14 @@ jobs:
         BIND_DB_PASSWORD: cactiroot
       run: php vendor/bin/pest --configuration=phpunit.xml Integration/BindSqlValuesMariaDbTest.php --colors=never
 
+    - name: Run aggregate and new graph permission contracts
+      working-directory: tests
+      env:
+        PROCESS_DB_HOST: 127.0.0.1
+        PROCESS_DB_USER: root
+        PROCESS_DB_PASSWORD: cactiroot
+      run: php vendor/bin/pest --configuration=phpunit.xml Integration/AggregateNewGraphsAccessMariaDbTest.php --fail-on-skipped --colors=never
+
     - name: Run graph filter permission contracts
       working-directory: tests
       env:

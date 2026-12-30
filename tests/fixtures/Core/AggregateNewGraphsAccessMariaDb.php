@@ -1,0 +1,287 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * Runs the unchanged request functions of aggregate_graphs.php and
+ * graphs_new.php, with the permission functions of lib/auth.php, against a
+ * disposable MariaDB database built from cacti.sql, and prints what the request
+ * was allowed to do. The functions that change data are replaced by recorders.
+ *
+ *   php AggregateNewGraphsAccessMariaDb.php <user id> <page> <function> <json request>
+ *
+ *   PROCESS_DB_* or BOOST_DB_* (HOST, PORT, USER, PASSWORD)
+ *
+ * Every user hides disabled devices. Device 6 is disabled. Graph 11 is on
+ * device 3, graph 12 on device 2 and graph 16 on device 6. Aggregate Graph 21
+ * holds graph 11 and Aggregate Graph 22 holds graph 12. User 1 may use
+ * everything. User 5 is denied by default and allowed devices 3 and 6 and
+ * Aggregate Graph 21; user 7 has the same permissions through group 1 only.
+ */
+
+namespace CactiAggregateNewGraphsAccess;
+
+if (PHP_SAPI !== 'cli' || $argc !== 5) {
+	exit(2);
+}
+
+$root = dirname(__DIR__, 3);
+
+require $root . '/tests/Helpers/RequestCoverage.php';
+require $root . '/tests/Helpers/LifecycleDatabase.php';
+require $root . '/tests/Helpers/SourceSlice.php';
+require $root . '/include/global_constants.php';
+require $root . '/lib/database.php';
+
+$config = array('is_web' => false);
+
+$GLOBALS['request'] = json_decode($argv[4], true);
+$GLOBALS['out']     = array('applied' => array(), 'messages' => array(), 'headers' => array());
+
+function get_request_var($name) {
+	return $GLOBALS['request'][$name] ?? '';
+}
+
+function get_filter_request_var($name) {
+	return $GLOBALS['request'][$name] ?? '';
+}
+
+function get_nfilter_request_var($name, $default = '') {
+	return $GLOBALS['request'][$name] ?? $default;
+}
+
+function isset_request_var($name) {
+	return isset($GLOBALS['request'][$name]);
+}
+
+function isempty_request_var($name) {
+	return empty($GLOBALS['request'][$name]);
+}
+
+function set_request_var($name, $value) {
+	$GLOBALS['request'][$name] = $value;
+}
+
+function validate_store_request_vars($filters, $prefix) {
+	foreach ($filters as $name => $filter) {
+		$GLOBALS['request'][$name] = $GLOBALS['request'][$name] ?? $filter['default'];
+	}
+}
+
+function input_validate_input_number($value) {
+}
+
+function csrf_require_post() {
+}
+
+function cacti_log($message) {
+	$GLOBALS['logged'][] = $message;
+}
+
+function cacti_debug_backtrace($message) {
+	throw new \RuntimeException('SQL failure: ' . implode(' | ', $GLOBALS['logged'] ?? array()));
+}
+
+function read_config_option($name) {
+	return array('auth_method' => 1, 'graph_auth_method' => 1, 'num_rows_table' => 30)[$name] ?? '';
+}
+
+function read_user_setting($name) {
+	return $name == 'hide_disabled' ? 'on' : '';
+}
+
+function auth_valid_user($user_id) {
+	return true;
+}
+
+function get_total_row_data($user_id, $sql, $sql_params = array()) {
+	return db_fetch_cell_prepared($sql, $sql_params);
+}
+
+function api_plugin_hook($name) {
+}
+
+function __($text, ...$args) {
+	return count($args) ? vsprintf($text, $args) : $text;
+}
+
+function __esc($text, ...$args) {
+	return html_escape(__($text, ...$args));
+}
+
+function html_escape($text) {
+	return htmlspecialchars((string) $text, ENT_QUOTES);
+}
+
+function header($line) {
+	$GLOBALS['out']['headers'][] = $line;
+}
+
+function raise_message($id) {
+	$GLOBALS['out']['messages'][] = $id;
+}
+
+function is_error_message() {
+	return false;
+}
+
+function get_graph_title($local_graph_id) {
+	return db_fetch_cell_prepared('SELECT title_cache FROM graph_templates_graph WHERE local_graph_id = ?', array($local_graph_id));
+}
+
+function cacti_unserialize($value) {
+	return unserialize($value, array('allowed_classes' => false));
+}
+
+/* the parts of the page around the confirmation, which the checks do not use */
+function top_header() {
+}
+
+function bottom_footer() {
+}
+
+function form_start($action) {
+}
+
+function form_end() {
+}
+
+function html_start_box($title) {
+}
+
+function html_end_box() {
+}
+
+function escape_page_action($actions, $action) {
+	return '';
+}
+
+function debug_log_clear($category) {
+}
+
+/* what the request would have changed */
+function applied(...$change) {
+	$GLOBALS['out']['applied'][] = $change;
+
+	return true;
+}
+
+function api_aggregate_remove_multi($local_graph_ids) {
+	return applied('delete', $local_graph_ids);
+}
+
+function api_aggregate_convert_template($local_graph_ids) {
+	return applied('migrate', $local_graph_ids);
+}
+
+function api_aggregate_create($name, $local_graph_ids) {
+	return applied('create', $local_graph_ids);
+}
+
+function api_aggregate_convert_to_graph($local_graph_ids) {
+	return applied('convert', $local_graph_ids);
+}
+
+function api_aggregate_associate($local_graph_id, $local_graph_ids) {
+	return applied('associate', (int) $local_graph_id, $local_graph_ids);
+}
+
+function api_aggregate_disassociate($local_graph_id, $local_graph_ids) {
+	return applied('disassociate', (int) $local_graph_id, $local_graph_ids);
+}
+
+function reports_add_graphs($report_id, $local_graph_id) {
+	return applied('report', (int) $local_graph_id);
+}
+
+function api_tree_item_save($id, $tree_id, $type, $parent, $title, $local_graph_id) {
+	return applied('tree', (int) $local_graph_id);
+}
+
+function aggregate_transaction($callback) {
+	return applied('save', (int) get_nfilter_request_var('local_graph_id'));
+}
+
+function html_graph_new_graphs($page, $host_id) {
+	return applied('form', (int) $host_id);
+}
+
+function create_save_graph($host_id, $form_type, $form_id1) {
+	return applied('create', (int) $host_id, $form_type, (int) $form_id1);
+}
+
+function run_data_query($host_id, $snmp_query_id) {
+	return applied('reindex', (int) $host_id, (int) $snmp_query_id);
+}
+
+/* lib/database.php calls some of these from outside the namespace */
+foreach (array('cacti_sizeof', 'cacti_count', 'cacti_object_hash', 'clean_up_lines', 'sanitize_unserialize_selected_items') as $function) {
+	cacti_fixture_source_function($root . '/lib/functions.php', $function, '');
+}
+
+foreach (array('is_graph_allowed', 'is_device_allowed', 'get_allowed_graphs', 'get_allowed_devices', 'get_simple_graph_perms',
+	'get_simple_device_perms', 'get_fully_simple_perms', 'get_policies', 'get_policy_where') as $function) {
+	cacti_fixture_source_function($root . '/lib/auth.php', $function, __NAMESPACE__);
+}
+
+$pages = array('aggregate_graphs' => array('form_actions', 'form_save'), 'graphs_new' => array('form_save', 'host_reload_query'));
+
+if (!isset($pages[$argv[2]]) || !in_array($argv[3], $pages[$argv[2]], true)) {
+	exit(2);
+}
+
+/* the pages run their request when included, so load only their functions */
+cacti_fixture_source_functions_in_place($root . '/' . $argv[2] . '.php', __NAMESPACE__);
+
+$db = lifecycle_db_open($root, array(
+	'user_auth', 'user_auth_perms', 'user_auth_group', 'user_auth_group_members', 'user_auth_group_perms',
+	'host', 'host_template', 'graph_local', 'graph_templates', 'graph_templates_graph', 'graph_tree',
+	'aggregate_graphs', 'aggregate_graphs_items', 'aggregate_graph_templates',
+));
+
+$db->exec("INSERT INTO user_auth (id, username, policy_graphs, policy_trees, policy_hosts, policy_graph_templates) VALUES
+	(1, 'admin', 1, 1, 1, 1), (5, 'operator', 2, 2, 2, 2), (7, 'grouped', 2, 2, 2, 2)");
+$db->exec('INSERT INTO user_auth_perms (user_id, item_id, type) VALUES (5, 3, 3), (5, 6, 3), (5, 21, 1)');
+$db->exec("INSERT INTO user_auth_group (id, name, description, enabled, policy_graphs, policy_trees, policy_hosts, policy_graph_templates) VALUES
+	(1, 'operators', 'operators', 'on', 2, 2, 2, 2)");
+$db->exec('INSERT INTO user_auth_group_members (group_id, user_id) VALUES (1, 7)');
+$db->exec('INSERT INTO user_auth_group_perms (group_id, item_id, type) VALUES (1, 3, 3), (1, 6, 3), (1, 21, 1)');
+
+$db->exec("INSERT INTO host (id, description, hostname, disabled) VALUES
+	(2, 'OTHER-DEVICE', '192.0.2.2', ''), (3, 'OWN-DEVICE', '192.0.2.3', ''), (6, 'OWN-DISABLED-DEVICE', '192.0.2.6', 'on')");
+$db->exec('INSERT INTO graph_local (id, host_id, graph_template_id) VALUES (11, 3, 0), (12, 2, 0), (16, 6, 0), (21, 0, 0), (22, 0, 0)');
+$db->exec("INSERT INTO graph_templates_graph (local_graph_id, title_cache) VALUES
+	(11, 'OWN-GRAPH'), (12, 'OTHER-GRAPH'), (16, 'OWN-DISABLED-GRAPH'), (21, 'OWN-AGGREGATE'), (22, 'OTHER-AGGREGATE')");
+$db->exec("INSERT INTO aggregate_graphs (id, aggregate_template_id, local_graph_id, title_format, graph_template_id, gprint_prefix, graph_type, total, total_type, total_prefix, order_type, user_id) VALUES
+	(1, 0, 21, 'OWN-AGGREGATE', 0, '', 0, 0, 0, '', 0, 1), (2, 0, 22, 'OTHER-AGGREGATE', 0, '', 0, 0, 0, '', 0, 1)");
+$db->exec('INSERT INTO aggregate_graphs_items (aggregate_graph_id, local_graph_id, sequence) VALUES (1, 11, 1), (2, 12, 1)');
+
+$_SESSION = array('sess_user_id' => (int) $argv[1]);
+$_POST    = $GLOBALS['request'];
+
+ob_start();
+
+/* a request that ends in a redirect exits, so report on shutdown */
+register_shutdown_function(static function () : void {
+	$page = ob_get_clean();
+
+	if (preg_match("/name='selected_items' value='([^']*)'/", $page, $match)) {
+		preg_match_all('/<li>([^<]*)<\/li>/', $page, $titles);
+
+		$GLOBALS['out']['offered'] = array($match[1] == '' ? array() : unserialize($match[1], array('allowed_classes' => false)), $titles[1]);
+	}
+
+	print json_encode($GLOBALS['out']);
+});
+
+(__NAMESPACE__ . '\\' . $argv[3])();

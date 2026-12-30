@@ -121,3 +121,12 @@ test('the bulk action confirmations list only the graphs and data sources the ac
 		->and($own['list'])->toBe('<li>Data Source 5</li>')
 		->and($own['messages'])->toBe([]);
 });
+
+test('the Aggregate Graph edit page opens only for an Aggregate Graph the user may manage', function () : void {
+	$denied = ['returned' => false, 'messages' => ['permission_denied'], 'headers' => ['Location: aggregate_graphs.php'], 'writes' => []];
+
+	expect(management_access('aggregate_case_edit', ['id' => 2]))->toBe($denied)
+		->and(management_access('aggregate_case_edit', ['id' => 1]))->toBe(management_result())
+		// without an id the page itself reports a missing Aggregate Graph
+		->and(management_access('aggregate_case_edit'))->toBe(management_result());
+});
