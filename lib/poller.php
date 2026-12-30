@@ -651,8 +651,10 @@ function poller_redact_snmp_secrets(string $string, array $item, array $values =
  * A field is secret when its special type code is one of the SNMP credentials
  * that poller_redact_snmp_secrets() masks, or when its data name reads like a
  * credential: pass (password, passphrase), pwd, secret, token, credential,
- * community, or an api, auth, priv or access key, anywhere in the name and in
- * any case.  A field named key alone is not secret; it often names an index.
+ * community, bearer, psk, or an api, auth, private, access or ssh key,
+ * anywhere in the name and in any case.  The short names pw, cred, creds and
+ * auth count only as the whole name, so that power or author do not.  A
+ * field named key alone is not secret; it often names an index.
  *
  * @param string $data_name The data name of the input field.
  * @param string $type_code The special type code of the input field.
@@ -664,7 +666,7 @@ function poller_input_field_is_secret(string $data_name, string $type_code) : bo
 		return true;
 	}
 
-	return preg_match('/pass|pwd|secret|token|credential|community|(?:api|auth|priv|access)_?key/i', $data_name) === 1;
+	return preg_match('/pass|pwd|secret|token|credential|community|bearer|psk|(?:api|auth|priv(?:ate)?|access|ssh)_?key|^(?:pw|creds?|auth)$/i', $data_name) === 1;
 }
 
 /**
