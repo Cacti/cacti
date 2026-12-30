@@ -988,10 +988,13 @@ function collect_device_data(array &$item, array &$error_ds, int $script_timeout
 			// mask the secret input fields by position, then the device credentials
 			// in every escaped form, then the SNMP auth fields; a script can repeat
 			// a secret input field or a device credential in its output, where it
-			// is masked by its value when the validated output is logged
+			// is masked by its value before the validation below can change it; an
+			// output without such a value is logged as it was validated
 			[$log_arg1, $log_secrets] = poller_redact_input_secrets($item['arg1']);
 
-			$log_arg1 = script_server_redact_command(poller_redact_snmp_secrets($log_arg1, $item));
+			$log_arg1   = script_server_redact_command(poller_redact_snmp_secrets($log_arg1, $item));
+			$log_output = poller_redact_input_output($output, $log_secrets, $item);
+			$log_masked = $log_output !== $output;
 
 			if ($output == 'U') {
 				$error_ds[$ds] = $ds;
@@ -1006,7 +1009,7 @@ function collect_device_data(array &$item, array &$error_ds, int $script_timeout
 					$error_ds[$ds] = $ds;
 
 					if (read_config_option('spine_log_level') == 2) {
-						cacti_log("WARNING: Invalid Response, Device[$host_id] DS[$ds] $type: " . $log_arg1 . ', output: ' . poller_redact_input_output($output, $log_secrets, $item),
+						cacti_log("WARNING: Invalid Response, Device[$host_id] DS[$ds] $type: " . $log_arg1 . ', output: ' . ($log_masked ? $log_output : $output),
 							$print_data_to_stdout,
 							'POLLER');
 					}
@@ -1016,7 +1019,7 @@ function collect_device_data(array &$item, array &$error_ds, int $script_timeout
 			$total_time = (microtime(true) - $thread_start) * 1000;
 
 			cacti_log("Device[$host_id] DS[$ds] TT[" . round($total_time,
-				2) . "] $type: " . $log_arg1 . ', output: ' . poller_redact_input_output($output, $log_secrets, $item),
+				2) . "] $type: " . $log_arg1 . ', output: ' . ($log_masked ? $log_output : $output),
 				$print_data_to_stdout,
 				'POLLER',
 				debug_level($host_id,
@@ -1297,8 +1300,9 @@ function ping_and_reindex_check(array &$item, bool $mibs, int $script_timeout) :
 				$assert_fail = false;
 
 				// a script can repeat a secret of its command in its reply, so the log
-				// lines show a copy that is masked before it is cut; the assert and the
-				// stored value keep the reply
+				// lines show a copy that is masked before the reply is validated or cut;
+				// a reply without such a value is logged as it was validated, and the
+				// assert and the stored value keep the reply
 				[$log_arg1, $log_secrets] = poller_redact_input_secrets($index_item['arg1']);
 
 				$log_arg1   = script_server_redact_command(poller_redact_snmp_secrets($log_arg1, $item));
@@ -1360,7 +1364,9 @@ function ping_and_reindex_check(array &$item, bool $mibs, int $script_timeout) :
 
 						break;
 					case POLLER_ACTION_SCRIPT:
-						$output = trim(exec_poll($index_item['arg1'], $script_timeout, $item));
+						$output     = trim(exec_poll($index_item['arg1'], $script_timeout, $item));
+						$log_output = poller_redact_input_output($output, $log_secrets, $item);
+						$log_masked = $log_output !== $output;
 
 						if (!is_numeric($output)) {
 							if (prepare_validate_result($output) == false) {
@@ -1373,7 +1379,7 @@ function ping_and_reindex_check(array &$item, bool $mibs, int $script_timeout) :
 								cacti_log("Device[$host_id] DQ[" .
 									$index_item['data_query_id'] .
 									'] RECACHE Warning: Result from Script not valid. Partial Result: ' .
-									substr(poller_redact_input_output($output, $log_secrets, $item),
+									substr($log_masked ? $log_output : $output,
 										0,
 										$strout),
 									$print_data_to_stdout,
@@ -1381,7 +1387,7 @@ function ping_and_reindex_check(array &$item, bool $mibs, int $script_timeout) :
 							}
 						}
 
-						$log_output = poller_redact_input_output($output, $log_secrets, $item);
+						$log_output = $log_masked ? $log_output : $output;
 
 						cacti_log("Device[$host_id] DQ[" .
 							$index_item['data_query_id'] .
@@ -1404,6 +1410,8 @@ function ping_and_reindex_check(array &$item, bool $mibs, int $script_timeout) :
 								$cactiphp,
 								(float) $script_timeout,
 								$worker_healthy)));
+						$log_output = poller_redact_input_output($output, $log_secrets, $item);
+						$log_masked = $log_output !== $output;
 
 						if (!$worker_healthy) {
 							script_server_replace($cactiphp, $pipes, $using_proc_function, 'cmd', (int) $poller_id, CACTI_CONNECTION, (float) $script_timeout);
@@ -1420,7 +1428,7 @@ function ping_and_reindex_check(array &$item, bool $mibs, int $script_timeout) :
 								cacti_log("Device[$host_id] DQ[" .
 									$index_item['data_query_id'] .
 									('] RECACHE WARNING: Result from Script Server not valid. Partial ' .
-									'Result: ') . substr(poller_redact_input_output($output, $log_secrets, $item),
+									'Result: ') . substr($log_masked ? $log_output : $output,
 										0,
 										$strout),
 									$print_data_to_stdout,
@@ -1428,7 +1436,7 @@ function ping_and_reindex_check(array &$item, bool $mibs, int $script_timeout) :
 							}
 						}
 
-						$log_output = poller_redact_input_output($output, $log_secrets, $item);
+						$log_output = $log_masked ? $log_output : $output;
 
 						cacti_log("Device[$host_id] DQ[" .
 							$index_item['data_query_id'] .

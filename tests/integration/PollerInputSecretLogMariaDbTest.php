@@ -122,11 +122,12 @@ test('the PHP poller masks a secret value that a script repeats, and every quote
 	$medium = [
 		'POLLER: Poller[1] PID[n] Device[1] DS[28] TT[n] SCRIPT: PHP -q ROOT/scripts/secret_case.php stale ******** ********, output: 5',
 		'POLLER: Poller[1] PID[n] Device[1] DS[29] TT[n] SERVER: ROOT/scripts/ss_secret_case.php ss_secret_case stale ******** ********, output: 7',
-		// the output is logged as it was validated: the number in a reply of words, or a name and its value
-		'POLLER: Poller[1] PID[n] Device[1] DS[30] TT[n] SCRIPT: PHP -q ROOT/scripts/secret_case.php echo 127.0.0.1 ********, output: 15',
-		'POLLER: Poller[1] PID[n] Device[1] DS[31] TT[n] SERVER: ROOT/scripts/ss_secret_case.php ss_secret_case echo 127.0.0.1 ********, output: 15',
-		'POLLER: Poller[1] PID[n] Device[1] DS[32] TT[n] SCRIPT: PHP -q ROOT/scripts/secret_case.php short 127.0.0.1 ********, output: 9',
-		'POLLER: Poller[1] PID[n] Device[1] DS[33] TT[n] SERVER: ROOT/scripts/ss_secret_case.php ss_secret_case short 127.0.0.1 ********, output: 9',
+		// a reply that repeats the value is masked before it is validated, which
+		// would keep the digits of the value; the other replies are logged as validated
+		'POLLER: Poller[1] PID[n] Device[1] DS[30] TT[n] SCRIPT: PHP -q ROOT/scripts/secret_case.php echo 127.0.0.1 ********, output: no login for ********',
+		'POLLER: Poller[1] PID[n] Device[1] DS[31] TT[n] SERVER: ROOT/scripts/ss_secret_case.php ss_secret_case echo 127.0.0.1 ********, output: no login for ********',
+		'POLLER: Poller[1] PID[n] Device[1] DS[32] TT[n] SCRIPT: PHP -q ROOT/scripts/secret_case.php short 127.0.0.1 ********, output: ********',
+		'POLLER: Poller[1] PID[n] Device[1] DS[33] TT[n] SERVER: ROOT/scripts/ss_secret_case.php ss_secret_case short 127.0.0.1 ********, output: ********',
 		'POLLER: Poller[1] PID[n] Device[1] DS[34] TT[n] SCRIPT: PHP -q ROOT/scripts/secret_case.php pair 127.0.0.1 ********, output: err:********',
 		'POLLER: Poller[1] PID[n] Device[1] DS[35] TT[n] SERVER: ROOT/scripts/ss_secret_case.php ss_secret_case pair 127.0.0.1 ********, output: err:********',
 		"POLLER: Poller[1] PID[n] WARNING: Command '$echo' exited with code 3, stderr: no login for ********",

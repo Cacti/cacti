@@ -177,8 +177,34 @@ foreach ([POLLER_ACTION_SCRIPT => 'SCRIPT', POLLER_ACTION_SCRIPT_PHP => 'SERVER'
 		expect($outputs)->toBe($logged);
 	})->with([
 		'text around a number' => ['bad login 42', [', output: 42']],
-		'text alone'           => ['no login for hidden-value', [', output: U', ', output: U']],
+		'text alone'           => ['no login', [', output: U', ', output: U']],
 		'a number'             => ['42', [', output: 42']],
+	]);
+
+	test("cmd.php masks the reply of a $type before the validation changes a value in it", function (string $secret, string $reply, array $logged) use ($action, $type) {
+		$GLOBALS['cmd_device_reply'] = $reply;
+
+		$item = [
+			'local_data_id' => 4,
+			'host_id'       => 7,
+			'action'        => $action,
+			'arg1'          => "/usr/bin/php -q /opt/cacti/scripts/in.php 'host1' '6379' " . \cacti_escapeshellarg($secret) . ' ok',
+		];
+		$error_ds = [];
+
+		collect_device_data($item, $error_ds, 25);
+
+		$outputs = array_map(function ($line) {
+			return substr($line, strpos($line, ', output: '));
+		}, $GLOBALS['cmd_mask_log']);
+
+		expect($outputs)->toBe($logged);
+	})->with([
+		// the validation keeps the digits of a reply of words, and trims a quote at its end
+		'digits in the value'         => ['Tok15Zq', 'no login for Tok15Zq', [', output: no login for ********']],
+		'a value of digits and words' => ['p4815x', 'bad p4815x', [', output: bad ********']],
+		'a quote that ends the value' => ['hidden-value"', 'error:hidden-value"', [', output: error:********']],
+		'a reply that is not valid'   => ['hidden-value', 'no login for hidden-value', [', output: no login for ********', ', output: no login for ********']],
 	]);
 }
 
@@ -272,6 +298,61 @@ foreach ([POLLER_ACTION_SCRIPT => 'SCRIPT', POLLER_ACTION_SCRIPT_PHP => 'SERVER'
 		'less'    => ['<', 'was c0mmunity', 'was ********'],
 		'greater' => ['>', 'a 42', 'a 42'],
 	]);
+
+	test("cmd.php masks the recache reply of a $type before the validation changes a value in it", function (string $secret, string $reply, string $logged, int $count) use ($action, $type) {
+		$GLOBALS['cmd_device_reply']    = $reply;
+		$GLOBALS['cmd_device_executed'] = [];
+		$GLOBALS['poller_id']           = 1;
+		$GLOBALS['set_spike_kill']      = false;
+		$GLOBALS['cmd_device_reindex']  = [
+			['data_query_id' => 9, 'action' => $action, 'op' => '=', 'assert_value' => '42', 'arg1' => "/usr/bin/php -q /opt/cacti/scripts/in.php 'host1' '6379' " . \cacti_escapeshellarg($secret) . ' ok'],
+		];
+
+		$item = ['host_id' => 7, 'hostname' => 'host1', 'snmp_community' => '', 'snmp_password' => '', 'snmp_priv_passphrase' => ''];
+
+		expect(ping_and_reindex_check($item, false, 25))->toBeFalse();
+
+		$lines = array_values(array_filter($GLOBALS['cmd_mask_log'], function ($line) {
+			return str_contains($line, 'DQ[9]');
+		}));
+
+		// the output line and the assert line, after the partial result of a reply that is not valid
+		expect($lines)->toHaveCount($count)
+			->and(implode("\n", $lines))->not->toContain(trim($secret, '"'))
+			->and($lines[$count - 2])->toEndWith(", output: $logged")
+			->and($lines[$count - 1])->toEndWith("RECACHE ASSERT FAILED '42=$logged");
+
+		if ($count === 3) {
+			expect($lines[0])->toContain('Partial Result: ')
+				->and(strlen(substr($lines[0], strpos($lines[0], 'Partial Result: ') + 16)))->toBeLessThanOrEqual(20);
+		}
+	})->with([
+		'digits in the value'         => ['Tok15Zq', 'no login for Tok15Zq', 'no login for ********', 2],
+		'a quote that ends the value' => ['hidden-value"', 'error:hidden-value"', 'error:********', 2],
+		'a reply that is not valid'   => ['hidden-value', 'no login for hidden-value', 'no login for ********', 3],
+	]);
+
+	test("cmd.php logs the recache reply of a $type as it was validated", function () use ($action) {
+		$GLOBALS['cmd_device_reply']    = 'bad login 42';
+		$GLOBALS['cmd_device_executed'] = [];
+		$GLOBALS['poller_id']           = 1;
+		$GLOBALS['set_spike_kill']      = false;
+		$GLOBALS['cmd_device_reindex']  = [
+			['data_query_id' => 9, 'action' => $action, 'op' => '=', 'assert_value' => '41', 'arg1' => "/usr/bin/php -q /opt/cacti/scripts/in.php 'host1' '6379' 'hidden-value' ok"],
+		];
+
+		$item = ['host_id' => 7, 'hostname' => 'host1', 'snmp_community' => '', 'snmp_password' => '', 'snmp_priv_passphrase' => ''];
+
+		expect(ping_and_reindex_check($item, false, 25))->toBeFalse();
+
+		$lines = array_values(array_filter($GLOBALS['cmd_mask_log'], function ($line) {
+			return str_contains($line, 'DQ[9]');
+		}));
+
+		expect($lines)->toHaveCount(2)
+			->and($lines[0])->toEndWith(', output: 42')
+			->and($lines[1])->toEndWith("RECACHE ASSERT FAILED '41=42");
+	});
 }
 
 test('cmd.php leaves the reply of an SNMP recache check as it is', function () {
