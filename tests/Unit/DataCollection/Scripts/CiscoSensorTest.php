@@ -32,6 +32,8 @@ test('Cisco unavailable, overflow and malformed readings stay unknown', function
 	}
 	expect(ss_cisco_sensor(0, 'get', 'value_watts', '7', cisco_sensor_fixture()))->toBe('U');
 	expect(ss_cisco_sensor(0, 'get', 'value', '7', cisco_sensor_fixture('1', '9', '0', '1', '13')))->toBe('U');
+	expect(ss_cisco_sensor(0, 'get', 'value', '7', cisco_sensor_fixture('-125', '9', '1', '1', '1')))->toBe('-12.5');
+	expect(ss_cisco_sensor(0, 'get', 'value', '7', cisco_sensor_fixture('-125', '9', '1', '1', '2')))->toBe('-12.5');
 });
 
 test('Cisco sensor discovery count applies the same index validation as enumeration', function () {
