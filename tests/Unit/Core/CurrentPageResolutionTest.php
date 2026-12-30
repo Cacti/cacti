@@ -24,6 +24,32 @@ foreach (['resolve_executed_script', 'get_page_scripts', 'get_executed_script', 
 }
 
 /**
+ * Wait until PHP's built-in server announces on $stderr that it listens.
+ *
+ * PHP may write startup warnings first, for example when Xdebug turns JIT off.
+ *
+ * @param resource $stderr
+ */
+function current_page_await_server($stderr, float $timeout = 10.0) : void {
+	$output   = '';
+	$deadline = microtime(true) + $timeout;
+
+	while (!preg_match('/Development Server \(.+\) started/', $output)) {
+		$read      = [$stderr];
+		$write     = $except = null;
+		$remaining = (int) max(0, ($deadline - microtime(true)) * 1000000);
+		$chunk     = stream_select($read, $write, $except, 0, $remaining) ? (string) fread($stderr, 8192) : '';
+
+		// nothing to read: the time is up or the server has exited
+		if ($chunk === '') {
+			throw new RuntimeException('The test server did not start: ' . ($output === '' ? 'no output' : trim($output)));
+		}
+
+		$output .= $chunk;
+	}
+}
+
+/**
  * Serve $files with PHP's built-in server and return the body of one request.
  *
  * @param array<string, string> $files   Contents by file name.
@@ -64,10 +90,7 @@ function current_page_served(array $files, string $path, array $options = [], ?s
 	$process = proc_open($command, [['file', '/dev/null', 'r'], ['file', '/dev/null', 'w'], ['pipe', 'w']], $pipes);
 
 	try {
-		// the server announces itself once it listens
-		if (!str_contains((string) fgets($pipes[2]), 'started')) {
-			throw new RuntimeException('The test server did not start.');
-		}
+		current_page_await_server($pipes[2]);
 
 		return (string) file_get_contents('http://127.0.0.1:' . $port . '/' . $path);
 	} finally {
@@ -161,6 +184,7 @@ it('names the running page in a web request', function (string $path, array $opt
 })->with([
 	'plain page'                              => ['page.php', [], null, 'page.php'],
 	'page after an auto_prepend_file'         => ['page.php', ['-d', 'auto_prepend_file={dir}/prepend.php'], null, 'page.php'],
+	'page after a PHP startup warning'        => ['page.php', ['-d', 'log_errors=1', '-d', 'extension=cacti_missing'], null, 'page.php'],
 	'page served past a router'               => ['page.php', [], 'pass.php', 'page.php'],
 	'page included by a router'               => ['page.php', [], 'include.php', 'page.php'],
 	'SCRIPT_FILENAME names a script not run'  => ['page.php', [], 'mismatch.php', 'mismatch.php'],
