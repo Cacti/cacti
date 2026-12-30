@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
 "POT-Creation-Date: 2024-12-11 09:12-0500\n"
-"PO-Revision-Date: 2026-12-30 16:23+0000\n"
+"PO-Revision-Date: 2026-12-31 05:03+0000\n"
 "Last-Translator: Daniel Nylander <daniel@danielnylander.se>\n"
 "Language-Team: Swedish <https://translate.cacti.net/projects/cacti/core/sv/>"
 "\n"
@@ -5232,7 +5232,7 @@ msgstr "Observera att det kan ta lite tid att köra den här frågan."
 
 #: data_sources.php:1462 graphs.php:2742
 msgid "Orphaned"
-msgstr "Föräldralös"
+msgstr "Föräldralösa"
 
 #: data_sources.php:1643 utilities.php:1148
 msgid "Data Source Name"
@@ -7975,7 +7975,7 @@ msgstr "Pingtest"
 
 #: include/global_arrays.php:697
 msgid "Stream Device"
-msgstr "Strömningsenhet"
+msgstr "Stream-enhet"
 
 #: include/global_arrays.php:701
 msgid "ICMP Ping"
@@ -22604,7 +22604,7 @@ msgstr "Tidpunkten då datainsamlaren senast blev klar."
 
 #: pollers.php:1130
 msgid "Last Update"
-msgstr "Senast uppdaterad"
+msgstr "Senaste uppdatering"
 
 #: pollers.php:1133
 msgid "The last time this Data Collector checked in with the main Cacti site."
