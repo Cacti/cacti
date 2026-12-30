@@ -128,6 +128,24 @@ function ss_redis_credentials_ok(string $host, string $password, string $usernam
 }
 
 /**
+ * Build the stream address of a Redis/Valkey server.
+ *
+ * @param string $host   Validated hostname or IP.
+ * @param int    $port   TCP port.
+ * @param bool   $useTls Whether to wrap TCP in TLS.
+ *
+ * @return string Address for stream_socket_client().
+ */
+function ss_redis_target(string $host, int $port, bool $useTls) : string {
+	// without brackets the port would read as part of an IPv6 address
+	if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false) {
+		$host = '[' . $host . ']';
+	}
+
+	return ($useTls ? 'tls' : 'tcp') . '://' . $host . ':' . $port;
+}
+
+/**
  * Open a socket connection to Redis/Valkey.
  *
  * @param string $host   Validated hostname or IP.
@@ -146,8 +164,7 @@ function ss_redis_connect(string $host, int $port, string $socket = '', bool $us
 		}
 		$target = 'unix://' . $socket;
 	} else {
-		$scheme = $useTls ? 'tls' : 'tcp';
-		$target = $scheme . '://' . $host . ':' . $port;
+		$target = ss_redis_target($host, $port, $useTls);
 	}
 
 	$errno  = 0;

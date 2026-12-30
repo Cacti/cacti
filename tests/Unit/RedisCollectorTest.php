@@ -418,3 +418,69 @@ it('skips INFO lines that have no colon', function () {
 	expect($info)->toHaveKey('connected_clients', '3')
 		->and($info)->not->toHaveKey('garbage line without separator');
 });
+
+it('numbers the template entries so that the importer keeps every one', function () {
+	require_once dirname(__DIR__, 2) . '/lib/xml.php';
+
+	// xml2array() keys the entries by element name, so a repeated name replaces the entry before it
+	$cacti   = xml2array((string) file_get_contents(dirname(__DIR__, 2) . '/install/templates/source/Redis_Valkey.xml'));
+	$inputs  = [];
+	$periods = [];
+
+	foreach ($cacti as $hash => $node) {
+		if (str_starts_with($hash, 'hash_01')) {
+			$inputs[$node['name']] = count(array_unique(array_column($node['data'], 'data_input_field_id')));
+		} elseif (str_starts_with($hash, 'hash_20')) {
+			$periods = array_column($node['items'], 'name');
+		}
+	}
+
+	// host, port, password, username, socket and tls
+	expect($inputs)->toHaveCount(6)
+		->and(array_unique(array_values($inputs)))->toBe([6])
+		->and($periods)->toHaveCount(4);
+});
+
+it('stores the fractional CPU counters in a data source type that accepts them', function () {
+	$cacti = simplexml_load_file(dirname(__DIR__, 2) . '/install/templates/source/Redis_Valkey.xml');
+	$types = [];
+
+	foreach ($cacti->children() as $node) {
+		if (str_starts_with($node->getName(), 'hash_01')) {
+			foreach ($node->items->children() as $item) {
+				$types[(string) $item->data_source_name] = (string) $item->data_source_type_id;
+			}
+		}
+	}
+
+	// INFO reports CPU seconds as 0.123456; RRDtool rejects a whole update that gives DERIVE (3) a fraction
+	expect($types['used_cpu_sys'])->toBe('7')
+		->and($types['used_cpu_user'])->toBe('7')
+		->and($types['total_net_in'])->toBe('3');
+});
+
+it('puts an IPv6 address in brackets before the port', function (string $host, string $target) {
+	expect(ss_redis_target($host, 6379, false))->toBe('tcp://' . $target)
+		->and(ss_redis_target($host, 6379, true))->toBe('tls://' . $target);
+})->with([
+	'IPv6 address'           => ['2001:db8::7', '[2001:db8::7]:6379'],
+	'IPv6 already bracketed' => ['[2001:db8::7]', '[2001:db8::7]:6379'],
+	'IPv4 address'           => ['192.0.2.7', '192.0.2.7:6379'],
+	'host name'              => ['redis.example', 'redis.example:6379'],
+]);
+
+it('collects from a server on an IPv6 address', function () {
+	$server = @stream_socket_server('tcp://[::1]:0', $errno, $errstr);
+
+	if ($server === false) {
+		test()->markTestSkipped('IPv6 loopback is not available: ' . $errstr);
+	}
+
+	$port   = (int) substr((string) strrchr((string) stream_socket_get_name($server, false), ':'), 1);
+	$stream = ss_redis_connect('::1', $port);
+
+	expect($stream)->toBeResource();
+
+	fclose($stream);
+	fclose($server);
+});

@@ -70,7 +70,7 @@
 			<hash_1001030c6d8a708ab88b9ada6598dbc9404aaf>
 				<graph_type_id>4</graph_type_id>
 				<task_item_id>hash_08010320d5321222ad95dfc0cf4504ab7236f1</task_item_id>
-				<color_id>00CF00FF</color_id>
+				<color_id>00CF00</color_id>
 				<alpha>FF</alpha>
 				<consolidation_function_id>1</consolidation_function_id>
 				<cdef_id></cdef_id>
@@ -89,7 +89,7 @@
 			<hash_1001037f6d3a85f64ca77801e6afc724145040>
 				<graph_type_id>5</graph_type_id>
 				<task_item_id>hash_080103cf59b49cfe73a04f517f2f09ec665067</task_item_id>
-				<color_id>FF7D00FF</color_id>
+				<color_id>FF7D00</color_id>
 				<alpha>FF</alpha>
 				<consolidation_function_id>1</consolidation_function_id>
 				<cdef_id></cdef_id>
@@ -108,7 +108,7 @@
 			<hash_100103aa98c72d7174e812f5ee5f54fbb6eac5>
 				<graph_type_id>4</graph_type_id>
 				<task_item_id>hash_080103aab2270b4a41b498155a937716d3666c</task_item_id>
-				<color_id>002A97FF</color_id>
+				<color_id>002A97</color_id>
 				<alpha>FF</alpha>
 				<consolidation_function_id>1</consolidation_function_id>
 				<cdef_id></cdef_id>
@@ -127,7 +127,7 @@
 			<hash_100103a31c8ee208b41b3cf57c583daffb1e9f>
 				<graph_type_id>5</graph_type_id>
 				<task_item_id>hash_08010367f057566559e7cf6915c00ff45549f2</task_item_id>
-				<color_id>FF0000FF</color_id>
+				<color_id>FF0000</color_id>
 				<alpha>FF</alpha>
 				<consolidation_function_id>1</consolidation_function_id>
 				<cdef_id></cdef_id>
@@ -185,7 +185,7 @@
 			<t_width></t_width>
 			<width>700</width>
 			<t_base_value></t_base_value>
-			<base_value>1000</base_value>
+			<base_value>1024</base_value>
 			<t_auto_scale></t_auto_scale>
 			<auto_scale>on</auto_scale>
 			<t_auto_scale_opts></t_auto_scale_opts>
@@ -237,7 +237,7 @@
 			<hash_1001039c2f3e6fcf680b86c27ca2e687a04b3f>
 				<graph_type_id>4</graph_type_id>
 				<task_item_id>hash_0801031988b496c5adf6363948b73f953cd096</task_item_id>
-				<color_id>FFC73BFF</color_id>
+				<color_id>FFC73B</color_id>
 				<alpha>FF</alpha>
 				<consolidation_function_id>1</consolidation_function_id>
 				<cdef_id></cdef_id>
@@ -256,7 +256,7 @@
 			<hash_10010357aecf877e4974d8620227ccf89686b0>
 				<graph_type_id>5</graph_type_id>
 				<task_item_id>hash_0801036980a8519d205e0d1f904621c41d277d</task_item_id>
-				<color_id>002A97FF</color_id>
+				<color_id>002A97</color_id>
 				<alpha>FF</alpha>
 				<consolidation_function_id>1</consolidation_function_id>
 				<cdef_id></cdef_id>
@@ -275,7 +275,7 @@
 			<hash_10010331264e36c51626bef882c9a05fe29122>
 				<graph_type_id>4</graph_type_id>
 				<task_item_id>hash_0801032150b7602c25b35ade46106817ab2040</task_item_id>
-				<color_id>FF0000FF</color_id>
+				<color_id>FF0000</color_id>
 				<alpha>FF</alpha>
 				<consolidation_function_id>1</consolidation_function_id>
 				<cdef_id></cdef_id>
@@ -294,7 +294,7 @@
 			<hash_10010322b697e44f5d9438a47afbdf6c1a25a5>
 				<graph_type_id>4</graph_type_id>
 				<task_item_id>hash_080103b405bbe086cad3990f859282e2f09108</task_item_id>
-				<color_id>666666FF</color_id>
+				<color_id>666666</color_id>
 				<alpha>FF</alpha>
 				<consolidation_function_id>1</consolidation_function_id>
 				<cdef_id></cdef_id>
@@ -404,7 +404,7 @@
 			<hash_1001037901cf9963edbfe3e8c3de5a014ad333>
 				<graph_type_id>4</graph_type_id>
 				<task_item_id>hash_080103f16f845c96b8909131e66b90565b4bbe</task_item_id>
-				<color_id>00CF00FF</color_id>
+				<color_id>00CF00</color_id>
 				<alpha>FF</alpha>
 				<consolidation_function_id>1</consolidation_function_id>
 				<cdef_id></cdef_id>
@@ -423,7 +423,7 @@
 			<hash_1001031415a7742904330ebd507580999df76d>
 				<graph_type_id>4</graph_type_id>
 				<task_item_id>hash_080103a318484e4bce64e4a14714a1d1954c9d</task_item_id>
-				<color_id>FFC73BFF</color_id>
+				<color_id>FFC73B</color_id>
 				<alpha>FF</alpha>
 				<consolidation_function_id>1</consolidation_function_id>
 				<cdef_id></cdef_id>
@@ -442,7 +442,7 @@
 			<hash_10010352fb68c83b1e0bdca052db88cc3ffca0>
 				<graph_type_id>5</graph_type_id>
 				<task_item_id>hash_080103eb9676bee4cf8f69a9084ba44f88a657</task_item_id>
-				<color_id>FF0000FF</color_id>
+				<color_id>FF0000</color_id>
 				<alpha>FF</alpha>
 				<consolidation_function_id>1</consolidation_function_id>
 				<cdef_id></cdef_id>
@@ -481,10 +481,10 @@
 		</inputs>
 	</hash_00010337446e8c7fafec2440a8e9ffa9d8407b>
 	<hash_0001032cf4f043938b640588a092d9bfdb6f57>
-		<name>Redis/Valkey - Keyspace Hit Ratio</name>
+		<name>Redis/Valkey - Keyspace Hits &amp; Misses</name>
 		<graph>
 			<t_title></t_title>
-			<title>|host_description| - Redis/Valkey - Keyspace Hit Ratio</title>
+			<title>|host_description| - Redis/Valkey - Keyspace Hits &amp; Misses</title>
 			<t_vertical_label></t_vertical_label>
 			<vertical_label>Hits / Misses</vertical_label>
 			<t_image_format_id></t_image_format_id>
@@ -546,7 +546,7 @@
 			<hash_100103d013fb8f64b704f004ef30344ef00965>
 				<graph_type_id>4</graph_type_id>
 				<task_item_id>hash_080103578dee39a73ae9af41cdc94dfc6e3762</task_item_id>
-				<color_id>00CF00FF</color_id>
+				<color_id>00CF00</color_id>
 				<alpha>FF</alpha>
 				<consolidation_function_id>1</consolidation_function_id>
 				<cdef_id></cdef_id>
@@ -565,7 +565,7 @@
 			<hash_1001034fe49f1f35002e88471022d98d2aee6b>
 				<graph_type_id>4</graph_type_id>
 				<task_item_id>hash_0801038888b28886ee3baace2c464818f2e56c</task_item_id>
-				<color_id>FF0000FF</color_id>
+				<color_id>FF0000</color_id>
 				<alpha>FF</alpha>
 				<consolidation_function_id>1</consolidation_function_id>
 				<cdef_id>hash_05010324282a2c66a27faf9eafbae2e50b4439</cdef_id>
@@ -663,7 +663,7 @@
 			<hash_1001036ec5dc4da018754089166b02990f139a>
 				<graph_type_id>5</graph_type_id>
 				<task_item_id>hash_0801032a4b9250e011566bf022a3abb06e0318</task_item_id>
-				<color_id>FF7D00FF</color_id>
+				<color_id>FF7D00</color_id>
 				<alpha>FF</alpha>
 				<consolidation_function_id>1</consolidation_function_id>
 				<cdef_id></cdef_id>
@@ -682,7 +682,7 @@
 			<hash_10010386d4307df8539f1f589a584b7de9075c>
 				<graph_type_id>4</graph_type_id>
 				<task_item_id>hash_080103dfeb77bc23832384e7b2c8188544b6e5</task_item_id>
-				<color_id>002A97FF</color_id>
+				<color_id>002A97</color_id>
 				<alpha>FF</alpha>
 				<consolidation_function_id>1</consolidation_function_id>
 				<cdef_id></cdef_id>
@@ -701,7 +701,7 @@
 			<hash_100103eec4f9f91fbbc5cdb40036cf29c452ff>
 				<graph_type_id>4</graph_type_id>
 				<task_item_id>hash_0801030794785c35fa7ff6b9ee91d124304d2a</task_item_id>
-				<color_id>00CF00FF</color_id>
+				<color_id>00CF00</color_id>
 				<alpha>FF</alpha>
 				<consolidation_function_id>1</consolidation_function_id>
 				<cdef_id></cdef_id>
@@ -805,7 +805,7 @@
 			<hash_10010389d1f0c6398e6605b131eb88a79fd4ec>
 				<graph_type_id>5</graph_type_id>
 				<task_item_id>hash_0801033552a015ef5b47685b562a7da66719cf</task_item_id>
-				<color_id>00CF00FF</color_id>
+				<color_id>00CF00</color_id>
 				<alpha>FF</alpha>
 				<consolidation_function_id>1</consolidation_function_id>
 				<cdef_id></cdef_id>
@@ -824,7 +824,7 @@
 			<hash_100103e0bfad0d7dfe32707736fde181bf4ea4>
 				<graph_type_id>5</graph_type_id>
 				<task_item_id>hash_080103ad0ddd498809caa95f77c25103d96a2b</task_item_id>
-				<color_id>FF0000FF</color_id>
+				<color_id>FF0000</color_id>
 				<alpha>FF</alpha>
 				<consolidation_function_id>1</consolidation_function_id>
 				<cdef_id></cdef_id>
@@ -843,7 +843,7 @@
 			<hash_100103b2816a79ce3f22795426abc7f4f06868>
 				<graph_type_id>4</graph_type_id>
 				<task_item_id>hash_08010320e3cebd5bbfc8f677489a39a5a3c690</task_item_id>
-				<color_id>002A97FF</color_id>
+				<color_id>002A97</color_id>
 				<alpha>FF</alpha>
 				<consolidation_function_id>1</consolidation_function_id>
 				<cdef_id></cdef_id>
@@ -862,7 +862,7 @@
 			<hash_100103813a91bb2907c9c7b2d1594e7f157111>
 				<graph_type_id>4</graph_type_id>
 				<task_item_id>hash_080103b0aa8b9860be2927c4abb04158c12eff</task_item_id>
-				<color_id>FFC73BFF</color_id>
+				<color_id>FFC73B</color_id>
 				<alpha>FF</alpha>
 				<consolidation_function_id>1</consolidation_function_id>
 				<cdef_id></cdef_id>
@@ -972,7 +972,7 @@
 			<hash_100103ec2d0aa0fdb108f727f0994c6b16e6e9>
 				<graph_type_id>4</graph_type_id>
 				<task_item_id>hash_0801039b6407587659692fdb8a02f181a28e56</task_item_id>
-				<color_id>00CF00FF</color_id>
+				<color_id>00CF00</color_id>
 				<alpha>FF</alpha>
 				<consolidation_function_id>1</consolidation_function_id>
 				<cdef_id></cdef_id>
@@ -991,7 +991,7 @@
 			<hash_100103593ac0648ef6fac7648c661d8dc3434c>
 				<graph_type_id>5</graph_type_id>
 				<task_item_id>hash_080103217195d260bdad0818bc51e202be9415</task_item_id>
-				<color_id>002A97FF</color_id>
+				<color_id>002A97</color_id>
 				<alpha>FF</alpha>
 				<consolidation_function_id>1</consolidation_function_id>
 				<cdef_id></cdef_id>
@@ -1115,31 +1115,31 @@
 				<t_value>on</t_value>
 				<value></value>
 			</item_000>
-			<item_000>
+			<item_001>
 				<data_input_field_id>hash_070103d3e439f3361137f3dc10ea451fc6c401</data_input_field_id>
 				<t_value>on</t_value>
 				<value>6379</value>
-			</item_000>
-			<item_000>
+			</item_001>
+			<item_002>
 				<data_input_field_id>hash_0701033bc2d14a5c865dd13e6b7eee11c07957</data_input_field_id>
 				<t_value>on</t_value>
 				<value></value>
-			</item_000>
-			<item_000>
+			</item_002>
+			<item_003>
 				<data_input_field_id>hash_070103cc066695bd40c57326f5a237d43465bc</data_input_field_id>
 				<t_value>on</t_value>
 				<value></value>
-			</item_000>
-			<item_000>
+			</item_003>
+			<item_004>
 				<data_input_field_id>hash_07010385f663b62174b4a3f43449e35111d6fd</data_input_field_id>
 				<t_value>on</t_value>
 				<value></value>
-			</item_000>
-			<item_000>
+			</item_004>
+			<item_005>
 				<data_input_field_id>hash_070103ead78bc971e8b7dac4eb31eead1939e2</data_input_field_id>
 				<t_value>on</t_value>
 				<value>0</value>
-			</item_000>
+			</item_005>
 		</data>
 	</hash_010103d6e857c7fb2d7b782d351d805aeac582>
 	<hash_030103aee3de372205d6ba2f0cd48960c8d234>
@@ -1340,31 +1340,31 @@
 				<t_value>on</t_value>
 				<value></value>
 			</item_000>
-			<item_000>
+			<item_001>
 				<data_input_field_id>hash_070103600bd92079ee691c5c558f0b2b863bdc</data_input_field_id>
 				<t_value>on</t_value>
 				<value>6379</value>
-			</item_000>
-			<item_000>
+			</item_001>
+			<item_002>
 				<data_input_field_id>hash_070103e0cff078374f5c260b70bb9a0b540824</data_input_field_id>
 				<t_value>on</t_value>
 				<value></value>
-			</item_000>
-			<item_000>
+			</item_002>
+			<item_003>
 				<data_input_field_id>hash_070103c27c39f4c84cd89dc278f256fea790c0</data_input_field_id>
 				<t_value>on</t_value>
 				<value></value>
-			</item_000>
-			<item_000>
+			</item_003>
+			<item_004>
 				<data_input_field_id>hash_070103ac6400795d85f2da5b2e178fd47e452f</data_input_field_id>
 				<t_value>on</t_value>
 				<value></value>
-			</item_000>
-			<item_000>
+			</item_004>
+			<item_005>
 				<data_input_field_id>hash_070103cdb34407342b8e737aaba2a93bb14aa6</data_input_field_id>
 				<t_value>on</t_value>
 				<value>0</value>
-			</item_000>
+			</item_005>
 		</data>
 	</hash_010103878564a5e48c088a5a16123b00aee703>
 	<hash_030103c020db1cc1c9519d162b505af6aa21e9>
@@ -1579,31 +1579,31 @@
 				<t_value>on</t_value>
 				<value></value>
 			</item_000>
-			<item_000>
+			<item_001>
 				<data_input_field_id>hash_070103557f84f4e60a0c65b485fee85fdf4ae8</data_input_field_id>
 				<t_value>on</t_value>
 				<value>6379</value>
-			</item_000>
-			<item_000>
+			</item_001>
+			<item_002>
 				<data_input_field_id>hash_070103c34115b7681de931e84b7d85bb4ae0aa</data_input_field_id>
 				<t_value>on</t_value>
 				<value></value>
-			</item_000>
-			<item_000>
+			</item_002>
+			<item_003>
 				<data_input_field_id>hash_07010323dc7afc290abb49067b9f4feb0c9cfa</data_input_field_id>
 				<t_value>on</t_value>
 				<value></value>
-			</item_000>
-			<item_000>
+			</item_003>
+			<item_004>
 				<data_input_field_id>hash_070103e6edcbca555b3a4547ca3baa211a655a</data_input_field_id>
 				<t_value>on</t_value>
 				<value></value>
-			</item_000>
-			<item_000>
+			</item_004>
+			<item_005>
 				<data_input_field_id>hash_070103dd2e9ec70fb62fa9451f3699f3617ca6</data_input_field_id>
 				<t_value>on</t_value>
 				<value>0</value>
-			</item_000>
+			</item_005>
 		</data>
 	</hash_010103fc21298854f7459cd5b7dded519a7625>
 	<hash_030103e1e6438f8e210c2af68014024d9e7f68>
@@ -1799,31 +1799,31 @@
 				<t_value>on</t_value>
 				<value></value>
 			</item_000>
-			<item_000>
+			<item_001>
 				<data_input_field_id>hash_070103a6077b8a9d8e80d182b690179669e28f</data_input_field_id>
 				<t_value>on</t_value>
 				<value>6379</value>
-			</item_000>
-			<item_000>
+			</item_001>
+			<item_002>
 				<data_input_field_id>hash_0701035924802c0020b8e604713341e3939337</data_input_field_id>
 				<t_value>on</t_value>
 				<value></value>
-			</item_000>
-			<item_000>
+			</item_002>
+			<item_003>
 				<data_input_field_id>hash_0701032b23e233c54ce0fbe93536beecd32199</data_input_field_id>
 				<t_value>on</t_value>
 				<value></value>
-			</item_000>
-			<item_000>
+			</item_003>
+			<item_004>
 				<data_input_field_id>hash_0701033bd49b0ac2c1812c23ab57feb979edd0</data_input_field_id>
 				<t_value>on</t_value>
 				<value></value>
-			</item_000>
-			<item_000>
+			</item_004>
+			<item_005>
 				<data_input_field_id>hash_070103948fed2814a7f448caa3a4d0455b0b42</data_input_field_id>
 				<t_value>on</t_value>
 				<value>0</value>
-			</item_000>
+			</item_005>
 		</data>
 	</hash_010103e2cfca5a952bd169f9ab462d67e30f14>
 	<hash_0301033a6dac3957d780837031d898ed12f905>
@@ -2015,31 +2015,31 @@
 				<t_value>on</t_value>
 				<value></value>
 			</item_000>
-			<item_000>
+			<item_001>
 				<data_input_field_id>hash_070103db6554aa68183ee95bb357cc3feff440</data_input_field_id>
 				<t_value>on</t_value>
 				<value>6379</value>
-			</item_000>
-			<item_000>
+			</item_001>
+			<item_002>
 				<data_input_field_id>hash_07010352683a56d017417cd9a3c79a0e02e1f6</data_input_field_id>
 				<t_value>on</t_value>
 				<value></value>
-			</item_000>
-			<item_000>
+			</item_002>
+			<item_003>
 				<data_input_field_id>hash_070103ecb6bfe3ec9b6c1fa541f5c62b55ebaa</data_input_field_id>
 				<t_value>on</t_value>
 				<value></value>
-			</item_000>
-			<item_000>
+			</item_003>
+			<item_004>
 				<data_input_field_id>hash_07010395a6c6ce722dff53fd7b67adca4ba6be</data_input_field_id>
 				<t_value>on</t_value>
 				<value></value>
-			</item_000>
-			<item_000>
+			</item_004>
+			<item_005>
 				<data_input_field_id>hash_070103b9105942b77c3f6e1f9475cd91a7a275</data_input_field_id>
 				<t_value>on</t_value>
 				<value>0</value>
-			</item_000>
+			</item_005>
 		</data>
 	</hash_010103b367ea6944d7d38418d9c2d0b3f22046>
 	<hash_030103795f9f84becb35d5d08054e87ad2b2b5>
@@ -2171,7 +2171,7 @@
 				<t_rrd_maximum></t_rrd_maximum>
 				<rrd_maximum>U</rrd_maximum>
 				<t_data_source_type_id></t_data_source_type_id>
-				<data_source_type_id>3</data_source_type_id>
+				<data_source_type_id>7</data_source_type_id>
 				<t_rrd_heartbeat></t_rrd_heartbeat>
 				<rrd_heartbeat>120</rrd_heartbeat>
 				<t_data_input_field_id></t_data_input_field_id>
@@ -2185,7 +2185,7 @@
 				<t_rrd_maximum></t_rrd_maximum>
 				<rrd_maximum>U</rrd_maximum>
 				<t_data_source_type_id></t_data_source_type_id>
-				<data_source_type_id>3</data_source_type_id>
+				<data_source_type_id>7</data_source_type_id>
 				<t_rrd_heartbeat></t_rrd_heartbeat>
 				<rrd_heartbeat>120</rrd_heartbeat>
 				<t_data_input_field_id></t_data_input_field_id>
@@ -2240,31 +2240,31 @@
 				<t_value>on</t_value>
 				<value></value>
 			</item_000>
-			<item_000>
+			<item_001>
 				<data_input_field_id>hash_070103fa81e0635b71b20f6f56db8ea5e0b5e3</data_input_field_id>
 				<t_value>on</t_value>
 				<value>6379</value>
-			</item_000>
-			<item_000>
+			</item_001>
+			<item_002>
 				<data_input_field_id>hash_070103ee01b6757c7432e97ce4694992fabdbf</data_input_field_id>
 				<t_value>on</t_value>
 				<value></value>
-			</item_000>
-			<item_000>
+			</item_002>
+			<item_003>
 				<data_input_field_id>hash_070103bbe580e012d1e7e65dd0de9b0bdf8860</data_input_field_id>
 				<t_value>on</t_value>
 				<value></value>
-			</item_000>
-			<item_000>
+			</item_003>
+			<item_004>
 				<data_input_field_id>hash_0701036458cfcb3f4895a1c16d28f93b36440d</data_input_field_id>
 				<t_value>on</t_value>
 				<value></value>
-			</item_000>
-			<item_000>
+			</item_004>
+			<item_005>
 				<data_input_field_id>hash_0701036795a202d37a1eb1cbf90f4c5045b8ca</data_input_field_id>
 				<t_value>on</t_value>
 				<value>0</value>
-			</item_000>
+			</item_005>
 		</data>
 	</hash_010103379e85bc3bbd3f1606588e1c2096b9e9>
 	<hash_03010301d3915a8849607f747d4b8f54fd62a1>
@@ -2387,24 +2387,24 @@
 				<rows>600</rows>
 				<timespan>1</timespan>
 			</item_000>
-			<item_000>
+			<item_001>
 				<name>30 Minute Average</name>
 				<steps>6</steps>
 				<rows>700</rows>
 				<timespan>1</timespan>
-			</item_000>
-			<item_000>
+			</item_001>
+			<item_002>
 				<name>2 Hour Average</name>
 				<steps>24</steps>
 				<rows>775</rows>
 				<timespan>1</timespan>
-			</item_000>
-			<item_000>
+			</item_002>
+			<item_003>
 				<name>1 Day Average</name>
 				<steps>288</steps>
 				<rows>797</rows>
 				<timespan>1</timespan>
-			</item_000>
+			</item_003>
 		</items>
 	</hash_200103e5a7f6c9d2b4e8f1a3c5d7b9e0f2a4c6>
 	<hash_05010324282a2c66a27faf9eafbae2e50b4439>
