@@ -10,9 +10,11 @@
 /*
  * Every anonymous visitor uses the one guest account, so a choice made in a
  * guest session stays in that session and the settings stored for the account
- * do not change. A signed-in user's choice is stored as before, and so is a
- * change that an administrator or a command line script makes to the guest
- * account.
+ * do not change. The session reads its own choices back, also where a page
+ * asks for the stored value, and one lookup of the guest account serves the
+ * whole request. A signed-in user's choice is stored as before. A command line
+ * script, or code that names the guest account explicitly, can still change
+ * the stored guest settings.
  *
  * set_user_setting(), clear_user_setting(), read_user_setting() and the guest
  * account lookup from lib/functions.php run unchanged in this namespace,
@@ -25,9 +27,10 @@ namespace CactiGuestSharedSettingsFixture;
 
 require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 
-const GUEST  = 3;
-const MEMBER = 7;
-const ADMIN  = 1;
+const GUEST   = 3;
+const MEMBER  = 7;
+const ADMIN   = 1;
+const VISITOR = 9;
 
 function db_table_exists($table, $log = true, $db_conn = false) {
 	return true;
@@ -52,7 +55,11 @@ function db_fetch_row_prepared($sql, $params = array()) {
 
 /* the user_auth lookup of get_guest_account(), which binds the guest_user setting twice */
 function db_fetch_cell_prepared($sql, $params = array()) {
-	return $params[0] === 'guest' ? GUEST : '';
+	$GLOBALS['guest_settings']['lookups']++;
+
+	$accounts = array('guest' => GUEST, 'visitor' => VISITOR);
+
+	return $accounts[$params[0]] ?? '';
 }
 
 function read_config_option($name, $force = false) {
@@ -96,6 +103,7 @@ foreach (array('get_guest_account', 'is_guest_session_user', 'set_user_setting',
 }
 
 \cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/html.php', 'html_spikekill_actions', __NAMESPACE__);
+\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/html.php', 'html_spikekill_setting', __NAMESPACE__);
 \cacti_fixture_source_function(dirname(__DIR__, 4) . '/graphs_new.php', 'save_default_query_option', __NAMESPACE__);
 \cacti_fixture_source_function(dirname(__DIR__, 4) . '/graphs_new.php', 'save_user_filter', __NAMESPACE__);
 
@@ -127,7 +135,7 @@ function choose_language($user, $user_locale) {
 beforeEach(function () {
 	$this->session = $_SESSION ?? null;
 
-	$GLOBALS['guest_settings'] = array('rows' => array(), 'guest_user' => 'guest', 'request' => array());
+	$GLOBALS['guest_settings'] = array('rows' => array(), 'guest_user' => 'guest', 'request' => array(), 'lookups' => 0);
 });
 
 afterEach(function () {
@@ -169,12 +177,54 @@ describe('a choice made in a guest session', function () {
 
 		visit(GUEST);
 
-		expect(read_user_setting('default_timespan', 'default'))->toBe('5');
+		set_user_setting('default_timespan', '9');
+		set_user_setting('num_columns', '4');
 
 		clear_user_setting('default_timespan');
 
+		/* only the named choice leaves the session, and the stored value applies again */
 		expect(stored(GUEST))->toBe(array('default_timespan' => '5'))
-			->and(isset($_SESSION['sess_user_config_array']))->toBeFalse();
+			->and($_SESSION['sess_user_config_array'])->toBe(array('num_columns' => '4'))
+			->and(read_user_setting('default_timespan', 'default'))->toBe('5');
+	});
+
+	it('is read back where a page asks for the stored value', function () {
+		visit(GUEST);
+
+		set_user_setting('num_columns', '4');
+		set_user_setting('default_timespan', '9');
+
+		$GLOBALS['guest_settings']['request'] = array('action' => 'spikesave', 'setting' => 'rstddev', 'id' => '3');
+
+		html_spikekill_actions();
+
+		expect(html_spikekill_setting('spikekill_deviations'))->toBe('3')
+			->and(html_spikekill_setting('spikekill_number'))->toBe('default')
+			->and(read_user_setting('num_columns', 'default'))->toBe('4')
+			->and(read_user_setting('default_timespan', 'default'))->toBe('9')
+			->and(stored(GUEST))->toBe(array());
+
+		/* the next visitor starts from the configured value */
+		visit(GUEST);
+
+		expect(html_spikekill_setting('spikekill_deviations'))->toBe('default');
+	});
+
+	it('looks the guest account up once', function () {
+		/* a guest account that no earlier test has looked up */
+		$GLOBALS['guest_settings']['guest_user'] = 'visitor';
+
+		visit(VISITOR);
+
+		foreach (array('default_timespan', 'default_timeshift', 'num_columns', 'preview_graphs_per_page', 'thumbnail_section_preview') as $name) {
+			set_user_setting($name, '2');
+		}
+
+		clear_user_setting('num_columns');
+		read_user_setting('default_timespan', 'default', true);
+
+		expect($GLOBALS['guest_settings']['lookups'])->toBe(1)
+			->and(stored(VISITOR))->toBe(array());
 	});
 
 	it('is not stored by the SpikeKill menu', function ($setting, $id) {
@@ -227,7 +277,7 @@ describe('a choice that is still stored', function () {
 		expect(stored(MEMBER))->toBe(array());
 	});
 
-	it('is made for the guest account by an administrator', function () {
+	it('is made by code that names the guest account', function () {
 		visit(ADMIN);
 
 		set_user_setting('default_timespan', '5', GUEST);
@@ -239,7 +289,7 @@ describe('a choice that is still stored', function () {
 		expect(stored(GUEST))->toBe(array());
 	});
 
-	it('is made for the guest account without a session', function () {
+	it('is made for the guest account by a command line script', function () {
 		unset($_SESSION);
 
 		set_user_setting('default_timespan', '5', GUEST);
@@ -255,6 +305,16 @@ describe('a choice that is still stored', function () {
 		set_user_setting('default_timespan', '9');
 
 		expect(stored(GUEST))->toBe(array('default_timespan' => '9'));
+	});
+
+	it('is read from the database by a forced read of a signed-in user', function () {
+		visit(MEMBER);
+
+		set_user_setting('num_columns', '4');
+
+		$_SESSION['sess_user_config_array']['num_columns'] = 'not stored';
+
+		expect(read_user_setting('num_columns', 'default', true))->toBe('4');
 	});
 
 	it('is saved by the SpikeKill menu for a signed-in user', function ($setting, $id, $name) {

@@ -247,16 +247,29 @@ function save_user_settings($user = -1) {
 }
 
 /**
- * Determines if the given user is both the session user and the guest account. An administrator
- * or a script that names the guest account is not a guest session. Used as part of Cacti's lib
- * functionality.
+ * Determines if the given user is both the session user and the guest account. A command line
+ * script, or code that names the guest account explicitly, is not a guest session. Used as part
+ * of Cacti's lib functionality.
  *
- * @param mixed $user The id of the user whose settings are about to change.
+ * @param mixed $user The id of the user whose settings are read or changed.
  *
  * @return bool True for the guest account in its own session, false otherwise.
  */
 function is_guest_session_user($user) {
-	return !empty($_SESSION['sess_user_id']) && $user == $_SESSION['sess_user_id'] && $user == get_guest_account();
+	static $guests = array();
+
+	if (empty($_SESSION['sess_user_id']) || $user != $_SESSION['sess_user_id']) {
+		return false;
+	}
+
+	/* one lookup per request, repeated only when the guest account setting changes */
+	$setting = (string) read_config_option('guest_user');
+
+	if (!isset($guests[$setting])) {
+		$guests[$setting] = get_guest_account();
+	}
+
+	return $user == $guests[$setting];
 }
 
 /**
@@ -348,7 +361,14 @@ function clear_user_setting($config_name, $user = -1) {
 		$user = $_SESSION['sess_user_id'];
 	}
 
-	if (!is_guest_session_user($user) && db_table_exists('settings_user')) {
+	/* a guest session drops its own choice only; the stored value applies again */
+	if (is_guest_session_user($user)) {
+		unset($_SESSION['sess_user_config_array'][$config_name]);
+
+		return;
+	}
+
+	if (db_table_exists('settings_user')) {
 		db_execute_prepared('DELETE FROM settings_user
 			WHERE name = ?
 			AND user_id = ?',
@@ -528,7 +548,8 @@ function read_user_setting($config_name, $default = false, $force = false, $user
 		$effective_uid = 0;
 	}
 
-	if (!$force) {
+	/* a guest session holds its choices in the session only, so a forced read starts there too */
+	if (!$force || is_guest_session_user($effective_uid)) {
 		if (isset($_SESSION['sess_user_config_array'])) {
 			$user_config_array = $_SESSION['sess_user_config_array'];
 		}
