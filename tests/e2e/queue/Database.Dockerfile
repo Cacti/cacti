@@ -1,4 +1,4 @@
-ARG DATABASE_IMAGE=mariadb:12.3@sha256:627879448e584e4483ca080e2278c504e222324a745185b4e313a4e9a5ae3bba
+ARG DATABASE_IMAGE=mariadb:12.3@sha256:b34e1f2b9d369e43e98f3345357ad009bbbe05ccba97c83f1ee616b6f614d021
 FROM ${DATABASE_IMAGE}
 
 COPY cacti.sql /docker-entrypoint-initdb.d/cacti.sql.source
