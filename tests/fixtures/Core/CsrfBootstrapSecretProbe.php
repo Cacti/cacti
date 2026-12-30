@@ -254,7 +254,7 @@ $_SESSION               = $options['carried'];
 ob_start();
 
 /* first request: the page with the form */
-session_id('visitorsession');
+session_id('visitorsession'); // NOSONAR a fixed session id for the test, so two requests of the probe share or do not share a session
 require_once($repo . '/include/csrf.php');
 $token = csrf_get_tokens();
 $first = csrf_get_secret();
@@ -265,7 +265,7 @@ if ($options['session'] === 'lost') {
 }
 
 if ($options['visitor'] === 'other') {
-	session_id('othervisitorsession');
+	session_id('othervisitorsession'); // NOSONAR a fixed session id for the test, so two requests of the probe share or do not share a session
 }
 
 csrf_startup();

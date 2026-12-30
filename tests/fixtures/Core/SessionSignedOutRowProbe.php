@@ -251,7 +251,7 @@ session_set_save_handler(new Handler(), false);
  * @return string The session id the browser holds after the request.
  */
 function request($id, callable $page) {
-	session_id($id);
+	session_id($id); // NOSONAR a fixed session id for the test, so two requests of the probe share or do not share a session
 	session_start();
 
 	$page();
@@ -409,7 +409,7 @@ $report['refused_token'] = scenario(function () {
 $report['held_request'] = scenario(function () use ($password_changed) {
 	$id = sign_in('form', 7);
 
-	session_id($id);
+	session_id($id); // NOSONAR a fixed session id for the test, so two requests of the probe share or do not share a session
 	session_start();
 
 	$held_session = $_SESSION;
