@@ -354,7 +354,7 @@ function api_poller_cache_item_add($host_id, $host_field_override, $local_data_i
 }
 
 /** Return a successful reply for the local worker. */
-function exec_poll_php(string $command, bool $using_proc_function, array|false $pipes, mixed $proc_fd, float $timeout = 0.0, bool &$worker_healthy = true) : string {
+function exec_poll_php(string $command, bool $using_proc_function, array|false $pipes, mixed $proc_fd, float $timeout = 0.0, bool &$worker_healthy = true, array $item = []) : string {
 	$worker_healthy = true;
 
 	return "42\n";
