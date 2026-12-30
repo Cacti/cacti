@@ -4621,7 +4621,16 @@ function auth_get_username() : string {
 		// Get the Web Basic Auth username and set action so we login right away
 		srv('action', 'login');
 	} elseif (gnrv('action') == 'login') {
-		$username = gnrv('login_username');
+		// The login form posts the password with the session token, which is
+		// checked on a POST only. Any other request that names the action is
+		// shown the form and is not a sign-in attempt.
+		if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+			$username = gnrv('login_username');
+		} else {
+			srv('action', '');
+
+			$username = '';
+		}
 	} else {
 		$username = '';
 	}
