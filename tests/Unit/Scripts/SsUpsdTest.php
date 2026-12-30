@@ -46,7 +46,7 @@ function upsd_script_database(callable $body): void {
 	$prior                                  = $database_sessions[$session] ?? null;
 	$conn                                   = new FakeMySQLPDO();
 
-	$conn->exec('CREATE TABLE apcupsd_ups (id INTEGER PRIMARY KEY, host_id INTEGER,
+	$conn->exec('CREATE TABLE apcupsd_ups (id INTEGER PRIMARY KEY, host_id INTEGER, type_id INTEGER DEFAULT 1,
 		enabled TEXT DEFAULT "on", status INTEGER DEFAULT 3, error_message TEXT DEFAULT "",
 		last_updated DATETIME DEFAULT CURRENT_TIMESTAMP)');
 	$conn->exec('CREATE TABLE apcupsd_ups_stats (ups_id INTEGER, ups_status TEXT, ups_load_percent REAL,
@@ -54,10 +54,13 @@ function upsd_script_database(callable $body): void {
 		ups_mbattchg REAL, ups_timeleft REAL, ups_mintimel REAL, ups_battery_voltage REAL, ups_nominal_batt_voltage REAL,
 		ups_hitrans REAL, ups_line_voltage REAL, ups_lowtrans REAL, ups_nominal_voltage REAL, ups_max_line_voltage REAL,
 		ups_min_line_voltage REAL, ups_output_voltage REAL, ups_line_frequency REAL, ups_internal_temp REAL, ups_cumonbatt INTEGER,
-		ups_numxfers INTEGER)');
+		ups_numxfers INTEGER, ups_dipsw TEXT DEFAULT "", ups_end_rec DATETIME)');
 
 	$conn->exec('INSERT INTO apcupsd_ups (id, host_id) VALUES (11, 1), (12, 2), (13, 3), (14, 4), (15, 5)');
-	$conn->exec("INSERT INTO apcupsd_ups_stats VALUES
+	$conn->exec("INSERT INTO apcupsd_ups_stats (ups_id, ups_status, ups_load_percent, ups_nominal_power, ups_ambtemp, ups_humidity,
+		ups_tonbatt, ups_battery_charge, ups_mbattchg, ups_timeleft, ups_mintimel, ups_battery_voltage, ups_nominal_batt_voltage,
+		ups_hitrans, ups_line_voltage, ups_lowtrans, ups_nominal_voltage, ups_max_line_voltage, ups_min_line_voltage,
+		ups_output_voltage, ups_line_frequency, ups_internal_temp, ups_cumonbatt, ups_numxfers) VALUES
 		(11, 'ONLINE', 20, 900, NULL, NULL, 0, 100, 5, 33.7, 3, 27.3, 24, 139, 122, 88, 120, 124, 118, 121, 60, 31, 9, 1),
 		(12, 'ONBATT LOWBATT', 50, 1500, 24.5, 41, 95, 40, 5, 4.2, 3, 23.1, 24, 136, 0, 96, 230, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
 		(13, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
@@ -232,3 +235,25 @@ it('limits freshness to two configured polling intervals', function () {
 		expect(ss_upsd('upsd_load', 1))->toBe('loadpct:U');
 	});
 });
+
+it('judges a reading by what the installed UPS Monitor version stores', function (string $change, int $age, string $old, string $new) {
+	upsd_script_database(function (PDO $db) use ($change, $age, $old, $new) {
+		$db->exec("UPDATE apcupsd_ups SET $change WHERE id = 11");
+		$db->prepare('UPDATE apcupsd_ups_stats SET ups_end_rec = ? WHERE ups_id = 11')->execute([date('Y-m-d H:i:s', time() - $age)]);
+
+		expect(ss_upsd('upsd_load', 1))->toBe('loadpct:' . $new);
+
+		// UPS Monitor 1.x misspells this column
+		$db->exec('ALTER TABLE apcupsd_ups_stats RENAME COLUMN ups_dipsw TO ups_dispsw');
+
+		expect(ss_upsd('upsd_load', 1))->toBe('loadpct:' . $old);
+	});
+})->with([
+	'SNMP UPS that answers, update time never written'    => ["type_id = 2, last_updated = '2000-01-01'", 60, '20', 'U'],
+	'SNMP UPS that answers, with an error from before'    => ["type_id = 2, last_updated = '2000-01-01', error_message = 'timeout'", 60, '20', 'U'],
+	'SNMP UPS that did not answer'                        => ["type_id = 2, last_updated = '2000-01-01', status = 1", 60, 'U', 'U'],
+	'SNMP UPS that is no longer polled'                   => ["type_id = 2, last_updated = '2000-01-01'", 700, 'U', 'U'],
+	'network UPS that answers, with an error from before' => ["error_message = 'timeout'", 700, '20', '20'],
+	'network UPS on battery, with an error from before'   => ["error_message = 'timeout', status = 1", 700, '20', 'U'],
+	'network UPS without an answer for two intervals'     => ["error_message = 'timeout', status = 1, last_updated = '2000-01-01'", 60, 'U', 'U'],
+]);
