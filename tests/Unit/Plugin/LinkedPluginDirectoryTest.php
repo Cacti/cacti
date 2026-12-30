@@ -28,7 +28,7 @@ function linked_plugin_check(array $links, array $enabled, array $expected, arra
 	$root = (string) realpath(sys_get_temp_dir()) . '/cacti-linked-plugin-' . bin2hex(random_bytes(6));
 
 	foreach (['cacti', 'cacti/install', 'cacti/plugins/plain', 'opt/suite', 'opt/suite/inner', 'opt/monitor', 'opt/monitor-old'] as $directory) {
-		mkdir($root . '/' . $directory, 0755, true);
+		mkdir($root . '/' . $directory, 0700, true);
 		touch($root . '/' . $directory . '/index.php');
 	}
 
@@ -50,7 +50,7 @@ function linked_plugin_check(array $links, array $enabled, array $expected, arra
 		expect(proc_close($process))->toBe(0, $output . $errors)
 			->and(json_decode($output, true))->toBe(['found' => $expected, 'warnings' => []]);
 	} finally {
-		chmod($root . '/cacti/plugins', 0755);
+		chmod($root . '/cacti/plugins', 0700);
 
 		$entries = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
 

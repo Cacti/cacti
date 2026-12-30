@@ -34,10 +34,15 @@ function current_page_served(array $files, string $path, array $options = [], ?s
 	mkdir($dir);
 	$dir = (string) realpath($dir);
 
+	$root      = dirname(__DIR__, 3);
 	$functions = "<?php\nfunction cacti_log(string \$message) : void { print 'LOGGED '; }\n";
 
+	foreach (['RequestCoverage', 'SourceSlice'] as $helper) {
+		$functions .= 'require_once ' . var_export($root . '/tests/Helpers/' . $helper . '.php', true) . ";\n";
+	}
+
 	foreach (['resolve_executed_script', 'get_page_scripts', 'get_executed_script', 'get_current_page'] as $function) {
-		$functions .= \Cacti\Tests\Helpers\PhpSource::functionDefinition((string) file_get_contents(dirname(__DIR__, 3) . '/lib/functions.php'), $function)['code'] . "\n";
+		$functions .= 'cacti_fixture_source_function(' . var_export($root . '/lib/functions.php', true) . ", '" . $function . "', '');\n";
 	}
 
 	$files['functions.inc'] = $functions;
@@ -50,7 +55,7 @@ function current_page_served(array $files, string $path, array $options = [], ?s
 	$port   = (int) substr((string) strrchr((string) stream_socket_get_name($socket, false), ':'), 1);
 	fclose($socket);
 
-	$command = array_merge([PHP_BINARY, '-n'], str_replace('{dir}', $dir, $options), ['-S', '127.0.0.1:' . $port, '-t', $dir]);
+	$command = array_merge([PHP_BINARY], str_replace('{dir}', $dir, $options), ['-S', '127.0.0.1:' . $port, '-t', $dir]);
 
 	if ($router !== null) {
 		$command[] = $dir . '/' . $router;
@@ -141,6 +146,8 @@ it('names the running page in a web request', function (string $path, array $opt
 		'include.php'     => "<?php require __DIR__ . '/page.php';",
 		'mismatch.php'    => "<?php \$_SERVER['SCRIPT_FILENAME'] = __DIR__ . '/other.php'; require __DIR__ . '/page.php';",
 		'pass.php'        => '<?php return false;',
+		// the coverage helper must register its shutdown function after this one
+		'unseen.php'      => "<?php register_shutdown_function(static function () { print var_export(get_current_page(), true); }); require_once __DIR__ . '/functions.inc';",
 		'late_router.php' => "<?php require __DIR__ . '/late.php';",
 		'helper.php'      => "<?php require_once __DIR__ . '/functions.inc'; function page_from_helper() { return get_current_page(); }",
 		'calls.php'       => "<?php require __DIR__ . '/helper.php'; print page_from_helper();",
@@ -158,6 +165,7 @@ it('names the running page in a web request', function (string $path, array $opt
 	'page included by a router'               => ['page.php', [], 'include.php', 'page.php'],
 	'SCRIPT_FILENAME names a script not run'  => ['page.php', [], 'mismatch.php', 'mismatch.php'],
 	'shutdown function'                       => ['late.php', [], null, 'late.php'],
+	'page first asked for after it ended'     => ['unseen.php', [], null, 'LOGGED false'],
 	'shutdown function of an included page'   => ['late.php', [], 'late_router.php', 'late.php'],
 	'SCRIPT_FILENAME names a function file'   => ['page.php', [], 'called.php', 'called.php'],
 	'SCRIPT_FILENAME names an included file'  => ['page.php', [], 'included.php', 'included.php'],
