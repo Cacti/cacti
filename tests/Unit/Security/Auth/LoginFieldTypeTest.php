@@ -23,6 +23,20 @@ namespace LoginFieldTypeTest;
 require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/auth.php', 'auth_get_username', __NAMESPACE__);
 
+beforeEach(function () : void {
+	// the login form is posted
+	$this->savedMethod         = $_SERVER['REQUEST_METHOD'] ?? null;
+	$_SERVER['REQUEST_METHOD'] = 'POST';
+});
+
+afterEach(function () : void {
+	if ($this->savedMethod === null) {
+		unset($_SERVER['REQUEST_METHOD']);
+	} else {
+		$_SERVER['REQUEST_METHOD'] = $this->savedMethod;
+	}
+});
+
 function read_config_option(string $name) : mixed {
 	return 1;
 }

@@ -4459,7 +4459,16 @@ function auth_get_username() {
 		set_request_var('action', 'login');
 
 	} elseif (get_nfilter_request_var('action') == 'login') {
-		$username = get_nfilter_request_var('login_username');
+		/* The login form posts the password with the request token, which is
+		 * checked on a POST only. Any other request that names the action is
+		 * shown the form and is not a sign-in attempt. */
+		if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST') {
+			$username = get_nfilter_request_var('login_username');
+		} else {
+			set_request_var('action', '');
+
+			$username = '';
+		}
 	} else {
 		$username = '';
 	}
