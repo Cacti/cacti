@@ -411,6 +411,17 @@ function reports_form_save() : void {
 		$save['align']             = (isrv('align') ? form_input_validate(gnrv('align'), 'align', '^[0-9]+$', true, 3) : REPORTS_ALIGN_LEFT);
 		$save['font_size']         = (isrv('font_size') ? form_input_validate(gnrv('font_size'), 'font_size', '^[0-9]+$', true, 3) : REPORTS_FONT_SIZE);
 
+		// a tree item uses only a published tree the user may view, and a branch of that tree
+		if ($save['item_type'] == REPORTS_ITEM_TREE) {
+			if ($save['tree_id'] > 0 && !reports_item_object_allowed('tree', (int) $save['tree_id'])) {
+				raise_message(3);
+				$_SESSION[SESS_ERROR_FIELDS]['tree_id'] = 'tree_id';
+			} elseif ($save['branch_id'] > 0 && !reports_item_branch_in_tree((int) $save['tree_id'], (int) $save['branch_id'])) {
+				raise_message(3);
+				$_SESSION[SESS_ERROR_FIELDS]['branch_id'] = 'branch_id';
+			}
+		}
+
 		if (!is_error_message()) {
 			$item_id = sql_save($save, 'reports_items');
 
@@ -1850,7 +1861,8 @@ function reports_edit() : void {
 
 /**
  * Checks whether the current user may view the graph, device, graph template or tree a report
- * item uses.
+ * item uses. A tree must also be published, as in the tree navigation, which shows a tree
+ * that is not published to no user.
  *
  * @param string $type The object type: graph, device, graph_template or tree.
  * @param int    $id   The id of the object.
@@ -1866,8 +1878,25 @@ function reports_item_object_allowed(string $type, int $id) : bool {
 		case 'graph_template':
 			return is_graph_template_allowed($id);
 		default:
-			return is_tree_allowed($id);
+			return is_tree_allowed($id) && db_fetch_cell_prepared('SELECT enabled FROM graph_tree WHERE id = ?', [$id]) == 'on';
 	}
+}
+
+/**
+ * Checks whether the branch of a report item is in the tree of the item.
+ *
+ * @param int $tree_id   The id of the item's tree.
+ * @param int $branch_id The id of the item's branch.
+ *
+ * @return bool True when the branch exists in that tree.
+ */
+function reports_item_branch_in_tree(int $tree_id, int $branch_id) : bool {
+	$branch_tree = db_fetch_cell_prepared('SELECT graph_tree_id
+		FROM graph_tree_items
+		WHERE id = ?',
+		[$branch_id]);
+
+	return $branch_tree !== false && $branch_tree !== null && (int) $branch_tree === $tree_id;
 }
 
 /**
@@ -2048,7 +2077,7 @@ function display_reports_items(int $report_id) : void {
 					if ($item['branch_id'] > 0) {
 						if (!cacti_sizeof($branch_details)) {
 							$item_details .= __(', Branch: %s', __('Deleted'));
-						} elseif (!is_tree_allowed((int) $item['tree_id']) || $branch_details['graph_tree_id'] != $item['tree_id'] || !reports_branch_name_allowed($branch_details)) {
+						} elseif (!reports_item_object_allowed('tree', (int) $item['tree_id']) || $branch_details['graph_tree_id'] != $item['tree_id'] || !reports_branch_name_allowed($branch_details)) {
 							$item_details .= __(', Branch: %s', __('Restricted'));
 						} elseif ($branch_details['host_id'] > 0) {
 							$item_details .= __(', Device: %s', reports_item_object_name('device', (int) $branch_details['host_id']));

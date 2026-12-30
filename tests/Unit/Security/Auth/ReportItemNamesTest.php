@@ -18,17 +18,19 @@ namespace CactiReportItemNamesFixture;
  * The item list of a report names a graph, device, graph template, tree or
  * branch only when the user who opens the report may view it, and the item form
  * keeps the saved tree and branch. The branch list that replaces the one in the
- * form when the user picks another tree is sent with the form too.
+ * form when the user picks another tree is sent with the form too. A tree that
+ * is not published is in no navigation, so a report item neither names it nor
+ * is saved with it, whoever the user is.
  */
 
 require_once dirname(__DIR__, 3) . '/Helpers/RequestCoverage.php';
 require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 
-foreach (['REPORTS_ITEM_GRAPH' => 1, 'REPORTS_ITEM_TEXT' => 2, 'REPORTS_ITEM_TREE' => 3, 'REPORTS_ITEM_HOST' => 5, 'SESS_USER_ID' => 'sess_user_id'] as $name => $value) {
+foreach (['REPORTS_ITEM_GRAPH' => 1, 'REPORTS_ITEM_TEXT' => 2, 'REPORTS_ITEM_TREE' => 3, 'REPORTS_ITEM_HOST' => 5, 'REPORTS_ALIGN_LEFT' => 1, 'REPORTS_FONT_SIZE' => 10, 'SESS_USER_ID' => 'sess_user_id', 'SESS_ERROR_FIELDS' => 'sess_error_fields'] as $name => $value) {
 	define(__NAMESPACE__ . '\\' . $name, $value);
 }
 
-foreach (['reports_item_object_allowed', 'reports_item_branch_exists', 'reports_item_object_name', 'reports_branch_name_allowed', 'display_reports_items', 'reports_get_branch_select'] as $function) {
+foreach (['reports_item_object_allowed', 'reports_item_branch_in_tree', 'reports_item_branch_exists', 'reports_item_object_name', 'reports_branch_name_allowed', 'display_reports_items', 'reports_get_branch_select', 'reports_form_save'] as $function) {
 	cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/html_reports.php', $function, __NAMESPACE__);
 }
 
@@ -126,6 +128,86 @@ function html_header(array $columns) : void {
 function form_alternate_row(string $id) : void {
 }
 
+/** Ends reports_form_save() at its redirect, before the exit that follows it. */
+final class ItemSaveRedirect extends \RuntimeException {
+}
+
+function header(string $header) : void {
+	throw new ItemSaveRedirect($header);
+}
+
+function isrv(string $name) : bool {
+	return isset($GLOBALS['item_names_request'][$name]);
+}
+
+function ierv(string $name) : bool {
+	return empty($GLOBALS['item_names_request'][$name]);
+}
+
+function gnrv(string $name) : mixed {
+	return $GLOBALS['item_names_request'][$name] ?? '';
+}
+
+function grv(string $name) : mixed {
+	return gnrv($name);
+}
+
+function gfrv(string $name) : mixed {
+	return gnrv($name);
+}
+
+function form_input_validate(mixed $value) : mixed {
+	return $value;
+}
+
+// tests/Unit/Security/Reports/ReportOwnershipTest.php covers who may change a report
+function reports_owner_authorized(mixed $owner) : bool {
+	return true;
+}
+
+function reports_item_authorized(int $item_id, int $report_id) : bool {
+	return true;
+}
+
+function raise_message(mixed $id) : void {
+	$GLOBALS['item_names_messages'][] = $id;
+}
+
+function is_error_message() : bool {
+	return in_array(3, $GLOBALS['item_names_messages'], true);
+}
+
+function sql_save(array $save, string $table) : int {
+	$GLOBALS['item_names_saved'] = $save;
+
+	return 11;
+}
+
+function reports_item_resequence(mixed $report_id) : void {
+}
+
+/**
+ * Posts the item form of report 1 and returns the saved row, the fields marked
+ * as wrong and the address the user is sent to.
+ *
+ * @param array $request The fields that differ from a tree item of the whole tree 2.
+ *
+ * @return array{0: ?array, 1: string[], 2: string}
+ */
+function item_names_save(array $request) : array {
+	$GLOBALS['item_names_request']  = $request + ['save_component_report_item' => '1', 'report_id' => '1', 'id' => '0', 'item_type' => '3', 'tree_id' => '2', 'branch_id' => '0', 'graph_name_regexp' => ''];
+	$GLOBALS['item_names_messages'] = [];
+	$GLOBALS['item_names_saved']    = null;
+
+	try {
+		reports_form_save();
+	} catch (ItemSaveRedirect $redirect) {
+		return [$GLOBALS['item_names_saved'], array_keys($_SESSION['sess_error_fields'] ?? []), $redirect->getMessage()];
+	}
+
+	throw new \RuntimeException('The item form did not redirect.');
+}
+
 function item_names_details(array $item) : string {
 	$item += ['id' => 1, 'report_id' => 1, 'sequence' => 1, 'item_type' => 3, 'tree_id' => 0, 'branch_id' => 0, 'tree_cascade' => '', 'graph_name_regexp' => '', 'host_id' => 0, 'graph_template_id' => -1, 'local_graph_id' => 0, 'timespan' => 0, 'align' => 0, 'font_size' => 0, 'item_text' => ''];
 
@@ -155,20 +237,21 @@ beforeEach(function () : void {
 
 	$db = new \PDO('sqlite::memory:');
 	$db->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
-	$db->exec("CREATE TABLE reports (id INTEGER, cformat TEXT);
+	$db->exec("CREATE TABLE reports (id INTEGER, cformat TEXT, user_id INTEGER);
 		CREATE TABLE reports_items (id INTEGER, report_id INTEGER, sequence INTEGER, item_type INTEGER, tree_id INTEGER, branch_id INTEGER, tree_cascade TEXT, graph_name_regexp TEXT, host_id INTEGER, graph_template_id INTEGER, local_graph_id INTEGER, timespan INTEGER, align INTEGER, font_size INTEGER, item_text TEXT);
 		CREATE TABLE graph_templates_graph (local_graph_id INTEGER, title_cache TEXT);
 		CREATE TABLE host (id INTEGER, description TEXT);
 		CREATE TABLE graph_templates (id INTEGER, name TEXT);
-		CREATE TABLE graph_tree (id INTEGER, name TEXT);
+		CREATE TABLE graph_tree (id INTEGER, name TEXT, enabled TEXT);
 		CREATE TABLE graph_tree_items (id INTEGER, parent INTEGER, graph_tree_id INTEGER, host_id INTEGER, site_id INTEGER, title TEXT);
-		INSERT INTO reports VALUES (1, '');
+		INSERT INTO reports VALUES (1, '', 5);
 		INSERT INTO graph_templates_graph VALUES (2, 'graph-2'), (3, 'graph-3');
 		INSERT INTO host VALUES (1, 'host-1'), (2, 'host-2');
 		INSERT INTO graph_templates VALUES (1, 'template-1'), (2, 'template-2');
-		INSERT INTO graph_tree VALUES (1, 'tree-1'), (2, 'tree-2');
+		INSERT INTO graph_tree VALUES (1, 'tree-1', 'on'), (2, 'tree-2', 'on'), (4, 'tree-4', ''), (6, 'tree-6', NULL);
 		INSERT INTO graph_tree_items VALUES (10, 0, 2, 0, 0, 'branch-10'), (11, 0, 2, 0, 0, 'branch-11'), (12, 0, 2, 2, 0, ''), (13, 0, 2, 1, 0, ''),
-			(14, 11, 2, 0, 7, 'site-14'), (15, 0, 2, 0, 7, 'site-15'), (16, 0, 1, 0, 0, 'branch-16'), (18, 0, 2, 98, 0, '');");
+			(14, 11, 2, 0, 7, 'site-14'), (15, 0, 2, 0, 7, 'site-15'), (16, 0, 1, 0, 0, 'branch-16'), (18, 0, 2, 98, 0, ''),
+			(40, 0, 4, 0, 0, 'branch-40'), (42, 0, 4, 2, 0, ''), (60, 0, 6, 0, 0, 'branch-60'), (80, 0, 8, 0, 0, 'branch-80');");
 
 	$GLOBALS['item_names_db'] = $db;
 });
@@ -209,6 +292,21 @@ test('the item list names only what the user may view', function (array $item, s
 	'all graph templates'       => [['item_type' => 5, 'host_id' => 2], 'Device: host-2, Graph Template: All Templates', 'Device: host-2, Graph Template: All Templates'],
 ]);
 
+// Trees 4 and 6 are permitted but not published, and tree 8 has branch 80 but no row of its own.
+test('the item list names no tree that is not published and no branch of one', function (array $item, string $details) : void {
+	expect(item_names_details($item))->toBe($details);
+
+	$GLOBALS['item_names_unrestricted'] = true;
+
+	expect(item_names_details($item))->toBe($details);
+})->with([
+	'the whole tree'                 => [['tree_id' => 4], 'Tree: Restricted'],
+	'a branch'                       => [['tree_id' => 4, 'branch_id' => 40], 'Tree: Restricted, Branch: Restricted'],
+	'a device branch'                => [['tree_id' => 4, 'branch_id' => 42], 'Tree: Restricted, Branch: Restricted'],
+	'a tree with no state'           => [['tree_id' => 6, 'branch_id' => 60], 'Tree: Restricted, Branch: Restricted'],
+	'a branch of a tree with no row' => [['tree_id' => 8, 'branch_id' => 80], 'Tree: Deleted, Branch: Restricted'],
+]);
+
 test('the item form keeps the saved tree and branch', function (array $item, array $trees, array $branches) : void {
 	$vars = cacti_fixture_source_block(dirname(__DIR__, 4) . '/lib/html_reports.php', __NAMESPACE__, '/^(\t\/\/ keep a saved tree or branch.*?^\t\}\n)/ms',
 		['report_item' => $item + ['id' => 1, 'item_type' => 3], 'trees' => [2 => 'tree-2'], 'branches' => [10 => 'Branch: branch-10']]);
@@ -225,6 +323,62 @@ test('the item form keeps the saved tree and branch', function (array $item, arr
 	'a new item'           => [['id' => 0, 'tree_id' => 1, 'branch_id' => 16], [], []],
 	'an item of a graph'   => [['item_type' => 1, 'tree_id' => 1, 'branch_id' => 16], [], []],
 ]);
+
+test('the item form keeps a saved tree that is not published without its name', function (bool $unrestricted, array $item, array $trees, array $branches) : void {
+	$GLOBALS['item_names_unrestricted'] = $unrestricted;
+
+	$vars = cacti_fixture_source_block(dirname(__DIR__, 4) . '/lib/html_reports.php', __NAMESPACE__, '/^(\t\/\/ keep a saved tree or branch.*?^\t\}\n)/ms',
+		['report_item' => $item + ['id' => 1, 'item_type' => 3], 'trees' => [2 => 'tree-2'], 'branches' => []]);
+
+	expect($vars['trees'])->toBe([2 => 'tree-2'] + $trees)
+		->and($vars['branches'])->toBe($branches);
+})->with([false, true])->with([
+	'the whole tree'       => [['tree_id' => 4, 'branch_id' => 0], [4 => 'Restricted'], []],
+	'a branch'             => [['tree_id' => 4, 'branch_id' => 40], [4 => 'Restricted'], [40 => 'Restricted']],
+	'a tree with no state' => [['tree_id' => 6, 'branch_id' => 60], [6 => 'Restricted'], [60 => 'Restricted']],
+	'a tree with no row'   => [['tree_id' => 8, 'branch_id' => 80], [8 => 'Deleted'], [80 => 'Restricted']],
+]);
+
+test('a tree item is saved only with a published tree and a branch of that tree', function (bool $unrestricted, array $request, array $errors) : void {
+	$GLOBALS['item_names_unrestricted'] = $unrestricted;
+
+	[$saved, $fields, $location] = item_names_save($request);
+
+	expect($fields)->toBe($errors)
+		->and($saved === null)->toBe($errors !== [])
+		->and($location)->toBe('Location: reports.php?action=item_edit&id=1&item_id=' . ($errors === [] ? 11 : $request['id'] ?? 0));
+
+	if ($saved !== null) {
+		expect([$saved['tree_id'], $saved['branch_id']])->toBe([$request['tree_id'], $request['branch_id'] ?? '0']);
+	}
+})->with([false, true])->with([
+	'a published tree'                    => [['tree_id' => '2'], []],
+	'a branch of a published tree'        => [['tree_id' => '2', 'branch_id' => '10'], []],
+	'a device branch of a published tree' => [['tree_id' => '2', 'branch_id' => '12'], []],
+	'an unpublished tree'                 => [['tree_id' => '4'], ['tree_id']],
+	'a branch of an unpublished tree'     => [['tree_id' => '4', 'branch_id' => '40'], ['tree_id']],
+	'a tree with no state'                => [['tree_id' => '6', 'branch_id' => '60'], ['tree_id']],
+	'a tree with no row'                  => [['tree_id' => '8', 'branch_id' => '80'], ['tree_id']],
+	'a branch of another tree'            => [['tree_id' => '2', 'branch_id' => '40'], ['branch_id']],
+	'a branch that is gone'               => [['tree_id' => '2', 'branch_id' => '99'], ['branch_id']],
+	'a branch without a tree'             => [['tree_id' => '0', 'branch_id' => '40'], ['branch_id']],
+	'a saved item of an unpublished tree' => [['id' => '1', 'sequence' => '1', 'tree_id' => '4', 'branch_id' => '40'], ['tree_id']],
+]);
+
+test('a tree item is saved only with a tree the user may view', function () : void {
+	expect(item_names_save(['tree_id' => '1', 'branch_id' => '16'])[1])->toBe(['tree_id']);
+
+	$GLOBALS['item_names_unrestricted'] = true;
+
+	expect(item_names_save(['tree_id' => '1', 'branch_id' => '16'])[1])->toBe([]);
+});
+
+test('an item of another type is saved whatever its tree fields hold', function () : void {
+	[$saved, $fields] = item_names_save(['item_type' => '1', 'local_graph_id' => '2', 'tree_id' => '4', 'branch_id' => '40']);
+
+	expect($fields)->toBe([])
+		->and($saved['local_graph_id'])->toBe('2');
+});
 
 test('the branch list of another tree is sent with the item form', function (int $tree_id, array $options) : void {
 	$dom = new \DOMDocument();
