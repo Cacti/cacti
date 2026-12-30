@@ -64,6 +64,10 @@ function db_table_exists(string $table) : bool {
 function reset_user_perms(mixed $user) : void {
 }
 
+// the redirect after the save
+function header(string $header) : void {
+}
+
 function raise_message(mixed $id) : void {
 	$GLOBALS['guest_settings_messages'][] = $id;
 }
@@ -77,6 +81,7 @@ foreach (['save_user_settings', 'set_user_setting', 'clear_user_setting', 'read_
 \cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/html.php', 'html_spikekill_setting', __NAMESPACE__);
 \cacti_fixture_source_function(dirname(__DIR__, 4) . '/graphs_new.php', 'save_default_query_option', __NAMESPACE__);
 \cacti_fixture_source_function(dirname(__DIR__, 4) . '/graphs_new.php', 'save_user_filter', __NAMESPACE__);
+\cacti_fixture_source_function(dirname(__DIR__, 4) . '/user_admin.php', 'form_save', __NAMESPACE__);
 
 /**
  * The settings stored for one account, by name.
@@ -133,8 +138,7 @@ function save_guest_in_user_management(int $as) : array {
 	]];
 
 	try {
-		\cacti_fixture_source_block(dirname(__DIR__, 4) . '/user_admin.php', __NAMESPACE__,
-			'/^\t\} elseif \(isrv\(\'save_component_graph_settings\'\)\) \{\n(.*?)^\t\} elseif /ms');
+		form_save();
 
 		return $GLOBALS['guest_settings_messages'];
 	} finally {
