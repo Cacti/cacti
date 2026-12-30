@@ -78,6 +78,8 @@ function ss_aruba_oscx_6x00(int $host_id = 0, string $object = 'fan', string $cm
 	}
 
 	// is it standalone switch or VSF stack member?
+	$oids['vsf'] = $oids['vsf_member'];
+
 	if ($object == 'vsf') {
 		if (cacti_snmp_walk($host['hostname'],
 			$host['snmp_community'],
@@ -97,7 +99,6 @@ function ss_aruba_oscx_6x00(int $host_id = 0, string $object = 'fan', string $cm
 			$host['snmp_engine_id'])) { // it is standalone
 			$oids['vsf'] = $oids['vsf_standalone'];
 		} else {
-			$oids['vsf']    = $oids['vsf_member'];
 			$vsf_standalone = false;
 		}
 	}
