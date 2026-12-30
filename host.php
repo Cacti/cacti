@@ -154,7 +154,8 @@ switch (get_request_var('action')) {
 
 		break;
 	case 'ping_host':
-		$host_id = host_require_manageable('id', true);
+		/* the form for a new device asks too, and has no device yet */
+		$host_id = isempty_request_var('id') ? 0 : host_require_manageable('id', true);
 		api_device_ping_device($host_id);
 
 		break;
@@ -471,6 +472,17 @@ function form_actions() {
 		$denied_items = 0;
 
 		if ($selected_items != false) {
+			/* without a device id, the check below asks whether the user may view any device at all */
+			if (!get_simple_device_perms($_SESSION['sess_user_id'])) {
+				foreach ($selected_items as $key => $device_id) {
+					if ((int) $device_id <= 0) {
+						unset($selected_items[$key]);
+
+						$denied_items++;
+					}
+				}
+			}
+
 			$allowed_items = array();
 
 			foreach ($selected_items as $device_id) {

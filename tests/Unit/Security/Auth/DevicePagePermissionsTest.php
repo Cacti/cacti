@@ -123,6 +123,24 @@ test('the ping request of the edit page gets the refusal as its answer', functio
 		->and($result['location'])->toBe('');
 });
 
+test('the ping request of the form for a new device is answered for a user with device restrictions', function (array $id) : void {
+	foreach ([DEVICE_PAGE_RESTRICTED, DEVICE_PAGE_GROUP, DEVICE_PAGE_ADMIN] as $user) {
+		$result = device_page($user, ['action' => 'ping_host'] + $id, ['ajax' => true]);
+
+		expect($result['reached'])->toHaveCount(1, "user $user")
+			->and($result['reached'][0][0])->toBe('api_device_ping_device')
+			->and($result['reached'][0][1])->toBeEmpty()
+			->and($result['messages'])->toBe([])
+			->and($result['status'])->toBe('')
+			->and($result['location'])->toBe('');
+	}
+
+	// an id that names no device is still refused
+	foreach ([-1, 99, 30] as $device) {
+		expect(device_page(DEVICE_PAGE_RESTRICTED, ['action' => 'ping_host', 'id' => $device], ['ajax' => true])['status'])->toBe('HTTP/1.1 401 Permission Denied', "device $device");
+	}
+})->with([[[]], [['id' => 0]], [['id' => '']]]);
+
 test('each graph permission method decides about a device with and without graphs', function (int $method, int $user, array $allowed, array $refused) : void {
 	$request = ['action' => 'query_add', 'snmp_query_id' => 7, 'reindex_method' => 1];
 
@@ -178,6 +196,46 @@ test('a bulk action without a device the user may manage changes nothing', funct
 			->and($result['location'])->toStartWith('host.php');
 	}
 });
+
+test('a bulk action takes no device id of zero or below from a user with device restrictions', function (mixed $id) : void {
+	$request = ['action' => 'actions', 'selected_items' => [$id], 'tree_id' => 1, 'tree_item_id' => 0, 'report_id' => 1, 'timespan' => 1, 'align' => 1];
+
+	foreach ([DEVICE_PAGE_RESTRICTED, DEVICE_PAGE_GROUP] as $user) {
+		foreach (['1', '2', '3', '4', '5', '6', '7', 'tr_1', 'plugin_action'] as $action) {
+			$result = device_page($user, ['drp_action' => $action] + $request);
+
+			expect($result['reached'])->toBe([], "user $user action $action")
+				->and($result['messages'])->toBe(['permission_denied'])
+				->and($result['location'])->toStartWith('host.php');
+		}
+
+		// a report is given no device, and has its own message
+		$result = device_page($user, ['drp_action' => '8'] + $request);
+
+		expect($result['reached'])->toBe([['reports_add_devices', []]], "user $user")
+			->and($result['messages'])->toContain('reports_device_not_found');
+
+		// the devices of the selection that the user may manage are still acted on
+		$result = device_page($user, ['drp_action' => '2', 'selected_items' => [$id, 10, $id, 12]] + $request);
+
+		expect($result['reached'])->toHaveCount(1, "user $user")
+			->and(array_map(intval(...), $result['reached'][0][1]))->toBe([10, 12])
+			->and($result['messages'])->toBe(['permission_denied']);
+
+		// a plugin reads the same from the request
+		$result = device_page($user, ['drp_action' => 'plugin_action', 'selected_items' => [$id, 10]] + $request);
+
+		expect(unserialize($result['reached'][0][1]))->toEqual([10], "user $user");
+	}
+
+	// a user without device restrictions is refused nothing, as before
+	foreach ([DEVICE_PAGE_ADMIN, DEVICE_PAGE_GROUP_ALL] as $user) {
+		$result = device_page($user, ['drp_action' => '2'] + $request);
+
+		expect($result['reached'][0][0] ?? null)->toBe('api_device_enable_devices', "user $user")
+			->and($result['messages'])->toBe([]);
+	}
+})->with([0, -1, '']);
 
 test('a plugin bulk action reads only the devices the user may manage from the request', function () : void {
 	$request = ['action' => 'actions', 'drp_action' => 'plugin_action', 'selected_items' => [20, 10]];

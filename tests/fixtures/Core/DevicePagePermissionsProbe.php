@@ -88,6 +88,11 @@ function db_fetch_cell_prepared(string $sql, array $params = []) : mixed {
 	return array_values(db_fetch_row_prepared($sql, $params) ?: [])[0] ?? false;
 }
 
+// the number of devices a user may view at all, which is cached between requests
+function get_total_row_data(mixed $user_id, string $sql) : mixed {
+	return db_fetch_cell($sql);
+}
+
 function db_execute_prepared(string $sql, array $params = []) : bool {
 	reached(strtok(trim($sql), " \n"), ...array_map('intval', $params));
 
