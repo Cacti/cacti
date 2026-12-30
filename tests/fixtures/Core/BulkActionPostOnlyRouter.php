@@ -320,6 +320,19 @@ function site_service() : SiteService {
 	return new SiteService();
 }
 
+// gprint_presets.php delegates the bulk delete to the service lib/gprint.php assembles.
+final class GprintPresetService {
+	public function delete(array $ids) : bool {
+		record('GprintPresetService::delete', [$ids]);
+
+		return true;
+	}
+}
+
+function gprint_preset_service() : GprintPresetService {
+	return new GprintPresetService();
+}
+
 final class AbstractLoginProvider {
 	public static function disableById(int $id) : void {
 		record('AbstractLoginProvider::disableById', [$id]);

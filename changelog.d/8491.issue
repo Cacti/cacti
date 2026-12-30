@@ -1,0 +1,1 @@
+Refuse to delete GPRINT presets that a graph or graph template still uses, instead of leaving graph items without a format
