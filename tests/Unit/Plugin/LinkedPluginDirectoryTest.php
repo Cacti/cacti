@@ -32,6 +32,7 @@ function linked_plugin_check(array $links, array $enabled, array $expected, arra
 		touch($root . '/' . $directory . '/index.php');
 	}
 
+	touch($root . '/cacti/install/install.php');
 	symlink($root . '/cacti', $root . '/web');
 
 	foreach ($links as $link => $target) {
@@ -117,6 +118,14 @@ test('a link to a directory that holds Cacti is not a plugin of its pages', func
 	'Cacti directory'  => ['cacti'],
 	'parent directory' => ['.'],
 ]);
+
+test('a link to the install directory leaves its pages core pages', function () : void {
+	linked_plugin_check(['cacti/plugins/a_link' => 'cacti/install'], [], [
+		'cacti/install/install.php'        => '',
+		'web/install/install.php'          => '',
+		'cacti/plugins/a_link/install.php' => 'a_link',
+	]);
+});
 
 test('a plugin link outside open_basedir raises no warning', function () : void {
 	linked_plugin_check(['cacti/plugins/a_suite' => 'opt/suite', 'cacti/plugins/monitor' => 'opt/monitor'], ['monitor'], [
