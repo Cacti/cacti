@@ -122,7 +122,7 @@ test('a reading is judged by what the installed UPS Monitor version stores', fun
 	'SNMP UPS that timed out, taken for an answer'        => array('snmp timeout', 'U', 'U'),
 	'SNMP UPS that timed out, last listed name cut'       => array('snmp cut list', 'U', 'U'),
 	'SNMP UPS that lacks some values'                     => array('snmp some skipped', '20', '20'),
-	'SNMP UPS that has only the values of another MIB'    => array('snmp other mib', '20', '20'),
+	'SNMP UPS that did not give the load once'            => array('snmp first miss', 'U', 'U'),
 	'network UPS that answers, with an error from before' => array('network recovered', '20', '20'),
 	'network UPS on battery, with an error from before'   => array('network battery', '20', 'U'),
 	'network UPS that failed after a reading on mains'    => array('network failed', 'U', 'U'),
@@ -130,3 +130,36 @@ test('a reading is judged by what the installed UPS Monitor version stores', fun
 	'network UPS lost on battery for two intervals'       => array('network lost', 'U', 'U'),
 	'network UPS that was an SNMP UPS before'             => array('network old list', '20', '20'),
 ));
+
+test('an SNMP value that the UPS did not give is unknown and the others stay', function () {
+	$unknown = array();
+
+	foreach (ss_upsd_fixture()['skipped'] as $name => $results) {
+		preg_match_all('/(\w+):U/', implode(' ', $results), $found);
+
+		$fields = array_values(array_unique($found[1]));
+		sort($fields);
+		$unknown[$name] = implode(',', array_diff($fields, array('humidity')));
+	}
+
+	expect(array_filter($unknown))->toBe(array(
+		'AMBTEMP'  => 'ambient_temp',
+		'BATTV'    => 'batt_volts',
+		'BCHARGE'  => 'batt_charge',
+		'HITRANS'  => 'high_transfer',
+		'ITEMP'    => 'internal_temp',
+		'LINEFREQ' => 'frequency',
+		'LINEV'    => 'line_volts',
+		'LOADPCT'  => 'load_watts,loadpct',
+		'LOTRANS'  => 'low_transfer',
+		'MAXLINEV' => 'max_line_volts',
+		'MINLINEV' => 'min_line_volts',
+		'NOMBATTV' => 'nominal_batt_volts',
+		'NOMINV'   => 'nominal_volts',
+		'NOMPOWER' => 'load_watts,nominal_power',
+		'OUTPUTV'  => 'output_volts',
+		'STATUS'   => 'on_battery',
+		'TIMELEFT' => 'timeleft',
+		'TONBATT'  => 'time_on_batt',
+	));
+});

@@ -68,6 +68,43 @@ function ss_upsd_time_on_battery($tonbatt, $on_battery) {
 	return $on_battery === 0 ? 0 : 'U';
 }
 
+/* UPS Monitor lists the SNMP values it did not get in snmp_skipped, but keeps the old
+ * ones. 1.x never asks for a listed value again. A name can start with ?, and the last
+ * one can be cut when the list fills its 255 character column. */
+function ss_upsd_clear_skipped($row) {
+	$columns = array(
+		'AMBTEMP'  => 'ups_ambtemp',
+		'BATTV'    => 'ups_battery_voltage',
+		'BCHARGE'  => 'ups_battery_charge',
+		'HITRANS'  => 'ups_hitrans',
+		'ITEMP'    => 'ups_internal_temp',
+		'LINEFREQ' => 'ups_line_frequency',
+		'LINEV'    => 'ups_line_voltage',
+		'LOADPCT'  => 'ups_load_percent',
+		'LOTRANS'  => 'ups_lowtrans',
+		'MAXLINEV' => 'ups_max_line_voltage',
+		'MINLINEV' => 'ups_min_line_voltage',
+		'NOMBATTV' => 'ups_nominal_batt_voltage',
+		'NOMINV'   => 'ups_nominal_voltage',
+		'NOMPOWER' => 'ups_nominal_power',
+		'OUTPUTV'  => 'ups_output_voltage',
+		'STATUS'   => 'ups_status',
+		'TIMELEFT' => 'ups_timeleft',
+		'TONBATT'  => 'ups_tonbatt'
+	);
+
+	$skipped = explode(',', str_replace('?', '', (string) $row['snmp_skipped']));
+	$cut     = strlen((string) $row['snmp_skipped']) >= 255 ? (string) end($skipped) : '';
+
+	foreach ($columns as $name => $column) {
+		if (in_array($name, $skipped, true) || ($cut !== '' && strpos($name, $cut) === 0)) {
+			$row[$column] = null;
+		}
+	}
+
+	return $row;
+}
+
 function ss_upsd($function, $host_id) {
 	$output = array();
 
@@ -100,12 +137,8 @@ function ss_upsd($function, $host_id) {
 				}
 			}
 
-			// UPS Monitor before 2.0.3 can take an SNMP timeout for an answer. It then
-			// lists every value as skipped. A UPS that answers has at least one of LOADPCT,
-			// NOMPOWER and STATUS. The full list is 2 characters too long for its column,
-			// so the last name can be cut.
-			if ($row['type_id'] == 2 && preg_match_all('/\b(?:LOADP|NOMPOW|STAT)/', (string) $row['snmp_skipped']) === 3) {
-				$row['sample_age'] = null;
+			if ($row['type_id'] == 2) {
+				$row = ss_upsd_clear_skipped($row);
 			}
 
 			// Status 1 can mean a valid on-battery sample.

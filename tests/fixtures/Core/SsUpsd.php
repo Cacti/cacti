@@ -140,14 +140,23 @@ foreach (array(
 	'network lost'      => array('sample_age' => 121, 'ups_end_rec' => $recent, 'error_message' => 'timeout', 'status' => 1, 'ups_status' => 'ONBATT'),
 	'network old list'  => array('snmp_skipped' => $all),
 	'snmp timeout'      => array('type_id' => 2, 'snmp_skipped' => $all),
-	'snmp cut list'     => array('type_id' => 2, 'snmp_skipped' => substr(str_replace('STATUS,', '', $all) . ',STATUS', 0, 255)),
+	'snmp cut list'     => array('type_id' => 2, 'snmp_skipped' => substr(str_replace('LOADPCT,', '', $all) . ',LOADPCT', 0, 255)),
 	'snmp some skipped' => array('type_id' => 2, 'snmp_skipped' => 'AMBTEMP,NOMOUTV,NOMPOWER,SELFTEST,STATUS'),
-	'snmp other mib'    => array('type_id' => 2, 'snmp_skipped' => str_replace('NOMPOWER,', '', $all))
+	'snmp first miss'   => array('type_id' => 2, 'snmp_skipped' => '?LINEV,?LOADPCT')
 ) as $case => $changes) {
 	foreach (array('1.x', '2.x', 'unknown') as $plugin) {
 		$GLOBALS['upsd_plugin']   = $plugin;
 		$GLOBALS['upsd_stats'][6] = $changes + $GLOBALS['upsd_stats'][1];
 		$results['plugin'][$case][$plugin] = ss_upsd('upsd_load', 6);
+	}
+}
+
+// One lost SNMP answer: only the values that use it are unknown.
+foreach (explode(',', $all) as $name) {
+	$GLOBALS['upsd_stats'][6] = array('type_id' => 2, 'snmp_skipped' => $name, 'ups_ambtemp' => 21, 'ups_tonbatt' => 7, 'ups_status' => 'ONBATT') + $GLOBALS['upsd_stats'][1];
+
+	foreach ($functions as $function) {
+		$results['skipped'][$name][$function] = ss_upsd($function, 6);
 	}
 }
 
