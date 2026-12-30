@@ -2813,8 +2813,10 @@ function template_suggested_field_is_allowed($table, $field_name, $field_value) 
 		case 'data_template_rrd':
 			switch ($field_name) {
 				case 'rrd_minimum':
-				case 'rrd_maximum':
 					return $value === 'U' || is_numeric($value);
+				case 'rrd_maximum':
+					/* the data source editor accepts these two variables as a maximum */
+					return $value === 'U' || is_numeric($value) || in_array($value, array('|query_ifSpeed|', '|query_ifHighSpeed|'), true);
 				case 'rrd_heartbeat':
 				case 'data_source_type_id':
 					return preg_match('/^[1-9][0-9]{0,9}$/D', $value) === 1;
