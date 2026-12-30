@@ -1121,7 +1121,7 @@ function api_plugin_is_enabled(string $plugin, bool $force = false) : bool {
  */
 function api_plugin_find_linked_plugin(string $filename, string $real_script, string $real_base, string|false $real_root) : string {
 	// Core pages in the Cacti directory need no search
-	if (dirname($real_script) === $real_root) {
+	if ($real_root !== false && in_array(dirname($real_script), [$real_root, $real_root . DIRECTORY_SEPARATOR . 'install'], true)) {
 		return '';
 	}
 
