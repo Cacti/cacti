@@ -241,3 +241,24 @@ test('a vendor script can add its own sensor type with a field name and unit', f
 		->and(ss_entity_sensor_field($walker, $OIDS, 'base_units', $extra)['1'])->toBe('dBm')
 		->and(ss_entity_sensor_field($walker, $OIDS, 'base_units')['1'])->toBe('');
 });
+
+test('sensors of type other and unknown keep their plain value', function () use ($FIXTURE, $OIDS) {
+	// RFC 3433 defines other(1) and unknown(2); neither has a unit of its own
+	foreach (['1', '2'] as $type) {
+		$fixture                     = $FIXTURE;
+		$fixture[$OIDS['type']]['1'] = $type;
+		$walker                      = _es_walker($fixture);
+
+		expect(ss_entity_sensor('h', 1, '', 'get', 'value', '1', $walker))->toBe('23.5')
+			->and(ss_entity_sensor('h', 1, '', 'get', 'eligible', '1', $walker))->toBe('1')
+			->and(ss_entity_sensor('h', 1, '', 'get', 'base_units', '1', $walker))->toBe('')
+			->and(ss_entity_sensor('h', 1, '', 'get', 'value_celsius', '1', $walker))->toBe('U');
+
+		$fixture[$OIDS['status']]['1'] = '2';
+		expect(ss_entity_sensor('h', 1, '', 'get', 'value', '1', _es_walker($fixture)))->toBe('U');
+	}
+
+	$fixture                     = $FIXTURE;
+	$fixture[$OIDS['type']]['1'] = '0';
+	expect(ss_entity_sensor('h', 1, '', 'get', 'value', '1', _es_walker($fixture)))->toBe('U');
+});

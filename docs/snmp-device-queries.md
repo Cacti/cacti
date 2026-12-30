@@ -22,6 +22,7 @@ tables its agent exposes.
 - The script queries store a missing, malformed or out-of-range reading as unknown, not as zero.
 - `entity_sensor` and `cisco_sensor` return a value only while the device reports the sensor as working. The HPE and Dell
   queries return the temperature whatever the sensor's status, and report the status separately.
+- A sensor that reports its type as "other" or "unknown" has a value only in the plain value field, with no unit.
 - HPE sensors without a location name are called `Sensor <chassis>.<index>`.
 - Nimble capacity is always in bytes. Arrays report configured size and logical usage in MiB, and the script converts them.
   The older `ss_nimble_alletra_volumes.php` multiplies those two values by 1,000,000 instead, so its graphs read about

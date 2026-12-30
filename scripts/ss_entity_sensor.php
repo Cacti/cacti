@@ -235,7 +235,7 @@ function ss_entity_sensor_flatten(string $base, array $results) : array {
  * @param callable             $walker Walk callable: fn(string $oid): array.
  * @param array<string,string> $oids   The base OID map from ss_entity_sensor_oids().
  * @param string               $field  Requested field name.
- * @param array<int,string>    $extra  Sensor types beyond RFC 3433 types 3-12, as type => 'field suffix|base units'.
+ * @param array<int,string>    $extra  Sensor types beyond RFC 3433 types 1-12, as type => 'field suffix|base units'.
  *                                     Only the Cisco table passes one (14 => 'dbm|dBm'); RFC 3433 has no type 14.
  *
  * @return array<string,string> entPhysicalIndex to field value.
@@ -296,7 +296,7 @@ function ss_entity_sensor_field(callable $walker, array $oids, string $field, ar
 			if ((!is_string($raw) && !is_int($raw)) || !is_scalar($scale) || !is_scalar($precision) || !is_scalar($type) || !is_scalar($statuses[$index] ?? '') || !preg_match('/^-?[0-9]+$/D', (string) $raw) ||
 				!preg_match('/^[0-9]+$/D', (string) $scale) || (int) $scale < 1 || (int) $scale > 17 ||
 				!preg_match('/^-?[0-9]+$/D', (string) $precision) || (int) $precision < -8 || (int) $precision > 9 ||
-				!preg_match('/^[0-9]+$/D', (string) $type) || ((int) $type < 3 || ((int) $type > 12 && !isset($extra[(int) $type]))) ||
+				!preg_match('/^[0-9]+$/D', (string) $type) || ((int) $type < 1 || ((int) $type > 12 && !isset($extra[(int) $type]))) ||
 				(string) ($statuses[$index] ?? '') !== '1' || abs((float) $raw) >= 1000000000 ||
 				((int) $type === 12 && (!in_array((string) $raw, ['1', '2'], true) || (int) $scale !== 9 || (int) $precision !== 0))) {
 				$out[$index] = 'U';
