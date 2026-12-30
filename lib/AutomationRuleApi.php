@@ -28,6 +28,9 @@ declare(strict_types = 1);
  *
  * An item is a row of automation_match_rule_items or automation_graph_rule_items
  * with the keys sequence, operation, field, operator and pattern, all as text.
+ *
+ * The methods that return a list throw a RuntimeException when the read fails,
+ * so that a failure is not taken for an empty list.
  */
 interface AutomationRuleStore {
 	/** @return list<int> The Graph Rules linked to the Automation Templates of a Device Template. */
@@ -152,7 +155,11 @@ final class AutomationRuleDatabaseStore implements AutomationRuleStore {
 			ORDER BY atr.rule_id',
 			[$host_template_id]);
 
-		return array_map(intval(...), array_column(is_array($ids) ? $ids : [], 'rule_id'));
+		if (!is_array($ids)) {
+			throw new RuntimeException('Failed reading the linked Automation Template rules.');
+		}
+
+		return array_map(intval(...), array_column($ids, 'rule_id'));
 	}
 
 	public function queryIdByHash(string $hash) : int {
@@ -179,12 +186,16 @@ final class AutomationRuleDatabaseStore implements AutomationRuleStore {
 			ORDER BY id',
 			[$query_id, $graph_type_id, $name]);
 
+		if (!is_array($rows)) {
+			throw new RuntimeException('Failed reading the existing automation rules.');
+		}
+
 		return array_values(array_map(static fn (array $row) : array => [
 			'id'            => (int) $row['id'],
 			'snmp_query_id' => (int) $row['snmp_query_id'],
 			'graph_type_id' => (int) $row['graph_type_id'],
 			'enabled'       => (string) $row['enabled'],
-		], is_array($rows) ? $rows : []));
+		], $rows));
 	}
 
 	public function matchItems(int $rule_id) : array {
@@ -266,9 +277,13 @@ final class AutomationRuleDatabaseStore implements AutomationRuleStore {
 
 	/** @return list<array<string, string>> */
 	private static function items(mixed $rows) : array {
+		if (!is_array($rows)) {
+			throw new RuntimeException('Failed reading the automation rule items.');
+		}
+
 		$items = [];
 
-		foreach (is_array($rows) ? $rows : [] as $row) {
+		foreach ($rows as $row) {
 			$items[] = array_map(strval(...), array_intersect_key((array) $row, array_flip(self::ITEM_COLUMNS)));
 		}
 
@@ -295,6 +310,15 @@ final class AutomationRuleApi {
 	 * @param int          $host_template_id The Device Template.
 	 */
 	public function plan(array $rules, int $host_template_id) : AutomationRulePlan {
+		try {
+			return $this->resolve($rules, $host_template_id);
+		} catch (RuntimeException $error) {
+			return new AutomationRulePlan(false, [$error->getMessage()]);
+		}
+	}
+
+	/** @param array<mixed> $rules */
+	private function resolve(array $rules, int $host_template_id) : AutomationRulePlan {
 		if ($host_template_id <= 0 || $rules === []) {
 			return new AutomationRulePlan(false, ['Valid host_template_id and non-empty rules list are required.']);
 		}

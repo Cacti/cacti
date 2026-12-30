@@ -295,6 +295,61 @@ test('a rule that another run added before the lock was granted is kept', functi
 	expect($result->ok)->toBeTrue()->and($result->added)->toBe(0)->and($result->kept)->toBe(1);
 });
 
+test('a failed read ends plan and apply with an error and writes nothing', function (string $method) : void {
+	$store = new AutomationRuleMemoryStore([$method => static fn () : array => throw new RuntimeException('Failed reading automation data.')]);
+
+	$store->rules[5] = ['name' => 'Rule: CPU', 'snmp_query_id' => 10, 'graph_type_id' => 20, 'enabled' => 'on'];
+	$store->match[5] = [automation_rule_item('h.host_template_id', '7')];
+
+	$plan   = (new AutomationRuleApi($store))->plan([AUTOMATION_RULE_CPU], 7);
+	$result = (new AutomationRuleApi($store))->apply([AUTOMATION_RULE_CPU], 7);
+
+	expect($plan->ok)->toBeFalse()
+		->and($plan->errors)->toBe(['Failed reading automation data.'])
+		->and($plan->add)->toBe([])
+		->and($result->ok)->toBeFalse()
+		->and($result->errors)->toBe(['Failed reading automation data.'])
+		->and($result->added)->toBe(0)
+		->and(automation_rule_writes($store))->toBe(['lock', 'unlock']);
+})->with(['linkedRuleIds', 'rules', 'matchItems', 'criteriaItems']);
+
+test('the database store does not take a failed query for an empty result', function (string $method, array $arguments, string $error) : void {
+	global $database_sessions, $database_hostname, $database_port, $database_default;
+
+	$session = "$database_hostname:$database_port:$database_default";
+	$prior   = $database_sessions[$session] ?? null;
+
+	// A query that the server refuses makes db_fetch_assoc_prepared() return false, not an empty list.
+	$database_sessions[$session] = new class extends FakeMySQLPDO {
+		public function prepare(string $query, array $options = []) : PDOStatement|false {
+			return new class extends PDOStatement {
+				public function execute(?array $params = null) : bool {
+					throw new PDOException("Table doesn't exist", 1146);
+				}
+
+				public function closeCursor() : bool {
+					return true;
+				}
+			};
+		}
+	};
+
+	try {
+		expect(static fn () : array => (new AutomationRuleDatabaseStore())->$method(...$arguments))->toThrow(RuntimeException::class, $error);
+	} finally {
+		if ($prior === null) {
+			unset($database_sessions[$session]);
+		} else {
+			$database_sessions[$session] = $prior;
+		}
+	}
+})->with([
+	'linked rules'   => ['linkedRuleIds', [7], 'Failed reading the linked Automation Template rules.'],
+	'existing rules' => ['rules', [10, 20, 'Rule: CPU'], 'Failed reading the existing automation rules.'],
+	'match items'    => ['matchItems', [5], 'Failed reading the automation rule items.'],
+	'criteria items' => ['criteriaItems', [5], 'Failed reading the automation rule items.'],
+]);
+
 test('the database store reads and writes the automation tables', function () : void {
 	global $database_sessions, $database_hostname, $database_port, $database_default;
 
