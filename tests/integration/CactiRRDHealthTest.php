@@ -79,9 +79,42 @@ test('a row the next update has yet to fill is not an unknown reading', function
 			->and($inspect(1704067679)['reason'])->toBe('unknown')
 			->and($inspect(1704067680)['reason'])->toBe('stale');
 
-		// an update that recorded no value is an unknown reading at once
+		// after a missed update, one without a value leaves the row before it unknown
 		expect(rrdtool_execute(['update', $path, '1704067685:U:6'], false, RRDTOOL_OUTPUT_BOOLEAN))->toBeTrue();
 		expect($inspect(1704067686)['reason'])->toBe('unknown');
+	});
+});
+
+test('an update written while the file is inspected is not an unknown reading', function () {
+	cacti_rrd_health_fixture(function ($id, $path, $db, $clock) {
+		global $data_source_types;
+
+		expect(rrdtool_execute(['tune', $path, '-h', 'in:120', '-h', 'out:120'], false, RRDTOOL_OUTPUT_BOOLEAN))->toBeTrue();
+		$db->exec('UPDATE data_source_profiles SET heartbeat = 120 WHERE id = 1');
+		$db->prepare('UPDATE data_template_rrd SET rrd_heartbeat = 120 WHERE local_data_id = ?')->execute([$id]);
+		expect(rrdtool_execute(['update', $path, '1704067505:5:6', '1704067565:5:6'], false, RRDTOOL_OUTPUT_BOOLEAN))->toBeTrue();
+
+		// the definition is looked up after the last update is read and before the rows are
+		$data_source_types = new class($data_source_types, $path) extends ArrayObject {
+			public ?bool $written = null;
+
+			public function __construct(array $types, private string $path) {
+				parent::__construct($types);
+			}
+
+			public function offsetGet(mixed $key): mixed {
+				$this->written ??= rrdtool_execute(['update', $this->path, '1704067622:5:6'], false, RRDTOOL_OUTPUT_BOOLEAN);
+
+				return parent::offsetGet($key);
+			}
+		};
+
+		$clock->modify('@1704067623');
+		$report = CactiRRDHealth::inspect($id, null, ['in'], 4);
+		expect($data_source_types->written)->toBeTrue()
+			->and($report['last_update'])->toBe(1704067565)
+			->and($report['series']['in']['last_known'])->toBe(1704067620)
+			->and($report['reason'])->toBe('observed');
 	});
 });
 

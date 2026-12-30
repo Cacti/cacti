@@ -224,8 +224,10 @@ final class CactiRRDHealth {
 			}
 
 			if ($reading !== null && is_finite($reading)) {
-				$last  = $at;
-				$value = $reading;
+				// a known row after $updated was written since the last update was read
+				$latest = $at;
+				$last   = $at;
+				$value  = $reading;
 				$known++;
 			}
 		}

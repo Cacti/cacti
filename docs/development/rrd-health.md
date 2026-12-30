@@ -60,6 +60,10 @@ establish that the source has never reported data.
 | access_denied, wrong_collector | Visibility or collector scope refused the operation. |
 | non_flushing_unavailable | Storage proxy or RRDCached environment cannot guarantee a non-flushing read. |
 
+When the next write comes more than one interval after the last update, even
+a healthy source is `unknown` from the end of that interval until the write,
+or `stale` once two intervals have passed.
+
 Check the overall reason before interpreting the series. After a successful
 fetch, structural mismatches take precedence over clock skew, pending
 writes, stale file and per-series status. Per-series data still describes
