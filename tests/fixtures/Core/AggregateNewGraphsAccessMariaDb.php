@@ -32,14 +32,15 @@
  * Every user hides disabled devices. Device 6 is disabled and device 4 is marked
  * as removed. Graph 11 is on device 3, graph 12 on device 2 with Graph Template
  * 7, graph 14 on device 4 and graph 16 on device 6. Aggregate Graph 21 holds
- * graph 11 and Aggregate Graph 22 holds graph 12; no user has a Graph permission
- * for Aggregate Graph 22. Aggregate Template 1 is for Graph Template 7.
+ * graph 11 and Aggregate Graph 22 holds graph 12; no user is allowed
+ * Aggregate Graph 22 by a Graph permission. Aggregate Template 1 is for Graph Template 7.
  *
  * Users 1 and 9 may use everything. User 5 is denied by default and allowed
  * devices 3 and 6 and Aggregate Graph 21; user 7 has the same permissions
  * through group 1 only. User 8 is denied Graphs and Devices by default and
  * allowed Graph Templates by default. User 10 is allowed by default, without
- * graph 12.
+ * graph 12. User 11 is allowed Graphs by default, without Aggregate Graph 22,
+ * and denied Devices and Graph Templates by default.
  */
 
 namespace CactiAggregateNewGraphsAccess;
@@ -375,8 +376,8 @@ $db = lifecycle_db_open($root, array(
 
 $db->exec("INSERT INTO user_auth (id, username, policy_graphs, policy_trees, policy_hosts, policy_graph_templates) VALUES
 	(1, 'admin', 1, 1, 1, 1), (5, 'operator', 2, 2, 2, 2), (7, 'grouped', 2, 2, 2, 2),
-	(8, 'templates', 2, 2, 2, 1), (9, 'unrestricted', 1, 1, 1, 1), (10, 'excepted', 1, 1, 1, 1)");
-$db->exec('INSERT INTO user_auth_perms (user_id, item_id, type) VALUES (5, 3, 3), (5, 6, 3), (5, 21, 1), (10, 12, 1)');
+	(8, 'templates', 2, 2, 2, 1), (9, 'unrestricted', 1, 1, 1, 1), (10, 'excepted', 1, 1, 1, 1), (11, 'graphs', 1, 2, 2, 2)");
+$db->exec('INSERT INTO user_auth_perms (user_id, item_id, type) VALUES (5, 3, 3), (5, 6, 3), (5, 21, 1), (10, 12, 1), (11, 22, 1)');
 $db->exec("INSERT INTO user_auth_group (id, name, description, enabled, policy_graphs, policy_trees, policy_hosts, policy_graph_templates) VALUES
 	(1, 'operators', 'operators', 'on', 2, 2, 2, 2)");
 $db->exec('INSERT INTO user_auth_group_members (group_id, user_id) VALUES (1, 7)');

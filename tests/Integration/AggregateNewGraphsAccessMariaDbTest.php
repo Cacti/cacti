@@ -142,6 +142,19 @@ test('a new Aggregate Graph is created only for a user who could open it', funct
 	'Create Aggregate from Template'       => ['graphs', '10', [11], ['create', 'NEW-AGGREGATE']],
 ])->skip($skip, $why);
 
+test('a new Aggregate Graph leaves out a source Aggregate Graph the user may not manage', function () {
+	$create = static fn (array $selected) : array => aggregate_new_graphs_request(11, 'aggregate_graphs', 'form_actions', [
+		'drp_action' => '3', 'selected_items' => serialize($selected), 'title_format' => 'NEW-AGGREGATE', 'aggregate_name' => 'NEW-AGGREGATE', 'aggregate_template_id' => 1,
+	]);
+
+	// user 11 could open the new Aggregate Graph, and may not manage Aggregate Graph 22
+	$mixed = $create([21, 22]);
+
+	expect($mixed['applied'])->toBe([['create', [21]]])
+		->and($mixed['messages'])->toContain('permission_denied')
+		->and($create([22]))->toBe(['applied' => [], 'messages' => ['permission_denied'], 'headers' => ['Location: aggregate_graphs.php?header=false']]);
+})->skip($skip, $why);
+
 test('the confirmation of a new Aggregate Graph offers nothing to a user who could not open it', function () {
 	$confirm = static fn (int $user_id) : array => aggregate_new_graphs_request($user_id, 'aggregate_graphs', 'form_actions', ['drp_action' => '3', 'chk_21' => 'on']);
 
