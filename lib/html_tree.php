@@ -1927,9 +1927,13 @@ function get_matching_nodes() : void {
 
 	$filter = '%' . $str . '%';
 
+	// the tree navigation lists no tree that is not published, for any user, so nothing in one matches
 	$matching = db_fetch_assoc_prepared('SELECT gti.id, gti.parent, gti.graph_tree_id, gti.local_graph_id, gti.host_id, gti.site_id,
 		(gti.title LIKE ?) AS title_match, (site.id > 0) AS site_match
 		FROM graph_tree_items AS gti
+		INNER JOIN graph_tree AS gt
+		ON gt.id = gti.graph_tree_id
+		AND gt.enabled = "on"
 		LEFT JOIN host AS h
 		ON h.id = gti.host_id
 		LEFT JOIN (

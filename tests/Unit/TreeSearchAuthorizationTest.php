@@ -353,6 +353,35 @@ test('a user without the tree view finds nothing', function () {
 	expect(search('Traffic'))->toBe([]);
 });
 
+test('search leaves out a tree that is not published, as the tree navigation does', function (int $policy, array $exceptions) {
+	TreeSqliteFixture::$pdo->prepare('UPDATE user_auth SET policy_trees = ? WHERE id = ?')->execute([$policy, USER]);
+
+	expect(search('Traffic', $exceptions))->toBe(['tbranch-1', 'tbranch-3', 'tree_anchor-1', 'tree_anchor-2']);
+
+	TreeSqliteFixture::$pdo->exec("UPDATE graph_tree SET enabled = '' WHERE id = 2");
+
+	expect(search('Traffic', $exceptions))->toBe(['tbranch-1', 'tree_anchor-1']);
+})->with([
+	'tree allowed by exception' => [2, [1, 2]],
+	'every tree allowed'        => [1, []],
+]);
+
+test('a graph, device or site matched in a tree that is not published opens nothing', function () {
+	graph_matches(null);
+	device_matches(null);
+	TreeSqliteFixture::$pdo->exec('UPDATE graph_tree_items SET graph_tree_id = 2 WHERE id >= 50');
+
+	expect(search('Uplink', [1, 2]))->toBe(['tbranch-50', 'tbranch-52', 'tree_anchor-2'])
+		->and(search('Spine', [1, 2]))->toBe(['tbranch-60', 'tbranch-62', 'tbranch-66', 'tree_anchor-2'])
+		->and(search('Lab', [1, 2]))->toBe(['tbranch-64', 'tree_anchor-2']);
+
+	TreeSqliteFixture::$pdo->exec("UPDATE graph_tree SET enabled = '' WHERE id = 2");
+
+	expect(search('Uplink', [1, 2]))->toBe([])
+		->and(search('Spine', [1, 2]))->toBe([])
+		->and(search('Lab', [1, 2]))->toBe([]);
+});
+
 test('a user who may view every graph and device finds every match, as before', function () {
 	device_matches(null);
 	TreeSqliteFixture::items([['id' => 68, 'parent' => 62, 'graph_tree_id' => 1, 'title' => 'Shelf']]);
