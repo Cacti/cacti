@@ -111,7 +111,7 @@ function get_nfilter_request_var($name) {
 	return $GLOBALS['request'][$name] ?? '';
 }
 
-foreach (array('set_user_setting', 'user_setting_exists', 'read_user_setting', 'get_message_level', 'get_format_message_instance', 'get_message_max_type', 'raise_message_html', 'display_output_messages', 'clear_messages', 'kill_session_var', 'sanitize_uri', 'is_urlencoded') as $function) {
+foreach (array('get_guest_account', 'is_guest_session_user', 'set_user_setting', 'user_setting_exists', 'read_user_setting', 'get_message_level', 'get_format_message_instance', 'get_message_max_type', 'raise_message_html', 'display_output_messages', 'clear_messages', 'kill_session_var', 'sanitize_uri', 'is_urlencoded') as $function) {
 	cacti_fixture_source_function($root . '/lib/functions.php', $function, __NAMESPACE__);
 }
 

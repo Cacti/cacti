@@ -1,0 +1,305 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * Every anonymous visitor uses the one guest account, so a choice made in a
+ * guest session stays in that session and the settings stored for the account
+ * do not change. A signed-in user's choice is stored as before, and so is a
+ * change that an administrator or a command line script makes to the guest
+ * account.
+ *
+ * set_user_setting(), clear_user_setting(), read_user_setting() and the guest
+ * account lookup from lib/functions.php run unchanged in this namespace,
+ * where the database, the request and the page checks are stubs. The pages
+ * that save a choice run their own code on top of them: the SpikeKill menu,
+ * the saved graph filter, the New Graphs choices and the language selector.
+ */
+
+namespace CactiGuestSharedSettingsFixture;
+
+require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
+
+const GUEST  = 3;
+const MEMBER = 7;
+const ADMIN  = 1;
+
+function db_table_exists($table, $log = true, $db_conn = false) {
+	return true;
+}
+
+/* the settings_user table: an INSERT binds user, name and value, a DELETE binds name and user */
+function db_execute_prepared($sql, $params = array()) {
+	if (strpos($sql, 'DELETE') === 0) {
+		unset($GLOBALS['guest_settings']['rows'][$params[1]][$params[0]]);
+	} else {
+		$GLOBALS['guest_settings']['rows'][$params[0]][$params[1]] = $params[2];
+	}
+
+	return true;
+}
+
+function db_fetch_row_prepared($sql, $params = array()) {
+	[$name, $user] = $params;
+
+	return isset($GLOBALS['guest_settings']['rows'][$user][$name]) ? array('value' => $GLOBALS['guest_settings']['rows'][$user][$name]) : array();
+}
+
+/* the user_auth lookup of get_guest_account(), which binds the guest_user setting twice */
+function db_fetch_cell_prepared($sql, $params = array()) {
+	return $params[0] === 'guest' ? GUEST : '';
+}
+
+function read_config_option($name, $force = false) {
+	return $name == 'guest_user' ? $GLOBALS['guest_settings']['guest_user'] : 'default';
+}
+
+function read_user_group_setting($name, $user) {
+	return false;
+}
+
+function get_nfilter_request_var($name, $default = '') {
+	return $GLOBALS['guest_settings']['request'][$name] ?? $default;
+}
+
+function get_filter_request_var($name, $filter = FILTER_VALIDATE_INT, $options = array()) {
+	return get_nfilter_request_var($name);
+}
+
+function get_request_var($name, $default = '') {
+	return get_nfilter_request_var($name, $default);
+}
+
+function isset_request_var($name) {
+	return isset($GLOBALS['guest_settings']['request'][$name]);
+}
+
+/* the request method, the token and the Graph Settings permission belong to the page */
+function csrf_require_post() {
+}
+
+function is_view_allowed($view = 'show_tree') {
+	return true;
+}
+
+function __($text) {
+	return $text;
+}
+
+foreach (array('get_guest_account', 'is_guest_session_user', 'set_user_setting', 'set_graph_config_option', 'clear_user_setting', 'read_user_setting') as $function) {
+	\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/functions.php', $function, __NAMESPACE__);
+}
+
+\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/html.php', 'html_spikekill_actions', __NAMESPACE__);
+\cacti_fixture_source_function(dirname(__DIR__, 4) . '/graphs_new.php', 'save_default_query_option', __NAMESPACE__);
+\cacti_fixture_source_function(dirname(__DIR__, 4) . '/graphs_new.php', 'save_user_filter', __NAMESPACE__);
+
+/* The settings stored for one account, by name. */
+function stored($user) {
+	return $GLOBALS['guest_settings']['rows'][$user] ?? array();
+}
+
+/* Sign in as one account with a new session and the given request. */
+function visit($user, $request = array()) {
+	$_SESSION                             = array('sess_user_id' => $user);
+	$GLOBALS['guest_settings']['request'] = $request;
+}
+
+/* The save action of graph_view.php. */
+function save_graph_filter() {
+	\cacti_fixture_source_block(dirname(__DIR__, 4) . '/graph_view.php', __NAMESPACE__, '/^case \'save\':\n(.*?)^\tbreak;\ncase \'tree\':/ms');
+}
+
+/* The lines of include/global_languages.php that store the language a visitor picks. */
+function choose_language($user, $user_locale) {
+	visit($user);
+
+	\cacti_fixture_source_block(dirname(__DIR__, 4) . '/include/global_languages.php', __NAMESPACE__,
+		'/save customized language setting.*?\*\/\n(.*?)^\} elseif \(!empty\(\$_SESSION\[\'sess_user_language\'\]\)/ms',
+		array('user_locale' => $user_locale, 'config' => array()));
+}
+
+beforeEach(function () {
+	$this->session = $_SESSION ?? null;
+
+	$GLOBALS['guest_settings'] = array('rows' => array(), 'guest_user' => 'guest', 'request' => array());
+});
+
+afterEach(function () {
+	unset($GLOBALS['guest_settings']);
+
+	if ($this->session === null) {
+		unset($_SESSION);
+	} else {
+		$_SESSION = $this->session;
+	}
+});
+
+describe('a choice made in a guest session', function () {
+	it('is not stored on the shared guest account', function () {
+		visit(GUEST);
+
+		set_user_setting('default_timespan', '9');
+
+		expect(stored(GUEST))->toBe(array())
+			->and($_SESSION['sess_user_config_array'])->toBe(array('default_timespan' => '9'));
+	});
+
+	it('stays in that session and does not reach the next visitor', function () {
+		visit(GUEST);
+
+		set_user_setting('default_timespan', '9');
+
+		expect(read_user_setting('default_timespan', 'default'))->toBe('9');
+
+		visit(GUEST);
+
+		expect(read_user_setting('default_timespan', 'default'))->toBe('default');
+	});
+
+	it('does not remove a setting stored on the shared guest account', function () {
+		visit(ADMIN);
+
+		set_user_setting('default_timespan', '5', GUEST);
+
+		visit(GUEST);
+
+		expect(read_user_setting('default_timespan', 'default'))->toBe('5');
+
+		clear_user_setting('default_timespan');
+
+		expect(stored(GUEST))->toBe(array('default_timespan' => '5'))
+			->and(isset($_SESSION['sess_user_config_array']))->toBeFalse();
+	});
+
+	it('is not stored by the SpikeKill menu', function ($setting, $id) {
+		visit(GUEST, array('action' => 'spikesave', 'setting' => $setting, 'id' => $id));
+
+		html_spikekill_actions();
+
+		expect(stored(GUEST))->toBe(array());
+	})->with('spikekill menu choices');
+
+	it('is not stored by the saved graph filter', function ($section) {
+		visit(GUEST, array('section' => $section, 'columns' => '2', 'predefined_timespan' => '7', 'predefined_timeshift' => '7', 'graphs' => '10', 'thumbnails' => 'true'));
+
+		save_graph_filter();
+
+		expect(stored(GUEST))->toBe(array())
+			->and(read_user_setting('default_timespan', 'default'))->toBe('7');
+	})->with(array('preview', 'tree'));
+
+	it('is not stored by the New Graphs choices', function () {
+		visit(GUEST, array('query' => '4', 'item' => '12', 'rows' => '20', 'graph_type' => '-2'));
+
+		ob_start();
+		save_default_query_option();
+		ob_end_clean();
+
+		save_user_filter();
+
+		expect(stored(GUEST))->toBe(array());
+	});
+
+	it('is not stored by the language selector', function () {
+		choose_language(GUEST, 'de-DE');
+
+		expect(stored(GUEST))->toBe(array());
+	});
+})->group('security');
+
+describe('a choice that is still stored', function () {
+	it('belongs to a signed-in user', function () {
+		visit(MEMBER);
+
+		set_user_setting('default_timespan', '9');
+
+		expect(stored(MEMBER))->toBe(array('default_timespan' => '9'))
+			->and(read_user_setting('default_timespan', 'default'))->toBe('9');
+
+		clear_user_setting('default_timespan');
+
+		expect(stored(MEMBER))->toBe(array());
+	});
+
+	it('is made for the guest account by an administrator', function () {
+		visit(ADMIN);
+
+		set_user_setting('default_timespan', '5', GUEST);
+
+		expect(stored(GUEST))->toBe(array('default_timespan' => '5'));
+
+		clear_user_setting('default_timespan', GUEST);
+
+		expect(stored(GUEST))->toBe(array());
+	});
+
+	it('is made for the guest account without a session', function () {
+		unset($_SESSION);
+
+		set_user_setting('default_timespan', '5', GUEST);
+
+		expect(stored(GUEST))->toBe(array('default_timespan' => '5'));
+	});
+
+	it('is made by a signed-in user while no guest account is set', function () {
+		$GLOBALS['guest_settings']['guest_user'] = '';
+
+		visit(GUEST);
+
+		set_user_setting('default_timespan', '9');
+
+		expect(stored(GUEST))->toBe(array('default_timespan' => '9'));
+	});
+
+	it('is saved by the SpikeKill menu for a signed-in user', function ($setting, $id, $name) {
+		visit(MEMBER, array('action' => 'spikesave', 'setting' => $setting, 'id' => $id));
+
+		html_spikekill_actions();
+
+		expect(stored(MEMBER))->toBe(array($name => $id));
+	})->with('spikekill menu choices');
+
+	it('is saved by the graph filter for a signed-in user', function () {
+		visit(MEMBER, array('section' => 'preview', 'columns' => '2', 'predefined_timespan' => '7', 'predefined_timeshift' => '7', 'graphs' => '10', 'thumbnails' => 'true'));
+
+		save_graph_filter();
+
+		expect(stored(MEMBER))->toBe(array(
+			'default_timespan'          => '7',
+			'default_timeshift'         => '7',
+			'num_columns'               => '2',
+			'preview_graphs_per_page'   => '10',
+			'thumbnail_section_preview' => 'on',
+		));
+	});
+
+	it('is saved by the New Graphs choices and the language selector for a signed-in user', function () {
+		visit(MEMBER, array('query' => '4', 'item' => '12', 'rows' => '20', 'graph_type' => '-2'));
+
+		ob_start();
+		save_default_query_option();
+		ob_end_clean();
+
+		save_user_filter();
+
+		expect(stored(MEMBER))->toBe(array('default_sgg_4' => '12', 'num_rows_table' => '20', 'graph_type' => '-2'));
+
+		choose_language(MEMBER, 'de-DE');
+
+		expect(stored(MEMBER))->toContain('de-DE');
+	});
+});
+
+dataset('spikekill menu choices', array(
+	'method'     => array('ravgnan', 'last', 'spikekill_avgnan'),
+	'deviations' => array('rstddev', '3', 'spikekill_deviations'),
+	'outliers'   => array('rvarout', '4', 'spikekill_outliers'),
+	'percent'    => array('rvarpct', '500', 'spikekill_percent'),
+	'kills'      => array('rkills', '5', 'spikekill_number'),
+));

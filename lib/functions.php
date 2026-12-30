@@ -247,6 +247,19 @@ function save_user_settings($user = -1) {
 }
 
 /**
+ * Determines if the given user is both the session user and the guest account. An administrator
+ * or a script that names the guest account is not a guest session. Used as part of Cacti's lib
+ * functionality.
+ *
+ * @param mixed $user The id of the user whose settings are about to change.
+ *
+ * @return bool True for the guest account in its own session, false otherwise.
+ */
+function is_guest_session_user($user) {
+	return !empty($_SESSION['sess_user_id']) && $user == $_SESSION['sess_user_id'] && $user == get_guest_account();
+}
+
+/**
  * Sets/updates a user setting with the given value. Used as part of Cacti's lib functionality.
  *
  * @param string $config_name The name of the configuration setting as specified $settings array.
@@ -260,6 +273,14 @@ function set_user_setting($config_name, $value, $user = -1) {
 
 	if ($user == -1 && isset($_SESSION['sess_user_id'])) {
 		$user = $_SESSION['sess_user_id'];
+	}
+
+	/* every anonymous visitor shares the guest account, so a choice made in a guest session
+	 * stays in that session and the stored settings do not change */
+	if (is_guest_session_user($user)) {
+		$_SESSION['sess_user_config_array'][$config_name] = $value;
+
+		return;
 	}
 
 	if ($user == -1) {
@@ -327,7 +348,7 @@ function clear_user_setting($config_name, $user = -1) {
 		$user = $_SESSION['sess_user_id'];
 	}
 
-	if (db_table_exists('settings_user')) {
+	if (!is_guest_session_user($user) && db_table_exists('settings_user')) {
 		db_execute_prepared('DELETE FROM settings_user
 			WHERE name = ?
 			AND user_id = ?',
