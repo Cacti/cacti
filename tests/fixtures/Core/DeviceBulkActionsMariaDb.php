@@ -84,6 +84,10 @@ register_shutdown_function(static function () {
 $config        = array('is_web' => false, 'poller_id' => 1, 'base_path' => $root, 'url_path' => '/');
 $settings_user = array();
 
+/* a refused device may raise a message; as in a command line script, that needs no session */
+$messages        = array('permission_denied' => array('message' => 'Permission Denied.', 'level' => MESSAGE_LEVEL_ERROR));
+$no_http_headers = true;
+
 $db->exec("REPLACE INTO settings (name, value) VALUES ('auth_method', '1'), ('graph_auth_method', '1')");
 $db->exec("INSERT INTO host (id, poller_id, site_id, host_template_id, description, hostname, disabled, deleted) VALUES
 	(2, 1, 0, 0, 'OTHER-DISABLED', '192.0.2.2', 'on', ''),
