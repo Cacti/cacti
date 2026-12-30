@@ -201,6 +201,10 @@ try {
 			config_as_code_warn(sprintf('the file has no value for these fields and this system stores none, so they %s empty (%d).', $dryRun ? 'would be' : 'are', count($res['empty'])), $res['empty']);
 		}
 
+		if ($res['kept'] !== []) {
+			config_as_code_warn(sprintf('the file has no value for these fields, so this system %s its own, which may differ (%d).', $dryRun ? 'would keep' : 'kept', count($res['kept'])), $res['kept']);
+		}
+
 		print json_encode($res, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
 		exit($res['ok'] ? 0 : 1);
 	}

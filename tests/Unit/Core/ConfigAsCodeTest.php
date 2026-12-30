@@ -333,23 +333,52 @@ test('a value is left out when its field name says that it is a secret', functio
 
 	expect(isset($items['item_005']['value']))->toBe(!$secret);
 })->with([
-	'pass'                           => ['pass', 'hunter', true],
-	'db_pass'                        => ['db_pass', 'hunter', true],
-	'dbPass'                         => ['dbPass', 'hunter', true],
-	'bearer'                         => ['bearer', 'hunter', true],
-	'psk'                            => ['psk', 'hunter', true],
-	'auth'                           => ['auth', 'hunter', true],
-	'access_key'                     => ['access_key', 'hunter', true],
-	'license_key'                    => ['license_key', 'hunter', true],
-	'apiKey'                         => ['apiKey', 'hunter', true],
-	'a key with a generated value'   => ['key', str_repeat('a1', 12), true],
-	'a key that is an index'         => ['key', '12', false],
-	'a key that is an interface'     => ['key', 'TenGigabitEthernet1/0/1', false], // gitleaks:allow
-	'a key that is a long interface' => ['key', 'HundredGigabitEthernet1/0/1', false], // gitleaks:allow
-	'an authentication protocol'     => ['snmp_auth_protocol', 'SHA', false],
-	'a name that only contains pass' => ['bypass_mode', 'on', false],
-	'a tag in a secret field'        => ['password', '|host_snmp_password|', false],
-	'a field without a value'        => ['password', '', false],
+	'pass'                            => ['pass', 'hunter', true],
+	'db_pass'                         => ['db_pass', 'hunter', true],
+	'dbPass'                          => ['dbPass', 'hunter', true],
+	'bearer'                          => ['bearer', 'hunter', true],
+	'psk'                             => ['psk', 'hunter', true],
+	'auth'                            => ['auth', 'hunter', true],
+	'access_key'                      => ['access_key', 'hunter', true],
+	'license_key'                     => ['license_key', 'hunter', true],
+	'apiKey'                          => ['apiKey', 'hunter', true],
+	'a key with a generated value'    => ['key', str_repeat('a1', 12), true],
+	'a key that is an index'          => ['key', '12', false],
+	'a key that is an interface'      => ['key', 'TenGigabitEthernet1/0/1', false], // gitleaks:allow
+	'a key that is a long interface'  => ['key', 'HundredGigabitEthernet1/0/1', false], // gitleaks:allow
+	'an authentication protocol'      => ['snmp_auth_protocol', 'SHA', false],
+	'a name that only contains pass'  => ['bypass_mode', 'on', false],
+	'pass_count'                      => ['pass_count', 'hunter', false],
+	'token_count'                     => ['token_count', 'hunter', false],
+	'tokenCount'                      => ['tokenCount', 'hunter', false],
+	'cookie_count'                    => ['cookie_count', 'hunter', false],
+	'sig_strength'                    => ['sig_strength', 'hunter', false],
+	'signature_count'                 => ['signature_count', 'hunter', false],
+	'private_key_path'                => ['private_key_path', 'hunter', false],
+	'password_file'                   => ['password_file', 'hunter', false],
+	'credential_type'                 => ['credential_type', 'hunter', false],
+	'community_name'                  => ['community_name', 'hunter', false],
+	'secretary'                       => ['secretary', 'hunter', false],
+	'auth_protocol'                   => ['auth_protocol', 'hunter', false],
+	'priv_protocol'                   => ['priv_protocol', 'hunter', false],
+	'auth_type'                       => ['auth_type', 'hunter', false],
+	'passive'                         => ['passive', 'hunter', false],
+	'signal'                          => ['signal', 'hunter', false],
+	'design'                          => ['design', 'hunter', false],
+	'sort_key'                        => ['sort_key', 'hunter', false],
+	'index_key'                       => ['index_key', 'hunter', false],
+	'primary_key'                     => ['primary_key', 'hunter', false],
+	'Password File (optional)'        => ['Password File (optional)', '/etc/x', false],
+	'auth with a scheme'              => ['auth', 'basic', false],
+	'cookie that is off'              => ['cookie', 'off', false],
+	'password that reads as a scheme' => ['password', 'basic', true],
+	'password that reads as a switch' => ['password', 'off', true],
+	'password'                        => ['password', 'hunter', true],
+	'file_password'                   => ['file_password', 'hunter', true],
+	'API Key (v3)'                    => ['API Key (v3)', 'hunter', true],
+	'client_secret'                   => ['client_secret', 'hunter', true],
+	'a tag in a secret field'         => ['password', '|host_snmp_password|', false],
+	'a field without a value'         => ['password', '', false],
 ]);
 
 test('a value is left out when a part of it is a secret', function (string $value, bool $secret) {
@@ -374,6 +403,23 @@ test('a value is left out when a part of it is a secret', function (string $valu
 	'a token in front of the host'     => ['https://hunter@h.example/x', true],
 	'an at sign in a password'         => ['ftp://user:hun@ter@h.example/x', true],
 	'a tag and a literal'              => ['--password=|host_snmp_password|hunter', true],
+	'curl -u'                          => ['-s -u monitor:hunter https://h.example/', true], // gitleaks:allow
+	'curl -u without a space'          => ['-umonitor:hunter', true],
+	'curl -u with quotes'              => ['-u "monitor:hunt er"', true],
+	'curl --user'                      => ['--user monitor:hunter', true],
+	'basic credentials'                => ['--auth "Basic ' . base64_encode('monitor:hunter') . '"', true],
+	'an option after a harmless one'   => ['--auth=basic --password=hunter', true],
+	'-u with tags'                     => ['-u |host_snmp_username|:|host_snmp_password|', false],
+	'-u with a tag as the password'    => ['-u monitor:|host_snmp_password|', false],
+	'-u with only a name'              => ['-u monitor --port 80', false],
+	'-u with a path'                   => ['-u /status?at=12:30', false],
+	'-u with a URL'                    => ['-u https://h.example:8080/x', false],
+	'an authentication scheme'         => ['--auth=basic --count 5', false],
+	'a bearer scheme before an option' => ['--auth bearer --count 5', false],
+	'a token limit'                    => ['--token-limit=5', false],
+	'a cookie switch'                  => ['cookie=off', false],
+	'a password file'                  => ['--password-file /etc/x', false],
+	'the word basic in a sentence'     => ['basic monitoring', false],
 	'a tag as the password'            => ['--password |host_snmp_password| --count 5', false],
 	'a tag as a named value'           => ['password=|host_snmp_password|,count=5', false],
 	'tags as the login'                => ['https://|host_snmp_username|:|host_snmp_password|@h.example/', false],
@@ -382,6 +428,27 @@ test('a value is left out when a part of it is a secret', function (string $valu
 	'an ordinary query'                => ['https://h.example:8080/x?key=eth0&id=1', false],
 	'an OID'                           => ['.1.3.6.1.4.1.2021.10.1.3.1', false],
 	'the word password in a sentence'  => ['no password here', false],
+]);
+
+test('a long value is searched in reasonable time and memory', function (string $part, bool $secret) {
+	$text = str_repeat($part, intdiv(1024 * 1024, strlen($part)));
+
+	memory_reset_peak_usage();
+	$before = memory_get_usage();
+	$start  = hrtime(true);
+
+	expect(config_as_code_find_secrets($text) !== [])->toBe($secret)
+		->and(config_as_code_mask_secrets($text) !== $text)->toBe($secret)
+		->and(memory_get_peak_usage() - $before)->toBeLessThan(64 * 1024 * 1024)
+		->and((hrtime(true) - $start) / 1e9)->toBeLessThan(20.0);
+})->with([
+	'names'           => ['a=', false],
+	'options'         => ['--a b ', false],
+	'keys'            => ['key=1,', false],
+	'secrets'         => ['token=a ', true],
+	'one long secret' => ['token=', true],
+	'logins'          => ['://a@', true],
+	'dashes'          => ['-', false],
 ]);
 
 test('a secret in an input string is found and masked, and the placeholders stay', function () {
@@ -429,10 +496,14 @@ test('a null value keeps the stored secret, and a field that stays empty is list
 
 	$data[$hash]['data']['item_000']['value'] = null;
 
-	$kept = config_as_code_keep_stored_values($data, $empty);
+	$kept = config_as_code_keep_stored_values($data, $empty, $own);
 
 	expect($kept[$hash]['data']['item_000']['value'])->toBe('S3cret-community')
-		->and($empty)->toBe([]);
+		->and($empty)->toBe([])
+		->and($own)->toBe(['Database: community_field', 'Database: auth_field', 'Database: priv_field', 'Database: db_password', 'Database: url']);
+
+	// this system's value can differ from the one in the exporting system, so the result says that it was kept
+	expect(config_as_code_import(json_encode($data, JSON_THROW_ON_ERROR)))->toMatchArray(['empty' => [], 'kept' => $own]);
 
 	$this->conn->exec('DELETE FROM data_input_data');
 
@@ -706,6 +777,25 @@ test('cli/config_as_code.php lists the fields that an import leaves empty', func
 		unlink($file);
 	}
 })->with([['--dry-run', 'would be'], ['--apply', 'are']]);
+
+test('cli/config_as_code.php lists the fields for which an import keeps the stored value', function (string $option, string $verb) {
+	$file = tempnam(sys_get_temp_dir(), 'config-as-code-');
+
+	putenv('CONFIG_AS_CODE_STORED=0therS3cret');
+
+	try {
+		file_put_contents($file, config_as_code_cli_fixture('--action=export', '--id=3', '--type=secret')[1]);
+
+		[$status, $output, $error] = config_as_code_cli_fixture('--action=import', $option, '--file=' . $file);
+
+		expect($status)->toBe(0)
+			->and($output . $error)->not->toContain('S3cret')
+			->and($error)->toBe("WARNING: the file has no value for these fields, so this system $verb its own, which may differ (1).\n  secret 3: snmp_community\n");
+	} finally {
+		putenv('CONFIG_AS_CODE_STORED');
+		unlink($file);
+	}
+})->with([['--dry-run', 'would keep'], ['--apply', 'kept']]);
 
 test('cli/config_as_code.php stops on a collector that cannot reach the main database', function () {
 	putenv('CONFIG_AS_CODE_POLLER_ID=2');

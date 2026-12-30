@@ -30,6 +30,7 @@
  * a small template and import_xml_data() reports what it was asked to do.
  * CONFIG_AS_CODE_POLLER_ID=2 runs the script as a collector, and
  * CONFIG_AS_CODE_OFFLINE=1 takes the main database away from it.
+ * CONFIG_AS_CODE_STORED is the value that the system stores for its only field.
  */
 if (PHP_SAPI !== 'cli') {
 	http_response_code(404);
@@ -120,9 +121,15 @@ if (true) {
 		return "<cacti><hash_0001><name>$type_id</name><deps>" . ($follow_deps ? 'yes' : 'no') . '</deps></hash_0001></cacti>';
 	}
 
-	// the only field is the SNMP community, and no value is stored for it
+	// the only field is the SNMP community
 	function db_fetch_assoc_prepared(string $sql, array $params) : array {
-		return str_contains($sql, 'data_input_data') ? [] : [['name' => 'SNMP Community', 'data_name' => 'snmp_community', 'type_code' => 'snmp_community']];
+		if (str_contains($sql, 'data_input_data')) {
+			$stored = getenv('CONFIG_AS_CODE_STORED');
+
+			return is_string($stored) ? [['value' => $stored]] : [];
+		}
+
+		return [['name' => 'SNMP Community', 'data_name' => 'snmp_community', 'type_code' => 'snmp_community']];
 	}
 
 	// every profile that is asked for exists; the system default is profile 1

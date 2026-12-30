@@ -23,9 +23,15 @@ use Jfcherng\Diff\DiffHelper;
 const CONFIG_AS_CODE_SECRET_TYPES = ['snmp_community', 'snmp_password', 'snmp_priv_passphrase'];
 
 /** Words in a field, option or parameter name that say its value is a secret. */
-const CONFIG_AS_CODE_SECRET_NAMES = '/passw|passphrase|passcode|pwd|secret|token|community|credential|bearer|cookie|psk'
+const CONFIG_AS_CODE_SECRET_NAMES = '/passw|passphrase|passcode|pwd|secret(?!ar[iy])|token|community|credential|bearer|cookie|psk'
 	. '|(?<![a-z])(pass|sig|signature)(?![a-z])|(?<![a-z])auth$'
 	. '|(access|account|api|app|auth|client|encryption|licen[cs]e|master|priv|private|service|shared|signing|ssh)[^a-z0-9]*key(?![a-z])/i';
+
+/** The last word of a name that is about a secret, such as password_file, but whose value is none. */
+const CONFIG_AS_CODE_SECRET_ABOUT = '/[^a-z0-9](count|file|limit|name|path|strength|type)$/i';
+
+/** Values of 'auth' and 'cookie' that choose a method or switch one on or off. */
+const CONFIG_AS_CODE_SECRET_CHOICES = '/^(0|1|yes|no|on|off|true|false|enabled|disabled|none|basic|bearer|digest|gssapi|kerberos|negotiate|ntlm|oauth2?|md5|sha-?[0-9]*)$/iD';
 
 /**
  * Recursively sort associative array keys for deterministic Git diffs.
@@ -164,15 +170,20 @@ function config_as_code_diff(string $before, string $after) : string {
 /**
  * Whether the name of a field, option or parameter says that its value is a secret.
  *
- * A name that only ends in 'key' may also be that of an index, so there the
+ * The name password_file is about a secret, but its value is only a path. A
+ * name that only ends in 'key' may also be that of an index, so there the
  * value has to look like a generated one.
  */
 function config_as_code_is_secret_name(string $name, string $value) : bool {
-	// dbPass reads as db_Pass
-	$name = (string) preg_replace('/(?<=[a-z0-9])(?=[A-Z])/', '_', $name);
+	// 'API Key (v3)' ends in Key, and dbPass reads as db_Pass
+	$name = (string) preg_replace(['/\s*\([^()]*\)$/D', '/(?<=[a-z0-9])(?=[A-Z])/'], ['', '_'], $name);
+
+	if (preg_match(CONFIG_AS_CODE_SECRET_ABOUT, $name) === 1) {
+		return false;
+	}
 
 	if (preg_match(CONFIG_AS_CODE_SECRET_NAMES, $name) === 1) {
-		return true;
+		return preg_match('/(auth|cookie)$/iD', $name) !== 1 || preg_match(CONFIG_AS_CODE_SECRET_CHOICES, $value) !== 1;
 	}
 
 	$generated = preg_match('/^(?=.*[a-z])(?=.*[0-9])[a-z0-9+=_-]{20,}$/iD', $value) === 1;
@@ -181,40 +192,98 @@ function config_as_code_is_secret_name(string $name, string $value) : bool {
 }
 
 /**
+ * Match a pattern at or after an offset.
+ *
+ * @return array<int, array{0: string, 1: int}> each group's text and offset, empty without a match
+ */
+function config_as_code_match(string $pattern, string $text, int $offset) : array {
+	$found = preg_match($pattern, $text, $match, PREG_OFFSET_CAPTURE, $offset);
+
+	// a text that cannot be searched must not pass for one without a secret
+	if ($found === false) {
+		throw new RuntimeException('A value could not be checked for secrets: ' . preg_last_error_msg());
+	}
+
+	return $match;
+}
+
+/**
  * Find the secrets inside a text such as a URL or the arguments of a script:
- * the login of a URL, an HTTP Authorization header, and the value of a
- * parameter or option whose name says that it is a secret.
+ * the login of a URL or of curl's -u option, an HTTP Authorization header, and
+ * the value of a parameter or option whose name says that it is a secret.
  *
  * A tag such as |host_snmp_community| or <password> stands for a value that is
  * filled in later, so it is not a secret.
+ *
+ * The matches are taken one at a time and the search goes on after a secret,
+ * because the value of every name can reach to the end of the text.
  *
  * @return list<array{0: int, 1: int}> the offset and length of each secret
  */
 function config_as_code_find_secrets(string $text) : array {
 	// each tag becomes a run of \x01 of the same length, so the offsets still fit the text
-	$text = (string) preg_replace_callback('/\|[a-z0-9_:]+\||<[a-z0-9_]+>/i', static fn (array $tag) : string => str_repeat("\x01", strlen($tag[0])), $text);
+	$text = preg_replace_callback('/\|[a-z0-9_:]+\||<[a-z0-9_]+>/i', static fn (array $tag) : string => str_repeat("\x01", strlen($tag[0])), $text);
+
+	if ($text === null) {
+		throw new RuntimeException('A value could not be checked for secrets: ' . preg_last_error_msg());
+	}
 
 	// a value is a quoted text, or what stands before the next space; after a tag it also ends at a separator
-	$value    = '("[^"]*"?|\'[^\']*\'?|\x01+[^\s&;,]*|[^\s"\']+)';
-	$patterns = [
-		'~()://([^/\s]*)@~',
-		'~()authorization["\']?[ \t]*[:=][ \t]*["\']?([^"\'\r\n]+)~i',
-		'~()\bbearer[ \t]+(?=' . $value . ')~i',
-		// the value is only looked at, as it can hold a name and value of its own
-		'~(?<![\w.-])-{0,2}([a-z][\w.-]*)["\']?(?:=|:[ \t]*)(?=' . $value . ')~i',
-		'~(?<![\w.-])--?([a-z][\w.-]*)[ \t]+(?!-)(?=' . $value . ')~i',
-	];
-
+	$value   = '("[^"]*"?|\'[^\']*\'?|\x01+[^\s&;,]*|[^\s"\']+)';
+	$literal = static fn (string $found) : string => trim(str_replace("\x01", '', $found), "\"':,;)]}");
 	$secrets = [];
 
-	foreach ($patterns as $number => $pattern) {
-		preg_match_all($pattern, $text, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+	$logins = [
+		'~://([^/\s]*)@~',
+		'~authorization["\']?[ \t]*[:=][ \t]*["\']?([^"\'\r\n]+)~i',
+		'~\bbearer[ \t]++(?!-)' . $value . '~i',
+	];
 
-		foreach ($matches as $match) {
-			$literal = trim(str_replace("\x01", '', $match[2][0]), "\"':,;)]}");
+	foreach ($logins as $pattern) {
+		for ($pos = 0; ($match = config_as_code_match($pattern, $text, $pos)) !== []; $pos = $match[0][1] + strlen($match[0][0])) {
+			if ($literal($match[1][0]) !== '') {
+				$secrets[] = [$match[1][1], strlen($match[1][0])];
+			}
+		}
+	}
 
-			if ($literal !== '' && ($number < 3 || config_as_code_is_secret_name($match[1][0], explode('&', $literal)[0]))) {
-				$secrets[] = [$match[2][1], strlen($match[2][0])];
+	// -u name:password, but not the -u /path of check_http or a URL
+	$pattern = '~(?<![\w.-])(?:-u[ \t]*+|--(?:proxy-)?user(?:=|[ \t]++))(?=["\']?[^\s"\':/]*+:(?!//))' . $value . '~i';
+
+	for ($pos = 0; ($match = config_as_code_match($pattern, $text, $pos)) !== []; $pos = $match[0][1] + strlen($match[0][0])) {
+		if ($literal((string) strstr($match[1][0], ':')) !== '') {
+			$secrets[] = [$match[1][1], strlen($match[1][0])];
+		}
+	}
+
+	// the 'name:password' that HTTP Basic sends in base64
+	for ($pos = 0; ($match = config_as_code_match('~\bbasic[ \t]++([a-z0-9+/]++=*)~i', $text, $pos)) !== []; $pos = $match[0][1] + strlen($match[0][0])) {
+		if (str_contains((string) base64_decode($match[1][0], true), ':')) {
+			$secrets[] = [$match[1][1], strlen($match[1][0])];
+		}
+	}
+
+	$names = [
+		'~(?<![\w.-])-{0,2}([a-z][\w.-]*+)["\']?(?:=|:[ \t]*+)~i',
+		'~(?<![\w.-])--?([a-z][\w.-]*+)[ \t]++(?!-)~i',
+	];
+
+	foreach ($names as $pattern) {
+		for ($pos = 0; ($match = config_as_code_match($pattern, $text, $pos)) !== [];) {
+			$pos = $match[0][1] + strlen($match[0][0]);
+
+			// the start of the value is enough to judge the name, and a value can hold a name of its own
+			$start = config_as_code_match('~^' . $value . '~', substr($text, $pos, 512), 0);
+
+			if ($start === [] || !config_as_code_is_secret_name($match[1][0], explode('&', $literal($start[1][0]))[0])) {
+				continue;
+			}
+
+			$found = config_as_code_match('~\G' . $value . '~', $text, $pos);
+
+			if ($found !== [] && $literal($found[1][0]) !== '') {
+				$secrets[] = [$pos, strlen($found[1][0])];
+				$pos += strlen($found[1][0]);
 			}
 		}
 	}
@@ -226,14 +295,22 @@ function config_as_code_find_secrets(string $text) : array {
  * Replace the secrets inside a text by '***'.
  */
 function config_as_code_mask_secrets(string $text) : string {
-	$masked = $text;
+	$secrets = config_as_code_find_secrets($text);
+	$masked  = '';
+	$end     = 0;
 
-	foreach (config_as_code_find_secrets($text) as [$offset, $length]) {
-		$masked = substr_replace($masked, str_repeat("\x01", $length), $offset, $length);
+	sort($secrets);
+
+	foreach ($secrets as [$offset, $length]) {
+		// one secret can be found twice, or inside another one
+		if ($offset >= $end) {
+			$masked .= substr($text, $end, $offset - $end) . '***';
+		}
+
+		$end = max($end, $offset + $length);
 	}
 
-	// one secret can be found twice, and is still one run
-	return (string) preg_replace('/\x01+/', '***', $masked);
+	return $masked . substr($text, $end);
 }
 
 /**
@@ -400,13 +477,16 @@ function config_as_code_mask_differences(array $info) : array {
  *
  * @param array<string, mixed> $data
  * @param list<string>|null    $empty receives 'Data Template name: field name' for each field that stays empty
+ * @param list<string>|null    $kept  receives the same for each field that keeps its stored value
  *
  * @param-out list<string> $empty
+ * @param-out list<string> $kept
  *
  * @return array<string, mixed>
  */
-function config_as_code_keep_stored_values(array $data, ?array &$empty = null) : array {
+function config_as_code_keep_stored_values(array $data, ?array &$empty = null, ?array &$kept = null) : array {
 	$empty = [];
+	$kept  = [];
 
 	foreach ($data as $hash => $object) {
 		if (!str_starts_with((string) $hash, 'hash_01') || !is_array($object) || !is_array($object['data'] ?? null)) {
@@ -438,8 +518,12 @@ function config_as_code_keep_stored_values(array $data, ?array &$empty = null) :
 
 			$value = (string) ($stored[0]['value'] ?? '');
 
+			$label = config_as_code_field_label((string) $hash, $object, $item['data_input_field_id'], config_as_code_input_field($item['data_input_field_id'], $data));
+
 			if ($value === '') {
-				$empty[] = config_as_code_field_label((string) $hash, $object, $item['data_input_field_id'], config_as_code_input_field($item['data_input_field_id'], $data));
+				$empty[] = $label;
+			} else {
+				$kept[] = $label;
 			}
 
 			// the importer decodes entities once more than the XML parser does
@@ -548,9 +632,10 @@ function config_as_code_export_template(string $type, int $id, bool $followDeps 
  * info holds the per-object results import_xml_data() returns, dependencies
  * whether each object they refer to was found. ok is false when the import was
  * refused or a dependency is missing. empty lists the fields that have a value
- * neither in the file nor on this system.
+ * neither in the file nor on this system, and kept those for which this system's
+ * own value is used because the file has none.
  *
- * @return array{ok: bool, dry_run: bool, info: array<mixed, mixed>, dependencies: array<string, string>, empty: list<string>, messages: mixed}
+ * @return array{ok: bool, dry_run: bool, info: array<mixed, mixed>, dependencies: array<string, string>, empty: list<string>, kept: list<string>, messages: mixed}
  */
 function config_as_code_import(string $content, bool $dryRun = true, int $profileId = 1, bool $removeOrphans = false) : array {
 	global $preview_only, $import_debug_info, $import_messages;
@@ -564,7 +649,7 @@ function config_as_code_import(string $content, bool $dryRun = true, int $profil
 		require_once __DIR__ . '/utility.php';
 	}
 
-	$data = config_as_code_keep_stored_values(config_as_code_decode($content), $empty);
+	$data = config_as_code_keep_stored_values(config_as_code_decode($content), $empty, $kept);
 	$xml  = config_as_code_array_to_xml($data);
 
 	$prevPreview       = $preview_only ?? false;
@@ -587,6 +672,7 @@ function config_as_code_import(string $content, bool $dryRun = true, int $profil
 		'info'         => config_as_code_mask_differences($info),
 		'dependencies' => $dependencies,
 		'empty'        => $empty,
+		'kept'         => $kept,
 		'messages'     => $import_messages,
 	];
 }
