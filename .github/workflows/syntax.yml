@@ -117,6 +117,15 @@ jobs:
         BIND_DB_PASSWORD: cactiroot
       run: php vendor/bin/pest --configuration=phpunit.xml Integration/BindSqlValuesMariaDbTest.php --colors=never
 
+    - name: Run sign-in secret and session row contracts
+      working-directory: tests
+      env:
+        # Each probe creates and removes a database of its own on this server.
+        SIGNIN_DB_HOST: 127.0.0.1
+        SIGNIN_DB_USER: root
+        SIGNIN_DB_PASSWORD: cactiroot
+      run: php vendor/bin/pest --configuration=phpunit.xml Integration/SignInSecretAndSessionRowMariaDbTest.php Unit/Security/Csrf/BootstrapSecretStoredTest.php Unit/Security/Session/SessionSignedOutRowTest.php --fail-on-skipped --colors=never
+
     - name: Run graph filter permission contracts
       working-directory: tests
       env:

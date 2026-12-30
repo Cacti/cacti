@@ -16,7 +16,11 @@
  * Runs real PHP sessions through the unchanged read, write and destroy
  * handlers of include/session.php, one web request after another, and prints
  * what the sessions table holds after each scenario.  An array stands in for
- * the table and applies the handlers' statements the way MySQL does.
+ * the table and applies the handlers' statements the way MySQL does.  With
+ * SIGNIN_DB_HOST, SIGNIN_DB_PORT, SIGNIN_DB_USER and SIGNIN_DB_PASSWORD set
+ * to a disposable MariaDB server, the statements run there instead, on the
+ * table of cacti.sql in a database of the probe's own.  The account needs
+ * CREATE DATABASE.
  *
  * A page can give up the user of its session without destroying the session:
  * the Change Password page does, and so does a request of a disabled account
@@ -38,11 +42,87 @@ require_once dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';
 require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 
 final class Table {
+	public static ?\PDO $database = null;
+
 	/** @var array<string, array<string, mixed>> */
 	public static array $rows = array();
 
 	/** @var string[] */
 	public static array $statements = array();
+
+	/**
+	 * Returns the user and the write count of the row of a session id.
+	 *
+	 * @param string $id The session id.
+	 *
+	 * @return array The row, empty without one.
+	 */
+	public static function row($id) : array {
+		if (self::$database === null) {
+			return self::$rows[$id] ?? array();
+		}
+
+		$query = self::$database->prepare('SELECT user_id, transactions FROM sessions WHERE id = ?');
+		$query->execute(array($id));
+
+		return $query->fetch(\PDO::FETCH_ASSOC) ?: array();
+	}
+
+	public static function count() : int {
+		if (self::$database === null) {
+			return count(self::$rows);
+		}
+
+		return (int) self::$database->query('SELECT COUNT(*) FROM sessions')->fetchColumn();
+	}
+
+	/**
+	 * Stores the row of a session id as another user would have since.
+	 *
+	 * @param string $id   The session id.
+	 * @param int    $user The other user.
+	 *
+	 * @return void
+	 */
+	public static function give($id, $user) : void {
+		$data = 'sess_user_id|i:' . $user . ';';
+
+		if (self::$database === null) {
+			self::$rows[$id] = array('user_id' => $user, 'data' => $data) + self::$rows[$id];
+		} else {
+			self::$database->prepare('UPDATE sessions SET user_id = ?, data = ? WHERE id = ?')->execute(array($user, $data, $id));
+		}
+	}
+
+	public static function clear() : void {
+		self::$rows       = array();
+		self::$statements = array();
+
+		if (self::$database !== null) {
+			self::$database->exec('DELETE FROM sessions');
+		}
+	}
+}
+
+if (getenv('SIGNIN_DB_HOST')) {
+	Table::$database = new \PDO('mysql:host=' . getenv('SIGNIN_DB_HOST') . ';port=' . (getenv('SIGNIN_DB_PORT') ?: '3306') . ';charset=utf8mb4', getenv('SIGNIN_DB_USER') ?: 'root', getenv('SIGNIN_DB_PASSWORD') ?: '', array(\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION));
+
+	$name = 'cacti_signin_' . bin2hex(random_bytes(8));
+
+	Table::$database->exec("CREATE DATABASE `$name`");
+
+	register_shutdown_function(static function () use ($name) : void {
+		Table::$database->exec("DROP DATABASE `$name`");
+	});
+
+	Table::$database->exec("USE `$name`");
+
+	/* the installation table, so the probe has no schema of its own */
+	if (!preg_match('/CREATE TABLE `sessions` \(.*?;\n/s', file_get_contents(dirname(__DIR__, 3) . '/cacti.sql'), $match)) {
+		throw new \RuntimeException('Missing installation table sessions');
+	}
+
+	Table::$database->exec($match[0]);
 }
 
 function cacti_db_session_check() {
@@ -57,46 +137,69 @@ function get_client_addr() {
 }
 
 function db_fetch_row_prepared($sql, $params = array()) {
-	return Table::$rows[$params[0]] ?? array();
+	if (Table::$database === null) {
+		return Table::$rows[$params[0]] ?? array();
+	}
+
+	$query = Table::$database->prepare($sql);
+	$query->execute($params);
+
+	return $query->fetch(\PDO::FETCH_ASSOC) ?: array();
 }
 
+/* Names each statement of the handlers, refuses any other, and applies it:
+ * to the MariaDB table as it is, or to the array the way MySQL would. */
 function db_execute_prepared($sql, $params = array()) {
-	$sql = preg_replace('/\s+/', ' ', trim($sql));
+	$text = preg_replace('/\s+/', ' ', trim($sql));
 
-	if ($sql === 'DELETE FROM sessions WHERE id = ?') {
-		Table::$statements[] = 'delete';
+	if ($text === 'DELETE FROM sessions WHERE id = ?') {
+		$kind = 'delete';
+	} elseif ($text === 'DELETE FROM sessions WHERE id = ? AND user_id = ?') {
+		$kind = 'delete of the user';
+	} elseif ($text === 'UPDATE IGNORE sessions SET access = ? WHERE id = ?') {
+		$kind = 'access';
+	} elseif ($text === 'UPDATE sessions SET data = ?, access = ?, user_agent = ?, transactions = transactions + 1 WHERE id = ? AND user_id = ?') {
+		$kind = 'update';
+	} elseif (preg_match('/^INSERT INTO sessions \(([^)]*)\) VALUES \([?, ]+\) ON DUPLICATE KEY UPDATE data = VALUES\(data\), access = VALUES\(access\), user_agent = VALUES\(user_agent\), transactions = transactions \+ 1$/', $text, $match)) {
+		$kind = 'insert';
+	} else {
+		throw new \RuntimeException('Unexpected statement: ' . $text);
+	}
 
-		unset(Table::$rows[$params[0]]);
-	} elseif ($sql === 'DELETE FROM sessions WHERE id = ? AND user_id = ?') {
-		Table::$statements[] = 'delete of the user';
+	if ($kind !== 'access') {
+		Table::$statements[] = $kind;
+	}
 
-		if (isset(Table::$rows[$params[0]]) && (int) Table::$rows[$params[0]]['user_id'] === (int) $params[1]) {
-			unset(Table::$rows[$params[0]]);
+	if (Table::$database !== null) {
+		return Table::$database->prepare($sql)->execute($params);
+	}
+
+	$rows = &Table::$rows;
+
+	if ($kind === 'delete') {
+		unset($rows[$params[0]]);
+	} elseif ($kind === 'delete of the user') {
+		if (isset($rows[$params[0]]) && (int) $rows[$params[0]]['user_id'] === (int) $params[1]) {
+			unset($rows[$params[0]]);
 		}
-	} elseif ($sql === 'UPDATE IGNORE sessions SET access = ? WHERE id = ?') {
-		if (isset(Table::$rows[$params[1]])) {
-			Table::$rows[$params[1]]['access'] = $params[0];
+	} elseif ($kind === 'access') {
+		if (isset($rows[$params[1]])) {
+			$rows[$params[1]]['access'] = $params[0];
 		}
-	} elseif ($sql === 'UPDATE sessions SET data = ?, access = ?, user_agent = ?, transactions = transactions + 1 WHERE id = ? AND user_id = ?') {
-		Table::$statements[] = 'update';
-
+	} elseif ($kind === 'update') {
 		list($data, $access, $user_agent, $id, $owner) = $params;
 
-		if (isset(Table::$rows[$id]) && (int) Table::$rows[$id]['user_id'] === (int) $owner) {
-			Table::$rows[$id] = array('data' => $data, 'access' => $access, 'transactions' => Table::$rows[$id]['transactions'] + 1) + Table::$rows[$id];
-		}
-	} elseif (preg_match('/^INSERT INTO sessions \(([^)]*)\) VALUES \([?, ]+\) ON DUPLICATE KEY UPDATE data = VALUES\(data\), access = VALUES\(access\), user_agent = VALUES\(user_agent\), transactions = transactions \+ 1$/', $sql, $match)) {
-		Table::$statements[] = 'insert';
-
-		$row = array_combine(array_map('trim', explode(',', $match[1])), $params);
-
-		if (isset(Table::$rows[$row['id']])) {
-			Table::$rows[$row['id']] = array('data' => $row['data'], 'access' => $row['access'], 'transactions' => Table::$rows[$row['id']]['transactions'] + 1) + Table::$rows[$row['id']];
-		} else {
-			Table::$rows[$row['id']] = $row + array('user_id' => 0, 'transactions' => 1);
+		if (isset($rows[$id]) && (int) $rows[$id]['user_id'] === (int) $owner) {
+			$rows[$id] = array('data' => $data, 'access' => $access, 'transactions' => $rows[$id]['transactions'] + 1) + $rows[$id];
 		}
 	} else {
-		throw new \RuntimeException('Unexpected statement: ' . $sql);
+		$row = array_combine(array_map('trim', explode(',', $match[1])), $params);
+
+		if (isset($rows[$row['id']])) {
+			$rows[$row['id']] = array('data' => $row['data'], 'access' => $row['access'], 'transactions' => $rows[$row['id']]['transactions'] + 1) + $rows[$row['id']];
+		} else {
+			$rows[$row['id']] = $row + array('user_id' => 0, 'transactions' => 1);
+		}
 	}
 
 	return true;
@@ -189,7 +292,7 @@ function sign_in($id, $user) {
  * @return array The report.
  */
 function state($id) {
-	$row  = Table::$rows[$id] ?? array();
+	$row  = Table::row($id);
 	$user = 0;
 
 	request($id, function () use (&$user) {
@@ -201,7 +304,7 @@ function state($id) {
 		'row_user'     => (int) ($row['user_id'] ?? 0),
 		'transactions' => (int) ($row['transactions'] ?? 0),
 		'resumes_as'   => (int) $user,
-		'rows'         => count(Table::$rows),
+		'rows'         => Table::count(),
 	);
 }
 
@@ -213,8 +316,7 @@ function state($id) {
  * @return array The report with the statements that changed the table.
  */
 function scenario(callable $scenario) {
-	Table::$rows       = array();
-	Table::$statements = array();
+	Table::clear();
 
 	$report = $scenario();
 
@@ -268,7 +370,7 @@ $report['other_user'] = scenario(function () {
 	$id = sign_in('form', 7);
 
 	request($id, function () use ($id) {
-		Table::$rows[$id] = array('user_id' => 9, 'data' => 'sess_user_id|i:9;') + Table::$rows[$id];
+		Table::give($id, 9);
 
 		unset($_SESSION['sess_user_id']);
 	});
@@ -290,7 +392,7 @@ $report['other_session'] = scenario(function () use ($password_changed) {
 $report['sign_in'] = scenario(function () {
 	$id = sign_in('form', 7);
 
-	return array('new_id' => $id !== 'form', 'old' => isset(Table::$rows['form'])) + state($id);
+	return array('new_id' => $id !== 'form', 'old' => Table::row('form') !== array()) + state($id);
 });
 
 /* a refused form token moves a signed-in session to a new id and keeps the user */
@@ -300,7 +402,7 @@ $report['refused_token'] = scenario(function () {
 		session_regenerate_id(true);
 	});
 
-	return array('new_id' => $new !== $id, 'old' => isset(Table::$rows[$id])) + state($new);
+	return array('new_id' => $new !== $id, 'old' => Table::row($id) !== array()) + state($new);
 });
 
 /* a request of the same session that is still running when the password changes */
@@ -346,5 +448,7 @@ $report['signed_in'] = scenario(function () {
 
 	return state($id);
 });
+
+$report['backend'] = Table::$database === null ? 'array' : 'MariaDB';
 
 print json_encode($report) . PHP_EOL;
