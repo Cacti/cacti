@@ -1,5 +1,5 @@
 msgid ""
-msgstr "Project-Id-Version: \nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-11-23 18:35-0800\nPO-Revision-Date: 2026-12-27 13:18+0000\nLast-Translator: Daniel Nylander <daniel@danielnylander.se>\nLanguage-Team: Swedish <https://translate.cacti.net/projects/cacti/core-v1-2-x/sv/>\nLanguage: sv-SE\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=n != 1;\nX-Generator: Weblate 5.11.4\n"
+msgstr "Project-Id-Version: \nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-11-23 18:35-0800\nPO-Revision-Date: 2026-12-30 16:23+0000\nLast-Translator: Daniel Nylander <daniel@danielnylander.se>\nLanguage-Team: Swedish <https://translate.cacti.net/projects/cacti/core-v1-2-x/sv/>\nLanguage: sv-SE\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=n != 1;\nX-Generator: Weblate 5.11.4\n"
 
 #: about.php include/global_arrays.php lib/html.php
 msgid "About Cacti"
@@ -11570,7 +11570,7 @@ msgstr "Säkerhetskopieringskatalog för RRD-filer"
 
 #: include/global_settings.php
 msgid "If this directory is not empty, then your original RRDfiles will be backed up to this location."
-msgstr "Ange katalogen där de ursprungliga RRD-filerna ska säkerhetskopieras."
+msgstr "Om katalogen inte är tom säkerhetskopieras de ursprungliga RRD-filerna till den."
 
 #: include/global_settings.php
 msgid "Batch Spike Kill Settings"
@@ -12358,7 +12358,7 @@ msgstr "Grundläggande webbautentisering är konfigurerad, men webbservern skick
 #: lib/auth.php
 #, php-format
 msgid "%s authenticated by Web Server, but both Template and Guest Users are not defined in Cacti."
-msgstr "%s autentiserades av webbservern, men varken mallanvändare eller gästanvändare är definierad i Cacti."
+msgstr "%s autentiserades av webbservern, men varken mallanvändare eller gästanvändare har definierats i Cacti."
 
 #: lib/auth.php
 msgid "Access Denied!  No password provided by user."
@@ -14878,7 +14878,7 @@ msgstr "MySQL – inställningar"
 
 #: lib/installer.php
 msgid "These MySQL performance tuning settings will help your Cacti system perform better without issues for a longer time."
-msgstr "Dessa MySQL-inställningar för prestandajustering hjälper Cacti-systemet att fungera bättre under längre tid."
+msgstr "Dessa MySQL-inställningar för prestandajustering hjälper Cacti-systemet att fungera bättre och problemfritt under längre tid."
 
 #: lib/installer.php
 msgid "Recommended MySQL System Variable Settings"
@@ -20618,7 +20618,7 @@ msgstr "Skicka denna administrativa avisering. En inaktiverad administrativ avis
 
 #: admin_notifications.php
 msgid "After this Admin Notification is sent, how long to suppress it before it can be sent again.  'Always Notify' sends every occurrence."
-msgstr "Efter att denna administrativa avisering har skickats, hur lång tid ska den förhindras innan den kan skickas igen. 'Alltid avisera' skickar varje förekomst."
+msgstr "Hur länge en administrativ avisering hålls tillbaka efter att den skickats innan den får skickas igen. ”Alltid avisera” skickar en avisering vid varje förekomst."
 
 #: admin_notifications.php
 #, php-format
@@ -20663,7 +20663,7 @@ msgstr "Om aviseringen skickas."
 
 #: admin_notifications.php
 msgid "After the Admin Notification is sent, how long it is suppressed before it can be sent again."
-msgstr "Efter att aviseringen skickats, hur länge den är förbjuden innan den kan skickas igen."
+msgstr "Hur länge aviseringen hålls tillbaka efter att den skickats innan den får skickas igen."
 
 #: admin_notifications.php
 msgid "Instances"
