@@ -198,7 +198,7 @@ if ($mode == 'binding') {
 		'graph_template'      => ['title' => 'Uplink'],
 		'graph_template_item' => [1 => ['text_format' => 'In']],
 		'data_template'       => [1 => ['rrd_step' => '60']],
-		'data_template_item'  => [1 => ['rrd_maximum' => '500']],
+		'data_template_item'  => [1 => ['rrd_maximum' => '|query_ifSpeed|']],
 	]];
 	$created = create_complete_graph_from_template(1, 1, [], $values);
 	check(is_array($created), 'the graph is created from accepted values');

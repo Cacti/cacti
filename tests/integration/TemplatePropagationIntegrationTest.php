@@ -139,5 +139,5 @@ test('a graph is created from the fields its template leaves editable and from n
 		->and($r['height'])->toBe(120)
 		->and($r['text'])->toBe('In')
 		->and($r['step'])->toBe(60)
-		->and($r['maximum'])->toBe('500');
+		->and($r['maximum'])->toBe('|query_ifSpeed|');
 });

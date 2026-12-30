@@ -100,8 +100,8 @@ function graph_creation_field_value_allowed(string $name, mixed $value, array $f
 						&& is_finite((float) $parts[0]) && (float) $parts[0] > 0 && (int) $parts[1] > 0);
 			}
 
-			if (in_array($name, ['rrd_minimum', 'rrd_maximum'], true) && in_array($value, ['|query_ifSpeed|', '|query_ifHighSpeed|'], true)) {
-				// The data source editor accepts these two variables for both limits.
+			if ($name === 'rrd_maximum' && in_array($value, ['|query_ifSpeed|', '|query_ifHighSpeed|'], true)) {
+				// RRDtool file creation replaces these two variables with the interface speed, but only in a maximum.
 				return true;
 			}
 
