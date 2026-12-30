@@ -1115,6 +1115,29 @@ function graph_management_require_allowed($local_graph_id, $host_id = 0) {
 }
 
 /**
+ * Tells whether the current user could view, and so manage, a new Aggregate Graph. It has no
+ * Device, no Graph Template and no Graph permission of its own yet, so the rules that
+ * get_allowed_graphs() applies to a stored Graph are applied to a Graph without them. It lets
+ * a page refuse to create an Aggregate Graph that the user could not open afterwards. Used by
+ * graphs.php and aggregate_graphs.php.
+ *
+ * @return bool True when the user could view the new Aggregate Graph.
+ */
+function is_new_aggregate_graph_allowed() {
+	if (read_config_option('auth_method') == 0 || get_simple_graph_perms($_SESSION['sess_user_id'])) {
+		return true;
+	}
+
+	$sql_where = get_policy_where(read_config_option('graph_auth_method'), get_policies($_SESSION['sess_user_id']), '');
+
+	return db_fetch_cell("SELECT COUNT(*)
+		FROM (SELECT 0 AS id, 0 AS host_id, 0 AS graph_template_id) AS gl
+		LEFT JOIN host AS h
+		ON h.id = gl.host_id
+		$sql_where") > 0;
+}
+
+/**
  * A helper function to checking Tree permissions. Used as part of Cacti's lib functionality.
  *
  * @param array $objects A set of tree objects.

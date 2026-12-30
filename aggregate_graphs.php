@@ -133,9 +133,12 @@ function aggregate_graph_selected_items($local_graph_ids) {
 
 	$allowed = array();
 
-	foreach ($local_graph_ids as $local_graph_id) {
-		if ((int) $local_graph_id > 0 && is_graph_allowed((int) $local_graph_id, 0, false)) {
-			$allowed[] = (int) $local_graph_id;
+	/* action 3 creates an Aggregate Graph, which the user must be able to open */
+	if (get_request_var('drp_action') != '3' || is_new_aggregate_graph_allowed()) {
+		foreach ($local_graph_ids as $local_graph_id) {
+			if ((int) $local_graph_id > 0 && is_graph_allowed((int) $local_graph_id, 0, false)) {
+				$allowed[] = (int) $local_graph_id;
+			}
 		}
 	}
 
@@ -156,11 +159,12 @@ function aggregate_graph_selected_items($local_graph_ids) {
  * @return string The condition with the permissions of the current user.
  */
 function aggregate_graph_where($sql_where) {
+	/* is_graph_allowed() leaves out the Graphs of a removed Device for every user */
+	$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . "((h.id > 0 AND h.deleted = '') OR h.id IS NULL)";
+
 	if (read_config_option('auth_method') == 0 || get_simple_graph_perms($_SESSION['sess_user_id'])) {
 		return $sql_where;
 	}
-
-	$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . "((h.id > 0 AND h.deleted = '') OR h.id IS NULL)";
 
 	return get_policy_where(read_config_option('graph_auth_method'), get_policies($_SESSION['sess_user_id']), $sql_where);
 }

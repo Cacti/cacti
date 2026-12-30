@@ -16,7 +16,8 @@
  * The Aggregate Graphs page changes only the graphs the user may manage, and
  * the New Graphs page creates graphs and reloads data queries only on a device
  * the user may use, against a real database. "Hide Disabled Devices" only
- * changes what lists show, so a disabled device stays in use. The fixture
+ * changes what lists show, so a disabled device stays in use. A new Aggregate
+ * Graph is created only for a user who could open it afterwards. The fixture
  * describes the users, devices and graphs.
  */
 
@@ -63,7 +64,6 @@ test('the bulk actions of the Aggregate Graphs page skip an Aggregate Graph the 
 })->with([
 	'Delete'                               => ['1', 'delete'],
 	'Migrate Aggregate to use a Template'  => ['2', 'migrate'],
-	'Create New Aggregate from Aggregates' => ['3', 'create'],
 	'Place Graphs on Report'               => ['4', 'report'],
 	'Convert to Normal Graph'              => ['5', 'convert'],
 	'Place on a Tree'                      => ['tr_1', 'tree'],
@@ -106,6 +106,67 @@ test('the confirmation of a bulk action offers only the graphs the action will c
 		->and($member['messages'])->toBe(['permission_denied'])
 		->and(aggregate_new_graphs_request(5, 'aggregate_graphs', 'form_actions', ['drp_action' => '10', 'local_graph_id' => 22, 'chk_11' => 'on']))->toBe(aggregate_new_graphs_denied('aggregate_graphs'));
 })->skip($skip, $why);
+
+test('the confirmation of a migration looks only at the Aggregate Graphs it will change', function () {
+	$migrate = static fn (int $user_id) : array => aggregate_new_graphs_request($user_id, 'aggregate_graphs', 'form_actions', ['drp_action' => '2', 'chk_21' => 'on', 'chk_22' => 'on']);
+
+	// Aggregate Graph 22 is built from a Graph Template that has an Aggregate Template
+	expect($migrate(5)['offered'])->toBe([[21], ['OWN-AGGREGATE']])
+		->and($migrate(5))->not->toHaveKey('templates')
+		->and($migrate(5)['messages'])->toBe(['permission_denied'])
+		->and($migrate(1)['offered'])->toBe([[21, 22], ['OWN-AGGREGATE', 'OTHER-AGGREGATE']])
+		->and($migrate(1)['templates'])->toBe(['OTHER-AGGREGATE-TEMPLATE'])
+		->and($migrate(1)['messages'])->toBe([]);
+})->skip($skip, $why);
+
+test('a new Aggregate Graph is created only for a user who could open it', function (string $page, string $action, array $selected, array $created) {
+	$create = static fn (int $user_id) : array => aggregate_new_graphs_request($user_id, $page, 'form_actions', [
+		'drp_action' => $action, 'selected_items' => serialize($selected), 'title_format' => 'NEW-AGGREGATE', 'aggregate_name' => 'NEW-AGGREGATE', 'aggregate_template_id' => 1,
+	]);
+
+	// denied by default: the new Aggregate Graph would have no permission that lets the user open it
+	foreach ([5, 7] as $user_id) {
+		expect($create($user_id))->toBe(['applied' => [], 'messages' => ['permission_denied'], 'headers' => ['Location: ' . $page . '.php' . ($page == 'graphs' ? '' : '?header=false')]], "user $user_id");
+	}
+
+	// allowed by default, with and without exceptions, and allowed by the Graph Template rule
+	foreach ([1, 8, 9, 10] as $user_id) {
+		$allowed = $create($user_id);
+
+		expect($allowed['applied'])->toBe([$created], "user $user_id")
+			->and($allowed['messages'])->not->toContain('permission_denied');
+	}
+})->with([
+	'Create New Aggregate from Aggregates' => ['aggregate_graphs', '3', [21], ['create', [21]]],
+	'Create Aggregate Graph'               => ['graphs', '9', [11], ['create', 'NEW-AGGREGATE']],
+	'Create Aggregate from Template'       => ['graphs', '10', [11], ['create', 'NEW-AGGREGATE']],
+])->skip($skip, $why);
+
+test('the confirmation of a new Aggregate Graph offers nothing to a user who could not open it', function () {
+	$confirm = static fn (int $user_id) : array => aggregate_new_graphs_request($user_id, 'aggregate_graphs', 'form_actions', ['drp_action' => '3', 'chk_21' => 'on']);
+
+	// with nothing left to offer the page returns to the list, as for an empty selection
+	expect($confirm(5))->toBe(['applied' => [], 'messages' => ['permission_denied', 40], 'headers' => ['Location: aggregate_graphs.php?header=false']])
+		->and($confirm(1)['offered'])->toBe([[21], ['OWN-AGGREGATE']])
+		->and($confirm(1)['messages'])->toBe([]);
+})->skip($skip, $why);
+
+test('a user could open a new Aggregate Graph when they may view a stored one without a permission of its own', function (int $method) {
+	foreach ([1, 5, 7, 8, 9, 10] as $user_id) {
+		$answer = aggregate_new_graphs_request($user_id, 'auth', 'new_aggregate_graph', ['graph_auth_method' => $method])['applied'];
+
+		expect($answer['new'])->toBe($answer['stored'], "user $user_id");
+
+		if ($method == 1) {
+			expect($answer['new'])->toBe(!in_array($user_id, [5, 7], true), "user $user_id");
+		}
+	}
+})->with([
+	'Permissive'           => [1],
+	'Restrictive'          => [2],
+	'Device Based'         => [3],
+	'Graph Template Based' => [4],
+])->skip($skip, $why);
 
 test('an Aggregate Graph is saved only by a user who may manage it', function () {
 	$save = ['save_component_graph' => '1', 'title_format' => 'Changed'];
@@ -168,4 +229,22 @@ test('the lists of the Aggregate Graphs page show only the graphs the user may m
 		->and($items(5, ['matching' => 'on']))->toBe(['OWN-GRAPH'])
 		->and($items(1))->toBe($all)
 		->and($items(1, ['rfilter' => 'OTHER']))->toBe(['OTHER-AGGREGATE', 'OTHER-GRAPH']);
+})->skip($skip, $why);
+
+test('the lists of the Aggregate Graphs page leave out the graphs of a removed device, as the permission check does', function () {
+	$listed = static fn (int $user_id, string $page, string $function) : array => aggregate_new_graphs_request($user_id, $page, $function, ['id' => 21, 'matching' => 'false'])['listed'];
+
+	foreach ([1, 5, 7, 8, 9, 10] as $user_id) {
+		$manageable = $listed($user_id, 'auth', 'manageable_graphs');
+
+		expect($manageable)->not->toContain('REMOVED-DEVICE-GRAPH')
+			->and($listed($user_id, 'aggregate_graphs', 'aggregate_items'))->toBe($manageable, "user $user_id")
+			->and($listed($user_id, 'aggregate_graphs', 'aggregate_graph'))->toBe(array_values(array_filter($manageable, static fn (string $title) : bool => str_ends_with($title, '-AGGREGATE'))), "user $user_id");
+	}
+
+	// the actions already leave such a graph out
+	$associate = aggregate_bulk_action(1, '10', [11, 14], ['local_graph_id' => 21]);
+
+	expect($associate['applied'])->toBe([['associate', 21, [11]]])
+		->and($associate['messages'])->toBe(['permission_denied']);
 })->skip($skip, $why);
