@@ -91,6 +91,7 @@ test('the PHP poller keeps every form of a secret value out of the log and runs 
 			['first', 'Tok10Zq', '127.0.0.1', '6379'],
 			['last', '127.0.0.1', '6379', 'Tok11Zq'],
 			['newline', '127.0.0.1', 'Tok06ZqTok07Zq'],
+			['pair', '127.0.0.1', 'Tok16Zq'],
 			['quote', '127.0.0.1', "it's 'Tok01Zq' x"],
 			['short', '127.0.0.1', 'zq9'],
 			['spaces', '127.0.0.1', 'two Tok03Zq words'],
@@ -121,16 +122,20 @@ test('the PHP poller masks a secret value that a script repeats, and every quote
 	$medium = [
 		'POLLER: Poller[1] PID[n] Device[1] DS[28] TT[n] SCRIPT: PHP -q ROOT/scripts/secret_case.php stale ******** ********, output: 5',
 		'POLLER: Poller[1] PID[n] Device[1] DS[29] TT[n] SERVER: ROOT/scripts/ss_secret_case.php ss_secret_case stale ******** ********, output: 7',
-		'POLLER: Poller[1] PID[n] Device[1] DS[30] TT[n] SCRIPT: PHP -q ROOT/scripts/secret_case.php echo 127.0.0.1 ********, output: no login for ********',
-		'POLLER: Poller[1] PID[n] Device[1] DS[31] TT[n] SERVER: ROOT/scripts/ss_secret_case.php ss_secret_case echo 127.0.0.1 ********, output: no login for ********',
-		'POLLER: Poller[1] PID[n] Device[1] DS[32] TT[n] SCRIPT: PHP -q ROOT/scripts/secret_case.php short 127.0.0.1 ********, output: ********',
-		'POLLER: Poller[1] PID[n] Device[1] DS[33] TT[n] SERVER: ROOT/scripts/ss_secret_case.php ss_secret_case short 127.0.0.1 ********, output: ********',
+		// the output is logged as it was validated: the number in a reply of words, or a name and its value
+		'POLLER: Poller[1] PID[n] Device[1] DS[30] TT[n] SCRIPT: PHP -q ROOT/scripts/secret_case.php echo 127.0.0.1 ********, output: 15',
+		'POLLER: Poller[1] PID[n] Device[1] DS[31] TT[n] SERVER: ROOT/scripts/ss_secret_case.php ss_secret_case echo 127.0.0.1 ********, output: 15',
+		'POLLER: Poller[1] PID[n] Device[1] DS[32] TT[n] SCRIPT: PHP -q ROOT/scripts/secret_case.php short 127.0.0.1 ********, output: 9',
+		'POLLER: Poller[1] PID[n] Device[1] DS[33] TT[n] SERVER: ROOT/scripts/ss_secret_case.php ss_secret_case short 127.0.0.1 ********, output: 9',
+		'POLLER: Poller[1] PID[n] Device[1] DS[34] TT[n] SCRIPT: PHP -q ROOT/scripts/secret_case.php pair 127.0.0.1 ********, output: err:********',
+		'POLLER: Poller[1] PID[n] Device[1] DS[35] TT[n] SERVER: ROOT/scripts/ss_secret_case.php ss_secret_case pair 127.0.0.1 ********, output: err:********',
 		"POLLER: Poller[1] PID[n] WARNING: Command '$echo' exited with code 3, stderr: no login for ********",
 		"POLLER: Poller[1] PID[n] WARNING: Command '$short' exited with code 3, stderr: ********",
 		...$low,
 	];
 	$debug = [
 		"PHPSVR DEBUG: PID[n] CTR[n] INC: 'ss_secret_case.php' FUNC: 'ss_secret_case' PARMS: 'echo', '127.0.0.1', '********'",
+		"PHPSVR DEBUG: PID[n] CTR[n] INC: 'ss_secret_case.php' FUNC: 'ss_secret_case' PARMS: 'pair', '127.0.0.1', '********'",
 		"PHPSVR DEBUG: PID[n] CTR[n] INC: 'ss_secret_case.php' FUNC: 'ss_secret_case' PARMS: 'short', '127.0.0.1', '********'",
 		"PHPSVR DEBUG: PID[n] CTR[n] INC: 'ss_secret_case.php' FUNC: 'ss_secret_case' PARMS: 'stale', '********', '********'",
 		...$medium,

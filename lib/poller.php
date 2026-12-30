@@ -852,7 +852,8 @@ function poller_redact_input_secrets(string $command, ?array $patterns = null) :
 }
 
 /**
- * Masks the secret input fields of a script in the output that it wrote.
+ * Masks the secret input fields of a script, and the device credentials, in
+ * the output that it wrote.
  *
  * A script can repeat a value that it was given, for example in an error
  * message.  The output has no fixed form, so here the values are masked where
@@ -861,17 +862,19 @@ function poller_redact_input_secrets(string $command, ?array $patterns = null) :
  *
  * @param string $output The standard output or standard error of the script.
  * @param array  $values The values from poller_redact_input_secrets().
+ * @param array  $item   The poller item or device row with the SNMP credentials.
  *
  * @return string The output with each value masked.
  */
-function poller_redact_input_output(string $output, array $values) : string {
+function poller_redact_input_output(string $output, array $values, array $item = []) : string {
 	foreach ($values as $value) {
 		if ($value !== '' && strlen($value) < 4 && str_contains($output, $value)) {
 			return '********';
 		}
 	}
 
-	return poller_redact_snmp_secrets($output, [], $values);
+	// one pass for both sets, so that a value that contains another is masked whole
+	return poller_redact_snmp_secrets($output, $item, $values);
 }
 
 /**
@@ -894,7 +897,7 @@ function exec_poll(string $command, int $timeout = 5, array $item = []) : string
 	$redact = function (string $string) use ($command, $item) : string {
 		[$masked, $values] = poller_redact_input_secrets($command);
 
-		return poller_redact_snmp_secrets($string === $command ? $masked : poller_redact_input_output($string, $values), $item);
+		return $string === $command ? poller_redact_snmp_secrets($masked, $item) : poller_redact_input_output($string, $values, $item);
 	};
 
 	exec_with_timeout($command, $output, $return, $timeout, $redact);
@@ -1004,6 +1007,12 @@ function exec_poll_php(string $command, bool $using_proc_function, array|false $
 			return 'U';
 		}
 
+		// the script can repeat a secret of its request in what it writes to
+		// standard error, which is logged when the script fails
+		$redact = function (string $string) use ($command) : string {
+			return poller_redact_input_output($string, script_server_request_secrets($command));
+		};
+
 		/* A Script Server script run on its own calls its own function with
 		 * the arguments after the script path, so the function name selects
 		 * nothing here and is left out; passing it would shift every argument
@@ -1020,7 +1029,7 @@ function exec_poll_php(string $command, bool $using_proc_function, array|false $
 			$lines,
 			$return_code,
 			(int) ceil(script_server_timeout($timeout)),
-			null,
+			$redact,
 			SCRIPT_SERVER_MAX_RESPONSE_LENGTH + 2
 		);
 

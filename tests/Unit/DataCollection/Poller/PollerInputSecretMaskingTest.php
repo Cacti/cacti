@@ -518,6 +518,38 @@ test('a failing script that repeats its secret field has it masked in the output
 	'a one character one' => ['3', '********', '********'],
 ]);
 
+test('a failing script has a device credential that contains its secret field masked whole', function () {
+	$directory = sys_get_temp_dir() . '/cacti-input-secret-' . bin2hex(random_bytes(6));
+
+	mkdir($directory . '/scripts', 0700, true);
+	file_put_contents($directory . '/scripts/in.php', '<?php fwrite(STDOUT, "bad login with x" . $argv[3] . "y\n"); fwrite(STDERR, "no x" . $argv[3] . "y\n"); exit(3);');
+
+	$command = PHP_BINARY . ' -q ' . $directory . "/scripts/in.php 'host1' '6379' 'hidden-value' ok";
+
+	try {
+		expect(exec_poll($command, 5, ['snmp_community' => 'xhidden-valuey']))->toBe('bad login with xhidden-valuey');
+	} finally {
+		unlink($directory . '/scripts/in.php');
+		rmdir($directory . '/scripts');
+		rmdir($directory);
+	}
+
+	$masked = PHP_BINARY . ' -q ' . $directory . "/scripts/in.php 'host1' '6379' '********' ok";
+
+	expect($GLOBALS['input_secret_log'])->toBe([
+		"WARNING: Command '$masked' exited with code 3, stderr: no ********",
+		"WARNING: Script:$masked, ErrorCode:3, Output:bad login with ********,",
+	]);
+});
+
+test('the secret fields and the device credentials are masked in one pass, longest first', function () {
+	$item = ['snmp_community' => 'xhidden-valuey', 'snmp_password' => 'dden', 'snmp_priv_passphrase' => ''];
+
+	expect(poller_redact_input_output('a xhidden-valuey b hidden-value c dden', ['hidden-value'], $item))->toBe('a ******** b ******** c ********')
+		->and(poller_redact_input_output('u:15 v:27', ['15'], $item))->toBe('********')
+		->and(poller_redact_input_output('u:15 v:27', [], ['snmp_community' => '15']))->toBe('u:******** v:27');
+});
+
 test('output without a secret value is logged as it is', function () {
 	expect(poller_redact_input_output('u:15 v:27', ['hidden-value', '3x']))->toBe('u:15 v:27')
 		->and(poller_redact_input_output('u:15 v:27', []))->toBe('u:15 v:27')

@@ -307,6 +307,36 @@ test('the direct fallback executes an allowed script without a command shell', f
 	}
 });
 
+test('the direct fallback masks a credential of its request that the script repeats on standard error', function () {
+	global $config;
+
+	$script  = CACTI_PATH_SCRIPTS . '/.script-server-direct-' . bin2hex(random_bytes(8)) . '.php';
+	$logfile = tempnam(sys_get_temp_dir(), 'cacti-direct-log-');
+	$saved   = $config[OPTIONS_CLI];
+
+	file_put_contents($script, '<?php fwrite(STDERR, "no reply with " . $argv[2]); exit(3);');
+
+	$config[OPTIONS_CLI]['path_cactilog']          = $logfile;
+	$config[OPTIONS_CLI]['log_destination']        = 1;
+	$config[OPTIONS_CLI]['selective_debug']        = '';
+	$config[OPTIONS_CLI]['selective_plugin_debug'] = '';
+	$config[OPTIONS_CLI]['log_verbosity']          = POLLER_VERBOSITY_MEDIUM;
+
+	try {
+		// the last argument holds the SNMP fields of a data query request
+		expect(exec_poll_php(escapeshellarg($script) . ' ignored host1 2:161:500:1:10:c0mmunity', false, false, false, 2.0))->toBe('U');
+
+		$log = (string) file_get_contents($logfile);
+
+		expect($log)->toContain('exited with code 3, stderr: no reply with 2:161:500:1:10:********')
+			->and($log)->not->toContain('c0mmunity');
+	} finally {
+		$config[OPTIONS_CLI] = $saved;
+		@unlink($script);
+		@unlink($logfile);
+	}
+});
+
 test('the direct fallback passes a bundled script its arguments without the function name', function () {
 	$token    = bin2hex(random_bytes(8));
 	$function = 'ss_direct_' . $token;

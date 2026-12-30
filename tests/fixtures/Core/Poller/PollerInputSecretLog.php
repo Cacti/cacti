@@ -67,6 +67,7 @@ const INPUT_SECRET_CASES = [
 	'stale'     => ['<password> <host>', ['host' => '127.0.0.1', 'password' => 'Tok14Zq'], '<host> <port> <password>'],
 	'echo'      => ['<host> <password>', ['host' => '127.0.0.1', 'password' => 'Tok15Zq']],
 	'short'     => ['<host> <password>', ['host' => '127.0.0.1', 'password' => 'zq9']],
+	'pair'      => ['<host> <password>', ['host' => '127.0.0.1', 'password' => 'Tok16Zq']],
 ];
 
 if (getenv('INPUT_SECRET_ROOT')) {
@@ -260,7 +261,8 @@ try {
 		'}' . PHP_EOL);
 
 	// the scripts of the cases record what they are run with; two cases repeat
-	// their value in what they write, as a failed login would
+	// their value in what they write, as a failed login would, and one repeats
+	// it in a reply that the poller accepts as a name and a value
 	file_put_contents($work . '/scripts/secret_case.php', '<?php' . PHP_EOL .
 		'file_put_contents(dirname(__DIR__) . \'/log/args.log\', json_encode(array_merge([\'script\'], array_slice($argv, 1))) . PHP_EOL, FILE_APPEND);' . PHP_EOL .
 		'if ($argv[1] === \'echo\' || $argv[1] === \'short\') {' . PHP_EOL .
@@ -268,11 +270,14 @@ try {
 		'	print \'no login for \' . $argv[3];' . PHP_EOL .
 		'	exit(3);' . PHP_EOL .
 		'}' . PHP_EOL .
-		'print \'5\';' . PHP_EOL);
+		'print $argv[1] === \'pair\' ? \'err:\' . $argv[3] : \'5\';' . PHP_EOL);
 
 	file_put_contents($work . '/scripts/ss_secret_case.php', '<?php' . PHP_EOL .
 		'function ss_secret_case($case = \'\', $first = \'\', $second = \'\', $third = \'\') {' . PHP_EOL .
 		'	file_put_contents(dirname(__DIR__) . \'/log/args.log\', json_encode(array_merge([\'server\'], func_get_args())) . PHP_EOL, FILE_APPEND);' . PHP_EOL .
+		'	if ($case === \'pair\') {' . PHP_EOL .
+		'		return \'err:\' . $second;' . PHP_EOL .
+		'	}' . PHP_EOL .
 		'	return $case === \'echo\' || $case === \'short\' ? \'no login for \' . $second : \'7\';' . PHP_EOL .
 		'}' . PHP_EOL);
 
@@ -309,7 +314,7 @@ try {
 		$cases  = [];
 
 		foreach (explode(PHP_EOL, $log) as $line) {
-			$case = preg_match('/secret_case\b.*\b(stale|echo|short)\b/', $line) === 1;
+			$case = preg_match('/secret_case\b.*\b(stale|echo|short|pair)\b/', $line) === 1;
 
 			if ($case || str_contains($line, 'input_secret')) {
 				// leave out the time and the parts that differ from run to run

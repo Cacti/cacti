@@ -245,11 +245,11 @@ collect_device_data($item, $error_ds, 25);
 ss_cov_check(str_contains(ss_cov_log(), '] SERVER: /usr/bin/php -q /x/scripts/in_cov.php host1 6379 ******** ok, output: 42'), 'data source input field masked');
 
 // a reply that repeats the password field and the device community
-$GLOBALS['cmd_device_reply'] = 'no login for hidden as c0v-community';
+$GLOBALS['cmd_device_reply'] = 'error: no login for hidden as c0v-community';
 $item['snmp_community']      = 'c0v-community';
 collect_device_data($item, $error_ds, 25);
 $log = ss_cov_log();
-ss_cov_check(substr_count($log, 'ok, output: no login for ******** as ********') === 2 && !str_contains($log, 'hidden') && !str_contains($log, 'c0v-community'), 'data source reply masked');
+ss_cov_check(substr_count($log, 'ok, output: error: no login for ******** as ********') === 2 && !str_contains($log, 'hidden') && !str_contains($log, 'c0v-community'), 'data source reply masked');
 
 $GLOBALS['cmd_device_reply'] = '42';
 $script                      = PHP_BINARY . ' -r ' . escapeshellarg('print "42\n";') . ' /x/ss_q.php ss_q';
@@ -266,6 +266,23 @@ $lines = array_values(array_filter($GLOBALS['ss_cov_log'], function ($line) {
 }));
 $log = implode("\n", $lines);
 ss_cov_check(count($lines) === 6 && !str_contains($log, 'c0mmunity') && !str_contains($log, 'authpass') && substr_count($log, '********') === 12, 'recache logs masked');
+
+// a recache reply that repeats the password field and the device community is
+// masked before it is cut, and the stored reply is masked like the new one
+$command = PHP_BINARY . ' -r ' . escapeshellarg('print "reply of 1: " . $argv[5] . " and c0mm" . "unity";') . " -- -q /x/scripts/in_cov.php 'host1' '6379' 'hidden' ok";
+
+$GLOBALS['cmd_device_reply']   = 'reply of 1: hidden and c0mmunity';
+$GLOBALS['cmd_device_reindex'] = [];
+
+foreach ([[POLLER_ACTION_SCRIPT, '=', 'was hidden'], [POLLER_ACTION_SCRIPT_PHP, '<', 'was c0mmunity'], [POLLER_ACTION_SCRIPT, '>', 'a 42']] as $index => [$action, $op, $stored]) {
+	$GLOBALS['cmd_device_reindex'][] = ['data_query_id' => 20 + $index, 'action' => $action, 'op' => $op, 'assert_value' => $stored, 'arg1' => $command];
+}
+
+ss_cov_log();
+ping_and_reindex_check($item, false, 25);
+$log = ss_cov_log();
+ss_cov_check(substr_count($log, 'Partial Result: reply of 1: ********') === 3 && substr_count($log, "'hidden' ok") === 0 && substr_count($log, 'ok, output: reply of 1: ******** and ********') === 3, 'recache reply masked');
+ss_cov_check(str_contains($log, "ASSERT FAILED 'was ********=reply of 1: ******** and ********") && str_contains($log, "ASSERT FAILED 'was ********<reply of 1: ********") && str_contains($log, "ASSERT FAILED 'a 42>reply of 1: ********") && !str_contains($log, 'hidden') && !str_contains($log, 'c0mmunity'), 'recache assert lines masked');
 
 $GLOBALS['cmd_device_worker_healthy'] = false;
 $GLOBALS['cmd_device_replacements']   = [];

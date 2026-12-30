@@ -151,15 +151,40 @@ foreach ([POLLER_ACTION_SCRIPT => 'SCRIPT', POLLER_ACTION_SCRIPT_PHP => 'SERVER'
 			expect($line)->toEndWith("] $type: /usr/bin/php -q /opt/cacti/scripts/in.php host1 6379 ******** ok, output: $logged");
 		}
 	})->with([
-		'a value'       => ['hidden-value', 'no login for hidden-value', 'no login for ********'],
-		'a quote'       => ["hid'den", "no login for hid'den", 'no login for ********'],
-		'a short value' => ['63', 'no login on 6379', '********'],
+		'a value'          => ['hidden-value', 'error: no login for hidden-value', 'error: no login for ********'],
+		'a quote'          => ["hid'den", "error: no login for hid'den", 'error: no login for ********'],
+		'a short value'    => ['63', 'error: no login on 6379', '********'],
+		'a name and value' => ['hidden-value', 'error:hidden-value', 'error:********'],
+	]);
+
+	test("cmd.php logs the reply of a $type as it was validated", function (string $reply, array $logged) use ($action, $type) {
+		$GLOBALS['cmd_device_reply'] = $reply;
+
+		$item = [
+			'local_data_id' => 4,
+			'host_id'       => 7,
+			'action'        => $action,
+			'arg1'          => "/usr/bin/php -q /opt/cacti/scripts/in.php 'host1' '6379' 'hidden-value' ok",
+		];
+		$error_ds = [];
+
+		collect_device_data($item, $error_ds, 25);
+
+		$outputs = array_map(function ($line) {
+			return substr($line, strpos($line, ', output: '));
+		}, $GLOBALS['cmd_mask_log']);
+
+		expect($outputs)->toBe($logged);
+	})->with([
+		'text around a number' => ['bad login 42', [', output: 42']],
+		'text alone'           => ['no login for hidden-value', [', output: U', ', output: U']],
+		'a number'             => ['42', [', output: 42']],
 	]);
 }
 
 foreach ([POLLER_ACTION_SCRIPT => 'SCRIPT', POLLER_ACTION_SCRIPT_PHP => 'SERVER'] as $action => $type) {
 	test("cmd.php masks a device credential that a $type repeats in its reply", function () use ($action, $type) {
-		$GLOBALS['cmd_device_reply'] = "no reply for c0mmunity with auth'pass";
+		$GLOBALS['cmd_device_reply'] = "error: no reply for c0mmunity with auth'pass";
 
 		$item = [
 			'local_data_id'        => 4,
@@ -177,10 +202,98 @@ foreach ([POLLER_ACTION_SCRIPT => 'SCRIPT', POLLER_ACTION_SCRIPT_PHP => 'SERVER'
 		expect($GLOBALS['cmd_mask_log'])->not->toBeEmpty();
 
 		foreach ($GLOBALS['cmd_mask_log'] as $line) {
-			expect($line)->toEndWith("] $type: /usr/bin/php -q /opt/cacti/scripts/q.php host1 ******** ********, output: no reply for ******** with ********");
+			expect($line)->toEndWith("] $type: /usr/bin/php -q /opt/cacti/scripts/q.php host1 ******** ********, output: error: no reply for ******** with ********");
 		}
 	});
 }
+
+foreach ([POLLER_ACTION_SCRIPT => 'SCRIPT', POLLER_ACTION_SCRIPT_PHP => 'SERVER'] as $action => $type) {
+	test("cmd.php masks a device credential that contains the password input field of a $type whole", function () use ($action, $type) {
+		$GLOBALS['cmd_device_reply'] = 'error: no login for xhidden-valuey';
+
+		$item = [
+			'local_data_id'        => 4,
+			'host_id'              => 7,
+			'action'               => $action,
+			'arg1'                 => "/usr/bin/php -q /opt/cacti/scripts/in.php 'host1' '6379' 'hidden-value' ok",
+			'snmp_community'       => 'xhidden-valuey',
+			'snmp_password'        => '',
+			'snmp_priv_passphrase' => '',
+		];
+		$error_ds = [];
+
+		collect_device_data($item, $error_ds, 25);
+
+		expect($GLOBALS['cmd_mask_log'])->not->toBeEmpty();
+
+		foreach ($GLOBALS['cmd_mask_log'] as $line) {
+			expect($line)->toEndWith("] $type: /usr/bin/php -q /opt/cacti/scripts/in.php host1 6379 ******** ok, output: error: no login for ********");
+		}
+	});
+
+	test("cmd.php masks the reply of a $type in the recache log lines and keeps it for the assert", function (string $op, string $stored, string $logged) use ($action, $type) {
+		// a reply that is not valid, with the password field across its twentieth
+		// character and the device community after it
+		$reply = 'reply of 1: hidden-value and c0mmunity';
+
+		$GLOBALS['cmd_device_reply']    = $reply;
+		$GLOBALS['cmd_device_executed'] = [];
+		$GLOBALS['poller_id']           = 1;
+		$GLOBALS['set_spike_kill']      = false;
+		$GLOBALS['cmd_device_reindex']  = [
+			['data_query_id' => 9, 'action' => $action, 'op' => $op, 'assert_value' => $stored, 'arg1' => "/usr/bin/php -q /opt/cacti/scripts/in.php 'host1' '6379' 'hidden-value' ok"],
+		];
+
+		$item = ['host_id' => 7, 'hostname' => 'host1', 'snmp_community' => 'c0mmunity', 'snmp_password' => '', 'snmp_priv_passphrase' => ''];
+
+		expect(ping_and_reindex_check($item, false, 25))->toBeFalse();
+
+		$lines = array_values(array_filter($GLOBALS['cmd_mask_log'], function ($line) {
+			return str_contains($line, 'DQ[9]');
+		}));
+		$log = implode("\n", $GLOBALS['cmd_mask_log']);
+
+		expect($lines)->toHaveCount(3)
+			->and($log)->not->toContain('hidden')
+			->and($log)->not->toContain('c0mm')
+			->and($lines[0])->toEndWith('not valid. Partial Result: reply of 1: ********')
+			->and($lines[1])->toEndWith("] RECACHE $type: /usr/bin/php -q /opt/cacti/scripts/in.php host1 6379 ******** ok, output: reply of 1: ******** and ********")
+			->and($lines[2])->toEndWith("] RECACHE ASSERT FAILED '$logged$op" . 'reply of 1: ******** and ********');
+
+		// the assert failed on the reply as it came, which is also what is stored
+		$updates = array_values(array_filter($GLOBALS['cmd_device_executed'], function ($statement) {
+			return str_contains($statement[0], 'UPDATE poller_reindex');
+		}));
+
+		expect($updates)->toHaveCount(1)
+			->and($updates[0][1][0])->toBe($reply);
+	})->with([
+		'equal'   => ['=', 'was hidden-value', 'was ********'],
+		'less'    => ['<', 'was c0mmunity', 'was ********'],
+		'greater' => ['>', 'a 42', 'a 42'],
+	]);
+}
+
+test('cmd.php leaves the reply of an SNMP recache check as it is', function () {
+	$GLOBALS['cmd_device_reply']    = '42';
+	$GLOBALS['cmd_device_executed'] = [];
+	$GLOBALS['poller_id']           = 1;
+	$GLOBALS['set_spike_kill']      = false;
+	$GLOBALS['cmd_device_reindex']  = [
+		['data_query_id' => 9, 'action' => POLLER_ACTION_SNMP_COUNT, 'op' => '=', 'assert_value' => '42', 'arg1' => '.1.3.6.1.2.1.2.2.1.1'],
+	];
+
+	$item = ['host_id' => 7, 'hostname' => 'host1', 'snmp_community' => '4', 'snmp_password' => '', 'snmp_priv_passphrase' => ''];
+
+	expect(ping_and_reindex_check($item, false, 25))->toBeFalse();
+
+	$lines = array_values(array_filter($GLOBALS['cmd_mask_log'], function ($line) {
+		return str_contains($line, 'RECACHE ASSERT');
+	}));
+
+	expect($lines)->toHaveCount(1)
+		->and($lines[0])->toEndWith("RECACHE ASSERT FAILED '42=1");
+});
 
 test('cmd.php masks the credentials in every recache log line that names the command', function () {
 	$GLOBALS['cmd_device_reply'] = '42';

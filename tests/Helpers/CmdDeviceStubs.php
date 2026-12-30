@@ -10,6 +10,7 @@
  * $GLOBALS['cmd_device_reply']   is the Script Server reply.
  * $GLOBALS['cmd_device_reindex'] holds the poller_reindex rows.
  * $GLOBALS['cmd_device_inputs']  holds the input fields of the script data input methods.
+ * $GLOBALS['cmd_device_executed'] records the statements that were executed.
  */
 
 namespace CactiCmdDeviceFixture;
@@ -55,6 +56,8 @@ function db_fetch_assoc_prepared($sql, $params = []) {
 }
 
 function db_execute_prepared($sql, $params = [], $log = true, $db_conn = false) {
+	$GLOBALS['cmd_device_executed'][] = [$sql, $params];
+
 	return true;
 }
 
