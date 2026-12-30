@@ -44,7 +44,7 @@ function plugin_api_seed_permissions() : FakeMySQLPDO {
 
 	$conn = new FakeMySQLPDO();
 	$conn->exec('CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT)');
-	$conn->exec('CREATE TABLE user_auth (id INTEGER PRIMARY KEY, policy_graphs INTEGER, policy_hosts INTEGER, policy_graph_templates INTEGER, policy_trees INTEGER)');
+	$conn->exec('CREATE TABLE user_auth (id INTEGER PRIMARY KEY, username TEXT, enabled TEXT, policy_graphs INTEGER, policy_hosts INTEGER, policy_graph_templates INTEGER, policy_trees INTEGER)');
 	$conn->exec('CREATE TABLE user_auth_perms (user_id INTEGER, item_id INTEGER, type INTEGER)');
 	$conn->exec('CREATE TABLE user_auth_group (id INTEGER PRIMARY KEY, name TEXT, enabled TEXT, policy_graphs INTEGER, policy_hosts INTEGER, policy_graph_templates INTEGER, policy_trees INTEGER)');
 	$conn->exec('CREATE TABLE user_auth_group_members (group_id INTEGER, user_id INTEGER)');
@@ -54,7 +54,7 @@ function plugin_api_seed_permissions() : FakeMySQLPDO {
 	$conn->exec('CREATE TABLE graph_local (id INTEGER PRIMARY KEY, host_id INTEGER, graph_template_id INTEGER)');
 	$conn->exec('CREATE TABLE graph_templates (id INTEGER PRIMARY KEY, name TEXT)');
 
-	$conn->exec('INSERT INTO user_auth VALUES (' . PLUGIN_API_USER_ALL . ', 1, 1, 1, 1), (' . PLUGIN_API_USER_DENIED . ', 2, 2, 2, 1)');
+	$conn->exec('INSERT INTO user_auth (id, policy_graphs, policy_hosts, policy_graph_templates, policy_trees) VALUES (' . PLUGIN_API_USER_ALL . ', 1, 1, 1, 1), (' . PLUGIN_API_USER_DENIED . ', 2, 2, 2, 1)');
 	$conn->exec('INSERT INTO user_auth_perms VALUES (' . PLUGIN_API_USER_DENIED . ', 1, 3), (' . PLUGIN_API_USER_DENIED . ', 3, 3)');
 	$conn->exec("INSERT INTO host VALUES
 		(1, 'alpha', 'alpha.example', 1, 1, 3, '', '', 0),

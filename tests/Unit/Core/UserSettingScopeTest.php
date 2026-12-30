@@ -54,6 +54,8 @@ beforeEach(function () : void {
 
 	$conn = new FakeMySQLPDO();
 	$conn->exec('CREATE TABLE settings_user (user_id INTEGER, name TEXT, value TEXT, PRIMARY KEY (user_id, name))');
+	$conn->exec('CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT)');
+	$conn->exec('CREATE TABLE user_auth (id INTEGER PRIMARY KEY, username TEXT, enabled TEXT)');
 	$conn->exec("INSERT INTO settings_user VALUES (7, 'num_columns', '1'), (8, 'num_columns', '2')");
 
 	$database_hostname = 'user-setting-scope';
