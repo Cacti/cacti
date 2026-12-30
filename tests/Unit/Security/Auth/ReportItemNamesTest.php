@@ -138,6 +138,10 @@ function header(string $header) : void {
 	throw new ItemSaveRedirect($header);
 }
 
+// the save may check the request method first; these tests call it directly
+function csrf_require_post() : void {
+}
+
 function isrv(string $name) : bool {
 	return isset($GLOBALS['item_names_request'][$name]);
 }
