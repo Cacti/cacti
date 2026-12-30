@@ -164,8 +164,10 @@ function sql_save($save, $table) {
 		return $save['id'];
 	}
 	$id        = $save['id'] ?: 11;
+	// a column that is not in the save keeps its stored value
+	$locked    = $save['locked'] ?? (string) db_fetch_cell_prepared('SELECT locked FROM user_auth WHERE id = ?', [$id]);
 	$statement = $GLOBALS['pdo']->prepare('INSERT OR REPLACE INTO user_auth VALUES (?, ?, ?, ?, ?)');
-	$statement->execute([$id, $save['username'], $save['password'], $save['enabled'], $save['locked']]);
+	$statement->execute([$id, $save['username'], $save['password'], $save['enabled'], $locked]);
 
 	return $id;
 }

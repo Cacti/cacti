@@ -82,7 +82,8 @@ $pdo->exec("CREATE TABLE user_auth (id INTEGER PRIMARY KEY, username TEXT, passw
 	must_change_password TEXT, password_change TEXT, show_tree TEXT, show_list TEXT, show_preview TEXT, graph_settings TEXT, login_opts INTEGER,
 	password_history TEXT, enabled TEXT, lastlogin INTEGER, disabled_reason TEXT, reset_perms INTEGER, locked TEXT NOT NULL DEFAULT '',
 	failed_attempts INTEGER NOT NULL DEFAULT 0, lastfail INTEGER NOT NULL DEFAULT 0)");
-$pdo->prepare('INSERT INTO user_auth (' . implode(', ', array_keys($user)) . ') VALUES (?' . str_repeat(', ?', count($user) - 1) . ')')->execute(array_values($user));
+$pdo->prepare('INSERT INTO user_auth (id, username, password, realm, enabled, locked, failed_attempts, lastfail)
+	VALUES (:id, :username, :password, :realm, :enabled, :locked, :failed_attempts, :lastfail)')->execute($user);
 
 function probe_query(string $sql, array $params) : PDOStatement {
 	$statement = $GLOBALS['pdo']->prepare($sql);
@@ -369,7 +370,7 @@ foreach ($scenario['steps'] as $step) {
 
 			break;
 		case 'wait':
-			$pdo->exec('UPDATE user_auth SET lastfail = lastfail - ' . (int) $step[1] . ' WHERE lastfail > 0');
+			probe_query('UPDATE user_auth SET lastfail = lastfail - ? WHERE lastfail > 0', [$step[1]]);
 
 			break;
 		case 'signin-during-lock':
