@@ -1580,27 +1580,27 @@ function raiseMessage(title, header, detail, level) {
 	sessionMessage = {message: detail, level: level};
 
 	if (level == MESSAGE_LEVEL_ERROR) {
-		errorReasonTitle  = title;
-		errorOnPage       = header;
+		globalThis.errorReasonTitle  = title;
+		globalThis.errorOnPage       = header;
 	} else if (level == MESSAGE_LEVEL_MIXED) {
-		mixedOnPage       = header;
-		mixedReasonTitle  = title;
+		globalThis.mixedOnPage       = header;
+		globalThis.mixedReasonTitle  = title;
 	} else {
-		sessionMessageTitle = title;
-		sessionMessageSave  = header;
+		globalThis.sessionMessageTitle = title;
+		globalThis.sessionMessageSave  = header;
 	}
 
 	sessionMessageDisplay();
 
 	if (level == MESSAGE_LEVEL_ERROR) {
-		errorReasonTitle  = origErrorReasonTitle;
-		errorOnPage       = origErrorOnPage;
+		globalThis.errorReasonTitle  = origErrorReasonTitle;
+		globalThis.errorOnPage       = origErrorOnPage;
 	} else if (level == MESSAGE_LEVEL_MIXED) {
-		mixedOnPage      = origMixedOnPage;
-		mixedReasonTitle = origMixedReasonTitle;
+		globalThis.mixedOnPage      = origMixedOnPage;
+		globalThis.mixedReasonTitle = origMixedReasonTitle;
 	} else {
-		sessionMessageTitle = origSessionMessageTitle;
-		sessionMessageSave  = origSessionMessageSave;
+		globalThis.sessionMessageTitle = origSessionMessageTitle;
+		globalThis.sessionMessageSave  = origSessionMessageSave;
 	}
 
 	sessionMessage = origSessionMessage;
@@ -1609,7 +1609,7 @@ function raiseMessage(title, header, detail, level) {
 function sessionNoticesDisplay() {
 	if (typeof sessionNotices !== 'undefined' && Array.isArray(sessionNotices) && sessionNotices.length > 0) {
 		var currentNotices = sessionNotices;
-		sessionNotices = {};
+		globalThis.sessionNotices = {};
 
 		currentNotices.forEach(function (notice, index) {
 			var level   = MESSAGE_LEVEL_NONE;
@@ -1832,7 +1832,7 @@ function makeFiltersResponsive() {
 		$('div.cactiTableButton').closest('.cactiTable').not('#dqdebug').each(function () {
 			if ($(this).find('.filterTable').length) {
 				var filterHeader = $(this).closest('.cactiTable');
-				id = filterHeader.attr('id');
+				const id = filterHeader.attr('id');
 				var child = id + '_child';
 				var filterContents = $('#' + child);
 
@@ -1850,7 +1850,7 @@ function makeFiltersResponsive() {
 							event.preventDefault();
 							event.stopPropagation();
 
-							hScroll = !hScroll;
+							globalThis.hScroll = !hScroll;
 
 							postUrl({
 								url: urlPath + 'auth_profile.php?tab=general&action=update_data',
@@ -1920,9 +1920,8 @@ function makeFiltersResponsive() {
 				}
 
 				filterHeader.find('.cactiFilterState').rebind('click', function() {
-					id = $(this).closest('.cactiTable').attr('id');
-					child = id + '_child';
-					toggleFilterAndIcon(id, child, false);
+					const tableId = $(this).closest('.cactiTable').attr('id');
+					toggleFilterAndIcon(tableId, tableId + '_child', false);
 				});
 
 				if (typeof showHideFilter != 'undefined') {
@@ -3930,7 +3929,7 @@ function setupSortable() {
 				sortAdd = '&add=reset';
 			}
 
-			url = page + (page.indexOf('?') > 0 ? '&' : '?') +
+			const url = page + (page.indexOf('?') > 0 ? '&' : '?') +
 				'sort_column=' + column +
 				'&sort_direction=' + direction +
 				sortAdd;
@@ -4126,12 +4125,12 @@ function setupPageTimeout() {
 				document.location = urlPath + 'logout.php?action=timeout';
 			} else {
 				if (previousPage != '') {
-					refreshPage = previousPage;
+					globalThis.refreshPage = previousPage;
 				}
 
 				/* fix coner case with tree refresh */
 				if (refreshFunction == '') {
-					refreshPage = correctUrlParameters(refreshPage);
+					globalThis.refreshPage = correctUrlParameters(refreshPage);
 					loadUrl({ url: refreshPage });
 				} else {
 					var funct = refreshFunction.replace('()', '');
@@ -4935,8 +4934,8 @@ function clearGraphFilter() {
 }
 
 function closeDateFilters() {
-	date1Open = false;
-	date2Open = false;
+	globalThis.date1Open = false;
+	globalThis.date2Open = false;
 
 	$('#date1').datetimepicker('hide');
 	$('#date2').datetimepicker('hide');
@@ -5858,6 +5857,27 @@ $.widget('custom.languageselect', $.ui.selectmenu, {
 });
 
 // combobox example borrowed from jqueryui
+// Find the first nonempty parenthesized value without rescanning unmatched openings.
+function dropColorValue(label) {
+	const text = String(label);
+	let start = text.indexOf('(');
+
+	while (start !== -1) {
+		const end = text.indexOf(')', start + 1);
+		if (end === -1) {
+			return null;
+		}
+
+		if (end > start + 1) {
+			return text.slice(start + 1, end);
+		}
+
+		start = text.indexOf('(', end + 1);
+	}
+
+	return null;
+}
+
 $.widget('custom.dropcolor', {
 	_create: function () {
 		this.wrapper = $('<span style="display:inline-flex"><span class="ui-select-text"><div id="bgc" class="ui-icon color-icon" style="margin-left:2px;margin-right:3px;"></div></span></span>')
@@ -5872,11 +5892,10 @@ $.widget('custom.dropcolor', {
 	_createAutocomplete: function () {
 		var selected = this.element.children(':selected');
 		var value = selected.val() ? selected.text() : '';
-		var regExp = /\(([^)]+)\)/;
-		var hex = regExp.exec(value);
+		const hex = dropColorValue(value);
 
-		if (hex != null) {
-			this.wrapper.find('#bgc').css('background-color', '#' + hex[1]);
+		if (hex !== null) {
+			this.wrapper.find('#bgc').css('background-color', '#' + hex);
 		}
 		// GHSA-9x9h-2577-9w86: build the input as a node so a colour name cannot
 		// break out of the value attribute once the browser decodes the entities.
@@ -5902,15 +5921,13 @@ $.widget('custom.dropcolor', {
 				},
 				create: function () {
 					$(this).data('ui-autocomplete')._renderItem = function (ul, item) {
-						var regExp = /\(([^)]+)\)/;
-						var hex = regExp.exec(item.label);
+						const hex = dropColorValue(item.label);
 						// GHSA-9x9h-2577-9w86: item.label is plain text; drop the
 						// parseHTML round-trip that re-parses it as HTML.
 						var label = item.label;
 
 						if (hex !== null) {
-							var color = hex[1];
-							return $('<li>').attr('data-value', item.value).append($('<div>').append($('<span class="ui-icon color-icon">').css('background-color', '#' + color), document.createTextNode(label))).appendTo(ul);
+							return $('<li>').attr('data-value', item.value).append($('<div>').append($('<span class="ui-icon color-icon">').css('background-color', '#' + hex), document.createTextNode(label))).appendTo(ul);
 						} else {
 							return $('<li>').attr('data-value', item.value).append($('<div>').append($('<span class="ui-icon color-icon"></span>'), document.createTextNode(label))).appendTo(ul);
 						}
@@ -5936,18 +5953,9 @@ $.widget('custom.dropcolor', {
 	},
 
 	_select: function (event, ui) {
-		var regExp = /\(([^)]+)\)/;
-		var hex = regExp.exec(ui.item.label);
-		$(ui.item.option).attr('value');
-
-		if (hex !== null) {
-			var color = hex[1];
-			this.wrapper.find('#bgc').css('background-color', '#' + color);
-			this.wrapper.find('input').val(ui.item.value);
-		} else {
-			this.wrapper.find('#bgc').css('background-color', '');
-			this.wrapper.find('input').val(ui.item.value);
-		}
+		const hex = dropColorValue(ui.item.label);
+		this.wrapper.find('#bgc').css('background-color', hex === null ? '' : '#' + hex);
+		this.wrapper.find('input').val(ui.item.value);
 	},
 
 	_createShowAllButton: function () {
@@ -6547,8 +6555,6 @@ function setPing() {
 })(jQuery);
 
 function formValidate(formId, href) {
-	changed = false;
-
 	var formObj = $(formId);
 	if (formObj.length) {
 		formArray[formObj.attr('id')] = formObj.serializeForm();

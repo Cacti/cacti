@@ -698,6 +698,7 @@ test('dropcolor lists the options with their colours and shows the picked colour
 	await boot(page, {
 		body: '<select id="color"><option value="0">None</option><option value="1">Red (FF0000)</option><option value="2" selected>Blue (0000FF)</option></select>',
 	});
+	await run(page, layoutBlock('function dropColorValue(', 'function dropColorValue('));
 	await run(page, layoutBlock('$.widget(\'custom.dropcolor\', {', '$.widget(\'custom.dropcolor\', {'));
 	await page.evaluate(() => $('#color').dropcolor());
 

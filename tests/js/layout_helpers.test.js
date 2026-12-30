@@ -47,6 +47,16 @@ function load(name, context = {}) {
 	return vm.runInNewContext(`${extractFunction(name)}\n${name};`, context);
 }
 
+test('dropColorValue picks the first nonempty group and handles unmatched openings', () => {
+	const color = load('dropColorValue');
+	assert.equal(color('Red (FF0000)'), 'FF0000');
+	assert.equal(color('None'), null);
+	assert.equal(color('() (abc) (123)'), 'abc');
+	assert.equal(color('Nested ((abc))'), '(abc');
+	assert.equal(color('()'.repeat(5000) + '(def)'), 'def');
+	assert.equal(color('('.repeat(100000)), null);
+});
+
 test('escapeString neutralises the HTML metacharacters used for XSS', () => {
 	const escapeString = load('escapeString');
 
