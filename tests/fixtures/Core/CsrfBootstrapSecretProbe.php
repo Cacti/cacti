@@ -102,13 +102,13 @@ if (getenv('SIGNIN_DB_HOST')) {
 	$database = new PDO('mysql:host=' . getenv('SIGNIN_DB_HOST') . ';port=' . (getenv('SIGNIN_DB_PORT') ?: '3306') . ';charset=utf8mb4', getenv('SIGNIN_DB_USER') ?: 'root', getenv('SIGNIN_DB_PASSWORD') ?: '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION));
 	$name     = 'cacti_signin_' . bin2hex(random_bytes(8));
 
-	$database->exec("CREATE DATABASE `$name`");
+	$database->exec("CREATE DATABASE `$name`"); // NOSONAR the name is a fixed prefix and random hex digits made on the line above, not input
 
 	register_shutdown_function(static function () use ($database, $name) : void {
-		$database->exec("DROP DATABASE `$name`");
+		$database->exec("DROP DATABASE `$name`"); // NOSONAR the name is a fixed prefix and random hex digits made on the line above, not input
 	});
 
-	$database->exec("USE `$name`");
+	$database->exec("USE `$name`"); // NOSONAR the name is a fixed prefix and random hex digits made on the line above, not input
 
 	/* the installation table, so the probe has no schema of its own */
 	if (!preg_match('/CREATE TABLE settings \(.*?;\n/s', file_get_contents($repo . '/cacti.sql'), $match)) {

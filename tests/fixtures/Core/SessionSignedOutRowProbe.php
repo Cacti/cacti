@@ -109,13 +109,13 @@ if (getenv('SIGNIN_DB_HOST')) {
 
 	$name = 'cacti_signin_' . bin2hex(random_bytes(8));
 
-	Table::$database->exec("CREATE DATABASE `$name`");
+	Table::$database->exec("CREATE DATABASE `$name`"); // NOSONAR the name is a fixed prefix and random hex digits made on the line above, not input
 
 	register_shutdown_function(static function () use ($name) : void {
-		Table::$database->exec("DROP DATABASE `$name`");
+		Table::$database->exec("DROP DATABASE `$name`"); // NOSONAR the name is a fixed prefix and random hex digits made on the line above, not input
 	});
 
-	Table::$database->exec("USE `$name`");
+	Table::$database->exec("USE `$name`"); // NOSONAR the name is a fixed prefix and random hex digits made on the line above, not input
 
 	/* the installation table, so the probe has no schema of its own */
 	if (!preg_match('/CREATE TABLE `sessions` \(.*?;\n/s', file_get_contents(dirname(__DIR__, 3) . '/cacti.sql'), $match)) {
