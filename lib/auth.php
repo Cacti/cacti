@@ -47,9 +47,12 @@ if (!defined('CACTI_SECRET_TAG_LENGTH')) {
 
 /**
  * Clears a users security token
+ *
+ * The stored token is deleted even while remembered sign-ins are turned off,
+ * so it is no longer accepted once they are turned back on.
  */
 function clear_auth_cookie() : void {
-	if (isset($_COOKIE['cacti_remembers']) && read_config_option('auth_cache_enabled') == 'on') {
+	if (isset($_COOKIE['cacti_remembers'])) {
 		if (!is_string($_COOKIE['cacti_remembers'])) {
 			cacti_cookie_session_logout();
 
