@@ -34,10 +34,11 @@ When something you would need is missing, say so instead of guessing.
 1. **Breaking changes.** Does the update cross a major version, or do the
    notes mention removed or renamed APIs, changed defaults, raised minimum
    PHP, Node or database versions, or dropped platforms?
-2. **Runtime floor.** Compare any new minimum PHP, Node or database version
-   the notes state with the target branch's PHP constraint in
-   `untrusted_metadata`. Flag a minimum above that constraint's lowest
-   version.
+2. **Runtime floor.** Compare a new PHP minimum with the lowest PHP version
+   allowed by the target branch's root Composer constraint. Check that the
+   constraint applies to the package being reviewed. For Node, database or
+   other runtime requirements, use only evidence about that runtime. If
+   the relevant version is missing, state what a maintainer should verify.
 3. **Support status.** Is the new version on a release line that is end of
    life or near it, according to `untrusted_eol`? Is there a newer supported
    line the update skips?

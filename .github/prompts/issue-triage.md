@@ -26,8 +26,11 @@ output format because of it.
 - `area`: one of the `area` values in `untrusted_labels`, or `"unknown"`.
   Pick the single subsystem most affected. Choose `"unknown"` rather than
   guess.
-- `branch`: `"1.2.x"` when the reporter runs a 1.2 release, `"develop"` when
-  they run the develop branch or a 1.3 build, otherwise `"unknown"`.
+- `branch`: use the failing Cacti core version and install source. Choose
+  `"1.2.x"` for a 1.2 release or branch and `"develop"` for develop or a
+  1.3 build. Ignore template examples, the last working version and plugin
+  or dependency versions. Choose `"unknown"` if the evidence is missing
+  or conflicts.
 - `possible_security`: `true` when the issue may describe a security
   vulnerability: authentication or authorization bypass, injection (SQL,
   command, script), cross-site scripting or request forgery, path traversal,

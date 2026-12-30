@@ -57,10 +57,10 @@ You cannot search the repository or open other files. Judge only what the input 
 
 Using one of these correctly is not a finding. Using a raw sink instead, or using a helper in the wrong context, can be.
 
-- **Request input:** `get_filter_request_var()` validates a value (integer by default, or the given filter) and caches it. Later `get_request_var()` and `get_nfilter_request_var()` calls for the same name return the validated value. `get_nfilter_request_var()` without a prior `get_filter_request_var()` for that name returns the raw value.
+- **Request input:** Trace the same name through each path to the read. `get_filter_request_var()` (`gfrv()`) validates with the selected filter and caches the result. The typed `request_int()`, `request_bool()`, `request_enum()` and `request_string()` helpers have different contracts. Check which validation the caller needs. Later `grv()` and `gnrv()` reads reuse a cached value unless a write replaces it. A getter alone does not validate input.
 - **SQL:** `db_execute_prepared()`, `db_fetch_assoc_prepared()`, `db_fetch_row_prepared()` and `db_fetch_cell_prepared()` with bound parameters. `db_qstr()` quotes a literal. Identifiers cannot be bound, so a column or sort direction from input needs an allowlist or `get_order_string()`.
-- **HTML output:** `html_escape()`, `htmle()` and `html_escape_request_var()`.
-- **Shell arguments:** `cacti_escapeshellarg()`.
+- **HTML output:** Check the destination. Use `html_escape()`, `htmle()` or `html_escape_request_var()` for HTML text and `html_escape_attr()` for a quoted attribute. URL and JavaScript contexts have additional requirements.
+- **Commands:** `CactiProcess::run()` accepts an argument array without a shell. Check executable selection and option validation. For shell commands, check individual arguments for appropriate quoting, such as `cacti_escapeshellarg()`.
 - **File paths:** `validate_relative_path_within()` keeps a relative path inside a base directory.
 - **CSRF:** `csrf_check()` and the other `csrf_*` functions in `include/csrf.php`. State-changing actions should accept POST only.
 
