@@ -77,15 +77,18 @@ function csrf_startup() {
  * @return string The secret.
  */
 function cacti_csrf_bootstrap_secret() {
+	global $config;
+
 	$secret = read_config_option('csrf_secret', true);
 
 	if (!cacti_csrf_secret_is_valid($secret)) {
 		/* A valid secret that another request stored first is kept, so both use the same one.
-		   Not logged: a failure message can echo the value. */
+		   LENGTH() counts bytes, as cacti_csrf_secret_is_valid() does. Not logged: a failure
+		   message can echo the value. */
 		db_execute_prepared('INSERT INTO settings
 			(name, value)
 			VALUES (?, ?)
-			ON DUPLICATE KEY UPDATE value = IF(LENGTH(value) >= 32, value, VALUES(value))',
+			ON DUPLICATE KEY UPDATE value = IF(LENGTH(value) BETWEEN 32 AND 4096, value, VALUES(value))',
 			array('csrf_secret', csrf_generate_secret()), false);
 
 		$secret = read_config_option('csrf_secret', true);
@@ -95,7 +98,10 @@ function cacti_csrf_bootstrap_secret() {
 		return $secret;
 	}
 
-	/* The settings table did not take the secret: keep one for this session. */
+	/* The settings table did not take the secret: keep one for this session.
+	   csrf_error_callback() reports it if a form is then refused. */
+	$config['csrf_secret_unstored'] = true;
+
 	if (empty($_SESSION['cacti_bootstrap_csrf_secret'])) {
 		$_SESSION['cacti_bootstrap_csrf_secret'] = csrf_generate_secret();
 	}
@@ -252,6 +258,16 @@ function cacti_csrf_external_path_is_safe($path) {
  * @return void No value is returned.
  */
 function csrf_error_callback() {
+	global $config;
+
+	/* Reported without the secret, and once for a session that is kept. A request for a
+	   page never writes the line. */
+	if (!empty($config['csrf_secret_unstored']) && empty($_SESSION['cacti_csrf_secret_reported'])) {
+		$_SESSION['cacti_csrf_secret_reported'] = true;
+
+		cacti_log('WARNING: The CSRF secret could not be stored in the settings table. Forms can be refused until it is stored; run cli/refresh_csrf.php to store it.', false, 'WEBUI');
+	}
+
 	// Resolve session fixation for PHP 5.4
 	if (session_status() === PHP_SESSION_ACTIVE) {
 		session_regenerate_id(true);

@@ -22,14 +22,10 @@
  * include/csrf.php over two requests.
  */
 
+require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
+
 function csrf_bootstrap_secret_probe(array $options) : array {
-	$probe  = dirname(__DIR__, 3) . '/fixtures/CsrfBootstrapSecretProbe.php';
-	$output = shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($probe) . ' ' . escapeshellarg(dirname(__DIR__, 4)) . ' ' . escapeshellarg(json_encode($options)) . ' 2>&1');
-	$report = json_decode(trim((string) $output), true);
-
-	expect($report)->toBeArray((string) $output);
-
-	return $report;
+	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/CsrfBootstrapSecretProbe.php', array(json_encode($options)));
 }
 
 test('a form token is accepted on the next request when no secret is stored and the session is not kept', function (bool $pending) {
@@ -62,13 +58,29 @@ test('a secret that another request stored first is kept and used', function () 
 		->and($report['valid'])->toBeTrue();
 });
 
-test('a stored value that is too short to be a secret is replaced', function () {
-	$report = csrf_bootstrap_secret_probe(array('stored' => 'short'));
+test('a stored value that is not a secret is replaced', function (string $stored) {
+	$report = csrf_bootstrap_secret_probe(array('stored' => $stored));
 
 	expect($report['stored_valid'])->toBeTrue()
 		->and($report['kept_stored'])->toBeFalse()
+		->and($report['writes'])->toBe(1)
 		->and($report['valid'])->toBeTrue();
-});
+})->with(array(
+	'31 bytes'   => array('short'),
+	'4097 bytes' => array('long'),
+));
+
+test('a stored secret of the shortest and of the longest length is kept', function (string $stored) {
+	$report = csrf_bootstrap_secret_probe(array('stored' => $stored));
+
+	expect($report['kept_stored'])->toBeTrue()
+		->and($report['stored_used'])->toBeTrue()
+		->and($report['writes'])->toBe(0)
+		->and($report['valid'])->toBeTrue();
+})->with(array(
+	'32 bytes in 16 characters'     => array('shortest'),
+	'4096 bytes in 1024 characters' => array('longest'),
+));
 
 test('a stored secret is used as it is and nothing is written', function () {
 	$report = csrf_bootstrap_secret_probe(array('stored' => 'valid'));
@@ -103,5 +115,43 @@ test('a missing external secret is bridged by the stored secret only while an in
 	expect($pending['valid'])->toBeTrue()
 		->and($pending['stored_used'])->toBeTrue()
 		->and($pending['writes'])->toBe(1)
-		->and($running)->toBe(array('refused' => true, 'writes' => 0, 'stored' => false));
+		->and($running['refused'])->toBeTrue()
+		->and($running['writes'])->toBe(0)
+		->and($running['stored'])->toBeFalse();
+});
+
+test('a form post refused while the secret could not be stored is reported once for a session that is kept', function () {
+	$first = csrf_bootstrap_secret_probe(array('writable' => false, 'session' => 'kept', 'post' => 'invalid'));
+	$again = csrf_bootstrap_secret_probe(array('writable' => false, 'session' => 'kept', 'post' => 'invalid', 'carried' => $first['session']));
+
+	expect($first['timeout'])->toBeTrue()
+		->and($first['log'])->toHaveCount(1)
+		->and($first['log'][0])->toContain('WARNING: The CSRF secret could not be stored')
+		->and($first['log'][0])->toContain('cli/refresh_csrf.php')
+		->and($first['log'][0])->not->toContain($first['session']['cacti_bootstrap_csrf_secret'])
+		->and($again['timeout'])->toBeTrue()
+		->and($again['log'])->toBe(array());
+});
+
+test('the sign-in post that is refused because the session secret did not reach it is reported', function () {
+	$report = csrf_bootstrap_secret_probe(array('writable' => false, 'session' => 'lost', 'post' => 'own'));
+
+	expect($report['timeout'])->toBeTrue()
+		->and($report['log'])->toHaveCount(1)
+		->and($report['log'][0])->toContain('WARNING: The CSRF secret could not be stored');
+});
+
+test('nothing is reported for a page request, an accepted form post, or a refused form post of a site with a stored secret', function () {
+	$page     = csrf_bootstrap_secret_probe(array('writable' => false, 'session' => 'kept'));
+	$accepted = csrf_bootstrap_secret_probe(array('writable' => false, 'session' => 'kept', 'post' => 'own'));
+	$stored   = csrf_bootstrap_secret_probe(array('stored' => 'valid', 'post' => 'invalid'));
+	$first    = csrf_bootstrap_secret_probe(array('post' => 'invalid'));
+
+	expect($page['log'])->toBe(array())
+		->and($accepted['valid'])->toBeTrue()
+		->and($accepted['log'])->toBe(array())
+		->and($stored['timeout'])->toBeTrue()
+		->and($stored['log'])->toBe(array())
+		->and($first['timeout'])->toBeTrue()
+		->and($first['log'])->toBe(array());
 });

@@ -71,6 +71,11 @@ if [[ -f tests/fixtures/Core/ForcedPasswordChangeProbe.php ]]; then
 	run_probe ForcedPasswordChangeProbe.php forced-login-refused "{\"mode\":\"login\",$forced_login,\"user\":{$forced_account,\"password_change\":\"\"}}" > /dev/null
 	run_probe ForcedPasswordChangeProbe.php forced-login-refused-nolastfail "{\"mode\":\"login\",\"lastfail\":false,$forced_login,\"user\":{$forced_account,\"password_change\":\"\"}}" > /dev/null
 fi
+if [[ -f tests/fixtures/Core/CsrfBootstrapSecretProbe.php ]]; then
+	run_probe CsrfBootstrapSecretProbe.php csrf-secret-stored '{}' > /dev/null
+	run_probe CsrfBootstrapSecretProbe.php csrf-secret-kept '{"stored":"valid","post":"own"}' > /dev/null
+	run_probe CsrfBootstrapSecretProbe.php csrf-secret-unstored '{"writable":false,"session":"kept","post":"invalid"}' > /dev/null
+fi
 if [[ -f tests/fixtures/Core/StoredTextAndPasswordHint.php ]]; then
 	run_probe StoredTextAndPasswordHint.php stored-text-password-hint
 fi
