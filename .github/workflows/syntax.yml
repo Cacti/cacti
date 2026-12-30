@@ -109,14 +109,6 @@ jobs:
         CACTI_TEST_MYSQL_PASS: cactiroot
       run: php vendor/bin/pest --configuration=phpunit.xml Unit/Core/Cli/ReorderDataQueryTest.php --fail-on-skipped --colors=never
 
-    - name: Run bound SQL value contracts
-      working-directory: tests
-      env:
-        BIND_DB_HOST: 127.0.0.1
-        BIND_DB_USER: root
-        BIND_DB_PASSWORD: cactiroot
-      run: php vendor/bin/pest --configuration=phpunit.xml Integration/BindSqlValuesMariaDbTest.php --colors=never
-
     - name: Run sign-in secret and session row contracts
       working-directory: tests
       env:
@@ -125,6 +117,14 @@ jobs:
         SIGNIN_DB_USER: root
         SIGNIN_DB_PASSWORD: cactiroot
       run: php vendor/bin/pest --configuration=phpunit.xml Integration/SignInSecretAndSessionRowMariaDbTest.php Unit/Security/Csrf/BootstrapSecretStoredTest.php Unit/Security/Session/SessionSignedOutRowTest.php --fail-on-skipped --colors=never
+
+    - name: Run bound SQL value contracts
+      working-directory: tests
+      env:
+        BIND_DB_HOST: 127.0.0.1
+        BIND_DB_USER: root
+        BIND_DB_PASSWORD: cactiroot
+      run: php vendor/bin/pest --configuration=phpunit.xml Integration/BindSqlValuesMariaDbTest.php --colors=never
 
     - name: Run graph filter permission contracts
       working-directory: tests
