@@ -208,6 +208,10 @@ function data_source_authorized(int $id) : bool {
 	return true;
 }
 
+function host_denied_devices(array $host_ids) : array {
+	return [];
+}
+
 function api_plugin_hook_function(string $name, mixed $data = '') : mixed {
 	return $data;
 }

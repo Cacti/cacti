@@ -34,6 +34,11 @@ function draw_hosts_filter(bool $render = false) : void {
 	$GLOBALS['trace']['filter'] = $render;
 }
 
+// The user has no device restrictions.
+function host_denied_devices(array $host_ids) : array {
+	return [];
+}
+
 function get_device_records(int &$total_rows, int $rows) : mixed {
 	$GLOBALS['trace']['rows'] = $rows;
 	$total_rows               = cacti_sizeof($GLOBALS['devices']);

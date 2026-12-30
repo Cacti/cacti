@@ -53,6 +53,15 @@ function api_plugin_hook_function(string $name, array $args) : void {
 	$GLOBALS['hooks'][] = [$name, $args];
 }
 
+// The user has no device restrictions.
+function host_require_manageable(string $variable) : mixed {
+	return gfrv($variable);
+}
+
+function host_denied_devices(array $host_ids) : array {
+	return [];
+}
+
 function sql_save(...$args) : never {
 	throw new \RuntimeException('Invalid Site reached storage');
 }
