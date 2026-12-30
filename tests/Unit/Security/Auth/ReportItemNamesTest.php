@@ -20,7 +20,9 @@ namespace CactiReportItemNamesFixture;
  * keeps the saved tree and branch. The branch list that replaces the one in the
  * form when the user picks another tree is sent with the form too. A tree that
  * is not published is in no navigation, so a report item neither names it nor
- * is saved with it, whoever the user is.
+ * is saved with it, whoever the user is. A graph or device item is saved only
+ * with a graph or device the user may view, and the item form names a saved
+ * graph, device or graph template by the same rule as the item list.
  */
 
 require_once dirname(__DIR__, 3) . '/Helpers/RequestCoverage.php';
@@ -372,6 +374,51 @@ test('a tree item is saved only with a tree the user may view', function () : vo
 
 	expect(item_names_save(['tree_id' => '1', 'branch_id' => '16'])[1])->toBe([]);
 });
+
+test('a graph or device item is saved only with a graph or device the user may view', function (array $request, array $restricted) : void {
+	[$saved, $fields] = item_names_save($request);
+
+	expect($fields)->toBe($restricted)
+		->and($saved === null)->toBe($restricted !== []);
+
+	$GLOBALS['item_names_unrestricted'] = true;
+
+	[$saved, $fields] = item_names_save($request);
+
+	expect($fields)->toBe([])
+		->and(array_intersect_key($saved, $request))->toEqual($request);
+})->with([
+	'a permitted graph'                             => [['item_type' => '1', 'local_graph_id' => '2'], []],
+	'another graph'                                 => [['item_type' => '1', 'local_graph_id' => '3'], ['local_graph_id']],
+	'a permitted graph with other filters'          => [['item_type' => '1', 'local_graph_id' => '2', 'host_id' => '1', 'graph_template_id' => '1'], []],
+	'a permitted device'                            => [['item_type' => '5', 'host_id' => '2', 'graph_template_id' => '2'], []],
+	'another device'                                => [['item_type' => '5', 'host_id' => '1', 'graph_template_id' => '2'], ['host_id']],
+	'a permitted device and another graph template' => [['item_type' => '5', 'host_id' => '2', 'graph_template_id' => '1'], []],
+	'any device'                                    => [['item_type' => '5', 'host_id' => '-1', 'graph_template_id' => '-1'], []],
+	'no device'                                     => [['item_type' => '5', 'host_id' => '0'], []],
+	'a text item with other fields'                 => [['item_type' => '2', 'item_text' => 'text', 'local_graph_id' => '3', 'host_id' => '1'], []],
+]);
+
+test('the item form names a saved graph, device and graph template only when the user may view them', function (array $item, array $restricted, array $unrestricted) : void {
+	$names = static function () use ($item) : array {
+		$vars = cacti_fixture_source_block(dirname(__DIR__, 4) . '/lib/html_reports.php', __NAMESPACE__, '/^(\t\/\/ Initialize for AutoComplete Values from existing Report Item\n.*?\$title_cache = __\(\'None\'\);\n\t\}\n)/ms',
+			['report_item' => $item, 'host_description' => '', 'graph_template_description' => '']);
+
+		return [$vars['host_description'], $vars['graph_template_description'], $vars['title_cache']];
+	};
+
+	expect($names())->toBe($restricted);
+
+	$GLOBALS['item_names_unrestricted'] = true;
+
+	expect($names())->toBe($unrestricted);
+})->with([
+	'permitted objects' => [['host_id' => 2, 'graph_template_id' => 2, 'local_graph_id' => 2], ['host-2', 'template-2', 'graph-2'], ['host-2', 'template-2', 'graph-2']],
+	'other objects'     => [['host_id' => 1, 'graph_template_id' => 1, 'local_graph_id' => 3], ['Restricted', 'Restricted', 'Restricted'], ['host-1', 'template-1', 'graph-3']],
+	'deleted objects'   => [['host_id' => 99, 'graph_template_id' => 99, 'local_graph_id' => 99], ['Deleted', 'Deleted', 'Deleted'], ['Deleted', 'Deleted', 'Deleted']],
+	'any object'        => [['host_id' => '-1', 'graph_template_id' => '-1', 'local_graph_id' => 0], ['Any', 'Any', 'None'], ['Any', 'Any', 'None']],
+	'no object'         => [['host_id' => '0', 'graph_template_id' => '0', 'local_graph_id' => 0], ['None', 'None', 'None'], ['None', 'None', 'None']],
+]);
 
 test('an item of another type is saved whatever its tree fields hold', function () : void {
 	[$saved, $fields] = item_names_save(['item_type' => '1', 'local_graph_id' => '2', 'tree_id' => '4', 'branch_id' => '40']);
