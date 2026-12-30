@@ -12,9 +12,9 @@
  +-------------------------------------------------------------------------+
 */
 
+use Cacti\Lock\Backend\DatabaseBackend;
 use Cacti\Plugin\PluginInstaller;
 use Psr\Log\AbstractLogger;
-use Symfony\Component\Lock\Store\PdoStore;
 
 require_once __DIR__ . '/FakeMySQLPDO.php';
 
@@ -77,11 +77,11 @@ final class PluginServiceHarness {
 		$_SESSION[SESS_MESSAGES]           = [];
 
 		// The default lock factory uses Cacti's own connection.
-		(new PdoStore($this->db, ['db_table' => CactiProcessLock::TABLE]))->createTable();
+		(new DatabaseBackend($this->db, CactiProcessLock::TABLE))->createTable();
 
 		$this->lockDb = new PDO('sqlite:' . $this->root . '/locks.sqlite');
 		$this->lockDb->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-		(new PdoStore($this->lockDb, ['db_table' => CactiProcessLock::TABLE]))->createTable();
+		(new DatabaseBackend($this->lockDb, CactiProcessLock::TABLE))->createTable();
 
 		$this->logger = new class extends AbstractLogger {
 			/** @var list<array{string, string}> */

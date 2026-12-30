@@ -19,8 +19,9 @@
 
 use Cacti\Cache\SharedCache;
 use Cacti\Clock\Clock;
-use Symfony\Component\Lock\LockFactory;
-use Symfony\Component\Lock\Store\FlockStore;
+use Cacti\Lock\Backend\FileBackend;
+use Cacti\Lock\Locker;
+use Cacti\Lock\TakeOutcome;
 
 require_once __DIR__ . '/cache.php';
 
@@ -32,6 +33,9 @@ require_once __DIR__ . '/cache.php';
  * @phpstan-type Result array{id: string, owner: string, scope: string, poller_id: int, status: string, reason: string, observed_at: ?int, duration_ms: ?int, stale: bool, summary: string, next_step: ?string}
  */
 final class CactiHealth {
+	/** The lock directory under the cache path, apart from cache/locks so a refresh run as another user cannot claim the poller's run lock directory. */
+	public const string LOCK_DIRECTORY = 'health';
+
 	private const LIMIT = 16;
 
 	/** @var array<string, array{probe: callable(int): string, labels: array<string, Label>, ttl: int}> */
@@ -213,9 +217,9 @@ final class CactiHealth {
 
 		require_once __DIR__ . '/CactiHealthRunner.php';
 
-		$lock = (new LockFactory(new FlockStore(CACTI_PATH_CACHE)))->createLock('health_' . POLLER_ID);
+		$lock = (new Locker(new FileBackend(CACTI_PATH_CACHE . '/' . self::LOCK_DIRECTORY)))->lock('health_' . POLLER_ID, null);
 
-		if (!$lock->acquire()) {
+		if ($lock->take() !== TakeOutcome::Taken) {
 			return false;
 		}
 

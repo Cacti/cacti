@@ -165,6 +165,9 @@ fs_write	./lib/CactiFilesystem.php			self::default()->writeFile($filename, $cont
 fs_write	./lib/CactiProcess.php					$reader  = fopen($file, 'rb');
 fs_write	./lib/Logging/JsonFile.php					$stream = fopen($path, 'x+b');
 fs_write	./lib/Logging/JsonFile.php				$stream = fopen($path, 'r+b');
+fs_write	./lib/Lock/Backend/FileBackend.php					$created = self::quietly(static fn () : mixed => fopen($file, 'x'), $error);
+fs_write	./lib/Lock/Backend/FileBackend.php				?: self::quietly(static fn () : mixed => fopen($file, 'r' . $flags), $error)
+fs_write	./lib/Lock/Backend/FileBackend.php			$handle = self::quietly(static fn () : mixed => fopen($file, 'r+' . $flags), $error)
 fs_write	./lib/SnmpStateStore.php			$written = file_put_contents($temp, $data, LOCK_EX);
 fs_write	./lib/api_device.php							if (file_put_contents($new_xmlfile, $data) === false) {
 fs_write	./lib/boost.php								if ($fileptr = fopen($cache_file, 'rb')) {

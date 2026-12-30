@@ -17,9 +17,10 @@
  +-------------------------------------------------------------------------+
  */
 
-use Symfony\Component\Lock\LockFactory;
-use Symfony\Component\Lock\LockInterface;
-use Symfony\Component\Lock\Store\PdoStore;
+use Cacti\Lock\Backend\DatabaseBackend;
+use Cacti\Lock\Locker;
+use Cacti\Lock\LockHandle;
+use Cacti\Lock\TakeOutcome;
 
 /**
  * Short-lived, database-backed mutex for one Cacti process-registry key.
@@ -27,17 +28,29 @@ use Symfony\Component\Lock\Store\PdoStore;
  * The processes table remains the source of lifecycle, PID and timeout
  * information. This lock only serializes admission for one logical registry
  * row so two contenders cannot both observe an empty row and start.
+ *
+ * The lock is a row in the process_locks table with a TTL second lease, so
+ * a holder that dies inside the admission window blocks that task for at
+ * most TTL seconds.
  */
 final class CactiProcessLock {
-	public const TABLE = 'process_locks';
-	public const TTL   = 30;
+	public const string TABLE = 'process_locks';
+	public const int TTL      = 30;
 
-	private LockInterface $lock;
-	private ?PDO $connection;
+	private readonly LockHandle $handle;
 
-	public function __construct(LockFactory $factory, string $tasktype, string $taskname, int $taskid, ?PDO $connection = null, int $ttl = self::TTL) {
-		$this->lock       = $factory->createLock(self::key($tasktype, $taskname, $taskid), $ttl);
-		$this->connection = $connection;
+	/**
+	 * Callers written for the earlier signature may still pass the PDO
+	 * connection as the fifth argument; it is not needed any more.
+	 *
+	 * @param Locker       $locker   The lock service.
+	 * @param string       $tasktype The task type.
+	 * @param string       $taskname The task name.
+	 * @param int          $taskid   The task id.
+	 * @param int|PDO|null $ttl      Seconds the lock lasts; anything but a number means the default.
+	 */
+	public function __construct(Locker $locker, string $tasktype, string $taskname, int $taskid, int|PDO|null $ttl = self::TTL) {
+		$this->handle = $locker->lock(self::key($tasktype, $taskname, $taskid), is_int($ttl) ? $ttl : self::TTL);
 	}
 
 	/**
@@ -52,12 +65,7 @@ final class CactiProcessLock {
 	 * @return self The lock.
 	 */
 	public static function fromPdo(PDO $connection, string $tasktype, string $taskname, int $taskid, int $ttl = self::TTL) : self {
-		$store = self::withExceptionMode(
-			$connection,
-			static fn () : PdoStore => new PdoStore($connection, ['db_table' => self::TABLE], 0.01, $ttl)
-		);
-
-		return new self(new LockFactory($store), $tasktype, $taskname, $taskid, $connection, $ttl);
+		return new self(new Locker(new DatabaseBackend($connection, self::TABLE, $ttl)), $tasktype, $taskname, $taskid, $ttl);
 	}
 
 	public static function key(string $tasktype, string $taskname, int $taskid) : string {
@@ -65,36 +73,10 @@ final class CactiProcessLock {
 	}
 
 	public function acquire() : bool {
-		return $this->runWithRequiredMode(fn () : bool => $this->lock->acquire());
+		return $this->handle->take() === TakeOutcome::Taken;
 	}
 
 	public function release() : void {
-		$this->runWithRequiredMode(function () : void {
-			$this->lock->release();
-		});
-	}
-
-	private function runWithRequiredMode(callable $operation) : mixed {
-		if ($this->connection === null) {
-			return $operation();
-		}
-
-		return self::withExceptionMode($this->connection, $operation);
-	}
-
-	private static function withExceptionMode(PDO $connection, callable $operation) : mixed {
-		$original = $connection->getAttribute(PDO::ATTR_ERRMODE);
-
-		if ($original !== PDO::ERRMODE_EXCEPTION) {
-			$connection->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-		}
-
-		try {
-			return $operation();
-		} finally {
-			if ($original !== PDO::ERRMODE_EXCEPTION) {
-				$connection->setAttribute(PDO::ATTR_ERRMODE, $original);
-			}
-		}
+		$this->handle->release();
 	}
 }
