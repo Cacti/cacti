@@ -224,6 +224,49 @@ test('the New Graphs page reloads a data query only on a device the user may use
 		->and(aggregate_new_graphs_request(1, 'graphs_new', 'host_reload_query', ['host_id' => 2, 'id' => 4])['applied'])->toBe([['reindex', 2, 4]]);
 })->skip($skip, $why);
 
+test('the New Graphs page shows only a device the user may use', function (int $method) {
+	$page = static fn (int $user_id, array $request) : array => aggregate_new_graphs_request($user_id, 'graphs_new', 'new_graphs_page', $request + ['graph_type' => -1, 'graph_auth_method' => $method]);
+	$view = static fn (int $device, string $title) : array => ['applied' => [], 'messages' => [], 'headers' => [], 'device' => $device, 'title' => 'New Graphs for ' . $title];
+
+	$none     = $view(0, 'None Host Type');
+	$own      = $view(3, '[ OWN-DEVICE ] (192.0.2.3 )');
+	$disabled = $view(6, '[ OWN-DISABLED-DEVICE ] (192.0.2.6 )');
+	$other    = $view(2, '[ OTHER-DEVICE ] (192.0.2.2 )');
+
+	foreach ([5, 7] as $user_id) {
+		expect($page($user_id, ['host_id' => 2]))->toBe(aggregate_new_graphs_denied('graphs_new'), "user $user_id")
+			->and($page($user_id, ['host_id' => 3]))->toBe($own)
+			->and($page($user_id, ['host_id' => 6]))->toBe($disabled)
+			->and($page($user_id, ['host_id' => 0]))->toBe($none)
+			// the page a refused request returns to
+			->and($page($user_id, []))->toBe($own)
+			->and($page($user_id, ['host_id' => '']))->toBe($own)
+			// a device the session remembers, before and after its permission was removed
+			->and($page($user_id, ['session_host_id' => 6]))->toBe($disabled)
+			->and($page($user_id, ['session_host_id' => 2]))->toBe($own);
+	}
+
+	// a user without restrictions
+	expect($page(1, []))->toBe($other)
+		->and($page(1, ['host_id' => 2]))->toBe($other)
+		->and($page(1, ['host_id' => 6]))->toBe($disabled)
+		->and($page(1, ['host_id' => 0]))->toBe($none);
+})->with(['Permissive' => [1], 'Device Based' => [3]])->skip($skip, $why);
+
+test('the New Graphs page opens without a device for a user who may use none', function (int $method) {
+	$request = ['graph_type' => -1, 'graph_auth_method' => $method];
+
+	expect(aggregate_new_graphs_request(5, 'graphs_new', 'new_graphs_page', $request + ['host_id' => 3]))->toBe(aggregate_new_graphs_denied('graphs_new'));
+
+	foreach ([[], ['session_host_id' => 2], ['host_id' => 0]] as $device) {
+		$result = aggregate_new_graphs_request(5, 'graphs_new', 'new_graphs_page', $request + $device);
+
+		expect($result['device'])->toBe(0)->and($result['title'])->toBe('New Graphs for None Host Type')->and($result['headers'])->toBe([]);
+	}
+
+	expect(aggregate_new_graphs_request(1, 'graphs_new', 'new_graphs_page', $request)['device'])->toBe(2);
+})->with(['Restrictive' => [2], 'Graph Template Based' => [4]])->skip($skip, $why);
+
 test('the lists of the Aggregate Graphs page show only the graphs the user may manage', function () {
 	$list  = static fn (int $user_id, array $request = []) : array => aggregate_new_graphs_request($user_id, 'aggregate_graphs', 'aggregate_graph', $request)['listed'];
 	$items = static fn (int $user_id, array $request = []) : array => aggregate_new_graphs_request($user_id, 'aggregate_graphs', 'aggregate_items', $request + ['id' => 21, 'matching' => 'false'])['listed'];

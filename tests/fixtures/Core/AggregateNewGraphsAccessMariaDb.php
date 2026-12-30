@@ -22,8 +22,10 @@
  *
  * The functions are form_actions and form_save of the first two pages,
  * host_reload_query of graphs_new.php, the lists aggregate_graph and
- * aggregate_items, and form_actions of graphs.php. The page "auth" answers with
- * lib/auth.php alone: manageable_graphs and new_aggregate_graph. The request
+ * aggregate_items, and form_actions of graphs.php. The function new_graphs_page
+ * runs what graphs_new.php does without an action; the request value
+ * session_host_id is the device its session remembers. The page "auth" answers
+ * with lib/auth.php alone: manageable_graphs and new_aggregate_graph. The request
  * value graph_auth_method chooses the Graph Permission Method, Permissive (1)
  * without it.
  *
@@ -88,7 +90,9 @@ function set_request_var($name, $value) {
 
 function validate_store_request_vars($filters, $prefix) {
 	foreach ($filters as $name => $filter) {
-		$GLOBALS['request'][$name] = $GLOBALS['request'][$name] ?? $filter['default'];
+		$value = $GLOBALS['request'][$name] ?? $_SESSION[$prefix . '_' . $name] ?? $filter['default'];
+
+		$GLOBALS['request'][$name] = $value === '' ? $filter['default'] : $value;
 	}
 }
 
@@ -171,6 +175,7 @@ function form_end() {
 }
 
 function html_start_box($title) {
+	$GLOBALS['titles'][] = $title;
 }
 
 function html_end_box() {
@@ -329,6 +334,24 @@ function aggregate_graph_save($local_graph_id, $graph_template_id, $title) {
 	return 0;
 }
 
+/* the parts of graphs_new.php around the device it shows */
+function html_host_filter($host_id) {
+	$GLOBALS['out']['device'] = (int) $host_id;
+}
+
+function form_dropdown($name) {
+}
+
+function form_save_button($url) {
+}
+
+function load_current_session_value($name, $session, $default) {
+}
+
+function new_graphs_page() {
+	cacti_fixture_source_block($GLOBALS['root'] . '/graphs_new.php', __NAMESPACE__, '/^\tdefault:\n(.*?)^\t\tbreak;/ms');
+}
+
 /* what lib/auth.php answers, for the tests that compare a page with it */
 function manageable_graphs() {
 	foreach (db_fetch_assoc('SELECT local_graph_id, title_cache FROM graph_templates_graph ORDER BY title_cache') as $graph) {
@@ -354,7 +377,7 @@ foreach (array('is_graph_allowed', 'is_new_aggregate_graph_allowed', 'is_device_
 
 $pages = array(
 	'aggregate_graphs' => array('form_actions', 'form_save', 'aggregate_graph', 'aggregate_items'),
-	'graphs_new'       => array('form_save', 'host_reload_query'),
+	'graphs_new'       => array('form_save', 'host_reload_query', 'new_graphs_page'),
 	'graphs'           => array('form_actions'),
 	'auth'             => array('manageable_graphs', 'new_aggregate_graph'),
 );
@@ -370,7 +393,7 @@ if ($argv[2] != 'auth') {
 
 $db = lifecycle_db_open($root, array(
 	'user_auth', 'user_auth_perms', 'user_auth_group', 'user_auth_group_members', 'user_auth_group_perms',
-	'host', 'host_template', 'graph_local', 'graph_templates', 'graph_templates_graph', 'graph_tree',
+	'host', 'host_template', 'host_graph', 'host_snmp_query', 'snmp_query', 'snmp_query_graph', 'graph_local', 'graph_templates', 'graph_templates_graph', 'graph_tree',
 	'aggregate_graphs', 'aggregate_graphs_items', 'aggregate_graph_templates', 'aggregate_graph_templates_item',
 ));
 
@@ -401,6 +424,10 @@ if (strpos($argv[3], 'aggregate_') === 0 || $argv[3] == 'manageable_graphs') {
 	$GLOBALS['out']['listed'] = array();
 }
 
+if (isset($GLOBALS['request']['session_host_id'])) {
+	$_SESSION['sess_grn_host_id'] = $GLOBALS['request']['session_host_id'];
+}
+
 $_POST = $GLOBALS['request'];
 
 ob_start();
@@ -413,6 +440,11 @@ register_shutdown_function(static function () : void {
 		preg_match_all('/<li>([^<]*)<\/li>/', $page, $titles);
 
 		$GLOBALS['out']['offered'] = array($match[1] == '' ? array() : unserialize($match[1], array('allowed_classes' => false)), $titles[1]);
+	}
+
+	/* the title of the New Graphs page names its device */
+	if (isset($GLOBALS['out']['device'])) {
+		$GLOBALS['out']['title'] = $GLOBALS['titles'][0];
 	}
 
 	print json_encode($GLOBALS['out']);
