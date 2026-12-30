@@ -965,9 +965,10 @@ function rrdcheck_rrdtool_init() {
 
 	$rrdtool = trim((string) read_config_option('path_rrdtool'));
 
-	/* PHP 8.3 and later throw an error when the program name is empty */
-	if ($rrdtool === '') {
-		cacti_log('ERROR: Unable to start RRDtool for RRDcheck, the RRDtool path is not set', false, 'RRDCHECK');
+	/* without a shell, PHP 8.2 forks this process, and its database connection, before it finds out
+	 * that the program cannot start; later versions throw an error for an empty name */
+	if (!is_file($rrdtool) || !is_executable($rrdtool)) {
+		cacti_log("ERROR: Unable to start RRDtool for RRDcheck, RRDtool executable not found or not executable in path '$rrdtool'", false, 'RRDCHECK');
 
 		return array(false, false);
 	}

@@ -63,14 +63,21 @@ test('the configured RRDtool path is started as one program with only the pipe o
 	}
 });
 
-test('an RRDtool path that is not set is logged and starts nothing', function ($path) {
+test('an RRDtool path that is not an executable file is logged and starts nothing', function ($path) {
 	$GLOBALS['config']['cacti_server_os'] = $GLOBALS['config']['cacti_server_os'] ?? 'unix';
 	$GLOBALS['rrdcheck_launch_rrdtool']   = $path;
 	$GLOBALS['rrdcheck_launch_log']       = array();
 
 	expect(rrdcheck_rrdtool_init())->toBe(array(false, false))
-		->and($GLOBALS['rrdcheck_launch_log'])->toBe(array('ERROR: Unable to start RRDtool for RRDcheck, the RRDtool path is not set'));
-})->with(array('empty' => array(''), 'blank' => array(' '), 'missing' => array(null)));
+		->and($GLOBALS['rrdcheck_launch_log'])->toBe(array("ERROR: Unable to start RRDtool for RRDcheck, RRDtool executable not found or not executable in path '" . trim((string) $path) . "'"));
+})->with(array(
+	'empty'            => array(''),
+	'blank'            => array(' '),
+	'missing setting'  => array(null),
+	'no such file'     => array(__DIR__ . '/no-such-rrdtool'),
+	'directory'        => array(__DIR__),
+	'not executable'   => array(__FILE__),
+));
 
 test('closing an RRDtool process that never started does nothing', function () {
 	expect(rrdcheck_rrdtool_close(false))->toBeNull();
