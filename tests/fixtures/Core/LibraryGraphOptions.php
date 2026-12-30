@@ -80,7 +80,8 @@ function library_graph_options(int $graph, array $options): void {
 		db_execute_prepared('UPDATE graph_templates_item SET cdef_id = ?, vdef_id = ? WHERE id = ?', [$definition, $vdef, $item['id']]);
 		library_expect(preg_match('/VDEF:vdef\\w+=[\'"]?cdef\\w+,MAXIMUM/', library_graph_source($graph, $options)), 1, 'A calculated VDEF reads the CDEF series');
 		sql_save($item, 'graph_templates_item');
-		$realtime = rrdtool_function_graph($graph, '', $options + ['export_realtime' => true, 'print_source' => true]);
+		$cacheFile = read_config_option('realtime_cache_path') . '/user_' . hash('sha256', session_id()) . '_lgi_' . $graph . '.png';
+		$realtime  = rrdtool_function_graph($graph, '', $options + ['export_realtime' => $cacheFile, 'print_source' => true]);
 		library_expect(preg_match('/RRD file does not exist: .*\\/user_[0-9a-f]{64}_[0-9]+\\.rrd/', (string) $realtime), 1, 'Realtime graphs read only the per-session cache file: ' . var_export($realtime, true));
 		db_execute_prepared('DELETE FROM cdef_items WHERE cdef_id = ?', [$definition]);
 		sql_save(['id' => 0, 'hash' => bin2hex(random_bytes(16)), 'cdef_id' => $definition, 'sequence' => 1, 'type' => 6, 'value' => '|host_snmp_community|'], 'cdef_items');
