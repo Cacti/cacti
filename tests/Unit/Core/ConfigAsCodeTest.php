@@ -26,42 +26,12 @@
  */
 
 require_once __DIR__ . '/Templates/TemplateExchangeFixture.php';
+require_once dirname(__DIR__, 2) . '/fixtures/Core/ConfigAsCodeTables.php';
 require_once dirname(__DIR__, 3) . '/lib/export.php';
 require_once dirname(__DIR__, 3) . '/lib/import.php';
 require_once dirname(__DIR__, 3) . '/lib/xml.php';
 require_once dirname(__DIR__, 3) . '/lib/utility.php';
 require_once dirname(__DIR__, 3) . '/lib/config_as_code.php';
-
-/**
- * Creates the tables get_item_xml() and import_xml_data() use for CDEFs and
- * data input methods.
- * Run after template_exchange_wire(), which loads the form arrays.
- */
-function config_as_code_test_seed(PDO $conn) : void {
-	global $fields_cdef_edit, $fields_data_query_edit, $fields_data_query_item_edit;
-	global $fields_grprint_presets_edit, $fields_host_template_edit, $fields_profile_edit;
-	global $fields_data_input_edit, $fields_data_input_field_edit, $fields_data_input_field_edit_1;
-
-	// every table that import_xml_data() unions into its hash cache
-	foreach (['graph_templates', 'graph_templates_item', 'graph_template_input', 'data_template',
-		'data_template_rrd', 'snmp_query_graph_sv',
-		'snmp_query_graph_rrd_sv', 'vdef', 'vdef_items'] as $table) {
-		$conn->exec("CREATE TABLE $table (id INTEGER PRIMARY KEY, hash TEXT, name TEXT)");
-	}
-
-	$conn->exec('CREATE TABLE data_source_profiles_rra (id INTEGER PRIMARY KEY, data_source_profile_id INTEGER, name TEXT, steps INTEGER)');
-	$conn->exec('CREATE TABLE cdef_items (id INTEGER PRIMARY KEY, hash TEXT, cdef_id INTEGER, sequence INTEGER, type INTEGER, value TEXT)');
-
-	template_exchange_table($conn, 'cdef', ['id INTEGER PRIMARY KEY', 'hash TEXT'], $fields_cdef_edit);
-	template_exchange_table($conn, 'data_input', ['id INTEGER PRIMARY KEY', 'hash TEXT'], $fields_data_input_edit);
-	template_exchange_table($conn, 'data_input_fields', ['id INTEGER PRIMARY KEY', 'hash TEXT', 'data_input_id INTEGER', 'name TEXT', 'sequence INTEGER NOT NULL DEFAULT 0'],
-		$fields_data_input_field_edit + $fields_data_input_field_edit_1);
-	template_exchange_table($conn, 'snmp_query', ['id INTEGER PRIMARY KEY', 'hash TEXT'], $fields_data_query_edit);
-	template_exchange_table($conn, 'snmp_query_graph', ['id INTEGER PRIMARY KEY', 'hash TEXT', 'snmp_query_id INTEGER'], $fields_data_query_item_edit);
-	template_exchange_table($conn, 'graph_templates_gprint', ['id INTEGER PRIMARY KEY', 'hash TEXT'], $fields_grprint_presets_edit);
-	template_exchange_table($conn, 'host_template', ['id INTEGER PRIMARY KEY', 'hash TEXT'], $fields_host_template_edit);
-	template_exchange_table($conn, 'data_source_profiles', ['id INTEGER PRIMARY KEY', 'hash TEXT'], $fields_profile_edit);
-}
 
 /**
  * Two CDEFs where 'Total Bits' inherits 'Bits & Bytes'.  An inherited CDEF
@@ -77,30 +47,6 @@ function config_as_code_test_cdefs(PDO $conn) : void {
 		(21, 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 2, 1, 5, '1'),
 		(22, '99999999999999999999999999999999', 2, 2, 6, '2'),
 		(23, '88888888888888888888888888888888', 2, 3, 2, '3')");
-}
-
-/**
- * A script data input method with two inputs and one output.  The import
- * renumbers the inputs from their order in input_string.
- */
-function config_as_code_test_data_input(PDO $conn) : void {
-	$conn->exec("INSERT INTO data_input (id, hash, name, type_id, input_string)
-		VALUES (5, '77777777777777777777777777777777', 'Ping & Loss', 1, '<path_cacti>/scripts/ping.php <host> <count>')");
-	$conn->exec("INSERT INTO data_input_fields (id, hash, data_input_id, name, data_name, input_output, update_rra, sequence, type_code, regexp_match, allow_nulls) VALUES
-		(51, '66666666666666666666666666666666', 5, 'Hostname', 'host', 'in', '', 1, 'hostname', '', ''),
-		(52, '55555555555555555555555555555555', 5, 'Count', 'count', 'in', '', 2, '', '^[0-9]+$', 'on'),
-		(53, '44444444444444444444444444444444', 5, 'Loss', 'loss', 'out', 'on', 0, '', '', '')");
-}
-
-/**
- * @return array<int,array<string,mixed>> The data input method rows without their ids
- */
-function config_as_code_test_dump_data_input(PDO $conn) : array {
-	return $conn->query('SELECT d.hash, d.name, d.type_id, d.input_string, f.hash AS field_hash, f.name AS field_name,
-			f.data_name, f.input_output, f.update_rra, f.sequence, f.type_code, f.regexp_match, f.allow_nulls
-		FROM data_input d
-		JOIN data_input_fields f ON f.data_input_id = d.id
-		ORDER BY d.hash, f.hash')->fetchAll(PDO::FETCH_ASSOC);
 }
 
 /**
@@ -317,6 +263,192 @@ test('cli/config_as_code.php names development, beta and release versions as Cac
 })->with([['1.3.0.-1', '1.3.0 - Dev'], ['1.3.0.2', '1.3.0 - Beta 2'], ['1.3.0', '1.3.0']]);
 
 /**
+ * A data template whose stored input values include secrets.
+ */
+function config_as_code_test_data_template(PDO $conn) : void {
+	global $struct_data_source, $struct_data_source_item;
+
+	$conn->exec('DROP TABLE data_template_rrd');
+	template_exchange_table($conn, 'data_template_data', ['id INTEGER PRIMARY KEY', 'data_template_id INTEGER', 'local_data_id INTEGER'], $struct_data_source);
+	template_exchange_table($conn, 'data_template_rrd', ['id INTEGER PRIMARY KEY', 'hash TEXT', 'data_template_id INTEGER', 'local_data_id INTEGER'], $struct_data_source_item);
+	$conn->exec('CREATE TABLE data_input_data (data_input_field_id INTEGER, data_template_data_id INTEGER, t_value TEXT, value TEXT)');
+	$conn->exec("INSERT INTO data_template (id, hash, name) VALUES (7, '22222222222222222222222222222222', 'Database')");
+	$conn->exec("INSERT INTO data_template_data (id, data_template_id, local_data_id, data_input_id, name) VALUES (70, 7, 0, 5, 'DB')");
+	$conn->exec("INSERT INTO data_input (id, hash, name, type_id) VALUES (5, '77777777777777777777777777777777', 'Query', 1)");
+
+	foreach ([
+		// type_code, data_name, value; the last two are not secrets
+		['snmp_community', 'community_field', 'S3cret-community'],
+		['snmp_password', 'auth_field', 'S3cret-auth'],
+		['snmp_priv_passphrase', 'priv_field', 'S3cret-priv'],
+		['', 'db_password', 'S3cret-db'],
+		['http_url', 'url', 'https://user:S3cret-url@example.com/'],
+		['snmp_username', 'snmp_username', 'monitor'],
+		['', 'community', '|host_snmp_community|'],
+	] as $index => [$type_code, $data_name, $value]) {
+		$id = 60 + $index;
+		$conn->prepare('INSERT INTO data_input_fields (id, hash, data_input_id, name, data_name, type_code) VALUES (?, ?, 5, ?, ?, ?)')
+			->execute([$id, str_repeat('0', 30) . $id, 'Field ' . $index, $data_name, $type_code]);
+		$conn->prepare("INSERT INTO data_input_data VALUES (?, 70, 'on', ?)")->execute([$id, $value]);
+	}
+}
+
+test('an export leaves stored secrets out unless they are asked for', function () {
+	config_as_code_test_data_template($this->conn);
+
+	$json = config_as_code_export_template('data_template', 7, false, false, $omitted);
+	$full = config_as_code_export_template('data_template', 7, false, true, $none);
+
+	expect($json)->not->toContain('S3cret')
+		->and($json)->toContain('"value": "monitor"')
+		->and($json)->toContain('"value": "|host_snmp_community|"')
+		->and(substr_count($json, '"t_value": "on"'))->toBe(7)
+		->and($omitted)->toBe(['Database: community_field', 'Database: auth_field', 'Database: priv_field', 'Database: db_password', 'Database: url'])
+		->and(substr_count($full, 'S3cret'))->toBe(5)
+		->and($none)->toBe([]);
+});
+
+test('an import of an export without secrets keeps the values this system stores', function () {
+	config_as_code_test_data_template($this->conn);
+	$this->conn->exec("UPDATE data_input_data SET value = 'a&amp;<b>' WHERE data_input_field_id = 61");
+
+	$data   = config_as_code_decode(config_as_code_export_template('data_template', 7, false));
+	$kept   = current(config_as_code_keep_stored_values($data))['data'];
+	$values = array_map(fn (array $item) : string => xml_character_decode($item['value']), array_values($kept));
+
+	expect($values)->toBe(['S3cret-community', 'a&amp;<b>', 'S3cret-priv', 'S3cret-db', 'https://user:S3cret-url@example.com/', 'monitor', '|host_snmp_community|']);
+
+	// a system without the template has nothing to keep
+	$this->conn->exec('DELETE FROM data_input_data');
+
+	expect(array_column(current(config_as_code_keep_stored_values($data))['data'], 'value'))->toBe(['', '', '', '', '', 'monitor', '|host_snmp_community|']);
+});
+
+test('secrets are neither exported nor erased when the database cannot answer', function () {
+	global $database_sessions, $database_hostname, $database_port, $database_default;
+
+	config_as_code_test_data_template($this->conn);
+
+	$data = config_as_code_decode(config_as_code_export_template('data_template', 7, false));
+	$full = config_as_code_decode(config_as_code_export_template('data_template', 7, false, true));
+
+	// A query that the server refuses makes the lib/database.php helpers return false or an empty row.
+	$database_sessions["$database_hostname:$database_port:$database_default"] = new class extends FakeMySQLPDO {
+		public function prepare(string $query, array $options = []) : PDOStatement|false {
+			return new class extends PDOStatement {
+				public function execute(?array $params = null) : bool {
+					throw new PDOException("Table doesn't exist", 1146);
+				}
+
+				public function closeCursor() : bool {
+					return true;
+				}
+			};
+		}
+	};
+
+	expect(fn () => config_as_code_remove_secrets($full))->toThrow(RuntimeException::class, 'could not be checked for secrets')
+		->and(fn () => config_as_code_keep_stored_values($data))->toThrow(RuntimeException::class, 'could not be read');
+});
+
+test('the import result lists the dependencies of every object', function () {
+	$file = 'hash_08' . '0104' . str_repeat('a', 32);
+	$gone = 'hash_06' . '0104' . str_repeat('b', 32);
+	$here = 'hash_18' . '0104' . str_repeat('c', 32);
+	$info = [
+		'graph_template' => [['dep' => [$file => 'unmet', $gone => 'unmet']], ['dep' => [$here => 'met', $gone => 'met']]],
+		'host_template'  => [['title' => 'no dependencies']],
+		'files'          => ['script.php' => 'written'],
+	];
+
+	// the file supplies $file itself, inside another object
+	expect(config_as_code_dependencies($info, ['hash_01x' => ['items' => [$file => ['name' => 'x']]]]))
+		->toBe([$file => 'met', $gone => 'unmet', $here => 'met']);
+});
+
+test('an import with a missing dependency is not ok', function () {
+	config_as_code_test_data_template($this->conn);
+
+	$json = config_as_code_export_template('data_template', 7, false);
+
+	expect(config_as_code_import($json)['ok'])->toBeTrue();
+
+	// the file does not hold the data input method that its Data Template uses
+	$this->conn->exec('DELETE FROM data_input');
+
+	$result = config_as_code_import($json);
+
+	expect($result['ok'])->toBeFalse()
+		->and(array_values($result['dependencies']))->toContain('unmet');
+});
+
+test('an import uses the system default for a Data Source Profile that does not exist', function () {
+	$this->conn->exec("INSERT INTO data_source_profiles (id, hash, name, \"default\") VALUES (3, 'p3', 'Three', ''), (4, 'p4', 'Four', 'on')");
+
+	expect(config_as_code_profile_id(3))->toBe(3)
+		->and(config_as_code_profile_id(999))->toBe(4)
+		->and(config_as_code_profile_id())->toBe(4);
+
+	$this->conn->exec('DELETE FROM data_source_profiles');
+
+	expect(fn () => config_as_code_profile_id(3))->toThrow(RuntimeException::class, 'No Data Source Profile');
+});
+
+/**
+ * Run cli/config_as_code.php with the real cli_check.php and global.php, through
+ * tests/fixtures/Core/ConfigAsCodeBootstrap.php. Only the connection is an sqlite one.
+ *
+ * @return array{0: int, 1: string, 2: string} exit status, output and error output
+ */
+function config_as_code_cli_bootstrap(string ...$words) : array {
+	$process = proc_open([PHP_BINARY, dirname(__DIR__, 2) . '/fixtures/Core/ConfigAsCodeBootstrap.php', ...$words], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+	$output  = (string) stream_get_contents($pipes[1]);
+	$error   = (string) stream_get_contents($pipes[2]);
+
+	fclose($pipes[1]);
+	fclose($pipes[2]);
+
+	return [proc_close($process), $output, $error];
+}
+
+test('cli/config_as_code.php imports and diffs a file after the real Cacti start-up', function () {
+	config_as_code_test_data_input($this->conn);
+
+	$file = tempnam(sys_get_temp_dir(), 'config-as-code-');
+	$json = config_as_code_export_template('data_input_method', 5, true);
+
+	try {
+		file_put_contents($file, $json);
+
+		[$status, $output, $error] = config_as_code_cli_bootstrap('--action=import', '--file=' . $file);
+		$preview                   = json_decode($output, true, 512, JSON_THROW_ON_ERROR);
+
+		expect($status)->toBe(0)
+			->and($preview['info']['data_input_method'][0])->toMatchArray(['title' => 'Ping & Loss', 'type' => 'new', 'result' => 'preview'])
+			->and($error)->toBe("stored: []\n");
+
+		[$status, $output, $error] = config_as_code_cli_bootstrap('--action=import', '--file=' . $file, '--apply', '--profile-id=999');
+		$applied                   = json_decode($output, true, 512, JSON_THROW_ON_ERROR);
+
+		expect($status)->toBe(0)
+			->and($applied['ok'])->toBeTrue()
+			->and($applied['info']['data_input_method'][0])->toMatchArray(['type' => 'new', 'result' => 'success'])
+			->and($error)->toBe("WARNING: Data Source Profile ID 999 not found. Using the system default, ID 1.\n"
+				. 'stored: ' . json_encode(config_as_code_test_dump_data_input($this->conn)) . "\n");
+
+		file_put_contents($file, str_replace('Ping & Loss', 'Ping only', $json));
+
+		[$status, $output] = config_as_code_cli_bootstrap('--action=diff', '--type=data_input_method', '--id=5', '--file=' . $file, '--seeded');
+
+		expect($status)->toBe(0)
+			->and($output)->toContain('-        "name": "Ping & Loss"')
+			->and($output)->toContain('+        "name": "Ping only"');
+	} finally {
+		unlink($file);
+	}
+});
+
+/**
  * Run cli/config_as_code.php through tests/fixtures/Core/ConfigAsCodeCli.php, which needs no database.
  * The fixture gives the script a canned exporter and importer; the options, output and exit status are the script's own.
  *
@@ -363,6 +495,34 @@ test('cli/config_as_code.php reports what it cannot export or read', function (a
 	'a file that is absent' => [['--action=import', '--file=/nonexistent/config.json'], '--file must point to an existing JSON file.'],
 	'an unknown action'     => [['--action=restore', '--file=' . __FILE__], "Unknown action 'restore'."],
 ]);
+
+test('cli/config_as_code.php warns about the secrets it leaves out', function () {
+	[$status, $output, $error] = config_as_code_cli_fixture('--action=export', '--id=3', '--type=secret');
+
+	expect($status)->toBe(0)
+		->and($output)->not->toContain('S3cret')
+		->and($error)->toBe("WARNING: stored secrets were left out (1); use --include-secrets to export them.\n  secret 3: snmp_community\n");
+
+	[$status, $output, $error] = config_as_code_cli_fixture('--action=export', '--id=3', '--type=secret', '--include-secrets');
+
+	expect($status)->toBe(0)
+		->and($output)->toContain('S3cret')
+		->and($error)->toBe('');
+});
+
+test('cli/config_as_code.php uses the main database on a collector', function () {
+	putenv('CONFIG_AS_CODE_POLLER_ID=2');
+
+	try {
+		[$status, $output] = config_as_code_cli_fixture('--action=export', '--id=3');
+	} finally {
+		putenv('CONFIG_AS_CODE_POLLER_ID');
+	}
+
+	expect($status)->toBe(0)
+		->and($output)->toContain('"name": "graph_template 3 from main"')
+		->and(config_as_code_cli_fixture('--action=export', '--id=3')[1])->toContain('"name": "graph_template 3"');
+});
 
 test('cli/config_as_code.php diffs the file against the current export and imports it', function () {
 	$file = tempnam(sys_get_temp_dir(), 'config-as-code-');

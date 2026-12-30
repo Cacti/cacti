@@ -18,22 +18,26 @@
  +-------------------------------------------------------------------------+
  */
 
-const CONFIG_AS_CODE_USAGE = "usage: config_as_code.php --action=export --id=ID [--type=TYPE] [--no-deps]\n" .
-	"       config_as_code.php --action=diff --id=ID --file=PATH [--type=TYPE] [--no-deps]\n" .
+const CONFIG_AS_CODE_USAGE = "usage: config_as_code.php --action=export --id=ID [--type=TYPE] [--no-deps] [--include-secrets]\n" .
+	"       config_as_code.php --action=diff --id=ID --file=PATH [--type=TYPE] [--no-deps] [--include-secrets]\n" .
 	"       config_as_code.php --action=import --file=PATH [--dry-run|--apply] [--profile-id=ID]\n" .
-	"The format is JSON (--format=json).\n";
+	"The format is JSON (--format=json).\n" .
+	"Stored secrets, such as SNMP communities and passphrases, are left out unless --include-secrets is given.\n";
 
-$action     = 'export';
-$type       = 'graph_template';
-$id         = 0;
-$format     = 'json';
-$file       = '';
-$followDeps = true;
-$dryRun     = true;
-$profileId  = 1;
+$action         = 'export';
+$type           = 'graph_template';
+$id             = 0;
+$format         = 'json';
+$followDeps     = true;
+$includeSecrets = false;
+$dryRun         = true;
+$profileId      = null;
+
+// not $file: cli_check.php runs global_settings.php in this scope, which uses that name
+$configFile = '';
 
 // the options are read before cli_check.php so --help and bad options need no database
-foreach (getopt('hHvV', ['action:', 'type:', 'id:', 'format:', 'file:', 'no-deps', 'apply', 'dry-run', 'profile-id:', 'help', 'version']) as $arg => $val) {
+foreach (getopt('hHvV', ['action:', 'type:', 'id:', 'format:', 'file:', 'no-deps', 'include-secrets', 'apply', 'dry-run', 'profile-id:', 'help', 'version']) as $arg => $val) {
 	// getopt() returns a list for a repeated option; refuse it rather than pick one
 	if (is_array($val)) {
 		fwrite(STDERR, sprintf("ERROR: Option --%s was given more than once.\n", $arg) . CONFIG_AS_CODE_USAGE);
@@ -71,11 +75,15 @@ foreach (getopt('hHvV', ['action:', 'type:', 'id:', 'format:', 'file:', 'no-deps
 
 			break;
 		case 'file':
-			$file = is_string($val) ? $val : $file;
+			$configFile = is_string($val) ? $val : $configFile;
 
 			break;
 		case 'no-deps':
 			$followDeps = false;
+
+			break;
+		case 'include-secrets':
+			$includeSecrets = true;
 
 			break;
 		case 'apply':
@@ -87,7 +95,7 @@ foreach (getopt('hHvV', ['action:', 'type:', 'id:', 'format:', 'file:', 'no-deps
 
 			break;
 		case 'profile-id':
-			$profileId = is_scalar($val) ? (int) $val : 1;
+			$profileId = is_scalar($val) ? (int) $val : 0;
 
 			break;
 	}
@@ -102,35 +110,53 @@ if (strtolower(trim($format)) !== 'json') {
 require(__DIR__ . '/../include/cli_check.php');
 require_once(CACTI_PATH_LIBRARY . '/config_as_code.php');
 
+// a collector holds only a copy of the templates, so use the main database
+if (POLLER_ID > 1) {
+	db_switch_remote_to_main();
+}
+
+$omitted = [];
+
 try {
 	if ($action === 'export') {
 		if ($id <= 0) {
 			throw new InvalidArgumentException('--id must be a positive integer for export.');
 		}
 
-		print config_as_code_export_template($type, $id, $followDeps);
+		print config_as_code_export_template($type, $id, $followDeps, $includeSecrets, $omitted);
+
+		if ($omitted !== []) {
+			fwrite(STDERR, sprintf("WARNING: stored secrets were left out (%d); use --include-secrets to export them.\n  %s\n", count($omitted), implode("\n  ", $omitted)));
+		}
+
 		exit(0);
 	}
 
-	if ($file === '' || !is_file($file)) {
+	if ($configFile === '' || !is_file($configFile)) {
 		throw new InvalidArgumentException('--file must point to an existing JSON file.');
 	}
 
-	$content = (string) file_get_contents($file);
+	$content = (string) file_get_contents($configFile);
 
 	if ($action === 'diff') {
 		if ($id <= 0) {
 			throw new InvalidArgumentException('--id must be a positive integer for diff.');
 		}
 
-		$current   = config_as_code_export_template($type, $id, $followDeps);
+		$current   = config_as_code_export_template($type, $id, $followDeps, $includeSecrets);
 		$candidate = config_as_code_encode(config_as_code_decode($content));
 		print config_as_code_diff($current, $candidate);
 		exit(0);
 	}
 
 	if ($action === 'import') {
-		$res = config_as_code_import($content, $dryRun, $profileId);
+		$usedProfile = config_as_code_profile_id($profileId ?? 0);
+
+		if ($profileId !== null && $usedProfile !== $profileId) {
+			fwrite(STDERR, sprintf("WARNING: Data Source Profile ID %d not found. Using the system default, ID %d.\n", $profileId, $usedProfile));
+		}
+
+		$res = config_as_code_import($content, $dryRun, $usedProfile);
 		print json_encode($res, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
 		exit($res['ok'] ? 0 : 1);
 	}

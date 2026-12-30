@@ -19,6 +19,12 @@
 
 use Jfcherng\Diff\DiffHelper;
 
+/** The type codes of the SNMP input fields that hold a secret. */
+const CONFIG_AS_CODE_SECRET_TYPES = ['snmp_community', 'snmp_password', 'snmp_priv_passphrase'];
+
+/** Names that custom data input methods commonly give a field that holds a secret. */
+const CONFIG_AS_CODE_SECRET_NAMES = '/passw|passphrase|pwd|secret|token|community|credential|(api|private|auth)[_ -]?key/i';
+
 /**
  * Recursively sort associative array keys for deterministic Git diffs.
  *
@@ -154,9 +160,176 @@ function config_as_code_diff(string $before, string $after) : string {
 }
 
 /**
- * Export a Cacti template or other exportable object as JSON.
+ * Leave the stored secrets of Data Templates out of an export.
+ *
+ * Only the value is removed. The rest of the item stays, so an import still
+ * sets whether each Data Source may use its own value. A value that is only a
+ * replacement tag, such as |host_snmp_community|, is not a secret.
+ *
+ * @param array<string, mixed> $data
+ * @param list<string>|null    $omitted receives 'Data Template name: field name' for each value removed
+ *
+ * @param-out list<string> $omitted
+ *
+ * @return array<string, mixed>
  */
-function config_as_code_export_template(string $type, int $id, bool $followDeps = true) : string {
+function config_as_code_remove_secrets(array $data, ?array &$omitted = null) : array {
+	$omitted = [];
+
+	foreach ($data as $hash => $object) {
+		// 01 is the type code of a Data Template, the only object that stores input values
+		if (!str_starts_with((string) $hash, 'hash_01') || !is_array($object) || !is_array($object['data'] ?? null)) {
+			continue;
+		}
+
+		foreach ($object['data'] as $key => $item) {
+			$value = is_array($item) ? ($item['value'] ?? '') : '';
+
+			if (!is_string($value) || $value === '' || preg_match('/^\|[a-z0-9_:]+\|$/iD', $value) === 1) {
+				continue;
+			}
+
+			$field = db_fetch_row_prepared('SELECT name, data_name, type_code
+				FROM data_input_fields
+				WHERE hash = ?',
+				[substr((string) $item['data_input_field_id'], -32)]);
+
+			// the export read this field a moment ago, so no row means that the query failed
+			if (empty($field)) {
+				throw new RuntimeException('The data input fields could not be checked for secrets.');
+			}
+
+			$name      = (string) ($field['data_name'] ?? '');
+			$has_login = preg_match('~://[^/\s:@]*:[^/\s@]+@~', $value) === 1;
+
+			if ($has_login || in_array($field['type_code'] ?? '', CONFIG_AS_CODE_SECRET_TYPES, true)
+				|| preg_match(CONFIG_AS_CODE_SECRET_NAMES, $name . ' ' . ($field['name'] ?? '')) === 1) {
+				unset($data[$hash]['data'][$key]['value']);
+				$omitted[] = ($object['name'] ?? $hash) . ': ' . $name;
+			}
+		}
+	}
+
+	return $data;
+}
+
+/**
+ * Give each data item without a value the one this system already stores.
+ *
+ * The importer writes an empty string for a missing value, which would erase
+ * the secret that an export left out. A field with no stored value stays empty.
+ *
+ * @param array<string, mixed> $data
+ *
+ * @return array<string, mixed>
+ */
+function config_as_code_keep_stored_values(array $data) : array {
+	foreach ($data as $hash => $object) {
+		if (!str_starts_with((string) $hash, 'hash_01') || !is_array($object) || !is_array($object['data'] ?? null)) {
+			continue;
+		}
+
+		foreach ($object['data'] as $key => $item) {
+			if (!is_array($item) || array_key_exists('value', $item) || !is_string($item['data_input_field_id'] ?? null)) {
+				continue;
+			}
+
+			$stored = db_fetch_assoc_prepared('SELECT did.value
+				FROM data_input_data AS did
+				INNER JOIN data_input_fields AS dif
+				ON dif.id = did.data_input_field_id
+				INNER JOIN data_template_data AS dtd
+				ON dtd.id = did.data_template_data_id
+				INNER JOIN data_template AS dt
+				ON dt.id = dtd.data_template_id
+				WHERE dtd.local_data_id = 0
+				AND dt.hash = ?
+				AND dif.hash = ?',
+				[substr((string) $hash, -32), substr($item['data_input_field_id'], -32)]);
+
+			if (!is_array($stored)) {
+				throw new RuntimeException('The stored Data Template values could not be read.');
+			}
+
+			// the importer decodes entities once more than the XML parser does
+			$data[$hash]['data'][$key]['value'] = htmlspecialchars((string) ($stored[0]['value'] ?? ''), ENT_QUOTES, 'UTF-8');
+		}
+	}
+
+	return $data;
+}
+
+/**
+ * Collect every object's dependencies from an import result.
+ *
+ * A preview writes nothing, so an object that the file itself supplies counts
+ * as met.
+ *
+ * @param array<mixed, mixed>  $info the per-object results of import_xml_data()
+ * @param array<string, mixed> $data the imported configuration
+ *
+ * @return array<string, string> 'met' or 'unmet' by hash
+ */
+function config_as_code_dependencies(array $info, array $data) : array {
+	$supplied = [];
+
+	$collect = static function (array $nodes) use (&$collect, &$supplied) : void {
+		foreach ($nodes as $key => $value) {
+			if (str_starts_with((string) $key, 'hash_')) {
+				$supplied[substr((string) $key, 5, 2) . substr((string) $key, -32)] = true;
+			}
+
+			if (is_array($value)) {
+				$collect($value);
+			}
+		}
+	};
+
+	$collect($data);
+
+	$dependencies = [];
+
+	foreach ($info as $objects) {
+		foreach (is_array($objects) ? $objects : [] as $object) {
+			foreach (is_array($object) ? ($object['dep'] ?? []) : [] as $hash => $state) {
+				$met = $state === 'met' || isset($supplied[substr((string) $hash, 5, 2) . substr((string) $hash, -32)]);
+
+				$dependencies[$hash] = $met && ($dependencies[$hash] ?? 'met') === 'met' ? 'met' : 'unmet';
+			}
+		}
+	}
+
+	return $dependencies;
+}
+
+/**
+ * The Data Source Profile an import uses: the requested one, or the system
+ * default when it does not exist, as cli/import_template.php does.
+ */
+function config_as_code_profile_id(int $profileId = 0) : int {
+	$id = $profileId > 0 ? db_fetch_cell_prepared('SELECT id FROM data_source_profiles WHERE id = ?', [$profileId]) : 0;
+
+	if (empty($id)) {
+		$id = db_fetch_cell('SELECT id FROM data_source_profiles ORDER BY `default` DESC LIMIT 1');
+	}
+
+	if (empty($id)) {
+		throw new RuntimeException('No Data Source Profile was found on the system.');
+	}
+
+	return (int) $id;
+}
+
+/**
+ * Export a Cacti template or other exportable object as JSON.
+ *
+ * Stored secrets are left out and listed in $omitted unless $includeSecrets is set.
+ *
+ * @param list<string>|null $omitted
+ *
+ * @param-out list<string> $omitted
+ */
+function config_as_code_export_template(string $type, int $id, bool $followDeps = true, bool $includeSecrets = false, ?array &$omitted = null) : string {
 	if (!function_exists('get_item_xml')) {
 		require_once __DIR__ . '/export.php';
 	}
@@ -167,16 +340,24 @@ function config_as_code_export_template(string $type, int $id, bool $followDeps 
 		throw new RuntimeException(sprintf('No XML exported for %s #%d.', $type, $id));
 	}
 
-	return config_as_code_encode(config_as_code_xml_to_array($xml));
+	$data    = config_as_code_xml_to_array($xml);
+	$omitted = [];
+
+	if (!$includeSecrets) {
+		$data = config_as_code_remove_secrets($data, $omitted);
+	}
+
+	return config_as_code_encode($data);
 }
 
 /**
  * Import JSON config through Cacti's import engine, defaulting to a dry-run preview.
  *
  * info holds the per-object results import_xml_data() returns, dependencies
- * the dependency check it records.
+ * whether each object they refer to was found. ok is false when the import was
+ * refused or a dependency is missing.
  *
- * @return array{ok: bool, dry_run: bool, info: array<mixed, mixed>, dependencies: mixed, messages: mixed}
+ * @return array{ok: bool, dry_run: bool, info: array<mixed, mixed>, dependencies: array<string, string>, messages: mixed}
  */
 function config_as_code_import(string $content, bool $dryRun = true, int $profileId = 1, bool $removeOrphans = false) : array {
 	global $preview_only, $import_debug_info, $import_messages;
@@ -185,7 +366,12 @@ function config_as_code_import(string $content, bool $dryRun = true, int $profil
 		require_once __DIR__ . '/import.php';
 	}
 
-	$data = config_as_code_decode($content);
+	// lib/import.php calls update_replication_crc() but does not load it
+	if (!function_exists('update_replication_crc')) {
+		require_once __DIR__ . '/utility.php';
+	}
+
+	$data = config_as_code_keep_stored_values(config_as_code_decode($content));
 	$xml  = config_as_code_array_to_xml($data);
 
 	$prevPreview       = $preview_only ?? false;
@@ -199,11 +385,14 @@ function config_as_code_import(string $content, bool $dryRun = true, int $profil
 		$preview_only = $prevPreview;
 	}
 
+	$info         = is_array($result) ? $result : [];
+	$dependencies = config_as_code_dependencies($info, $data);
+
 	return [
-		'ok'           => $result !== false,
+		'ok'           => $result !== false && !in_array('unmet', $dependencies, true),
 		'dry_run'      => $dryRun,
-		'info'         => is_array($result) ? $result : [],
-		'dependencies' => $import_debug_info,
+		'info'         => $info,
+		'dependencies' => $dependencies,
 		'messages'     => $import_messages,
 	];
 }

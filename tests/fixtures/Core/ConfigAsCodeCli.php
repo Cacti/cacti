@@ -28,6 +28,7 @@
  * the fixture runs the checked-in script at its own line numbers, with only cli_check.php (it opens
  * the database) and the exporter and importer replaced: get_item_xml() returns
  * a small template and import_xml_data() reports what it was asked to do.
+ * CONFIG_AS_CODE_POLLER_ID=2 runs the script as a collector.
  */
 if (PHP_SAPI !== 'cli') {
 	http_response_code(404);
@@ -105,7 +106,30 @@ if (true) {
 			return '';
 		}
 
-		return "<cacti><hash_0001><name>$type $id</name><deps>" . ($follow_deps ? 'yes' : 'no') . '</deps></hash_0001></cacti>';
+		if ($type === 'secret') {
+			return "<cacti><hash_010001><name>secret $id</name><data><item_000><data_input_field_id>hash_070001</data_input_field_id><value>S3cret</value></item_000></data></hash_010001></cacti>";
+		}
+
+		$type_id = "$type $id" . ($GLOBALS['fixture_uses_main'] ? ' from main' : '');
+
+		return "<cacti><hash_0001><name>$type_id</name><deps>" . ($follow_deps ? 'yes' : 'no') . '</deps></hash_0001></cacti>';
+	}
+
+	function db_fetch_row_prepared(string $sql, array $params) : array {
+		return ['name' => 'SNMP Community', 'data_name' => 'snmp_community', 'type_code' => 'snmp_community'];
+	}
+
+	// every profile that is asked for exists; the system default is profile 1
+	function db_fetch_cell_prepared(string $sql, array $params) : string {
+		return (string) $params[0];
+	}
+
+	function db_fetch_cell(string $sql) : string {
+		return '1';
+	}
+
+	function db_switch_remote_to_main() : bool {
+		return $GLOBALS['fixture_uses_main'] = true;
 	}
 
 	function import_xml_data(string $xml, bool $import_as_new, int $profile_id, bool $remove_orphans) : array|false {
@@ -120,6 +144,9 @@ if (true) {
 }
 
 require_once $root . '/lib/config_as_code.php';
+
+$fixture_uses_main = false;
+define('POLLER_ID', (int) (getenv('CONFIG_AS_CODE_POLLER_ID') ?: 1));
 
 $script = $root . '/cli/config_as_code.php';
 $lines  = file($script, FILE_IGNORE_NEW_LINES);
