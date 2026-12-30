@@ -243,6 +243,16 @@ function host_new_graphs_save(int $host_id) : bool {
 				[$matches[3], $matches[2], $matches[4]]);
 
 			if (!cacti_sizeof($item_list)) {
+				// the form also draws an input that has no graph items, and there is nothing to apply for it
+				if (db_fetch_cell_prepared('SELECT COUNT(*)
+					FROM graph_template_input
+					WHERE id = ?
+					AND graph_template_id = ?
+					AND column_name = ?',
+					[$matches[3], $matches[2], $matches[4]])) {
+					continue;
+				}
+
 				http_response_code(400);
 
 				return false;

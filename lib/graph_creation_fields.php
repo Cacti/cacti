@@ -79,7 +79,7 @@ function graph_creation_field_value_allowed(string $name, mixed $value, array $f
 			return isset($field['sql']) && (bool) db_fetch_cell_prepared('SELECT COUNT(*) FROM (' . $field['sql'] . ') AS choices WHERE choices.id = ?', [$value]);
 		case 'textbox':
 			if ($name === 'data_source_name') {
-				return preg_match('/^[A-Za-z0-9_]{1,19}$/D', $value) === 1;
+				return preg_match('/^[A-Za-z0-9_-]{1,19}$/D', $value) === 1;
 			}
 
 			if ($name === 'height' || $name === 'width') {
@@ -98,6 +98,11 @@ function graph_creation_field_value_allowed(string $name, mixed $value, array $f
 				return $value === '' || $value === 'none'
 						|| (preg_match('/^[0-9]*\.?[0-9]+(?:[eE][+-]?[0-9]+)?:[0-9]+$/D', $value) === 1
 						&& is_finite((float) $parts[0]) && (float) $parts[0] > 0 && (int) $parts[1] > 0);
+			}
+
+			if (in_array($name, ['rrd_minimum', 'rrd_maximum'], true) && in_array($value, ['|query_ifSpeed|', '|query_ifHighSpeed|'], true)) {
+				// The data source editor accepts these two variables for both limits.
+				return true;
 			}
 
 			if (in_array($name, ['rrd_minimum', 'rrd_maximum', 'upper_limit', 'lower_limit', 'line_width', 'unit_exponent_value', 'dash_offset'], true)) {

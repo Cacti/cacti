@@ -53,6 +53,15 @@ test('a form that holds nothing for the template still creates its graph', funct
 		->and($form['saved'])->toBe([[5, 'cg', 7, []]]);
 });
 
+test('an input the template has but that holds no graph items is skipped, and the graph is created', function () : void {
+	$form = graphs_new_save_forms()['empty input'];
+
+	expect($form['result'])->toBeTrue()
+		->and($form['status'])->toBe(200)
+		->and($form['messages'])->toBe([])
+		->and($form['saved'])->toBe([[5, 'cg', 7, ['cg' => [7 => ['graph_template' => ['title' => 'Office']]]]]]);
+});
+
 test('a value the template field does not allow creates nothing and tells the user', function (string $scenario) use ($not_allowed) : void {
 	$form = graphs_new_save_forms()[$scenario];
 
@@ -81,6 +90,8 @@ test('a form that does not match what the page draws is answered with 400 and cr
 	'a list as a value'                   => 'array value',
 	'an input the template does not have' => 'unknown input',
 	'an input for another column'         => 'wrong input',
+	'an empty input for another column'   => 'empty, column',
+	'an empty input of another template'  => 'empty, template',
 	'a custom field that does not exist'  => 'unknown custom',
 	'text after the field name'           => 'trailing text',
 	'a field name that is not drawn'      => 'unknown prefix',

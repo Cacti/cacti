@@ -115,7 +115,7 @@ namespace {
 		CREATE TABLE graph_templates_item (id INTEGER, graph_template_id INTEGER, local_graph_id INTEGER, task_item_id INTEGER, text_format TEXT);
 		INSERT INTO graph_templates_item VALUES (4,7,0,10,'Usage');
 		CREATE TABLE graph_template_input (id INTEGER, graph_template_id INTEGER, column_name TEXT);
-		INSERT INTO graph_template_input VALUES (1,7,'text_format');
+		INSERT INTO graph_template_input VALUES (1,7,'text_format'), (2,7,'text_format');
 		CREATE TABLE graph_template_input_defs (graph_template_input_id INTEGER, graph_template_item_id INTEGER);
 		INSERT INTO graph_template_input_defs VALUES (1,4);
 		CREATE TABLE data_template_rrd (id INTEGER, data_template_id INTEGER, local_data_id INTEGER, t_rrd_maximum TEXT, rrd_maximum TEXT);
@@ -235,6 +235,10 @@ namespace {
 		'array value'       => $run(['g_0_7_title' => ['a', 'b']]),
 		'unknown input'     => $run(['gi_0_7_99_text_format' => 'x']),
 		'wrong input'       => $run(['gi_0_7_1_task_item_id' => '1']),
+		// Input 2 has no graph items; the form draws it all the same.
+		'empty input'       => $run(['g_0_7_title' => 'Office', 'gi_0_7_2_text_format' => 'x']),
+		'empty, column'     => $run(['gi_0_7_2_color_id' => '1']),
+		'empty, template'   => $run(['gi_0_8_2_text_format' => 'x']),
 		'unknown custom'    => $run(['c_0_7_20_999' => '1']),
 		'trailing text'     => $run(['g_0_7_title-x' => 'x']),
 		'unknown prefix'    => $run(['d_x' => '1']),

@@ -195,7 +195,8 @@ test('the template default of an editable field is always accepted', function ()
 			'data_template_item'  => [10 => ['rrd_maximum' => '|query_ifSpeed|']],
 		]))->toBeTrue();
 		expect(graph_creation_overrides_allowed(7, ['graph_template_item' => [4 => ['line_width' => '1;3']]]))->toBeFalse();
-		expect(graph_creation_overrides_allowed(7, ['data_template_item' => [10 => ['rrd_maximum' => '|query_ifHighSpeed|']]]))->toBeFalse();
+		// A variable other than the interface speeds is refused.
+		expect(graph_creation_overrides_allowed(7, ['data_template_item' => [10 => ['rrd_maximum' => '|query_ifName|']]]))->toBeFalse();
 		// The default is no way around a field the template locks.
 		$GLOBALS['graph_creation_db']->exec("UPDATE graph_templates_graph SET t_title = ''; DELETE FROM graph_template_input");
 		expect(graph_creation_overrides_allowed(7, ['graph_template' => ['title' => '|host_description| - Traffic']]))->toBeFalse();
@@ -277,7 +278,10 @@ test('a submitted value is accepted only when the form field that offers it woul
 		'a negative heartbeat'              => ['rrd_heartbeat', '-1', $text, false],
 		'a heartbeat above the column'      => ['rrd_heartbeat', '2147483648', $text, false],
 		'a data source name'                => ['data_source_name', 'traffic_in', $text, true],
+		'a data source name with a hyphen'  => ['data_source_name', 'traffic-in', $text, true],
 		'a name with a space'               => ['data_source_name', 'traffic in', $text, false],
+		'a name with a dot'                 => ['data_source_name', 'traffic.in', $text, false],
+		'a name with a line feed'           => ['data_source_name', "traffic-in\n", $text, false],
 		'a name of twenty characters'       => ['data_source_name', str_repeat('a', 20), $text, false],
 		'an empty base value'               => ['base_value', '', $text, true],
 		'a base value'                      => ['base_value', '1024', $text, true],
@@ -287,6 +291,14 @@ test('a submitted value is accepted only when the form field that offers it woul
 		'a height'                          => ['height', '120', $text, true],
 		'a height with leading zero'        => ['height', '012', $text, false],
 		'an unknown limit'                  => ['rrd_maximum', 'U', $text, true],
+		'interface speed as a maximum'      => ['rrd_maximum', '|query_ifSpeed|', $text, true],
+		'high speed as a maximum'           => ['rrd_maximum', '|query_ifHighSpeed|', $text, true],
+		'interface speed as a minimum'      => ['rrd_minimum', '|query_ifSpeed|', $text, true],
+		'high speed as a minimum'           => ['rrd_minimum', '|query_ifHighSpeed|', $text, true],
+		'text after the interface speed'    => ['rrd_maximum', '|query_ifSpeed|0', $text, false],
+		'interface speed with a line feed'  => ['rrd_maximum', "|query_ifSpeed|\n", $text, false],
+		'interface speed in capitals'       => ['rrd_maximum', '|QUERY_IFSPEED|', $text, false],
+		'interface speed as a graph limit'  => ['upper_limit', '|query_ifSpeed|', $text, false],
 		'U for a line width'                => ['line_width', 'U', $text, false],
 		'a decimal line width'              => ['line_width', '2.5', $text, true],
 		'a word as a line width'            => ['line_width', 'wide', $text, false],
