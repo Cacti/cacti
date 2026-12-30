@@ -802,9 +802,9 @@ function rest_api_key_status_label(string $status) : string {
  * Cacti lifts such a lock only at the next sign-in, which an account used only through the API never makes.
  * Nothing is written here: the account stays locked for sign-in until Cacti or an administrator unlocks it.
  *
- * Cacti does not record who locked an account. Failed sign-ins lock it when their count reaches Lock Accounts,
- * and sign-ins to a locked account are not counted, so the count stays equal to that setting. An administrator's
- * lock normally leaves the count below it. Any count but the exact one is treated as an administrator's lock.
+ * Cacti does not record who locked an account. Failed sign-ins lock it when their count reaches Lock Accounts, and
+ * sign-ins that fail at the same moment can take the count past it. A lock without a failed sign-in time, or with a
+ * count below that setting, is treated as an administrator's lock, which only an administrator ends.
  *
  * @param RestApiRow $user The failed_attempts and lastfail columns of the locked account.
  *
@@ -816,7 +816,7 @@ function rest_api_lock_expired(array $user) : bool {
 	$failed  = (int) $user['lastfail'];
 
 	return $limit > 0 && $minutes > 0 && $failed > 0
-		&& (int) $user['failed_attempts'] === $limit
+		&& (int) $user['failed_attempts'] >= $limit
 		&& time() - $failed > $minutes * 60;
 }
 

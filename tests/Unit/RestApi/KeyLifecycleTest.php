@@ -124,7 +124,9 @@ describe('key authentication', function () {
 		'administrator, no failure'               => [['lastfail' => null, 'failed_attempts' => '0'], [], false],
 		'administrator, count reached, no time'   => [['lastfail' => null], [], false],
 		'administrator, after a few failures'     => [['lastfail' => 660, 'failed_attempts' => '2'], [], false],
-		'more failures than the limit'            => [['lastfail' => 660, 'failed_attempts' => '4'], [], false],
+		'more failures than the limit'            => [['lastfail' => 660, 'failed_attempts' => '4'], [], true],
+		'more failures, unlock time not reached'  => [['lastfail' => 540, 'failed_attempts' => '4'], [], false],
+		'more failures than the limit, no time'   => [['lastfail' => null, 'failed_attempts' => '4'], [], false],
 		'disabled account'                        => [['lastfail' => 660, 'enabled' => ''], [], false],
 	]);
 
