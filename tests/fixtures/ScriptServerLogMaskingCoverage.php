@@ -77,7 +77,7 @@ foreach (['parseArgs', 'script_server_log_token', 'script_server_redact_args', '
 	cacti_fixture_source_function($root . '/lib/script_server.php', $function, __NAMESPACE__);
 }
 
-foreach (['script_server_process_descriptors', 'script_server_log_request', 'script_server_redact_params', 'poller_redact_snmp_secrets', 'poller_input_field_is_secret', 'poller_secret_input_pattern', 'poller_secret_input_patterns', 'poller_redact_input_secrets', 'exec_poll', 'exec_with_timeout'] as $function) {
+foreach (['script_server_process_descriptors', 'script_server_log_request', 'script_server_redact_params', 'poller_redact_snmp_secrets', 'poller_input_field_is_secret', 'poller_secret_input_pattern', 'poller_secret_input_patterns', 'poller_redact_input_secrets', 'poller_redact_input_output', 'exec_poll', 'exec_with_timeout'] as $function) {
 	cacti_fixture_source_function($root . '/lib/poller.php', $function, __NAMESPACE__);
 }
 
@@ -125,10 +125,38 @@ ss_cov_check(str_contains($log, "PARMS: 'host1', '********', '3:161:500:1:10:<re
 
 // a secret input field is masked by its position in the command, not by its value
 ss_cov_check(poller_input_field_is_secret('arg1', 'SNMP_COMMUNITY') && poller_input_field_is_secret('db_password', '') && !poller_input_field_is_secret('port', ''), 'secret input fields recognised');
-ss_cov_check(count(poller_secret_input_patterns()) === 2 && poller_secret_input_patterns() === poller_secret_input_patterns(), 'input field patterns read once');
-ss_cov_check(poller_redact_input_secrets("/usr/bin/php -q /x/scripts/in_cov.php 'host1' '6379' '6379' ok") === "/usr/bin/php -q /x/scripts/in_cov.php 'host1' '6379' '********' ok", 'input field masked by position');
-ss_cov_check(poller_redact_input_secrets("/usr/bin/php -q /x/scripts/in_cov.php 'host1' '6379' '' ok") === "/usr/bin/php -q /x/scripts/in_cov.php 'host1' '6379' '' ok", 'empty input field kept');
-ss_cov_check(poller_redact_input_secrets("/x/scripts/plain_cov.php 'host1'") === "/x/scripts/plain_cov.php 'host1'", 'method without a secret field kept');
+ss_cov_check(count(poller_secret_input_patterns()) === 4 && array_sum(array_column(poller_secret_input_patterns(), 'secret')) === 2, 'input field patterns read once');
+ss_cov_check(poller_redact_input_secrets("/usr/bin/php -q /x/scripts/in_cov.php 'host1' '6379' '6379' ok") === ["/usr/bin/php -q /x/scripts/in_cov.php 'host1' '6379' '********' ok", ['6379']], 'input field masked by position');
+ss_cov_check(poller_redact_input_secrets("/usr/bin/php -q /x/scripts/in_cov.php 'host1' '6379' '' ok")[0] === "/usr/bin/php -q /x/scripts/in_cov.php 'host1' '6379' '' ok", 'empty input field kept');
+ss_cov_check(poller_redact_input_secrets("/x/scripts/plain_cov.php 'host1'") === ["/x/scripts/plain_cov.php 'host1'", []], 'method without a secret field kept');
+ss_cov_check(poller_redact_input_secrets('C:/php.exe -q C:/x/scripts/in_cov.php "host1" "6379" "hid den" ok') === ['C:/php.exe -q C:/x/scripts/in_cov.php "host1" "6379" "********" ok', ['hid den']], 'win32 input field masked');
+
+// a command that starts like those of a method with a secret field, and that
+// no method produces, has every quoted word masked
+ss_cov_check(poller_redact_input_secrets("/usr/bin/php -q /x/scripts/in_cov.php 'hidden' 'host1'") === ["/usr/bin/php -q /x/scripts/in_cov.php '********' '********'", ['host1', 'hidden']], 'unexplained command masked');
+ss_cov_check(poller_redact_input_secrets("/x/scripts/other_cov.php 'value'") === ["/x/scripts/other_cov.php 'value'", []], 'other command kept');
+
+// a pattern that cannot be evaluated masks every quoted word, and the command
+// itself when those cannot be found either
+$limits = [ini_get('pcre.jit'), ini_get('pcre.backtrack_limit')];
+ini_set('pcre.jit', '0');
+ini_set('pcre.backtrack_limit', '1');
+$fields = [['data_name' => 'host', 'type_code' => ''], ['data_name' => 'password', 'type_code' => '']];
+$whole  = @poller_redact_input_secrets("/x/scripts/limit_cov.php 'host1' 'hidden' ok", [poller_secret_input_pattern('<path_cacti>/scripts/limit_cov.php <host> <password> ok', $fields)]);
+// a long path takes the pattern over the limit, and the quoted words stay within it
+ini_set('pcre.backtrack_limit', '300');
+$words = @poller_redact_input_secrets('/x' . str_repeat('/d', 1000) . "/scripts/words_cov.php 'h' 'p' ok", [poller_secret_input_pattern('<path_cacti>/scripts/words_cov.php <host> <password> ok', $fields)]);
+ini_set('pcre.jit', (string) $limits[0]);
+ini_set('pcre.backtrack_limit', (string) $limits[1]);
+ss_cov_check($whole === ['********', []], 'command withheld when it cannot be read');
+ss_cov_check(str_ends_with($words[0], "/d/scripts/words_cov.php '********' '********' ok") && $words[1] === ['p', 'h'], 'quoted words masked when the pattern cannot be read');
+
+// fields with nothing between them are masked together
+$fields[] = ['data_name' => 'user', 'type_code' => ''];
+ss_cov_check(poller_redact_input_secrets("/x/scripts/run_cov.php 'hidden' 'host1'", [poller_secret_input_pattern('<path_cacti>/scripts/run_cov.php <user><password> <host>', $fields)])[0] === "/x/scripts/run_cov.php '********' 'host1'", 'adjacent fields masked together');
+
+// what a script wrote is masked by value, and withheld for a short value
+ss_cov_check(poller_redact_input_output('no login for hidden', ['hidden']) === 'no login for ********' && poller_redact_input_output('u:63', ['63']) === '********' && poller_redact_input_output('u:5', ['63']) === 'u:5', 'script output masked');
 
 script_server_log_request(1, 2, '/x/scripts/ss_in_cov.php', 'ss_in_cov', ['host1', 'hidden'], true, "/x/scripts/ss_in_cov.php ss_in_cov 'host1' 'hidden'");
 $log = ss_cov_log();
@@ -147,16 +175,24 @@ $log = ss_cov_log();
 ss_cov_check(str_contains($log, 'ErrorCode:3') && str_contains($log, 'exited with code 3') && !str_contains($log, 'c0mmunity'), 'failing script log masked');
 ss_cov_check(exec_poll(PHP_BINARY . ' -r ' . escapeshellarg('print "7\n";'), 5) === '7', 'newline terminated output');
 
+// exec_with_timeout(): the command is masked when its output passes the limit
+$output = [];
+$code   = 0;
+exec_with_timeout(PHP_BINARY . ' -r ' . escapeshellarg('print str_repeat("x", 64);') . " 'hidden'", $output, $code, 5, function (string $string) : string {
+	return str_replace('hidden', '********', $string);
+}, 8);
+ss_cov_check($code === 1 && str_contains(ss_cov_log(), "'********'' exceeded its output limit"), 'command masked at the output limit');
+
 // exec_poll(): a failing script is logged with its password input field masked
 $scripts = sys_get_temp_dir() . '/cacti-in-cov-' . bin2hex(random_bytes(6)) . '/scripts';
 mkdir($scripts, 0700, true);
-file_put_contents($scripts . '/in_cov.php', '<?php exit(3);');
+file_put_contents($scripts . '/in_cov.php', '<?php fwrite(STDERR, "no login for " . $argv[3]); exit(3);');
 $result = exec_poll(PHP_BINARY . ' -q ' . $scripts . "/in_cov.php 'host1' '6379' 'hidden' ok", 5, []);
 unlink($scripts . '/in_cov.php');
 rmdir($scripts);
 rmdir(dirname($scripts));
 $log = ss_cov_log();
-ss_cov_check($result === 'U' && str_contains($log, "/in_cov.php 'host1' '6379' '********' ok, ErrorCode:3") && !str_contains($log, 'hidden'), 'failing script input field masked');
+ss_cov_check($result === 'U' && str_contains($log, "/in_cov.php 'host1' '6379' '********' ok, ErrorCode:3") && str_contains($log, 'stderr: no login for ********') && !str_contains($log, 'hidden'), 'failing script input field masked');
 
 // cmd.php data source and recache logs mask the device credentials
 $GLOBALS['print_data_to_stdout'] = false;
@@ -199,6 +235,11 @@ $item                        = ['local_data_id' => 4, 'host_id' => 7, 'action' =
 $error_ds                    = [];
 collect_device_data($item, $error_ds, 25);
 ss_cov_check(str_contains(ss_cov_log(), '] SERVER: /usr/bin/php -q /x/scripts/in_cov.php host1 6379 ******** ok, output: 42'), 'data source input field masked');
+
+$GLOBALS['cmd_device_reply'] = 'no login for hidden';
+collect_device_data($item, $error_ds, 25);
+$log = ss_cov_log();
+ss_cov_check(substr_count($log, 'ok, output: no login for ********') === 2 && !str_contains($log, 'hidden'), 'data source reply masked');
 
 $GLOBALS['cmd_device_reply'] = '42';
 $script                      = PHP_BINARY . ' -r ' . escapeshellarg('print "42\n";') . ' /x/ss_q.php ss_q';

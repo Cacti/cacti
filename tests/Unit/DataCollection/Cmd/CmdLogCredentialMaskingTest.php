@@ -47,7 +47,7 @@ function exec_poll(string $command, int $timeout = 5, array $item = []) : string
 }
 
 if (!function_exists(__NAMESPACE__ . '\\collect_device_data')) {
-	foreach (['poller_redact_snmp_secrets', 'poller_input_field_is_secret', 'poller_secret_input_pattern', 'poller_secret_input_patterns', 'poller_redact_input_secrets'] as $function) {
+	foreach (['poller_redact_snmp_secrets', 'poller_input_field_is_secret', 'poller_secret_input_pattern', 'poller_secret_input_patterns', 'poller_redact_input_secrets', 'poller_redact_input_output'] as $function) {
 		\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/poller.php', $function, __NAMESPACE__);
 	}
 
@@ -126,6 +126,35 @@ foreach ([POLLER_ACTION_SCRIPT => 'SCRIPT', POLLER_ACTION_SCRIPT_PHP => 'SERVER'
 			}
 		});
 	}
+}
+
+foreach ([POLLER_ACTION_SCRIPT => 'SCRIPT', POLLER_ACTION_SCRIPT_PHP => 'SERVER'] as $action => $type) {
+	test("cmd.php masks a password input field that a $type repeats in its reply", function (string $secret, string $reply, string $logged) use ($action, $type) {
+		$GLOBALS['cmd_device_reply'] = $reply;
+
+		$item = [
+			'local_data_id' => 4,
+			'host_id'       => 7,
+			'action'        => $action,
+			'arg1'          => "/usr/bin/php -q /opt/cacti/scripts/in.php 'host1' '6379' " . \cacti_escapeshellarg($secret) . ' ok',
+		];
+		$error_ds = [];
+
+		collect_device_data($item, $error_ds, 25);
+
+		$lines = $GLOBALS['cmd_mask_log'];
+
+		// the reply is logged with the timing, and as a warning when it is not valid
+		expect($lines)->not->toBeEmpty();
+
+		foreach ($lines as $line) {
+			expect($line)->toEndWith("] $type: /usr/bin/php -q /opt/cacti/scripts/in.php host1 6379 ******** ok, output: $logged");
+		}
+	})->with([
+		'a value'       => ['hidden-value', 'no login for hidden-value', 'no login for ********'],
+		'a quote'       => ["hid'den", "no login for hid'den", 'no login for ********'],
+		'a short value' => ['63', 'no login on 6379', '********'],
+	]);
 }
 
 test('cmd.php masks the credentials in every recache log line that names the command', function () {

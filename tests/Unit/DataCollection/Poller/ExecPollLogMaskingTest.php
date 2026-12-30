@@ -80,6 +80,18 @@ test('exec_with_timeout logs the command as given when the caller passes no mask
 		->and(implode("\n", $GLOBALS['exec_mask_log']))->toContain('c0mmunity');
 });
 
+test('exec_with_timeout masks the command when its output passes the limit', function () {
+	$output = [];
+	$return = 0;
+
+	exec_with_timeout(PHP_BINARY . ' -r ' . escapeshellarg('print str_repeat("x", 64);') . ' ' . escapeshellarg('c0mmunity'), $output, $return, 5, function (string $string) : string {
+		return str_replace('c0mmunity', '********', $string);
+	}, 8);
+
+	expect($return)->toBe(1)
+		->and(implode("\n", $GLOBALS['exec_mask_log']))->toEndWith("'********'' exceeded its output limit");
+});
+
 test('every script data source caller passes the poller item to exec_poll', function () {
 	$root = dirname(__DIR__, 4);
 

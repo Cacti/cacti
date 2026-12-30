@@ -23,13 +23,31 @@
  */
 
 /*
- * cmd.php polls a script, a Script Server function and a failing script whose
- * data input methods take a password field. The log names each command with
- * the password field masked and the other arguments as they were run.
+ * cmd.php polls scripts and Script Server functions whose data input methods
+ * take a password field. The log names each command with the password field
+ * masked and the other arguments as they were run, and the scripts receive
+ * the values as they were typed.
  */
+
+/**
+ * Runs the poller fixture once for all tests of this file.
+ *
+ * @return array The exit status of the fixture, its output, and the output decoded.
+ */
+function poller_input_secret_log() : array {
+	static $result = null;
+
+	if ($result === null) {
+		$process = proc_open([PHP_BINARY, '-d', 'xdebug.mode=off', dirname(__DIR__) . '/fixtures/Core/Poller/PollerInputSecretLog.php'], [1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes);
+		$output  = (string) stream_get_contents($pipes[1]);
+		$result  = [proc_close($process), $output, json_decode($output, true)];
+	}
+
+	return $result;
+}
+
 test('the PHP poller masks a password input field of a script in the log at every verbosity', function () : void {
-	$process = proc_open([PHP_BINARY, '-d', 'xdebug.mode=off', dirname(__DIR__) . '/fixtures/Core/Poller/PollerInputSecretLog.php'], [1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes);
-	$output  = (string) stream_get_contents($pipes[1]);
+	[$status, $output, $result] = poller_input_secret_log();
 
 	$script  = 'SCRIPT: PHP -q ROOT/scripts/input_secret.php 127.0.0.1 6379 ********';
 	$quoted  = "PHP -q ROOT/scripts/input_secret.php '127.0.0.1' '6379' '********' fail";
@@ -45,13 +63,81 @@ test('the PHP poller masks a password input field of a script in the log at ever
 		...$failure,
 	];
 
-	expect(proc_close($process))->toBe(0, $output)
-		->and(json_decode($output, true))->toBe([
-			'low'    => ['status' => 0, 'secret' => 0, 'lines' => $failure],
-			'medium' => ['status' => 0, 'secret' => 0, 'lines' => $medium],
-			'debug'  => ['status' => 0, 'secret' => 0, 'lines' => [
-				"PHPSVR DEBUG: PID[n] CTR[n] INC: 'ss_input_secret.php' FUNC: 'ss_input_secret' PARMS: '127.0.0.1', '6379', '********', 'ok'",
-				...$medium,
-			]],
-		]);
+	expect($status)->toBe(0, $output);
+
+	foreach (['low' => $failure, 'medium' => $medium, 'debug' => ["PHPSVR DEBUG: PID[n] CTR[n] INC: 'ss_input_secret.php' FUNC: 'ss_input_secret' PARMS: '127.0.0.1', '6379', '********', 'ok'", ...$medium]] as $verbosity => $lines) {
+		expect($result[$verbosity]['status'])->toBe(0)
+			->and($result[$verbosity]['secret'])->toBe(0)
+			->and($result[$verbosity]['lines'])->toBe($lines);
+	}
+})->skip(!getenv('CACTI_PROCESS_TEST_DSN'), 'Set CACTI_PROCESS_TEST_DSN to a disposable server');
+
+test('the PHP poller keeps every form of a secret value out of the log and runs the scripts with the values as typed', function () : void {
+	[$status, $output, $result] = poller_input_secret_log();
+
+	// what each script and Script Server function received; a line feed is
+	// not passed on, and a field without a value is left out
+	$ran = [];
+
+	foreach (['script', 'server'] as $kind) {
+		foreach ([
+			['absent', '127.0.0.1', 'Tok09Zq'],
+			['backslash', '127.0.0.1', 'Tok05Zq\\back\\'],
+			['blank', '127.0.0.1', '', 'Tok08Zq'],
+			['dollar', '127.0.0.1', '$HOME$(id)Tok04Zq'],
+			['dquote', '127.0.0.1', 'say "Tok02Zq" x'],
+			['echo', '127.0.0.1', 'Tok15Zq'],
+			['empty', '127.0.0.1', '', '6379'],
+			['first', 'Tok10Zq', '127.0.0.1', '6379'],
+			['last', '127.0.0.1', '6379', 'Tok11Zq'],
+			['newline', '127.0.0.1', 'Tok06ZqTok07Zq'],
+			['quote', '127.0.0.1', "it's 'Tok01Zq' x"],
+			['short', '127.0.0.1', 'zq9'],
+			['spaces', '127.0.0.1', 'two Tok03Zq words'],
+			['stale', 'Tok14Zq', '127.0.0.1'],
+			['two', 'Tok12Zq', '127.0.0.1', 'Tok13Zq'],
+		] as $arguments) {
+			$ran[] = [$kind, ...$arguments];
+		}
+	}
+
+	expect($status)->toBe(0, $output);
+
+	foreach (['low', 'medium', 'debug'] as $verbosity) {
+		expect($result[$verbosity]['logged'])->toBe([])
+			->and($result[$verbosity]['ran'])->toBe($ran);
+	}
+})->skip(!getenv('CACTI_PROCESS_TEST_DSN'), 'Set CACTI_PROCESS_TEST_DSN to a disposable server');
+
+test('the PHP poller masks a secret value that a script repeats, and every quoted word of a command made from another input string', function () : void {
+	[$status, $output, $result] = poller_input_secret_log();
+
+	$echo  = "PHP -q ROOT/scripts/secret_case.php echo '127.0.0.1' '********'";
+	$short = "PHP -q ROOT/scripts/secret_case.php short '127.0.0.1' '********'";
+	$low   = [
+		"POLLER: Poller[1] PID[n] WARNING: Script:$echo, ErrorCode:3, Output:no login for ********",
+		"POLLER: Poller[1] PID[n] WARNING: Script:$short, ErrorCode:3, Output:********",
+	];
+	$medium = [
+		'POLLER: Poller[1] PID[n] Device[1] DS[28] TT[n] SCRIPT: PHP -q ROOT/scripts/secret_case.php stale ******** ********, output: 5',
+		'POLLER: Poller[1] PID[n] Device[1] DS[29] TT[n] SERVER: ROOT/scripts/ss_secret_case.php ss_secret_case stale ******** ********, output: 7',
+		'POLLER: Poller[1] PID[n] Device[1] DS[30] TT[n] SCRIPT: PHP -q ROOT/scripts/secret_case.php echo 127.0.0.1 ********, output: no login for ********',
+		'POLLER: Poller[1] PID[n] Device[1] DS[31] TT[n] SERVER: ROOT/scripts/ss_secret_case.php ss_secret_case echo 127.0.0.1 ********, output: no login for ********',
+		'POLLER: Poller[1] PID[n] Device[1] DS[32] TT[n] SCRIPT: PHP -q ROOT/scripts/secret_case.php short 127.0.0.1 ********, output: ********',
+		'POLLER: Poller[1] PID[n] Device[1] DS[33] TT[n] SERVER: ROOT/scripts/ss_secret_case.php ss_secret_case short 127.0.0.1 ********, output: ********',
+		"POLLER: Poller[1] PID[n] WARNING: Command '$echo' exited with code 3, stderr: no login for ********",
+		"POLLER: Poller[1] PID[n] WARNING: Command '$short' exited with code 3, stderr: ********",
+		...$low,
+	];
+	$debug = [
+		"PHPSVR DEBUG: PID[n] CTR[n] INC: 'ss_secret_case.php' FUNC: 'ss_secret_case' PARMS: 'echo', '127.0.0.1', '********'",
+		"PHPSVR DEBUG: PID[n] CTR[n] INC: 'ss_secret_case.php' FUNC: 'ss_secret_case' PARMS: 'short', '127.0.0.1', '********'",
+		"PHPSVR DEBUG: PID[n] CTR[n] INC: 'ss_secret_case.php' FUNC: 'ss_secret_case' PARMS: 'stale', '********', '********'",
+		...$medium,
+	];
+
+	expect($status)->toBe(0, $output)
+		->and($result['low']['cases'])->toBe($low)
+		->and($result['medium']['cases'])->toBe($medium)
+		->and($result['debug']['cases'])->toBe($debug);
 })->skip(!getenv('CACTI_PROCESS_TEST_DSN'), 'Set CACTI_PROCESS_TEST_DSN to a disposable server');
