@@ -184,6 +184,15 @@ function cacti_db_session_write($id, $data) {
 				WHERE id = ?
 				AND user_id = ?',
 				array($data, $access, $user_agent, $id, $owner));
+		} elseif ($owner > 0) {
+			/* The session gave up its user during the request without being
+			   destroyed, as the Change Password page does before it sends the
+			   browser to sign out.  A session without a user has no row, so
+			   the row must not keep the signed-in data. */
+			db_execute_prepared('DELETE FROM sessions
+				WHERE id = ?
+				AND user_id = ?',
+				array($id, $owner));
 		}
 	} elseif ($user_id > 0) {
 		db_execute_prepared('INSERT INTO sessions
