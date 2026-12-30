@@ -91,6 +91,10 @@ function graph_creation_field_value_allowed($name, $value, $field) : bool {
 						|| (preg_match('/^[0-9]*\.?[0-9]+(?:[eE][+-]?[0-9]+)?:[0-9]+$/D', $value) === 1
 						&& is_finite((float) $parts[0]) && (float) $parts[0] > 0 && (int) $parts[1] > 0);
 			}
+			if ($name === 'rrd_maximum' && in_array($value, array('|query_ifSpeed|', '|query_ifHighSpeed|'), true)) {
+				// The data source editor accepts these two variables as a maximum.
+				return true;
+			}
 			if (in_array($name, array('rrd_minimum', 'rrd_maximum', 'upper_limit', 'lower_limit', 'line_width', 'unit_exponent_value', 'dash_offset'), true)) {
 				return $value === '' || (in_array($name, array('rrd_minimum', 'rrd_maximum', 'upper_limit', 'lower_limit'), true) && $value === 'U') || (is_numeric($value) && is_finite((float) $value));
 			}

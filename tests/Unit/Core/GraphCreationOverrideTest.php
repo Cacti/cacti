@@ -187,7 +187,17 @@ test('the template default of an editable field is always accepted', function ()
 			'data_template_item'  => [10 => ['rrd_maximum' => '|query_ifSpeed|']],
 		]))->toBeTrue();
 		expect(graph_creation_overrides_allowed(7, ['graph_template_item' => [4 => ['line_width' => '1;3']]]))->toBeFalse();
-		expect(graph_creation_overrides_allowed(7, ['data_template_item' => [10 => ['rrd_maximum' => '|query_ifHighSpeed|']]]))->toBeFalse();
+		// The data source editor takes both interface speed variables as a maximum, and no other variable.
+		$GLOBALS['graph_creation_db']->exec("UPDATE data_template_rrd SET rrd_maximum = '100'");
+		foreach (['|query_ifSpeed|', '|query_ifHighSpeed|'] as $speed) {
+			expect(graph_creation_overrides_allowed(7, ['data_template_item' => [10 => ['rrd_maximum' => $speed]]]))->toBeTrue();
+		}
+		foreach (['|query_ifName|', '|query_ifSpeed|0', "|query_ifSpeed|\n", '|QUERY_IFSPEED|', 'ifSpeed'] as $other) {
+			expect(graph_creation_overrides_allowed(7, ['data_template_item' => [10 => ['rrd_maximum' => $other]]]))->toBeFalse();
+		}
+		foreach (['rrd_minimum', 'upper_limit', 'lower_limit', 'line_width'] as $name) {
+			expect(graph_creation_field_value_allowed($name, '|query_ifSpeed|', ['method' => 'textbox']))->toBeFalse();
+		}
 		// The default is no way around a field the template locks.
 		$GLOBALS['graph_creation_db']->exec("UPDATE graph_templates_graph SET t_title = ''; DELETE FROM graph_template_input");
 		expect(graph_creation_overrides_allowed(7, ['graph_template' => ['title' => '|host_description| - Traffic']]))->toBeFalse();
