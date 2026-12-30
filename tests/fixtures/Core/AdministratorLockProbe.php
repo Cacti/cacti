@@ -24,9 +24,13 @@
  * with Locked set, cleared or as stored), wait (seconds pass), signin (password),
  * signin-during-lock (an administrator locks the account while the password is
  * being checked), save-during-unlock (Auto Unlock clears the lock while the form
- * is being saved), open and submit (an administrator opens the form, and saves it
- * later) and clear-at-lock (Auto Unlock clears the failed sign-ins just before or
- * after the statement that locks the account).
+ * is being saved), directory-failure (an LDAP or domain sign-in fails), open, submit
+ * and refused (one administrator opens the form, saves it later, or has the save
+ * refused, and keeps the page that follows), lock-at-count (an administrator locks
+ * the account just before a failed sign-in is counted) and clear-at-lock (Auto
+ * Unlock clears the failed sign-ins just before or after the statement that locks
+ * the account).
+ * The form is the one that user_edit() draws.
  */
 
 if (PHP_SAPI !== 'cli') {
@@ -47,8 +51,20 @@ foreach (['auth_checkclear_lockout', 'auth_process_lockout_check', 'auth_process
 	cacti_fixture_source_function($root . '/lib/auth.php', $function, '');
 }
 
-cacti_fixture_source_function($root . '/lib/functions.php', 'cacti_sizeof', '');
-cacti_fixture_source_function($root . '/user_admin.php', 'form_save', '');
+foreach (['cacti_sizeof', 'form_input_validate'] as $function) {
+	cacti_fixture_source_function($root . '/lib/functions.php', $function, '');
+}
+
+cacti_fixture_source_function($root . '/lib/html_utility.php', 'inject_form_variables', '');
+cacti_fixture_source_function($root . '/lib/html.php', 'html_create_list', '');
+
+foreach (['form_save', 'user_edit_realm_fields', 'user_edit'] as $function) {
+	cacti_fixture_source_function($root . '/user_admin.php', $function, '');
+}
+
+require $root . '/lib/html_form.php';
+
+const CACTI_PATH_URL = '/';
 
 $scenario = json_decode($argv[1], true, 8, JSON_THROW_ON_ERROR);
 $options  = $scenario['options'] + ['secpass_lockfailed' => '3', 'secpass_unlocktime' => '30'];
@@ -56,6 +72,7 @@ $user     = $scenario['user'] + ['id' => 7, 'username' => 'operator', 'password'
 $request  = [];
 $during   = null;
 $at_save  = null;
+$at_count = null;
 $at_lock  = [];
 $opened   = [];
 $log      = [];
@@ -87,6 +104,11 @@ function db_execute_prepared($sql, $params = []) {
 	// a request run in a fiber waits just before it clears the failed sign-ins
 	if (Fiber::getCurrent() !== null && str_contains($sql, 'failed_attempts = 0')) {
 		Fiber::suspend();
+	}
+
+	if ($GLOBALS['at_count'] !== null && str_contains($sql, 'failed_attempts + 1')) {
+		[$other, $GLOBALS['at_count']] = [$GLOBALS['at_count'], null];
+		$other();
 	}
 
 	$locks = str_contains($sql, "SET `locked` = 'on'");
@@ -136,8 +158,73 @@ function isrv($name) {
 	return isset($GLOBALS['request'][$name]);
 }
 
-function form_input_validate($value, ...$args) {
-	return $value;
+function compat_password_hash($password, $algorithm) {
+	return 'hash:' . $password;
+}
+
+function load_current_session_value($name, $session, $default) {
+	$GLOBALS['request'][$name] = $default;
+}
+
+function kill_session_var($name) {
+	unset($_SESSION[$name]);
+}
+
+function api_plugin_hook($name) {
+}
+
+function is_realm_allowed($realm, $user_id = 0) {
+	return true;
+}
+
+function html_start_box(...$args) {
+}
+
+function html_end_box(...$args) {
+}
+
+function display_tooltip($text) {
+	return '';
+}
+
+function sanitize_uri($uri) {
+	return $uri;
+}
+
+function null_out_substitutions($text) {
+	return $text;
+}
+
+function __esc($text, ...$args) {
+	return htmlspecialchars($text, ENT_QUOTES);
+}
+
+function html_escape($text) {
+	return htmlspecialchars((string) $text, ENT_QUOTES);
+}
+
+function htmle($text) {
+	return html_escape($text);
+}
+
+function html_escape_attr($text) {
+	return html_escape($text);
+}
+
+function html_escape_url($text) {
+	return html_escape($text);
+}
+
+function cacti_js_encode($value) {
+	return json_encode($value);
+}
+
+function grv($name) {
+	return gnrv($name);
+}
+
+function ierv($name) {
+	return empty($GLOBALS['request'][$name]);
 }
 
 function is_template_account($id) {
@@ -145,14 +232,18 @@ function is_template_account($id) {
 }
 
 function is_error_message() {
-	return false;
+	return !empty($_SESSION[SESS_ERROR_FIELDS]);
 }
 
 function api_plugin_hook_function($name, $data = false) {
 	// what another request does while the form is being saved
-	if ($GLOBALS['at_save'] !== null) {
-		$GLOBALS['at_save']();
-		$GLOBALS['at_save'] = null;
+	if ($name === 'user_admin_setup_sql_save' && $GLOBALS['at_save'] !== null) {
+		[$other, $GLOBALS['at_save']] = [$GLOBALS['at_save'], null];
+		$other();
+	}
+
+	if ($name === 'user_admin_setup_sql_save' && isset($GLOBALS['options']['plugin_locked'])) {
+		$data['locked'] = $GLOBALS['options']['plugin_locked'];
 	}
 
 	return $data;
@@ -198,38 +289,70 @@ function cacti_password_matching_form($password, $hash) {
 	return $hash === 'hash:' . $password ? $password : null;
 }
 
-/** The fields the User Management form shows for the account. */
+/** Draws the User Management form and returns the fields a browser submits from it. */
 function probe_admin_open() : array {
-	$row = db_fetch_row_prepared('SELECT id, username, realm, enabled, locked FROM user_auth WHERE id = 7');
+	$GLOBALS['request'] = ['id' => 7];
 
-	return ['save_component_user' => '1', 'password' => '', 'password_confirm' => '', 'locked_shown' => $row['locked']] + $row;
+	ob_start();
+	user_edit();
+	$page = new DOMDocument();
+	@$page->loadHTML('<!DOCTYPE html><html><body>' . ob_get_clean() . '</body></html>');
+
+	// bottom_footer() forgets the kept values once a page is drawn
+	unset($_SESSION[SESS_FIELD_VALUES], $_SESSION[SESS_ERROR_FIELDS]);
+
+	$form = [];
+
+	foreach ($page->getElementsByTagName('input') as $input) {
+		if (!in_array($input->getAttribute('type'), ['checkbox', 'radio'], true) || $input->hasAttribute('checked')) {
+			$form[$input->getAttribute('name')] = $input->getAttribute('type') === 'checkbox' ? 'on' : $input->getAttribute('value');
+		}
+	}
+
+	return $form + ['realm' => '0'];
 }
 
-/** An administrator saves the form with some fields changed; a field set to null is not submitted. */
-function probe_admin_save(array $form, array $changes = []) : void {
+/**
+ * An administrator saves the form with some fields changed, and gets the page that
+ * follows. A field set to null is not submitted.
+ */
+function probe_admin_save(array $form, array $changes = []) : array {
 	$GLOBALS['request'] = array_filter($changes + $form, static fn ($value) => $value !== null);
 	form_save();
+
+	return probe_admin_open();
 }
+
+/** Another administrator, in a session of their own, opens the form and saves it at once. */
+function probe_other_admin(array $changes = []) : void {
+	$session  = $_SESSION;
+	$_SESSION = [];
+	probe_admin_save(probe_admin_open(), $changes);
+	$_SESSION = $session;
+}
+
+$_SESSION         = [];
+$fields_user_edit = cacti_fixture_source_block($root . '/include/global_form.php', 'Cacti\Test\AdministratorLock', '/^(\$fields_user_edit = \[\n.*?^\];\n)/ms', ['auth_realms' => [0 => 'Local']])['fields_user_edit'];
 
 $signins = [];
 
 foreach ($scenario['steps'] as $step) {
 	switch ($step[0]) {
 		case 'lock':
-			probe_admin_save(probe_admin_open(), ['locked' => 'on']);
+			probe_other_admin(['locked' => 'on']);
 
 			break;
 		case 'unlock':
-			probe_admin_save(probe_admin_open(), ['locked' => '']);
+			probe_other_admin(['locked' => null]);
 
 			break;
 		case 'save':
-			probe_admin_save(probe_admin_open());
+			probe_other_admin();
 
 			break;
 		case 'save-during-unlock':
 			$at_save = static fn () => auth_checkclear_lockout('operator', 0);
-			probe_admin_save(probe_admin_open());
+			probe_other_admin();
 
 			break;
 		case 'open':
@@ -237,8 +360,12 @@ foreach ($scenario['steps'] as $step) {
 
 			break;
 		case 'submit':
-			$log = [];
-			probe_admin_save($opened, $step[1]);
+			$log    = [];
+			$opened = probe_admin_save($opened, $step[1]);
+
+			break;
+		case 'refused':
+			$opened = probe_admin_save($opened, $step[1] + ['password' => 'one', 'password_confirm' => 'two']);
 
 			break;
 		case 'wait':
@@ -246,13 +373,23 @@ foreach ($scenario['steps'] as $step) {
 
 			break;
 		case 'signin-during-lock':
-			$during = static fn () => probe_admin_save(probe_admin_open(), ['locked' => 'on']);
+			$during = static fn () => probe_other_admin(['locked' => 'on']);
 			// no break
 		case 'signin':
 			$log       = [];
 			$error     = false;
 			$error_msg = '';
 			$signins[] = (new LocalAuthLoginProvider())->authenticate('operator', $step[1])->success;
+
+			break;
+		case 'directory-failure':
+			$log = [];
+			auth_process_lockout('operator', 0);
+
+			break;
+		case 'lock-at-count':
+			$at_count = static fn () => probe_other_admin(['locked' => 'on']);
+			auth_process_lockout('operator', 0);
 
 			break;
 		case 'clear-at-lock':
@@ -269,4 +406,4 @@ foreach ($scenario['steps'] as $step) {
 	}
 }
 
-print json_encode(['signins' => $signins, 'log' => implode("\n", $log)] + db_fetch_row_prepared('SELECT locked, failed_attempts, lastfail FROM user_auth WHERE id = 7'), JSON_THROW_ON_ERROR) . "\n";
+print json_encode(['signins' => $signins, 'log' => implode("\n", $log), 'form' => array_intersect_key($opened, ['locked' => 1, 'locked_shown' => 1])] + db_fetch_row_prepared('SELECT locked, failed_attempts, lastfail FROM user_auth WHERE id = 7'), JSON_THROW_ON_ERROR) . "\n";

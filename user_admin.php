@@ -559,6 +559,9 @@ function form_save() : void {
 			$user_id = sql_save($row, 'user_auth');
 
 			if ($user_id) {
+				// the page that follows shows the stored lock, not the one that was sent
+				unset($_SESSION[SESS_FIELD_VALUES]['locked'], $_SESSION[SESS_FIELD_VALUES]['locked_shown']);
+
 				// revoke only once the new password is stored, and keep the session
 				// of an administrator who is changing their own password
 				if (!$is_new_user && $save['password'] !== $old_password) {
