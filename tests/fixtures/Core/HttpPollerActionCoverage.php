@@ -523,6 +523,11 @@ cacti_fixture_source_function($root . '/lib/poller.php', 'script_server_close', 
 
 // collect_device_data() masks SNMP credentials in its debug log.
 cacti_fixture_source_function($root . '/lib/poller.php', 'poller_redact_snmp_secrets', __NAMESPACE__);
+
+// No script data input method of this fixture has a secret input field.
+function poller_redact_input_secrets(string $command) : string {
+	return $command;
+}
 cacti_fixture_source_function($root . '/cmd.php', 'collect_device_data', __NAMESPACE__);
 cacti_fixture_source_function($root . '/cmd.php', 'http_prefetch_items', __NAMESPACE__);
 cacti_fixture_source_function($root . '/cmd.php', 'http_check_hosts', __NAMESPACE__);

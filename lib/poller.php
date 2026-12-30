@@ -107,10 +107,19 @@ function script_server_log_level_enabled(mixed $level, mixed $poller_level, mixe
  * @param string    $function        The function named by the request.
  * @param array     $parameter_array The parsed function parameters.
  * @param bool|null $enabled         A logging decision already made for this request.
+ * @param string    $request         The request line, in which the secret input fields are found by position.
  */
-function script_server_log_request(int $pid, int $ctr, string $include_file, string $function, array $parameter_array, ?bool $enabled = null) : void {
+function script_server_log_request(int $pid, int $ctr, string $include_file, string $function, array $parameter_array, ?bool $enabled = null, string $request = '') : void {
 	if (!($enabled ?? script_server_debug_logging_enabled())) {
 		return;
+	}
+
+	$masked = poller_redact_input_secrets($request);
+
+	// a secret input field is masked in the request line, where its position
+	// is known, and the parameters are read again from that line
+	if ($masked !== $request) {
+		parseArgs(script_server_split_request($masked)[2], $parameter_array);
 	}
 
 	// mask the configured device credentials, then the SNMP auth fields
@@ -587,6 +596,161 @@ function poller_redact_snmp_secrets(string $string, array $item) : string {
 }
 
 /**
+ * Tells whether a data input field holds a secret that the log must not show.
+ *
+ * A field is secret when its special type code is one of the SNMP credentials
+ * that poller_redact_snmp_secrets() masks, or when its data name reads like a
+ * credential: pass (password, passphrase), pwd, secret, token, credential,
+ * community, or an api, auth, priv or access key, anywhere in the name and in
+ * any case.  A field named key alone is not secret; it often names an index.
+ *
+ * @param string $data_name The data name of the input field.
+ * @param string $type_code The special type code of the input field.
+ *
+ * @return bool True when the value of the field is masked in the log.
+ */
+function poller_input_field_is_secret(string $data_name, string $type_code) : bool {
+	if (in_array(strtolower($type_code), ['snmp_community', 'snmp_password', 'snmp_priv_passphrase'], true)) {
+		return true;
+	}
+
+	return preg_match('/pass|pwd|secret|token|credential|community|(?:api|auth|priv|access)_?key/i', $data_name) === 1;
+}
+
+/**
+ * Builds the pattern that finds the secret input fields of one data input
+ * method in a command made from its input string.
+ *
+ * get_full_script_path() writes every field value as one quoted word and
+ * leaves the rest of the input string as it is, so the place of a field in
+ * the command follows from the input string alone.  The pattern is made with
+ * the same substitution, with a marker for each value.
+ *
+ * @param string $input_string The input string of the data input method.
+ * @param array  $fields       Its input fields, as rows with data_name and type_code.
+ *
+ * @return string A pattern with one capture group per secret field, or an empty string when the command has none.
+ */
+function poller_secret_input_pattern(string $input_string, array $fields) : string {
+	$values  = [];
+	$secrets = [];
+
+	foreach (array_values($fields) as $index => $field) {
+		$values[$field['data_name']] = "'\x01" . $index . "\x01'";
+		$secrets[$index]             = poller_input_field_is_secret($field['data_name'], (string) $field['type_code']);
+	}
+
+	if (!in_array(true, $secrets, true)) {
+		return '';
+	}
+
+	// the path tokens hold local configuration, so the pattern takes any text there
+	$values += ['path_cacti' => "\x02", 'path_snmpget' => "\x02", 'path_php_binary' => "\x02"];
+
+	// get_full_script_path() removes the tokens that no field resolves
+	$command = preg_replace('/(<[A-Za-z0-9_]+>)+/', '', substitute_script_path($input_string, $values)) ?? '';
+
+	// a value as cacti_escapeshellarg() quotes it on unix or win32; it is
+	// absent when the data source has no value for the field
+	$value = '(?:\'(?>[^\']+|\'\\\\\'\')*\'|"[^"]*")?';
+	$found = false;
+
+	$pattern = preg_replace_callback("/'\x01(\d+)\x01'|\x02/", function (array $match) use ($secrets, $value, &$found) : string {
+		// a path token has no field index
+		if (!isset($match[1])) {
+			return '.*?';
+		}
+
+		if ($secrets[$match[1]]) {
+			$found = true;
+
+			return '(' . $value . ')';
+		}
+
+		return $value;
+	}, preg_quote(trim($command), '/'));
+
+	return $found ? '/^\s*' . $pattern . '\s*$/Ds' : '';
+}
+
+/**
+ * Returns the patterns of all script and Script Server data input methods
+ * that have a secret input field.
+ *
+ * The patterns depend on the data input methods and not on the data sources,
+ * so they are read once and kept for the life of the poller process, which
+ * ends with the poller run.
+ *
+ * @return array The patterns, see poller_secret_input_pattern().
+ */
+function poller_secret_input_patterns() : array {
+	static $patterns = null;
+
+	if ($patterns !== null) {
+		return $patterns;
+	}
+
+	$patterns = [];
+	$methods  = [];
+
+	$rows = db_fetch_assoc_prepared("SELECT di.id, di.input_string, dif.data_name, dif.type_code
+		FROM data_input AS di
+		INNER JOIN data_input_fields AS dif
+		ON dif.data_input_id = di.id
+		WHERE di.type_id IN (?, ?)
+		AND dif.input_output = 'in'",
+		[DATA_INPUT_TYPE_SCRIPT, DATA_INPUT_TYPE_PHP_SCRIPT_SERVER]);
+
+	if (is_array($rows)) {
+		foreach ($rows as $row) {
+			$methods[$row['id']]['input_string'] = (string) $row['input_string'];
+			$methods[$row['id']]['fields'][]     = $row;
+		}
+	}
+
+	foreach ($methods as $method) {
+		$pattern = poller_secret_input_pattern($method['input_string'], $method['fields']);
+
+		if ($pattern !== '') {
+			$patterns[$pattern] = $pattern;
+		}
+	}
+
+	return $patterns;
+}
+
+/**
+ * Masks the secret input fields of a script or Script Server command before
+ * it is logged.
+ *
+ * A field is found by its position in the command and not by its value, so a
+ * short or common value does not change the rest of the line.  A command that
+ * no data input method with a secret field produces is returned as it is.
+ *
+ * @param string     $command  The command of a poller item, as it is run.
+ * @param array|null $patterns Patterns from poller_secret_input_pattern(), or null to load them once from the database.
+ *
+ * @return string The command with each non-empty secret field masked.
+ */
+function poller_redact_input_secrets(string $command, ?array $patterns = null) : string {
+	foreach ($patterns ?? poller_secret_input_patterns() as $pattern) {
+		if (preg_match($pattern, $command, $matches, PREG_OFFSET_CAPTURE)) {
+			// last field first, so the offsets of the fields before it stay valid
+			for ($group = count($matches) - 1; $group > 0; $group--) {
+				[$value, $offset] = $matches[$group];
+
+				// an empty value is two quotes and stays as it is
+				if (strlen($value) > 2) {
+					$command = substr_replace($command, $value[0] . '********' . $value[0], $offset, strlen($value));
+				}
+			}
+		}
+	}
+
+	return $command;
+}
+
+/**
  * exec_poll - executes a command and returns its output
  *
  * @param string $command The command to execute
@@ -600,9 +764,10 @@ function exec_poll(string $command, int $timeout = 5, array $item = []) : string
 	$return = 0;
 
 	// the command, its output and its stderr can carry the device credentials,
-	// so they are masked, but only when a failure is logged
-	$redact = function (string $string) use ($item) : string {
-		return poller_redact_snmp_secrets($string, $item);
+	// so they are masked, but only when a failure is logged; a secret input
+	// field is masked by its position in the command that the line echoes
+	$redact = function (string $string) use ($command, $item) : string {
+		return poller_redact_snmp_secrets(str_replace($command, poller_redact_input_secrets($command), $string), $item);
 	};
 
 	exec_with_timeout($command, $output, $return, $timeout, $redact);

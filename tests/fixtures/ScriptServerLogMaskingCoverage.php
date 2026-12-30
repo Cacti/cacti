@@ -69,20 +69,33 @@ function ss_cov_log() : string {
 	return $log;
 }
 
-foreach (['cacti_sizeof', 'cacti_count', 'prepare_validate_result', 'is_hexadecimal', 'strip_alpha', 'cacti_escapeshellcmd'] as $function) {
+foreach (['cacti_sizeof', 'cacti_count', 'prepare_validate_result', 'is_hexadecimal', 'strip_alpha', 'cacti_escapeshellcmd', 'substitute_script_path'] as $function) {
 	cacti_fixture_source_function($root . '/lib/functions.php', $function, __NAMESPACE__);
 }
 
-foreach (['parseArgs', 'script_server_log_token', 'script_server_redact_args', 'script_server_redact_command', 'script_server_dispatch', 'script_server_normalize_response'] as $function) {
+foreach (['parseArgs', 'script_server_log_token', 'script_server_redact_args', 'script_server_redact_command', 'script_server_dispatch', 'script_server_normalize_response', 'script_server_split_request'] as $function) {
 	cacti_fixture_source_function($root . '/lib/script_server.php', $function, __NAMESPACE__);
 }
 
-foreach (['script_server_process_descriptors', 'script_server_log_request', 'script_server_redact_params', 'poller_redact_snmp_secrets', 'exec_poll', 'exec_with_timeout'] as $function) {
+foreach (['script_server_process_descriptors', 'script_server_log_request', 'script_server_redact_params', 'poller_redact_snmp_secrets', 'poller_input_field_is_secret', 'poller_secret_input_pattern', 'poller_secret_input_patterns', 'poller_redact_input_secrets', 'exec_poll', 'exec_with_timeout'] as $function) {
 	cacti_fixture_source_function($root . '/lib/poller.php', $function, __NAMESPACE__);
 }
 
 foreach (['collect_device_data', 'ping_and_reindex_check'] as $function) {
 	cacti_fixture_source_function($root . '/cmd.php', $function, __NAMESPACE__);
+}
+
+// the script data input methods: two with a password field, one without a
+// secret field and one whose secret field is not in its input string
+foreach ([
+	1 => ['<path_php_binary> -q <path_cacti>/scripts/in_cov.php <host> <port> <password> ok', ['host' => 'hostname', 'port' => '', 'password' => '']],
+	2 => ['<path_cacti>/scripts/ss_in_cov.php ss_in_cov <host> <password>', ['host' => 'hostname', 'password' => '']],
+	3 => ['<path_cacti>/scripts/plain_cov.php <host>', ['host' => 'hostname']],
+	4 => ['<path_cacti>/scripts/unused_cov.php <host>', ['host' => 'hostname', 'password' => '']],
+] as $id => [$input_string, $fields]) {
+	foreach ($fields as $data_name => $type_code) {
+		$GLOBALS['cmd_device_inputs'][] = ['id' => $id, 'input_string' => $input_string, 'data_name' => $data_name, 'type_code' => $type_code];
+	}
 }
 
 // script_server_dispatch(): one line per reply
@@ -110,6 +123,17 @@ script_server_log_request(1, 1, '/x/ss_cov.php', 'ss_cov_missing', ['host1', 'c0
 $log = ss_cov_log();
 ss_cov_check(str_contains($log, "PARMS: 'host1', '********', '3:161:500:1:10:<redacted>'") && !str_contains($log, 'authpass'), 'request arguments masked');
 
+// a secret input field is masked by its position in the command, not by its value
+ss_cov_check(poller_input_field_is_secret('arg1', 'SNMP_COMMUNITY') && poller_input_field_is_secret('db_password', '') && !poller_input_field_is_secret('port', ''), 'secret input fields recognised');
+ss_cov_check(count(poller_secret_input_patterns()) === 2 && poller_secret_input_patterns() === poller_secret_input_patterns(), 'input field patterns read once');
+ss_cov_check(poller_redact_input_secrets("/usr/bin/php -q /x/scripts/in_cov.php 'host1' '6379' '6379' ok") === "/usr/bin/php -q /x/scripts/in_cov.php 'host1' '6379' '********' ok", 'input field masked by position');
+ss_cov_check(poller_redact_input_secrets("/usr/bin/php -q /x/scripts/in_cov.php 'host1' '6379' '' ok") === "/usr/bin/php -q /x/scripts/in_cov.php 'host1' '6379' '' ok", 'empty input field kept');
+ss_cov_check(poller_redact_input_secrets("/x/scripts/plain_cov.php 'host1'") === "/x/scripts/plain_cov.php 'host1'", 'method without a secret field kept');
+
+script_server_log_request(1, 2, '/x/scripts/ss_in_cov.php', 'ss_in_cov', ['host1', 'hidden'], true, "/x/scripts/ss_in_cov.php ss_in_cov 'host1' 'hidden'");
+$log = ss_cov_log();
+ss_cov_check(str_contains($log, "PARMS: 'host1', '********'") && !str_contains($log, 'hidden'), 'request input field masked');
+
 // poller_redact_snmp_secrets(): every escaped form, longest credential first
 $item = ['snmp_community' => 'pub', 'snmp_password' => "pubp'ass\"x", 'snmp_priv_passphrase' => ''];
 ss_cov_check(poller_redact_snmp_secrets("f 'pub' 'pubp'\\''ass\"x' \"pubp'ass\\\"x\" pubp'assx", $item) === "f '********' '********' \"********\" ********", 'escaped forms masked');
@@ -122,6 +146,17 @@ ss_cov_check(exec_poll($failing, 5, ['snmp_community' => 'c0mmunity']) === 'out 
 $log = ss_cov_log();
 ss_cov_check(str_contains($log, 'ErrorCode:3') && str_contains($log, 'exited with code 3') && !str_contains($log, 'c0mmunity'), 'failing script log masked');
 ss_cov_check(exec_poll(PHP_BINARY . ' -r ' . escapeshellarg('print "7\n";'), 5) === '7', 'newline terminated output');
+
+// exec_poll(): a failing script is logged with its password input field masked
+$scripts = sys_get_temp_dir() . '/cacti-in-cov-' . bin2hex(random_bytes(6)) . '/scripts';
+mkdir($scripts, 0700, true);
+file_put_contents($scripts . '/in_cov.php', '<?php exit(3);');
+$result = exec_poll(PHP_BINARY . ' -q ' . $scripts . "/in_cov.php 'host1' '6379' 'hidden' ok", 5, []);
+unlink($scripts . '/in_cov.php');
+rmdir($scripts);
+rmdir(dirname($scripts));
+$log = ss_cov_log();
+ss_cov_check($result === 'U' && str_contains($log, "/in_cov.php 'host1' '6379' '********' ok, ErrorCode:3") && !str_contains($log, 'hidden'), 'failing script input field masked');
 
 // cmd.php data source and recache logs mask the device credentials
 $GLOBALS['print_data_to_stdout'] = false;
@@ -157,6 +192,13 @@ foreach ([POLLER_ACTION_SCRIPT, POLLER_ACTION_SCRIPT_PHP] as $action) {
 		ss_cov_check(!str_contains($log, 'c0mmunity') && !str_contains($log, 'authpass') && substr_count($log, '********') === ($reply === '42' ? 2 : 4), "data source log masked for action $action reply $reply");
 	}
 }
+
+// cmd.php masks a password input field by its position
+$GLOBALS['cmd_device_reply'] = '42';
+$item                        = ['local_data_id' => 4, 'host_id' => 7, 'action' => POLLER_ACTION_SCRIPT_PHP, 'arg1' => "/usr/bin/php -q /x/scripts/in_cov.php 'host1' '6379' 'hidden' ok"];
+$error_ds                    = [];
+collect_device_data($item, $error_ds, 25);
+ss_cov_check(str_contains(ss_cov_log(), '] SERVER: /usr/bin/php -q /x/scripts/in_cov.php host1 6379 ******** ok, output: 42'), 'data source input field masked');
 
 $GLOBALS['cmd_device_reply'] = '42';
 $script                      = PHP_BINARY . ' -r ' . escapeshellarg('print "42\n";') . ' /x/ss_q.php ss_q';

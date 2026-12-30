@@ -9,12 +9,14 @@
  *
  * $GLOBALS['cmd_device_reply']   is the Script Server reply.
  * $GLOBALS['cmd_device_reindex'] holds the poller_reindex rows.
+ * $GLOBALS['cmd_device_inputs']  holds the input fields of the script data input methods.
  */
 
 namespace CactiCmdDeviceFixture;
 
 $GLOBALS['cmd_device_reply']   = '42';
 $GLOBALS['cmd_device_reindex'] = [];
+$GLOBALS['cmd_device_inputs'] ??= [];
 
 function read_config_option($name, $force = false) {
 	return ['spine_log_level' => 2][$name] ?? '';
@@ -45,6 +47,10 @@ function db_fetch_row_prepared($sql, $params = []) {
 }
 
 function db_fetch_assoc_prepared($sql, $params = []) {
+	if (str_contains($sql, 'FROM data_input AS di')) {
+		return $GLOBALS['cmd_device_inputs'];
+	}
+
 	return $GLOBALS['cmd_device_reindex'];
 }
 

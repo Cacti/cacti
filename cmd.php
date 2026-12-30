@@ -985,8 +985,9 @@ function collect_device_data(array &$item, array &$error_ds, int $script_timeout
 				}
 			}
 
-			// mask the device credentials in every escaped form, then the SNMP auth fields
-			$log_arg1 = script_server_redact_command(poller_redact_snmp_secrets($item['arg1'], $item));
+			// mask the secret input fields by position, then the device credentials
+			// in every escaped form, then the SNMP auth fields
+			$log_arg1 = script_server_redact_command(poller_redact_snmp_secrets(poller_redact_input_secrets($item['arg1']), $item));
 
 			if ($output == 'U') {
 				$error_ds[$ds] = $ds;

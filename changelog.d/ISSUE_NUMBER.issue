@@ -1,0 +1,1 @@
+Mask secret input fields of script and Script Server data sources, such as a password field, in the commands that the poller logs

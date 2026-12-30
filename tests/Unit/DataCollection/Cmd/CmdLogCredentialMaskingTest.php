@@ -15,7 +15,9 @@
 /*
  * cmd.php logs the script and Script Server commands it runs, and those
  * commands carry the device SNMP credentials, as do the recache commands it
- * logs while checking a device for reindexing.  collect_device_data(),
+ * logs while checking a device for reindexing.  A script data input method can
+ * also take a secret of its own, such as a password field, which is masked by
+ * its position in the command.  collect_device_data(),
  * ping_and_reindex_check() and the masking helper are loaded unchanged into a
  * fixture namespace; only logging, configuration, the database, ping, SNMP and
  * the command execution boundary are replaced.
@@ -29,6 +31,13 @@ require_once dirname(__DIR__, 4) . '/lib/script_server.php';
 
 $GLOBALS['cmd_mask_log'] = [];
 
+// the script data input methods; the patterns made from them are kept for the process
+$GLOBALS['cmd_device_inputs'] = [
+	['id' => 1, 'input_string' => '<path_php_binary> -q <path_cacti>/scripts/in.php <host> <port> <password> ok', 'data_name' => 'host', 'type_code' => 'hostname'],
+	['id' => 1, 'input_string' => '<path_php_binary> -q <path_cacti>/scripts/in.php <host> <port> <password> ok', 'data_name' => 'port', 'type_code' => ''],
+	['id' => 1, 'input_string' => '<path_php_binary> -q <path_cacti>/scripts/in.php <host> <port> <password> ok', 'data_name' => 'password', 'type_code' => ''],
+];
+
 function cacti_log($string, $output = false, $environ = 'CMDPHP', $level = '') {
 	$GLOBALS['cmd_mask_log'][] = $string;
 }
@@ -38,7 +47,10 @@ function exec_poll(string $command, int $timeout = 5, array $item = []) : string
 }
 
 if (!function_exists(__NAMESPACE__ . '\\collect_device_data')) {
-	\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/poller.php', 'poller_redact_snmp_secrets', __NAMESPACE__);
+	foreach (['poller_redact_snmp_secrets', 'poller_input_field_is_secret', 'poller_secret_input_pattern', 'poller_secret_input_patterns', 'poller_redact_input_secrets'] as $function) {
+		\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/poller.php', $function, __NAMESPACE__);
+	}
+
 	\cacti_fixture_source_function(dirname(__DIR__, 4) . '/cmd.php', 'collect_device_data', __NAMESPACE__);
 	\cacti_fixture_source_function(dirname(__DIR__, 4) . '/cmd.php', 'ping_and_reindex_check', __NAMESPACE__);
 }
@@ -84,6 +96,34 @@ foreach ([POLLER_ACTION_SCRIPT => 'script', POLLER_ACTION_SCRIPT_PHP => 'script 
 
 			// a bad reply is logged twice, as a warning and with the timing
 			expect(substr_count($log, '********'))->toBe($reply === '42' ? 2 : 4);
+		});
+	}
+}
+
+foreach ([POLLER_ACTION_SCRIPT => 'SCRIPT', POLLER_ACTION_SCRIPT_PHP => 'SERVER'] as $action => $type) {
+	foreach (['U', 'not a number', '42'] as $reply) {
+		test("cmd.php masks a password input field by its position when it logs a $type reply of '$reply'", function () use ($action, $type, $reply) {
+			$GLOBALS['cmd_device_reply'] = $reply;
+
+			// the password has the value of the port, and the device has no credentials
+			$item = [
+				'local_data_id' => 4,
+				'host_id'       => 7,
+				'action'        => $action,
+				'arg1'          => "/usr/bin/php -q /opt/cacti/scripts/in.php 'host1' '6379' '6379' ok",
+			];
+			$error_ds = [];
+
+			collect_device_data($item, $error_ds, 25);
+
+			$lines = $GLOBALS['cmd_mask_log'];
+
+			// a bad reply is logged twice, as a warning and with the timing
+			expect($lines)->toHaveCount($reply === '42' ? 1 : 2);
+
+			foreach ($lines as $line) {
+				expect($line)->toContain("] $type: /usr/bin/php -q /opt/cacti/scripts/in.php host1 6379 ******** ok, output: ");
+			}
 		});
 	}
 }
