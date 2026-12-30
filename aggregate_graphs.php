@@ -147,6 +147,25 @@ function aggregate_graph_selected_items($local_graph_ids) {
 }
 
 /**
+ * Limits a list of Graphs to the ones the current user may manage, by the rule of
+ * is_graph_allowed(). "Hide Disabled Devices" is a display choice and does not apply. Used as
+ * part of Cacti's aggregate graphs functionality.
+ *
+ * @param string $sql_where The condition of the list, for graph_local AS gl and host AS h.
+ *
+ * @return string The condition with the permissions of the current user.
+ */
+function aggregate_graph_where($sql_where) {
+	if (read_config_option('auth_method') == 0 || get_simple_graph_perms($_SESSION['sess_user_id'])) {
+		return $sql_where;
+	}
+
+	$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . "((h.id > 0 AND h.deleted = '') OR h.id IS NULL)";
+
+	return get_policy_where(read_config_option('graph_auth_method'), get_policies($_SESSION['sess_user_id']), $sql_where);
+}
+
+/**
  * Handles the form save. Used as part of Cacti's aggregate graphs functionality.
  *
  * @return void No value is returned.
@@ -1268,10 +1287,14 @@ function aggregate_items() {
 		$sql_where .= ($sql_where != '' ? ' AND ':'WHERE ') . ' agi.local_graph_id IN(' . get_request_var('local_graph_ids') . ')';
 	}
 
+	$sql_where = aggregate_graph_where($sql_where);
+
 	$sql = "SELECT COUNT(DISTINCT gl.id) AS total
 		FROM graph_templates_graph AS gtg
 		INNER JOIN graph_local AS gl
 		ON gtg.local_graph_id=gl.id
+		LEFT JOIN host AS h
+		ON h.id=gl.host_id
 		LEFT JOIN (
 			SELECT DISTINCT local_graph_id
 			FROM aggregate_graphs_items
@@ -1289,6 +1312,8 @@ function aggregate_items() {
 		FROM graph_templates_graph AS gtg
 		INNER JOIN graph_local AS gl
 		ON gtg.local_graph_id=gl.id
+		LEFT JOIN host AS h
+		ON h.id=gl.host_id
 		LEFT JOIN (
 			SELECT DISTINCT local_graph_id
 			FROM aggregate_graphs_items
@@ -1730,6 +1755,8 @@ function aggregate_graph() {
 		$sql_where .= ' AND ag.aggregate_template_id=' . get_request_var('template_id');
 	}
 
+	$sql_where = aggregate_graph_where($sql_where);
+
 	$sql = "SELECT COUNT(DISTINCT gl.id) AS total
 		FROM graph_templates_graph AS gtg
 		INNER JOIN graph_local AS gl
@@ -1738,6 +1765,8 @@ function aggregate_graph() {
 		ON gtg.local_graph_id=ag.local_graph_id
 		LEFT JOIN aggregate_graph_templates AS agt
 		ON agt.id=ag.aggregate_template_id
+		LEFT JOIN host AS h
+		ON h.id=gl.host_id
 		$sql_where";
 
 	$total_rows = get_total_row_data($_SESSION['sess_user_id'], $sql, array(), 'aggregate_graph');
@@ -1754,6 +1783,8 @@ function aggregate_graph() {
 		ON gl.id=ag.local_graph_id
 		LEFT JOIN aggregate_graph_templates AS agt
 		ON agt.id=ag.aggregate_template_id
+		LEFT JOIN host AS h
+		ON h.id=gl.host_id
 		$sql_where
 		AND ag.id IS NOT NULL
 		$sql_order

@@ -35,7 +35,7 @@
 			"aggregate_id": 101
 		},
 		"function": "db_fetch_assoc_prepared",
-		"sql": "SELECT gtg.id, gtg.local_graph_id, gtg.height, gtg.width, gtg.title_cache, agi.local_graph_id AS agg_graph_id FROM graph_templates_graph AS gtg INNER JOIN graph_local AS gl ON gtg.local_graph_id=gl.id LEFT JOIN ( SELECT DISTINCT local_graph_id FROM aggregate_graphs_items WHERE aggregate_graph_id = ?) AS agi ON gtg.local_graph_id=agi.local_graph_id",
+		"sql": "SELECT gtg.id, gtg.local_graph_id, gtg.height, gtg.width, gtg.title_cache, agi.local_graph_id AS agg_graph_id FROM graph_templates_graph AS gtg INNER JOIN graph_local AS gl ON gtg.local_graph_id=gl.id LEFT JOIN host AS h ON h.id=gl.host_id LEFT JOIN ( SELECT DISTINCT local_graph_id FROM aggregate_graphs_items WHERE aggregate_graph_id = ?) AS agi ON gtg.local_graph_id=agi.local_graph_id",
 		"params": [
 			101
 		]

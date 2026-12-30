@@ -20,6 +20,9 @@
  *
  *   php AggregateNewGraphsAccessMariaDb.php <user id> <page> <function> <json request>
  *
+ * The functions are form_actions and form_save of both pages, host_reload_query
+ * of graphs_new.php, and the lists aggregate_graph and aggregate_items.
+ *
  *   PROCESS_DB_* or BOOST_DB_* (HOST, PORT, USER, PASSWORD)
  *
  * Every user hides disabled devices. Device 6 is disabled. Graph 11 is on
@@ -169,6 +172,62 @@ function escape_page_action($actions, $action) {
 function debug_log_clear($category) {
 }
 
+/* the parts of the page around the lists; a row is recorded by its checkbox */
+final class CactiSecureHeaders {
+	public static function getNonceAttribute() {
+		return '';
+	}
+}
+
+function get_order_string() {
+	return 'ORDER BY title_cache';
+}
+
+function html_nav_bar($url) {
+	return '';
+}
+
+function html_header_sort_checkbox($columns) {
+}
+
+function html_escape_request_var($name) {
+	return html_escape(get_request_var($name));
+}
+
+function form_alternate_row($id) {
+}
+
+function form_selectable_cell($text, $id) {
+}
+
+function form_selectable_ecell($text, $id) {
+}
+
+function form_checkbox_cell($title, $id) {
+	$GLOBALS['out']['listed'][] = $title;
+}
+
+function form_end_row() {
+}
+
+function form_hidden_box($name, $value, $default) {
+}
+
+function filter_value($text, $filter) {
+	return $text;
+}
+
+function title_trim($text, $length) {
+	return $text;
+}
+
+function validate_is_regex($regex) {
+	return true;
+}
+
+function draw_actions_dropdown($actions) {
+}
+
 /* what the request would have changed */
 function applied(...$change) {
 	$GLOBALS['out']['applied'][] = $change;
@@ -225,7 +284,7 @@ function run_data_query($host_id, $snmp_query_id) {
 }
 
 /* lib/database.php calls some of these from outside the namespace */
-foreach (array('cacti_sizeof', 'cacti_count', 'cacti_object_hash', 'clean_up_lines', 'sanitize_unserialize_selected_items') as $function) {
+foreach (array('cacti_sizeof', 'cacti_count', 'cacti_object_hash', 'clean_up_lines', 'array_rekey', 'sanitize_unserialize_selected_items') as $function) {
 	cacti_fixture_source_function($root . '/lib/functions.php', $function, '');
 }
 
@@ -234,7 +293,7 @@ foreach (array('is_graph_allowed', 'is_device_allowed', 'get_allowed_graphs', 'g
 	cacti_fixture_source_function($root . '/lib/auth.php', $function, __NAMESPACE__);
 }
 
-$pages = array('aggregate_graphs' => array('form_actions', 'form_save'), 'graphs_new' => array('form_save', 'host_reload_query'));
+$pages = array('aggregate_graphs' => array('form_actions', 'form_save', 'aggregate_graph', 'aggregate_items'), 'graphs_new' => array('form_save', 'host_reload_query'));
 
 if (!isset($pages[$argv[2]]) || !in_array($argv[3], $pages[$argv[2]], true)) {
 	exit(2);
@@ -267,6 +326,10 @@ $db->exec("INSERT INTO aggregate_graphs (id, aggregate_template_id, local_graph_
 $db->exec('INSERT INTO aggregate_graphs_items (aggregate_graph_id, local_graph_id, sequence) VALUES (1, 11, 1), (2, 12, 1)');
 
 $_SESSION = array('sess_user_id' => (int) $argv[1]);
+
+if (strpos($argv[3], 'aggregate_') === 0) {
+	$GLOBALS['out']['listed'] = array();
+}
 $_POST    = $GLOBALS['request'];
 
 ob_start();

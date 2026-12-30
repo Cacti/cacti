@@ -149,3 +149,23 @@ test('the New Graphs page reloads a data query only on a device the user may use
 		->and(aggregate_new_graphs_request(5, 'graphs_new', 'host_reload_query', ['host_id' => 6, 'id' => 4])['applied'])->toBe([['reindex', 6, 4]])
 		->and(aggregate_new_graphs_request(1, 'graphs_new', 'host_reload_query', ['host_id' => 2, 'id' => 4])['applied'])->toBe([['reindex', 2, 4]]);
 })->skip($skip, $why);
+
+test('the lists of the Aggregate Graphs page show only the graphs the user may manage', function () {
+	$list  = static fn (int $user_id, array $request = []) : array => aggregate_new_graphs_request($user_id, 'aggregate_graphs', 'aggregate_graph', $request)['listed'];
+	$items = static fn (int $user_id, array $request = []) : array => aggregate_new_graphs_request($user_id, 'aggregate_graphs', 'aggregate_items', $request + ['id' => 21, 'matching' => 'false'])['listed'];
+	$own   = ['OWN-AGGREGATE', 'OWN-DISABLED-GRAPH', 'OWN-GRAPH'];
+	$all   = ['OTHER-AGGREGATE', 'OTHER-GRAPH', 'OWN-AGGREGATE', 'OWN-DISABLED-GRAPH', 'OWN-GRAPH'];
+
+	expect($list(5))->toBe(['OWN-AGGREGATE'])
+		->and($list(7))->toBe(['OWN-AGGREGATE'])
+		->and($list(5, ['filter' => 'OTHER']))->toBe([])
+		->and($list(1))->toBe(['OTHER-AGGREGATE', 'OWN-AGGREGATE'])
+		->and($list(1, ['filter' => 'OTHER']))->toBe(['OTHER-AGGREGATE'])
+		// the graphs offered to the Aggregate Graph, with the one on a disabled device
+		->and($items(5))->toBe($own)
+		->and($items(7))->toBe($own)
+		->and($items(5, ['rfilter' => 'OTHER']))->toBe([])
+		->and($items(5, ['matching' => 'on']))->toBe(['OWN-GRAPH'])
+		->and($items(1))->toBe($all)
+		->and($items(1, ['rfilter' => 'OTHER']))->toBe(['OTHER-AGGREGATE', 'OTHER-GRAPH']);
+})->skip($skip, $why);
