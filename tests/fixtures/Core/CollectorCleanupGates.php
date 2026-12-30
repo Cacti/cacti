@@ -357,14 +357,21 @@ function remove_all_rrds() : void {
 	recorded(__FUNCTION__);
 }
 
+function rrdclean_fill_table() : void {
+	recorded(__FUNCTION__);
+}
+
 function list_rrd() : void {
 	recorded(__FUNCTION__);
 }
 
+// A key may name a second block of its page after a colon. The scan entry takes the
+// whole block, so a scan that runs before the check counts as a request that was not refused.
 $pages = [
 	'user_admin.php'       => '~case \x27perm_remove\x27:\s*(csrf_require_post\(\);\s*perm_remove\(\);)~',
 	'user_group_admin.php' => '~case \x27perm_remove\x27:\s*(csrf_require_post\(\);\s*perm_remove\(\);)~',
 	'rrdcleaner.php'       => '~case \x27arcall\x27:\s*(?://[^\n]*\s*)?(csrf_require_post\(\);.*?bottom_footer\(\);)~s',
+	'rrdcleaner.php:scan'  => '~case \x27restart\x27:\s*case \x27rescan\x27:\s*(.*?bottom_footer\(\);)~s',
 ];
 $GLOBALS['token_checks'] = 0;
 $_SESSION[SESS_USER_ID]  = 5;
@@ -379,7 +386,7 @@ if ($mode === 'refused') {
 	});
 	$_SERVER['REQUEST_METHOD'] = $method;
 	$_POST                     = $method === 'POST' ? ['__csrf_magic' => 'not-a-token'] : [];
-	\cacti_fixture_source_block($root . '/' . $page, __NAMESPACE__, $pages[$page]);
+	\cacti_fixture_source_block($root . '/' . explode(':', $page)[0], __NAMESPACE__, $pages[$page]);
 
 	throw new \RuntimeException('The request was not refused');
 }
@@ -392,7 +399,7 @@ if ($mode === 'post') {
 	foreach ($pages as $page => $pattern) {
 		$GLOBALS['calls'] = [];
 		$before           = $GLOBALS['token_checks'];
-		\cacti_fixture_source_block($root . '/' . $page, __NAMESPACE__, $pattern);
+		\cacti_fixture_source_block($root . '/' . explode(':', $page)[0], __NAMESPACE__, $pattern);
 		check($GLOBALS['token_checks'] === $before + 1, 'The POST did not validate a token in ' . $page);
 		$result['calls'][$page] = $GLOBALS['calls'];
 	}
@@ -402,11 +409,10 @@ if ($mode === 'post') {
 	$GLOBALS['item_rows'] = [];
 	$buttons              = create_rrdcleaner_filter()['buttons'];
 
-	foreach (['remall', 'arcall'] as $button) {
-		check(!isset($buttons[$button]['url']), 'A queue-all button still loads its action by GET');
+	foreach (['remall', 'arcall', 'rescan'] as $button) {
+		check(!isset($buttons[$button]['url']), 'A cleaner button still loads its action by GET');
 		$result['buttons'][$button] = $buttons[$button]['callback'];
 	}
-	$result['rescan'] = $buttons['rescan']['url'];
 
 	finish($result);
 

@@ -48,6 +48,9 @@ switch (grv('action')) {
 		break;
 	case 'restart':
 	case 'rescan':
+		// Both rebuild the list of unused RRDfiles.
+		csrf_require_post();
+
 		top_header();
 		// fill files name table
 		rrdclean_fill_table();
@@ -411,11 +414,11 @@ function create_rrdcleaner_filter() : array {
 				'title'   => __('Reset filter to default values'),
 			],
 			'rescan' => [
-				'method'  => 'button',
-				'display' => __('Rescan'),
-				'action'  => 'default',
-				'title'   => __('Rescan RRDfiles and their status'),
-				'url'     => 'rrdcleaner.php?action=rescan'
+				'method'   => 'button',
+				'display'  => __('Rescan'),
+				'action'   => 'default',
+				'title'    => __('Rescan RRDfiles and their status'),
+				'callback' => 'postUrl({ url: \'rrdcleaner.php?action=rescan\' }, { __csrf_magic: csrfMagicToken })'
 			],
 			'remall' => [
 				'method'   => 'button',

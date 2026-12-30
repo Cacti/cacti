@@ -10,3 +10,5 @@ for page in user_admin user_group_admin rrdcleaner; do
 	run_probe CollectorCleanupGates.php "collector-cleanup-get-$page" refused "$page.php"
 done
 run_probe CollectorCleanupGates.php collector-cleanup-token refused rrdcleaner.php POST
+run_probe CollectorCleanupGates.php collector-cleanup-get-scan refused rrdcleaner.php:scan
+run_probe CollectorCleanupGates.php collector-cleanup-token-scan refused rrdcleaner.php:scan POST
