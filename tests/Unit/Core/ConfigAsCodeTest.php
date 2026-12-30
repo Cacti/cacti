@@ -324,6 +324,140 @@ test('an import of an export without secrets keeps the values this system stores
 	expect(array_column(current(config_as_code_keep_stored_values($data))['data'], 'value'))->toBe(['', '', '', '', '', 'monitor', '|host_snmp_community|']);
 });
 
+test('a value is left out when its field name says that it is a secret', function (string $data_name, string $value, bool $secret) {
+	config_as_code_test_data_template($this->conn);
+	$this->conn->prepare('UPDATE data_input_fields SET data_name = ? WHERE id = 65')->execute([$data_name]);
+	$this->conn->prepare('UPDATE data_input_data SET value = ? WHERE data_input_field_id = 65')->execute([$value]);
+
+	$items = current(config_as_code_decode(config_as_code_export_template('data_template', 7, false)))['data'];
+
+	expect(isset($items['item_005']['value']))->toBe(!$secret);
+})->with([
+	'pass'                           => ['pass', 'hunter', true],
+	'db_pass'                        => ['db_pass', 'hunter', true],
+	'dbPass'                         => ['dbPass', 'hunter', true],
+	'bearer'                         => ['bearer', 'hunter', true],
+	'psk'                            => ['psk', 'hunter', true],
+	'auth'                           => ['auth', 'hunter', true],
+	'access_key'                     => ['access_key', 'hunter', true],
+	'license_key'                    => ['license_key', 'hunter', true],
+	'apiKey'                         => ['apiKey', 'hunter', true],
+	'a key with a generated value'   => ['key', str_repeat('a1', 12), true],
+	'a key that is an index'         => ['key', '12', false],
+	'a key that is an interface'     => ['key', 'TenGigabitEthernet1/0/1', false], // gitleaks:allow
+	'a key that is a long interface' => ['key', 'HundredGigabitEthernet1/0/1', false], // gitleaks:allow
+	'an authentication protocol'     => ['snmp_auth_protocol', 'SHA', false],
+	'a name that only contains pass' => ['bypass_mode', 'on', false],
+	'a tag in a secret field'        => ['password', '|host_snmp_password|', false],
+	'a field without a value'        => ['password', '', false],
+]);
+
+test('a value is left out when a part of it is a secret', function (string $value, bool $secret) {
+	config_as_code_test_data_template($this->conn);
+	$this->conn->prepare("UPDATE data_input_fields SET data_name = 'arguments' WHERE id = 65")->execute();
+	$this->conn->prepare('UPDATE data_input_data SET value = ? WHERE data_input_field_id = 65')->execute([$value]);
+
+	$items = current(config_as_code_decode(config_as_code_export_template('data_template', 7, false)))['data'];
+
+	expect(isset($items['item_005']['value']))->toBe(!$secret);
+})->with([
+	'--name=value'                     => ['--host=a --password=hunter', true],
+	'--name value'                     => ['--host a --password hunter', true],
+	'-name value'                      => ['-password hunter', true],
+	'name=value after another option'  => ['--data token=hunter', true],
+	'a quoted value'                   => ['--password="hunter two"', true],
+	'a header'                         => ['-H "Authorization: Token hunter"', true],
+	'a bearer token'                   => ['--header Bearer hunter', true],
+	'JSON'                             => ['{"password": "hunter"}', true],
+	'a query parameter'                => ['https://h.example/x?id=1&api_key=hunter', true],
+	'a generated key in a query'       => ['https://h.example/x?key=a1b2c3d4e5f6a7b8c9d0e1f2&id=1', true],
+	'a token in front of the host'     => ['https://hunter@h.example/x', true],
+	'an at sign in a password'         => ['ftp://user:hun@ter@h.example/x', true],
+	'a tag and a literal'              => ['--password=|host_snmp_password|hunter', true],
+	'a tag as the password'            => ['--password |host_snmp_password| --count 5', false],
+	'a tag as a named value'           => ['password=|host_snmp_password|,count=5', false],
+	'tags as the login'                => ['https://|host_snmp_username|:|host_snmp_password|@h.example/', false],
+	'a password option without value'  => ['--password= --count 5', false],
+	'an address in the path'           => ['https://h.example/users/a@b.example', false],
+	'an ordinary query'                => ['https://h.example:8080/x?key=eth0&id=1', false],
+	'an OID'                           => ['.1.3.6.1.4.1.2021.10.1.3.1', false],
+	'the word password in a sentence'  => ['no password here', false],
+]);
+
+test('a secret in an input string is found and masked, and the placeholders stay', function () {
+	config_as_code_test_data_input($this->conn);
+	$export = fn (string $text) : array => [
+		$this->conn->prepare('UPDATE data_input SET input_string = ? WHERE id = 5')->execute([$text]),
+		config_as_code_decode(config_as_code_export_template('data_input_method', 5, false)),
+	][1];
+
+	$masked = config_as_code_mask_input_strings($export('perl x.pl --host=<host> --password=hunter --token abc <count>'), $found);
+
+	expect($found)->toBe(['Ping & Loss: input_string'])
+		->and(base64_decode(current($masked)['input_string'], true))->toBe('perl x.pl --host=<host> --password=*** --token *** <count>');
+
+	$plain = $export('perl x.pl --host=<host> --password=<count>');
+
+	expect(config_as_code_mask_input_strings($plain, $found))->toBe($plain)
+		->and($found)->toBe([]);
+
+	// a file written by hand may hold the text itself
+	$masked = config_as_code_mask_input_strings(['hash_03x' => ['name' => 'M', 'input_string' => '/bin/x --password=hunter']]);
+
+	expect($masked['hash_03x']['input_string'])->toBe('/bin/x --password=***');
+});
+
+test('an import does not print a secret of an input string', function (bool $dryRun) {
+	config_as_code_test_data_input($this->conn);
+	$this->conn->exec("UPDATE data_input SET input_string = 'x.pl --password=0ldS3cret <host> <count>'");
+
+	$json = config_as_code_export_template('data_input_method', 5, false);
+	$this->conn->exec("UPDATE data_input SET input_string = 'y.pl --password=N3wS3cret <host> <count>'");
+
+	$result = config_as_code_import($json, $dryRun);
+	$text   = json_encode($result['info'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+
+	expect($text)->not->toContain('S3cret')
+		->and($text)->toContain('New Value: x.pl --password=*** &lt;host&gt; &lt;count&gt;, Old Value: y.pl --password=*** &lt;host&gt; &lt;count&gt;');
+})->with(['dry run' => [true], 'apply' => [false]]);
+
+test('a null value keeps the stored secret, and a field that stays empty is listed', function () {
+	config_as_code_test_data_template($this->conn);
+
+	$data = config_as_code_decode(config_as_code_export_template('data_template', 7, false));
+	$hash = array_key_first($data);
+
+	$data[$hash]['data']['item_000']['value'] = null;
+
+	$kept = config_as_code_keep_stored_values($data, $empty);
+
+	expect($kept[$hash]['data']['item_000']['value'])->toBe('S3cret-community')
+		->and($empty)->toBe([]);
+
+	$this->conn->exec('DELETE FROM data_input_data');
+
+	expect(config_as_code_import(json_encode($data, JSON_THROW_ON_ERROR))['empty'])
+		->toBe(['Database: community_field', 'Database: auth_field', 'Database: priv_field', 'Database: db_password', 'Database: url']);
+});
+
+test('a field that this system does not have is described by the file, or left out', function () {
+	config_as_code_test_data_template($this->conn);
+
+	$data = config_as_code_decode(config_as_code_export_template('data_template', 7, false, true))
+		+ config_as_code_decode(config_as_code_export_template('data_input_method', 5, false, true));
+	$this->conn->exec('DELETE FROM data_input_fields');
+
+	config_as_code_remove_secrets($data, $omitted);
+	expect($omitted)->toBe(['Database: community_field', 'Database: auth_field', 'Database: priv_field', 'Database: db_password', 'Database: url']);
+
+	// nothing says what the field is, so its value is not shown
+	$data = array_filter($data, fn (string $hash) : bool => str_starts_with($hash, 'hash_01'), ARRAY_FILTER_USE_KEY);
+
+	config_as_code_remove_secrets($data, $omitted);
+	expect($omitted)->toHaveCount(6)
+		->and($omitted[0])->toBe('Database: unknown field ' . str_repeat('0', 30) . '60');
+});
+
 test('secrets are neither exported nor erased when the database cannot answer', function () {
 	global $database_sessions, $database_hostname, $database_port, $database_default;
 
@@ -443,6 +577,23 @@ test('cli/config_as_code.php imports and diffs a file after the real Cacti start
 		expect($status)->toBe(0)
 			->and($output)->toContain('-        "name": "Ping & Loss"')
 			->and($output)->toContain('+        "name": "Ping only"');
+
+		// the candidate's secret is not printed
+		$secret = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+		$hash   = array_key_first($secret);
+
+		$secret[$hash]['input_string'] = base64_encode('<path_cacti>/scripts/ping.php <host> <count> --password=S3cret');
+		file_put_contents($file, json_encode($secret, JSON_THROW_ON_ERROR));
+
+		[$status, $output, $error] = config_as_code_cli_bootstrap('--action=diff', '--type=data_input_method', '--id=5', '--file=' . $file, '--seeded');
+
+		expect($status)->toBe(0)
+			->and($output)->toContain('+        "input_string": "' . base64_encode('<path_cacti>/scripts/ping.php <host> <count> --password=***') . '"')
+			->and($error)->toContain("WARNING: values that look like secrets were left out of the comparison (1); use --include-secrets to compare them.\n  Ping & Loss: input_string\n");
+
+		[, $output] = config_as_code_cli_bootstrap('--action=diff', '--type=data_input_method', '--id=5', '--file=' . $file, '--seeded', '--include-secrets');
+
+		expect($output)->toContain($secret[$hash]['input_string']);
 	} finally {
 		unlink($file);
 	}
@@ -501,13 +652,73 @@ test('cli/config_as_code.php warns about the secrets it leaves out', function ()
 
 	expect($status)->toBe(0)
 		->and($output)->not->toContain('S3cret')
-		->and($error)->toBe("WARNING: stored secrets were left out (1); use --include-secrets to export them.\n  secret 3: snmp_community\n");
+		->and($error)->toBe("WARNING: values that look like secrets were left out (1); use --include-secrets to export them.\n  secret 3: snmp_community\n"
+			. "Secrets are found by field name and pattern, so check the file before you share it.\n");
 
 	[$status, $output, $error] = config_as_code_cli_fixture('--action=export', '--id=3', '--type=secret', '--include-secrets');
 
 	expect($status)->toBe(0)
 		->and($output)->toContain('S3cret')
 		->and($error)->toBe('');
+});
+
+test('cli/config_as_code.php warns about a secret that the export has to keep', function () {
+	[$status, $output, $error] = config_as_code_cli_fixture('--action=export', '--id=3', '--type=method');
+
+	expect($status)->toBe(0)
+		->and($output)->toContain(base64_encode('x.pl --password=S3cret'))
+		->and($error)->toBe("WARNING: the file contains what looks like a secret in these data input methods. It is part of the command, so it was not removed.\n  method 3: input_string\n"
+			. "Secrets are found by field name and pattern, so check the file before you share it.\n");
+});
+
+test('cli/config_as_code.php compares files without their secrets', function () {
+	$file = tempnam(sys_get_temp_dir(), 'config-as-code-');
+
+	try {
+		file_put_contents($file, str_replace('S3cret', '0therS3cret', config_as_code_cli_fixture('--action=export', '--id=3', '--type=secret', '--include-secrets')[1]));
+
+		[$status, $output, $error] = config_as_code_cli_fixture('--action=diff', '--id=3', '--type=secret', '--file=' . $file);
+
+		expect($status)->toBe(0)
+			->and($output)->toBe('')
+			->and($error)->toBe("WARNING: values that look like secrets were left out of the comparison (1); use --include-secrets to compare them.\n  secret 3: snmp_community\n");
+
+		[, $output, $error] = config_as_code_cli_fixture('--action=diff', '--id=3', '--type=secret', '--include-secrets', '--file=' . $file);
+
+		expect($output)->toContain('0therS3cret')
+			->and($error)->toBe('');
+	} finally {
+		unlink($file);
+	}
+});
+
+test('cli/config_as_code.php lists the fields that an import leaves empty', function (string $option, string $verb) {
+	$file = tempnam(sys_get_temp_dir(), 'config-as-code-');
+
+	try {
+		file_put_contents($file, config_as_code_cli_fixture('--action=export', '--id=3', '--type=secret')[1]);
+
+		[$status, , $error] = config_as_code_cli_fixture('--action=import', $option, '--file=' . $file);
+
+		expect($status)->toBe(0)
+			->and($error)->toBe("WARNING: the file has no value for these fields and this system stores none, so they $verb empty (1).\n  secret 3: snmp_community\n");
+	} finally {
+		unlink($file);
+	}
+})->with([['--dry-run', 'would be'], ['--apply', 'are']]);
+
+test('cli/config_as_code.php stops on a collector that cannot reach the main database', function () {
+	putenv('CONFIG_AS_CODE_POLLER_ID=2');
+	putenv('CONFIG_AS_CODE_OFFLINE=1');
+
+	try {
+		$result = config_as_code_cli_fixture('--action=export', '--id=3');
+	} finally {
+		putenv('CONFIG_AS_CODE_POLLER_ID');
+		putenv('CONFIG_AS_CODE_OFFLINE');
+	}
+
+	expect($result)->toBe([1, '', "ERROR: The main Cacti database cannot be reached from this collector.\n"]);
 });
 
 test('cli/config_as_code.php uses the main database on a collector', function () {

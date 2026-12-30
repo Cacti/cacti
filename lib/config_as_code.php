@@ -22,8 +22,10 @@ use Jfcherng\Diff\DiffHelper;
 /** The type codes of the SNMP input fields that hold a secret. */
 const CONFIG_AS_CODE_SECRET_TYPES = ['snmp_community', 'snmp_password', 'snmp_priv_passphrase'];
 
-/** Names that custom data input methods commonly give a field that holds a secret. */
-const CONFIG_AS_CODE_SECRET_NAMES = '/passw|passphrase|pwd|secret|token|community|credential|(api|private|auth)[_ -]?key/i';
+/** Words in a field, option or parameter name that say its value is a secret. */
+const CONFIG_AS_CODE_SECRET_NAMES = '/passw|passphrase|passcode|pwd|secret|token|community|credential|bearer|cookie|psk'
+	. '|(?<![a-z])(pass|sig|signature)(?![a-z])|(?<![a-z])auth$'
+	. '|(access|account|api|app|auth|client|encryption|licen[cs]e|master|priv|private|service|shared|signing|ssh)[^a-z0-9]*key(?![a-z])/i';
 
 /**
  * Recursively sort associative array keys for deterministic Git diffs.
@@ -160,7 +162,133 @@ function config_as_code_diff(string $before, string $after) : string {
 }
 
 /**
- * Leave the stored secrets of Data Templates out of an export.
+ * Whether the name of a field, option or parameter says that its value is a secret.
+ *
+ * A name that only ends in 'key' may also be that of an index, so there the
+ * value has to look like a generated one.
+ */
+function config_as_code_is_secret_name(string $name, string $value) : bool {
+	// dbPass reads as db_Pass
+	$name = (string) preg_replace('/(?<=[a-z0-9])(?=[A-Z])/', '_', $name);
+
+	if (preg_match(CONFIG_AS_CODE_SECRET_NAMES, $name) === 1) {
+		return true;
+	}
+
+	$generated = preg_match('/^(?=.*[a-z])(?=.*[0-9])[a-z0-9+=_-]{20,}$/iD', $value) === 1;
+
+	return $generated && preg_match('/(?<![a-z])key$/i', $name) === 1;
+}
+
+/**
+ * Find the secrets inside a text such as a URL or the arguments of a script:
+ * the login of a URL, an HTTP Authorization header, and the value of a
+ * parameter or option whose name says that it is a secret.
+ *
+ * A tag such as |host_snmp_community| or <password> stands for a value that is
+ * filled in later, so it is not a secret.
+ *
+ * @return list<array{0: int, 1: int}> the offset and length of each secret
+ */
+function config_as_code_find_secrets(string $text) : array {
+	// each tag becomes a run of \x01 of the same length, so the offsets still fit the text
+	$text = (string) preg_replace_callback('/\|[a-z0-9_:]+\||<[a-z0-9_]+>/i', static fn (array $tag) : string => str_repeat("\x01", strlen($tag[0])), $text);
+
+	// a value is a quoted text, or what stands before the next space; after a tag it also ends at a separator
+	$value    = '("[^"]*"?|\'[^\']*\'?|\x01+[^\s&;,]*|[^\s"\']+)';
+	$patterns = [
+		'~()://([^/\s]*)@~',
+		'~()authorization["\']?[ \t]*[:=][ \t]*["\']?([^"\'\r\n]+)~i',
+		'~()\bbearer[ \t]+(?=' . $value . ')~i',
+		// the value is only looked at, as it can hold a name and value of its own
+		'~(?<![\w.-])-{0,2}([a-z][\w.-]*)["\']?(?:=|:[ \t]*)(?=' . $value . ')~i',
+		'~(?<![\w.-])--?([a-z][\w.-]*)[ \t]+(?!-)(?=' . $value . ')~i',
+	];
+
+	$secrets = [];
+
+	foreach ($patterns as $number => $pattern) {
+		preg_match_all($pattern, $text, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+
+		foreach ($matches as $match) {
+			$literal = trim(str_replace("\x01", '', $match[2][0]), "\"':,;)]}");
+
+			if ($literal !== '' && ($number < 3 || config_as_code_is_secret_name($match[1][0], explode('&', $literal)[0]))) {
+				$secrets[] = [$match[2][1], strlen($match[2][0])];
+			}
+		}
+	}
+
+	return $secrets;
+}
+
+/**
+ * Replace the secrets inside a text by '***'.
+ */
+function config_as_code_mask_secrets(string $text) : string {
+	$masked = $text;
+
+	foreach (config_as_code_find_secrets($text) as [$offset, $length]) {
+		$masked = substr_replace($masked, str_repeat("\x01", $length), $offset, $length);
+	}
+
+	// one secret can be found twice, and is still one run
+	return (string) preg_replace('/\x01+/', '***', $masked);
+}
+
+/**
+ * The name, data name and type code of a data input field, from this system
+ * or, when it does not have the field, from the file that uses it.
+ *
+ * @param array<string, mixed> $data
+ *
+ * @return array<string, mixed> empty when neither has the field
+ */
+function config_as_code_input_field(string $fieldId, array $data) : array {
+	$hash = substr($fieldId, -32);
+	$rows = db_fetch_assoc_prepared('SELECT name, data_name, type_code
+		FROM data_input_fields
+		WHERE hash = ?',
+		[$hash]);
+
+	if (!is_array($rows)) {
+		throw new RuntimeException('The data input fields could not be checked for secrets.');
+	}
+
+	if ($rows !== []) {
+		return $rows[0];
+	}
+
+	foreach ($data as $object) {
+		foreach (is_array($object) && is_array($object['fields'] ?? null) ? $object['fields'] : [] as $key => $field) {
+			if (is_array($field) && substr((string) $key, -32) === $hash) {
+				return $field;
+			}
+		}
+	}
+
+	return [];
+}
+
+/**
+ * The text that names a data input field of a Data Template in a message.
+ *
+ * @param array<string, mixed> $object
+ * @param array<string, mixed> $field
+ */
+function config_as_code_field_label(string $hash, array $object, string $fieldId, array $field) : string {
+	$template = is_string($object['name'] ?? null) ? $object['name'] : $hash;
+	$name     = is_string($field['data_name'] ?? null) ? $field['data_name'] : 'unknown field ' . substr($fieldId, -32);
+
+	return $template . ': ' . $name;
+}
+
+/**
+ * Leave the values of Data Templates that look like secrets out of an export.
+ *
+ * They are found by the type or name of the field and by patterns in the
+ * value, so a secret in a field with another name is not found. A field that
+ * neither this system nor the file describes is left out too.
  *
  * Only the value is removed. The rest of the item stays, so an import still
  * sets whether each Data Source may use its own value. A value that is only a
@@ -183,34 +311,85 @@ function config_as_code_remove_secrets(array $data, ?array &$omitted = null) : a
 		}
 
 		foreach ($object['data'] as $key => $item) {
-			$value = is_array($item) ? ($item['value'] ?? '') : '';
+			$value = is_array($item) && is_scalar($item['value'] ?? null) ? (string) $item['value'] : '';
 
-			if (!is_string($value) || $value === '' || preg_match('/^\|[a-z0-9_:]+\|$/iD', $value) === 1) {
+			if ($value === '' || preg_match('/^\|[a-z0-9_:]+\|$/iD', $value) === 1) {
 				continue;
 			}
 
-			$field = db_fetch_row_prepared('SELECT name, data_name, type_code
-				FROM data_input_fields
-				WHERE hash = ?',
-				[substr((string) $item['data_input_field_id'], -32)]);
+			$fieldId = is_string($item['data_input_field_id'] ?? null) ? $item['data_input_field_id'] : '';
+			$field   = config_as_code_input_field($fieldId, $data);
+			$names   = array_filter([$field['data_name'] ?? '', $field['name'] ?? ''], is_string(...));
 
-			// the export read this field a moment ago, so no row means that the query failed
-			if (empty($field)) {
-				throw new RuntimeException('The data input fields could not be checked for secrets.');
-			}
-
-			$name      = (string) ($field['data_name'] ?? '');
-			$has_login = preg_match('~://[^/\s:@]*:[^/\s@]+@~', $value) === 1;
-
-			if ($has_login || in_array($field['type_code'] ?? '', CONFIG_AS_CODE_SECRET_TYPES, true)
-				|| preg_match(CONFIG_AS_CODE_SECRET_NAMES, $name . ' ' . ($field['name'] ?? '')) === 1) {
+			if ($field === []
+				|| in_array($field['type_code'] ?? '', CONFIG_AS_CODE_SECRET_TYPES, true)
+				|| array_filter($names, static fn (string $name) : bool => config_as_code_is_secret_name($name, $value)) !== []
+				|| config_as_code_find_secrets($value) !== []) {
 				unset($data[$hash]['data'][$key]['value']);
-				$omitted[] = ($object['name'] ?? $hash) . ': ' . $name;
+				$omitted[] = config_as_code_field_label((string) $hash, $object, $fieldId, $field);
 			}
 		}
 	}
 
 	return $data;
+}
+
+/**
+ * Mask the secrets in the input strings of data input methods.
+ *
+ * An export keeps them, because the method would not run without them. Its
+ * caller uses this to find them, and a diff to not print them.
+ *
+ * @param array<string, mixed> $data
+ * @param list<string>|null    $found receives the name of each method that holds a secret
+ *
+ * @param-out list<string> $found
+ *
+ * @return array<string, mixed>
+ */
+function config_as_code_mask_input_strings(array $data, ?array &$found = null) : array {
+	$found = [];
+
+	foreach ($data as $hash => $object) {
+		// 03 is the type code of a data input method
+		if (!str_starts_with((string) $hash, 'hash_03') || !is_array($object) || !is_string($object['input_string'] ?? null)) {
+			continue;
+		}
+
+		$stored  = $object['input_string'];
+		$decoded = (string) base64_decode($stored, true);
+
+		// the exporter writes base64, but the importer also takes the text itself; a path can decode to bytes
+		$encoded = base64_encode($decoded) === $stored && preg_match('/^[\t\r\n\x20-\x7e]*$/D', $decoded) === 1;
+		$text    = $encoded ? $decoded : $stored;
+		$masked  = config_as_code_mask_secrets($text);
+
+		if ($masked !== $text) {
+			$data[$hash]['input_string'] = $encoded ? base64_encode($masked) : $masked;
+			$found[]                     = (is_string($object['name'] ?? null) ? $object['name'] : $hash) . ': input_string';
+		}
+	}
+
+	return $data;
+}
+
+/**
+ * Mask the secrets in the input strings that an import reports as changed.
+ *
+ * @param array<mixed, mixed> $info the per-object results of import_xml_data()
+ *
+ * @return array<mixed, mixed>
+ */
+function config_as_code_mask_differences(array $info) : array {
+	array_walk_recursive($info, static function (mixed &$line) : void {
+		// compare_data() writes these lines, with HTML entities in the values
+		if (is_string($line) && preg_match('/^(Table: data_input, Column: input_string, New Value: )(.*)(, Old Value: )(.*)$/Ds', $line, $part) === 1) {
+			$mask = static fn (string $value) : string => htmlspecialchars(config_as_code_mask_secrets(html_entity_decode($value, ENT_QUOTES, 'UTF-8')), ENT_QUOTES, 'UTF-8');
+			$line = $part[1] . $mask($part[2]) . $part[3] . $mask($part[4]);
+		}
+	});
+
+	return $info;
 }
 
 /**
@@ -220,17 +399,23 @@ function config_as_code_remove_secrets(array $data, ?array &$omitted = null) : a
  * the secret that an export left out. A field with no stored value stays empty.
  *
  * @param array<string, mixed> $data
+ * @param list<string>|null    $empty receives 'Data Template name: field name' for each field that stays empty
+ *
+ * @param-out list<string> $empty
  *
  * @return array<string, mixed>
  */
-function config_as_code_keep_stored_values(array $data) : array {
+function config_as_code_keep_stored_values(array $data, ?array &$empty = null) : array {
+	$empty = [];
+
 	foreach ($data as $hash => $object) {
 		if (!str_starts_with((string) $hash, 'hash_01') || !is_array($object) || !is_array($object['data'] ?? null)) {
 			continue;
 		}
 
 		foreach ($object['data'] as $key => $item) {
-			if (!is_array($item) || array_key_exists('value', $item) || !is_string($item['data_input_field_id'] ?? null)) {
+			// a null value is a missing one
+			if (!is_array($item) || isset($item['value']) || !is_string($item['data_input_field_id'] ?? null)) {
 				continue;
 			}
 
@@ -251,8 +436,14 @@ function config_as_code_keep_stored_values(array $data) : array {
 				throw new RuntimeException('The stored Data Template values could not be read.');
 			}
 
+			$value = (string) ($stored[0]['value'] ?? '');
+
+			if ($value === '') {
+				$empty[] = config_as_code_field_label((string) $hash, $object, $item['data_input_field_id'], config_as_code_input_field($item['data_input_field_id'], $data));
+			}
+
 			// the importer decodes entities once more than the XML parser does
-			$data[$hash]['data'][$key]['value'] = htmlspecialchars((string) ($stored[0]['value'] ?? ''), ENT_QUOTES, 'UTF-8');
+			$data[$hash]['data'][$key]['value'] = htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
 		}
 	}
 
@@ -323,7 +514,8 @@ function config_as_code_profile_id(int $profileId = 0) : int {
 /**
  * Export a Cacti template or other exportable object as JSON.
  *
- * Stored secrets are left out and listed in $omitted unless $includeSecrets is set.
+ * Values that look like secrets are left out and listed in $omitted unless
+ * $includeSecrets is set, see config_as_code_remove_secrets().
  *
  * @param list<string>|null $omitted
  *
@@ -355,9 +547,10 @@ function config_as_code_export_template(string $type, int $id, bool $followDeps 
  *
  * info holds the per-object results import_xml_data() returns, dependencies
  * whether each object they refer to was found. ok is false when the import was
- * refused or a dependency is missing.
+ * refused or a dependency is missing. empty lists the fields that have a value
+ * neither in the file nor on this system.
  *
- * @return array{ok: bool, dry_run: bool, info: array<mixed, mixed>, dependencies: array<string, string>, messages: mixed}
+ * @return array{ok: bool, dry_run: bool, info: array<mixed, mixed>, dependencies: array<string, string>, empty: list<string>, messages: mixed}
  */
 function config_as_code_import(string $content, bool $dryRun = true, int $profileId = 1, bool $removeOrphans = false) : array {
 	global $preview_only, $import_debug_info, $import_messages;
@@ -371,7 +564,7 @@ function config_as_code_import(string $content, bool $dryRun = true, int $profil
 		require_once __DIR__ . '/utility.php';
 	}
 
-	$data = config_as_code_keep_stored_values(config_as_code_decode($content));
+	$data = config_as_code_keep_stored_values(config_as_code_decode($content), $empty);
 	$xml  = config_as_code_array_to_xml($data);
 
 	$prevPreview       = $preview_only ?? false;
@@ -391,8 +584,9 @@ function config_as_code_import(string $content, bool $dryRun = true, int $profil
 	return [
 		'ok'           => $result !== false && !in_array('unmet', $dependencies, true),
 		'dry_run'      => $dryRun,
-		'info'         => $info,
+		'info'         => config_as_code_mask_differences($info),
 		'dependencies' => $dependencies,
+		'empty'        => $empty,
 		'messages'     => $import_messages,
 	];
 }

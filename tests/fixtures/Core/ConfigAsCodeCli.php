@@ -28,7 +28,8 @@
  * the fixture runs the checked-in script at its own line numbers, with only cli_check.php (it opens
  * the database) and the exporter and importer replaced: get_item_xml() returns
  * a small template and import_xml_data() reports what it was asked to do.
- * CONFIG_AS_CODE_POLLER_ID=2 runs the script as a collector.
+ * CONFIG_AS_CODE_POLLER_ID=2 runs the script as a collector, and
+ * CONFIG_AS_CODE_OFFLINE=1 takes the main database away from it.
  */
 if (PHP_SAPI !== 'cli') {
 	http_response_code(404);
@@ -110,13 +111,18 @@ if (true) {
 			return "<cacti><hash_010001><name>secret $id</name><data><item_000><data_input_field_id>hash_070001</data_input_field_id><value>S3cret</value></item_000></data></hash_010001></cacti>";
 		}
 
+		if ($type === 'method') {
+			return "<cacti><hash_030001><name>method $id</name><input_string>" . base64_encode('x.pl --password=S3cret') . '</input_string></hash_030001></cacti>';
+		}
+
 		$type_id = "$type $id" . ($GLOBALS['fixture_uses_main'] ? ' from main' : '');
 
 		return "<cacti><hash_0001><name>$type_id</name><deps>" . ($follow_deps ? 'yes' : 'no') . '</deps></hash_0001></cacti>';
 	}
 
-	function db_fetch_row_prepared(string $sql, array $params) : array {
-		return ['name' => 'SNMP Community', 'data_name' => 'snmp_community', 'type_code' => 'snmp_community'];
+	// the only field is the SNMP community, and no value is stored for it
+	function db_fetch_assoc_prepared(string $sql, array $params) : array {
+		return str_contains($sql, 'data_input_data') ? [] : [['name' => 'SNMP Community', 'data_name' => 'snmp_community', 'type_code' => 'snmp_community']];
 	}
 
 	// every profile that is asked for exists; the system default is profile 1
@@ -146,6 +152,7 @@ if (true) {
 require_once $root . '/lib/config_as_code.php';
 
 $fixture_uses_main = false;
+$remote_db_cnn_id  = getenv('CONFIG_AS_CODE_OFFLINE') === '1' ? false : new stdClass();
 define('POLLER_ID', (int) (getenv('CONFIG_AS_CODE_POLLER_ID') ?: 1));
 
 $script = $root . '/cli/config_as_code.php';

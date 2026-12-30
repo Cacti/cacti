@@ -22,7 +22,8 @@ const CONFIG_AS_CODE_USAGE = "usage: config_as_code.php --action=export --id=ID 
 	"       config_as_code.php --action=diff --id=ID --file=PATH [--type=TYPE] [--no-deps] [--include-secrets]\n" .
 	"       config_as_code.php --action=import --file=PATH [--dry-run|--apply] [--profile-id=ID]\n" .
 	"The format is JSON (--format=json).\n" .
-	"Stored secrets, such as SNMP communities and passphrases, are left out unless --include-secrets is given.\n";
+	"Values that look like secrets, such as SNMP communities and passwords, are left out unless --include-secrets is given.\n" .
+	"They are found by field name and pattern, so check an exported file before you share it.\n";
 
 $action         = 'export';
 $type           = 'graph_template';
@@ -110,23 +111,48 @@ if (strtolower(trim($format)) !== 'json') {
 require(__DIR__ . '/../include/cli_check.php');
 require_once(CACTI_PATH_LIBRARY . '/config_as_code.php');
 
-// a collector holds only a copy of the templates, so use the main database
-if (POLLER_ID > 1) {
-	db_switch_remote_to_main();
+global $remote_db_cnn_id;
+
+/** @param list<string> $names */
+function config_as_code_warn(string $message, array $names) : void {
+	fwrite(STDERR, "WARNING: $message\n  " . implode("\n  ", $names) . "\n");
 }
 
 $omitted = [];
+$methods = [];
 
 try {
+	// a collector holds only a copy of the templates, so use the main database
+	if (POLLER_ID > 1) {
+		if (!is_object($remote_db_cnn_id)) {
+			throw new RuntimeException('The main Cacti database cannot be reached from this collector.');
+		}
+
+		db_switch_remote_to_main();
+	}
+
 	if ($action === 'export') {
 		if ($id <= 0) {
 			throw new InvalidArgumentException('--id must be a positive integer for export.');
 		}
 
-		print config_as_code_export_template($type, $id, $followDeps, $includeSecrets, $omitted);
+		$json = config_as_code_export_template($type, $id, $followDeps, $includeSecrets, $omitted);
+		print $json;
+
+		if (!$includeSecrets) {
+			config_as_code_mask_input_strings(config_as_code_decode($json), $methods);
+		}
 
 		if ($omitted !== []) {
-			fwrite(STDERR, sprintf("WARNING: stored secrets were left out (%d); use --include-secrets to export them.\n  %s\n", count($omitted), implode("\n  ", $omitted)));
+			config_as_code_warn(sprintf('values that look like secrets were left out (%d); use --include-secrets to export them.', count($omitted)), $omitted);
+		}
+
+		if ($methods !== []) {
+			config_as_code_warn('the file contains what looks like a secret in these data input methods. It is part of the command, so it was not removed.', $methods);
+		}
+
+		if ($omitted !== [] || $methods !== []) {
+			fwrite(STDERR, "Secrets are found by field name and pattern, so check the file before you share it.\n");
 		}
 
 		exit(0);
@@ -143,9 +169,22 @@ try {
 			throw new InvalidArgumentException('--id must be a positive integer for diff.');
 		}
 
-		$current   = config_as_code_export_template($type, $id, $followDeps, $includeSecrets);
-		$candidate = config_as_code_encode(config_as_code_decode($content));
-		print config_as_code_diff($current, $candidate);
+		$current   = config_as_code_export_template($type, $id, $followDeps, $includeSecrets, $omitted);
+		$candidate = config_as_code_decode($content);
+
+		// the file may hold secrets too, and must not differ only because this system's are left out
+		if (!$includeSecrets) {
+			$current   = config_as_code_encode(config_as_code_mask_input_strings(config_as_code_decode($current), $methods));
+			$candidate = config_as_code_remove_secrets($candidate, $omittedInFile);
+			$candidate = config_as_code_mask_input_strings($candidate, $methodsInFile);
+			$omitted   = array_values(array_unique([...$omitted, ...$omittedInFile, ...$methods, ...$methodsInFile]));
+
+			if ($omitted !== []) {
+				config_as_code_warn(sprintf('values that look like secrets were left out of the comparison (%d); use --include-secrets to compare them.', count($omitted)), $omitted);
+			}
+		}
+
+		print config_as_code_diff($current, config_as_code_encode($candidate));
 		exit(0);
 	}
 
@@ -157,6 +196,11 @@ try {
 		}
 
 		$res = config_as_code_import($content, $dryRun, $usedProfile);
+
+		if ($res['empty'] !== []) {
+			config_as_code_warn(sprintf('the file has no value for these fields and this system stores none, so they %s empty (%d).', $dryRun ? 'would be' : 'are', count($res['empty'])), $res['empty']);
+		}
+
 		print json_encode($res, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
 		exit($res['ok'] ? 0 : 1);
 	}
