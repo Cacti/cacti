@@ -112,13 +112,21 @@ test('the script server returns only current readings from one UPS', function (s
 ));
 
 test('a reading is judged by what the installed UPS Monitor version stores', function (string $case, string $old, string $new) {
-	expect(ss_upsd_fixture()['plugin'][$case])->toBe(array('1.x' => 'loadpct:' . $old, '2.x' => 'loadpct:' . $new));
+	/* a table of an unknown version gets the rules of the newer one */
+	expect(ss_upsd_fixture()['plugin'][$case])->toBe(array('1.x' => 'loadpct:' . $old, '2.x' => 'loadpct:' . $new, 'unknown' => 'loadpct:' . $new));
 })->with(array(
-	'SNMP UPS that answers, update time never written'   => array('snmp healthy', '20', 'U'),
-	'SNMP UPS that answers, with an error from before'   => array('snmp old error', '20', 'U'),
-	'SNMP UPS that did not answer'                       => array('snmp failed', 'U', 'U'),
-	'SNMP UPS that is no longer polled'                  => array('snmp stopped', 'U', 'U'),
+	'SNMP UPS that answers, update time never written'    => array('snmp healthy', '20', 'U'),
+	'SNMP UPS that answers, with an error from before'    => array('snmp old error', '20', 'U'),
+	'SNMP UPS that did not answer'                        => array('snmp failed', 'U', 'U'),
+	'SNMP UPS that is no longer polled'                   => array('snmp stopped', 'U', 'U'),
+	'SNMP UPS that timed out, taken for an answer'        => array('snmp timeout', 'U', 'U'),
+	'SNMP UPS that timed out, last listed name cut'       => array('snmp cut list', 'U', 'U'),
+	'SNMP UPS that lacks some values'                     => array('snmp some skipped', '20', '20'),
+	'SNMP UPS that has only the values of another MIB'    => array('snmp other mib', '20', '20'),
 	'network UPS that answers, with an error from before' => array('network recovered', '20', '20'),
-	'network UPS on battery, with an error from before'  => array('network battery', '20', 'U'),
-	'network UPS without an answer for two intervals'    => array('network failed', 'U', 'U'),
+	'network UPS on battery, with an error from before'   => array('network battery', '20', 'U'),
+	'network UPS that failed after a reading on mains'    => array('network failed', 'U', 'U'),
+	'network UPS that failed after a reading as slave'    => array('network slave', 'U', 'U'),
+	'network UPS lost on battery for two intervals'       => array('network lost', 'U', 'U'),
+	'network UPS that was an SNMP UPS before'             => array('network old list', '20', '20'),
 ));

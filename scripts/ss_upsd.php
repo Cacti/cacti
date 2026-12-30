@@ -75,7 +75,7 @@ function ss_upsd($function, $host_id) {
 	if (db_table_exists('apcupsd_ups', false) && db_table_exists('apcupsd_ups_stats', false)) {
 		// Count enabled owners before checking freshness. A second UPS without
 		// a reading still makes the host ambiguous.
-		$rows = db_fetch_assoc_prepared("SELECT stats.*, ups.type_id, ups.status, ups.error_message,
+		$rows = db_fetch_assoc_prepared("SELECT stats.*, ups.type_id, ups.status, ups.error_message, ups.snmp_skipped,
 			UNIX_TIMESTAMP() - UNIX_TIMESTAMP(ups.last_updated) AS sample_age
 			FROM apcupsd_ups AS ups
 			LEFT JOIN apcupsd_ups_stats AS stats ON stats.ups_id = ups.id
@@ -89,12 +89,23 @@ function ss_upsd($function, $host_id) {
 			// UPS Monitor 1.x, known by its ups_dispsw column, never clears an error
 			// and keeps no update time for an SNMP UPS. It dates every SNMP poll in
 			// ups_end_rec, and leaves status 3 when it found the UPS up.
-			if (!array_key_exists('ups_dipsw', $row)) {
+			if (array_key_exists('ups_dispsw', $row)) {
 				$row['error_message'] = '';
 
 				if ($row['type_id'] == 2) {
 					$row['sample_age'] = $row['status'] == 3 ? time() - strtotime((string) $row['ups_end_rec']) : null;
+				} elseif ($row['status'] != 3 && in_array($row['ups_status'], array('ONLINE', 'ONLINE SLAVE'), true)) {
+					// a good poll with this text sets status 3, so the last poll failed
+					$row['sample_age'] = null;
 				}
+			}
+
+			// UPS Monitor before 2.0.3 can take an SNMP timeout for an answer. It then
+			// lists every value as skipped. A UPS that answers has at least one of LOADPCT,
+			// NOMPOWER and STATUS. The full list is 2 characters too long for its column,
+			// so the last name can be cut.
+			if ($row['type_id'] == 2 && preg_match_all('/\b(?:LOADP|NOMPOW|STAT)/', (string) $row['snmp_skipped']) === 3) {
+				$row['sample_age'] = null;
 			}
 
 			// Status 1 can mean a valid on-battery sample.

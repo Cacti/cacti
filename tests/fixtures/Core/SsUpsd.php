@@ -60,10 +60,14 @@ function db_fetch_assoc_prepared($sql, $params = array(), $log = true, $db_conn 
 	}
 
 	$stats = $GLOBALS['upsd_stats'][$id];
-	$row   = $stats + array('ups_id' => $id + 10, 'type_id' => 1, 'status' => 3, 'sample_age' => 0, 'error_message' => '', 'ups_end_rec' => date('Y-m-d H:i:s'));
+	$row   = $stats + array('ups_id' => $id + 10, 'type_id' => 1, 'status' => 3, 'sample_age' => 0, 'error_message' => '', 'snmp_skipped' => '', 'ups_end_rec' => date('Y-m-d H:i:s'));
 
 	/* UPS Monitor 1.x misspells this column */
-	$row[empty($GLOBALS['upsd_plugin_1x']) ? 'ups_dipsw' : 'ups_dispsw'] = '';
+	$plugin = $GLOBALS['upsd_plugin'] ?? '2.x';
+
+	if ($plugin !== 'unknown') {
+		$row[$plugin === '1.x' ? 'ups_dispsw' : 'ups_dipsw'] = '';
+	}
 
 	return !empty($GLOBALS['upsd_shared']) ? array($row, array('ups_id' => null)) : array($row);
 }
@@ -122,6 +126,7 @@ foreach (array(
 // UPS Monitor 1.x: no update time for an SNMP UPS (type 2), and an error that stays after a good reading.
 $recent = date('Y-m-d H:i:s', time() - 60);
 $old    = date('Y-m-d H:i:s', time() - 600);
+$all    = 'AMBTEMP,APCMODEL,BATTDATE,BATTSTAT,BATTV,BCHARGE,DLOWBATT,FIRMWARE,HITRANS,ITEMP,LINEFREQ,LINEV,LOADPCT,LOTRANS,MANDATE,MAXLINEV,MINLINEV,MODEL,NOMBATTV,NOMINV,NOMOUTV,NOMPOWER,OUTPUTV,SELFTEST,SENSE,SERIALNO,STATUS,LASTSTEST,STESTI,TIMELEFT,TONBATT,UPSNA';
 
 foreach (array(
 	'snmp healthy'      => array('type_id' => 2, 'sample_age' => 86400, 'ups_end_rec' => $recent),
@@ -129,12 +134,19 @@ foreach (array(
 	'snmp failed'       => array('type_id' => 2, 'sample_age' => 86400, 'ups_end_rec' => $recent, 'status' => 1),
 	'snmp stopped'      => array('type_id' => 2, 'sample_age' => 86400, 'ups_end_rec' => $old),
 	'network recovered' => array('ups_end_rec' => $old, 'error_message' => 'timeout'),
-	'network battery'   => array('ups_end_rec' => $old, 'error_message' => 'timeout', 'status' => 1),
-	'network failed'    => array('sample_age' => 121, 'ups_end_rec' => $recent, 'error_message' => 'timeout', 'status' => 1)
+	'network battery'   => array('ups_end_rec' => $old, 'error_message' => 'timeout', 'status' => 1, 'ups_status' => 'ONBATT'),
+	'network failed'    => array('error_message' => 'timeout', 'status' => 1),
+	'network slave'     => array('error_message' => 'timeout', 'status' => 1, 'ups_status' => 'ONLINE SLAVE'),
+	'network lost'      => array('sample_age' => 121, 'ups_end_rec' => $recent, 'error_message' => 'timeout', 'status' => 1, 'ups_status' => 'ONBATT'),
+	'network old list'  => array('snmp_skipped' => $all),
+	'snmp timeout'      => array('type_id' => 2, 'snmp_skipped' => $all),
+	'snmp cut list'     => array('type_id' => 2, 'snmp_skipped' => substr(str_replace('STATUS,', '', $all) . ',STATUS', 0, 255)),
+	'snmp some skipped' => array('type_id' => 2, 'snmp_skipped' => 'AMBTEMP,NOMOUTV,NOMPOWER,SELFTEST,STATUS'),
+	'snmp other mib'    => array('type_id' => 2, 'snmp_skipped' => str_replace('NOMPOWER,', '', $all))
 ) as $case => $changes) {
-	foreach (array('1.x', '2.x') as $plugin) {
-		$GLOBALS['upsd_plugin_1x'] = $plugin === '1.x';
-		$GLOBALS['upsd_stats'][6]  = $changes + $GLOBALS['upsd_stats'][1];
+	foreach (array('1.x', '2.x', 'unknown') as $plugin) {
+		$GLOBALS['upsd_plugin']   = $plugin;
+		$GLOBALS['upsd_stats'][6] = $changes + $GLOBALS['upsd_stats'][1];
 		$results['plugin'][$case][$plugin] = ss_upsd('upsd_load', 6);
 	}
 }
