@@ -47,11 +47,7 @@ function csrf_startup() {
 
 		/* Bootstrap clean installs without writing beneath the document root. */
 		if (!cacti_csrf_secret_is_valid($secret) && (!$external_secret || cacti_csrf_install_pending())) {
-			if (empty($_SESSION['cacti_bootstrap_csrf_secret'])) {
-				$_SESSION['cacti_bootstrap_csrf_secret'] = csrf_generate_secret();
-			}
-
-			$secret = $_SESSION['cacti_bootstrap_csrf_secret'];
+			$secret = cacti_csrf_bootstrap_secret();
 		}
 
 		if (!cacti_csrf_secret_is_valid($secret)) {
@@ -68,6 +64,43 @@ function csrf_startup() {
 	} else {
 		csrf_conf('disable',true);
 	}
+}
+
+/**
+ * Returns the secret of a site that has none yet: a new installation, or one upgraded from a
+ * release that kept the secret in a file. The secret is stored in the settings table at first
+ * need, and the installer's last step keeps a secret it finds there. A secret kept in the
+ * session alone does not reach the request that posts the sign-in form when sessions are
+ * stored in the database, because a session without a signed-in user has no row there. Used
+ * as part of Cacti's include functionality.
+ *
+ * @return string The secret.
+ */
+function cacti_csrf_bootstrap_secret() {
+	$secret = read_config_option('csrf_secret', true);
+
+	if (!cacti_csrf_secret_is_valid($secret)) {
+		/* A valid secret that another request stored first is kept, so both use the same one.
+		   Not logged: a failure message can echo the value. */
+		db_execute_prepared('INSERT INTO settings
+			(name, value)
+			VALUES (?, ?)
+			ON DUPLICATE KEY UPDATE value = IF(LENGTH(value) >= 32, value, VALUES(value))',
+			array('csrf_secret', csrf_generate_secret()), false);
+
+		$secret = read_config_option('csrf_secret', true);
+	}
+
+	if (cacti_csrf_secret_is_valid($secret)) {
+		return $secret;
+	}
+
+	/* The settings table did not take the secret: keep one for this session. */
+	if (empty($_SESSION['cacti_bootstrap_csrf_secret'])) {
+		$_SESSION['cacti_bootstrap_csrf_secret'] = csrf_generate_secret();
+	}
+
+	return $_SESSION['cacti_bootstrap_csrf_secret'];
 }
 
 /**
