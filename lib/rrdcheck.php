@@ -147,6 +147,11 @@ function do_rrdcheck($thread_id = 1) {
 		$process_pipes = rrdcheck_rrdtool_init();
 		$process = $process_pipes[0];
 		$pipes   = $process_pipes[1];
+
+		/* RRDtool did not start, which is logged, so there is nothing to check the files with */
+		if ($process === false) {
+			$rrdfiles = array();
+		}
 	}
 
 	if (cacti_sizeof($rrdfiles)) {
@@ -953,10 +958,19 @@ function rrdcheck_poller_bottom () {
  * performing fetch type calls. Used as part of Cacti's lib functionality.
  *
  * @return array (mixed) An array that includes both the process resource and the pipes to
- *   communicate with RRDtool.
+ *   communicate with RRDtool, or false for both when RRDtool did not start.
  */
 function rrdcheck_rrdtool_init() {
 	global $config;
+
+	$rrdtool = trim((string) read_config_option('path_rrdtool'));
+
+	/* PHP 8.3 and later throw an error when the program name is empty */
+	if ($rrdtool === '') {
+		cacti_log('ERROR: Unable to start RRDtool for RRDcheck, the RRDtool path is not set', false, 'RRDCHECK');
+
+		return array(false, false);
+	}
 
 	if ($config['cacti_server_os'] == 'unix') {
 		$fds = array(
@@ -977,14 +991,14 @@ function rrdcheck_rrdtool_init() {
 		putenv('RRD_DEFAULT_FONT=' . read_config_option('path_rrdtool_default_font'));
 	}
 
-	$command = read_config_option('path_rrdtool') . ' - ';
+	/* an argument list starts RRDtool without a shell, so rrdcheck_rrdtool_close() ends RRDtool itself */
+	$process = proc_open(array($rrdtool, '-'), $fds, $pipes, null, null, array('bypass_shell' => true));
 
-	/* replace the shell, so that rrdcheck_rrdtool_close() ends RRDtool itself */
-	if ($config['cacti_server_os'] == 'unix') {
-		$command = 'exec ' . $command;
+	if (!is_resource($process)) {
+		cacti_log('ERROR: Unable to start RRDtool for RRDcheck', false, 'RRDCHECK');
+
+		return array(false, false);
 	}
-
-	$process = proc_open($command, $fds, $pipes);
 
 	/* make stdin/stdout/stderr non-blocking */
 	stream_set_blocking($pipes[0], 0);
@@ -1064,6 +1078,11 @@ function rrdcheck_rrdtool_execute($command, &$pipes, $timeout = 60) {
  * @return int NULL.
  */
 function rrdcheck_rrdtool_close($process) {
+	/* RRDtool never started */
+	if (!is_resource($process)) {
+		return;
+	}
+
 	/* an RRDtool that stopped answering would block proc_close() until it ends */
 	proc_terminate($process);
 	proc_close($process);
