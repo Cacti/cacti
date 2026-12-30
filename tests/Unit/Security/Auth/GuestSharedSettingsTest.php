@@ -14,7 +14,7 @@
  * asks for the stored value, and one lookup of the guest account serves the
  * whole request. A signed-in user's choice is stored as before. A command line
  * script, or code that names the guest account explicitly, can still change
- * the stored guest settings.
+ * the stored guest settings, and so can an administrator in User Management.
  *
  * The settings are stored in an in-memory SQLite database installed as the
  * default connection. db_table_exists() remembers the answer it gave before
@@ -61,7 +61,14 @@ function db_table_exists(string $table) : bool {
 	return true;
 }
 
-foreach (['set_user_setting', 'clear_user_setting', 'read_user_setting'] as $function) {
+function reset_user_perms(mixed $user) : void {
+}
+
+function raise_message(mixed $id) : void {
+	$GLOBALS['guest_settings_messages'][] = $id;
+}
+
+foreach (['save_user_settings', 'set_user_setting', 'clear_user_setting', 'read_user_setting'] as $function) {
 	\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/functions.php', $function, __NAMESPACE__);
 }
 
@@ -106,6 +113,33 @@ function request(array $request) : void {
 
 	foreach ($request as $name => $value) {
 		srv($name, $value);
+	}
+}
+
+/**
+ * Save the User Settings tab of the guest account in User Management.
+ *
+ * @return array<int, mixed> The messages shown.
+ */
+function save_guest_in_user_management(int $as) : array {
+	visit($as, ['save_component_graph_settings' => '1', 'id' => (string) GUEST, 'num_columns' => '5', 'thumbnail_section_preview' => 'on']);
+
+	$previous = $GLOBALS['settings_user'] ?? null;
+
+	$GLOBALS['guest_settings_messages'] = [];
+	$GLOBALS['settings_user']           = ['general' => [
+		'num_columns'               => ['method' => 'drop_array', 'default' => '2', 'array' => ['2' => '2', '5' => '5']],
+		'thumbnail_section_preview' => ['method' => 'checkbox'],
+	]];
+
+	try {
+		\cacti_fixture_source_block(dirname(__DIR__, 4) . '/user_admin.php', __NAMESPACE__,
+			'/^\t\} elseif \(isrv\(\'save_component_graph_settings\'\)\) \{\n(.*?)^\t\} elseif /ms');
+
+		return $GLOBALS['guest_settings_messages'];
+	} finally {
+		$GLOBALS['settings_user'] = $previous;
+		unset($GLOBALS['guest_settings_messages']);
 	}
 }
 
@@ -312,6 +346,11 @@ describe('a choice made in a guest session', function () {
 		expect(stored(GUEST))->toBe([]);
 	});
 
+	it('is not stored by User Management, which reports the failed save', function () {
+		expect(save_guest_in_user_management(GUEST))->toBe([2])
+			->and(stored(GUEST))->toBe([]);
+	});
+
 	it('is not stored by the language selector', function () {
 		choose_language(GUEST, 'de-DE');
 
@@ -343,6 +382,17 @@ describe('a choice that is still stored', function () {
 		clear_user_setting('default_timespan', GUEST);
 
 		expect(stored(GUEST))->toBe([]);
+	});
+
+	it('is made for the guest account by an administrator in User Management', function () {
+		expect(save_guest_in_user_management(ADMIN))->toBe([1])
+			->and(stored(GUEST))->toBe(['num_columns' => '5', 'thumbnail_section_preview' => 'on'])
+			->and(stored(ADMIN))->toBe([]);
+
+		// the next visitor starts from the new default
+		visit(GUEST);
+
+		expect(read_user_setting('num_columns', 'default'))->toBe('5');
 	});
 
 	it('is made for the guest account by a command line script', function () {

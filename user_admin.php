@@ -654,14 +654,14 @@ function form_save() : void {
 		gfrv('id');
 		// ====================================================
 
-		save_user_settings(grv('id'));
+		$saved = save_user_settings(grv('id'));
 
 		// reset local settings cache so the user sees the new settings
 		kill_session_var(OPTIONS_USER);
 
 		reset_user_perms(grv('id'));
 
-		raise_message(1);
+		raise_message($saved ? 1 : 2);
 	} elseif (isrv('save_component_graph_perms')) {
 		// ================= input validation =================
 		gfrv('id');

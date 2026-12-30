@@ -978,7 +978,7 @@ function read_graph_config_option(string $config_name, bool $force = false) : st
  *
  * @param mixed $user The user id, otherwise the session user
  */
-function save_user_settings(mixed $user = null) : void {
+function save_user_settings(mixed $user = null) : bool {
 	global $settings_user;
 
 	require_once(CACTI_PATH_LIBRARY . '/user_setting_validation.php');
@@ -986,8 +986,9 @@ function save_user_settings(mixed $user = null) : void {
 	// Passed user id, or session id, or else 0
 	$user ??= $_SESSION[SESS_USER_ID] ?? 0;
 
-	if (cacti_user_is_guest_account($user, get_guest_account())) {
-		return;
+	// An administrator may change the stored guest defaults, a guest session may not.
+	if (is_guest_session_user($user)) {
+		return false;
 	}
 
 	foreach ($settings_user as $tab_fields) {
@@ -1036,6 +1037,8 @@ function save_user_settings(mixed $user = null) : void {
 			}
 		}
 	}
+
+	return true;
 }
 
 /**
