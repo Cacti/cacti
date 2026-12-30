@@ -36,6 +36,11 @@ foreach (['api_automation_is_time_to_start', 'calculateNextStart', 'calculateNex
 function automation_debug(string $message) : void {
 }
 
+/** The clock the loaded functions read, so no result depends on the day the tests run. */
+function time() : int {
+	return $GLOBALS['monthly_now'];
+}
+
 function cacti_sizeof(mixed $value) : int {
 	return is_array($value) ? count($value) : 0;
 }
@@ -57,6 +62,7 @@ function monthly_net(array $values) : array {
 
 beforeEach(function () {
 	$GLOBALS['monthly_writes'] = [];
+	$GLOBALS['monthly_now']    = mktime(12, 0, 0, 7, 27, 2026);
 });
 
 test('the fourth week of a month resolves to the fourth weekday', function () {
@@ -76,20 +82,19 @@ test('monthly candidates are built for the requested year', function () {
 		->and(date('Y-m-d', calculateNextStartForYear(monthly_net(['sched_type' => '5']), 2031, $now)))->toBe('2031-01-26');
 });
 
-test('a monthly schedule whose date already passed rolls into next year', function (string $type) {
-	$month = (string) (int) date('n');
-	$net   = monthly_net(['sched_type' => $type, 'month' => $month, 'day_of_month' => '1', 'start_at' => '2026-01-01 00:00:00',
-		'monthly_week' => '1', 'monthly_day' => '1']);
+test('a monthly schedule rolls into next year only when its date already passed', function (string $type, int $day, string $expected) {
+	$GLOBALS['monthly_now'] = mktime(12, 0, 0, 7, $day, 2026);
 
-	$next = calculateNextStart($net);
+	$next = calculateNextStart(monthly_net(['sched_type' => $type, 'month' => '7', 'day_of_month' => '1',
+		'monthly_week' => '1', 'monthly_day' => '1']));
 
-	// the first of this month, at midnight, is behind us in the current year
+	// the first Sunday of July is the 5th in 2026 and the 4th in 2027
 	expect($next)->not->toBeFalse()
-		->and(date('Y', $next))->toBe((string) ((int) date('Y') + 1))
-		->and(date('n', $next))->toBe($month);
+		->and(date('Y-m-d H:i', $next))->toBe($expected);
 })->with([
-	'day of month' => ['4'],
-	'week of month' => ['5'],
+	'day of month, passed' => ['4', 27, '2027-07-01 09:00'],
+	'week of month, passed' => ['5', 27, '2027-07-04 09:00'],
+	'week of month, still ahead' => ['5', 2, '2026-07-05 09:00'],
 ]);
 
 test('a schedule with no date to resolve leaves next_start alone', function () {
@@ -106,7 +111,7 @@ test('a monthly schedule stores the next start it resolved', function () {
 	api_automation_is_time_to_start(1);
 
 	expect($GLOBALS['monthly_writes'])->toHaveCount(1)
-		->and(strtotime($GLOBALS['monthly_writes'][0][0]))->toBeGreaterThan(time());
+		->and($GLOBALS['monthly_writes'][0][0])->toBe('2026-07-31 23:59');
 });
 
 test('strtotime resolves the fourth weekday only with the corrected spelling', function () {
