@@ -47,7 +47,7 @@ function upsd_script_database(callable $body): void {
 	$conn                                   = new FakeMySQLPDO();
 
 	$conn->exec('CREATE TABLE apcupsd_ups (id INTEGER PRIMARY KEY, host_id INTEGER, type_id INTEGER DEFAULT 1,
-		enabled TEXT DEFAULT "on", status INTEGER DEFAULT 3, error_message TEXT DEFAULT "",
+		enabled TEXT DEFAULT "on", status INTEGER DEFAULT 3, error_message TEXT DEFAULT "", snmp_skipped TEXT DEFAULT "",
 		last_updated DATETIME DEFAULT CURRENT_TIMESTAMP)');
 	$conn->exec('CREATE TABLE apcupsd_ups_stats (ups_id INTEGER, ups_status TEXT, ups_load_percent REAL,
 		ups_nominal_power REAL, ups_ambtemp REAL, ups_humidity REAL, ups_tonbatt INTEGER, ups_battery_charge REAL,
@@ -236,10 +236,10 @@ it('limits freshness to two configured polling intervals', function () {
 	});
 });
 
-it('judges a reading by what the installed UPS Monitor version stores', function (string $change, int $age, string $old, string $new) {
-	upsd_script_database(function (PDO $db) use ($change, $age, $old, $new) {
+it('judges a reading by what the installed UPS Monitor version stores', function (string $change, int $age, string $status, string $old, string $new) {
+	upsd_script_database(function (PDO $db) use ($change, $age, $status, $old, $new) {
 		$db->exec("UPDATE apcupsd_ups SET $change WHERE id = 11");
-		$db->prepare('UPDATE apcupsd_ups_stats SET ups_end_rec = ? WHERE ups_id = 11')->execute([date('Y-m-d H:i:s', time() - $age)]);
+		$db->prepare('UPDATE apcupsd_ups_stats SET ups_status = ?, ups_end_rec = ? WHERE ups_id = 11')->execute([$status, date('Y-m-d H:i:s', time() - $age)]);
 
 		expect(ss_upsd('upsd_load', 1))->toBe('loadpct:' . $new);
 
@@ -247,13 +247,29 @@ it('judges a reading by what the installed UPS Monitor version stores', function
 		$db->exec('ALTER TABLE apcupsd_ups_stats RENAME COLUMN ups_dipsw TO ups_dispsw');
 
 		expect(ss_upsd('upsd_load', 1))->toBe('loadpct:' . $old);
+
+		// a table of an unknown version gets the rules of the newer one
+		$db->exec('ALTER TABLE apcupsd_ups_stats RENAME COLUMN ups_dispsw TO ups_other');
+
+		expect(ss_upsd('upsd_load', 1))->toBe('loadpct:' . $new);
 	});
-})->with([
-	'SNMP UPS that answers, update time never written'    => ["type_id = 2, last_updated = '2000-01-01'", 60, '20', 'U'],
-	'SNMP UPS that answers, with an error from before'    => ["type_id = 2, last_updated = '2000-01-01', error_message = 'timeout'", 60, '20', 'U'],
-	'SNMP UPS that did not answer'                        => ["type_id = 2, last_updated = '2000-01-01', status = 1", 60, 'U', 'U'],
-	'SNMP UPS that is no longer polled'                   => ["type_id = 2, last_updated = '2000-01-01'", 700, 'U', 'U'],
-	'network UPS that answers, with an error from before' => ["error_message = 'timeout'", 700, '20', '20'],
-	'network UPS on battery, with an error from before'   => ["error_message = 'timeout', status = 1", 700, '20', 'U'],
-	'network UPS without an answer for two intervals'     => ["error_message = 'timeout', status = 1, last_updated = '2000-01-01'", 60, 'U', 'U'],
-]);
+})->with(function () {
+	$all = 'AMBTEMP,APCMODEL,BATTDATE,BATTSTAT,BATTV,BCHARGE,DLOWBATT,FIRMWARE,HITRANS,ITEMP,LINEFREQ,LINEV,LOADPCT,LOTRANS,MANDATE,MAXLINEV,MINLINEV,MODEL,NOMBATTV,NOMINV,NOMOUTV,NOMPOWER,OUTPUTV,SELFTEST,SENSE,SERIALNO,STATUS,LASTSTEST,STESTI,TIMELEFT,TONBATT,UPSNA';
+
+	return [
+		'SNMP UPS that answers, update time never written'     => ["type_id = 2, last_updated = '2000-01-01'", 60, 'ONLINE', '20', 'U'],
+		'SNMP UPS that answers, with an error from before'     => ["type_id = 2, last_updated = '2000-01-01', error_message = 'timeout'", 60, 'ONLINE', '20', 'U'],
+		'SNMP UPS that did not answer'                         => ["type_id = 2, last_updated = '2000-01-01', status = 1", 60, 'ONLINE', 'U', 'U'],
+		'SNMP UPS that is no longer polled'                    => ["type_id = 2, last_updated = '2000-01-01'", 700, 'ONLINE', 'U', 'U'],
+		'SNMP UPS that timed out, taken for an answer'         => ["type_id = 2, snmp_skipped = '$all'", 60, 'ONLINE', 'U', 'U'],
+		'SNMP UPS that timed out, last listed name cut'        => ["type_id = 2, snmp_skipped = '" . substr(str_replace('STATUS,', '', $all) . ',STATUS', 0, 255) . "'", 60, 'ONLINE', 'U', 'U'],
+		'SNMP UPS that lacks some values'                      => ["type_id = 2, snmp_skipped = 'AMBTEMP,NOMOUTV,NOMPOWER,SELFTEST,STATUS'", 60, 'ONLINE', '20', '20'],
+		'SNMP UPS that has only the values of another MIB'     => ["type_id = 2, snmp_skipped = '" . str_replace('NOMPOWER,', '', $all) . "'", 60, 'ONLINE', '20', '20'],
+		'network UPS that answers, with an error from before'  => ["error_message = 'timeout'", 700, 'ONLINE', '20', '20'],
+		'network UPS on battery, with an error from before'    => ["error_message = 'timeout', status = 1", 700, 'ONBATT', '20', 'U'],
+		'network UPS that failed after a reading on mains'     => ["error_message = 'timeout', status = 1", 60, 'ONLINE', 'U', 'U'],
+		'network UPS that failed after a reading as slave'     => ["error_message = 'timeout', status = 1", 60, 'ONLINE SLAVE', 'U', 'U'],
+		'network UPS lost on battery for two intervals'        => ["error_message = 'timeout', status = 1, last_updated = '2000-01-01'", 60, 'ONBATT', 'U', 'U'],
+		'network UPS that was an SNMP UPS before'              => ["snmp_skipped = '$all'", 60, 'ONLINE', '20', '20'],
+	];
+});
