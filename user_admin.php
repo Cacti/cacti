@@ -730,6 +730,9 @@ function form_save() {
 			$user_id = sql_save($row, 'user_auth');
 
 			if ($user_id) {
+				/* the page that follows shows the stored lock, not the one that was sent */
+				unset($_SESSION['sess_field_values']['locked'], $_SESSION['sess_field_values']['locked_shown']);
+
 				/* drop remember-me tokens only once the new password is stored; the
 				   sessions are ended below */
 				if (!$is_new_user && $save['password'] !== $old_password) {

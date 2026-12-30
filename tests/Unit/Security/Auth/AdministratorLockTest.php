@@ -130,9 +130,11 @@ test('a sign-in that succeeds while failed sign-ins lock the account leaves no l
 test('the log tells a counted failed sign-in from one to a locked account', function () {
 	$counted = administrator_lock_probe(THREE_WRONG_PASSWORDS);
 	$locked  = administrator_lock_probe([['signin-during-lock', 'wrong']]);
+	$late    = administrator_lock_probe([['lock-at-count']]);
 
 	expect($counted['log'])->toContain('incrementing lockout (3 of 3)')->toContain('Account is locked out')
-		->and($locked['log'])->toContain('Account is locked out')->not->toContain('incrementing lockout');
+		->and($locked['log'])->toContain('Account is locked out')->not->toContain('incrementing lockout')
+		->and($late['log'])->toContain('Account is locked out')->not->toContain('incrementing lockout');
 });
 
 test('an administrator lock stays when failed sign-ins locked the account after the form was opened', function () {
@@ -163,9 +165,55 @@ test('a lock that ends while another field is being saved stays ended', function
 test('a form without a valid shown lock state is compared with the stored one', function (mixed $shown) {
 	$kept   = administrator_lock_probe([...THREE_WRONG_PASSWORDS, ['open'], ['submit', ['locked_shown' => $shown]], ['wait', 1900], ['signin', 'right']]);
 	$set    = administrator_lock_probe([['signin', 'wrong'], ['open'], ['submit', ['locked' => 'on', 'locked_shown' => $shown]], ['wait', 90000], ['signin', 'right']]);
-	$lifted = administrator_lock_probe([['lock'], ['open'], ['submit', ['locked' => '', 'locked_shown' => $shown]], ['signin', 'right']]);
+	$lifted = administrator_lock_probe([['lock'], ['open'], ['submit', ['locked' => null, 'locked_shown' => $shown]], ['signin', 'right']]);
 
 	expect(end($kept['signins']))->toBeTrue()
 		->and(end($set['signins']))->toBeFalse()
 		->and(end($lifted['signins']))->toBeTrue();
 })->with(['missing' => [null], 'unknown value' => ['1'], 'array' => [['on']]]);
+
+test('the form sends the lock state it shows', function (array $steps, array $form) {
+	expect(administrator_lock_probe($steps)['form'])->toEqual($form);
+})->with([
+	'locked account'                             => [[['lock'], ['open']], ['locked' => 'on', 'locked_shown' => 'on']],
+	'unlocked account'                           => [[['open']], ['locked_shown' => '']],
+	'Locked ticked and saved'                    => [[['open'], ['submit', ['locked' => 'on']]], ['locked' => 'on', 'locked_shown' => 'on']],
+	'Locked ticked and refused'                  => [[['open'], ...THREE_WRONG_PASSWORDS, ['refused', ['locked' => 'on']]], ['locked' => 'on', 'locked_shown' => '']],
+	'other field refused, locked meanwhile'      => [[['open'], ...THREE_WRONG_PASSWORDS, ['refused', []]], ['locked' => 'on', 'locked_shown' => 'on']],
+]);
+
+test('an administrator lock stays when the first save was refused', function () {
+	$result = administrator_lock_probe([['open'], ...THREE_WRONG_PASSWORDS, ['refused', ['locked' => 'on']], ['submit', []]]);
+
+	expect([$result['locked'], $result['failed_attempts'], $result['lastfail']])->toBe(['on', 0, 0]);
+});
+
+test('saving another field after locking the account does not lock it again', function () {
+	$lock    = [['open'], ['submit', ['locked' => 'on']]];
+	$again   = administrator_lock_probe([...$lock, ['submit', ['full_name' => 'Operator']]]);
+	$cleared = administrator_lock_probe([...$lock, ['unlock'], ['submit', ['full_name' => 'Operator']]]);
+
+	expect($again['log'])->toContain('operator: edited')->not->toContain('operator: locked')
+		->and($again['locked'])->toBe('on')
+		->and($cleared['log'])->not->toContain('operator: locked')
+		->and($cleared['locked'])->toBe('');
+});
+
+test('saving twice after a lock ended does not lock the account', function () {
+	$result = administrator_lock_probe([...THREE_WRONG_PASSWORDS, ['open'], ['wait', 1900], ['signin', 'right'], ['submit', ['full_name' => 'One']], ['submit', ['full_name' => 'Two']]]);
+
+	expect($result['locked'])->toBe('')->and($result['form'])->toBe(['locked_shown' => '']);
+});
+
+test('a lock that a plugin sets while the account is saved is stored', function () {
+	$result = administrator_lock_probe([['open'], ['submit', ['full_name' => 'Operator']]], [], ['plugin_locked' => 'on']);
+
+	expect($result['locked'])->toBe('on')->and($result['log'])->toContain('operator: locked');
+});
+
+test('a failed LDAP or domain sign-in to a locked account is not logged as counted', function () {
+	$result = administrator_lock_probe([['directory-failure']], ['locked' => 'on', 'failed_attempts' => 3, 'lastfail' => time()]);
+
+	expect($result['log'])->toContain('Account is locked out')->not->toContain('incrementing lockout')
+		->and($result['failed_attempts'])->toBe(3);
+});
