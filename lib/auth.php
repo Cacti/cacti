@@ -27,12 +27,15 @@ use phpseclib4\Crypt\RSA;
 /**
  * Clears a users security token. Used as part of Cacti's lib functionality.
  *
+ * The stored token is deleted even while Authentication Cookies are turned
+ * off, so it is no longer accepted once they are turned back on.
+ *
  * @return void No value is returned.
  */
 function clear_auth_cookie() {
 	global $config;
 
-	if (isset($_COOKIE['cacti_remembers']) && read_config_option('auth_cache_enabled') == 'on') {
+	if (isset($_COOKIE['cacti_remembers'])) {
 		if (!is_string($_COOKIE['cacti_remembers'])) {
 			cacti_cookie_session_logout();
 
