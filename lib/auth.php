@@ -2377,7 +2377,8 @@ function get_simple_device_perms($user) {
 		AND type = 3',
 		array($user));
 
-	if ($policy_hosts == 1 && $perm_count == 0) {
+	// a failed query returns false, which must not count as no exceptions
+	if ($policy_hosts == 1 && $perm_count !== false && $perm_count == 0) {
 		return true;
 	} else {
 		// a group without Device exceptions has no user_auth_group_perms rows

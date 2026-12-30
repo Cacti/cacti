@@ -108,7 +108,7 @@ $fakes = array(
 	'import_xml_data', 'import_package', 'import_package_get_name', 'import_package_get_details',
 	'import_display_results', 'import_validate_signature', 'package_validate_signature',
 	'package_import_write_session_file', 'package_prepare_import_array', 'import_display_package_data',
-	'prepare_template_display', 'display_template_data', 'validate_request_vars', 'host_validate_vars',
+	'prepare_template_display', 'display_template_data', 'validate_request_vars', 'host_validate_vars', 'host_denied_devices',
 	'get_device_records', 'get_item_xml', 'top_header', 'bottom_footer', 'update_replication_crc',
 	'retemplate_graphs', 'get_cacti_cli_version', 'csrf_require_post',
 	'resolve_hash_to_id', 'raise_message_javascript', 'clean_up_file_name', 'get_public_key',
