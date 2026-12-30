@@ -421,6 +421,6 @@ test('auth_profile, graph_realtime, graph_view, and html_tree enforce hardening 
 	expect($graphView)->toContain('max(0, (int) read_user_setting(\'max_tree_width\'');
 
 	expect($htmlTree)->toContain('$default_tree_graphs = filter_var(read_user_setting(\'treeview_graphs_per_page\'');
-	expect($functions)->toContain('cacti_user_is_guest_account($user, get_guest_account())');
+	expect($functions)->toContain("if (is_guest_session_user(\$user)) {\n\t\treturn false;");
 	expect($functions)->toContain('cacti_validate_user_setting_value(');
 });

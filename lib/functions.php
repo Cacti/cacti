@@ -181,7 +181,7 @@ function read_graph_config_option($config_name, $force = false) {
  *
  * @param mixed $user The user id, otherwise the session user.
  *
- * @return void No value is returned.
+ * @return bool False when a guest session tried to store its own settings, true otherwise.
  */
 function save_user_settings($user = -1) {
 	global $settings_user;
@@ -192,8 +192,9 @@ function save_user_settings($user = -1) {
 		$user = $_SESSION['sess_user_id'];
 	}
 
-	if (cacti_user_is_guest_account($user, get_guest_account())) {
-		return;
+	/* an administrator may change the stored guest defaults, a guest session may not */
+	if (is_guest_session_user($user)) {
+		return false;
 	}
 
 	foreach ($settings_user as $tab_short_name => $tab_fields) {
@@ -244,6 +245,8 @@ function save_user_settings($user = -1) {
 			}
 		}
 	}
+
+	return true;
 }
 
 /**

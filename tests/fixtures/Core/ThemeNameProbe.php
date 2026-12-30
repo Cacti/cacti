@@ -94,6 +94,7 @@ function read_config_option($name, $force = false) {
 
 \cacti_fixture_source_function($root . '/auth_profile.php', 'api_auth_user_setting_allowed', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/auth_profile.php', 'api_auth_update_user_setting', __NAMESPACE__);
+\cacti_fixture_source_function($root . '/lib/functions.php', 'is_guest_session_user', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/lib/functions.php', 'save_user_settings', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/lib/functions.php', 'get_selected_theme', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/lib/boost.php', 'boost_graph_cache_filename', __NAMESPACE__);

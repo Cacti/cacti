@@ -14,7 +14,7 @@
  * asks for the stored value, and one lookup of the guest account serves the
  * whole request. A signed-in user's choice is stored as before. A command line
  * script, or code that names the guest account explicitly, can still change
- * the stored guest settings.
+ * the stored guest settings, and so can an administrator in User Management.
  *
  * set_user_setting(), clear_user_setting(), read_user_setting() and the guest
  * account lookup from lib/functions.php run unchanged in this namespace,
@@ -26,6 +26,7 @@
 namespace CactiGuestSharedSettingsFixture;
 
 require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
+require_once dirname(__DIR__, 4) . '/lib/user_setting_validation.php';
 
 const GUEST   = 3;
 const MEMBER  = 7;
@@ -90,6 +91,21 @@ function isset_request_var($name) {
 function csrf_require_post() {
 }
 
+function set_request_var($name, $value) {
+	$GLOBALS['guest_settings']['request'][$name] = $value;
+}
+
+function kill_session_var($name) {
+	unset($_SESSION[$name]);
+}
+
+function reset_user_perms($user) {
+}
+
+function raise_message($id) {
+	$GLOBALS['guest_settings']['messages'][] = $id;
+}
+
 function is_view_allowed($view = 'show_tree') {
 	return true;
 }
@@ -98,7 +114,7 @@ function __($text) {
 	return $text;
 }
 
-foreach (array('get_guest_account', 'is_guest_session_user', 'set_user_setting', 'set_graph_config_option', 'clear_user_setting', 'read_user_setting') as $function) {
+foreach (array('get_guest_account', 'is_guest_session_user', 'save_user_settings', 'set_user_setting', 'set_graph_config_option', 'clear_user_setting', 'read_user_setting') as $function) {
 	\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/functions.php', $function, __NAMESPACE__);
 }
 
@@ -123,6 +139,34 @@ function save_graph_filter() {
 	\cacti_fixture_source_block(dirname(__DIR__, 4) . '/graph_view.php', __NAMESPACE__, '/^case \'save\':\n(.*?)^\tbreak;\ncase \'tree\':/ms');
 }
 
+/* Save the User Settings tab of the guest account in User Management; returns the messages shown. */
+function save_guest_in_user_management($as) {
+	visit($as, array('save_component_graph_settings' => '1', 'id' => GUEST, 'num_columns' => '5', 'thumbnail_section_preview' => 'on'));
+
+	$previous = $GLOBALS['settings_user'] ?? null;
+
+	$GLOBALS['settings_user'] = array('general' => array(
+		'num_columns'               => array('method' => 'drop_array', 'default' => '2', 'array' => array('2' => '2', '5' => '5')),
+		'thumbnail_section_preview' => array('method' => 'checkbox'),
+	));
+
+	/* the copied function looks for user_setting_validation.php beside the copy; it is loaded above */
+	set_error_handler(function ($level, $message) {
+		return strpos($message, 'user_setting_validation.php') !== false;
+	}, E_WARNING);
+
+	try {
+		\cacti_fixture_source_block(dirname(__DIR__, 4) . '/user_admin.php', __NAMESPACE__,
+			'/^\t\} elseif \(isset_request_var\(\'save_component_graph_settings\'\)\) \{\n(.*?)^\t\} elseif /ms');
+	} finally {
+		restore_error_handler();
+
+		$GLOBALS['settings_user'] = $previous;
+	}
+
+	return $GLOBALS['guest_settings']['messages'];
+}
+
 /* The lines of include/global_languages.php that store the language a visitor picks. */
 function choose_language($user, $user_locale) {
 	visit($user);
@@ -135,7 +179,7 @@ function choose_language($user, $user_locale) {
 beforeEach(function () {
 	$this->session = $_SESSION ?? null;
 
-	$GLOBALS['guest_settings'] = array('rows' => array(), 'guest_user' => 'guest', 'request' => array(), 'lookups' => 0);
+	$GLOBALS['guest_settings'] = array('rows' => array(), 'guest_user' => 'guest', 'request' => array(), 'lookups' => 0, 'messages' => array());
 });
 
 afterEach(function () {
@@ -256,6 +300,11 @@ describe('a choice made in a guest session', function () {
 		expect(stored(GUEST))->toBe(array());
 	});
 
+	it('is not stored by User Management, which reports the failed save', function () {
+		expect(save_guest_in_user_management(GUEST))->toBe(array(2))
+			->and(stored(GUEST))->toBe(array());
+	});
+
 	it('is not stored by the language selector', function () {
 		choose_language(GUEST, 'de-DE');
 
@@ -287,6 +336,17 @@ describe('a choice that is still stored', function () {
 		clear_user_setting('default_timespan', GUEST);
 
 		expect(stored(GUEST))->toBe(array());
+	});
+
+	it('is made for the guest account by an administrator in User Management', function () {
+		expect(save_guest_in_user_management(ADMIN))->toBe(array(1))
+			->and(stored(GUEST))->toBe(array('num_columns' => '5', 'thumbnail_section_preview' => 'on'))
+			->and(stored(ADMIN))->toBe(array());
+
+		/* the next visitor starts from the new default */
+		visit(GUEST);
+
+		expect(read_user_setting('num_columns', 'default'))->toBe('5');
 	});
 
 	it('is made for the guest account by a command line script', function () {
