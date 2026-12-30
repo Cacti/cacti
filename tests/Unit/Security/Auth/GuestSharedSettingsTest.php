@@ -10,9 +10,11 @@
 /*
  * Every anonymous visitor uses the one guest account, so a choice made in a
  * guest session stays in that session and the settings stored for the account
- * do not change. A signed-in user's choice is stored as before, and so is a
- * change that an administrator or a command line script makes to the guest
- * account.
+ * do not change. The session reads its own choices back, also where a page
+ * asks for the stored value, and one lookup of the guest account serves the
+ * whole request. A signed-in user's choice is stored as before. A command line
+ * script, or code that names the guest account explicitly, can still change
+ * the stored guest settings.
  *
  * The settings are stored in an in-memory SQLite database installed as the
  * default connection. db_table_exists() remembers the answer it gave before
@@ -21,7 +23,8 @@
  * answered. A guest session ends before the check, so the functions of
  * lib/functions.php run in place for it. The pages that save a choice run
  * their own code on top of the copies: the SpikeKill menu, the saved graph
- * filter, the New Graphs choices and the language selector.
+ * filter, the New Graphs choices and the language selector. The column
+ * choices of a table run in place.
  */
 
 namespace CactiGuestSharedSettingsFixture;
@@ -31,9 +34,23 @@ require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 require_once dirname(__DIR__, 4) . '/lib/auth.php';
 require_once dirname(__DIR__, 4) . '/lib/html_graph.php';
 
-const GUEST  = 9203;
-const MEMBER = 9207;
-const ADMIN  = 9201;
+const GUEST   = 9203;
+const MEMBER  = 9207;
+const ADMIN   = 9201;
+const VISITOR = 9209;
+
+// counts the lookups of the guest account
+class GuestLookupCountingPDO extends \FakeMySQLPDO {
+	public int $guest_lookups = 0;
+
+	public function prepare(string $query, array $options = []) : \PDOStatement|false {
+		if (preg_match('/FROM user_auth\s+WHERE \(username = \?/', $query)) {
+			$this->guest_lookups++;
+		}
+
+		return parent::prepare($query, $options);
+	}
+}
 
 // the request method and token checks belong to the page, not to the stored settings
 function csrf_require_post() : void {
@@ -50,6 +67,7 @@ foreach (['set_user_setting', 'clear_user_setting', 'read_user_setting'] as $fun
 
 \cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/html_graph.php', 'html_save_graph_settings', __NAMESPACE__);
 \cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/html.php', 'html_spikekill_actions', __NAMESPACE__);
+\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/html.php', 'html_spikekill_setting', __NAMESPACE__);
 \cacti_fixture_source_function(dirname(__DIR__, 4) . '/graphs_new.php', 'save_default_query_option', __NAMESPACE__);
 \cacti_fixture_source_function(dirname(__DIR__, 4) . '/graphs_new.php', 'save_user_filter', __NAMESPACE__);
 
@@ -68,9 +86,19 @@ function stored(int $user) : array {
  * @param array<string, string> $request
  */
 function visit(int $user, array $request = []) : void {
+	$_SESSION = [SESS_USER_ID => $user];
+
+	request($request);
+}
+
+/**
+ * Send another request in the same session.
+ *
+ * @param array<string, string> $request
+ */
+function request(array $request) : void {
 	global $_CACTI_REQUEST;
 
-	$_SESSION       = [SESS_USER_ID => $user];
 	$_CACTI_REQUEST = [];
 	$_REQUEST       = [];
 	$_POST          = [];
@@ -110,7 +138,7 @@ beforeEach(function () {
 
 	// one connection for the file, so the per-connection table cache stays valid
 	if ($conn === null) {
-		$conn = new \FakeMySQLPDO();
+		$conn = new GuestLookupCountingPDO();
 
 		foreach ([
 			'CREATE TABLE user_auth (id INTEGER PRIMARY KEY, username TEXT, graph_settings TEXT, locked TEXT DEFAULT \'\', enabled TEXT DEFAULT \'on\')',
@@ -119,7 +147,7 @@ beforeEach(function () {
 			'CREATE TABLE settings_user (user_id INTEGER, name TEXT, value TEXT, PRIMARY KEY (user_id, name))',
 			'CREATE TABLE settings_user_group (group_id INTEGER, name TEXT, value TEXT)',
 			'CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT)',
-			'INSERT INTO user_auth (id, username, graph_settings) VALUES (' . GUEST . ", 'guest', 'on'), (" . MEMBER . ", 'member', 'on'), (" . ADMIN . ", 'admin', 'on')",
+			'INSERT INTO user_auth (id, username, graph_settings) VALUES (' . GUEST . ", 'shared-settings-guest', 'on'), (" . MEMBER . ", 'member', 'on'), (" . ADMIN . ", 'admin', 'on'), (" . VISITOR . ", 'shared-settings-visitor', 'on')",
 		] as $sql) {
 			$conn->exec($sql);
 		}
@@ -127,12 +155,16 @@ beforeEach(function () {
 
 	$conn->exec('DELETE FROM settings_user');
 
+	$this->conn = $conn;
+
 	$database_hostname                                                        = 'guest-shared-settings';
 	$database_port                                                            = '0';
 	$database_default                                                         = 'unit_test_db';
 	$database_sessions["$database_hostname:$database_port:$database_default"] = $conn;
 
-	$config[OPTIONS_CLI]['guest_user'] = 'guest';
+	// the lookup is kept per account name, so the names belong to this file
+	$config[OPTIONS_CLI]['guest_user']           = 'shared-settings-guest';
+	$config[OPTIONS_CLI]['spikekill_deviations'] = '10';
 });
 
 afterEach(function () {
@@ -174,16 +206,81 @@ describe('a choice made in a guest session', function () {
 		visit(ADMIN);
 
 		set_user_setting('default_timespan', '5', GUEST);
+		set_user_setting('default_timeshift', '6', GUEST);
 
 		visit(GUEST);
 
-		expect(read_user_setting('default_timespan', 'default'))->toBe('5');
+		set_user_setting('default_timespan', '9');
+		set_user_setting('default_timeshift', '8');
+		set_user_setting('num_columns', '4');
 
 		clear_user_setting('default_timespan');
-		\clear_user_setting('default_timespan');
+		\clear_user_setting('default_timeshift');
 
-		expect(stored(GUEST))->toBe(['default_timespan' => '5'])
-			->and(isset($_SESSION[OPTIONS_USER]))->toBeFalse();
+		// only the named choices leave the session, and the stored values apply again
+		expect(stored(GUEST))->toBe(['default_timeshift' => '6', 'default_timespan' => '5'])
+			->and($_SESSION[OPTIONS_USER])->toBe(['num_columns' => '4'])
+			->and(read_user_setting('default_timespan', 'default'))->toBe('5');
+	});
+
+	it('is read back where a page asks for the stored value', function () {
+		visit(GUEST);
+
+		set_user_setting('num_columns', '4');
+
+		request(['action' => 'spikesave', 'setting' => 'rstddev', 'id' => '3']);
+
+		html_spikekill_actions();
+
+		// the session holds the value as the request delivered it
+		expect(html_spikekill_setting('spikekill_deviations'))->toEqual('3')
+			->and(\read_user_setting('spikekill_deviations', 'default', true))->toEqual('3')
+			->and(read_user_setting('num_columns', 'default'))->toBe('4')
+			->and(stored(GUEST))->toBe([]);
+
+		// the next visitor starts from the configured value
+		visit(GUEST);
+
+		expect(html_spikekill_setting('spikekill_deviations'))->toBe('10');
+	});
+
+	it('looks the guest account up once', function () {
+		global $config;
+
+		// a guest account that no earlier test has looked up
+		$config[OPTIONS_CLI]['guest_user'] = 'shared-settings-visitor';
+
+		visit(VISITOR);
+
+		$before = $this->conn->guest_lookups;
+
+		foreach (['default_timespan', 'default_timeshift', 'num_columns', 'preview_graphs_per_page', 'thumbnail_section_preview'] as $name) {
+			\set_user_setting($name, '2');
+		}
+
+		\clear_user_setting('num_columns');
+		\read_user_setting('default_timespan', 'default', true);
+
+		expect($this->conn->guest_lookups - $before)->toBe(1)
+			->and(stored(VISITOR))->toBe([]);
+	});
+
+	it('does not remove the stored column choice of a table', function () {
+		$table = 'visible_columns_' . basename(get_current_page(), '.php') . ':tab-guest-columns:';
+
+		visit(ADMIN);
+
+		set_user_setting($table . '0', '{"name":false}', GUEST);
+		set_user_setting($table . '1', '{"name":false}', GUEST);
+
+		visit(GUEST, ['tab' => 'guest-columns', 'reset' => '1']);
+
+		// the first and the second table of a page take different paths
+		\form_process_visible_display_text('guests', ['name' => ['display' => 'Name']]);
+		\form_process_visible_display_text('guests', ['name' => ['display' => 'Name']]);
+
+		expect(stored(GUEST))->toBe([$table . '0' => '{"name":false}', $table . '1' => '{"name":false}'])
+			->and($_SESSION[OPTIONS_USER])->toBe([$table . '0' => '{"name":true}', $table . '1' => '{"name":true}']);
 	});
 
 	it('is not stored by the SpikeKill menu', function (string $setting, string $id) {
@@ -236,7 +333,7 @@ describe('a choice that is still stored', function () {
 		expect(stored(MEMBER))->toBe([]);
 	});
 
-	it('is made for the guest account by an administrator', function () {
+	it('is made by code that names the guest account', function () {
 		visit(ADMIN);
 
 		set_user_setting('default_timespan', '5', GUEST);
@@ -248,7 +345,7 @@ describe('a choice that is still stored', function () {
 		expect(stored(GUEST))->toBe([]);
 	});
 
-	it('is made for the guest account without a session', function () {
+	it('is made for the guest account by a command line script', function () {
 		$_SESSION = [];
 
 		set_user_setting('default_timespan', '5', GUEST);
@@ -266,6 +363,32 @@ describe('a choice that is still stored', function () {
 		set_user_setting('default_timespan', '9');
 
 		expect(stored(GUEST))->toBe(['default_timespan' => '9']);
+	});
+
+	it('is read from the database by a forced read of a signed-in user', function () {
+		visit(MEMBER);
+
+		set_user_setting('num_columns', '4');
+
+		$_SESSION[OPTIONS_USER]['num_columns'] = 'not stored';
+
+		expect(read_user_setting('num_columns', 'default', true))->toBe('4');
+	});
+
+	it('is removed by a reset of the column choice of a table for a signed-in user', function () {
+		$table = 'visible_columns_' . basename(get_current_page(), '.php') . ':tab-member-columns:';
+
+		visit(MEMBER);
+
+		set_user_setting($table . '0', '{"name":false}');
+		set_user_setting($table . '1', '{"name":false}');
+
+		request(['tab' => 'member-columns', 'reset' => '1']);
+
+		\form_process_visible_display_text('members', ['name' => ['display' => 'Name']]);
+		\form_process_visible_display_text('members', ['name' => ['display' => 'Name']]);
+
+		expect(stored(MEMBER))->not->toContain('{"name":false}');
 	});
 
 	it('is saved by the SpikeKill menu for a signed-in user', function (string $setting, string $id, string $name) {

@@ -1040,13 +1040,24 @@ function save_user_settings(mixed $user = null) : void {
 
 /**
  * Determines if the given user is both the session user and the guest
- * account. An administrator or a script that names the guest account is not
- * a guest session.
+ * account. A command line script, or code that names the guest account
+ * explicitly, is not a guest session.
  *
- * @param mixed $user The id of the user whose settings are about to change
+ * @param mixed $user The id of the user whose settings are read or changed
  */
 function is_guest_session_user(mixed $user) : bool {
-	return !empty($_SESSION[SESS_USER_ID]) && $user == $_SESSION[SESS_USER_ID] && $user == get_guest_account();
+	static $guests = [];
+
+	if (empty($_SESSION[SESS_USER_ID]) || $user != $_SESSION[SESS_USER_ID]) {
+		return false;
+	}
+
+	// One lookup per request, repeated only when the guest account setting changes.
+	$setting = (string) read_config_option('guest_user');
+
+	$guests[$setting] ??= get_guest_account();
+
+	return $user == $guests[$setting];
 }
 
 /**
@@ -1134,7 +1145,14 @@ function clear_user_setting(string $config_name, mixed $user = null) : void {
 	// users must have cacti user auth turned on to use this, or the guest account must be active
 	$effective_uid = $user ?? ($_SESSION[SESS_USER_ID] ?? 0);
 
-	if (!is_guest_session_user($effective_uid) && db_table_exists('settings_user')) {
+	// A guest session drops its own choice only; the stored value applies again.
+	if (is_guest_session_user($effective_uid)) {
+		unset($_SESSION[OPTIONS_USER][$config_name]);
+
+		return;
+	}
+
+	if (db_table_exists('settings_user')) {
 		db_execute_prepared('DELETE FROM settings_user
 			WHERE name = ?
 			AND user_id = ?',
@@ -1281,6 +1299,11 @@ function read_user_setting(string $config_name, mixed $default = false, bool $fo
 		if (isset($_SESSION[OPTIONS_USER])) {
 			$user_config_array = $_SESSION[OPTIONS_USER];
 		}
+	}
+
+	// A guest session holds its choices in the session only, so a forced read starts there too.
+	if ($force && isset($_SESSION[OPTIONS_USER]) && is_guest_session_user($effective_uid)) {
+		$user_config_array = $_SESSION[OPTIONS_USER];
 	}
 
 	// We use isset instead of array_key_exists so that
