@@ -52,6 +52,65 @@ test('the last file update is not a known sample for every series', function () 
 	});
 });
 
+test('a row the next update has yet to fill is not an unknown reading', function () {
+	cacti_rrd_health_fixture(function ($id, $path, $db, $clock) {
+		$inspect = function (int $now) use ($id, $clock) : array {
+			$clock->modify('@' . $now);
+
+			return CactiRRDHealth::inspect($id, null, ['in'], 4);
+		};
+
+		// one update five seconds after each minute, the last at 1704067565
+		expect(rrdtool_execute(['tune', $path, '-h', 'in:120', '-h', 'out:120'], false, RRDTOOL_OUTPUT_BOOLEAN))->toBeTrue();
+		$db->exec('UPDATE data_source_profiles SET heartbeat = 120 WHERE id = 1');
+		$db->prepare('UPDATE data_template_rrd SET rrd_heartbeat = 120 WHERE local_data_id = ?')->execute([$id]);
+		expect(rrdtool_execute(['update', $path, '1704067505:5:6', '1704067565:5:6'], false, RRDTOOL_OUTPUT_BOOLEAN))->toBeTrue();
+
+		// before and after the minute that starts a new row, until the next update is due
+		foreach ([1704067566, 1704067619, 1704067620, 1704067624] as $now) {
+			$report = $inspect($now);
+			expect($report['reason'])->toBe('observed')
+				->and($report['series']['in']['last_known'])->toBe(1704067560)
+				->and($report['update_status'])->toBe('current');
+		}
+
+		// the update did not come
+		expect($inspect(1704067625)['reason'])->toBe('unknown')
+			->and($inspect(1704067679)['reason'])->toBe('unknown')
+			->and($inspect(1704067680)['reason'])->toBe('stale');
+
+		// an update that recorded no value is an unknown reading at once
+		expect(rrdtool_execute(['update', $path, '1704067685:U:6'], false, RRDTOOL_OUTPUT_BOOLEAN))->toBeTrue();
+		expect($inspect(1704067686)['reason'])->toBe('unknown');
+	});
+});
+
+test('every row after the last update is pending when the poller interval spans several', function () {
+	cacti_rrd_health_fixture(function ($id, $path, $db, $clock) {
+		global $config;
+		$config[OPTIONS_CLI]['poller_interval'] = 300;
+
+		$clock->sleep(299);
+		$report = CactiRRDHealth::inspect($id, null, ['in']);
+		expect($report['reason'])->toBe('zero')
+			->and($report['interval'])->toBe(300)
+			->and($report['step'])->toBe(60)
+			->and($report['series']['in']['last_known'])->toBe(1704067440);
+
+		$clock->sleep(1);
+		expect(CactiRRDHealth::inspect($id, null, ['in'])['reason'])->toBe('unknown');
+		$clock->sleep(300);
+		expect(CactiRRDHealth::inspect($id, null, ['in'])['reason'])->toBe('stale');
+
+		// pending rows do not hide a recorded unknown before them
+		expect(rrdtool_execute(['update', $path, '1704067500:U:U'], false, RRDTOOL_OUTPUT_BOOLEAN))->toBeTrue();
+		$clock->modify('@1704067620');
+		$report = CactiRRDHealth::inspect($id, null, ['in']);
+		expect($report['reason'])->toBe('unknown')
+			->and($report['series']['in']['last_known'])->toBe(1704067440);
+	});
+});
+
 test('structural diagnostics preserve both file bytes and the unpropagated heartbeat', function () {
 	cacti_rrd_health_fixture(function ($id, $path, $db) {
 		$before = hash_file('sha256', $path);

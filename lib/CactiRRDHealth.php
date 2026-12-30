@@ -181,7 +181,7 @@ final class CactiRRDHealth {
 			$severity           = 0;
 
 			foreach ($names ?: array_keys($info->ds) as $name) {
-				$sample                  = self::sample($data, (string) $name, $now, $interval);
+				$sample                  = self::sample($data, (string) $name, $now, $interval, (int) $info->last_update);
 				$report['series'][$name] = $sample;
 				$severity                = max($severity, array_search($sample['reason'], $priority, true));
 			}
@@ -204,14 +204,25 @@ final class CactiRRDHealth {
 		return $report;
 	}
 
-	/** @return Series The most recent known endpoint in this window only. */
-	private static function sample(CactiRRDFetchResult $data, string $name, int $now, int $interval): array {
+	/**
+	 * RRDtool returns a row for each step that has begun, but fills it only at the next
+	 * update. Until that update is due, a row after the last one is pending, not unknown.
+	 *
+	 * @return Series The most recent known endpoint in this window only.
+	 */
+	private static function sample(CactiRRDFetchResult $data, string $name, int $now, int $interval, int $updated): array {
 		$values = $data->series[$name] ?? null;
+		$latest = null;
 		$last   = null;
 		$value  = null;
 		$known  = 0;
+		$due    = $now - $updated >= $interval;
 
 		foreach ($values ?? [] as $at => $reading) {
+			if ($due || $at <= $updated) {
+				$latest = $at;
+			}
+
 			if ($reading !== null && is_finite($reading)) {
 				$last  = $at;
 				$value = $reading;
@@ -223,7 +234,7 @@ final class CactiRRDHealth {
 			$reason = $values === null ? 'missing_series' : 'unknown';
 		} elseif ($now - $last >= 2 * $interval) {
 			$reason = 'stale';
-		} elseif ($last !== array_key_last($values)) {
+		} elseif ($last !== $latest) {
 			$reason = 'unknown';
 		} else {
 			$reason = $value === 0.0 ? 'zero' : 'observed';

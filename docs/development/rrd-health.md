@@ -39,6 +39,7 @@ Both the step and expected count can be null if there are too few rows.
 Each series has a reason, the time and value of its last known sample in
 the window, a known count and coverage (known / expected, or null without
 a denominator). No interpolation or fill occurs. A numeric zero counts.
+Coverage includes a row that the next update has yet to fill.
 A null last known time means no known sample in this window. It cannot
 establish that the source has never reported data.
 
@@ -47,7 +48,7 @@ establish that the source has never reported data.
 | Reason | Meaning |
 |---|---|
 | observed, zero | Current known data. A mixed set of known and zero readings is observed. |
-| unknown | No known value, or the latest row is unknown. Check last_known for an earlier observation. |
+| unknown | No known value, or the latest row is unknown. Check last_known for an earlier observation. A row after `last_update` counts only once the file is a full interval old. |
 | stale | File update or last known endpoint at least two expected intervals old. |
 | missing_series | Selected name absent from the fetch. |
 | pending_writes, pending_unknown | Active Boost table has a queued row, or deferred writes are enabled and the full queue state cannot be established. |
