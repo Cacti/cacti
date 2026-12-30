@@ -262,9 +262,9 @@ it('judges a reading by what the installed UPS Monitor version stores', function
 		'SNMP UPS that did not answer'                         => ["type_id = 2, last_updated = '2000-01-01', status = 1", 60, 'ONLINE', 'U', 'U'],
 		'SNMP UPS that is no longer polled'                    => ["type_id = 2, last_updated = '2000-01-01'", 700, 'ONLINE', 'U', 'U'],
 		'SNMP UPS that timed out, taken for an answer'         => ["type_id = 2, snmp_skipped = '$all'", 60, 'ONLINE', 'U', 'U'],
-		'SNMP UPS that timed out, last listed name cut'        => ["type_id = 2, snmp_skipped = '" . substr(str_replace('STATUS,', '', $all) . ',STATUS', 0, 255) . "'", 60, 'ONLINE', 'U', 'U'],
+		'SNMP UPS that timed out, last listed name cut'        => ["type_id = 2, snmp_skipped = '" . substr(str_replace('LOADPCT,', '', $all) . ',LOADPCT', 0, 255) . "'", 60, 'ONLINE', 'U', 'U'],
 		'SNMP UPS that lacks some values'                      => ["type_id = 2, snmp_skipped = 'AMBTEMP,NOMOUTV,NOMPOWER,SELFTEST,STATUS'", 60, 'ONLINE', '20', '20'],
-		'SNMP UPS that has only the values of another MIB'     => ["type_id = 2, snmp_skipped = '" . str_replace('NOMPOWER,', '', $all) . "'", 60, 'ONLINE', '20', '20'],
+		'SNMP UPS that did not give the load once'             => ["type_id = 2, snmp_skipped = '?LINEV,?LOADPCT'", 60, 'ONLINE', 'U', 'U'],
 		'network UPS that answers, with an error from before'  => ["error_message = 'timeout'", 700, 'ONLINE', '20', '20'],
 		'network UPS on battery, with an error from before'    => ["error_message = 'timeout', status = 1", 700, 'ONBATT', '20', 'U'],
 		'network UPS that failed after a reading on mains'     => ["error_message = 'timeout', status = 1", 60, 'ONLINE', 'U', 'U'],
@@ -273,3 +273,40 @@ it('judges a reading by what the installed UPS Monitor version stores', function
 		'network UPS that was an SNMP UPS before'              => ["snmp_skipped = '$all'", 60, 'ONLINE', '20', '20'],
 	];
 });
+
+it('returns unknown for an SNMP value that the UPS did not give and keeps the others', function (string $name, string $fields) {
+	upsd_script_database(function (PDO $db) use ($name, $fields) {
+		$db->exec("UPDATE apcupsd_ups_stats SET ups_ambtemp = 21, ups_humidity = 40, ups_tonbatt = 7, ups_status = 'ONBATT' WHERE ups_id = 11");
+		$db->exec("UPDATE apcupsd_ups SET type_id = 2, snmp_skipped = '$name' WHERE id = 11");
+
+		$output = '';
+
+		foreach (['watts', 'environment', 'power_status', 'bcharge_thold', 'timeleft_thold', 'battvolts_thold', 'bvoltages_thold', 'voltages', 'load', 'frequency', 'temp', 'batttimes'] as $function) {
+			$output .= ' ' . ss_upsd('upsd_' . $function, 1);
+		}
+
+		preg_match_all('/(\w+):U/', $output, $found);
+
+		expect(implode(',', array_unique($found[1])))->toBe($fields);
+	});
+})->with([
+	['AMBTEMP', 'ambient_temp'],
+	['BATTV', 'batt_volts'],
+	['BCHARGE', 'batt_charge'],
+	['HITRANS', 'high_transfer'],
+	['ITEMP', 'internal_temp'],
+	['LINEFREQ', 'frequency'],
+	['LINEV', 'line_volts'],
+	['LOADPCT', 'load_watts,loadpct'],
+	['LOTRANS', 'low_transfer'],
+	['MAXLINEV', 'max_line_volts'],
+	['MINLINEV', 'min_line_volts'],
+	['NOMBATTV', 'nominal_batt_volts'],
+	['NOMINV', 'nominal_volts'],
+	['NOMPOWER', 'load_watts,nominal_power'],
+	['OUTPUTV', 'output_volts'],
+	['STATUS', 'on_battery'],
+	['TIMELEFT', 'timeleft'],
+	['TONBATT', 'time_on_batt'],
+	['MODEL', ''],
+]);
