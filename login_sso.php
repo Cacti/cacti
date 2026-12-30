@@ -87,7 +87,24 @@ try {
 		exit;
 	}
 
-	switch (grv('action')) {
+	$action = grv('action');
+
+	if ($action === 'login') {
+		$provider->initiate();
+	}
+
+	if ($action === 'sls') {
+		if (!$provider instanceof SamlLoginProvider) {
+			header('HTTP/1.1 404 Not Found');
+
+			exit;
+		}
+
+		// SLS carries logout messages, not a login response.
+		$provider->processLogout();
+	}
+
+	switch ($action) {
 		case 'metadata':
 			if (!$provider instanceof SamlLoginProvider) {
 				header('HTTP/1.1 404 Not Found');
@@ -99,21 +116,6 @@ try {
 			print $provider->getMetadata();
 
 			break;
-		case 'login':
-			// initiate() never returns.
-			$provider->initiate();
-
-		case 'sls':
-			if (!$provider instanceof SamlLoginProvider) {
-				header('HTTP/1.1 404 Not Found');
-
-				exit;
-			}
-
-			// SLS carries LogoutRequest/LogoutResponse messages, not the
-			// AuthnResponse login_sso_complete()/complete() understand.
-			// processLogout() never returns; no break needed (or reachable) after it.
-			$provider->processLogout();
 		case 'acs':
 		case 'callback':
 			login_sso_complete($provider, (int) $realm);
