@@ -83,7 +83,8 @@ final class CactiWebhookChannel implements ChannelInterface {
 
 		$format  = (string) ($options['format'] ?? 'generic');
 		$payload = $this->buildPayload($notification, $format, $options);
-		$body    = json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+		// Device text is not always valid UTF-8, and one bad byte must not cost the alert.
+		$body = json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
 
 		$headers = [
 			'Content-Type: application/json',

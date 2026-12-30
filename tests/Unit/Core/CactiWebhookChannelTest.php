@@ -195,6 +195,31 @@ test('the webhook channel formats slack and pagerduty payloads', function () : v
 		->and($deliveries[1]['payload']['custom_details'])->toBe(['content' => 'CPU > 95%', 'thold_id' => 7]);
 });
 
+test('text that is not valid UTF-8 is still delivered', function (array $options) : void {
+	$requests = [];
+	$channel  = new CactiWebhookChannel(webhook_recording_sender($requests));
+
+	// A device can report its description in Latin-1.
+	$channel->notify(
+		new CactiNotification("Caf\xe9 switch", "sysDescr caf\xe9 <1>", ['webhook'], ['webhook' => ['url' => 'https://hooks.example/x', 'secret' => 'key'] + $options]),
+		new NoRecipient()
+	);
+
+	expect($requests)->toHaveCount(1);
+
+	$body = $requests[0]['options']['body'];
+
+	expect(json_decode($body, true, 512, JSON_THROW_ON_ERROR))->toBeArray()
+		->and($body)->toMatch('/Caf(\\\\ufffd|\?) switch/')
+		->and($body)->toContain('sysDescr caf\ufffd')
+		->and($requests[0]['options']['headers'])->toContain('X-Cacti-Signature-256: sha256=' . hash_hmac('sha256', $body, 'key'));
+})->with([
+	'generic'   => [[]],
+	'slack'     => [['format' => 'slack']],
+	'pagerduty' => [['format' => 'pagerduty', 'routing_key' => 'r']],
+	'metadata'  => [['metadata' => ['location' => "Caf\xe9 switch"]]],
+]);
+
 test('slack payloads escape the characters slack treats as markup', function () : void {
 	$requests = [];
 	$channel  = new CactiWebhookChannel(webhook_recording_sender($requests, 200));
