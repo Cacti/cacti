@@ -15,15 +15,18 @@
 /*
  * Runs the unchanged form_save() of user_admin.php, the lockout functions of
  * lib/auth.php and LocalAuthLoginProvider against one user_auth row in SQLite,
- * whose password is 'right', and prints the outcome of each sign-in and the row
- * left behind.
+ * whose password is 'right', and prints the outcome of each sign-in, the log of the
+ * last one and the row left behind.
  *
  *   php AdministratorLockProbe.php '{"user":{...},"options":{...},"steps":[["lock"],["wait",3600],["signin","right"]]}'
  *
  * Steps: lock, unlock and save (an administrator saves the User Management form
- * with Locked set, cleared or as stored), wait (seconds pass), signin (password)
- * and signin-during-lock (an administrator locks the account while the password
- * is being checked).
+ * with Locked set, cleared or as stored), wait (seconds pass), signin (password),
+ * signin-during-lock (an administrator locks the account while the password is
+ * being checked), save-during-unlock (Auto Unlock clears the lock while the form
+ * is being saved), open and submit (an administrator opens the form, and saves it
+ * later) and clear-at-lock (Auto Unlock clears the failed sign-ins just before or
+ * after the statement that locks the account).
  */
 
 if (PHP_SAPI !== 'cli') {
@@ -52,6 +55,10 @@ $options  = $scenario['options'] + ['secpass_lockfailed' => '3', 'secpass_unlock
 $user     = $scenario['user'] + ['id' => 7, 'username' => 'operator', 'password' => 'hash:right', 'realm' => 0, 'enabled' => 'on', 'locked' => '', 'failed_attempts' => 0, 'lastfail' => 0];
 $request  = [];
 $during   = null;
+$at_save  = null;
+$at_lock  = [];
+$opened   = [];
+$log      = [];
 
 $pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $pdo->exec("CREATE TABLE user_auth (id INTEGER PRIMARY KEY, username TEXT, password TEXT, realm INTEGER, full_name TEXT, email_address TEXT,
@@ -77,7 +84,24 @@ function db_fetch_cell_prepared($sql, $params = []) {
 
 function db_execute_prepared($sql, $params = []) {
 	// the session and token tables are not part of this fixture
-	return str_starts_with($sql, 'DELETE FROM') || probe_query($sql, $params) instanceof PDOStatement;
+	// a request run in a fiber waits just before it clears the failed sign-ins
+	if (Fiber::getCurrent() !== null && str_contains($sql, 'failed_attempts = 0')) {
+		Fiber::suspend();
+	}
+
+	$locks = str_contains($sql, "SET `locked` = 'on'");
+
+	if ($locks && isset($GLOBALS['at_lock']['before'])) {
+		$GLOBALS['at_lock']['before']->resume();
+	}
+
+	$result = str_starts_with($sql, 'DELETE FROM') || probe_query($sql, $params) instanceof PDOStatement;
+
+	if ($locks && isset($GLOBALS['at_lock']['after'])) {
+		$GLOBALS['at_lock']['after']->resume();
+	}
+
+	return $result;
 }
 
 function db_column_exists($table, $column) {
@@ -125,19 +149,27 @@ function is_error_message() {
 }
 
 function api_plugin_hook_function($name, $data = false) {
+	// what another request does while the form is being saved
+	if ($GLOBALS['at_save'] !== null) {
+		$GLOBALS['at_save']();
+		$GLOBALS['at_save'] = null;
+	}
+
 	return $data;
 }
 
 function raise_message(...$args) {
 }
 
-function log_user_action(...$args) {
+function log_user_action($username, $action) {
+	$GLOBALS['log'][] = "$username: $action";
 }
 
 function reset_user_perms($id) {
 }
 
-function cacti_log(...$args) {
+function cacti_log($message, ...$args) {
+	$GLOBALS['log'][] = $message;
 }
 
 function get_client_addr() {
@@ -166,10 +198,16 @@ function cacti_password_matching_form($password, $hash) {
 	return $hash === 'hash:' . $password ? $password : null;
 }
 
-/** An administrator saves the account in User Management; null keeps the stored lock. */
-function probe_admin_save(?string $locked) : void {
-	$GLOBALS['request'] = db_fetch_row_prepared('SELECT id, username, realm, enabled, locked FROM user_auth WHERE id = 7');
-	$GLOBALS['request'] = ['save_component_user' => '1', 'password' => '', 'password_confirm' => ''] + ($locked === null ? [] : ['locked' => $locked]) + $GLOBALS['request'];
+/** The fields the User Management form shows for the account. */
+function probe_admin_open() : array {
+	$row = db_fetch_row_prepared('SELECT id, username, realm, enabled, locked FROM user_auth WHERE id = 7');
+
+	return ['save_component_user' => '1', 'password' => '', 'password_confirm' => '', 'locked_shown' => $row['locked']] + $row;
+}
+
+/** An administrator saves the form with some fields changed; a field set to null is not submitted. */
+function probe_admin_save(array $form, array $changes = []) : void {
+	$GLOBALS['request'] = array_filter($changes + $form, static fn ($value) => $value !== null);
 	form_save();
 }
 
@@ -178,15 +216,29 @@ $signins = [];
 foreach ($scenario['steps'] as $step) {
 	switch ($step[0]) {
 		case 'lock':
-			probe_admin_save('on');
+			probe_admin_save(probe_admin_open(), ['locked' => 'on']);
 
 			break;
 		case 'unlock':
-			probe_admin_save('');
+			probe_admin_save(probe_admin_open(), ['locked' => '']);
 
 			break;
 		case 'save':
-			probe_admin_save(null);
+			probe_admin_save(probe_admin_open());
+
+			break;
+		case 'save-during-unlock':
+			$at_save = static fn () => auth_checkclear_lockout('operator', 0);
+			probe_admin_save(probe_admin_open());
+
+			break;
+		case 'open':
+			$opened = probe_admin_open();
+
+			break;
+		case 'submit':
+			$log = [];
+			probe_admin_save($opened, $step[1]);
 
 			break;
 		case 'wait':
@@ -194,12 +246,22 @@ foreach ($scenario['steps'] as $step) {
 
 			break;
 		case 'signin-during-lock':
-			$during = static fn () => probe_admin_save('on');
+			$during = static fn () => probe_admin_save(probe_admin_open(), ['locked' => 'on']);
 			// no break
 		case 'signin':
+			$log       = [];
 			$error     = false;
 			$error_msg = '';
 			$signins[] = (new LocalAuthLoginProvider())->authenticate('operator', $step[1])->success;
+
+			break;
+		case 'clear-at-lock':
+			$other = new Fiber(static fn () => auth_checkclear_lockout('operator', 0));
+			$other->start();
+			$log     = [];
+			$at_lock = [$step[1] => $other];
+			auth_process_lockout('operator', 0);
+			$at_lock = [];
 
 			break;
 		default:
@@ -207,4 +269,4 @@ foreach ($scenario['steps'] as $step) {
 	}
 }
 
-print json_encode(['signins' => $signins] + db_fetch_row_prepared('SELECT locked, failed_attempts, lastfail FROM user_auth WHERE id = 7'), JSON_THROW_ON_ERROR) . "\n";
+print json_encode(['signins' => $signins, 'log' => implode("\n", $log)] + db_fetch_row_prepared('SELECT locked, failed_attempts, lastfail FROM user_auth WHERE id = 7'), JSON_THROW_ON_ERROR) . "\n";

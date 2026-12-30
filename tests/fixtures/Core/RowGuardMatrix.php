@@ -110,7 +110,9 @@ function db_execute_prepared(string $sql, array $params = []) : bool {
 }
 
 function db_fetch_cell_prepared(string $sql, array $params = []) : mixed {
-	return $GLOBALS['failed_attempts'] ?? 0;
+	$failed = $GLOBALS['failed_attempts'] ?? 0;
+
+	return str_contains($sql, 'SELECT `locked`') ? ($failed >= 3 ? 'on' : '') : $failed;
 }
 
 function db_fetch_row_prepared(string $sql, array $params = []) : mixed {

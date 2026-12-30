@@ -5369,18 +5369,29 @@ function auth_process_lockout(string $username, int $realm) : void {
 					AND realm = ?',
 					[$username, $realm]);
 
-				cacti_log(sprintf('LOGIN FAILED: User \'%s\' failed authentication, incrementing lockout (%d of %d)',$username, $failed, $max), false, 'AUTH', POLLER_VERBOSITY_LOW);
+				// an account that was locked already is not counted
+				if ($user['locked'] != 'on' && $failed > 0) {
+					cacti_log(sprintf('LOGIN FAILED: User \'%s\' failed authentication, incrementing lockout (%d of %d)',$username, $failed, $max), false, 'AUTH', POLLER_VERBOSITY_LOW);
+				}
 
 				if ($failed >= $max) {
+					// The statement checks the count again. If it was cleared since it was
+					// read, a lock stored now would have no failed login time and never expire.
 					db_execute_prepared("UPDATE user_auth
 						SET `locked` = 'on'
 						WHERE username = ?
 						AND realm = ?
-						AND enabled = 'on'",
-						[$username, $realm]);
-
-					$user['locked'] = 'on';
+						AND enabled = 'on'
+						AND failed_attempts >= ?",
+						[$username, $realm, $max]);
 				}
+
+				// report the lock that is stored, whoever set it
+				$user['locked'] = db_fetch_cell_prepared('SELECT `locked`
+					FROM user_auth
+					WHERE username = ?
+					AND realm = ?',
+					[$username, $realm]);
 
 				if ($user['locked'] == 'on') {
 					cacti_log(sprintf("LOGIN FAILED: Login failed for user '%s' from IP address '%s'. Account is locked out.", $username, get_client_addr()), false, 'AUTH');

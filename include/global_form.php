@@ -1725,6 +1725,10 @@ $fields_user_edit = [
 		'value'         => '|arg1:locked|',
 		'default'       => ''
 	],
+	'locked_shown' => [
+		'method' => 'hidden',
+		'value'  => '|arg1:locked|'
+	],
 	'grp1' => [
 		'friendly_name' => __('Account Options'),
 		'method'        => 'checkbox_group',
