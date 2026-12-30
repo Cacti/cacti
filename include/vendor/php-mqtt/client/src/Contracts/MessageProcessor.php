@@ -115,4 +115,9 @@ interface MessageProcessor
      * @throws ConnectingToBrokerFailedException
      */
     public function handleConnectAcknowledgement(string $message): void;
+
+    /**
+     * Returns the Session Present flag from a validated CONNACK, if supported.
+     */
+    public function getSessionPresentFlag(string $message): ?bool;
 }

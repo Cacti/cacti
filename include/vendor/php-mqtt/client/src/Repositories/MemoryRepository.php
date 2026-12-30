@@ -91,7 +91,7 @@ class MemoryRepository implements Repository
         $result = [];
 
         foreach ($this->pendingOutgoingMessages as $pendingMessage) {
-            if ($pendingMessage->getLastSentAt() < $dateTime) {
+            if ($dateTime === null || $pendingMessage->getLastSentAt() < $dateTime) {
                 $result[] = $pendingMessage;
             }
         }

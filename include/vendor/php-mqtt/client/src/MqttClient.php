@@ -46,6 +46,7 @@ class MqttClient implements ClientContract
     private string $clientId;
     private ConnectionSettings $settings;
     private string $buffer                    = '';
+    private ?bool $sessionPresent             = null;
     private bool $connected                   = false;
     private ?float $lastPingAt                = null;
     private ?float $pingResponseExpectedUntil = null;
@@ -55,6 +56,11 @@ class MqttClient implements ClientContract
     private bool $interrupted  = false;
     private int $bytesReceived = 0;
     private int $bytesSent     = 0;
+
+    /** @var array<int, Subscription[]> Local recipients of incoming QoS 2 messages awaiting PUBREL. */
+    private array $pendingRecipients = [];
+
+    private ?int $releasingMessageId = null;
 
     /** @var resource|null */
     protected $socket;
@@ -119,6 +125,7 @@ class MqttClient implements ClientContract
         // When a clean session is requested, we have to reset the repository to forget about persisted states.
         if ($useCleanSession) {
             $this->repository->reset();
+            $this->pendingRecipients = [];
         }
 
         $this->connectInternal($useCleanSession);
@@ -140,7 +147,8 @@ class MqttClient implements ClientContract
             throw $e;
         }
 
-        $this->connected = true;
+        $this->pingResponseExpectedUntil = null;
+        $this->connected                 = true;
 
         $this->runConnectedEventHandlers($isAutoReconnect);
     }
@@ -351,6 +359,7 @@ class MqttClient implements ClientContract
 
                     // Process the acknowledgement message.
                     $this->messageProcessor->handleConnectAcknowledgement($message);
+                    $this->sessionPresent = $this->messageProcessor->getSessionPresentFlag($message);
 
                     break;
                 }
@@ -461,6 +470,15 @@ class MqttClient implements ClientContract
     }
 
     /**
+     * Returns the Session Present flag received on this connection.
+     * Returns null when disconnected or using MQTT 3.1.
+     */
+    public function isSessionPresent(): ?bool
+    {
+        return $this->connected ? $this->sessionPresent : null;
+    }
+
+    /**
      * Ensures the client is connected to a broker (or at least thinks it is).
      * This method does not account for closed sockets.
      *
@@ -500,6 +518,7 @@ class MqttClient implements ClientContract
     public function publish(string $topic, string $message, int $qualityOfService = 0, bool $retain = false): void
     {
         $this->ensureConnected();
+        $this->validateQualityOfService($qualityOfService);
 
         $messageId = null;
 
@@ -511,6 +530,16 @@ class MqttClient implements ClientContract
         }
 
         $this->publishMessage($topic, $message, $qualityOfService, $retain, $messageId);
+    }
+
+    /**
+     * @throws \InvalidArgumentException
+     */
+    private function validateQualityOfService(int $qualityOfService): void
+    {
+        if ($qualityOfService < self::QOS_AT_MOST_ONCE || $qualityOfService > self::QOS_EXACTLY_ONCE) {
+            throw new \InvalidArgumentException('The QoS level must be 0, 1 or 2.');
+        }
     }
 
     /**
@@ -551,6 +580,7 @@ class MqttClient implements ClientContract
     public function subscribe(string $topicFilter, ?callable $callback = null, int $qualityOfService = self::QOS_AT_MOST_ONCE): void
     {
         $this->ensureConnected();
+        $this->validateQualityOfService($qualityOfService);
 
         $this->logger->debug('Subscribing to topic [{topicFilter}] with maximum QoS [{qos}].', [
             'topicFilter' => $topicFilter,
@@ -641,11 +671,22 @@ class MqttClient implements ClientContract
         // Read data from the socket - as much as available.
         $this->buffer .= $this->readAllAvailableDataFromSocket(true);
 
+        // Drain any buffered TLS data first. Only wait when the initial read found nothing.
+        if ($allowSleep && $sleepMicroseconds > 0 && $this->buffer === '') {
+            $read  = [$this->socket];
+            $write = $except = null;
+            $ready = @stream_select($read, $write, $except, intdiv($sleepMicroseconds, 1000000), $sleepMicroseconds % 1000000);
+            if ($ready === 1) {
+                $this->buffer .= $this->readAllAvailableDataFromSocket(true);
+            } elseif ($ready === false) {
+                // Avoid a busy loop on streams that cannot be selected.
+                usleep($sleepMicroseconds);
+            }
+        }
+
         // Try to parse a message from the buffer and handle it, as long as messages can be parsed.
         if (strlen($this->buffer) > 0) {
             $this->processMessageBuffer();
-        } elseif ($allowSleep) {
-            usleep($sleepMicroseconds);
         }
 
         // Republish messages expired without confirmation.
@@ -708,11 +749,6 @@ class MqttClient implements ClientContract
     {
         // PUBLISH (incoming)
         if ($message->getType()->equals(MessageType::PUBLISH())) {
-            if ($message->getQualityOfService() === self::QOS_AT_LEAST_ONCE) {
-                // QoS 1.
-                $this->sendPublishAcknowledgement($message->getMessageId());
-            }
-
             if ($message->getQualityOfService() === self::QOS_EXACTLY_ONCE) {
                 // QoS 2, part 1.
                 try {
@@ -724,6 +760,9 @@ class MqttClient implements ClientContract
                         $message->getRetained()
                     );
                     $this->repository->addPendingIncomingMessage($pendingMessage);
+                    // Subscriptions may change between PUBLISH and PUBREL. A duplicate PUBLISH
+                    // must not replace the original recipients.
+                    $this->pendingRecipients[$message->getMessageId()] = $this->matchingSubscriptions($message->getTopic());
                 } catch (PendingMessageAlreadyExistsException) {
                     // We already received and processed this message.
                 }
@@ -737,6 +776,12 @@ class MqttClient implements ClientContract
 
             // For QoS 0 and QoS 1 we can deliver right away.
             $this->deliverPublishedMessage($message->getTopic(), $message->getContent(), $message->getQualityOfService(), $message->getRetained());
+
+            if ($message->getQualityOfService() === self::QOS_AT_LEAST_ONCE) {
+                // Acknowledge only after all matching callbacks and hooks had the chance to process the message.
+                $this->sendPublishAcknowledgement($message->getMessageId());
+            }
+
             return;
         }
 
@@ -782,15 +827,23 @@ class MqttClient implements ClientContract
                     'messageId' => $message->getMessageId(),
                 ]);
             } else {
-                $this->deliverPublishedMessage(
-                    $pendingMessage->getTopicName(),
-                    $pendingMessage->getMessage(),
-                    $pendingMessage->getQualityOfServiceLevel(),
-                    $pendingMessage->wantsToBeRetained()
-                );
+                $previousId               = $this->releasingMessageId;
+                $this->releasingMessageId = $message->getMessageId();
+                try {
+                    $this->deliverPublishedMessage(
+                        $pendingMessage->getTopicName(),
+                        $pendingMessage->getMessage(),
+                        $pendingMessage->getQualityOfServiceLevel(),
+                        $pendingMessage->wantsToBeRetained()
+                    );
+                } finally {
+                    $this->releasingMessageId = $previousId;
+                }
 
                 $this->repository->removePendingIncomingMessage($message->getMessageId());
             }
+
+            unset($this->pendingRecipients[$message->getMessageId()]);
 
             // Always reply with the PUBCOMP packet so it stops resending it.
             $this->sendPublishComplete($message->getMessageId());
@@ -895,11 +948,39 @@ class MqttClient implements ClientContract
     }
 
     /**
+     * @return Subscription[]
+     */
+    private function matchingSubscriptions(string $topic): array
+    {
+        $subscribers = $this->repository->getSubscriptionsMatchingTopic($topic);
+
+        // MQTT 3.1.1 section 3.8.4 allows the broker to deliver a PUBLISH before SUBACK.
+        // Prefer established matches when the new subscription overlaps an existing one.
+        if (empty($subscribers) && $this->repository->countPendingOutgoingMessages() > 0) {
+            foreach ($this->repository->getPendingOutgoingMessagesLastSentBefore() as $request) {
+                if (!$request instanceof SubscribeRequest) {
+                    continue;
+                }
+
+                foreach ($request->getSubscriptions() as $subscription) {
+                    if ($subscription->matchesTopic($topic)) {
+                        $subscribers[$subscription->getTopicFilter()] = $subscription;
+                    }
+                }
+            }
+        }
+
+        return $subscribers;
+    }
+
+    /**
      * Delivers a published message to subscribed callbacks.
      */
     protected function deliverPublishedMessage(string $topic, string $message, int $qualityOfServiceLevel, bool $retained = false): void
     {
-        $subscribers = $this->repository->getSubscriptionsMatchingTopic($topic);
+        $subscribers = $qualityOfServiceLevel === self::QOS_EXACTLY_ONCE && $this->releasingMessageId !== null
+            ? $this->pendingRecipients[$this->releasingMessageId] ?? $this->matchingSubscriptions($topic)
+            : $this->matchingSubscriptions($topic);
 
         $this->logger->debug('Delivering message received on topic [{topic}] with QoS [{qos}] from the broker to [{subscribers}] subscribers.', [
             'topic' => $topic,
@@ -940,7 +1021,12 @@ class MqttClient implements ClientContract
         $messages = $this->repository->getPendingOutgoingMessagesLastSentBefore($dateTime);
 
         foreach ($messages as $pendingMessage) {
-            if ($pendingMessage instanceof PublishedMessage) {
+            if ($pendingMessage instanceof PublishedMessage &&
+                $pendingMessage->getQualityOfServiceLevel() === 2 &&
+                $pendingMessage->hasBeenReceived()
+            ) {
+                $this->sendPublishRelease($pendingMessage->getMessageId());
+            } elseif ($pendingMessage instanceof PublishedMessage) {
                 $this->logger->debug('Re-publishing pending message to the broker.', [
                     'messageId' => $pendingMessage->getMessageId(),
                 ]);
@@ -1124,17 +1210,45 @@ class MqttClient implements ClientContract
         $calculatedLength = strlen($data);
         $length           = min($length ?? $calculatedLength, $calculatedLength);
 
-        if ($this->settings->shouldUseBlockingSocket()) {
+        $blocking = $this->settings->shouldUseBlockingSocket();
+        $deadline = hrtime(true) + $this->settings->getSocketTimeout() * 1e9;
+        if ($blocking) {
             socket_set_blocking($this->socket, true);
         }
 
-        $result = @fwrite($this->socket, $data, $length);
-
-        if ($this->settings->shouldUseBlockingSocket()) {
-            socket_set_blocking($this->socket, false);
+        try {
+            $result = @fwrite($this->socket, $data, $length);
+        } finally {
+            if ($blocking) {
+                socket_set_blocking($this->socket, false);
+            }
         }
 
-        if ($result === false || $result !== $length) {
+        // Finish short writes on the same connection, including QoS 0 publishes without a loop.
+        $offset = (int) $result;
+        while ($result !== false && $offset < $length) {
+            $remaining = $deadline - hrtime(true);
+            if ($remaining <= 0) {
+                break;
+            }
+
+            $read  = $except = null;
+            $write = [$this->socket];
+            if (@stream_select($read, $write, $except, (int) ($remaining / 1e9), (int) ($remaining / 1000) % 1000000) !== 1) {
+                break;
+            }
+
+            $chunkSize = min(65536, $length - $offset);
+            $result    = @fwrite($this->socket, substr($data, $offset, $chunkSize), $chunkSize);
+            $offset   += (int) $result;
+        }
+
+        if ($result === false || $offset !== $length) {
+            if ($offset > 0) {
+                // Appending another packet to a truncated frame would corrupt the stream.
+                $this->closeSocket();
+            }
+
             $this->logger->error('Sending data over the socket to the broker failed.');
             throw new DataTransferException(
                 DataTransferException::EXCEPTION_TX_DATA,
@@ -1192,6 +1306,7 @@ class MqttClient implements ClientContract
     protected function readFromSocket(int $limit = self::SOCKET_READ_BUFFER_SIZE, bool $withoutBlocking = false): string
     {
         if (feof($this->socket)) {
+            $this->closeSocket();
             $this->logger->error('The socket has been closed (by the broker) and reached EOF.');
             throw new DataTransferException(
                 DataTransferException::EXCEPTION_RX_DATA,

@@ -92,9 +92,9 @@
             'dev_requirement' => false,
         ),
         'php-mqtt/client' => array(
-            'pretty_version' => 'v2.3.2',
-            'version' => '2.3.2.0',
-            'reference' => '97df2f592599f72fb7975eb504333a8df3841ea9',
+            'pretty_version' => 'v2.5.0',
+            'version' => '2.5.0.0',
+            'reference' => 'ec1ec486c68c8191d355d19d85fd0eddf2860494',
             'type' => 'library',
             'install_path' => __DIR__ . '/../php-mqtt/client',
             'aliases' => array(),
