@@ -1,7 +1,7 @@
 <cacti>
 	<hash_0201037d6991cf17f2947201db90e11b86b80b>
 		<name>Redis / Valkey Server</name>
-		<graph_templates>hash_00010302956b479ead4c375dd77e81b120527c|hash_00010316ba1dfc3b6371bbb3d6283a4f01436b|hash_00010337446e8c7fafec2440a8e9ffa9d8407b|hash_0001032cf4f043938b640588a092d9bfdb6f57|hash_0001037b0cbc698882066648e40a9d9b2a9542|hash_000103565d464f0b3d470a3e1478ca0b7661db|hash_000103d8263473445e0734a9ca3a682bd9d21b</graph_templates>
+		<graph_templates>hash_00010302956b479ead4c375dd77e81b120527c|hash_00010316ba1dfc3b6371bbb3d6283a4f01436b|hash_00010337446e8c7fafec2440a8e9ffa9d8407b|hash_0001032cf4f043938b640588a092d9bfdb6f57|hash_0001037b0cbc698882066648e40a9d9b2a9542|hash_000103565d464f0b3d470a3e1478ca0b7661db|hash_000103d8263473445e0734a9ca3a682bd9d21b|hash_0001038ed6e3a5daddc15259fe211d7fdab75f</graph_templates>
 		<data_queries></data_queries>
 	</hash_0201037d6991cf17f2947201db90e11b86b80b>
 	<hash_00010302956b479ead4c375dd77e81b120527c>
@@ -143,6 +143,25 @@
 				<dash_offset>0</dash_offset>
 				<sequence>4</sequence>
 			</hash_100103a31c8ee208b41b3cf57c583daffb1e9f>
+			<hash_10010366dae3fb1ec4ad770ddf93b4a9e8781f>
+				<graph_type_id>4</graph_type_id>
+				<task_item_id>hash_080103cfa53ba12683edc03a906dfd4fcd176f</task_item_id>
+				<color_id>FFC73B</color_id>
+				<alpha>FF</alpha>
+				<consolidation_function_id>1</consolidation_function_id>
+				<cdef_id></cdef_id>
+				<vdef_id>0</vdef_id>
+				<shift></shift>
+				<value></value>
+				<gprint_id>hash_060103e9c43831e54eca8069317a2ce8c6f751</gprint_id>
+				<textalign></textalign>
+				<text_format>New Connections/s:</text_format>
+				<hard_return></hard_return>
+				<line_width>1.00</line_width>
+				<dashes></dashes>
+				<dash_offset>0</dash_offset>
+				<sequence>5</sequence>
+			</hash_10010366dae3fb1ec4ad770ddf93b4a9e8781f>
 		</items>
 		<inputs>
 			<hash_0901032417ec104b23c862772bda82b4f0dfc8>
@@ -169,6 +188,12 @@
 				<column_name>task_item_id</column_name>
 				<items>hash_100103a31c8ee208b41b3cf57c583daffb1e9f</items>
 			</hash_0901032323c6190c38e8fcae05a2e3a1482050>
+			<hash_09010335e53dfe4ac70eaa9fd6bccec01b6d18>
+				<name>Data Source [New Connections/s]</name>
+				<description></description>
+				<column_name>task_item_id</column_name>
+				<items>hash_10010366dae3fb1ec4ad770ddf93b4a9e8781f</items>
+			</hash_09010335e53dfe4ac70eaa9fd6bccec01b6d18>
 		</inputs>
 	</hash_00010302956b479ead4c375dd77e81b120527c>
 	<hash_00010316ba1dfc3b6371bbb3d6283a4f01436b>
@@ -458,6 +483,25 @@
 				<dash_offset>0</dash_offset>
 				<sequence>3</sequence>
 			</hash_10010352fb68c83b1e0bdca052db88cc3ffca0>
+			<hash_10010318f0e63dd3533202d80c4dc3186ec478>
+				<graph_type_id>4</graph_type_id>
+				<task_item_id>hash_0801035362c1a68a5da196fdbe2dcedcaf1fb6</task_item_id>
+				<color_id>002A97</color_id>
+				<alpha>FF</alpha>
+				<consolidation_function_id>1</consolidation_function_id>
+				<cdef_id></cdef_id>
+				<vdef_id>0</vdef_id>
+				<shift></shift>
+				<value></value>
+				<gprint_id>hash_060103e9c43831e54eca8069317a2ce8c6f751</gprint_id>
+				<textalign></textalign>
+				<text_format>Commands Processed/s:</text_format>
+				<hard_return></hard_return>
+				<line_width>1.00</line_width>
+				<dashes></dashes>
+				<dash_offset>0</dash_offset>
+				<sequence>4</sequence>
+			</hash_10010318f0e63dd3533202d80c4dc3186ec478>
 		</items>
 		<inputs>
 			<hash_0901039e78f70f3d8dfdacb8812ceedfdf65d5>
@@ -478,6 +522,12 @@
 				<column_name>task_item_id</column_name>
 				<items>hash_10010352fb68c83b1e0bdca052db88cc3ffca0</items>
 			</hash_090103feeb1f986f2c34ab6c154e5fe089c77c>
+			<hash_090103373ce76a641b91cd899f5661d5c09c1b>
+				<name>Data Source [Commands Processed/s]</name>
+				<description></description>
+				<column_name>task_item_id</column_name>
+				<items>hash_10010318f0e63dd3533202d80c4dc3186ec478</items>
+			</hash_090103373ce76a641b91cd899f5661d5c09c1b>
 		</inputs>
 	</hash_00010337446e8c7fafec2440a8e9ffa9d8407b>
 	<hash_0001032cf4f043938b640588a092d9bfdb6f57>
@@ -1023,6 +1073,123 @@
 			</hash_090103eb5d4139a07610e7b0c671469142935d>
 		</inputs>
 	</hash_000103d8263473445e0734a9ca3a682bd9d21b>
+	<hash_0001038ed6e3a5daddc15259fe211d7fdab75f>
+		<name>Redis/Valkey - CPU Usage</name>
+		<graph>
+			<t_title></t_title>
+			<title>|host_description| - Redis/Valkey - CPU Usage</title>
+			<t_vertical_label></t_vertical_label>
+			<vertical_label>CPU seconds / sec</vertical_label>
+			<t_image_format_id></t_image_format_id>
+			<image_format_id>1</image_format_id>
+			<t_height></t_height>
+			<height>200</height>
+			<t_width></t_width>
+			<width>700</width>
+			<t_base_value></t_base_value>
+			<base_value>1000</base_value>
+			<t_auto_scale></t_auto_scale>
+			<auto_scale>on</auto_scale>
+			<t_auto_scale_opts></t_auto_scale_opts>
+			<auto_scale_opts>2</auto_scale_opts>
+			<t_auto_scale_log></t_auto_scale_log>
+			<auto_scale_log></auto_scale_log>
+			<t_scale_log_units></t_scale_log_units>
+			<scale_log_units></scale_log_units>
+			<t_auto_scale_rigid></t_auto_scale_rigid>
+			<auto_scale_rigid></auto_scale_rigid>
+			<t_upper_limit></t_upper_limit>
+			<upper_limit>100</upper_limit>
+			<t_lower_limit></t_lower_limit>
+			<lower_limit>0</lower_limit>
+			<t_unit_value></t_unit_value>
+			<unit_value></unit_value>
+			<t_unit_exponent_value></t_unit_exponent_value>
+			<unit_exponent_value></unit_exponent_value>
+			<t_unit_length></t_unit_length>
+			<unit_length></unit_length>
+			<t_no_gridfit></t_no_gridfit>
+			<no_gridfit></no_gridfit>
+			<t_alt_y_grid></t_alt_y_grid>
+			<alt_y_grid></alt_y_grid>
+			<t_right_axis></t_right_axis>
+			<right_axis></right_axis>
+			<t_right_axis_label></t_right_axis_label>
+			<right_axis_label></right_axis_label>
+			<t_right_axis_format></t_right_axis_format>
+			<right_axis_format>0</right_axis_format>
+			<t_right_axis_formatter></t_right_axis_formatter>
+			<right_axis_formatter>0</right_axis_formatter>
+			<t_left_axis_formatter></t_left_axis_formatter>
+			<left_axis_formatter>0</left_axis_formatter>
+			<t_auto_padding></t_auto_padding>
+			<auto_padding>on</auto_padding>
+			<t_dynamic_labels></t_dynamic_labels>
+			<dynamic_labels></dynamic_labels>
+			<t_force_rules_legend></t_force_rules_legend>
+			<force_rules_legend></force_rules_legend>
+			<t_tab_width></t_tab_width>
+			<tab_width>30</tab_width>
+			<t_legend_position></t_legend_position>
+			<legend_position>0</legend_position>
+			<t_legend_direction></t_legend_direction>
+			<legend_direction>0</legend_direction>
+		</graph>
+		<items>
+			<hash_1001031e1931fbc05a1176d86f4ae45de1b222>
+				<graph_type_id>5</graph_type_id>
+				<task_item_id>hash_08010332ec42c2b1e08c8db047fd65f2443fe3</task_item_id>
+				<color_id>FF7D00</color_id>
+				<alpha>FF</alpha>
+				<consolidation_function_id>1</consolidation_function_id>
+				<cdef_id></cdef_id>
+				<vdef_id>0</vdef_id>
+				<shift></shift>
+				<value></value>
+				<gprint_id>hash_060103e9c43831e54eca8069317a2ce8c6f751</gprint_id>
+				<textalign></textalign>
+				<text_format>System CPU:</text_format>
+				<hard_return></hard_return>
+				<line_width>1.00</line_width>
+				<dashes></dashes>
+				<dash_offset>0</dash_offset>
+				<sequence>1</sequence>
+			</hash_1001031e1931fbc05a1176d86f4ae45de1b222>
+			<hash_10010378f3dd10216afcebf85af2984fbe715d>
+				<graph_type_id>4</graph_type_id>
+				<task_item_id>hash_08010314e3e23f671c48b85edc7707a5a3bb67</task_item_id>
+				<color_id>002A97</color_id>
+				<alpha>FF</alpha>
+				<consolidation_function_id>1</consolidation_function_id>
+				<cdef_id></cdef_id>
+				<vdef_id>0</vdef_id>
+				<shift></shift>
+				<value></value>
+				<gprint_id>hash_060103e9c43831e54eca8069317a2ce8c6f751</gprint_id>
+				<textalign></textalign>
+				<text_format>User CPU:</text_format>
+				<hard_return></hard_return>
+				<line_width>1.00</line_width>
+				<dashes></dashes>
+				<dash_offset>0</dash_offset>
+				<sequence>2</sequence>
+			</hash_10010378f3dd10216afcebf85af2984fbe715d>
+		</items>
+		<inputs>
+			<hash_0901036387232cb70bc3f12fa0e0d157f0f3d3>
+				<name>Data Source [System CPU]</name>
+				<description></description>
+				<column_name>task_item_id</column_name>
+				<items>hash_1001031e1931fbc05a1176d86f4ae45de1b222</items>
+			</hash_0901036387232cb70bc3f12fa0e0d157f0f3d3>
+			<hash_090103ba76e1a43cae413ef2461d56d18214c3>
+				<name>Data Source [User CPU]</name>
+				<description></description>
+				<column_name>task_item_id</column_name>
+				<items>hash_10010378f3dd10216afcebf85af2984fbe715d</items>
+			</hash_090103ba76e1a43cae413ef2461d56d18214c3>
+		</inputs>
+	</hash_0001038ed6e3a5daddc15259fe211d7fdab75f>
 	<hash_010103d6e857c7fb2d7b782d351d805aeac582>
 		<name>Redis/Valkey - Clients</name>
 		<ds>
@@ -1305,20 +1472,6 @@
 				<t_data_input_field_id></t_data_input_field_id>
 				<data_input_field_id>hash_0701034efb06c26eef4265f4cba4802baa6c25</data_input_field_id>
 			</hash_0801032150b7602c25b35ade46106817ab2040>
-			<hash_0801031c7b7c69acab6e1553cf8fdc6b6220a3>
-				<t_data_source_name></t_data_source_name>
-				<data_source_name>mem_frag_ratio</data_source_name>
-				<t_rrd_minimum></t_rrd_minimum>
-				<rrd_minimum>0</rrd_minimum>
-				<t_rrd_maximum></t_rrd_maximum>
-				<rrd_maximum>U</rrd_maximum>
-				<t_data_source_type_id></t_data_source_type_id>
-				<data_source_type_id>1</data_source_type_id>
-				<t_rrd_heartbeat></t_rrd_heartbeat>
-				<rrd_heartbeat>120</rrd_heartbeat>
-				<t_data_input_field_id></t_data_input_field_id>
-				<data_input_field_id>hash_070103e2edcb0df843ea8f1494fa6a89641e6f</data_input_field_id>
-			</hash_0801031c7b7c69acab6e1553cf8fdc6b6220a3>
 			<hash_080103b405bbe086cad3990f859282e2f09108>
 				<t_data_source_name></t_data_source_name>
 				<data_source_name>maxmemory</data_source_name>
@@ -1750,20 +1903,6 @@
 				<t_data_input_field_id></t_data_input_field_id>
 				<data_input_field_id>hash_07010365efd8715cb4fdacb3e0bbcf41b4aa44</data_input_field_id>
 			</hash_0801032a4b9250e011566bf022a3abb06e0318>
-			<hash_080103af2f7da270ef5bbdb525bdf55f82dac1>
-				<t_data_source_name></t_data_source_name>
-				<data_source_name>rdb_last_bgsave_s</data_source_name>
-				<t_rrd_minimum></t_rrd_minimum>
-				<rrd_minimum>0</rrd_minimum>
-				<t_rrd_maximum></t_rrd_maximum>
-				<rrd_maximum>U</rrd_maximum>
-				<t_data_source_type_id></t_data_source_type_id>
-				<data_source_type_id>1</data_source_type_id>
-				<t_rrd_heartbeat></t_rrd_heartbeat>
-				<rrd_heartbeat>120</rrd_heartbeat>
-				<t_data_input_field_id></t_data_input_field_id>
-				<data_input_field_id>hash_070103ff99ca8e129b0c5ad0bd653ac31018bb</data_input_field_id>
-			</hash_080103af2f7da270ef5bbdb525bdf55f82dac1>
 			<hash_080103dfeb77bc23832384e7b2c8188544b6e5>
 				<t_data_source_name></t_data_source_name>
 				<data_source_name>aof_current_size</data_source_name>
@@ -1952,34 +2091,6 @@
 				<t_data_input_field_id></t_data_input_field_id>
 				<data_input_field_id>hash_070103b5a71ea05b810d98b5a43067957b1e0a</data_input_field_id>
 			</hash_0801033552a015ef5b47685b562a7da66719cf>
-			<hash_0801034ff62fde04026b45a1bd92c55f982c32>
-				<t_data_source_name></t_data_source_name>
-				<data_source_name>master_repl_offset</data_source_name>
-				<t_rrd_minimum></t_rrd_minimum>
-				<rrd_minimum>0</rrd_minimum>
-				<t_rrd_maximum></t_rrd_maximum>
-				<rrd_maximum>U</rrd_maximum>
-				<t_data_source_type_id></t_data_source_type_id>
-				<data_source_type_id>3</data_source_type_id>
-				<t_rrd_heartbeat></t_rrd_heartbeat>
-				<rrd_heartbeat>120</rrd_heartbeat>
-				<t_data_input_field_id></t_data_input_field_id>
-				<data_input_field_id>hash_07010307eb3f625080da9230899aa02f689fa5</data_input_field_id>
-			</hash_0801034ff62fde04026b45a1bd92c55f982c32>
-			<hash_08010342772bbbf11c7f5240c9a7fd79e9cae4>
-				<t_data_source_name></t_data_source_name>
-				<data_source_name>repl_backlog_bytes</data_source_name>
-				<t_rrd_minimum></t_rrd_minimum>
-				<rrd_minimum>0</rrd_minimum>
-				<t_rrd_maximum></t_rrd_maximum>
-				<rrd_maximum>U</rrd_maximum>
-				<t_data_source_type_id></t_data_source_type_id>
-				<data_source_type_id>1</data_source_type_id>
-				<t_rrd_heartbeat></t_rrd_heartbeat>
-				<rrd_heartbeat>120</rrd_heartbeat>
-				<t_data_input_field_id></t_data_input_field_id>
-				<data_input_field_id>hash_0701033d44656346008f78d1b03629f5a7fa54</data_input_field_id>
-			</hash_08010342772bbbf11c7f5240c9a7fd79e9cae4>
 			<hash_080103ad0ddd498809caa95f77c25103d96a2b>
 				<t_data_source_name></t_data_source_name>
 				<data_source_name>sync_full</data_source_name>
@@ -2374,7 +2485,7 @@
 		</fields>
 	</hash_03010301d3915a8849607f747d4b8f54fd62a1>
 	<hash_200103e5a7f6c9d2b4e8f1a3c5d7b9e0f2a4c6>
-		<name>1 Minute Collection (Long Retention)</name>
+		<name>1 Minute Collection</name>
 		<step>60</step>
 		<heartbeat>120</heartbeat>
 		<x_files_factor>0.5</x_files_factor>
@@ -2382,28 +2493,28 @@
 		<cf_items>1|2|3|4</cf_items>
 		<items>
 			<item_000>
-				<name>5 Minute Average</name>
+				<name>Daily (1 Minute Average)</name>
 				<steps>1</steps>
-				<rows>600</rows>
-				<timespan>1</timespan>
+				<rows>2900</rows>
+				<timespan>86400</timespan>
 			</item_000>
 			<item_001>
-				<name>30 Minute Average</name>
-				<steps>6</steps>
-				<rows>700</rows>
-				<timespan>1</timespan>
+				<name>Weekly (15 Minute Average)</name>
+				<steps>15</steps>
+				<rows>1440</rows>
+				<timespan>604800</timespan>
 			</item_001>
 			<item_002>
-				<name>2 Hour Average</name>
-				<steps>24</steps>
-				<rows>775</rows>
-				<timespan>1</timespan>
+				<name>Monthly (1 Hour Average)</name>
+				<steps>60</steps>
+				<rows>8784</rows>
+				<timespan>2618784</timespan>
 			</item_002>
 			<item_003>
-				<name>1 Day Average</name>
-				<steps>288</steps>
-				<rows>797</rows>
-				<timespan>1</timespan>
+				<name>Yearly (12 Hour Average)</name>
+				<steps>720</steps>
+				<rows>7305</rows>
+				<timespan>31536000</timespan>
 			</item_003>
 		</items>
 	</hash_200103e5a7f6c9d2b4e8f1a3c5d7b9e0f2a4c6>

@@ -68,7 +68,7 @@ function ss_redis(
 ): string {
 	$host = trim($host);
 
-	if ($host === '' || preg_match('/[\/?#@\\\\\s;]/', $host)) {
+	if ($host === '' || preg_match('/[\/?#@\\\\\s;]/', $host) || !ss_redis_host_ok($host)) {
 		cacti_log('ERROR: ss_redis - Invalid or missing host parameter', false, 'POLLER');
 
 		return 'U';
@@ -128,6 +128,31 @@ function ss_redis_credentials_ok(string $host, string $password, string $usernam
 }
 
 /**
+ * Check for an IPv6 address without brackets, such as 2001:db8::7 or fe80::1%eth0.
+ *
+ * @param string $host Host to check.
+ *
+ * @return bool True for an IPv6 address, with or without a zone.
+ */
+function ss_redis_is_ipv6(string $host) : bool {
+	$parts = explode('%', $host, 2);
+
+	return filter_var($parts[0], FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false
+		&& (!isset($parts[1]) || preg_match('/^[\w.-]+$/D', $parts[1]) === 1);
+}
+
+/**
+ * Check that the host does not carry a port, which would replace the Port field.
+ *
+ * @param string $host Host from the data source.
+ *
+ * @return bool False when a colon is not part of an IPv6 address, bare or in brackets.
+ */
+function ss_redis_host_ok(string $host) : bool {
+	return !str_contains($host, ':') || ss_redis_is_ipv6((string) preg_replace('/^\[(.*)\]$/D', '$1', $host));
+}
+
+/**
  * Build the stream address of a Redis/Valkey server.
  *
  * @param string $host   Validated hostname or IP.
@@ -138,7 +163,7 @@ function ss_redis_credentials_ok(string $host, string $password, string $usernam
  */
 function ss_redis_target(string $host, int $port, bool $useTls) : string {
 	// without brackets the port would read as part of an IPv6 address
-	if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false) {
+	if (ss_redis_is_ipv6($host)) {
 		$host = '[' . $host . ']';
 	}
 

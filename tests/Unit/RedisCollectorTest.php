@@ -465,6 +465,7 @@ it('puts an IPv6 address in brackets before the port', function (string $host, s
 })->with([
 	'IPv6 address'           => ['2001:db8::7', '[2001:db8::7]:6379'],
 	'IPv6 already bracketed' => ['[2001:db8::7]', '[2001:db8::7]:6379'],
+	'IPv6 with a zone'       => ['fe80::1%eth0', '[fe80::1%eth0]:6379'],
 	'IPv4 address'           => ['192.0.2.7', '192.0.2.7:6379'],
 	'host name'              => ['redis.example', 'redis.example:6379'],
 ]);
@@ -484,3 +485,37 @@ it('collects from a server on an IPv6 address', function () {
 	fclose($stream);
 	fclose($server);
 });
+
+it('refuses a port in the host field instead of using it', function () {
+	$server = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
+	expect($server)->not->toBeFalse();
+
+	$name = (string) stream_socket_get_name($server, false);
+
+	expect(ss_redis($name, '1', '', 'clients'))->toBe('U');
+
+	$read  = [$server];
+	$write = $except = null;
+
+	// a connection to the port in the host field would be waiting here
+	expect(stream_select($read, $write, $except, 0))->toBe(0);
+
+	fclose($server);
+});
+
+it('accepts a colon in the host only as part of an IPv6 address', function (string $host, bool $ok) {
+	expect(ss_redis_host_ok($host))->toBe($ok);
+})->with([
+	'host name'                 => ['redis.example', true],
+	'IPv4 address'              => ['192.0.2.7', true],
+	'IPv6 address'              => ['2001:db8::7', true],
+	'IPv6 in brackets'          => ['[2001:db8::7]', true],
+	'IPv6 with a zone'          => ['fe80::1%eth0', true],
+	'zone in brackets'          => ['[fe80::1%eth0]', true],
+	'host name and port'        => ['redis.example:6380', false],
+	'IPv4 address and port'     => ['192.0.2.7:6380', false],
+	'bracketed IPv6 and port'   => ['[2001:db8::7]:6380', false],
+	'IPv6 zone and port'        => ['fe80::1%eth0:6380', false],
+	'unclosed bracket'          => ['[2001:db8::7', false],
+	'IPv4 address in brackets'  => ['[192.0.2.7:1]', false],
+]);

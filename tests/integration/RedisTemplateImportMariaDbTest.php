@@ -119,4 +119,52 @@ test('importing the Redis template keeps every connection field, counter type an
 		AND c.id IS NULL")->fetchColumn();
 
 	expect((int) $uncoloured)->toBe(0);
+
+	// the poller stores only the data template items that a graph template draws
+	$undrawn = $this->db->query("SELECT dtr.data_source_name
+		FROM data_template_rrd AS dtr
+		INNER JOIN data_template AS dt
+		ON dt.id = dtr.data_template_id
+		LEFT JOIN graph_templates_item AS gti
+		ON gti.task_item_id = dtr.id
+		AND gti.local_graph_id = 0
+		WHERE dt.name LIKE 'Redis/Valkey - %'
+		AND dtr.local_data_id = 0
+		AND gti.id IS NULL
+		ORDER BY dtr.data_source_name")->fetchAll(PDO::FETCH_COLUMN);
+
+	expect($undrawn)->toBe([]);
+
+	$attached = $this->db->query("SELECT COUNT(*)
+		FROM host_template_graph AS htg
+		INNER JOIN host_template AS ht
+		ON ht.id = htg.host_template_id
+		INNER JOIN graph_templates AS gt
+		ON gt.id = htg.graph_template_id
+		WHERE ht.name = 'Redis / Valkey Server'")->fetchColumn();
+
+	expect((int) $attached)->toBe(8);
+});
+
+test('the profile in the Redis template has the stock one minute retention', function () {
+	$xml = (string) file_get_contents(dirname(__DIR__, 2) . '/install/templates/source/Redis_Valkey.xml');
+
+	expect(import_xml_data($xml, true, 1))->toBeArray();
+
+	$retention = fn (string $name) : array => $this->db->query("SELECT dspr.name, dspr.steps, dspr.`rows`, dspr.timespan
+		FROM data_source_profiles_rra AS dspr
+		INNER JOIN data_source_profiles AS dsp
+		ON dsp.id = dspr.data_source_profile_id
+		WHERE dsp.name = '$name'
+		ORDER BY dspr.steps")->fetchAll(PDO::FETCH_NUM);
+
+	$imported = array_map(fn (array $rra) : array => [$rra[0], (int) $rra[1], (int) $rra[2], (int) $rra[3]], $retention('1 Minute Collection (imported)'));
+
+	expect($imported)->toBe([
+		['Daily (1 Minute Average)', 1, 2900, 86400],
+		['Weekly (15 Minute Average)', 15, 1440, 604800],
+		['Monthly (1 Hour Average)', 60, 8784, 2618784],
+		['Yearly (12 Hour Average)', 720, 7305, 31536000],
+	])
+		->and($retention('1 Minute Collection (imported)'))->toBe($retention('1 Minute Collection'));
 });
