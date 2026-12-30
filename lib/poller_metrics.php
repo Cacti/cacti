@@ -26,6 +26,13 @@
  * depth is the InnoDB table-statistics estimate, which avoids scanning a
  * large boost table on every scrape.
  *
+ * A collector holds only copies of the poller and host tables, so a caller
+ * there passes the main database as $dbConn and its own as $queueConn, which
+ * is $dbConn when it is null.
+ *
+ * @throws RuntimeException when a table cannot be read or $pollerId does not
+ *                          exist, so a failure is not reported as a zero
+ *
  * @return array<int, array{
  *   poller_id: int,
  *   name: string,
@@ -41,8 +48,9 @@
  *   boost_queue_rows: int
  * }>
  */
-function poller_metrics_collect(int $pollerId = 0, mixed $dbConn = false, ?int $queuePollerId = null) : array {
+function poller_metrics_collect(int $pollerId = 0, mixed $dbConn = false, ?int $queuePollerId = null, mixed $queueConn = null) : array {
 	$queuePollerId ??= defined('POLLER_ID') ? (int) POLLER_ID : 1;
+	$queueConn ??= $dbConn;
 
 	$params = [];
 	$where  = '';
@@ -63,7 +71,11 @@ function poller_metrics_collect(int $pollerId = 0, mixed $dbConn = false, ?int $
 	);
 
 	if (!is_array($pollers)) {
-		return [];
+		throw new RuntimeException('The poller table could not be read.');
+	}
+
+	if ($pollerId > 0 && $pollers === []) {
+		throw new RuntimeException(sprintf('Poller %d does not exist.', $pollerId));
 	}
 
 	$hostCounts = [];
@@ -72,26 +84,39 @@ function poller_metrics_collect(int $pollerId = 0, mixed $dbConn = false, ?int $
 		 SUM(CASE WHEN status = 1 THEN 1 ELSE 0 END) AS down_hosts
 		 FROM host
 		 WHERE disabled = ''
+		 AND deleted = ''
 		 GROUP BY poller_id",
 		false,
 		$dbConn
 	);
 
-	if (is_array($hostRows)) {
-		foreach ($hostRows as $row) {
-			$pid              = (int) ($row['poller_id'] ?? 0);
-			$hostCounts[$pid] = [
-				'total' => (int) ($row['total_hosts'] ?? 0),
-				'down'  => (int) ($row['down_hosts'] ?? 0),
-			];
-		}
+	if (!is_array($hostRows)) {
+		throw new RuntimeException('The host table could not be read.');
 	}
 
-	$outputQueue = (int) db_fetch_cell('SELECT COUNT(*) FROM poller_output', '', false, $dbConn);
-	$boostQueue  = (int) db_fetch_cell("SELECT SUM(TABLE_ROWS)
+	foreach ($hostRows as $row) {
+		$pid              = (int) ($row['poller_id'] ?? 0);
+		$hostCounts[$pid] = [
+			'total' => (int) ($row['total_hosts'] ?? 0),
+			'down'  => (int) ($row['down_hosts'] ?? 0),
+		];
+	}
+
+	$outputQueue = db_fetch_cell('SELECT COUNT(*) FROM poller_output', '', false, $queueConn);
+
+	if ($outputQueue === false) {
+		throw new RuntimeException('The poller_output table could not be read.');
+	}
+
+	// the sum is null, not false, when there is no boost table
+	$boostQueue = db_fetch_cell("SELECT SUM(TABLE_ROWS)
 		FROM information_schema.TABLES
 		WHERE TABLE_SCHEMA = SCHEMA()
-		AND (TABLE_NAME = 'poller_output_boost' OR TABLE_NAME LIKE 'poller_output_boost_arch_%')", '', false, $dbConn);
+		AND (TABLE_NAME = 'poller_output_boost' OR TABLE_NAME LIKE 'poller_output_boost_arch_%')", '', false, $queueConn);
+
+	if ($boostQueue === false) {
+		throw new RuntimeException('The boost table statistics could not be read.');
+	}
 
 	$metrics = [];
 
@@ -108,8 +133,8 @@ function poller_metrics_collect(int $pollerId = 0, mixed $dbConn = false, ?int $
 			'total_polls'       => (int) ($p['total_polls'] ?? 0),
 			'hosts_total'       => $hostCounts[$pid]['total'] ?? 0,
 			'hosts_down'        => $hostCounts[$pid]['down'] ?? 0,
-			'output_queue_rows' => $pid === $queuePollerId ? $outputQueue : 0,
-			'boost_queue_rows'  => $pid === $queuePollerId ? $boostQueue : 0,
+			'output_queue_rows' => $pid === $queuePollerId ? (int) $outputQueue : 0,
+			'boost_queue_rows'  => $pid === $queuePollerId ? (int) $boostQueue : 0,
 		];
 	}
 

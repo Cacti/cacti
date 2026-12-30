@@ -23,10 +23,13 @@
  *   php PollerMetricsCli.php --poller-id=2 --format=json
  *
  * The script runs at its own line numbers, so Xdebug credits them to the
- * checked-in file. Only three things are replaced: cli_check.php (it opens the
- * database), the already loaded library, and the collection call, which gets
- * the in-memory connection. The script's options, output and exit status are
- * its own.
+ * checked-in file. Only two things are replaced: cli_check.php (it opens the
+ * database) and the already loaded library, and the database helpers use the
+ * in-memory connection. The script's options, output and exit status are its own.
+ *
+ * Two environment variables change the database: POLLER_METRICS_DROP names a
+ * table to leave out, and POLLER_METRICS_COLLECTOR runs the script as collector
+ * 2 with the main database 'online' or 'offline'.
  */
 if (PHP_SAPI !== 'cli') {
 	http_response_code(404);
@@ -42,12 +45,21 @@ require_once $root . '/tests/Helpers/FakeMySQLPDO.php';
 
 define('CACTI_PATH_LIBRARY', $root . '/lib');
 
-// The three queries of poller_metrics_collect(), run on the connection it is given.
-function db_fetch_assoc_prepared(string $sql, array $params = [], bool $log = true, mixed $conn = false) : array|false {
-	$statement = $conn->prepare($sql);
-	$statement->execute($params);
+// The default connection stands for the database of the server the script runs on.
+function poller_metrics_fixture_conn(mixed $conn) : PDO {
+	return is_object($conn) ? $conn : $GLOBALS['fixture_conn'];
+}
 
-	return $statement->fetchAll(PDO::FETCH_ASSOC);
+// The queries of poller_metrics_collect(). Like lib/database.php, a failed one returns false.
+function db_fetch_assoc_prepared(string $sql, array $params = [], bool $log = true, mixed $conn = false) : array|false {
+	try {
+		$statement = poller_metrics_fixture_conn($conn)->prepare($sql);
+		$statement->execute($params);
+
+		return $statement->fetchAll(PDO::FETCH_ASSOC);
+	} catch (PDOException) {
+		return false;
+	}
 }
 
 function db_fetch_assoc(string $sql, bool $log = true, mixed $conn = false) : array|false {
@@ -55,24 +67,47 @@ function db_fetch_assoc(string $sql, bool $log = true, mixed $conn = false) : ar
 }
 
 function db_fetch_cell(string $sql, string $col = '', bool $log = true, mixed $conn = false) : mixed {
-	return $conn->query($sql)->fetchColumn();
+	try {
+		return poller_metrics_fixture_conn($conn)->query($sql)->fetchColumn();
+	} catch (PDOException) {
+		return false;
+	}
 }
 
 function poller_metrics_fixture_db() : FakeMySQLPDO {
 	$conn = new FakeMySQLPDO();
 
 	$conn->exec('CREATE TABLE poller (id INTEGER PRIMARY KEY, disabled TEXT, name TEXT, status INTEGER, total_time REAL, avg_time REAL, max_time REAL, total_polls INTEGER)');
-	$conn->exec('CREATE TABLE host (id INTEGER PRIMARY KEY, poller_id INTEGER, disabled TEXT, status INTEGER)');
+	$conn->exec('CREATE TABLE host (id INTEGER PRIMARY KEY, poller_id INTEGER, disabled TEXT, deleted TEXT, status INTEGER)');
 	$conn->exec('CREATE TABLE poller_output (local_data_id INTEGER, rrd_name TEXT)');
 	$conn->exec("ATTACH DATABASE ':memory:' AS information_schema");
 	$conn->exec('CREATE TABLE information_schema.TABLES (TABLE_SCHEMA TEXT, TABLE_NAME TEXT, TABLE_ROWS INTEGER)');
 	$conn->exec("INSERT INTO poller VALUES (1, '', 'Main Poller', 2, 12.5, 11.2, 24.0, 100), (2, '', 'West', 2, 4.25, 4.0, 6.5, 50)");
-	$conn->exec("INSERT INTO host VALUES (10, 1, '', 3), (11, 1, '', 1), (20, 2, '', 3)");
+	$conn->exec("INSERT INTO host VALUES (10, 1, '', '', 3), (11, 1, '', '', 1), (20, 2, '', '', 3)");
 	$conn->exec("INSERT INTO poller_output VALUES (1, 'traffic_in')");
 	$conn->exec("INSERT INTO information_schema.TABLES VALUES ('cacti', 'poller_output_boost', 7)");
 
 	return $conn;
 }
+
+$fixture_conn = poller_metrics_fixture_db();
+$dropped      = getenv('POLLER_METRICS_DROP');
+$collector    = getenv('POLLER_METRICS_COLLECTOR');
+
+if (is_string($dropped) && $dropped !== '') {
+	$fixture_conn->exec("DROP TABLE $dropped");
+}
+
+// global.php leaves this false when a collector cannot reach the main server.
+$remote_db_cnn_id = false;
+
+if ($collector === 'online') {
+	$remote_db_cnn_id = poller_metrics_fixture_db();
+	$remote_db_cnn_id->exec('UPDATE poller SET total_time = 99.5');
+	$remote_db_cnn_id->exec('DELETE FROM poller_output');
+}
+
+define('POLLER_ID', $collector === 'online' || $collector === 'offline' ? 2 : 1);
 
 $script = $root . '/cli/poller_metrics.php';
 $swap   = [];
@@ -88,18 +123,13 @@ foreach (file($script, FILE_IGNORE_NEW_LINES) as $number => $line) {
 		$swap[$number + 1] = '$loaded = true;';
 	}
 
-	// the script reads the live database through the default connection
-	if (str_contains($line, 'poller_metrics_collect($pollerId)')) {
-		$swap[$number + 1] = str_replace('poller_metrics_collect($pollerId)', 'poller_metrics_collect($pollerId, poller_metrics_fixture_db(), 1)', $line);
-	}
-
 	// a copy of the script has no include/ beside it
 	if (str_contains($line, "__DIR__ . '/../include/cacti_version'")) {
 		$swap[$number + 1] = str_replace("__DIR__ . '/../include/cacti_version'", var_export($root . '/include/cacti_version', true), $line);
 	}
 }
 
-if (count($swap) !== 4) {
+if (count($swap) !== 3) {
 	throw new RuntimeException('cli/poller_metrics.php no longer has the lines this fixture replaces');
 }
 

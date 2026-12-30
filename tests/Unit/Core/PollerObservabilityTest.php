@@ -22,9 +22,7 @@ declare(strict_types = 1);
 require_once dirname(__DIR__, 2) . '/Helpers/FakeMySQLPDO.php';
 require_once dirname(__DIR__, 3) . '/lib/poller_metrics.php';
 
-function poller_metrics_seed_db() : FakeMySQLPDO {
-	$conn = new FakeMySQLPDO();
-
+function poller_metrics_seed_db(FakeMySQLPDO $conn = new FakeMySQLPDO()) : FakeMySQLPDO {
 	$conn->exec('CREATE TABLE poller (
 		id INTEGER PRIMARY KEY,
 		disabled TEXT NOT NULL,
@@ -39,6 +37,7 @@ function poller_metrics_seed_db() : FakeMySQLPDO {
 		id INTEGER PRIMARY KEY,
 		poller_id INTEGER NOT NULL,
 		disabled TEXT NOT NULL,
+		deleted TEXT NOT NULL,
 		status INTEGER NOT NULL,
 		bulk_walk_size INTEGER NOT NULL,
 		snmp_timeout INTEGER NOT NULL
@@ -50,10 +49,11 @@ function poller_metrics_seed_db() : FakeMySQLPDO {
 		(1, '', 'Main Poller', 2, 12.5, 11.2, 24.0, 100),
 		(2, '', 'Remote \"West\"', 2, 4.25, 4.0, 6.5, 50)");
 	$conn->exec("INSERT INTO host VALUES
-		(10, 1, '', 3, 10, 500),
-		(11, 1, '', 1, 16, 1000),
-		(12, 1, 'on', 1, 10, 500),
-		(20, 2, '', 3, 10, 500)");
+		(10, 1, '', '', 3, 10, 500),
+		(11, 1, '', '', 1, 16, 1000),
+		(12, 1, 'on', '', 1, 10, 500),
+		(13, 1, '', 'on', 1, 10, 500),
+		(20, 2, '', '', 3, 10, 500)");
 	$conn->exec("INSERT INTO poller_output VALUES (1, 'traffic_in'), (2, 'traffic_out')");
 	$conn->exec("INSERT INTO poller_output_boost VALUES (3, 'cpu')");
 
@@ -202,13 +202,21 @@ test('cli/poller_metrics.php reads a flag after --poller-id or --format as its v
 		->and(implode("\n", $output))->toContain($error);
 })->with([['--poller-id -v', 'ERROR: --poller-id must be'], ['--format -h', "ERROR: Unknown --format '-h'"]]);
 
-test('poller_metrics_collect reports nothing when the poller table cannot be read', function () : void {
-	// A query that the server refuses makes db_fetch_assoc_prepared() return false, not an empty list.
-	$conn = new class extends FakeMySQLPDO {
+test('poller_metrics_collect fails when a table cannot be read', function (string $table, string $error) : void {
+	// A query that the server refuses makes the lib/database.php helpers return false, not an empty list.
+	$conn = poller_metrics_seed_db(new class($table) extends FakeMySQLPDO {
+		public function __construct(private string $unreadable) {
+			parent::__construct();
+		}
+
 		public function prepare(string $query, array $options = []) : PDOStatement|false {
+			if (preg_match('/\bFROM\s+' . preg_quote($this->unreadable, '/') . '\b/', $query) !== 1) {
+				return parent::prepare($query, $options);
+			}
+
 			return new class extends PDOStatement {
 				public function execute(?array $params = null) : bool {
-					throw new PDOException("Table 'cacti.poller' doesn't exist", 1146);
+					throw new PDOException("Table doesn't exist", 1146);
 				}
 
 				public function closeCursor() : bool {
@@ -216,20 +224,53 @@ test('poller_metrics_collect reports nothing when the poller table cannot be rea
 				}
 			};
 		}
-	};
+	});
 
-	expect(poller_metrics_collect(0, $conn, 1))->toBe([]);
+	expect(fn () : array => poller_metrics_collect(0, $conn, 1))->toThrow(RuntimeException::class, $error);
+})->with([
+	'pollers'          => ['poller', 'The poller table could not be read.'],
+	'devices'          => ['host', 'The host table could not be read.'],
+	'output queue'     => ['poller_output', 'The poller_output table could not be read.'],
+	'table statistics' => ['information_schema.TABLES', 'The boost table statistics could not be read.'],
+]);
+
+test('poller_metrics_collect fails for a poller that does not exist', function () : void {
+	expect(fn () : array => poller_metrics_collect(77, poller_metrics_seed_db(), 1))->toThrow(RuntimeException::class, 'Poller 77 does not exist.');
+});
+
+test('a soft-deleted device is counted neither as a host nor as down', function () : void {
+	$conn = poller_metrics_seed_db();
+	$conn->exec("UPDATE host SET deleted = 'on' WHERE id = 11");
+
+	$metrics = poller_metrics_collect(1, $conn, 1);
+
+	expect($metrics[0]['hosts_total'])->toBe(1)
+		->and($metrics[0]['hosts_down'])->toBe(0);
+});
+
+test('the queue depth can come from another connection than the poller status', function () : void {
+	$main  = poller_metrics_seed_db();
+	$local = poller_metrics_seed_db();
+	$main->exec('DELETE FROM poller_output');
+	$local->exec('UPDATE poller SET total_time = 0');
+
+	$metrics = poller_metrics_collect(2, $main, 2, $local);
+
+	expect($metrics[0]['total_time'])->toBe(4.25)
+		->and($metrics[0]['output_queue_rows'])->toBe(2);
 });
 
 /**
  * Run cli/poller_metrics.php through tests/fixtures/Core/PollerMetricsCli.php, which gives it an in-memory database.
  *
+ * @param array<string, string> $settings the fixture's settings, see PollerMetricsCli.php
+ *
  * @return array{0: int, 1: string, 2: string} exit status, output and error output
  */
-function poller_metrics_cli_fixture(string ...$words) : array {
+function poller_metrics_cli_fixture_with(array $settings, string ...$words) : array {
 	// The request coverage run keeps Xdebug on, so the script's lines are credited to cli/poller_metrics.php.
 	$xdebug  = getenv('CACTI_PR_RAW_COVERAGE') === false || getenv('CACTI_PR_RAW_COVERAGE') === '' ? ['-d', 'xdebug.mode=off'] : [];
-	$process = proc_open([PHP_BINARY, ...$xdebug, dirname(__DIR__, 2) . '/fixtures/Core/PollerMetricsCli.php', ...$words], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+	$process = proc_open([PHP_BINARY, ...$xdebug, dirname(__DIR__, 2) . '/fixtures/Core/PollerMetricsCli.php', ...$words], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, $settings + getenv());
 	$output  = (string) stream_get_contents($pipes[1]);
 	$error   = (string) stream_get_contents($pipes[2]);
 
@@ -238,6 +279,32 @@ function poller_metrics_cli_fixture(string ...$words) : array {
 
 	return [proc_close($process), $output, $error];
 }
+
+/** @return array{0: int, 1: string, 2: string} exit status, output and error output */
+function poller_metrics_cli_fixture(string ...$words) : array {
+	return poller_metrics_cli_fixture_with([], ...$words);
+}
+
+test('cli/poller_metrics.php exits 1 without output when the metrics cannot be collected', function (array $settings, array $words, string $message) : void {
+	foreach (['openmetrics', 'json'] as $format) {
+		expect(poller_metrics_cli_fixture_with($settings, "--format=$format", ...$words))->toBe([1, '', "ERROR: $message\n"]);
+	}
+})->with([
+	'no poller table'        => [['POLLER_METRICS_DROP' => 'poller'], [], 'The poller table could not be read.'],
+	'no queue table'         => [['POLLER_METRICS_DROP' => 'poller_output'], [], 'The poller_output table could not be read.'],
+	'unknown poller'         => [[], ['--poller-id=77'], 'Poller 77 does not exist.'],
+	'main server is offline' => [['POLLER_METRICS_COLLECTOR' => 'offline'], [], 'The main Cacti database cannot be reached from this collector.'],
+]);
+
+test('cli/poller_metrics.php reads the main database on a collector and its own queue', function () : void {
+	[$status, $output, $error] = poller_metrics_cli_fixture_with(['POLLER_METRICS_COLLECTOR' => 'online'], '--poller-id=2', '--format=json');
+	$metrics                   = json_decode($output, true, 512, JSON_THROW_ON_ERROR);
+
+	expect($error)->toBe('')
+		->and($status)->toBe(0)
+		->and($metrics[0]['total_time'])->toBe(99.5)
+		->and($metrics[0]['output_queue_rows'])->toBe(1);
+});
 
 test('cli/poller_metrics.php prints every poller as JSON, or the one it is asked for', function (array $words, array $pollers) : void {
 	[$status, $output, $error] = poller_metrics_cli_fixture('--format=json', ...$words);

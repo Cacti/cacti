@@ -58,7 +58,27 @@ if (!in_array($format, ['openmetrics', 'json'], true)) {
 require(__DIR__ . '/../include/cli_check.php');
 require_once(CACTI_PATH_LIBRARY . '/poller_metrics.php');
 
-$metrics = poller_metrics_collect($pollerId);
+global $remote_db_cnn_id;
+
+$statusConn = false;
+
+// A collector's own poller and host tables are copies that go stale, so read
+// the main database there. The queue tables are the collector's own.
+if (POLLER_ID > 1) {
+	if (!is_object($remote_db_cnn_id)) {
+		fwrite(STDERR, "ERROR: The main Cacti database cannot be reached from this collector.\n");
+		exit(1);
+	}
+
+	$statusConn = $remote_db_cnn_id;
+}
+
+try {
+	$metrics = poller_metrics_collect($pollerId, $statusConn, null, false);
+} catch (RuntimeException $e) {
+	fwrite(STDERR, 'ERROR: ' . $e->getMessage() . "\n");
+	exit(1);
+}
 
 if ($format === 'json') {
 	print json_encode($metrics, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
