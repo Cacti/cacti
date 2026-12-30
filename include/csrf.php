@@ -83,8 +83,8 @@ function cacti_csrf_bootstrap_secret() {
 
 	if (!cacti_csrf_secret_is_valid($secret)) {
 		/* A valid secret that another request stored first is kept, so both use the same one.
-		   LENGTH() counts bytes, as cacti_csrf_secret_is_valid() does. Not logged: a failure
-		   message can echo the value. */
+		   The length is counted in bytes, as cacti_csrf_secret_is_valid() counts it. Not
+		   logged: a failure message can echo the value. */
 		db_execute_prepared('INSERT INTO settings
 			(name, value)
 			VALUES (?, ?)
@@ -98,8 +98,8 @@ function cacti_csrf_bootstrap_secret() {
 		return $secret;
 	}
 
-	/* The settings table did not take the secret: keep one for this session.
-	   csrf_error_callback() reports it if a form is then refused. */
+	/* The settings table did not take the secret: keep one for this session. If a form
+	   is then refused, csrf_error_callback() reports it. */
 	$config['csrf_secret_unstored'] = true;
 
 	if (empty($_SESSION['cacti_bootstrap_csrf_secret'])) {
