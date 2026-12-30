@@ -258,6 +258,15 @@ class RequestDispatchTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.dispatch(path, 'SsFpingLostProbeCoverage.php')
 
+    def test_cdef_change_runs_the_isolated_suite(self):
+        for path in ['lib/cdef.php', 'lib/Cdef/CdefResolver.php',
+                     'tests/phpunit-cdef.xml', 'tests/Coverage/CdefCoverageTest.php',
+                     'tests/Helpers/CdefCoverageBootstrap.php',
+                     'tests/Unit/Core/Rrd/CdefResolverTest.php']:
+            with self.subTest(path=path):
+                # the stub runner records the suite's configuration
+                self.dispatch(path, 'phpunit-cdef.xml')
+
     def test_session_change_runs_the_session_cleanup_fixture(self):
         for path in ['include/session.php', 'tests/fixtures/DbSessionCleanCoverage.php']:
             with self.subTest(path=path):
@@ -358,6 +367,9 @@ class RequestDispatchTest(unittest.TestCase):
                 path = repository / 'tests/fixtures' / script
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text('<?php // dispatch fixture\n')
+            cdef_runner = repository / 'tests/tools/run_cdef_coverage.sh'
+            cdef_runner.parent.mkdir(parents=True, exist_ok=True)
+            cdef_runner.write_text('printf "%s\\n" phpunit-cdef.xml >> "$CACTI_PR_COVERAGE_OUTPUT/probes"\n')
             runner = repository / 'tests/tools/run_data_query_coverage.sh'
             runner.parent.mkdir(parents=True, exist_ok=True)
             runner.write_text('printf "%s\\n" data-query >> "$1/probes"\n')

@@ -266,3 +266,172 @@ test('empty nested definitions and stored items fail closed', function () : void
 		->and(get_cdef(23))->toBeNull()
 		->and(get_cdef(24))->toBeNull();
 });
+
+test('legacy recursive CDEF calls update caller-owned state and reuse its cache', function () : void {
+	$GLOBALS['cdef_test_items'][10] = ['type' => '6', 'value' => '8'];
+	$GLOBALS['cdef_test_lists'][1]  = [['id' => 10, 'type' => '6', 'value' => '8']];
+	$visited                        = [99 => true];
+	$expansion                      = 7;
+	$cache                          = [88 => 'existing'];
+	$cache_bytes                    = 8;
+
+	expect(get_cdef_recursive(1, $visited, $expansion, $cache, $cache_bytes))->toBe('8')
+		->and($visited)->toBe([99 => true])
+		->and($expansion)->toBe(8)
+		->and($cache)->toBe([88 => 'existing', 1 => '8'])
+		->and($cache_bytes)->toBe(9);
+
+	$queries = $GLOBALS['cdef_test_queries'];
+	expect(get_cdef_recursive(1, $visited, $expansion, $cache, $cache_bytes))->toBe('8')
+		->and($GLOBALS['cdef_test_queries'])->toBe($queries)
+		->and($expansion)->toBe(8)
+		->and($cache_bytes)->toBe(9);
+});
+
+test('legacy recursive CDEF failures preserve caller ancestors and safety budgets', function () : void {
+	$visited     = [99 => true];
+	$expansion   = 4096;
+	$cache       = [];
+	$cache_bytes = 0;
+
+	expect(get_cdef_recursive(1, $visited, $expansion, $cache, $cache_bytes))->toBeNull()
+		->and($visited)->toBe([99 => true])
+		->and($expansion)->toBe(4097)
+		->and($GLOBALS['cdef_test_queries'])->toBe([]);
+
+	$expansion                     = 0;
+	$GLOBALS['cdef_test_lists'][1] = [['id' => 0, 'type' => '5', 'value' => 99]];
+	expect(get_cdef_recursive(1, $visited, $expansion, $cache, $cache_bytes))->toBeNull()
+		->and($visited)->toBe([99 => true])
+		->and($cache)->toBe([])
+		->and($cache_bytes)->toBe(0);
+});
+
+test('legacy item dictionaries and definition data remain live between calls', function () : void {
+	$GLOBALS['cdef_test_items'][10] = ['type' => '1', 'value' => 7];
+	$GLOBALS['cdef_test_lists'][1]  = [['id' => 10, 'type' => '1', 'value' => 7]];
+	expect(get_cdef(1))->toBe('Maximum');
+
+	$GLOBALS['cdef_functions'][7] = 'Changed';
+	expect(get_cdef(1))->toBe('Changed');
+
+	$GLOBALS['cdef_test_items'][10] = ['type' => '6', 'value' => '12'];
+	expect(get_cdef(1))->toBe('12');
+});
+
+test('generated CDEF expressions resolve exactly like inline reverse Polish notation', function () : void {
+	$random                     = new Random\Randomizer(new Random\Engine\Mt19937(129));
+	$GLOBALS['cdef_operators']  = [1 => '+', 2 => '-', 3 => '*'];
+
+	for ($trial = 0; $trial < 100; $trial++) {
+		$inline = [];
+		$item   = 0;
+
+		for ($id = 1; $id <= 10; $id++) {
+			$tokens = [];
+			$rows   = [];
+
+			for ($operand = 0; $operand < 2; $operand++) {
+				if ($id > 1 && $random->getInt(0, 2)) {
+					$child    = $random->getInt(1, $id - 1);
+					$rows[]   = ['id' => ++$item, 'type' => '5', 'value' => $child];
+					$tokens[] = $inline[$child];
+				} else {
+					$value    = (string) $random->getInt(0, 15);
+					$rows[]   = ['id' => ++$item, 'type' => '6', 'value' => $value];
+					$tokens[] = $value;
+				}
+			}
+
+			$operator = $random->getInt(1, 3);
+			$rows[]   = ['id' => ++$item, 'type' => '2', 'value' => $operator];
+			$tokens[] = $GLOBALS['cdef_operators'][$operator];
+
+			foreach ($rows as $row) {
+				$GLOBALS['cdef_test_items'][$row['id']] = $row;
+			}
+
+			$GLOBALS['cdef_test_lists'][$id] = $rows;
+			$inline[$id]                     = implode(',', $tokens);
+
+			expect(get_cdef($id))->toBe($inline[$id]);
+		}
+	}
+});
+
+test('a repeated active CDEF stops expansion before a second lookup', function () : void {
+	$random = new Random\Randomizer(new Random\Engine\Mt19937(458));
+
+	for ($length = 1; $length <= 64; $length++) {
+		$GLOBALS['cdef_test_queries'] = [];
+		$back                         = $random->getInt(1, $length);
+
+		for ($id = 1; $id <= $length; $id++) {
+			$GLOBALS['cdef_test_lists'][$id] = [['id' => $id, 'type' => '5', 'value' => $id == $length ? $back : $id + 1]];
+		}
+
+		expect(get_cdef(1))->toBeNull()
+			->and($GLOBALS['cdef_test_queries'])->toHaveCount($length);
+	}
+});
+
+test('nested CDEF IDs must be positive integers', function () : void {
+	$GLOBALS['cdef_test_names'][1] = 'Existing';
+
+	foreach (['1x', '1.5', '0', '-1', ''] as $value) {
+		$GLOBALS['cdef_test_lists'][2] = [['id' => 1, 'type' => '5', 'value' => $value]];
+		$GLOBALS['cdef_test_items'][1] = ['type' => '5', 'value' => $value];
+		expect(get_cdef_item_name(1))->toBeNull()
+			->and(get_cdef(2))->toBeNull()
+			->and(end($GLOBALS['cdef_test_logs'])[0])->toContain('invalid reference');
+	}
+});
+
+test('shared CDEF paths respect the same depth in either traversal order', function () : void {
+	$GLOBALS['cdef_test_items'][65] = ['type' => '6', 'value' => '7'];
+	$GLOBALS['cdef_test_lists'][65] = [['id' => 65, 'type' => '6', 'value' => '7']];
+
+	for ($id = 2; $id < 65; $id++) {
+		$GLOBALS['cdef_test_lists'][$id] = [['id' => $id, 'type' => '5', 'value' => $id + 1]];
+	}
+
+	foreach ([2, 3] as $chain) {
+		foreach ([[64, $chain], [$chain, 64]] as [$first, $second]) {
+			$GLOBALS['cdef_test_lists'][1] = [
+				['id' => 66, 'type' => '5', 'value' => $first],
+				['id' => 67, 'type' => '5', 'value' => $second],
+			];
+
+			expect(get_cdef(1))->toBe($chain === 2 ? null : '7,7');
+		}
+	}
+});
+
+test('a legacy cache cannot shorten the path through a shared CDEF', function () : void {
+	$GLOBALS['cdef_test_lists'][1] = [['id' => 1, 'type' => '5', 'value' => '2']];
+	$GLOBALS['cdef_test_lists'][2] = [['id' => 2, 'type' => '6', 'value' => '8']];
+	$GLOBALS['cdef_test_items'][2] = ['type' => '6', 'value' => '8'];
+	$visited                       = [];
+	$cache                         = [];
+	$expansion                     = 0;
+	$bytes                         = 0;
+
+	expect(get_cdef_recursive(1, $visited, $expansion, $cache, $bytes))->toBe('8');
+	$visited = array_fill_keys(range(100, 162), true);
+	expect(get_cdef_recursive(1, $visited, $expansion, $cache, $bytes))->toBeNull()
+		->and($cache)->toBe([2 => '8', 1 => '8'])
+		->and($bytes)->toBe(2);
+});
+
+test('checking depth in a full legacy cache does not spend the expansion budget twice', function () : void {
+	$GLOBALS['cdef_test_lists'][1] = [['id' => 1, 'type' => '6', 'value' => '8']];
+	$GLOBALS['cdef_test_items'][1] = ['type' => '6', 'value' => '8'];
+	$visited                       = [];
+	$cache                         = array_fill(1, 65, '8');
+	$expansion                     = 4096;
+	$bytes                         = 65;
+
+	expect(get_cdef_recursive(1, $visited, $expansion, $cache, $bytes))->toBe('8')
+		->and($expansion)->toBe(4096)
+		->and($bytes)->toBe(65);
+});
