@@ -687,6 +687,10 @@ function form_save() {
 		$save['reset_perms']          = mt_rand();
 		if ($save['locked'] == '') {
 			$save['failed_attempts'] = 0;
+		} elseif (($original_user['locked'] ?? '') != 'on') {
+			/* Auto Unlock ends only a lock that has a failed login time */
+			$save['failed_attempts'] = 0;
+			$save['lastfail']        = 0;
 		}
 
 		$is_new_user = empty($save['id']);

@@ -34,7 +34,7 @@ test('a successful login clears the failed login count', function () {
 
 	expect($result['user']['id'])->toBe(7)
 		->and($result['queries'])->toBe(array(
-			array('UPDATE user_auth SET failed_attempts = 0, lastfail = 0 WHERE id = ?', array(7)),
+			array("UPDATE user_auth SET failed_attempts = 0, lastfail = 0 WHERE id = ? AND `locked` != 'on'", array(7)),
 		))
 		->and(local_login_probe('wrong', array('failed_attempts' => 2))['queries'])->toBe(array('auth_process_lockout'))
 		->and(local_login_probe('Passw0rd!')['queries'])->toBe(array());
