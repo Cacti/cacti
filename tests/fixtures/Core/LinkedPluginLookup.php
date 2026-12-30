@@ -48,14 +48,21 @@ set_error_handler(static function (int $level, string $message) use (&$warnings)
 });
 
 if (!empty($case['unlisted'])) {
-	chmod($case['root'] . '/cacti/plugins', 0711);
-
-	// file modes do not apply to root
+	// file modes do not apply to root, so root hands the tree to another user first
 	if (function_exists('posix_getuid') && posix_getuid() === 0) {
+		$tree = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($case['root'], FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::SELF_FIRST);
+
+		foreach ($tree as $entry) {
+			if (!$entry->isLink()) {
+				chown($entry->getPathname(), 65534);
+			}
+		}
+
+		chown($case['root'], 65534);
 		posix_setuid(65534);
-	} else {
-		chmod($case['root'] . '/cacti/plugins', 0311);
 	}
+
+	chmod($case['root'] . '/cacti/plugins', 0300);
 }
 
 if (!empty($case['open_basedir'])) {
