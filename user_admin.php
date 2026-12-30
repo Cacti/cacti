@@ -685,9 +685,29 @@ function form_save() {
 
 		$save['locked']               = form_input_validate(get_nfilter_request_var('locked', ''), 'locked', '', true, 3);
 		$save['reset_perms']          = mt_rand();
+
+		/* Failed sign-ins or Auto Unlock can change the lock while the form is open, so
+		   compare Locked with the state the form showed. A form that does not send a
+		   valid one is compared with the stored state. */
+		$stored_lock = $original_user['locked'] ?? '';
+		$shown_lock  = get_nfilter_request_var('locked_shown', null);
+
+		if (!in_array($shown_lock, array('', 'on'), true)) {
+			$shown_lock = $stored_lock;
+		}
+
+		$lock_changed = $save['locked'] !== $shown_lock;
+
+		/* keep the shown state when the save is refused */
+		$_SESSION['sess_field_values']['locked_shown'] = $shown_lock;
+
+		if (!$lock_changed) {
+			$save['locked'] = $stored_lock;
+		}
+
 		if ($save['locked'] == '') {
 			$save['failed_attempts'] = 0;
-		} elseif (($original_user['locked'] ?? '') != 'on') {
+		} elseif ($lock_changed) {
 			/* Auto Unlock ends only a lock that has a failed login time */
 			$save['failed_attempts'] = 0;
 			$save['lastfail']        = 0;
@@ -697,8 +717,17 @@ function form_save() {
 
 		$save = api_plugin_hook_function('user_admin_setup_sql_save', $save);
 
+		$lock_changed = $lock_changed || $save['locked'] !== $stored_lock;
+
 		if (!is_error_message()) {
-			$user_id = sql_save($save, 'user_auth');
+			$row = $save;
+
+			/* leave out an unchanged lock, which can change again before this is stored */
+			if (!$lock_changed) {
+				unset($row['locked']);
+			}
+
+			$user_id = sql_save($row, 'user_auth');
 
 			if ($user_id) {
 				/* drop remember-me tokens only once the new password is stored; the
@@ -720,21 +749,20 @@ function form_save() {
 				if (!$is_new_user) {
 					$was_enabled = ($original_user['enabled'] ?? '') === 'on';
 					$is_enabled  = ($save['enabled'] ?? '') === 'on';
-					$was_locked  = ($original_user['locked'] ?? '') === 'on';
 					$is_locked   = ($save['locked'] ?? '') === 'on';
 
 					if ($was_enabled !== $is_enabled) {
 						log_user_action($save['username'], $is_enabled ? 'enabled' : 'disabled');
 					}
 
-					if ($was_locked !== $is_locked) {
+					if ($lock_changed) {
 						log_user_action($save['username'], $is_locked ? 'locked' : 'unlocked');
 					}
 
 					$must_change = ($original_user['must_change_password'] ?? '') !== 'on' && $save['must_change_password'] === 'on';
 
 					/* a lock, a new password or a forced password change ends the sessions the user has open */
-					if ((!$was_locked && $is_locked) || $save['password'] !== $old_password || $must_change) {
+					if (($lock_changed && $is_locked) || $save['password'] !== $old_password || $must_change) {
 						auth_revoke_user_sessions($user_id);
 					}
 				}
@@ -2107,6 +2135,11 @@ function user_edit() {
 		html_start_box(__esc('User Management %s', $header_label), '100%', '', '3', 'center', '');
 
 		$form_fields = user_edit_realm_fields($fields_user_user_edit_host, (isset($user) ? $user : array()));
+
+		/* a refused save shows Locked ticked again, so keep the state it is compared with */
+		if (!empty($_SESSION['sess_field_values']['locked']) && isset($_SESSION['sess_field_values']['locked_shown'])) {
+			$form_fields['locked_shown']['value'] = $_SESSION['sess_field_values']['locked_shown'];
+		}
 
 		draw_edit_form(
 			array(

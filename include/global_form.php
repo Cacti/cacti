@@ -1561,6 +1561,10 @@ $fields_user_user_edit_host = array(
 		'value' => '|arg1:locked|',
 		'default' => ''
 		),
+	'locked_shown' => array(
+		'method' => 'hidden',
+		'value' => '|arg1:locked|'
+		),
 	'grp1' => array(
 		'friendly_name' => __('Account Options'),
 		'method' => 'checkbox_group',
