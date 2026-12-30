@@ -12,55 +12,7 @@
  +-------------------------------------------------------------------------+
 */
 
-require_once __DIR__ . '/../../../../lib/poller.php';
-require_once __DIR__ . '/../../../../lib/api_graph.php';
-require_once __DIR__ . '/../../../../lib/api_data_source.php';
-require_once __DIR__ . '/../../../../lib/api_device.php';
-
 $root = dirname(__DIR__, 4);
-
-if (!function_exists('api_plugin_hook_function')) {
-	function api_plugin_hook_function($hook, $data = null) {
-		return $data;
-	}
-}
-
-if (!function_exists('db_fetch_assoc_prepared')) {
-	function db_fetch_assoc_prepared($sql, $params = array()) {
-		$GLOBALS['__test_db_queries'][] = array('sql' => $sql, 'params' => $params);
-		return array();
-	}
-}
-
-if (!function_exists('db_fetch_cell_prepared')) {
-	function db_fetch_cell_prepared($sql, $params = array()) {
-		return 1;
-	}
-}
-
-if (!function_exists('db_execute_prepared')) {
-	function db_execute_prepared($sql, $params = array()) {
-		$GLOBALS['__test_db_queries'][] = array('sql' => $sql, 'params' => $params);
-		return true;
-	}
-}
-
-$origBasePath = null;
-
-beforeEach(function () use ($root, &$origBasePath) {
-	$origBasePath = $GLOBALS['config']['base_path'] ?? null;
-	$GLOBALS['config']['base_path'] = $root;
-	$GLOBALS['__test_db_queries'] = array();
-});
-
-afterEach(function () use (&$origBasePath) {
-	if ($origBasePath === null) {
-		unset($GLOBALS['config']['base_path']);
-	} else {
-		$GLOBALS['config']['base_path'] = $origBasePath;
-	}
-	unset($GLOBALS['__test_db_queries']);
-});
 
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
@@ -103,10 +55,13 @@ test('data_sources.php enforces data_source_authorized() in form_actions, ds_rrd
 	}
 });
 
-test('api_device_remove_multi() ignores non-array and non-positive IDs without TypeError', function ($input) {
-	api_device_remove_multi($input);
+/* the probe owns its database doubles, whatever another test of the process has loaded */
+function device_remove_multi_queries($device_ids) : array {
+	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/DeviceRemoveMultiProbe.php', array(json_encode($device_ids)));
+}
 
-	expect($GLOBALS['__test_db_queries'])->toBeEmpty();
+test('api_device_remove_multi() ignores non-array and non-positive IDs without TypeError', function ($input) {
+	expect(device_remove_multi_queries($input))->toBeEmpty();
 })->with(array(
 	'boolean false' => array(false),
 	'null' => array(null),
@@ -115,19 +70,12 @@ test('api_device_remove_multi() ignores non-array and non-positive IDs without T
 ));
 
 test('api_device_remove_multi() normalizes valid IDs and executes prepared queries', function () {
-	api_device_remove_multi(array('12', '0', '-5', 'bad'));
+	$deletes = array_values(array_filter(device_remove_multi_queries(array('12', '0', '-5', 'bad')), static function ($call) {
+		return strpos($call['sql'], 'DELETE FROM host WHERE id IN (?)') !== false;
+	}));
 
-	expect($GLOBALS['__test_db_queries'])->not->toBeEmpty();
-
-	$sawPreparedHostDelete = false;
-	foreach ($GLOBALS['__test_db_queries'] as $call) {
-		if (strpos($call['sql'], 'DELETE FROM host WHERE id IN (?)') !== false) {
-			$sawPreparedHostDelete = true;
-			expect($call['params'])->toBe(array(12));
-		}
-	}
-
-	expect($sawPreparedHostDelete)->toBeTrue();
+	expect($deletes)->toHaveCount(1)
+		->and($deletes[0]['params'])->toBe(array(12));
 });
 
 test('install/functions.php disables network access when parsing template XML', function () use ($root) {
