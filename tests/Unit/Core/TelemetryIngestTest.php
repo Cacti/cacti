@@ -70,7 +70,7 @@ node_temp_celsius{sensor="core\"0"} NaN
 # EOF
 TXT;
 
-	$samples = telemetry_parse_openmetrics($exposition);
+	$samples = [...telemetry_parse_openmetrics($exposition)];
 	expect($samples)->toHaveCount(3);
 	expect(telemetry_select_metric($samples, 'http_requests_total', ['method' => 'GET', 'code' => '200']))->toBe('1027')
 		->and(telemetry_select_metric($samples, 'http_requests_total', ['method' => 'POST']))->toBe('3')
@@ -85,7 +85,7 @@ quoted_total{v="say \"hi\"\\ok\nnext",raw="a\tb"} 2
 trailing_comma_total{a="1",} 3
 TXT;
 
-	$samples = telemetry_parse_openmetrics($exposition);
+	$samples = [...telemetry_parse_openmetrics($exposition)];
 
 	expect($samples)->toHaveCount(3)
 		->and($samples[0]['labels'])->toBe(['path' => '/a}b,c', 'method' => 'GET'])
@@ -100,7 +100,7 @@ rpc_seconds_bucket{le="0.5"} 17 # {trace_id="KOO5S4vxi0o"} 0.67
 rpc_seconds_count 23 1520879607.789 # {trace_id="x"} 1.0
 TXT;
 
-	$samples = telemetry_parse_openmetrics($exposition);
+	$samples = [...telemetry_parse_openmetrics($exposition)];
 
 	expect($samples)->toHaveCount(2)
 		->and($samples[0])->toBe(['name' => 'rpc_seconds_bucket', 'labels' => ['le' => '0.5'], 'value' => '17', 'timestamp' => null])
@@ -108,7 +108,7 @@ TXT;
 });
 
 test('malformed label sets are skipped', function (string $line) : void {
-	expect(telemetry_parse_openmetrics($line))->toBe([]);
+	expect([...telemetry_parse_openmetrics($line)])->toBe([]);
 })->with([
 	'unterminated value'  => ['m{a="1} 5'],
 	'missing quote'       => ['m{a=1} 5'],
@@ -120,7 +120,7 @@ test('malformed label sets are skipped', function (string $line) : void {
 ]);
 
 test('more than one matching series is ambiguous and logged', function () : void {
-	$samples = telemetry_parse_openmetrics("up{job=\"a\"} 1\nup{job=\"b\"} 0\n");
+	$samples = [...telemetry_parse_openmetrics("up{job=\"a\"} 1\nup{job=\"b\"} 0\n")];
 	$result  = null;
 
 	$logged = telemetry_test_capture_log(function () use ($samples, &$result) : void {
@@ -131,6 +131,28 @@ test('more than one matching series is ambiguous and logged', function () : void
 		->and($logged)->toContain("OpenMetrics metric 'up' matches 2 series")
 		->and(telemetry_select_metric($samples, 'up', ['job' => 'b']))->toBe('0');
 });
+
+test('lines may end in LF, CRLF or CR and the last line needs no ending', function () : void {
+	$samples = [...telemetry_parse_openmetrics("a 1\nb 2\r\nc 3\rd 4")];
+
+	expect(array_column($samples, 'value', 'name'))->toBe(['a' => '1', 'b' => '2', 'c' => '3', 'd' => '4']);
+});
+
+test('parsing the largest accepted response does not hold it all in memory', function (string $line) : void {
+	$body    = str_repeat($line, intdiv(TELEMETRY_OPENMETRICS_MAX_BYTES, strlen($line)) - 2) . "\ngood 5\n";
+	$fetcher = static fn () : array => ['success' => true, 'status' => 200, 'body' => $body, 'error' => ''];
+
+	memory_reset_peak_usage();
+	$before = memory_get_usage();
+
+	expect(strlen($body))->toBeLessThanOrEqual(TELEMETRY_OPENMETRICS_MAX_BYTES)
+		->and(telemetry_scrape_openmetrics('https://exporter.example/metrics', 'good', [], [], $fetcher))->toBe('5')
+		->and(memory_get_peak_usage() - $before)->toBeLessThan(64 * 1024 * 1024);
+})->with([
+	'many samples'    => ["a 1\n"],
+	'one long line'   => ['a 1 '],
+	'matching series' => ["bad{a=\"1\"} 1\n"],
+]);
 
 test('the scrape goes through cacti_http with a body cap and the caller\'s private origins', function () : void {
 	$calls   = [];

@@ -30,15 +30,18 @@ const TELEMETRY_OUTPUT_MAX_LENGTH = 512;
  * Parse Prometheus / OpenMetrics text exposition into normalized samples.
  *
  * A line that does not parse is skipped. An exemplar after the value or
- * timestamp is ignored.
+ * timestamp is ignored. The samples are produced one at a time: an array of
+ * every sample in the largest accepted response takes about 1 GB.
  *
- * @return list<array{name: string, labels: array<string, string>, value: string, timestamp: ?string}>
+ * @return Generator<int, array{name: string, labels: array<string, string>, value: string, timestamp: ?string}>
  */
-function telemetry_parse_openmetrics(string $body) : array {
-	$samples = [];
+function telemetry_parse_openmetrics(string $body) : Generator {
+	$length = strlen($body);
 
-	foreach (preg_split('/\r\n|\r|\n/', $body) ?: [] as $rawLine) {
-		$line = trim($rawLine);
+	// a CRLF ending gives an empty line, which is skipped
+	for ($pos = 0; $pos < $length; $pos += $end + 1) {
+		$end  = strcspn($body, "\r\n", $pos);
+		$line = trim(substr($body, $pos, $end));
 
 		if ($line === '' || str_starts_with($line, '#')) {
 			continue;
@@ -47,11 +50,9 @@ function telemetry_parse_openmetrics(string $body) : array {
 		$sample = telemetry_parse_openmetrics_line($line);
 
 		if ($sample !== null) {
-			$samples[] = $sample;
+			yield $sample;
 		}
 	}
-
-	return $samples;
 }
 
 /**
@@ -81,7 +82,8 @@ function telemetry_parse_openmetrics_line(string $line) : ?array {
 		return null;
 	}
 
-	$tokens = preg_split('/[ \t]+/', trim(substr($line, $pos))) ?: [];
+	// only the value and the timestamp are used, so the rest stays in one piece
+	$tokens = preg_split('/[ \t]+/', trim(substr($line, $pos)), 3) ?: [];
 	$value  = $tokens[0] ?? '';
 
 	// a value that starts with '{' is a label set after a space, which is malformed
@@ -198,11 +200,12 @@ function telemetry_parse_openmetrics_labels(string $line, int &$pos) : ?array {
  * more than one series matches, which is logged because the label match is
  * then too loose to pick one.
  *
- * @param list<array{name: string, labels: array<string, string>, value: string, timestamp: ?string}> $samples
- * @param array<string, string>                                                                       $labelMatch
+ * @param iterable<array{name: string, labels: array<string, string>, value: string, timestamp: ?string}> $samples
+ * @param array<string, string>                                                                           $labelMatch
  */
-function telemetry_select_metric(array $samples, string $metricName, array $labelMatch = []) : string {
-	$matches = [];
+function telemetry_select_metric(iterable $samples, string $metricName, array $labelMatch = []) : string {
+	$matches = 0;
+	$value   = '';
 
 	foreach ($samples as $sample) {
 		if ($sample['name'] !== $metricName) {
@@ -215,20 +218,17 @@ function telemetry_select_metric(array $samples, string $metricName, array $labe
 			}
 		}
 
-		$matches[] = $sample;
+		$matches++;
+		$value = $sample['value'];
 	}
 
-	if (count($matches) > 1) {
-		cacti_log(sprintf("WARNING: OpenMetrics metric '%s' matches %d series; add labels to select one", $metricName, count($matches)), false, 'POLLER');
+	if ($matches > 1) {
+		cacti_log(sprintf("WARNING: OpenMetrics metric '%s' matches %d series; add labels to select one", $metricName, $matches), false, 'POLLER');
 
 		return 'U';
 	}
 
-	if ($matches === [] || !is_numeric($matches[0]['value'])) {
-		return 'U';
-	}
-
-	return $matches[0]['value'];
+	return is_numeric($value) ? $value : 'U';
 }
 
 /**
@@ -257,7 +257,7 @@ function telemetry_scrape_openmetrics(string $url, string $metricName, array $la
 	$body  = (string) ($response['body'] ?? '');
 	$error = (string) ($response['error'] ?? '');
 
-	// cacti_http() ignores max_bytes until it supports a streaming cap, so the cap is checked on the received body before parsing
+	// cacti_http() stops reading at max_bytes; this covers a fetcher that does not
 	if (strlen($body) > TELEMETRY_OPENMETRICS_MAX_BYTES) {
 		$error = 'Response exceeds ' . TELEMETRY_OPENMETRICS_MAX_BYTES . ' bytes';
 	} elseif (empty($response['success']) && $error === '') {
