@@ -1164,6 +1164,68 @@ function api_plugin_is_enabled($plugin, $force = false) {
 }
 
 /**
+ * Finds the plugin a script belongs to when a symlink keeps its path from starting with the
+ * plugins directory. Used as part of Cacti's lib functionality.
+ *
+ * The path the script was named by decides first. A real path alone goes to the deepest plugin
+ * directory that holds it. When several plugins link to that one directory, an enabled one is
+ * preferred: its page is the same file.
+ *
+ * @param string $filename The path of the script.
+ * @param string $real_script The real path of the script.
+ * @param string $real_base The real path of the plugins directory.
+ * @param string|false $real_root The real path of the Cacti directory, or false when it is not known.
+ *
+ * @return string The plugin directory name, an empty string when no plugin holds the script, or
+ *                '/', which names no plugin, when that cannot be determined.
+ */
+function api_plugin_find_linked_plugin($filename, $real_script, $real_base, $real_root) {
+	/* Core pages in the Cacti directory need no search */
+	if (dirname($real_script) === $real_root) {
+		return '';
+	}
+
+	/* Paths outside open_basedir raise a warning, but PHP cannot run a script there either */
+	for ($directory = dirname($filename); $directory !== dirname($directory); $directory = dirname($directory)) {
+		if (@realpath(dirname($directory)) === $real_base) {
+			return basename($directory);
+		}
+	}
+
+	$entries = @scandir($real_base);
+
+	if ($entries === false) {
+		/* A script outside the Cacti directory may belong to a disabled plugin */
+		return $real_root !== false && str_starts_with($real_script, $real_root . DIRECTORY_SEPARATOR) ? '' : '/';
+	}
+
+	$found = '';
+	$depth = 0;
+
+	foreach (array_diff($entries, array('.', '..')) as $plugin) {
+		$real_plugin = @realpath($real_base . '/' . $plugin);
+
+		if ($real_plugin === false || !str_starts_with($real_script, $real_plugin . DIRECTORY_SEPARATOR)) {
+			continue;
+		}
+
+		/* A link to a directory that holds Cacti would claim the core pages */
+		if (str_starts_with($real_base, $real_plugin . DIRECTORY_SEPARATOR) || str_starts_with($real_root . DIRECTORY_SEPARATOR, $real_plugin . DIRECTORY_SEPARATOR)) {
+			continue;
+		}
+
+		$length = strlen($real_plugin);
+
+		if ($length > $depth || ($length === $depth && !api_plugin_is_enabled($found))) {
+			$found = $plugin;
+			$depth = $length;
+		}
+	}
+
+	return $found;
+}
+
+/**
  * Extracts the plugin directory name when the current request executes a script inside the
  * plugins directory. Used as part of Cacti's lib functionality.
  *
@@ -1205,15 +1267,11 @@ function api_plugin_get_script_plugin($script_filename = null, $script_name = nu
 			}
 		}
 
-		/* A symlinked plugin runs from its own directory, outside the plugins directory.
-		 * Core pages sit next to the plugins directory and need no search. */
-		if ($real_script !== false && $real_base !== false && dirname($real_script) !== dirname($real_base)) {
-			foreach (array_diff(scandir($real_base) ?: array(), array('.', '..')) as $plugin) {
-				$real_plugin = realpath($real_base . '/' . $plugin);
+		if ($real_script !== false && $real_base !== false) {
+			$plugin = api_plugin_find_linked_plugin($filename, $real_script, $real_base, @realpath(dirname($base)));
 
-				if ($real_plugin !== false && str_starts_with($real_script, $real_plugin . DIRECTORY_SEPARATOR)) {
-					return $plugin;
-				}
+			if ($plugin !== '') {
+				return $plugin;
 			}
 		}
 	}
