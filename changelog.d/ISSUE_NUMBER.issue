@@ -1,0 +1,1 @@
+Sign in from the login form only when it is posted, and delete the remembered sign-in token on every sign-out
