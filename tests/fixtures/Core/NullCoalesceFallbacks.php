@@ -502,6 +502,7 @@ if ($mode === 'pages') {
 	check($map === ['|monitor|secret|SHA||' => ['SHA', 'monitor', 'secret', '', '']], 'only SNMPv3 rows with a username are cached');
 
 	// RRDfile comparison checks the data sources each side has, or none.
+	load('lib/rrd.php', 'rrdtool_compare_definitions');
 	load('lib/rrd.php', 'rrdtool_cacti_compare');
 	$cacti = ['step' => 300, 'ds' => ['traffic_in' => ['type' => 'COUNTER', 'minimal_heartbeat' => 600, 'min' => 0, 'max' => 'U']]];
 	$file  = ['step' => 300, 'filename' => '/rra/1.rrd', 'rra' => [], 'ds' => ['traffic_in' => ['type' => 'COUNTER', 'minimal_heartbeat' => 600, 'min' => 0, 'max' => 'U']]];

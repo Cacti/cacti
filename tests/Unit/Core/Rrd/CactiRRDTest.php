@@ -173,3 +173,26 @@ SCRIPT
 		}
 	});
 });
+
+test('the bulk reader and the health check read the session user through one rule', function (mixed $id, ?int $user): void {
+	$saved = $_SESSION ?? null;
+
+	if ($id === 'none') {
+		unset($_SESSION[SESS_USER_ID]);
+	} else {
+		$_SESSION[SESS_USER_ID] = $id;
+	}
+
+	try {
+		expect(CactiRRD::sessionUser())->toBe($user);
+	} finally {
+		$_SESSION = $saved;
+	}
+})->with([
+	'a command without a session' => ['none', null],
+	'an integer'                  => [5, 5],
+	'a numeric string'            => ['5', 5],
+	'a string with more'          => ['3extra', 0],
+	'a boolean'                   => [true, 0],
+	'a list'                      => [[], 0],
+]);
