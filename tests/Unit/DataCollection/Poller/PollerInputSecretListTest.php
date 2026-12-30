@@ -117,33 +117,38 @@ test('a remote poller reads the methods from its main database and keeps them', 
 		->and($GLOBALS['input_list_reads'])->toHaveCount(1);
 });
 
-test('a command that no method with a secret field can have made is not changed', function () {
-	// a method without a secret field, and the command of a script Data Query
-	expect(poller_redact_input_secrets("/c/scripts/plain.php 'host1' '6379'"))->toBe(["/c/scripts/plain.php 'host1' '6379'", []])
-		->and(poller_redact_input_secrets('/c/scripts/query.pl \'host1\' get in "eth0"'))->toBe(['/c/scripts/query.pl \'host1\' get in "eth0"', []])
-		->and(poller_secret_input_patterns("/c/scripts/plain.php 'host1' '6379'"))->toHaveCount(1)
-		->and(poller_secret_input_patterns("/c/scripts/plain.php 'host1' '6379'", true))->toHaveCount(2);
+test('a command of a Data Query item that no method with a secret field can have made is not changed', function () {
+	$plain = "/c/scripts/plain.php 'host1' '6379'";
+	$query = '/c/scripts/query.pl \'host1\' get in "eth0"';
+
+	expect(poller_redact_input_secrets($query, null, ['snmp_query_id' => '3', 'arg1' => $query]))->toBe([$query, []])
+		->and(poller_redact_input_secrets($plain, null, ['snmp_query_id' => '3', 'arg1' => $plain]))->toBe([$plain, []])
+		->and(poller_secret_input_patterns($plain))->toHaveCount(1)
+		->and(poller_secret_input_patterns($plain, true))->toHaveCount(2);
 });
 
-test('a command that was made from an input string and that no current method produces has every quoted word masked', function (string $command, string $masked) {
-	// the command of a poller item whose data source has no Data Query
-	expect(poller_redact_input_secrets($command, null, ['snmp_query_id' => '0', 'arg1' => $command])[0])->toBe($masked);
+test('a command that no current method produces has every quoted word masked unless it is known to be one of a Data Query', function (string $command, string $masked) {
+	// the command of a poller item whose data source has no Data Query, a row
+	// that a remote poller does not have yet, an item without the column as
+	// the realtime poller and the remote agent read it, and no item at all
+	expect(poller_redact_input_secrets($command, null, ['snmp_query_id' => '0', 'arg1' => $command])[0])->toBe($masked)
+		->and(poller_redact_input_secrets($command, null, ['snmp_query_id' => null, 'arg1' => $command])[0])->toBe($masked)
+		->and(poller_redact_input_secrets($command, null, ['arg1' => $command])[0])->toBe($masked)
+		->and(poller_redact_input_secrets($command)[0])->toBe($masked);
 
-	// a Data Query item, an item without the column, a row that a remote poller
-	// does not have yet, and a recache command beside such an item
-	expect(poller_redact_input_secrets($command, null, ['snmp_query_id' => '3', 'arg1' => $command])[0])->toBe($command)
-		->and(poller_redact_input_secrets($command, null, ['arg1' => $command])[0])->toBe($command)
-		->and(poller_redact_input_secrets($command, null, ['snmp_query_id' => null, 'arg1' => $command])[0])->toBe($command)
-		->and(poller_redact_input_secrets($command, null, ['snmp_query_id' => '0', 'arg1' => "/c/scripts/item.php 'host1'"])[0])->toBe($command)
-		->and(poller_redact_input_secrets($command)[0])->toBe($command);
+	// the item tells the origin of its own command only
+	expect(poller_redact_input_secrets($command, null, ['snmp_query_id' => '3', 'arg1' => "/c/scripts/item.php 'host1'"])[0])->toBe($masked)
+		->and(poller_redact_input_secrets($command, null, ['snmp_query_id' => '3', 'arg1' => $command])[0])->toBe($command);
 })->with([
 	'the script of the method was changed'  => ["/c/scripts/old.php 'host1' 'hidden-value' ok", "/c/scripts/old.php '********' '********' ok"],
 	'the method lost its secret field'      => ["/c/scripts/plain.php 'host1' '6379' 'hidden-value'", "/c/scripts/plain.php '********' '********' '********'"],
 	'the interpreter was changed, on win32' => ['C:/php/php.exe -q C:/c/old.php "host1" "hidden value"', 'C:/php/php.exe -q C:/c/old.php "********" "********"'],
 ]);
 
-test('a command that a current method produces is masked by position, whether or not its origin is known', function (string $command, array $masked) {
-	expect(poller_redact_input_secrets($command, null, ['snmp_query_id' => '0', 'arg1' => $command]))->toBe($masked);
+test('a command that a current method produces is masked by position, whatever is known of its origin', function (string $command, array $masked) {
+	expect(poller_redact_input_secrets($command, null, ['snmp_query_id' => '0', 'arg1' => $command]))->toBe($masked)
+		->and(poller_redact_input_secrets($command, null, ['arg1' => $command]))->toBe($masked)
+		->and(poller_redact_input_secrets($command))->toBe($masked);
 })->with([
 	'a method with a secret field'    => ["/c/scripts/in.php 'host1' 'hidden-value' ok", ["/c/scripts/in.php 'host1' '********' ok", ['hidden-value']]],
 	'a method without a secret field' => ["/c/scripts/plain.php 'host1' '6379'", ["/c/scripts/plain.php 'host1' '6379'", []]],

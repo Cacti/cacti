@@ -986,7 +986,7 @@ function collect_device_data(array &$item, array &$error_ds, int $script_timeout
 				$type   = 'SCRIPT';
 			} else {
 				$worker_healthy = true;
-				$output         = trim(str_replace("\n", '', exec_poll_php($item['arg1'], $using_proc_function, $pipes, $cactiphp, (float) $script_timeout, $worker_healthy)));
+				$output         = trim(str_replace("\n", '', exec_poll_php($item['arg1'], $using_proc_function, $pipes, $cactiphp, (float) $script_timeout, $worker_healthy, $item)));
 				$type           = 'SERVER';
 
 				if (!$worker_healthy) {
@@ -1307,13 +1307,19 @@ function ping_and_reindex_check(array &$item, bool $mibs, int $script_timeout) :
 			$device_uptime = false;
 			$host_uptime   = false;
 
+			// a recache command is one of a Data Query, whatever the poller item
+			// beside it is, so the log masking is given the row as its own item
+			$query_item = function (array $index_item) use ($item) : array {
+				return ['snmp_query_id' => $index_item['data_query_id'], 'arg1' => $index_item['arg1']] + $item;
+			};
+
 			// a script can repeat a secret of its command in its reply, so the log
 			// lines of a script row show a copy that is masked before the reply is
 			// validated or cut, and the stored reply masked alike; a reply without
 			// such a value is logged as it was validated.  The assert and the stored
 			// value keep the reply.  This is called only when a line is written.
-			$log_script = function (array $index_item, string $reply, mixed $output) use ($item) : array {
-				return poller_redact_script_item($index_item['arg1'], $item, $reply, $output, (string) $index_item['assert_value']);
+			$log_script = function (array $index_item, string $reply, mixed $output) use ($query_item) : array {
+				return poller_redact_script_item($index_item['arg1'], $query_item($index_item), $reply, $output, (string) $index_item['assert_value']);
 			};
 
 			$log_assert = function (array $index_item, ?string $reply, mixed $output) use ($log_script) : string {
@@ -1387,7 +1393,7 @@ function ping_and_reindex_check(array &$item, bool $mibs, int $script_timeout) :
 
 						break;
 					case POLLER_ACTION_SCRIPT:
-						$output = trim(exec_poll($index_item['arg1'], $script_timeout, $item));
+						$output = trim(exec_poll($index_item['arg1'], $script_timeout, $query_item($index_item)));
 						$reply  = $output;
 
 						if (!is_numeric($output)) {
@@ -1434,7 +1440,8 @@ function ping_and_reindex_check(array &$item, bool $mibs, int $script_timeout) :
 								$pipes,
 								$cactiphp,
 								(float) $script_timeout,
-								$worker_healthy)));
+								$worker_healthy,
+								$query_item($index_item))));
 						$reply = $output;
 
 						if (!$worker_healthy) {

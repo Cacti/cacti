@@ -161,7 +161,7 @@ test('every script data source caller passes the poller item to exec_poll', func
 	$root = dirname(__DIR__, 4);
 
 	expect(file_get_contents($root . '/cmd.php'))->toContain('exec_poll($item[\'arg1\'], $script_timeout, $item)')
-		->and(file_get_contents($root . '/cmd.php'))->toContain('exec_poll($index_item[\'arg1\'], $script_timeout, $item)')
+		->and(file_get_contents($root . '/cmd.php'))->toContain('exec_poll($index_item[\'arg1\'], $script_timeout, $query_item($index_item))')
 		->and(file_get_contents($root . '/cmd_realtime.php'))->toContain('exec_poll($item[\'arg1\'], 2, $item)')
 		->and(file_get_contents($root . '/remote_agent.php'))->toContain('exec_poll($item[\'arg1\'], 5, $item)');
 });

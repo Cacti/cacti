@@ -137,11 +137,12 @@ function script_server_log_request(int $pid, int $ctr, string $include_file, str
  * fields, and the arguments that the request log masks as device credentials.
  *
  * @param string $request The request line.
+ * @param array  $item    The poller item of the request, when the caller has one.
  *
  * @return array|null The values, as the function receives them, or null when they are not known.
  */
-function script_server_request_secrets(string $request) : ?array {
-	$values = poller_redact_input_secrets($request)[1];
+function script_server_request_secrets(string $request, array $item = []) : ?array {
+	$values = poller_redact_input_secrets($request, null, $item)[1];
 
 	if ($values === null) {
 		return null;
@@ -659,21 +660,18 @@ function poller_redact_snmp_secrets(string $string, array $item, array $values =
  * that poller_redact_snmp_secrets() masks, or when its data name reads like a
  * credential, in any case:
  *
- * - password, passwd, passphrase or passcode anywhere in the name, and pass
- *   at its end, except in a word like bypass or compass;
- * - pwd, token or community at the end of the name, also when string or
- *   value follows it;
- * - secret, credential, bearer or psk anywhere in the name;
- * - an api, auth, private, access or ssh key anywhere in the name;
- * - as the whole name: an encryption, shared, client or signing key, pw,
- *   cred, creds, auth, authorization, auth_header, http_auth, basic_auth,
- *   authpw, privpw, jwt or otp;
- * - a name that ends in _pw.
+ * - pass (password, passphrase), pwd, secret, token, credential, community,
+ *   bearer, psk, or an api, auth, private, access or ssh key, anywhere in the
+ *   name, so that a prefix, a suffix or a number does not change the answer;
+ * - a name that ends in _pw;
+ * - as the whole name, so that power or author do not count: pw, cred, creds,
+ *   auth, authorization, auth_header, http_auth, basic_auth, authpw, privpw,
+ *   jwt, otp, or an encryption, shared, client or signing key.
  *
- * Names that only contain such a word, like passive, bypass, pass_count,
- * tokens, token_type, pwd_dir, community_name, power or author, are not
- * secret, and a field named key alone is not either; it often names an index.
- * A name that cannot be tested is taken as secret.
+ * A name that contains one of the first words and is not known to be harmless
+ * is secret.  The names that are known to be harmless are listed below, and
+ * count only as the whole name.  A field named key alone is not secret; it
+ * often names an index.  A name that cannot be tested is taken as secret.
  *
  * @param string $data_name The data name of the input field.
  * @param string $type_code The special type code of the input field.
@@ -685,7 +683,12 @@ function poller_input_field_is_secret(string $data_name, string $type_code) : bo
 		return true;
 	}
 
-	return preg_match('/pass[_-]?(?:word|wd|phrase|code)|(?<!by|com|over|under|tres|sur)pass[_-]?\d*$|(?:pwd|token|community)(?:_?(?:str(?:ing)?|val(?:ue)?))?\d*$|secret|credential|bearer|psk|(?:api|auth|priv(?:ate)?|access|ssh)_?key|^(?:(?:encryption|shared|client|signing)_?key|pw|creds?|auth|authorization|auth_header|http_auth|basic_auth|authpw|privpw|jwt|otp)$|_pw$/i', $data_name) !== 0;
+	// names that contain pass, pwd or token and hold no credential
+	if (in_array(strtolower($data_name), ['passive', 'bypass', 'compass', 'passthrough', 'pass_count', 'token_count', 'token_type', 'tokens', 'pwd_dir'], true)) {
+		return false;
+	}
+
+	return preg_match('/pass|pwd|secret|token|credential|community|bearer|psk|(?:api|auth|priv(?:ate)?|access|ssh)_?key|_pw$|^(?:pw|creds?|auth|authorization|auth_header|http_auth|basic_auth|authpw|privpw|jwt|otp|(?:encryption|shared|client|signing)_?key)$/i', $data_name) !== 0;
 }
 
 /**
@@ -944,13 +947,13 @@ function poller_secret_input_patterns(string $command, bool $all = false) : ?arr
  * masked.  The same holds when a pattern cannot be evaluated, and for every
  * command while there is no list of methods.
  *
- * The items of a script Data Query are run by the same poller actions and are
- * not made from an input string, so a command that no method with a secret
- * field can have made is not changed, unless it is known to be made from an
- * input string: it is the command of a poller item whose data source has no
- * Data Query.  Such a command that no method produces was made from an
- * earlier input string of its method, and each of its quoted words is masked
- * as well.
+ * A command that no current method produces can have been made from an
+ * earlier input string of its method, so each of its quoted words is masked
+ * as well.  The items of a script Data Query are run by the same poller
+ * actions and are not made from an input string, so this does not hold for a
+ * command that is known to be one of a Data Query: the command of an item
+ * whose data source has one.  Where the origin of a command is not known, as
+ * in the Script Server itself, it is taken as made from an input string.
  *
  * When the words of a command cannot be found, the command is withheld whole
  * and no values are returned, so that the caller withholds the output of the
@@ -958,7 +961,7 @@ function poller_secret_input_patterns(string $command, bool $all = false) : ?arr
  *
  * @param string     $command  The command of a poller item, as it is run.
  * @param array|null $patterns Rows from poller_secret_input_pattern(), or null to find them in the list of methods.
- * @param array      $item     The poller item that is run, with the snmp_query_id of its data source when that is known.
+ * @param array      $item     The poller item that is run (arg1), with the snmp_query_id of its data source when that is known.
  *
  * @return array The command with each non-empty secret field masked, and the values of those fields as the script receives them, or null when they are not known.
  */
@@ -968,10 +971,10 @@ function poller_redact_input_secrets(string $command, ?array $patterns = null, a
 	$matched = false;
 	$from    = null;
 
-	// a recache command is one of a Data Query, whatever the item beside it is
-	$input = isset($item['snmp_query_id'], $item['arg1']) && $item['snmp_query_id'] == 0 && $item['arg1'] === $command;
+	// the item tells the origin of its own command only
+	$query = isset($item['snmp_query_id'], $item['arg1']) && $item['snmp_query_id'] > 0 && $item['arg1'] === $command;
 
-	$patterns ??= poller_secret_input_patterns($command, $input);
+	$patterns ??= poller_secret_input_patterns($command, !$query);
 
 	if ($patterns === null) {
 		$patterns = [];
@@ -997,7 +1000,7 @@ function poller_redact_input_secrets(string $command, ?array $patterns = null, a
 		}
 	}
 
-	if ($input && !$matched) {
+	if (!$query && !$matched) {
 		$from = 0;
 	}
 
@@ -1164,10 +1167,11 @@ function exec_poll(string $command, int $timeout = 5, array $item = []) : string
  *
  * @param float $timeout        Per-request deadline, or zero for script_timeout
  * @param bool  $worker_healthy Set false when the worker must be replaced
+ * @param array $item           The poller item of the command, for the masking of what is logged
  *
  * @return string The output of $command after execution against the php script server
  */
-function exec_poll_php(string $command, bool $using_proc_function, array|false $pipes, mixed $proc_fd, float $timeout = 0.0, bool &$worker_healthy = true) : string {
+function exec_poll_php(string $command, bool $using_proc_function, array|false $pipes, mixed $proc_fd, float $timeout = 0.0, bool &$worker_healthy = true, array $item = []) : string {
 	$output         = '';
 	$worker_healthy = true;
 
@@ -1244,8 +1248,8 @@ function exec_poll_php(string $command, bool $using_proc_function, array|false $
 
 		// the script can repeat a secret of its request in what it writes to
 		// standard error, which is logged when the script fails
-		$redact = function (string $string) use ($command) : string {
-			return poller_redact_input_output($string, script_server_request_secrets($command));
+		$redact = function (string $string) use ($command, $item) : string {
+			return poller_redact_input_output($string, script_server_request_secrets($command, $item));
 		};
 
 		/* A Script Server script run on its own calls its own function with

@@ -230,6 +230,8 @@ foreach ([POLLER_ACTION_SCRIPT => 'SCRIPT', POLLER_ACTION_SCRIPT_PHP => 'SERVER'
 			'snmp_community'       => 'c0mmunity',
 			'snmp_password'        => "auth'pass",
 			'snmp_priv_passphrase' => '',
+			// a Data Query passes the credentials of the device to its script
+			'snmp_query_id'        => '2',
 		];
 		$error_ds = [];
 
@@ -474,11 +476,11 @@ foreach ([POLLER_ACTION_SCRIPT => 'SCRIPT', POLLER_ACTION_SCRIPT_PHP => 'SERVER'
 }
 
 foreach ([POLLER_ACTION_SCRIPT => 'SCRIPT', POLLER_ACTION_SCRIPT_PHP => 'SERVER'] as $action => $type) {
-	test("cmd.php masks every quoted word of a $type command that was made from an input string and that no current method produces", function (string $command, string $logged) use ($action, $type) {
-		$GLOBALS['cmd_device_reply'] = 'no login for hidden-value';
+	test("cmd.php masks every quoted word of a $type command that no current method produces, unless the item is one of a Data Query", function (string $command, string $logged, array $origin) use ($action, $type) {
+		$GLOBALS['cmd_device_reply']        = 'no login for hidden-value';
+		$GLOBALS['cmd_device_server_items'] = [];
 
-		// the poller item of a data source that is not one of a Data Query
-		$item     = ['local_data_id' => 4, 'host_id' => 7, 'action' => $action, 'arg1' => $command, 'snmp_query_id' => '0'];
+		$item     = ['local_data_id' => 4, 'host_id' => 7, 'action' => $action, 'arg1' => $command] + $origin;
 		$error_ds = [];
 
 		collect_device_data($item, $error_ds, 25);
@@ -489,26 +491,27 @@ foreach ([POLLER_ACTION_SCRIPT => 'SCRIPT', POLLER_ACTION_SCRIPT_PHP => 'SERVER'
 		foreach ($GLOBALS['cmd_mask_log'] as $line) {
 			expect($line)->toEndWith("] $type: $logged, output: no login for ********");
 		}
+
+		// the Script Server call is given the item, for what it logs itself
+		expect($GLOBALS['cmd_device_server_items'])->toBe($type === 'SERVER' ? [$item] : []);
 	})->with([
-		'the script of the method was changed' => ["/usr/bin/php -q /opt/cacti/scripts/old.php 'host1' '6379' 'hidden-value' ok", '/usr/bin/php -q /opt/cacti/scripts/old.php ******** ******** ******** ok'],
-		'the interpreter was changed'          => ["/usr/bin/env php /opt/cacti/scripts/moved.php 'host1' 'hidden-value'", '/usr/bin/env php /opt/cacti/scripts/moved.php ******** ********'],
+		'the script of the method was changed'     => ["/usr/bin/php -q /opt/cacti/scripts/old.php 'host1' '6379' 'hidden-value' ok", '/usr/bin/php -q /opt/cacti/scripts/old.php ******** ******** ******** ok', ['snmp_query_id' => '0']],
+		'the interpreter was changed'              => ["/usr/bin/env php /opt/cacti/scripts/moved.php 'host1' 'hidden-value'", '/usr/bin/env php /opt/cacti/scripts/moved.php ******** ********', ['snmp_query_id' => '0']],
+		'a row that a remote poller does not have' => ["/usr/bin/env php /opt/cacti/scripts/moved.php 'host1' 'hidden-value'", '/usr/bin/env php /opt/cacti/scripts/moved.php ******** ********', ['snmp_query_id' => null]],
+		'an item without the column'               => ["/usr/bin/env php /opt/cacti/scripts/moved.php 'host1' 'hidden-value'", '/usr/bin/env php /opt/cacti/scripts/moved.php ******** ********', []],
 	]);
 
-	test("cmd.php leaves a $type command that no method produces as it is when the item is one of a Data Query or its origin is not known", function (array $origin) use ($action, $type) {
+	test("cmd.php leaves the $type command of a Data Query item that no method produces as it is", function () use ($action, $type) {
 		$GLOBALS['cmd_device_reply'] = '42';
 
-		$item     = ['local_data_id' => 4, 'host_id' => 7, 'action' => $action, 'arg1' => "/opt/cacti/scripts/query.pl 'host1' get in 'eth0'"] + $origin;
+		$item     = ['local_data_id' => 4, 'host_id' => 7, 'action' => $action, 'arg1' => "/opt/cacti/scripts/query.pl 'host1' 'get' 'in' 'eth0'", 'snmp_query_id' => '3'];
 		$error_ds = [];
 
 		collect_device_data($item, $error_ds, 25);
 
 		expect($GLOBALS['cmd_mask_log'])->toHaveCount(1)
 			->and($GLOBALS['cmd_mask_log'][0])->toEndWith("] $type: /opt/cacti/scripts/query.pl host1 get in eth0, output: 42");
-	})->with([
-		'a Data Query item'                   => [['snmp_query_id' => '3']],
-		'no row on a remote poller'           => [['snmp_query_id' => null]],
-		'a caller without the column'         => [[]],
-	]);
+	});
 
 	test("cmd.php logs a $type command of a current method by position when the item was made from an input string", function () use ($action, $type) {
 		$GLOBALS['cmd_device_reply'] = '42';
@@ -524,7 +527,7 @@ foreach ([POLLER_ACTION_SCRIPT => 'SCRIPT', POLLER_ACTION_SCRIPT_PHP => 'SERVER'
 }
 
 foreach ([POLLER_ACTION_SCRIPT => 'SCRIPT', POLLER_ACTION_SCRIPT_PHP => 'SERVER'] as $action => $type) {
-	test("cmd.php leaves a $type recache command as it is when the first item of the device was made from an input string", function () use ($action, $type) {
+	test("cmd.php leaves a $type recache command as it is, whatever the first item of the device is", function (array $origin) use ($action, $type) {
 		$GLOBALS['cmd_device_reply']    = '42';
 		$GLOBALS['cmd_device_executed'] = [];
 		$GLOBALS['poller_id']           = 1;
@@ -533,7 +536,9 @@ foreach ([POLLER_ACTION_SCRIPT => 'SCRIPT', POLLER_ACTION_SCRIPT_PHP => 'SERVER'
 			['data_query_id' => 9, 'action' => $action, 'op' => '=', 'assert_value' => '42', 'arg1' => PHP_BINARY . ' -r ' . escapeshellarg('print "42\n";') . " /opt/cacti/scripts/query.pl 'host1' index"],
 		];
 
-		$item = ['host_id' => 7, 'hostname' => 'host1', 'snmp_community' => '', 'snmp_password' => '', 'snmp_priv_passphrase' => '', 'snmp_query_id' => '0', 'arg1' => "/opt/cacti/scripts/item.php 'host1'"];
+		$item = ['host_id' => 7, 'hostname' => 'host1', 'snmp_community' => '', 'snmp_password' => '', 'snmp_priv_passphrase' => '', 'arg1' => "/opt/cacti/scripts/item.php 'host1'"] + $origin;
+
+		$GLOBALS['cmd_device_server_items'] = [];
 
 		expect(ping_and_reindex_check($item, false, 25))->toBeFalse();
 
@@ -544,7 +549,18 @@ foreach ([POLLER_ACTION_SCRIPT => 'SCRIPT', POLLER_ACTION_SCRIPT_PHP => 'SERVER'
 		expect($lines)->toHaveCount(1)
 			->and($lines[0])->toContain("RECACHE $type: ")
 			->and($lines[0])->toContain('/opt/cacti/scripts/query.pl host1 index, output: 42');
-	});
+
+		// the Script Server call is given the row as an item of its Data Query
+		if ($type === 'SERVER') {
+			expect($GLOBALS['cmd_device_server_items'])->toHaveCount(1)
+				->and($GLOBALS['cmd_device_server_items'][0]['snmp_query_id'])->toBe(9)
+				->and($GLOBALS['cmd_device_server_items'][0]['arg1'])->toBe($GLOBALS['cmd_device_reindex'][0]['arg1']);
+		}
+	})->with([
+		'made from an input string' => [['snmp_query_id' => '0']],
+		'one of a Data Query'       => [['snmp_query_id' => '3']],
+		'not known'                 => [[]],
+	]);
 }
 
 test('cmd.php withholds the reply of a script when the words of its command cannot be found', function () {

@@ -52,7 +52,8 @@ const INPUT_SECRET_VALUE = 'Fld-Value-4821';
 // case => the fields of the input string, the custom data of the data source
 // (a field that is not listed has none), and the change that is made to the
 // data input method after the poller cache is built: other fields, other text
-// in the input string, or an input field that is removed
+// in the input string, or an input field that is removed; with query, the data
+// source is marked as one of a Data Query, whose commands no method produces
 const INPUT_SECRET_CASES = [
 	'quote'     => ['<host> <password>', ['host' => '127.0.0.1', 'password' => "it's 'Tok01Zq' x"]],
 	'dquote'    => ['<host> <password>', ['host' => '127.0.0.1', 'password' => 'say "Tok02Zq" x']],
@@ -73,6 +74,7 @@ const INPUT_SECRET_CASES = [
 	'moved'     => ['<host> <password>', ['host' => '127.0.0.1', 'password' => 'Tok17Zq'], ['replace' => ['secret_case.php' => 'secret_moved.php']]],
 	'dropped'   => ['<host> <password>', ['host' => '127.0.0.1', 'password' => 'Tok18Zq'], ['remove' => 'password']],
 	'prefix'    => ['<host> <password>', ['host' => '127.0.0.1', 'password' => 'Tok19Zq'], ['replace' => ['<path_php_binary> -q ' => '/usr/bin/env php ', '<path_cacti>/scripts/ss_' => '/opt/cacti/scripts/ss_']]],
+	'dq'        => ['<host> <port>', ['host' => '127.0.0.1', 'port' => 'eth0'], ['replace' => ['secret_case.php' => 'secret_query.php'], 'query' => true]],
 ];
 
 if (getenv('INPUT_SECRET_ROOT')) {
@@ -168,6 +170,10 @@ if (getenv('INPUT_SECRET_ROOT')) {
 
 				db_execute_prepared('UPDATE data_input SET input_string = ? WHERE id = ?', [$changed, $data_input_id]);
 				db_execute_prepared('DELETE FROM data_input_fields WHERE data_input_id = ? AND data_name = ?', [$data_input_id, $definition[2]['remove'] ?? '']);
+
+				if (isset($definition[2]['query'])) {
+					db_execute_prepared('UPDATE data_local SET snmp_query_id = 1 WHERE id = (SELECT local_data_id FROM data_template_data WHERE data_input_id = ?)', [$data_input_id]);
+				}
 			}
 		}
 	}
@@ -324,7 +330,7 @@ try {
 		$parts  = ['poller' => '', 'server' => ''];
 
 		foreach (explode(PHP_EOL, $log) as $line) {
-			$case = preg_match('/secret_case\b.*\b(stale|echo|short|pair|moved|dropped|prefix)\b/', $line) === 1;
+			$case = preg_match('/secret_case\b.*\b(stale|echo|short|pair|moved|dropped|prefix|dq)\b/', $line) === 1;
 
 			// the lines that the Script Server writes itself, and all others
 			$parts[preg_match('/^\S+ \S+ - PHPSVR /', $line) === 1 ? 'server' : 'poller'] .= $line . PHP_EOL;

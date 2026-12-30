@@ -11,6 +11,7 @@
  * $GLOBALS['cmd_device_reindex'] holds the poller_reindex rows.
  * $GLOBALS['cmd_device_inputs']  holds the input fields of the script data input methods.
  * $GLOBALS['cmd_device_input_reads'] counts the reads of those fields.
+ * $GLOBALS['cmd_device_server_items'] records the item of each Script Server call.
  * $GLOBALS['cmd_device_verbosity'] is the log verbosity, DEBUG when it is not set.
  * $GLOBALS['cmd_device_clock']   is added to the time, in seconds.
  * $GLOBALS['cmd_device_executed'] records the statements that were executed.
@@ -38,8 +39,10 @@ function debug_level(int $host_id, int $level) : int {
 	return $level;
 }
 
-function exec_poll_php(string $command, bool $using_proc_function, array|false $pipes, mixed $proc_fd, float $timeout = 0.0, bool &$worker_healthy = true) : string {
+function exec_poll_php(string $command, bool $using_proc_function, array|false $pipes, mixed $proc_fd, float $timeout = 0.0, bool &$worker_healthy = true, array $item = []) : string {
 	$worker_healthy = $GLOBALS['cmd_device_worker_healthy'] ?? true;
+
+	$GLOBALS['cmd_device_server_items'][] = $item;
 
 	return $GLOBALS['cmd_device_reply'] . "\n";
 }

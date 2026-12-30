@@ -60,6 +60,7 @@ function db_fetch_assoc_prepared($sql, $params = [], $log = true, $db_conn = fal
 		2 => ['<path_cacti>/scripts/ss_in.php ss_in <host> <arg2> <api_token>', ['host' => 'hostname', 'arg2' => 'snmp_community', 'api_token' => '']],
 		3 => ['<path_cacti>/scripts/plain.php <host> <port>', ['host' => 'hostname', 'port' => '']],
 		4 => ['<path_cacti>/scripts/unused.php <host>', ['host' => 'hostname', 'password' => '']],
+		5 => ['<path_cacti>/scripts/ss_plain.php ss_plain <host> <port>', ['host' => 'hostname', 'port' => '']],
 	] as $id => [$input_string, $fields]) {
 		foreach ($fields as $data_name => $type_code) {
 			$rows[] = ['id' => $id, 'input_string' => $input_string, 'data_name' => $data_name, 'type_code' => $type_code];
@@ -103,11 +104,12 @@ function input_secret_patterns(string $input_string, array $data_names) : array 
  *
  * @param string $command  The command.
  * @param array  $patterns The patterns from input_secret_patterns().
+ * @param bool   $query    Whether the command is that of a Data Query item.
  *
  * @return string The masked command.
  */
-function input_secret_mask(string $command, array $patterns) : string {
-	return poller_redact_input_secrets($command, $patterns)[0];
+function input_secret_mask(string $command, array $patterns, bool $query = false) : string {
+	return poller_redact_input_secrets($command, $patterns, $query ? ['snmp_query_id' => '3', 'arg1' => $command] : [])[0];
 }
 
 /**
@@ -213,16 +215,20 @@ test('an input field is secret by its data name or its SNMP credential type code
 	'passive'              => ['passive', '', false],
 	'bypass'               => ['bypass', '', false],
 	'compass'              => ['compass', '', false],
-	'encompass'            => ['encompass', '', false],
-	'overpass'             => ['overpass', '', false],
-	'trespass'             => ['trespass', '', false],
+	'unknown pass word'    => ['overpass', '', true],
+	'pass with a suffix'   => ['pass_ro', '', true],
+	'pwd with a suffix'    => ['pwd_admin', '', true],
+	'token with a suffix'  => ['token_v2', '', true],
+	'community suffix'     => ['community_rw', '', true],
+	'community_name'       => ['community_name', '', true],
+	'excluded, upper case' => ['PassThrough', '', false],
+	'excluded with a type' => ['passive', 'snmp_password', true],
 	'pass_count'           => ['pass_count', '', false],
 	'passthrough'          => ['passthrough', '', false],
 	'tokens'               => ['tokens', '', false],
 	'token_count'          => ['token_count', '', false],
 	'token_type'           => ['token_type', '', false],
 	'pwd_dir'              => ['pwd_dir', '', false],
-	'community_name'       => ['community_name', '', false],
 	'comm'                 => ['comm', '', false],
 	'cookie'               => ['cookie', '', false],
 	'session_id'           => ['session_id', '', false],
@@ -235,6 +241,40 @@ test('an input field is secret by its data name or its SNMP credential type code
 	'section'              => ['section', '', false],
 	'index'                => ['index', 'index_value', false],
 ]);
+
+test('a name that the earlier, broader rule took as secret is still secret unless it is listed as harmless', function () {
+	// the rule before the harmless names were listed
+	$before   = '/pass|pwd|secret|token|credential|community|bearer|psk|(?:api|auth|priv(?:ate)?|access|ssh)_?key|^(?:pw|creds?|auth)$/i';
+	$harmless = ['passive', 'bypass', 'compass', 'passthrough', 'pass_count', 'token_count', 'token_type', 'tokens', 'pwd_dir'];
+	$names    = array_merge($harmless, ['pw', 'cred', 'creds', 'auth', 'Password', 'PASSWD', 'snmp_priv_passphrase']);
+
+	// each word of the rule alone, and with the prefixes and suffixes that
+	// name a role, a version, a number or a kind
+	foreach (['pass', 'password', 'passwd', 'passphrase', 'pwd', 'secret', 'token', 'credential', 'community', 'bearer', 'psk', 'api_key', 'apikey', 'auth_key', 'priv_key', 'private_key', 'access_key', 'ssh_key'] as $word) {
+		foreach (['', 'snmp_', 'db', 'my', 'ro_', 'by', 'com', 'x-'] as $prefix) {
+			foreach (['', '_ro', '_rw', '_admin', '_v2', '2', '_name', '_string', '_file', '_count', '_type', '_dir', 's', 'ive', 'through', '-1'] as $suffix) {
+				$names[] = $prefix . $word . $suffix;
+			}
+		}
+	}
+
+	$lost = [];
+
+	foreach (array_unique($names) as $name) {
+		$expected = preg_match($before, $name) === 1 && !in_array(strtolower($name), $harmless, true);
+
+		if ($expected !== poller_input_field_is_secret($name, '')) {
+			$lost[] = $name;
+		}
+	}
+
+	expect(count(array_unique($names)))->toBeGreaterThan(2000)
+		->and($lost)->toBe([]);
+
+	foreach ($harmless as $name) {
+		expect(poller_input_field_is_secret($name, ''))->toBeFalse();
+	}
+});
 
 test('a secret field is masked by its position and the rest of the command is unchanged', function (string $secret) {
 	$patterns = input_secret_patterns('<path_php_binary> -q <path_cacti>/scripts/in.php <host> <port> <password> ok', ['host', 'port', 'password']);
@@ -298,15 +338,30 @@ test('the commands built by the template substitution are masked', function (str
 	['"<path_cacti>/scripts/x.sh" -p<password> -u <user> | grep -c .'],
 ]);
 
-test('a command of another script or without a quoted word is not changed', function (string $command) {
+test('a command of a Data Query item that no method explains, or without a quoted word, is not changed', function (string $command) {
 	$patterns = input_secret_patterns('<path_cacti>/scripts/in.php <host> <password> ok', ['host', 'password']);
 
-	expect(input_secret_mask($command, $patterns))->toBe($command);
+	expect(input_secret_mask($command, $patterns, true))->toBe($command);
 })->with([
 	'another script'  => ["/c/scripts/other.php 'host1' 'value' ok"],
 	'unquoted value'  => ['/c/scripts/in.php host1 value ok'],
 	'a data query'    => ['/usr/bin/php -q /c/scripts/query_host_cpu.php host1 1 2:161:500:1:10:public get usage 0'],
+	'quoted query'    => ["/c/scripts/query_unix_partitions.pl 'get' 'available' '/dev/sda1'"],
 	'empty'           => [''],
+]);
+
+test('a command that no method explains has every quoted word masked when it is not known to be one of a Data Query', function (array $item) {
+	$patterns = input_secret_patterns('<path_cacti>/scripts/in.php <host> <password> ok', ['host', 'password']);
+	$command  = "/c/scripts/other.php 'host1' 'value' ok";
+
+	expect(poller_redact_input_secrets($command, $patterns, $item))->toBe(["/c/scripts/other.php '********' '********' ok", ['value', 'host1']])
+		->and(poller_redact_input_secrets('/c/scripts/other.php host1 value ok', $patterns, $item))->toBe(['/c/scripts/other.php host1 value ok', []]);
+})->with([
+	'no item, as in the Script Server'         => [[]],
+	'an item without the column'               => [['arg1' => "/c/scripts/other.php 'host1' 'value' ok"]],
+	'a row that a remote poller does not have' => [['snmp_query_id' => null, 'arg1' => "/c/scripts/other.php 'host1' 'value' ok"]],
+	'an item made from an input string'        => [['snmp_query_id' => '0', 'arg1' => "/c/scripts/other.php 'host1' 'value' ok"]],
+	'a Data Query item with another command'   => [['snmp_query_id' => '3', 'arg1' => "/c/scripts/item.php 'host1'"]],
 ]);
 
 test('a data input method has no secret pattern without a secret field in its input string', function (string $input_string, array $data_names) {
@@ -314,7 +369,7 @@ test('a data input method has no secret pattern without a secret field in its in
 
 	expect($pattern['secret'])->toBeFalse()
 		->and($pattern['prefix'])->toBe('')
-		->and(input_secret_mask("/c/scripts/in.php 'host1' '6379'", [$pattern]))->toBe("/c/scripts/in.php 'host1' '6379'");
+		->and(input_secret_mask("/c/scripts/in.php 'host1' '6379'", [$pattern], true))->toBe("/c/scripts/in.php 'host1' '6379'");
 })->with([
 	'no secret field'   => ['<path_cacti>/scripts/in.php <host> <port>', ['host', 'port']],
 	'field not used'    => ['<path_cacti>/scripts/in.php <host>', ['host', 'password']],
@@ -388,14 +443,53 @@ test('the Script Server masks the secret fields of a request by their position',
 	$request = "/c/scripts/ss_in.php ss_in 'host1' 'host1' 'it'\\''s hidden'";
 
 	script_server_log_request(12, 3, '/c/scripts/ss_in.php', 'ss_in', ['host1', 'host1', "it's hidden"], true, $request);
-	script_server_log_request(12, 4, '/c/scripts/plain.php', 'plain', ['host1', '6379'], true, "/c/scripts/plain.php plain 'host1' '6379'");
+	script_server_log_request(12, 4, '/c/scripts/ss_plain.php', 'ss_plain', ['host1', '6379'], true, "/c/scripts/ss_plain.php ss_plain 'host1' '6379'");
 	script_server_log_request(12, 5, '/c/scripts/ss_in.php', 'ss_in', ['host1', 'value2', 'value3'], true);
+
+	// the Script Server has no poller item: a request that no current method
+	// produces can be an earlier one of a method, or one of a Data Query
+	script_server_log_request(12, 6, '/c/scripts/ss_old.php', 'ss_old', ['host1', 'hidden-value'], true, "/c/scripts/ss_old.php ss_old 'host1' 'hidden-value'");
+	script_server_log_request(12, 7, '/c/scripts/ss_query.php', 'ss_query', ['host1', 'get', 'total', '4'], true, "/c/scripts/ss_query.php ss_query 'host1' 'get' 'total' '4'");
+	script_server_log_request(12, 8, '/c/scripts/ss_query.php', 'ss_query', ['host1', 'index'], true, '/c/scripts/ss_query.php ss_query host1 index');
 
 	expect($GLOBALS['input_secret_log'])->toBe([
 		"DEBUG: PID[12] CTR[3] INC: 'ss_in.php' FUNC: 'ss_in' PARMS: 'host1', '********', '********'",
-		"DEBUG: PID[12] CTR[4] INC: 'plain.php' FUNC: 'plain' PARMS: 'host1', '6379'",
+		"DEBUG: PID[12] CTR[4] INC: 'ss_plain.php' FUNC: 'ss_plain' PARMS: 'host1', '6379'",
 		"DEBUG: PID[12] CTR[5] INC: 'ss_in.php' FUNC: 'ss_in' PARMS: 'host1', 'value2', 'value3'",
+		"DEBUG: PID[12] CTR[6] INC: 'ss_old.php' FUNC: 'ss_old' PARMS: '********', '********'",
+		"DEBUG: PID[12] CTR[7] INC: 'ss_query.php' FUNC: 'ss_query' PARMS: '********', '********', '********', '********'",
+		"DEBUG: PID[12] CTR[8] INC: 'ss_query.php' FUNC: 'ss_query' PARMS: 'host1', 'index'",
 	]);
+});
+
+test('the values of a Script Server request that no method produces are those of its quoted words, unless its item is one of a Data Query', function () {
+	$request = "/c/scripts/ss_old.php ss_old 'host1' 'hidden-value'";
+
+	// without an item, as in the Script Server itself, and with an item that was made from an input string
+	expect(script_server_request_secrets($request))->toBe(['hidden-value', 'host1'])
+		->and(script_server_request_secrets($request, ['snmp_query_id' => '0', 'arg1' => $request]))->toBe(['hidden-value', 'host1'])
+		->and(poller_redact_input_output('no login for hidden-value', script_server_request_secrets($request)))->toBe('no login for ********');
+
+	// the item of a Data Query keeps what its function wrote, as before
+	expect(script_server_request_secrets($request, ['snmp_query_id' => '3', 'arg1' => $request]))->toBe([]);
+
+	// the Script Server itself has no item: the result of a Data Query function
+	// is masked where it repeats an argument, and withheld when the argument is short
+	$GLOBALS['input_secret_log'] = [];
+
+	script_server_log_response(12, 7, 'eth0:42', true, "/c/scripts/ss_query.php ss_query 'host1' 'query' 'total' 'eth0'");
+	script_server_log_response(12, 8, '7:42', true, "/c/scripts/ss_query.php ss_query 'host1' 'query' 'total' '7'");
+	script_server_log_response(12, 9, '42', true, "/c/scripts/ss_query.php ss_query 'host1' 'query' 'total' '7'");
+
+	expect($GLOBALS['input_secret_log'])->toBe([
+		"DEBUG: PID[12] CTR[7] RESPONSE:'********:42'",
+		"DEBUG: PID[12] CTR[8] RESPONSE:'********'",
+		"DEBUG: PID[12] CTR[9] RESPONSE:'42'",
+	]);
+
+	// a script that is run directly, without a Script Server, is given the item of its caller
+	expect((string) file_get_contents(dirname(__DIR__, 4) . '/lib/poller.php'))->toContain('return poller_redact_input_output($string, script_server_request_secrets($command, $item));')
+		->and((string) file_get_contents(dirname(__DIR__, 4) . '/cmd.php'))->toContain('exec_poll_php($item[\'arg1\'], $using_proc_function, $pipes, $cactiphp, (float) $script_timeout, $worker_healthy, $item)');
 });
 
 test('the Script Server masks a secret field that a function repeats in its result', function () {
@@ -538,6 +632,16 @@ test('a command of a secret method that its pattern does not explain has every q
 	'more fields'     => ["/usr/bin/php -q /c/scripts/x.php --check 'host1' '6379' 'user' 'hid''den' x", "/usr/bin/php -q /c/scripts/x.php --check '********' '********' '********' '********''********' x"],
 	'other literals'  => ["/usr/bin/php -q /c/scripts/x.php --check -p 'hidden' -h 'host1'", "/usr/bin/php -q /c/scripts/x.php --check -p '********' -h '********'"],
 	'win32 quoting'   => ['C:/php/php.exe -q C:/c/scripts/x.php --check -p "hid den" ""', 'C:/php/php.exe -q C:/c/scripts/x.php --check -p "********" ""'],
+	'another script'  => ["/usr/bin/php -q /c/scripts/y.php --check 'value' 'host1'", "/usr/bin/php -q /c/scripts/y.php --check '********' '********'"],
+	'another option'  => ["/usr/bin/php -q /c/scripts/x.php --list 'value' 'host1'", "/usr/bin/php -q /c/scripts/x.php --list '********' '********'"],
+]);
+
+test('a command of a Data Query item is masked only where it starts like the commands of a secret method', function (string $command, string $masked) {
+	$patterns = input_secret_patterns('<path_php_binary> -q <path_cacti>/scripts/x.php --check <host> <port> <password>', ['host', 'port', 'password']);
+
+	expect(input_secret_mask($command, $patterns, true))->toBe($masked);
+})->with([
+	'the same start'  => ["/usr/bin/php -q /c/scripts/x.php --check 'value' 'host1'", "/usr/bin/php -q /c/scripts/x.php --check '********' '********'"],
 	'another script'  => ["/usr/bin/php -q /c/scripts/y.php --check 'value' 'host1'", "/usr/bin/php -q /c/scripts/y.php --check 'value' 'host1'"],
 	'another option'  => ["/usr/bin/php -q /c/scripts/x.php --list 'value' 'host1'", "/usr/bin/php -q /c/scripts/x.php --list 'value' 'host1'"],
 ]);
@@ -554,7 +658,8 @@ test('a command that starts like those of a secret method is masked whole when o
 	expect(input_secret_mask("/c/scripts/x.sh 'hidden' status 'host1'", $patterns))->toBe("/c/scripts/x.sh '********' status '********'")
 		->and(input_secret_mask("/c/scripts/x.sh 'host1' '6379' 'hidden'", $patterns))->toBe("/c/scripts/x.sh 'host1' '6379' '********'")
 		->and(input_secret_mask("/c/scripts/x.sh 'host1' other '6379'", $patterns))->toBe("/c/scripts/x.sh '********' other '********'")
-		->and(input_secret_mask("/c/scripts/y.sh 'host1' status '6379'", $patterns))->toBe("/c/scripts/y.sh 'host1' status '6379'");
+		->and(input_secret_mask("/c/scripts/y.sh 'host1' status '6379'", $patterns))->toBe("/c/scripts/y.sh '********' status '********'")
+		->and(input_secret_mask("/c/scripts/y.sh 'host1' status '6379'", $patterns, true))->toBe("/c/scripts/y.sh 'host1' status '6379'");
 });
 
 test('two secret methods that run the same script keep the fields of each other in place', function () {

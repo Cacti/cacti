@@ -169,11 +169,13 @@ ss_cov_check(poller_redact_input_secrets('C:/php.exe -q C:/x/scripts/in_cov.php 
 // a command that starts like those of a method with a secret field, and that
 // no method produces, has every quoted word masked
 ss_cov_check(poller_redact_input_secrets("/usr/bin/php -q /x/scripts/in_cov.php 'hidden' 'host1'") === ["/usr/bin/php -q /x/scripts/in_cov.php '********' '********'", ['host1', 'hidden']], 'unexplained command masked');
-ss_cov_check(poller_redact_input_secrets("/x/scripts/other_cov.php 'value'") === ["/x/scripts/other_cov.php 'value'", []], 'other command kept');
 
-// a command that was made from an input string and that no method produces as well
+// so has a command that no current method produces, unless it is known to be one of a Data Query
+ss_cov_check(poller_redact_input_secrets("/x/scripts/other_cov.php 'value'", null, ['snmp_query_id' => '3', 'arg1' => "/x/scripts/other_cov.php 'value'"]) === ["/x/scripts/other_cov.php 'value'", []], 'command of a Data Query item kept');
 ss_cov_check(poller_redact_input_secrets("/x/scripts/other_cov.php 'value'", null, ['snmp_query_id' => '0', 'arg1' => "/x/scripts/other_cov.php 'value'"]) === ["/x/scripts/other_cov.php '********'", ['value']], 'earlier command of a method masked');
+ss_cov_check(poller_redact_input_secrets("/x/scripts/other_cov.php 'value'") === ["/x/scripts/other_cov.php '********'", ['value']], 'command of unknown origin masked');
 ss_cov_check(poller_redact_input_secrets("/x/scripts/plain_cov.php 'host1'", null, ['snmp_query_id' => '0', 'arg1' => "/x/scripts/plain_cov.php 'host1'"]) === ["/x/scripts/plain_cov.php 'host1'", []], 'current command of a method without a secret field kept');
+ss_cov_check(!poller_input_field_is_secret('passive', '') && poller_input_field_is_secret('passive', 'snmp_password') && poller_input_field_is_secret('pass_ro', ''), 'harmless names listed');
 
 // a pattern that cannot be evaluated masks every quoted word, and the command
 // itself when those cannot be found either
@@ -285,6 +287,8 @@ foreach ([POLLER_ACTION_SCRIPT, POLLER_ACTION_SCRIPT_PHP] as $action) {
 			'snmp_community'       => 'c0mmunity',
 			'snmp_password'        => 'authpass',
 			'snmp_priv_passphrase' => '',
+			// a Data Query passes the credentials of the device to its script
+			'snmp_query_id'        => '2',
 			'arg1'                 => $script . $args,
 		];
 		$error_ds = [];

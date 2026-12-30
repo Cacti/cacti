@@ -85,6 +85,7 @@ test('the PHP poller keeps every form of a secret value out of the log and runs 
 			['backslash', '127.0.0.1', 'Tok05Zq\\back\\'],
 			['blank', '127.0.0.1', '', 'Tok08Zq'],
 			['dollar', '127.0.0.1', '$HOME$(id)Tok04Zq'],
+			['dq', '127.0.0.1', 'eth0'],
 			['dquote', '127.0.0.1', 'say "Tok02Zq" x'],
 			['dropped', '127.0.0.1', 'Tok18Zq'],
 			['echo', '127.0.0.1', 'Tok15Zq'],
@@ -107,17 +108,15 @@ test('the PHP poller keeps every form of a secret value out of the log and runs 
 
 	expect($status)->toBe(0, $output);
 
-	// the Script Server has only its request line, which does not tell an
-	// earlier command of a method from the command of a Data Query, so its own
-	// debug lines show the three commands that no current method produces
-	foreach (['low' => [], 'medium' => [], 'debug' => ['moved', 'dropped', 'prefix']] as $verbosity => $server) {
+	// neither in the lines of the poller nor in those of the Script Server itself
+	foreach (['low', 'medium', 'debug'] as $verbosity) {
 		expect($result[$verbosity]['logged'])->toBe([])
-			->and($result[$verbosity]['server'])->toBe($server)
+			->and($result[$verbosity]['server'])->toBe([])
 			->and($result[$verbosity]['ran'])->toBe($ran);
 	}
 })->skip(!getenv('CACTI_PROCESS_TEST_DSN'), 'Set CACTI_PROCESS_TEST_DSN to a disposable server');
 
-test('the PHP poller masks a secret value that a script repeats, and every quoted word of a command that its data input method no longer produces', function () : void {
+test('the PHP poller masks a secret value that a script repeats and every quoted word of a command that its data input method no longer produces, and leaves the item of a Data Query as it is', function () : void {
 	[$status, $output, $result] = poller_input_secret_log();
 
 	$echo  = "PHP -q ROOT/scripts/secret_case.php echo '127.0.0.1' '********'";
@@ -145,23 +144,27 @@ test('the PHP poller masks a secret value that a script repeats, and every quote
 		'POLLER: Poller[1] PID[n] Device[1] DS[39] TT[n] SERVER: ROOT/scripts/ss_secret_case.php ss_secret_case dropped ******** ********, output: 7',
 		'POLLER: Poller[1] PID[n] Device[1] DS[40] TT[n] SCRIPT: PHP -q ROOT/scripts/secret_case.php prefix ******** ********, output: 5',
 		'POLLER: Poller[1] PID[n] Device[1] DS[41] TT[n] SERVER: ROOT/scripts/ss_secret_case.php ss_secret_case prefix ******** ********, output: 7',
+		// the item of a Data Query, whose command no method produces, is logged as it is
+		'POLLER: Poller[1] PID[n] Device[1] DS[42] TT[n] SCRIPT: PHP -q ROOT/scripts/secret_case.php dq 127.0.0.1 eth0, output: 5',
+		'POLLER: Poller[1] PID[n] Device[1] DS[43] TT[n] SERVER: ROOT/scripts/ss_secret_case.php ss_secret_case dq 127.0.0.1 eth0, output: 7',
 		"POLLER: Poller[1] PID[n] WARNING: Command '$echo' exited with code 3, stderr: no login for ********",
 		"POLLER: Poller[1] PID[n] WARNING: Command '$short' exited with code 3, stderr: ********",
 		...$low,
 	];
+	// the Script Server has only its request line, which does not tell an
+	// earlier command of a method from the command of a Data Query, so its own
+	// debug lines mask the quoted words of both
 	$debug = [
+		"PHPSVR DEBUG: PID[n] CTR[n] INC: 'ss_secret_case.php' FUNC: 'ss_secret_case' PARMS: 'dq', '********', '********'",
+		"PHPSVR DEBUG: PID[n] CTR[n] INC: 'ss_secret_case.php' FUNC: 'ss_secret_case' PARMS: 'dropped', '********', '********'",
 		"PHPSVR DEBUG: PID[n] CTR[n] INC: 'ss_secret_case.php' FUNC: 'ss_secret_case' PARMS: 'echo', '127.0.0.1', '********'",
+		"PHPSVR DEBUG: PID[n] CTR[n] INC: 'ss_secret_case.php' FUNC: 'ss_secret_case' PARMS: 'moved', '********', '********'",
 		"PHPSVR DEBUG: PID[n] CTR[n] INC: 'ss_secret_case.php' FUNC: 'ss_secret_case' PARMS: 'pair', '127.0.0.1', '********'",
+		"PHPSVR DEBUG: PID[n] CTR[n] INC: 'ss_secret_case.php' FUNC: 'ss_secret_case' PARMS: 'prefix', '********', '********'",
 		"PHPSVR DEBUG: PID[n] CTR[n] INC: 'ss_secret_case.php' FUNC: 'ss_secret_case' PARMS: 'short', '127.0.0.1', '********'",
 		"PHPSVR DEBUG: PID[n] CTR[n] INC: 'ss_secret_case.php' FUNC: 'ss_secret_case' PARMS: 'stale', '********', '********'",
 		...$medium,
 	];
-
-	// the debug lines that the Script Server writes for the three commands that
-	// no current method produces are left out here; the test above names them
-	$result['debug']['cases'] = array_values(array_filter($result['debug']['cases'], static function (string $line) : bool {
-		return preg_match("/^PHPSVR .*PARMS: '(moved|dropped|prefix)'/", $line) !== 1;
-	}));
 
 	expect($status)->toBe(0, $output)
 		->and($result['low']['cases'])->toBe($low)
