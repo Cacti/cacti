@@ -60,7 +60,10 @@ function db_fetch_assoc_prepared($sql, $params = array(), $log = true, $db_conn 
 	}
 
 	$stats = $GLOBALS['upsd_stats'][$id];
-	$row   = $stats + array('ups_id' => $id + 10, 'status' => 3, 'sample_age' => 0, 'error_message' => '');
+	$row   = $stats + array('ups_id' => $id + 10, 'type_id' => 1, 'status' => 3, 'sample_age' => 0, 'error_message' => '', 'ups_end_rec' => date('Y-m-d H:i:s'));
+
+	/* UPS Monitor 1.x misspells this column */
+	$row[empty($GLOBALS['upsd_plugin_1x']) ? 'ups_dipsw' : 'ups_dispsw'] = '';
 
 	return !empty($GLOBALS['upsd_shared']) ? array($row, array('ups_id' => null)) : array($row);
 }
@@ -114,6 +117,26 @@ foreach (array(
 	$GLOBALS['upsd_shared'] = $case === 'conflict';
 	$GLOBALS['upsd_stats'][6] = $changes + $GLOBALS['upsd_stats'][1];
 	$results['load'][$case] = ss_upsd('upsd_load', 6);
+}
+
+// UPS Monitor 1.x: no update time for an SNMP UPS (type 2), and an error that stays after a good reading.
+$recent = date('Y-m-d H:i:s', time() - 60);
+$old    = date('Y-m-d H:i:s', time() - 600);
+
+foreach (array(
+	'snmp healthy'      => array('type_id' => 2, 'sample_age' => 86400, 'ups_end_rec' => $recent),
+	'snmp old error'    => array('type_id' => 2, 'sample_age' => 86400, 'ups_end_rec' => $recent, 'error_message' => 'timeout'),
+	'snmp failed'       => array('type_id' => 2, 'sample_age' => 86400, 'ups_end_rec' => $recent, 'status' => 1),
+	'snmp stopped'      => array('type_id' => 2, 'sample_age' => 86400, 'ups_end_rec' => $old),
+	'network recovered' => array('ups_end_rec' => $old, 'error_message' => 'timeout'),
+	'network battery'   => array('ups_end_rec' => $old, 'error_message' => 'timeout', 'status' => 1),
+	'network failed'    => array('sample_age' => 121, 'ups_end_rec' => $recent, 'error_message' => 'timeout', 'status' => 1)
+) as $case => $changes) {
+	foreach (array('1.x', '2.x') as $plugin) {
+		$GLOBALS['upsd_plugin_1x'] = $plugin === '1.x';
+		$GLOBALS['upsd_stats'][6]  = $changes + $GLOBALS['upsd_stats'][1];
+		$results['plugin'][$case][$plugin] = ss_upsd('upsd_load', 6);
+	}
 }
 
 print json_encode($results, JSON_THROW_ON_ERROR) . PHP_EOL;

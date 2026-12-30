@@ -110,3 +110,15 @@ test('the script server returns only current readings from one UPS', function (s
 	'second owner without stats' => array('conflict', 'U'),
 	'fresh value after recovery' => array('recovered', '87'),
 ));
+
+test('a reading is judged by what the installed UPS Monitor version stores', function (string $case, string $old, string $new) {
+	expect(ss_upsd_fixture()['plugin'][$case])->toBe(array('1.x' => 'loadpct:' . $old, '2.x' => 'loadpct:' . $new));
+})->with(array(
+	'SNMP UPS that answers, update time never written'   => array('snmp healthy', '20', 'U'),
+	'SNMP UPS that answers, with an error from before'   => array('snmp old error', '20', 'U'),
+	'SNMP UPS that did not answer'                       => array('snmp failed', 'U', 'U'),
+	'SNMP UPS that is no longer polled'                  => array('snmp stopped', 'U', 'U'),
+	'network UPS that answers, with an error from before' => array('network recovered', '20', '20'),
+	'network UPS on battery, with an error from before'  => array('network battery', '20', 'U'),
+	'network UPS without an answer for two intervals'    => array('network failed', 'U', 'U'),
+));
