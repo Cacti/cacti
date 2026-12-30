@@ -1,0 +1,210 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * Runs the unchanged form_save() of user_admin.php, the lockout functions of
+ * lib/auth.php and LocalAuthLoginProvider against one user_auth row in SQLite,
+ * whose password is 'right', and prints the outcome of each sign-in and the row
+ * left behind.
+ *
+ *   php AdministratorLockProbe.php '{"user":{...},"options":{...},"steps":[["lock"],["wait",3600],["signin","right"]]}'
+ *
+ * Steps: lock, unlock and save (an administrator saves the User Management form
+ * with Locked set, cleared or as stored), wait (seconds pass), signin (password)
+ * and signin-during-lock (an administrator locks the account while the password
+ * is being checked).
+ */
+
+if (PHP_SAPI !== 'cli') {
+	http_response_code(404);
+	exit;
+}
+
+$root = dirname(__DIR__, 3);
+
+require $root . '/tests/Helpers/FixtureCoverage.php';
+require $root . '/tests/Helpers/SourceSlice.php';
+require $root . '/include/global_constants.php';
+require $root . '/include/vendor/autoload.php';
+
+use Cacti\Auth\LocalAuthLoginProvider;
+
+foreach (['auth_checkclear_lockout', 'auth_process_lockout_check', 'auth_process_lockout'] as $function) {
+	cacti_fixture_source_function($root . '/lib/auth.php', $function, '');
+}
+
+cacti_fixture_source_function($root . '/lib/functions.php', 'cacti_sizeof', '');
+cacti_fixture_source_function($root . '/user_admin.php', 'form_save', '');
+
+$scenario = json_decode($argv[1], true, 8, JSON_THROW_ON_ERROR);
+$options  = $scenario['options'] + ['secpass_lockfailed' => '3', 'secpass_unlocktime' => '30'];
+$user     = $scenario['user'] + ['id' => 7, 'username' => 'operator', 'password' => 'hash:right', 'realm' => 0, 'enabled' => 'on', 'locked' => '', 'failed_attempts' => 0, 'lastfail' => 0];
+$request  = [];
+$during   = null;
+
+$pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$pdo->exec("CREATE TABLE user_auth (id INTEGER PRIMARY KEY, username TEXT, password TEXT, realm INTEGER, full_name TEXT, email_address TEXT,
+	must_change_password TEXT, password_change TEXT, show_tree TEXT, show_list TEXT, show_preview TEXT, graph_settings TEXT, login_opts INTEGER,
+	password_history TEXT, enabled TEXT, lastlogin INTEGER, disabled_reason TEXT, reset_perms INTEGER, locked TEXT NOT NULL DEFAULT '',
+	failed_attempts INTEGER NOT NULL DEFAULT 0, lastfail INTEGER NOT NULL DEFAULT 0)");
+$pdo->prepare('INSERT INTO user_auth (' . implode(', ', array_keys($user)) . ') VALUES (?' . str_repeat(', ?', count($user) - 1) . ')')->execute(array_values($user));
+
+function probe_query(string $sql, array $params) : PDOStatement {
+	$statement = $GLOBALS['pdo']->prepare($sql);
+	$statement->execute($params);
+
+	return $statement;
+}
+
+function db_fetch_row_prepared($sql, $params = []) {
+	return probe_query($sql, $params)->fetch(PDO::FETCH_ASSOC) ?: [];
+}
+
+function db_fetch_cell_prepared($sql, $params = []) {
+	return probe_query($sql, $params)->fetchColumn();
+}
+
+function db_execute_prepared($sql, $params = []) {
+	// the session and token tables are not part of this fixture
+	return str_starts_with($sql, 'DELETE FROM') || probe_query($sql, $params) instanceof PDOStatement;
+}
+
+function db_column_exists($table, $column) {
+	return true;
+}
+
+function sql_save($save, $table) {
+	$id = $save['id'];
+	unset($save['id']);
+	probe_query("UPDATE $table SET `" . implode('` = ?, `', array_keys($save)) . '` = ? WHERE id = ?', [...array_values($save), $id]);
+
+	return $id;
+}
+
+function read_config_option($name) {
+	return $GLOBALS['options'][$name] ?? '';
+}
+
+function gnrv($name, $default = '') {
+	return $GLOBALS['request'][$name] ?? $default;
+}
+
+function gfrv($name) {
+	return gnrv($name);
+}
+
+function get_nfilter_request_var($name, $default = '') {
+	return gnrv($name, $default);
+}
+
+function isrv($name) {
+	return isset($GLOBALS['request'][$name]);
+}
+
+function form_input_validate($value, ...$args) {
+	return $value;
+}
+
+function is_template_account($id) {
+	return false;
+}
+
+function is_error_message() {
+	return false;
+}
+
+function api_plugin_hook_function($name, $data = false) {
+	return $data;
+}
+
+function raise_message(...$args) {
+}
+
+function log_user_action(...$args) {
+}
+
+function reset_user_perms($id) {
+}
+
+function cacti_log(...$args) {
+}
+
+function get_client_addr() {
+	return '192.0.2.10';
+}
+
+function __($text, ...$args) {
+	return $text;
+}
+
+function secpass_login_expiry_check($id, $now) {
+	return true;
+}
+
+function compat_password_needs_rehash($hash, $algorithm) {
+	return false;
+}
+
+function cacti_password_matching_form($password, $hash) {
+	// what another request does while this one checks the password
+	if ($GLOBALS['during'] !== null) {
+		$GLOBALS['during']();
+		$GLOBALS['during'] = null;
+	}
+
+	return $hash === 'hash:' . $password ? $password : null;
+}
+
+/** An administrator saves the account in User Management; null keeps the stored lock. */
+function probe_admin_save(?string $locked) : void {
+	$GLOBALS['request'] = db_fetch_row_prepared('SELECT id, username, realm, enabled, locked FROM user_auth WHERE id = 7');
+	$GLOBALS['request'] = ['save_component_user' => '1', 'password' => '', 'password_confirm' => ''] + ($locked === null ? [] : ['locked' => $locked]) + $GLOBALS['request'];
+	form_save();
+}
+
+$signins = [];
+
+foreach ($scenario['steps'] as $step) {
+	switch ($step[0]) {
+		case 'lock':
+			probe_admin_save('on');
+
+			break;
+		case 'unlock':
+			probe_admin_save('');
+
+			break;
+		case 'save':
+			probe_admin_save(null);
+
+			break;
+		case 'wait':
+			$pdo->exec('UPDATE user_auth SET lastfail = lastfail - ' . (int) $step[1] . ' WHERE lastfail > 0');
+
+			break;
+		case 'signin-during-lock':
+			$during = static fn () => probe_admin_save('on');
+			// no break
+		case 'signin':
+			$error     = false;
+			$error_msg = '';
+			$signins[] = (new LocalAuthLoginProvider())->authenticate('operator', $step[1])->success;
+
+			break;
+		default:
+			throw new InvalidArgumentException('Unknown step ' . $step[0]);
+	}
+}
+
+print json_encode(['signins' => $signins] + db_fetch_row_prepared('SELECT locked, failed_attempts, lastfail FROM user_auth WHERE id = 7'), JSON_THROW_ON_ERROR) . "\n";

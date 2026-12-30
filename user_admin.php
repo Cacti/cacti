@@ -510,6 +510,10 @@ function form_save() : void {
 
 		if ($save['locked'] == '') {
 			$save['failed_attempts'] = 0;
+		} elseif (($original_user['locked'] ?? '') != 'on') {
+			// Auto Unlock ends only a lock that has a failed login time
+			$save['failed_attempts'] = 0;
+			$save['lastfail']        = 0;
 		}
 
 		// re-enabling a disabled account clears the inactivity mark and starts a new
