@@ -473,6 +473,100 @@ foreach ([POLLER_ACTION_SCRIPT => 'SCRIPT', POLLER_ACTION_SCRIPT_PHP => 'SERVER'
 	});
 }
 
+foreach ([POLLER_ACTION_SCRIPT => 'SCRIPT', POLLER_ACTION_SCRIPT_PHP => 'SERVER'] as $action => $type) {
+	test("cmd.php masks every quoted word of a $type command that was made from an input string and that no current method produces", function (string $command, string $logged) use ($action, $type) {
+		$GLOBALS['cmd_device_reply'] = 'no login for hidden-value';
+
+		// the poller item of a data source that is not one of a Data Query
+		$item     = ['local_data_id' => 4, 'host_id' => 7, 'action' => $action, 'arg1' => $command, 'snmp_query_id' => '0'];
+		$error_ds = [];
+
+		collect_device_data($item, $error_ds, 25);
+
+		// the warning and the line with the timing
+		expect($GLOBALS['cmd_mask_log'])->toHaveCount(2);
+
+		foreach ($GLOBALS['cmd_mask_log'] as $line) {
+			expect($line)->toEndWith("] $type: $logged, output: no login for ********");
+		}
+	})->with([
+		'the script of the method was changed' => ["/usr/bin/php -q /opt/cacti/scripts/old.php 'host1' '6379' 'hidden-value' ok", '/usr/bin/php -q /opt/cacti/scripts/old.php ******** ******** ******** ok'],
+		'the interpreter was changed'          => ["/usr/bin/env php /opt/cacti/scripts/moved.php 'host1' 'hidden-value'", '/usr/bin/env php /opt/cacti/scripts/moved.php ******** ********'],
+	]);
+
+	test("cmd.php leaves a $type command that no method produces as it is when the item is one of a Data Query or its origin is not known", function (array $origin) use ($action, $type) {
+		$GLOBALS['cmd_device_reply'] = '42';
+
+		$item     = ['local_data_id' => 4, 'host_id' => 7, 'action' => $action, 'arg1' => "/opt/cacti/scripts/query.pl 'host1' get in 'eth0'"] + $origin;
+		$error_ds = [];
+
+		collect_device_data($item, $error_ds, 25);
+
+		expect($GLOBALS['cmd_mask_log'])->toHaveCount(1)
+			->and($GLOBALS['cmd_mask_log'][0])->toEndWith("] $type: /opt/cacti/scripts/query.pl host1 get in eth0, output: 42");
+	})->with([
+		'a Data Query item'                   => [['snmp_query_id' => '3']],
+		'no row on a remote poller'           => [['snmp_query_id' => null]],
+		'a caller without the column'         => [[]],
+	]);
+
+	test("cmd.php logs a $type command of a current method by position when the item was made from an input string", function () use ($action, $type) {
+		$GLOBALS['cmd_device_reply'] = '42';
+
+		$item     = ['local_data_id' => 4, 'host_id' => 7, 'action' => $action, 'arg1' => "/usr/bin/php -q /opt/cacti/scripts/in.php 'host1' '6379' 'hidden-value' ok", 'snmp_query_id' => '0'];
+		$error_ds = [];
+
+		collect_device_data($item, $error_ds, 25);
+
+		expect($GLOBALS['cmd_mask_log'])->toHaveCount(1)
+			->and($GLOBALS['cmd_mask_log'][0])->toEndWith("] $type: /usr/bin/php -q /opt/cacti/scripts/in.php host1 6379 ******** ok, output: 42");
+	});
+}
+
+foreach ([POLLER_ACTION_SCRIPT => 'SCRIPT', POLLER_ACTION_SCRIPT_PHP => 'SERVER'] as $action => $type) {
+	test("cmd.php leaves a $type recache command as it is when the first item of the device was made from an input string", function () use ($action, $type) {
+		$GLOBALS['cmd_device_reply']    = '42';
+		$GLOBALS['cmd_device_executed'] = [];
+		$GLOBALS['poller_id']           = 1;
+		$GLOBALS['set_spike_kill']      = false;
+		$GLOBALS['cmd_device_reindex']  = [
+			['data_query_id' => 9, 'action' => $action, 'op' => '=', 'assert_value' => '42', 'arg1' => PHP_BINARY . ' -r ' . escapeshellarg('print "42\n";') . " /opt/cacti/scripts/query.pl 'host1' index"],
+		];
+
+		$item = ['host_id' => 7, 'hostname' => 'host1', 'snmp_community' => '', 'snmp_password' => '', 'snmp_priv_passphrase' => '', 'snmp_query_id' => '0', 'arg1' => "/opt/cacti/scripts/item.php 'host1'"];
+
+		expect(ping_and_reindex_check($item, false, 25))->toBeFalse();
+
+		$lines = array_values(array_filter($GLOBALS['cmd_mask_log'], function ($line) {
+			return str_contains($line, 'DQ[9]');
+		}));
+
+		expect($lines)->toHaveCount(1)
+			->and($lines[0])->toContain("RECACHE $type: ")
+			->and($lines[0])->toContain('/opt/cacti/scripts/query.pl host1 index, output: 42');
+	});
+}
+
+test('cmd.php withholds the reply of a script when the words of its command cannot be found', function () {
+	$item   = ['arg1' => "/usr/bin/php -q /opt/cacti/scripts/in.php 'host1' '6379' 'hidden-value' ok", 'snmp_community' => 'c0mmunity'];
+	$before = [ini_get('pcre.jit'), ini_get('pcre.backtrack_limit')];
+
+	ini_set('pcre.jit', '0');
+	ini_set('pcre.backtrack_limit', '1');
+
+	try {
+		$logged = @poller_redact_script_item($item['arg1'], $item, 'no login for hidden-value', 'U', 'was hidden-value');
+		$empty  = @poller_redact_script_item($item['arg1'], $item, '', '', '');
+	} finally {
+		ini_set('pcre.jit', (string) $before[0]);
+		ini_set('pcre.backtrack_limit', (string) $before[1]);
+	}
+
+	// the command, the reply and the stored reply, and nothing for an empty reply
+	expect($logged)->toBe(['********', '********', '********'])
+		->and($empty)->toBe(['********', '', '']);
+});
+
 test('cmd.php leaves the reply of an SNMP recache check as it is', function () {
 	$GLOBALS['cmd_device_reply']    = '42';
 	$GLOBALS['cmd_device_executed'] = [];

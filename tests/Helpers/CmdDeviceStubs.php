@@ -10,7 +10,9 @@
  * $GLOBALS['cmd_device_reply']   is the Script Server reply.
  * $GLOBALS['cmd_device_reindex'] holds the poller_reindex rows.
  * $GLOBALS['cmd_device_inputs']  holds the input fields of the script data input methods.
+ * $GLOBALS['cmd_device_input_reads'] counts the reads of those fields.
  * $GLOBALS['cmd_device_verbosity'] is the log verbosity, DEBUG when it is not set.
+ * $GLOBALS['cmd_device_clock']   is added to the time, in seconds.
  * $GLOBALS['cmd_device_executed'] records the statements that were executed.
  */
 
@@ -26,6 +28,10 @@ function read_config_option($name, $force = false) {
 
 function get_selective_log_level() : mixed {
 	return -1;
+}
+
+function time() : int {
+	return \time() + ($GLOBALS['cmd_device_clock'] ?? 0);
 }
 
 function debug_level(int $host_id, int $level) : int {
@@ -54,6 +60,8 @@ function db_fetch_row_prepared($sql, $params = []) {
 
 function db_fetch_assoc_prepared($sql, $params = []) {
 	if (str_contains($sql, 'FROM data_input AS di')) {
+		$GLOBALS['cmd_device_input_reads'] = ($GLOBALS['cmd_device_input_reads'] ?? 0) + 1;
+
 		return $GLOBALS['cmd_device_inputs'];
 	}
 

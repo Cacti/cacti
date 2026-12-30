@@ -86,12 +86,15 @@ test('the PHP poller keeps every form of a secret value out of the log and runs 
 			['blank', '127.0.0.1', '', 'Tok08Zq'],
 			['dollar', '127.0.0.1', '$HOME$(id)Tok04Zq'],
 			['dquote', '127.0.0.1', 'say "Tok02Zq" x'],
+			['dropped', '127.0.0.1', 'Tok18Zq'],
 			['echo', '127.0.0.1', 'Tok15Zq'],
 			['empty', '127.0.0.1', '', '6379'],
 			['first', 'Tok10Zq', '127.0.0.1', '6379'],
 			['last', '127.0.0.1', '6379', 'Tok11Zq'],
+			['moved', '127.0.0.1', 'Tok17Zq'],
 			['newline', '127.0.0.1', 'Tok06ZqTok07Zq'],
 			['pair', '127.0.0.1', 'Tok16Zq'],
+			['prefix', '127.0.0.1', 'Tok19Zq'],
 			['quote', '127.0.0.1', "it's 'Tok01Zq' x"],
 			['short', '127.0.0.1', 'zq9'],
 			['spaces', '127.0.0.1', 'two Tok03Zq words'],
@@ -104,13 +107,17 @@ test('the PHP poller keeps every form of a secret value out of the log and runs 
 
 	expect($status)->toBe(0, $output);
 
-	foreach (['low', 'medium', 'debug'] as $verbosity) {
+	// the Script Server has only its request line, which does not tell an
+	// earlier command of a method from the command of a Data Query, so its own
+	// debug lines show the three commands that no current method produces
+	foreach (['low' => [], 'medium' => [], 'debug' => ['moved', 'dropped', 'prefix']] as $verbosity => $server) {
 		expect($result[$verbosity]['logged'])->toBe([])
+			->and($result[$verbosity]['server'])->toBe($server)
 			->and($result[$verbosity]['ran'])->toBe($ran);
 	}
 })->skip(!getenv('CACTI_PROCESS_TEST_DSN'), 'Set CACTI_PROCESS_TEST_DSN to a disposable server');
 
-test('the PHP poller masks a secret value that a script repeats, and every quoted word of a command made from another input string', function () : void {
+test('the PHP poller masks a secret value that a script repeats, and every quoted word of a command that its data input method no longer produces', function () : void {
 	[$status, $output, $result] = poller_input_secret_log();
 
 	$echo  = "PHP -q ROOT/scripts/secret_case.php echo '127.0.0.1' '********'";
@@ -130,6 +137,14 @@ test('the PHP poller masks a secret value that a script repeats, and every quote
 		'POLLER: Poller[1] PID[n] Device[1] DS[33] TT[n] SERVER: ROOT/scripts/ss_secret_case.php ss_secret_case short 127.0.0.1 ********, output: ********',
 		'POLLER: Poller[1] PID[n] Device[1] DS[34] TT[n] SCRIPT: PHP -q ROOT/scripts/secret_case.php pair 127.0.0.1 ********, output: err:********',
 		'POLLER: Poller[1] PID[n] Device[1] DS[35] TT[n] SERVER: ROOT/scripts/ss_secret_case.php ss_secret_case pair 127.0.0.1 ********, output: err:********',
+		// the script of the method was changed, its secret field was removed, and
+		// the text before its script was changed, each after the poller cache was built
+		'POLLER: Poller[1] PID[n] Device[1] DS[36] TT[n] SCRIPT: PHP -q ROOT/scripts/secret_case.php moved ******** ********, output: 5',
+		'POLLER: Poller[1] PID[n] Device[1] DS[37] TT[n] SERVER: ROOT/scripts/ss_secret_case.php ss_secret_case moved ******** ********, output: 7',
+		'POLLER: Poller[1] PID[n] Device[1] DS[38] TT[n] SCRIPT: PHP -q ROOT/scripts/secret_case.php dropped ******** ********, output: 5',
+		'POLLER: Poller[1] PID[n] Device[1] DS[39] TT[n] SERVER: ROOT/scripts/ss_secret_case.php ss_secret_case dropped ******** ********, output: 7',
+		'POLLER: Poller[1] PID[n] Device[1] DS[40] TT[n] SCRIPT: PHP -q ROOT/scripts/secret_case.php prefix ******** ********, output: 5',
+		'POLLER: Poller[1] PID[n] Device[1] DS[41] TT[n] SERVER: ROOT/scripts/ss_secret_case.php ss_secret_case prefix ******** ********, output: 7',
 		"POLLER: Poller[1] PID[n] WARNING: Command '$echo' exited with code 3, stderr: no login for ********",
 		"POLLER: Poller[1] PID[n] WARNING: Command '$short' exited with code 3, stderr: ********",
 		...$low,
@@ -141,6 +156,12 @@ test('the PHP poller masks a secret value that a script repeats, and every quote
 		"PHPSVR DEBUG: PID[n] CTR[n] INC: 'ss_secret_case.php' FUNC: 'ss_secret_case' PARMS: 'stale', '********', '********'",
 		...$medium,
 	];
+
+	// the debug lines that the Script Server writes for the three commands that
+	// no current method produces are left out here; the test above names them
+	$result['debug']['cases'] = array_values(array_filter($result['debug']['cases'], static function (string $line) : bool {
+		return preg_match("/^PHPSVR .*PARMS: '(moved|dropped|prefix)'/", $line) !== 1;
+	}));
 
 	expect($status)->toBe(0, $output)
 		->and($result['low']['cases'])->toBe($low)

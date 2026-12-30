@@ -105,15 +105,19 @@ $poller_id = $GLOBALS['config']['poller_id'] ?? null;
 
 $GLOBALS['config']['poller_id'] = 2;
 $GLOBALS['remote_db_cnn_id']    = false;
-ss_cov_check(poller_redact_input_secrets("/x/scripts/plain_cov.php 'host1'") === ["/x/scripts/plain_cov.php '********'", ['host1']] && ss_cov_log() === '', 'remote poller without its main database');
+ss_cov_check(poller_redact_input_secrets("/x/scripts/plain_cov.php 'host1'") === ["/x/scripts/plain_cov.php '********'", ['host1']] && !isset($GLOBALS['cmd_device_input_reads']), 'remote poller without its main database');
 
 $GLOBALS['remote_db_cnn_id']  = new \stdClass();
 $GLOBALS['cmd_device_inputs'] = false;
 ss_cov_check(poller_redact_input_secrets("/x/scripts/plain_cov.php 'host1'")[0] === "/x/scripts/plain_cov.php '********'" && poller_secret_input_patterns('/x/scripts/in_cov.php') === null, 'failed read masks every quoted word');
-ss_cov_check(substr_count(ss_cov_log(), 'WARNING: Unable to read the Data Input Methods.') === 1, 'failed read noted once');
+ss_cov_check(ss_cov_log() === 'WARNING: Unable to read the Data Input Methods.  Every quoted argument of a script is masked in the log until they can be read.', 'missing methods noted once');
 
+// a failed read is tried again after a minute
 $GLOBALS['cmd_device_inputs'] = $inputs;
+ss_cov_check(poller_secret_input_patterns('/x/scripts/in_cov.php') === null && $GLOBALS['cmd_device_input_reads'] === 1, 'failed read not repeated within a minute');
+$GLOBALS['cmd_device_clock'] = 61;
 ss_cov_check(poller_redact_input_secrets("/x/scripts/plain_cov.php 'host1'") === ["/x/scripts/plain_cov.php 'host1'", []], 'methods read after a failed read');
+unset($GLOBALS['cmd_device_clock']);
 
 if ($poller_id === null) {
 	unset($GLOBALS['config']['poller_id']);
@@ -167,6 +171,10 @@ ss_cov_check(poller_redact_input_secrets('C:/php.exe -q C:/x/scripts/in_cov.php 
 ss_cov_check(poller_redact_input_secrets("/usr/bin/php -q /x/scripts/in_cov.php 'hidden' 'host1'") === ["/usr/bin/php -q /x/scripts/in_cov.php '********' '********'", ['host1', 'hidden']], 'unexplained command masked');
 ss_cov_check(poller_redact_input_secrets("/x/scripts/other_cov.php 'value'") === ["/x/scripts/other_cov.php 'value'", []], 'other command kept');
 
+// a command that was made from an input string and that no method produces as well
+ss_cov_check(poller_redact_input_secrets("/x/scripts/other_cov.php 'value'", null, ['snmp_query_id' => '0', 'arg1' => "/x/scripts/other_cov.php 'value'"]) === ["/x/scripts/other_cov.php '********'", ['value']], 'earlier command of a method masked');
+ss_cov_check(poller_redact_input_secrets("/x/scripts/plain_cov.php 'host1'", null, ['snmp_query_id' => '0', 'arg1' => "/x/scripts/plain_cov.php 'host1'"]) === ["/x/scripts/plain_cov.php 'host1'", []], 'current command of a method without a secret field kept');
+
 // a pattern that cannot be evaluated masks every quoted word, and the command
 // itself when those cannot be found either
 $limits = [ini_get('pcre.jit'), ini_get('pcre.backtrack_limit')];
@@ -177,9 +185,18 @@ $whole  = @poller_redact_input_secrets("/x/scripts/limit_cov.php 'host1' 'hidden
 // a long path takes the pattern over the limit, and the quoted words stay within it
 ini_set('pcre.backtrack_limit', '300');
 $words = @poller_redact_input_secrets('/x' . str_repeat('/d', 1000) . "/scripts/words_cov.php 'h' 'p' ok", [poller_secret_input_pattern('<path_cacti>/scripts/words_cov.php <host> <password> ok', $fields)]);
+// a name that cannot be tested is secret, and a pattern that cannot be built masks every quoted word
+ini_set('pcre.backtrack_limit', '1');
+$name    = @poller_input_field_is_secret('a_long_name_of_a_field_that_is_not_a_secret_at_all', '');
+$unbuilt = @poller_secret_input_pattern('<path_cacti>/scripts/limit_cov.php <host> <password> ok', $fields);
+$request = @script_server_request_secrets("/x/scripts/ss_in_cov.php ss_in_cov 'host1' 'hidden'");
+@script_server_log_response(1, 7, 'no login for hidden', true, "/x/scripts/ss_in_cov.php ss_in_cov 'host1' 'hidden'");
 ini_set('pcre.jit', (string) $limits[0]);
 ini_set('pcre.backtrack_limit', (string) $limits[1]);
-ss_cov_check($whole === ['********', []], 'command withheld when it cannot be read');
+ss_cov_check($whole === ['********', null], 'command withheld when it cannot be read');
+ss_cov_check(poller_redact_input_output('no login for hidden', $whole[1]) === '********' && poller_redact_input_output('', $whole[1]) === '', 'output withheld when the command cannot be read');
+ss_cov_check($name === true && $unbuilt === ['pattern' => '', 'secret' => true, 'prefix' => ''] && poller_redact_input_secrets("/x/scripts/limit_cov.php 'host1' 'hidden' ok", [$unbuilt])[0] === "/x/scripts/limit_cov.php '********' '********' ok", 'pattern that cannot be built');
+ss_cov_check($request === null && str_contains(ss_cov_log(), "CTR[7] RESPONSE:'********'"), 'response withheld when the request cannot be read');
 ss_cov_check(str_ends_with($words[0], "/d/scripts/words_cov.php '********' '********' ok") && $words[1] === ['p', 'h'], 'quoted words masked when the pattern cannot be read');
 
 // fields with nothing between them are masked together
@@ -221,6 +238,17 @@ exec_with_timeout(PHP_BINARY . ' -r ' . escapeshellarg('print str_repeat("x", 64
 	return str_replace('hidden', '********', $string);
 }, 8);
 ss_cov_check($code === 1 && str_contains(ss_cov_log(), "'********'' exceeded its output limit"), 'command masked at the output limit');
+
+// exec_with_timeout(): the mask is not called for a line that the log level drops
+$GLOBALS['cmd_device_verbosity'] = POLLER_VERBOSITY_LOW;
+$masks                           = 0;
+exec_with_timeout($failing, $output, $code, 5, function (string $string) use (&$masks) : string {
+	$masks++;
+
+	return $string;
+});
+ss_cov_check($code === 3 && $masks === 0 && ss_cov_log() === '', 'mask not called for a dropped line');
+unset($GLOBALS['cmd_device_verbosity']);
 
 // exec_poll(): a failing script is logged with its password input field masked
 $scripts = sys_get_temp_dir() . '/cacti-in-cov-' . bin2hex(random_bytes(6)) . '/scripts';

@@ -37,6 +37,15 @@ function cacti_log($string, $output = false, $environ = 'CMDPHP', $level = '') {
 	$GLOBALS['input_secret_log'][] = $string;
 }
 
+// every line of the functions below is written
+function read_config_option($name, $force = false) {
+	return $name === 'log_verbosity' ? POLLER_VERBOSITY_DEBUG : '';
+}
+
+function get_selective_log_level() : mixed {
+	return -1;
+}
+
 // the input fields of four data input methods: a script and a Script Server
 // function with a secret field, a script without one, and a script whose
 // secret field is not in its input string
@@ -66,7 +75,7 @@ function db_fetch_assoc($sql) {
 }
 
 if (!function_exists(__NAMESPACE__ . '\\poller_redact_input_secrets')) {
-	foreach (['poller_redact_snmp_secrets', 'poller_input_field_is_secret', 'poller_secret_input_pattern', 'poller_secret_input_key', 'poller_secret_input_methods', 'poller_secret_input_patterns', 'poller_redact_input_secrets', 'poller_redact_input_output', 'exec_poll', 'exec_with_timeout', 'script_server_log_request', 'script_server_log_response', 'script_server_request_secrets', 'script_server_redact_params'] as $function) {
+	foreach (['poller_redact_snmp_secrets', 'poller_input_field_is_secret', 'poller_secret_input_pattern', 'poller_secret_input_key', 'poller_secret_input_methods', 'poller_secret_input_patterns', 'poller_redact_input_secrets', 'poller_redact_input_output', 'poller_log_level_enabled', 'script_server_log_level_enabled', 'exec_poll', 'exec_with_timeout', 'script_server_log_request', 'script_server_log_response', 'script_server_request_secrets', 'script_server_redact_params'] as $function) {
 		\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/poller.php', $function, __NAMESPACE__);
 	}
 }
@@ -155,6 +164,36 @@ test('an input field is secret by its data name or its SNMP credential type code
 	'cred'                 => ['cred', '', true],
 	'creds'                => ['creds', '', true],
 	'auth'                 => ['auth', '', true],
+	'pass'                 => ['pass', '', true],
+	'pass at the end'      => ['db_pass', '', true],
+	'authpass'             => ['authpass', '', true],
+	'privpass'             => ['PrivPass', '', true],
+	'userpass'             => ['userpass', '', true],
+	'mypass'               => ['mypass', '', true],
+	'pass_word'            => ['pass_word', '', true],
+	'token value'          => ['token_value', '', true],
+	'community str'        => ['communitystr', '', true],
+	'pass with a number'   => ['pass2', '', true],
+	'password in a word'   => ['dbpassword', '', true],
+	'passcode'             => ['passcode', '', true],
+	'pwd at the end'       => ['db_pwd', '', true],
+	'token at the end'     => ['access_token', '', true],
+	'token alone'          => ['token', '', true],
+	'community at the end' => ['snmp_community', '', true],
+	'community string'     => ['community_string', '', true],
+	'authorization'        => ['Authorization', '', true],
+	'auth_header'          => ['auth_header', '', true],
+	'http_auth'            => ['http_auth', '', true],
+	'basic_auth'           => ['basic_auth', '', true],
+	'authpw'               => ['authpw', '', true],
+	'privpw'               => ['privpw', '', true],
+	'pw suffix'            => ['snmp_pw', '', true],
+	'encryption_key'       => ['encryption_key', '', true],
+	'shared_key'           => ['shared_key', '', true],
+	'client_key'           => ['client_key', '', true],
+	'signing_key'          => ['signing_key', '', true],
+	'jwt'                  => ['jwt', '', true],
+	'otp'                  => ['otp', '', true],
 	'snmp_community code'  => ['arg1', 'snmp_community', true],
 	'upper case code'      => ['arg1', 'SNMP_PASSWORD', true],
 	'priv passphrase code' => ['arg1', 'snmp_priv_passphrase', true],
@@ -171,6 +210,28 @@ test('an input field is secret by its data name or its SNMP credential type code
 	'cred in a word'       => ['credit', '', false],
 	'private'              => ['private', '', false],
 	'ssh'                  => ['ssh_port', '', false],
+	'passive'              => ['passive', '', false],
+	'bypass'               => ['bypass', '', false],
+	'compass'              => ['compass', '', false],
+	'encompass'            => ['encompass', '', false],
+	'overpass'             => ['overpass', '', false],
+	'trespass'             => ['trespass', '', false],
+	'pass_count'           => ['pass_count', '', false],
+	'passthrough'          => ['passthrough', '', false],
+	'tokens'               => ['tokens', '', false],
+	'token_count'          => ['token_count', '', false],
+	'token_type'           => ['token_type', '', false],
+	'pwd_dir'              => ['pwd_dir', '', false],
+	'community_name'       => ['community_name', '', false],
+	'comm'                 => ['comm', '', false],
+	'cookie'               => ['cookie', '', false],
+	'session_id'           => ['session_id', '', false],
+	'pin'                  => ['pin', '', false],
+	'jwt in a word'        => ['jwt_alg', '', false],
+	'otp in a word'        => ['hotplug', '', false],
+	'client key id'        => ['client_key_id', '', false],
+	'authorization level'  => ['authorization_level', '', false],
+	'pw in the middle'     => ['x_pw_len', '', false],
 	'section'              => ['section', '', false],
 	'index'                => ['index', 'index_value', false],
 ]);
@@ -526,6 +587,98 @@ test('every quoted word is masked when a pattern cannot be evaluated', function 
 	'the words can be found'    => ['300', '/c' . str_repeat('/d', 1000), '/c' . str_repeat('/d', 1000) . "/scripts/limit.sh '********' '********' ok"],
 	'the words cannot be found' => ['1', '/c', '********'],
 ]);
+
+test('a name that cannot be tested is taken as secret, and a pattern that cannot be built masks every quoted word', function () {
+	$before = [ini_get('pcre.jit'), ini_get('pcre.backtrack_limit')];
+
+	ini_set('pcre.jit', '0');
+	ini_set('pcre.backtrack_limit', '1');
+
+	try {
+		$secret  = @poller_input_field_is_secret('a_long_name_of_a_field_that_is_not_a_secret_at_all', '');
+		$pattern = @poller_secret_input_pattern('<path_cacti>/scripts/limit.sh <host> <password> ok', [['data_name' => 'host', 'type_code' => ''], ['data_name' => 'password', 'type_code' => '']]);
+	} finally {
+		ini_set('pcre.jit', (string) $before[0]);
+		ini_set('pcre.backtrack_limit', (string) $before[1]);
+	}
+
+	expect($secret)->toBeTrue()
+		->and($pattern)->toBe(['pattern' => '', 'secret' => true, 'prefix' => ''])
+		->and(poller_redact_input_secrets("/c/scripts/limit.sh 'host1' 'hidden' ok", [$pattern]))->toBe(["/c/scripts/limit.sh '********' '********' ok", ['hidden', 'host1']]);
+});
+
+test('the output of a script is withheld when the words of its command cannot be found', function () {
+	$patterns = input_secret_patterns('<path_cacti>/scripts/limit.sh <host> <password> ok', ['host', 'password']);
+	$before   = [ini_get('pcre.jit'), ini_get('pcre.backtrack_limit')];
+
+	ini_set('pcre.jit', '0');
+	ini_set('pcre.backtrack_limit', '1');
+
+	try {
+		$masked = @poller_redact_input_secrets("/c/scripts/limit.sh 'host1' 'hidden' ok", $patterns);
+	} finally {
+		ini_set('pcre.jit', (string) $before[0]);
+		ini_set('pcre.backtrack_limit', (string) $before[1]);
+	}
+
+	// no values: the output is withheld whole, and an empty output stays empty
+	expect($masked)->toBe(['********', null])
+		->and(poller_redact_input_output('no login for hidden', $masked[1]))->toBe('********')
+		->and(poller_redact_input_output('42', $masked[1], ['snmp_community' => 'c0mmunity']))->toBe('********')
+		->and(poller_redact_input_output('', $masked[1]))->toBe('');
+});
+
+test('a long value with many quotes beside a secret field keeps the field and the output masked', function (string $jit, int $repeats) {
+	$neighbour = \cacti_escapeshellarg(str_repeat("a'", $repeats));
+	$command   = "/usr/bin/php -q /c/scripts/in.php $neighbour '6379' 'hidden-value' ok";
+	$before    = ini_get('pcre.jit');
+
+	ini_set('pcre.jit', $jit);
+
+	try {
+		[$masked, $values] = @poller_redact_input_secrets($command);
+		$script            = @poller_redact_input_secrets("/c/scripts/other.sh $neighbour 'hidden-value'", null, ['snmp_query_id' => 0, 'arg1' => "/c/scripts/other.sh $neighbour 'hidden-value'"]);
+		$request           = @script_server_request_secrets("/c/scripts/ss_in.php ss_in $neighbour 'value2' 'hidden-value'");
+	} finally {
+		ini_set('pcre.jit', (string) $before);
+	}
+
+	// the field by its position, with the value beside it as it was
+	expect($masked)->toBe("/usr/bin/php -q /c/scripts/in.php $neighbour '6379' '********' ok")
+		->and($values)->toBe(['hidden-value'])
+		->and(poller_redact_input_output('no login for hidden-value', $values))->toBe('no login for ********');
+
+	// every quoted word of a command that no method produces
+	expect($script[0])->toBe("/c/scripts/other.sh '********' '********'")
+		->and($script[1])->toContain('hidden-value');
+
+	expect($request)->toContain('hidden-value');
+})->with([
+	'pcre.jit on'               => ['1', 12300],
+	'pcre.jit on, a megabyte'   => ['1', 250000],
+	'pcre.jit off'              => ['0', 12300],
+	'pcre.jit off, a megabyte'  => ['0', 250000],
+]);
+
+test('the Script Server withholds its result when the values of the request are not known', function () {
+	$before = [ini_get('pcre.jit'), ini_get('pcre.backtrack_limit')];
+
+	ini_set('pcre.jit', '0');
+	ini_set('pcre.backtrack_limit', '1');
+
+	try {
+		$values = @script_server_request_secrets("/c/scripts/ss_in.php ss_in 'host1' 'value2' 'hidden-value'");
+
+		@script_server_log_response(1, 9, 'no login for hidden-value', true, "/c/scripts/ss_in.php ss_in 'host1' 'value2' 'hidden-value'");
+	} finally {
+		ini_set('pcre.jit', (string) $before[0]);
+		ini_set('pcre.backtrack_limit', (string) $before[1]);
+	}
+
+	expect($values)->toBeNull()
+		->and(implode("\n", $GLOBALS['input_secret_log']))->toContain("CTR[9] RESPONSE:'********'")
+		->and(implode("\n", $GLOBALS['input_secret_log']))->not->toContain('hidden');
+});
 
 test('a failing script that repeats its secret field has it masked in the output and in stderr', function (string $secret, string $output, string $stderr) {
 	$directory = sys_get_temp_dir() . '/cacti-input-secret-' . bin2hex(random_bytes(6));

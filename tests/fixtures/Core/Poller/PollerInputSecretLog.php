@@ -36,9 +36,10 @@
  * A second set of data sources, INPUT_SECRET_CASES, takes the values and the
  * input strings that are hard to mask, each as a script and as a Script
  * Server function. Their scripts record the arguments that they receive. The
- * output holds the values that are in the log (logged), the recorded arguments
+ * output holds the values that are in the log lines of the poller (logged)
+ * and in those of the Script Server itself (server), the recorded arguments
  * (ran) and the log lines of the cases whose script repeats its value or
- * whose input string was changed after the poller cache was built.
+ * whose data input method was changed after the poller cache was built.
  */
 if (PHP_SAPI !== 'cli') {
 	http_response_code(404);
@@ -49,8 +50,9 @@ if (PHP_SAPI !== 'cli') {
 const INPUT_SECRET_VALUE = 'Fld-Value-4821';
 
 // case => the fields of the input string, the custom data of the data source
-// (a field that is not listed has none), and for the stale case the input
-// string that replaces the first one after the poller cache is built
+// (a field that is not listed has none), and the change that is made to the
+// data input method after the poller cache is built: other fields, other text
+// in the input string, or an input field that is removed
 const INPUT_SECRET_CASES = [
 	'quote'     => ['<host> <password>', ['host' => '127.0.0.1', 'password' => "it's 'Tok01Zq' x"]],
 	'dquote'    => ['<host> <password>', ['host' => '127.0.0.1', 'password' => 'say "Tok02Zq" x']],
@@ -64,10 +66,13 @@ const INPUT_SECRET_CASES = [
 	'first'     => ['<password> <host> <port>', ['host' => '127.0.0.1', 'port' => '6379', 'password' => 'Tok10Zq']],
 	'last'      => ['<host> <port> <password>', ['host' => '127.0.0.1', 'port' => '6379', 'password' => 'Tok11Zq']],
 	'two'       => ['<password> <host> <api_token>', ['host' => '127.0.0.1', 'password' => 'Tok12Zq', 'api_token' => 'Tok13Zq']],
-	'stale'     => ['<password> <host>', ['host' => '127.0.0.1', 'password' => 'Tok14Zq'], '<host> <port> <password>'],
+	'stale'     => ['<password> <host>', ['host' => '127.0.0.1', 'password' => 'Tok14Zq'], ['fields' => '<host> <port> <password>']],
 	'echo'      => ['<host> <password>', ['host' => '127.0.0.1', 'password' => 'Tok15Zq']],
 	'short'     => ['<host> <password>', ['host' => '127.0.0.1', 'password' => 'zq9']],
 	'pair'      => ['<host> <password>', ['host' => '127.0.0.1', 'password' => 'Tok16Zq']],
+	'moved'     => ['<host> <password>', ['host' => '127.0.0.1', 'password' => 'Tok17Zq'], ['replace' => ['secret_case.php' => 'secret_moved.php']]],
+	'dropped'   => ['<host> <password>', ['host' => '127.0.0.1', 'password' => 'Tok18Zq'], ['remove' => 'password']],
+	'prefix'    => ['<host> <password>', ['host' => '127.0.0.1', 'password' => 'Tok19Zq'], ['replace' => ['<path_php_binary> -q ' => '/usr/bin/env php ', '<path_cacti>/scripts/ss_' => '/opt/cacti/scripts/ss_']]],
 ];
 
 if (getenv('INPUT_SECRET_ROOT')) {
@@ -158,7 +163,11 @@ if (getenv('INPUT_SECRET_ROOT')) {
 
 			// the poller cache keeps the command of the first input string
 			if (isset($definition[2])) {
-				db_execute_prepared('UPDATE data_input SET input_string = ? WHERE id = ?', [$script . $definition[2], $data_input_id]);
+				$replace = $definition[2]['replace'] ?? [];
+				$changed = str_replace(array_keys($replace), array_values($replace), $script . ($definition[2]['fields'] ?? $definition[0]));
+
+				db_execute_prepared('UPDATE data_input SET input_string = ? WHERE id = ?', [$changed, $data_input_id]);
+				db_execute_prepared('DELETE FROM data_input_fields WHERE data_input_id = ? AND data_name = ?', [$data_input_id, $definition[2]['remove'] ?? '']);
 			}
 		}
 	}
@@ -201,7 +210,7 @@ $remove = static function (string $directory) use (&$remove) : void {
 };
 
 try {
-	$admin->exec("CREATE DATABASE $name");
+	$admin->exec("CREATE DATABASE $name"); // NOSONAR: the name is made above from a fixed prefix and hexadecimal digits
 
 	$connection = new PDO("mysql:host=$hostname;port=$port;charset=utf8mb4;dbname=$name", $user, $password, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 	$connection->exec("SET SESSION sql_mode = ''");
@@ -312,9 +321,13 @@ try {
 		$log    = (string) file_get_contents($work . '/log/cacti.log');
 		$lines  = [];
 		$cases  = [];
+		$parts  = ['poller' => '', 'server' => ''];
 
 		foreach (explode(PHP_EOL, $log) as $line) {
-			$case = preg_match('/secret_case\b.*\b(stale|echo|short|pair)\b/', $line) === 1;
+			$case = preg_match('/secret_case\b.*\b(stale|echo|short|pair|moved|dropped|prefix)\b/', $line) === 1;
+
+			// the lines that the Script Server writes itself, and all others
+			$parts[preg_match('/^\S+ \S+ - PHPSVR /', $line) === 1 ? 'server' : 'poller'] .= $line . PHP_EOL;
 
 			if ($case || str_contains($line, 'input_secret')) {
 				// leave out the time and the parts that differ from run to run
@@ -329,9 +342,13 @@ try {
 			}
 		}
 
-		$logged = array_keys(array_filter($needles, static function (array $values) use ($log) : bool {
-			return str_replace($values, '', $log) !== $log;
-		}));
+		$logged = [];
+
+		foreach ($parts as $part => $text) {
+			$logged[$part] = array_keys(array_filter($needles, static function (array $values) use ($text) : bool {
+				return str_replace($values, '', $text) !== $text;
+			}));
+		}
 
 		$ran = array_filter(explode(PHP_EOL, (string) file_get_contents($work . '/log/args.log')));
 
@@ -339,12 +356,12 @@ try {
 		sort($cases);
 		sort($ran);
 
-		$result[$label] = ['status' => $status, 'secret' => substr_count($log, INPUT_SECRET_VALUE), 'lines' => $lines, 'logged' => $logged, 'ran' => array_map('json_decode', $ran), 'cases' => $cases];
+		$result[$label] = ['status' => $status, 'secret' => substr_count($log, INPUT_SECRET_VALUE), 'lines' => $lines, 'logged' => $logged['poller'], 'server' => $logged['server'], 'ran' => array_map('json_decode', $ran), 'cases' => $cases];
 	}
 
 	print json_encode($result) . PHP_EOL;
 } finally {
-	$admin->exec("DROP DATABASE IF EXISTS $name");
+	$admin->exec("DROP DATABASE IF EXISTS $name"); // NOSONAR: the name is made above from a fixed prefix and hexadecimal digits
 
 	if (is_dir($work)) {
 		$remove($work);

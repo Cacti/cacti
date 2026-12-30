@@ -277,11 +277,17 @@ if ($active_profiles != 1) {
 	// columns, and FETCH_ASSOC collapses them to one key (last table wins). Selecting
 	// pi.* keeps poller_item's cached copies authoritative instead of silently reading
 	// host's live values. h./s.disabled are only referenced in the WHERE below, not in
-	// PHP, but are aliased distinctly here in case that changes.
+	// PHP, but are aliased distinctly here in case that changes.  dl.snmp_query_id
+	// tells the log masking whether a script item was made from the input string
+	// of a data input method (0) or by a Data Query; it is null on a remote poller
+	// that has not yet received the row.
 	$poller_items = db_fetch_assoc_prepared('SELECT ' . SQL_NO_CACHE . " pi.*,
 			h.disabled AS host_disabled,
-			s.disabled AS site_disabled
+			s.disabled AS site_disabled,
+			dl.snmp_query_id
 			FROM poller_item AS pi
+			LEFT JOIN data_local AS dl
+			ON dl.id = pi.local_data_id
 			LEFT JOIN host AS h
 			ON h.id = pi.host_id
 			LEFT JOIN sites AS s
@@ -309,8 +315,11 @@ if ($active_profiles != 1) {
 } else {
 	$poller_items = db_fetch_assoc_prepared('SELECT ' . SQL_NO_CACHE . " pi.*,
 		h.disabled AS host_disabled,
-		s.disabled AS site_disabled
+		s.disabled AS site_disabled,
+		dl.snmp_query_id
 		FROM poller_item AS pi
+		LEFT JOIN data_local AS dl
+		ON dl.id = pi.local_data_id
 		LEFT JOIN host AS h
 		ON h.id = pi.host_id
 		LEFT JOIN sites AS s

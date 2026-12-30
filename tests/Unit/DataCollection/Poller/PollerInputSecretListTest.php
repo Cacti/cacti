@@ -17,13 +17,13 @@
  * input methods.  A remote poller receives its poller items when they are
  * saved and the data input tables with the full sync only, so it reads the
  * methods from the main database.  While there is no list of methods, every
- * quoted word of a command is masked.
+ * quoted word of a command is masked, and the log says so once.
  *
  * The production functions are loaded unchanged into a fixture namespace of
  * their own, so that the list starts empty; only logging and the database are
  * replaced.  The list is kept for the process once it is read, so the tests
- * run in the order of the states: no main database, a read that fails, a read
- * that succeeds.
+ * run in the order of the states: no main database, then a read that
+ * succeeds.  PollerInputSecretReadFailureTest.php has the read that fails.
  */
 
 namespace CactiPollerInputSecretListFixture;
@@ -88,54 +88,67 @@ afterEach(function () {
 	}
 });
 
-test('a remote poller without its main database masks every quoted word of a command', function () {
+test('a remote poller without its main database masks every quoted word of a command and says so once', function () {
 	$GLOBALS['remote_db_cnn_id'] = false;
 
-	// its own copy of the methods is not read
+	// neither its own copy of the methods nor the main one is read
 	expect(poller_redact_input_secrets("/c/scripts/in.php 'host1' 'hidden-value' ok"))->toBe(["/c/scripts/in.php '********' '********' ok", ['hidden-value', 'host1']])
 		->and(poller_redact_input_secrets("/c/scripts/plain.php 'host1' '6379'")[0])->toBe("/c/scripts/plain.php '********' '********'")
 		->and(poller_redact_input_secrets('C:/c/scripts/new.php "host1" "hidden value"')[0])->toBe('C:/c/scripts/new.php "********" "********"')
 		->and(poller_redact_input_secrets('/c/scripts/query.pl host1 get')[0])->toBe('/c/scripts/query.pl host1 get')
-		->and($GLOBALS['input_list_reads'])->toBe([])
-		->and($GLOBALS['input_list_log'])->toBe([]);
-});
+		->and(poller_secret_input_patterns("/c/scripts/in.php 'host1'"))->toBeNull()
+		->and($GLOBALS['input_list_reads'])->toBe([]);
 
-test('a read of the methods that fails is not kept and masks every quoted word of a command', function () {
-	$GLOBALS['input_list_fail'] = true;
-
-	expect(poller_redact_input_secrets("/c/scripts/in.php 'host1' 'hidden-value' ok")[0])->toBe("/c/scripts/in.php '********' '********' ok")
-		->and(poller_redact_input_secrets("/c/scripts/plain.php 'host1' '6379'")[0])->toBe("/c/scripts/plain.php '********' '********'")
-		->and(poller_secret_input_patterns("/c/scripts/in.php 'host1'"))->toBeNull();
-
-	// each call tried the read again, and the log has one notice
-	expect($GLOBALS['input_list_reads'])->toHaveCount(3)
-		->and($GLOBALS['input_list_log'])->toHaveCount(1)
-		->and($GLOBALS['input_list_log'][0])->toStartWith('WARNING: Unable to read the Data Input Methods.');
+	// one notice for the five commands, without a command or a value in it
+	expect($GLOBALS['input_list_log'])->toBe(['WARNING: Unable to read the Data Input Methods.  Every quoted argument of a script is masked in the log until they can be read.']);
 });
 
 test('a remote poller reads the methods from its main database and keeps them', function () {
-	$reads = count($GLOBALS['input_list_reads']);
-
 	// the secret field by its position, and a command of another shape whole
 	expect(poller_redact_input_secrets("/c/scripts/in.php 'host1' 'hidden-value' ok"))->toBe(["/c/scripts/in.php 'host1' '********' ok", ['hidden-value']])
 		->and(poller_redact_input_secrets("/c/scripts/in.php 'hidden-value' 'host1'")[0])->toBe("/c/scripts/in.php '********' '********'")
-		->and($GLOBALS['input_list_reads'])->toHaveCount($reads + 1)
-		->and($GLOBALS['input_list_reads'][$reads])->toBe($this->main)
+		->and($GLOBALS['input_list_reads'])->toBe([$this->main])
 		->and($GLOBALS['input_list_log'])->toBe([]);
 
 	// the list is kept, also when a later read would fail
 	$GLOBALS['input_list_fail'] = true;
 
 	expect(poller_redact_input_secrets("/c/scripts/in.php 'host2' 'hidden-value' ok")[0])->toBe("/c/scripts/in.php 'host2' '********' ok")
-		->and($GLOBALS['input_list_reads'])->toHaveCount($reads + 1);
+		->and($GLOBALS['input_list_reads'])->toHaveCount(1);
 });
 
 test('a command that no method with a secret field can have made is not changed', function () {
 	// a method without a secret field, and the command of a script Data Query
 	expect(poller_redact_input_secrets("/c/scripts/plain.php 'host1' '6379'"))->toBe(["/c/scripts/plain.php 'host1' '6379'", []])
 		->and(poller_redact_input_secrets('/c/scripts/query.pl \'host1\' get in "eth0"'))->toBe(['/c/scripts/query.pl \'host1\' get in "eth0"', []])
-		->and(poller_secret_input_patterns("/c/scripts/plain.php 'host1' '6379'"))->toHaveCount(1);
+		->and(poller_secret_input_patterns("/c/scripts/plain.php 'host1' '6379'"))->toHaveCount(1)
+		->and(poller_secret_input_patterns("/c/scripts/plain.php 'host1' '6379'", true))->toHaveCount(2);
 });
+
+test('a command that was made from an input string and that no current method produces has every quoted word masked', function (string $command, string $masked) {
+	// the command of a poller item whose data source has no Data Query
+	expect(poller_redact_input_secrets($command, null, ['snmp_query_id' => '0', 'arg1' => $command])[0])->toBe($masked);
+
+	// a Data Query item, an item without the column, a row that a remote poller
+	// does not have yet, and a recache command beside such an item
+	expect(poller_redact_input_secrets($command, null, ['snmp_query_id' => '3', 'arg1' => $command])[0])->toBe($command)
+		->and(poller_redact_input_secrets($command, null, ['arg1' => $command])[0])->toBe($command)
+		->and(poller_redact_input_secrets($command, null, ['snmp_query_id' => null, 'arg1' => $command])[0])->toBe($command)
+		->and(poller_redact_input_secrets($command, null, ['snmp_query_id' => '0', 'arg1' => "/c/scripts/item.php 'host1'"])[0])->toBe($command)
+		->and(poller_redact_input_secrets($command)[0])->toBe($command);
+})->with([
+	'the script of the method was changed'  => ["/c/scripts/old.php 'host1' 'hidden-value' ok", "/c/scripts/old.php '********' '********' ok"],
+	'the method lost its secret field'      => ["/c/scripts/plain.php 'host1' '6379' 'hidden-value'", "/c/scripts/plain.php '********' '********' '********'"],
+	'the interpreter was changed, on win32' => ['C:/php/php.exe -q C:/c/old.php "host1" "hidden value"', 'C:/php/php.exe -q C:/c/old.php "********" "********"'],
+]);
+
+test('a command that a current method produces is masked by position, whether or not its origin is known', function (string $command, array $masked) {
+	expect(poller_redact_input_secrets($command, null, ['snmp_query_id' => '0', 'arg1' => $command]))->toBe($masked);
+})->with([
+	'a method with a secret field'    => ["/c/scripts/in.php 'host1' 'hidden-value' ok", ["/c/scripts/in.php 'host1' '********' ok", ['hidden-value']]],
+	'a method without a secret field' => ["/c/scripts/plain.php 'host1' '6379'", ["/c/scripts/plain.php 'host1' '6379'", []]],
+	'another installation path'       => ["/opt/cacti/scripts/plain.php 'host1' ''", ["/opt/cacti/scripts/plain.php 'host1' ''", []]],
+]);
 
 test('a method that names no script is compared with every command', function () {
 	// two quoted words alone are a command of the third method
