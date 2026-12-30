@@ -811,7 +811,7 @@ function performTestConnection(csrfRetry) {
 	}
 
 	const installJson = JSON.parse(`{"data":{"step":"${STEP_TEST_REMOTE}"}, "__csrf_magic":"${csrfMagicToken}"}`);
-	url = 'step_json.php'; //?data=' + installData;
+	const url = 'step_json.php';
 
 	$.post(url, installJson)
 		.done(function(data) {

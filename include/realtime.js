@@ -240,7 +240,7 @@ function setFilters() {
 
 function restorePageRefresh() {
 	clearTimeout(realtimeTimer);
-	refreshMSeconds = originalRefresh;
+	globalThis.refreshMSeconds = originalRefresh;
 	setupPageTimeout();
 }
 

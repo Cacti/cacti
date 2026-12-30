@@ -21,8 +21,10 @@
   +-------------------------------------------------------------------------+
 */
 
-select2Setup = {
-	displayDefaultLabel : true
+if (typeof select2Setup === 'undefined') {
+	globalThis.select2Setup = { displayDefaultLabel: true };
+} else {
+	select2Setup.displayDefaultLabel = true;
 }
 
 /* registry object to use separate namespaces */
@@ -311,7 +313,7 @@ function updateAjaxAnchors() {
 		}
 
 		if (href != null) {
-			pageName = basename(href);
+			globalThis.pageName = basename(href);
 		}
 
 		/* close the console navigation afterward, keeping box state and buttons in step */
@@ -1190,7 +1192,7 @@ function loadScript(className, url='') {
 	if(!urlPath) {
 		let location = window.location.pathname;
 		let dirname = location.substring(0, location.lastIndexOf("/") + 1);
-		urlPath = (dirname.search('/install/') !== -1) ? dirname + '../' : dirname;
+		globalThis.urlPath = (dirname.search('/install/') !== -1) ? dirname + '../' : dirname;
 	}
 
 	if(mdw.cache.classes.includes(className) === false) {
