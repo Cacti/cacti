@@ -1039,6 +1039,17 @@ function save_user_settings(mixed $user = null) : void {
 }
 
 /**
+ * Determines if the given user is both the session user and the guest
+ * account. An administrator or a script that names the guest account is not
+ * a guest session.
+ *
+ * @param mixed $user The id of the user whose settings are about to change
+ */
+function is_guest_session_user(mixed $user) : bool {
+	return !empty($_SESSION[SESS_USER_ID]) && $user == $_SESSION[SESS_USER_ID] && $user == get_guest_account();
+}
+
+/**
  * set_user_setting - sets/updates a user setting with the given value.
  *
  * @param string $config_name The name of the configuration setting as specified $settings array
@@ -1050,6 +1061,14 @@ function set_user_setting(string $config_name, mixed $value, mixed $user = null)
 
 	// Passed user id, or session id, or else 0
 	$user ??= $_SESSION[SESS_USER_ID] ?? 0;
+
+	// Every anonymous visitor shares the guest account, so a choice made in a
+	// guest session stays in that session and the stored settings do not change.
+	if (is_guest_session_user($user)) {
+		$_SESSION[OPTIONS_USER][$config_name] = $value;
+
+		return;
+	}
 
 	if ($user == 0) {
 		$mode = isset($_SESSION[SESS_USER_ID]) ? 'WEBUI' : 'POLLER';
@@ -1115,7 +1134,7 @@ function clear_user_setting(string $config_name, mixed $user = null) : void {
 	// users must have cacti user auth turned on to use this, or the guest account must be active
 	$effective_uid = $user ?? ($_SESSION[SESS_USER_ID] ?? 0);
 
-	if (db_table_exists('settings_user')) {
+	if (!is_guest_session_user($effective_uid) && db_table_exists('settings_user')) {
 		db_execute_prepared('DELETE FROM settings_user
 			WHERE name = ?
 			AND user_id = ?',
