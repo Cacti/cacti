@@ -40,7 +40,7 @@ return [
 	'package_repos'          => ['file' => 'package_repos.php', 'handler' => 'form_actions', 'request' => ['drp_action' => '2', 'selected_items' => '[900]'], 'change' => 'repo_disable'],
 	'pollers'                => ['file' => 'pollers.php', 'handler' => 'form_actions', 'request' => ['drp_action' => '1', 'selected_items' => $item], 'change' => 'db_execute'],
 	'reports'                => ['file' => 'lib/html_reports.php', 'handler' => 'reports_form_actions', 'request' => ['drp_action' => '99', 'selected_items' => serialize(['reports_900'])], 'change' => 'db_execute_prepared'],
-	'sites'                  => ['file' => 'sites.php', 'handler' => 'form_actions', 'request' => ['drp_action' => '1', 'selected_items' => $item], 'change' => 'db_execute'],
+	'sites'                  => ['file' => 'sites.php', 'handler' => 'form_actions', 'request' => ['drp_action' => '1', 'selected_items' => $item], 'change' => 'SiteService::delete'],
 	'user_admin'             => ['file' => 'user_admin.php', 'handler' => 'form_actions', 'request' => ['drp_action' => '4', 'selected_items' => $item], 'change' => 'user_disable'],
 	'user_group_admin'       => ['file' => 'user_group_admin.php', 'handler' => 'form_actions', 'request' => ['drp_action' => '1', 'selected_items' => $item], 'change' => 'user_group_remove'],
 	'vdef'                   => ['file' => 'vdef.php', 'handler' => 'vdef_form_actions', 'request' => ['drp_action' => '1', 'selected_items' => $item], 'change' => 'db_execute'],
