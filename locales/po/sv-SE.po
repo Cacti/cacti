@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
 "POT-Creation-Date: 2024-12-11 09:12-0500\n"
-"PO-Revision-Date: 2026-12-27 13:18+0000\n"
+"PO-Revision-Date: 2026-12-30 16:23+0000\n"
 "Last-Translator: Daniel Nylander <daniel@danielnylander.se>\n"
 "Language-Team: Swedish <https://translate.cacti.net/projects/cacti/core/sv/>"
 "\n"
@@ -14619,7 +14619,9 @@ msgstr "Säkerhetskopieringskatalog för RRD-filer"
 
 #: include/global_settings.php:2830
 msgid "If this directory is not empty, then your original RRDfiles will be backed up to this location."
-msgstr "Ange katalogen där de ursprungliga RRD-filerna ska säkerhetskopieras."
+msgstr ""
+"Om katalogen inte är tom säkerhetskopieras de ursprungliga RRD-filerna till "
+"den."
 
 #: include/global_settings.php:2837
 msgid "Batch Spike Kill Settings"
@@ -15604,7 +15606,7 @@ msgstr ""
 msgid "%s authenticated by Web Server, but both Template and Guest Users are not defined in Cacti."
 msgstr ""
 "%s autentiserades av webbservern, men varken mallanvändare eller "
-"gästanvändare är definierad i Cacti."
+"gästanvändare har definierats i Cacti."
 
 #: lib/auth.php:3917
 #, php-format
@@ -18477,7 +18479,7 @@ msgstr "MySQL – inställningar"
 msgid "These MySQL performance tuning settings will help your Cacti system perform better without issues for a longer time."
 msgstr ""
 "Dessa MySQL-inställningar för prestandajustering hjälper Cacti-systemet att "
-"fungera bättre under längre tid."
+"fungera bättre och problemfritt under längre tid."
 
 #: lib/installer.php:2203
 msgid "Recommended MySQL System Variable Settings"
