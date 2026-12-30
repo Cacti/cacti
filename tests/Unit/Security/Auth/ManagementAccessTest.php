@@ -904,6 +904,12 @@ test('an aggregate request is refused when the permission or its aggregate graph
 		->and($edit(MANAGEMENT_ADMIN, ['action' => 'item_edit', 'aggregate_graph_id' => 71, 'id' => 500], 'SELECT local_graph_id FROM aggregate_graphs'))->toMatchArray(['reached' => [], 'messages' => ['permission_denied']]);
 });
 
+test('a save that names no form changes nothing and returns to the edit page', function () : void {
+	/* the edit page then checks the permission for graph 17 */
+	expect(management_aggregate(MANAGEMENT_RESTRICTED, ['action' => 'save', 'id' => 17]))
+		->toBe(['reached' => [], 'messages' => [], 'location' => 'Location: aggregate_graphs.php?action=edit&id=17']);
+});
+
 test('the overrides of an aggregate template need no graph permission', function () : void {
 	/* the form keeps the graph that was edited last, which the user may not manage */
 	$request = ['aggregate_template_id' => 40, 'aggregate_graph_id' => 0, 'local_graph_id' => 17];
