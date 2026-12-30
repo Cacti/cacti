@@ -182,7 +182,7 @@ foreach ([
 	'cacti_log', 'cacti_debug_backtrace', 'object_cache_get_totals', 'object_cache_update_totals', 'draw_hosts_filter', 'host_validate_vars', 'form_start', 'html_start_box', 'html_end_box', 'form_end',
 	'cacti_escapeshellcmd', 'cacti_escapeshellarg', 'form_snmp_secret_value', 'automation_log', 'escape_page_action',
 ] as $name) {
-	eval('namespace ' . __NAMESPACE__ . '; function ' . $name . '(mixed ...$args) : mixed { return ""; }');
+	eval('namespace ' . __NAMESPACE__ . '; function ' . $name . '(mixed ...$args) : mixed { return ""; }'); // NOSONAR: the name comes from the fixed list above, not input
 }
 
 // these functions record that the request reached them
@@ -192,7 +192,7 @@ foreach ([
 	'api_device_enable_devices', 'api_device_disable_devices', 'api_device_change_options', 'api_device_clear_statistics',
 	'api_device_sync_device_templates', 'api_device_remove_multi', 'api_tree_item_save',
 ] as $name) {
-	eval('namespace ' . __NAMESPACE__ . '; function ' . $name . '(mixed ...$args) : mixed { reached(\'' . $name . '\', ...$args); return true; }');
+	eval('namespace ' . __NAMESPACE__ . '; function ' . $name . '(mixed ...$args) : mixed { reached(\'' . $name . '\', ...$args); return true; }'); // NOSONAR: the name comes from the fixed list above, not input
 }
 
 $slices = [
