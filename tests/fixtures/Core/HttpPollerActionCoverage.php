@@ -525,12 +525,12 @@ cacti_fixture_source_function($root . '/lib/poller.php', 'script_server_close', 
 cacti_fixture_source_function($root . '/lib/poller.php', 'poller_redact_snmp_secrets', __NAMESPACE__);
 
 // No script data input method of this fixture has a secret input field.
-function poller_redact_input_secrets(string $command) : array {
-	return [$command, []];
+function poller_redact_script_item(string $command, array $item, string $reply, mixed $output, string $stored = '') : array {
+	return [$command, (string) $output, $stored];
 }
 
-function poller_redact_input_output(string $output, array $values) : string {
-	return $output;
+function poller_log_level_enabled(mixed $level) : bool {
+	return true;
 }
 cacti_fixture_source_function($root . '/cmd.php', 'collect_device_data', __NAMESPACE__);
 cacti_fixture_source_function($root . '/cmd.php', 'http_prefetch_items', __NAMESPACE__);

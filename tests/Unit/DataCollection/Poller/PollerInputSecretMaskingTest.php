@@ -40,8 +40,9 @@ function cacti_log($string, $output = false, $environ = 'CMDPHP', $level = '') {
 // the input fields of four data input methods: a script and a Script Server
 // function with a secret field, a script without one, and a script whose
 // secret field is not in its input string
-function db_fetch_assoc_prepared($sql, $params = []) {
+function db_fetch_assoc_prepared($sql, $params = [], $log = true, $db_conn = false) {
 	$GLOBALS['input_secret_queries']++;
+	$GLOBALS['input_secret_conn'] = $db_conn;
 
 	$rows = [];
 
@@ -65,7 +66,7 @@ function db_fetch_assoc($sql) {
 }
 
 if (!function_exists(__NAMESPACE__ . '\\poller_redact_input_secrets')) {
-	foreach (['poller_redact_snmp_secrets', 'poller_input_field_is_secret', 'poller_secret_input_pattern', 'poller_secret_input_patterns', 'poller_redact_input_secrets', 'poller_redact_input_output', 'exec_poll', 'exec_with_timeout', 'script_server_log_request', 'script_server_log_response', 'script_server_request_secrets', 'script_server_redact_params'] as $function) {
+	foreach (['poller_redact_snmp_secrets', 'poller_input_field_is_secret', 'poller_secret_input_pattern', 'poller_secret_input_key', 'poller_secret_input_methods', 'poller_secret_input_patterns', 'poller_redact_input_secrets', 'poller_redact_input_output', 'exec_poll', 'exec_with_timeout', 'script_server_log_request', 'script_server_log_response', 'script_server_request_secrets', 'script_server_redact_params'] as $function) {
 		\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/poller.php', $function, __NAMESPACE__);
 	}
 }
@@ -261,14 +262,33 @@ test('a data input method has no secret pattern without a secret field in its in
 	'empty input'       => ['', ['password']],
 ]);
 
-test('the patterns are read once for the process', function () {
-	$patterns = poller_secret_input_patterns();
+test('the script of an input string is the last word before its first field', function (string $input_string, string $key) {
+	expect(poller_secret_input_key($input_string))->toBe($key);
+})->with([
+	'php script'         => ['<path_php_binary> -q <path_cacti>/scripts/in.php <host> <port> <password> ok', 'in.php'],
+	'function'           => ['<path_cacti>/scripts/ss_in.php ss_in <host> <password>', 'ss_in'],
+	'field in an option' => ['perl <path_cacti>/scripts/x.pl --pass=<password>', 'x.pl'],
+	'backslashes'        => ['C:\\cacti\\scripts\\x.bat <password>', 'x.bat'],
+	'tabs'               => ["/bin/sh\t/opt/run.sh\t<password>", 'run.sh'],
+	'binary alone'       => ['<path_snmpget> <community>', ''],
+	'field in the name'  => ['<path_cacti>/scripts/<name>.sh <password>', ''],
+	'field first'        => ['<password> /opt/run.sh', ''],
+	'empty'              => ['', ''],
+]);
 
-	// two of the four methods have a secret field in their input string
-	expect($patterns)->toHaveCount(2)
-		->and(array_column($patterns, 'secret'))->toBe([true, true])
-		->and(poller_secret_input_patterns())->toBe($patterns)
-		->and($GLOBALS['input_secret_queries'])->toBe(1);
+test('the methods are read once for the process and found by the script of a command', function () {
+	$in = poller_secret_input_patterns("/usr/bin/php -q /c/scripts/in.php 'host1' '6379' 'value3' ok");
+
+	// two of the four methods have a secret field in their input string, and
+	// a command is compared with those that name one of its words
+	expect($in)->toHaveCount(1)
+		->and($in[0]['secret'])->toBeTrue()
+		->and(poller_secret_input_patterns("/usr/bin/php -q /c/scripts/in.php 'host1'"))->toBe($in)
+		->and(poller_secret_input_patterns("/c/scripts/plain.php 'host1' '6379'"))->toBe([])
+		->and(poller_secret_input_patterns("/c/scripts/unused.php 'host1'"))->toBe([])
+		->and(poller_secret_input_patterns("/c/scripts/in.php\t/c/scripts/ss_in.php ss_in"))->toHaveCount(2)
+		->and($GLOBALS['input_secret_queries'])->toBe(1)
+		->and($GLOBALS['input_secret_conn'])->toBeFalse();
 
 	// the type code makes the second field of the Script Server method secret
 	expect(poller_redact_input_secrets("/c/scripts/ss_in.php ss_in 'host1' 'value2' 'it'\\''s 3'"))->toBe(["/c/scripts/ss_in.php ss_in 'host1' '********' '********'", ["it's 3", 'value2']])

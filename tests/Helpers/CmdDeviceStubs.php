@@ -10,6 +10,7 @@
  * $GLOBALS['cmd_device_reply']   is the Script Server reply.
  * $GLOBALS['cmd_device_reindex'] holds the poller_reindex rows.
  * $GLOBALS['cmd_device_inputs']  holds the input fields of the script data input methods.
+ * $GLOBALS['cmd_device_verbosity'] is the log verbosity, DEBUG when it is not set.
  * $GLOBALS['cmd_device_executed'] records the statements that were executed.
  */
 
@@ -20,7 +21,11 @@ $GLOBALS['cmd_device_reindex'] = [];
 $GLOBALS['cmd_device_inputs'] ??= [];
 
 function read_config_option($name, $force = false) {
-	return ['spine_log_level' => 2][$name] ?? '';
+	return ['spine_log_level' => 2, 'log_verbosity' => $GLOBALS['cmd_device_verbosity'] ?? POLLER_VERBOSITY_DEBUG][$name] ?? '';
+}
+
+function get_selective_log_level() : mixed {
+	return -1;
 }
 
 function debug_level(int $host_id, int $level) : int {

@@ -77,7 +77,7 @@ foreach (['parseArgs', 'script_server_log_token', 'script_server_redact_args', '
 	cacti_fixture_source_function($root . '/lib/script_server.php', $function, __NAMESPACE__);
 }
 
-foreach (['script_server_process_descriptors', 'script_server_log_request', 'script_server_redact_params', 'poller_redact_snmp_secrets', 'poller_input_field_is_secret', 'poller_secret_input_pattern', 'poller_secret_input_patterns', 'poller_redact_input_secrets', 'poller_redact_input_output', 'script_server_request_secrets', 'script_server_log_response', 'exec_poll', 'exec_with_timeout'] as $function) {
+foreach (['script_server_process_descriptors', 'script_server_log_request', 'script_server_redact_params', 'poller_redact_snmp_secrets', 'poller_input_field_is_secret', 'poller_secret_input_pattern', 'poller_secret_input_key', 'poller_secret_input_methods', 'poller_secret_input_patterns', 'poller_redact_input_secrets', 'poller_redact_input_output', 'poller_redact_script_item', 'script_server_log_level_enabled', 'poller_log_level_enabled', 'script_server_request_secrets', 'script_server_log_response', 'exec_poll', 'exec_with_timeout'] as $function) {
 	cacti_fixture_source_function($root . '/lib/poller.php', $function, __NAMESPACE__);
 }
 
@@ -97,6 +97,37 @@ foreach ([
 		$GLOBALS['cmd_device_inputs'][] = ['id' => $id, 'input_string' => $input_string, 'data_name' => $data_name, 'type_code' => $type_code];
 	}
 }
+
+// while the methods cannot be read, every quoted word of a command is masked:
+// on a remote poller without its main database, and after a read that fails
+$inputs    = $GLOBALS['cmd_device_inputs'];
+$poller_id = $GLOBALS['config']['poller_id'] ?? null;
+
+$GLOBALS['config']['poller_id'] = 2;
+$GLOBALS['remote_db_cnn_id']    = false;
+ss_cov_check(poller_redact_input_secrets("/x/scripts/plain_cov.php 'host1'") === ["/x/scripts/plain_cov.php '********'", ['host1']] && ss_cov_log() === '', 'remote poller without its main database');
+
+$GLOBALS['remote_db_cnn_id']  = new \stdClass();
+$GLOBALS['cmd_device_inputs'] = false;
+ss_cov_check(poller_redact_input_secrets("/x/scripts/plain_cov.php 'host1'")[0] === "/x/scripts/plain_cov.php '********'" && poller_secret_input_patterns('/x/scripts/in_cov.php') === null, 'failed read masks every quoted word');
+ss_cov_check(substr_count(ss_cov_log(), 'WARNING: Unable to read the Data Input Methods.') === 1, 'failed read noted once');
+
+$GLOBALS['cmd_device_inputs'] = $inputs;
+ss_cov_check(poller_redact_input_secrets("/x/scripts/plain_cov.php 'host1'") === ["/x/scripts/plain_cov.php 'host1'", []], 'methods read after a failed read');
+
+if ($poller_id === null) {
+	unset($GLOBALS['config']['poller_id']);
+} else {
+	$GLOBALS['config']['poller_id'] = $poller_id;
+}
+
+// the word that names the script of an input string
+ss_cov_check(poller_secret_input_key('<path_php_binary> -q <path_cacti>/scripts/in_cov.php <host> <password>') === 'in_cov.php' && poller_secret_input_key('C:\\x\\in_cov.bat <password>') === 'in_cov.bat' && poller_secret_input_key('<password> /x/in_cov.php') === '', 'script word of an input string');
+
+// a line is written at its level, and a line without a level always
+$GLOBALS['cmd_device_verbosity'] = POLLER_VERBOSITY_LOW;
+ss_cov_check(poller_log_level_enabled('') && poller_log_level_enabled(POLLER_VERBOSITY_LOW) && !poller_log_level_enabled(POLLER_VERBOSITY_MEDIUM), 'log level of a line');
+unset($GLOBALS['cmd_device_verbosity']);
 
 // script_server_dispatch(): one line per reply
 $result = script_server_dispatch(__NAMESPACE__ . '\\ss_cov_quiet', []);
@@ -125,7 +156,7 @@ ss_cov_check(str_contains($log, "PARMS: 'host1', '********', '3:161:500:1:10:<re
 
 // a secret input field is masked by its position in the command, not by its value
 ss_cov_check(poller_input_field_is_secret('arg1', 'SNMP_COMMUNITY') && poller_input_field_is_secret('db_password', '') && !poller_input_field_is_secret('port', ''), 'secret input fields recognised');
-ss_cov_check(count(poller_secret_input_patterns()) === 2 && poller_secret_input_patterns() === poller_secret_input_patterns(), 'input field patterns read once');
+ss_cov_check(count(poller_secret_input_patterns("/x/scripts/in_cov.php 'host1'")) === 1 && count(poller_secret_input_patterns('/x/scripts/in_cov.php /x/scripts/ss_in_cov.php ss_in_cov')) === 2 && poller_secret_input_patterns("/x/scripts/unused_cov.php 'host1'") === [], 'methods found by the script of a command');
 ss_cov_check(poller_redact_input_secrets("/usr/bin/php -q /x/scripts/in_cov.php 'host1' '6379' '6379' ok") === ["/usr/bin/php -q /x/scripts/in_cov.php 'host1' '6379' '********' ok", ['6379']], 'input field masked by position');
 ss_cov_check(poller_redact_input_secrets("/usr/bin/php -q /x/scripts/in_cov.php 'host1' '6379' '' ok")[0] === "/usr/bin/php -q /x/scripts/in_cov.php 'host1' '6379' '' ok", 'empty input field kept');
 ss_cov_check(poller_redact_input_secrets("/x/scripts/plain_cov.php 'host1'") === ["/x/scripts/plain_cov.php 'host1'", []], 'method without a secret field kept');
@@ -243,6 +274,12 @@ $item                        = ['local_data_id' => 4, 'host_id' => 7, 'action' =
 $error_ds                    = [];
 collect_device_data($item, $error_ds, 25);
 ss_cov_check(str_contains(ss_cov_log(), '] SERVER: /usr/bin/php -q /x/scripts/in_cov.php host1 6379 ******** ok, output: 42'), 'data source input field masked');
+
+// a line that the log level drops is not made
+$GLOBALS['cmd_device_verbosity'] = POLLER_VERBOSITY_LOW;
+collect_device_data($item, $error_ds, 25);
+ss_cov_check(ss_cov_log() === '', 'data source line dropped');
+unset($GLOBALS['cmd_device_verbosity']);
 
 // a reply that repeats the password field and the device community
 $GLOBALS['cmd_device_reply'] = 'error: no login for hidden as c0v-community';

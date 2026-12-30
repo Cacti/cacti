@@ -42,12 +42,20 @@ function cacti_log($string, $output = false, $environ = 'CMDPHP', $level = '') {
 	$GLOBALS['cmd_mask_log'][] = $string;
 }
 
+// counts the pattern matches of the functions below, to show what a line that
+// is not written costs
+function preg_match(string $pattern, string $subject, &$matches = null, int $flags = 0, int $offset = 0) : int|false {
+	$GLOBALS['cmd_mask_matches'] = ($GLOBALS['cmd_mask_matches'] ?? 0) + 1;
+
+	return \preg_match($pattern, $subject, $matches, $flags, $offset);
+}
+
 function exec_poll(string $command, int $timeout = 5, array $item = []) : string {
 	return $GLOBALS['cmd_device_reply'] . "\n";
 }
 
 if (!function_exists(__NAMESPACE__ . '\\collect_device_data')) {
-	foreach (['poller_redact_snmp_secrets', 'poller_input_field_is_secret', 'poller_secret_input_pattern', 'poller_secret_input_patterns', 'poller_redact_input_secrets', 'poller_redact_input_output'] as $function) {
+	foreach (['poller_redact_snmp_secrets', 'poller_input_field_is_secret', 'poller_secret_input_pattern', 'poller_secret_input_key', 'poller_secret_input_methods', 'poller_secret_input_patterns', 'poller_redact_input_secrets', 'poller_redact_input_output', 'poller_redact_script_item', 'poller_log_level_enabled', 'script_server_log_level_enabled'] as $function) {
 		\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/poller.php', $function, __NAMESPACE__);
 	}
 
@@ -57,7 +65,9 @@ if (!function_exists(__NAMESPACE__ . '\\collect_device_data')) {
 
 beforeEach(function () {
 	$GLOBALS['cmd_mask_log']           = [];
+	$GLOBALS['cmd_mask_matches']       = 0;
 	$GLOBALS['cmd_device_reindex']     = [];
+	$GLOBALS['cmd_device_verbosity']   = POLLER_VERBOSITY_DEBUG;
 	$GLOBALS['print_data_to_stdout']   = false;
 	$GLOBALS['using_proc_function']    = true;
 	$GLOBALS['pipes']                  = [];
@@ -352,6 +362,114 @@ foreach ([POLLER_ACTION_SCRIPT => 'SCRIPT', POLLER_ACTION_SCRIPT_PHP => 'SERVER'
 		expect($lines)->toHaveCount(2)
 			->and($lines[0])->toEndWith(', output: 42')
 			->and($lines[1])->toEndWith("RECACHE ASSERT FAILED '41=42");
+	});
+}
+
+foreach ([POLLER_ACTION_SCRIPT => 'SCRIPT', POLLER_ACTION_SCRIPT_PHP => 'SERVER'] as $action => $type) {
+	test("cmd.php masks nothing for a $type line that the log level drops", function () use ($action, $type) {
+		$GLOBALS['cmd_device_reply'] = '42';
+
+		$item = [
+			'local_data_id'        => 4,
+			'host_id'              => 7,
+			'action'               => $action,
+			'arg1'                 => "/usr/bin/php -q /opt/cacti/scripts/in.php 'host1' '6379' 'hidden-value' ok",
+			'snmp_community'       => 'c0mmunity',
+			'snmp_password'        => '',
+			'snmp_priv_passphrase' => '',
+		];
+		$error_ds = [];
+
+		$GLOBALS['cmd_device_verbosity'] = POLLER_VERBOSITY_LOW;
+
+		collect_device_data($item, $error_ds, 25);
+
+		expect($GLOBALS['cmd_mask_log'])->toBe([])
+			->and($GLOBALS['cmd_mask_matches'])->toBe(0);
+
+		// the same item at the level of the line
+		$GLOBALS['cmd_device_verbosity'] = POLLER_VERBOSITY_MEDIUM;
+
+		collect_device_data($item, $error_ds, 25);
+
+		expect($GLOBALS['cmd_mask_log'])->toHaveCount(1)
+			->and($GLOBALS['cmd_mask_log'][0])->toEndWith("] $type: /usr/bin/php -q /opt/cacti/scripts/in.php host1 6379 ******** ok, output: 42")
+			->and($GLOBALS['cmd_mask_matches'])->toBeGreaterThan(0);
+	});
+
+	test("cmd.php masks the $type warning that is written at every level", function () use ($action, $type) {
+		$GLOBALS['cmd_device_reply']     = 'no login for hidden-value';
+		$GLOBALS['cmd_device_verbosity'] = POLLER_VERBOSITY_LOW;
+
+		$item = [
+			'local_data_id' => 4,
+			'host_id'       => 7,
+			'action'        => $action,
+			'arg1'          => "/usr/bin/php -q /opt/cacti/scripts/in.php 'host1' '6379' 'hidden-value' ok",
+		];
+		$error_ds = [];
+
+		collect_device_data($item, $error_ds, 25);
+
+		// the warning, and not the line with the timing
+		expect($GLOBALS['cmd_mask_log'])->toHaveCount(1)
+			->and($GLOBALS['cmd_mask_log'][0])->toStartWith('WARNING: Invalid Response')
+			->and($GLOBALS['cmd_mask_log'][0])->toEndWith("] $type: /usr/bin/php -q /opt/cacti/scripts/in.php host1 6379 ******** ok, output: no login for ********");
+	});
+
+	test("cmd.php masks nothing for a $type recache line that the log level drops", function () use ($action, $type) {
+		$GLOBALS['cmd_device_reply']    = '42';
+		$GLOBALS['cmd_device_executed'] = [];
+		$GLOBALS['poller_id']           = 1;
+		$GLOBALS['set_spike_kill']      = false;
+		$GLOBALS['cmd_device_reindex']  = [
+			['data_query_id' => 9, 'action' => $action, 'op' => '=', 'assert_value' => '42', 'arg1' => "/usr/bin/php -q /opt/cacti/scripts/in.php 'host1' '6379' 'hidden-value' ok"],
+		];
+
+		$item = ['host_id' => 7, 'hostname' => 'host1', 'snmp_community' => 'c0mmunity', 'snmp_password' => '', 'snmp_priv_passphrase' => ''];
+
+		$GLOBALS['cmd_device_verbosity'] = POLLER_VERBOSITY_LOW;
+
+		expect(ping_and_reindex_check($item, false, 25))->toBeFalse()
+			->and($GLOBALS['cmd_mask_matches'])->toBe(0);
+
+		$GLOBALS['cmd_mask_log']         = [];
+		$GLOBALS['cmd_device_verbosity'] = POLLER_VERBOSITY_MEDIUM;
+
+		expect(ping_and_reindex_check($item, false, 25))->toBeFalse();
+
+		$lines = array_values(array_filter($GLOBALS['cmd_mask_log'], function ($line) {
+			return str_contains($line, 'DQ[9]');
+		}));
+
+		expect($lines)->toHaveCount(1)
+			->and($lines[0])->toEndWith("] RECACHE $type: /usr/bin/php -q /opt/cacti/scripts/in.php host1 6379 ******** ok, output: 42")
+			->and($GLOBALS['cmd_mask_matches'])->toBeGreaterThan(0);
+	});
+
+	test("cmd.php masks the $type recache warnings that are written at every level", function () use ($action, $type) {
+		$GLOBALS['cmd_device_reply']     = 'no login for hidden-value';
+		$GLOBALS['cmd_device_executed']  = [];
+		$GLOBALS['cmd_device_verbosity'] = POLLER_VERBOSITY_LOW;
+		$GLOBALS['poller_id']            = 1;
+		$GLOBALS['set_spike_kill']       = false;
+		$GLOBALS['cmd_device_reindex']   = [
+			['data_query_id' => 9, 'action' => $action, 'op' => '=', 'assert_value' => 'was hidden-value', 'arg1' => "/usr/bin/php -q /opt/cacti/scripts/in.php 'host1' '6379' 'hidden-value' ok"],
+		];
+
+		$item = ['host_id' => 7, 'hostname' => 'host1', 'snmp_community' => '', 'snmp_password' => '', 'snmp_priv_passphrase' => ''];
+
+		expect(ping_and_reindex_check($item, false, 25))->toBeFalse();
+
+		$lines = array_values(array_filter($GLOBALS['cmd_mask_log'], function ($line) {
+			return str_contains($line, 'DQ[9]');
+		}));
+
+		// the partial result, cut to the length of the reply after its validation,
+		// and the assert, and not the line with the command
+		expect($lines)->toHaveCount(2)
+			->and($lines[0])->toEndWith('Partial Result: n')
+			->and($lines[1])->toEndWith("RECACHE ASSERT FAILED 'was ********=no login for ********");
 	});
 }
 
