@@ -26,6 +26,8 @@ beforeAll(function () {
 	cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/auth.php', 'user_copy', __NAMESPACE__);
 });
 
+beforeEach()->saveGlobals('copied_user_logs');
+
 beforeEach(function () {
 	global $database_sessions, $database_hostname, $database_port, $database_default;
 

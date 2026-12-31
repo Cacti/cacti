@@ -69,7 +69,7 @@ foreach ([
 	$GLOBALS['fixture_purged']        = $purged;
 	$GLOBALS['fixture_failure']       = $failure;
 	$GLOBALS['fixture_purge_failure'] = $case === 'purge' ? "purge\nrefused" : '';
-	$GLOBALS['fixture_log']     = [];
+	$GLOBALS['fixture_log']           = [];
 
 	queue_messages_purge();
 

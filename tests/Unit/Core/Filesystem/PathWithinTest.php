@@ -120,6 +120,7 @@ test('cacti_path_within accepts a symlink that stays inside the base and returns
 	try {
 		if (!@symlink($fx['base'] . '/sub/ok.txt', $fx['base'] . '/alias.txt')
 			|| !@symlink($fx['base'] . '/sub', $fx['base'] . '/sub-link')) {
+			// Whether symlinks can be made here is known only by trying to create one.
 			$this->markTestSkipped('symlinks are not available');
 		}
 
@@ -141,6 +142,7 @@ test('cacti_path_within rejects a symlinked file that leads outside the base', f
 
 	try {
 		if (!@symlink($fx['outside'] . '/example.txt', $fx['base'] . '/leak.txt')) {
+			// Whether symlinks can be made here is known only by trying to create one.
 			$this->markTestSkipped('symlinks are not available');
 		}
 
@@ -158,6 +160,7 @@ test('cacti_path_within rejects a dangling symlink even when its target would be
 	try {
 		if (!@symlink($fx['base'] . '/sub/later.txt', $fx['base'] . '/dangling.txt')
 			|| !@symlink($fx['base'] . '/later-dir', $fx['base'] . '/dangling-dir')) {
+			// Whether symlinks can be made here is known only by trying to create one.
 			$this->markTestSkipped('symlinks are not available');
 		}
 
@@ -208,6 +211,7 @@ test('path containment returns the physical path when the base is reached throug
 
 	try {
 		if (!@symlink($fx['base'], $fx['root'] . '/base-link')) {
+			// Whether symlinks can be made here is known only by trying to create one.
 			$this->markTestSkipped('symlinks are not available');
 		}
 
@@ -231,6 +235,7 @@ test('path containment resolves the base the way the filesystem does, not lexica
 		file_put_contents($fx['root'] . '/deep/shared/page.txt', 'physical base');
 
 		if (!@symlink($fx['root'] . '/deep/dir', $fx['root'] . '/hop')) {
+			// Whether symlinks can be made here is known only by trying to create one.
 			$this->markTestSkipped('symlinks are not available');
 		}
 

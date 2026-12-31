@@ -5,7 +5,7 @@
 // what it executes. The suite's source slices (cacti_fixture_source_function())
 // are remapped to their original files when the process ends, which Pest's own
 // Clover report cannot do for code compiled from a slice. Usage:
-// php PestSuiteCoverage.php tests/phpunit-<name>.xml
+// php PestSuiteCoverage.php tests/phpunit.xml [test paths or other Pest options]
 if (PHP_SAPI !== 'cli') {
 	http_response_code(404);
 	exit;
@@ -27,7 +27,8 @@ if ($configuration === '' || !is_file($root . '/' . $configuration)) {
 	exit(2);
 }
 
-$_SERVER['argv'] = ['pest', '--configuration=' . $configuration, '--colors=never', '--no-progress'];
+// Further arguments, such as test paths, narrow the run.
+$_SERVER['argv'] = ['pest', '--configuration=' . $configuration, '--colors=never', '--no-progress', ...array_slice($argv, 2)];
 $_SERVER['argc'] = count($_SERVER['argv']);
 chdir($root);
 require $root . '/include/vendor/pestphp/pest/bin/pest';

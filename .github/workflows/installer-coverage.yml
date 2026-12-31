@@ -37,7 +37,7 @@ on:
       - 'tests/Helpers/CactiStubs.php'
       - 'tests/Helpers/UnitStubs.php'
       - 'tests/Unit/Ui/Utility/MysqlCapabilityMatrixTest.php'
-      - 'tests/integration/Issue7343InstallerCsrfRecoveryIntegrationTest.php'
+      - 'tests/integration/InstallerCsrfRecoveryIntegrationTest.php'
   pull_request:
     branches: [develop]
     paths:
@@ -74,7 +74,7 @@ on:
       - 'tests/Helpers/CactiStubs.php'
       - 'tests/Helpers/UnitStubs.php'
       - 'tests/Unit/Ui/Utility/MysqlCapabilityMatrixTest.php'
-      - 'tests/integration/Issue7343InstallerCsrfRecoveryIntegrationTest.php'
+      - 'tests/integration/InstallerCsrfRecoveryIntegrationTest.php'
   workflow_dispatch:
 
 permissions:
@@ -111,7 +111,7 @@ jobs:
           XDEBUG_MODE: coverage
         run: |
           set -euo pipefail
-          composer test -- --colors=never \
+          include/vendor/bin/pest --colors=never --display-warnings \
             --configuration=tests/phpunit-installer.xml \
             --testsuite='Installer Unit' \
             --fail-on-empty-test-suite \
@@ -124,7 +124,7 @@ jobs:
       - name: Run installer integration contracts
         run: |
           set -euo pipefail
-          composer test -- --colors=never \
+          include/vendor/bin/pest --colors=never --display-warnings \
             --configuration=tests/phpunit-installer.xml \
             --testsuite='Installer Integration' \
             --fail-on-empty-test-suite \

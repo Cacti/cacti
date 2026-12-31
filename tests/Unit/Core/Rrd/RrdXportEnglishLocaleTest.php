@@ -22,8 +22,19 @@ declare(strict_types = 1);
  */
 
 test('xport is forced to the English locale alongside fetch and info', function (): void {
-	$source = file_get_contents(CACTI_PATH_LIBRARY . '/rrd.php');
+	require_once CACTI_PATH_LIBRARY . '/rrd.php';
 
-	expect($source)->toContain("in_array(\$operation, ['fetch', 'info', 'xport'], true)")
-		->toContain('$language = rrdtool_command_language($command_line);');
+	foreach (['fetch', 'info', 'xport'] as $operation) {
+		expect(rrdtool_command_language($operation . ' /rra/x.rrd'))->toBe('en', $operation)
+			->and(rrdtool_command_language('  ' . strtoupper($operation) . "\t/rra/x.rrd"))->toBe('en', $operation);
+	}
+
+	// graph output carries no locale-sensitive printf %e values, and update must stay untouched
+	foreach (['graph', 'update', 'create', 'xportx', ''] as $operation) {
+		expect(rrdtool_command_language($operation . ' /rra/x.rrd'))->toBeFalse($operation);
+	}
+
+	/* The process launcher must still take its locale from the function above.
+	   Seeing that run would need a real RRDtool process, so this stays a text check. */
+	expect(file_get_contents(CACTI_PATH_LIBRARY . '/rrd.php'))->toContain('$language = rrdtool_command_language($command_line);');
 });

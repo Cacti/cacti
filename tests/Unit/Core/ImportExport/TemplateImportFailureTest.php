@@ -26,14 +26,14 @@ function template_import_failure_document(string $type, string $body) : string {
 	return '<cacti><hash_' . get_hash_version($type) . str_repeat('a', 32) . '>' . $body . '</hash_' . get_hash_version($type) . str_repeat('a', 32) . '></cacti>';
 }
 
+beforeEach()->saveGlobals(
+	'fields_data_input_edit', 'fields_data_input_field_edit', 'fields_data_input_field_edit_1',
+	'fields_data_query_edit', 'fields_data_query_item_edit', 'fields_host_template_edit',
+	'import_messages', 'preview_only'
+);
+
 beforeEach(function (): void {
-	global $database_sessions, $database_hostname, $database_port, $database_default;
-
-	$this->session = "$database_hostname:$database_port:$database_default";
-	$this->prior   = $database_sessions[$this->session] ?? null;
-	$this->globals = [];
-
-	$this->conn = new FakeMySQLPDO();
+	$this->conn = FakeMySQLPDO::forCurrentSession();
 
 	foreach (['graph_templates', 'graph_templates_item', 'graph_template_input', 'data_template', 'data_template_rrd', 'host_template',
 		'data_input', 'data_input_fields', 'snmp_query', 'snmp_query_graph', 'snmp_query_graph_sv', 'snmp_query_graph_rrd_sv',
@@ -43,13 +43,6 @@ beforeEach(function (): void {
 
 	$this->conn->exec('CREATE TABLE data_source_profiles_rra (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT)');
 
-	$database_sessions[$this->session] = $this->conn;
-
-	foreach (['fields_host_template_edit', 'fields_data_query_edit', 'fields_data_query_item_edit', 'fields_data_input_edit',
-		'fields_data_input_field_edit', 'fields_data_input_field_edit_1', 'preview_only', 'import_messages'] as $name) {
-		$this->globals[$name] = $GLOBALS[$name] ?? null;
-	}
-
 	$GLOBALS['fields_host_template_edit']      = ['name' => []];
 	$GLOBALS['fields_data_query_edit']         = ['name' => []];
 	$GLOBALS['fields_data_query_item_edit']    = ['name' => []];
@@ -57,20 +50,6 @@ beforeEach(function (): void {
 	$GLOBALS['fields_data_input_field_edit']   = [];
 	$GLOBALS['fields_data_input_field_edit_1'] = [];
 	$GLOBALS['import_messages']                = [];
-});
-
-afterEach(function (): void {
-	global $database_sessions;
-
-	if ($this->prior === null) {
-		unset($database_sessions[$this->session]);
-	} else {
-		$database_sessions[$this->session] = $this->prior;
-	}
-
-	foreach ($this->globals as $name => $value) {
-		$GLOBALS[$name] = $value;
-	}
 });
 
 test('a rejected object fails the template import without a type error', function (string $type, string $body, bool $preview): void {

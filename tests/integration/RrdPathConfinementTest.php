@@ -32,13 +32,13 @@ beforeEach(function () {
 });
 
 afterEach(function () {
-	foreach (array($this->base . '/link', $this->base . '/x.rrd', $this->outside . '/secret.rrd') as $f) {
+	foreach ([$this->base . '/link', $this->base . '/x.rrd', $this->outside . '/secret.rrd'] as $f) {
 		if (is_link($f) || file_exists($f)) {
 			unlink($f);
 		}
 	}
 
-	foreach (array($this->base, $this->outside, $this->root) as $d) {
+	foreach ([$this->base, $this->outside, $this->root] as $d) {
 		if (is_dir($d)) {
 			rmdir($d);
 		}

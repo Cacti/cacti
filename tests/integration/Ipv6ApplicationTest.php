@@ -24,8 +24,6 @@
 
 declare(strict_types = 1);
 
-use PHPUnit\Framework\Assert;
-
 if (!defined('CACTI_PHP_SNMP')) {
 	define('CACTI_PHP_SNMP', false);
 }
@@ -55,10 +53,10 @@ test('SNMP target formatter and Net_Ping strip_ip_address interoperate across IP
 	$agent  = snmp_format_agent('2001:db8::5', 1161);
 	$target = snmp_format_target('2001:db8::5', 1161);
 
-	Assert::assertSame('[2001:db8::5]:1161', $agent);
-	Assert::assertSame("'udp6:[2001:db8::5]:1161'", $target);
+	expect($agent)->toBe('[2001:db8::5]:1161');
+	expect($target)->toBe("'udp6:[2001:db8::5]:1161'");
 
 	$ping = new Net_Ping();
-	Assert::assertSame('2001:db8::5', $ping->strip_ip_address($agent));
-	Assert::assertSame('2001:db8::5', $ping->strip_ip_address(trim($target, "'")));
+	expect($ping->strip_ip_address($agent))->toBe('2001:db8::5');
+	expect($ping->strip_ip_address(trim($target, "'")))->toBe('2001:db8::5');
 });

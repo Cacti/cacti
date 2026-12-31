@@ -11,7 +11,7 @@
     <testsuites>
         <testsuite name="RRD graph item field contract coverage">
             <file>Coverage/RrdGraphItemCoverageTest.php</file>
-            <file>Unit/RrdGraphItemFieldContractTest.php</file>
+            <file>Unit/Core/Rrd/RrdGraphItemFieldContractTest.php</file>
         </testsuite>
     </testsuites>
 </phpunit>

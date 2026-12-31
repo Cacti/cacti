@@ -115,7 +115,7 @@ function importBoundaryAllowed(string $base, string $name): bool {
  *   $tmp/resource/
  *   $tmp/webroot/   (must not be reachable by the guard)
  */
-function makeTempBase(): string {
+function importTraversalMakeTempBase(): string {
 	$tmp = sys_get_temp_dir() . '/cacti_import_test_' . bin2hex(random_bytes(4));
 	mkdir($tmp . '/scripts',  0755, true);
 	mkdir($tmp . '/resource', 0755, true);
@@ -123,7 +123,7 @@ function makeTempBase(): string {
 	return $tmp;
 }
 
-function removeTempBase(string $base): void {
+function importTraversalRemoveTempBase(string $base): void {
 	foreach (['scripts', 'resource', 'webroot'] as $dir) {
 		$full = $base . "/$dir";
 
@@ -140,101 +140,101 @@ function removeTempBase(string $base): void {
 // --- happy paths ---
 
 test('valid scripts/ path within boundary is allowed', function () {
-	$base = makeTempBase();
+	$base = importTraversalMakeTempBase();
 	expect(importBoundaryAllowed($base, 'scripts/myscript.sh'))->toBeTrue();
-	removeTempBase($base);
+	importTraversalRemoveTempBase($base);
 });
 
 test('valid resource/ path within boundary is allowed', function () {
-	$base = makeTempBase();
+	$base = importTraversalMakeTempBase();
 	expect(importBoundaryAllowed($base, 'resource/host.xml'))->toBeTrue();
-	removeTempBase($base);
+	importTraversalRemoveTempBase($base);
 });
 
 test('new nested scripts/ subdirectory is allowed when its first existing ancestor is in bounds', function () {
-	$base = makeTempBase();
+	$base = importTraversalMakeTempBase();
 	expect(importBoundaryAllowed($base, 'scripts/vendor/foo/bar.sh'))->toBeTrue();
-	removeTempBase($base);
+	importTraversalRemoveTempBase($base);
 });
 
 test('new nested resource/ subdirectory is allowed when its first existing ancestor is in bounds', function () {
-	$base = makeTempBase();
+	$base = importTraversalMakeTempBase();
 	expect(importBoundaryAllowed($base, 'resource/snmp/vendor/query.xml'))->toBeTrue();
-	removeTempBase($base);
+	importTraversalRemoveTempBase($base);
 });
 
 test('trailing slash on scripts/ resolves to directory itself which is within boundary', function () {
-	$base = makeTempBase();
+	$base = importTraversalMakeTempBase();
 	// dirname("$base/scripts/") resolves to $base, so the boundary guard rejects
 	// it before any write attempt.
 	expect(importBoundaryAllowed($base, 'scripts/'))->toBeFalse();
-	removeTempBase($base);
+	importTraversalRemoveTempBase($base);
 });
 
 // --- path traversal attacks ---
 
 test('traversal from scripts/ via ../ to webroot is blocked', function () {
-	$base = makeTempBase();
+	$base = importTraversalMakeTempBase();
 	// scripts/../../webroot/evil.php; dirname resolves to $base/webroot, not scripts/.
 	expect(importBoundaryAllowed($base, 'scripts/../../webroot/evil.php'))->toBeFalse();
-	removeTempBase($base);
+	importTraversalRemoveTempBase($base);
 });
 
 test('traversal from resource/ via ../ to webroot is blocked', function () {
-	$base = makeTempBase();
+	$base = importTraversalMakeTempBase();
 	expect(importBoundaryAllowed($base, 'resource/../../webroot/evil.php'))->toBeFalse();
-	removeTempBase($base);
+	importTraversalRemoveTempBase($base);
 });
 
 test('deep traversal escaping base directory is blocked', function () {
-	$base = makeTempBase();
+	$base = importTraversalMakeTempBase();
 	expect(importBoundaryAllowed($base, 'scripts/../../../etc/passwd'))->toBeFalse();
-	removeTempBase($base);
+	importTraversalRemoveTempBase($base);
 });
 
 test('excessive traversal segments are blocked', function () {
-	$base = makeTempBase();
+	$base = importTraversalMakeTempBase();
 	$name = 'scripts/' . str_repeat('../', 20) . 'evil.php';
 	expect(importBoundaryAllowed($base, $name))->toBeFalse();
-	removeTempBase($base);
+	importTraversalRemoveTempBase($base);
 });
 
 // --- edge cases ---
 
 test('null byte in path is blocked', function () {
-	$base = makeTempBase();
+	$base = importTraversalMakeTempBase();
 	// Import hardening rejects NUL before attempting any path resolution.
 	$name = "scripts/\x00../evil";
 	expect(importBoundaryAllowed($base, $name))->toBeFalse();
-	removeTempBase($base);
+	importTraversalRemoveTempBase($base);
 });
 
 test('empty name is blocked', function () {
-	$base = makeTempBase();
+	$base = importTraversalMakeTempBase();
 	// dirname('') == '.'; realpath('.') resolves to cwd, not under scripts/ or resource/.
 	expect(importBoundaryAllowed($base, ''))->toBeFalse();
-	removeTempBase($base);
+	importTraversalRemoveTempBase($base);
 });
 
 test('absolute path embedding scripts/ substring is blocked', function () {
-	$base = makeTempBase();
+	$base = importTraversalMakeTempBase();
 	// $base . "//tmp/scripts/evil.php"; dirname resolves outside the base.
 	expect(importBoundaryAllowed($base, '/tmp/scripts/evil.php'))->toBeFalse();
-	removeTempBase($base);
+	importTraversalRemoveTempBase($base);
 });
 
 // --- failure paths ---
 
 test('non-existent nested subdirectory under scripts/ is allowed when it stays within scripts/', function () {
-	$base = makeTempBase();
+	$base = importTraversalMakeTempBase();
 	expect(importBoundaryAllowed($base, 'scripts/does/not/exist/file.php'))->toBeTrue();
-	removeTempBase($base);
+	importTraversalRemoveTempBase($base);
 });
 
 test('non-existent nested subdirectory under resource/ is allowed when it stays within resource/', function () {
-	$base = makeTempBase();
+	$base = importTraversalMakeTempBase();
 	expect(importBoundaryAllowed($base, 'resource/deep/missing/file.xml'))->toBeTrue();
-	removeTempBase($base);
+	importTraversalRemoveTempBase($base);
 });
 
 test('missing scripts/ directory in base causes scripts/ writes to be blocked', function () {

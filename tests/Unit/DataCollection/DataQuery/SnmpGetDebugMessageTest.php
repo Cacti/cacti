@@ -26,7 +26,7 @@ $dataQuerySource = file_get_contents(dirname(__DIR__, 4) . '/lib/data_query.php'
 test('every SNMP get debug line formats the value through a placeholder', function () use ($dataQuerySource) {
 	preg_match_all("/__esc\\('Executing SNMP get for data @ ((?:[^'\\\\]|\\\\.)*)'/", $dataQuerySource, $matches);
 
-	expect(count($matches[0]))->toBe(2);
+	expect($matches[0])->toHaveCount(2);
 
 	foreach ($matches[1] as $tail) {
 		expect($tail)->toBe("\\'%s\\' [value=\\'%s\\']");

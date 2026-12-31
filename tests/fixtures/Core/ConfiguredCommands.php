@@ -135,7 +135,7 @@ function exec(string $command, array &$output, ?int &$status) : string|false {
 createRRDFileFromXML('input file.xml', 'output file.rrd');
 check(json_decode(end($GLOBALS['command_output']), true, flags: JSON_THROW_ON_ERROR) === ['restore', '-f', '-r', 'input file.xml', 'output file.rrd'], 'RRD restore split its operands');
 
-foreach (['cmd.php' => ['cmd', ['7']], 'cmd_realtime.php' => ['realtime', ['7', str_repeat('af', 32)]],
+foreach (['cmd.php'  => ['cmd', ['7']], 'cmd_realtime.php' => ['realtime', ['7', str_repeat('af', 32)]],
 	'remote_agent.php'  => ['realtime', ['7', str_repeat('af', 32)]]] as $file => [$environment, $pollerIds]) {
 	foreach ($pollerIds as $pollerId) {
 		unset($GLOBALS['script_server_command']);

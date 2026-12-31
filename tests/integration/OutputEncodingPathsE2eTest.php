@@ -73,7 +73,7 @@ function output_encoding_e2e_start_server() : array {
 	symlink($base_real, $rra_real . '/escape_link');
 
 	$port    = output_encoding_e2e_pick_port();
-	$fixture = __DIR__ . '/fixtures/output_encoding_paths_server.php';
+	$fixture = dirname(__DIR__) . '/fixtures/Integration/output_encoding_paths_server.php';
 	$null    = PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null';
 
 	$descriptors = [
@@ -300,15 +300,9 @@ function output_encoding_e2e_with_server(callable $callback) : void {
 	}
 }
 
-beforeEach(function () : void {
-	if (!function_exists('curl_init')) {
-		test()->markTestSkipped('ext-curl not available');
-	}
-
-	if (!class_exists(DOMDocument::class)) {
-		test()->markTestSkipped('ext-dom not available');
-	}
-});
+beforeEach()
+	->skip(fn () => !function_exists('curl_init'), 'ext-curl not available')
+	->skip(fn () => !class_exists(DOMDocument::class), 'ext-dom not available');
 
 test('clog confirmation refuses GET and invalid CSRF over HTTP, and redirects with encoded filename on valid POST', function () : void {
 	output_encoding_e2e_with_server(function (array $server) : void {

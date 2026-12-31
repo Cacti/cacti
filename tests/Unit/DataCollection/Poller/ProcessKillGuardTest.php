@@ -115,16 +115,12 @@ test('the guard refuses init and carries no wider low pid floor', function () {
 });
 
 test('a pid wider than pid_t is refused', function () {
-	if (PHP_INT_SIZE < 8) {
-		test()->markTestSkipped('a 32 bit build cannot express a pid wider than pid_t');
-	}
-
 	/* Through PHP 8.4 posix_kill() narrows 4294967295 to -1 and signals every
 	   process the caller owns; from PHP 8.5 the same call raises a ValueError
 	   that ends the poller. Refusing ahead of the call covers both. */
 	expect(cacti_process_kill(4294967295, SIGTERM))->toBeFalse()
 		->and(cacti_process_kill(PHP_INT_MAX, SIGTERM))->toBeFalse();
-});
+})->skip(fn () => PHP_INT_SIZE < 8, 'a 32 bit build cannot express a pid wider than pid_t');
 
 test('the process id ceiling follows the platform signal adapter', function () {
 	$expected = PHP_OS_FAMILY === 'Windows' && PHP_INT_SIZE >= 8 ? 4294967295 : 2147483647;
@@ -245,16 +241,12 @@ test('a stored pid is never probed with a raw signal 0 either', function () {
 });
 
 test('the bounded probe answers false for a wide pid instead of throwing', function () {
-	if (PHP_INT_SIZE < 8) {
-		test()->markTestSkipped('a 32 bit build cannot express a pid wider than pid_t');
-	}
-
 	/* poller_recovery treats a true answer as "another recovery owns this pid"
 	   and leaves the stale settings row in place, so a wide pid answered true
 	   would wedge recovery permanently rather than merely misreport once. */
 	expect(cacti_process_pid_exists(4294967295))->toBeFalse()
 		->and(cacti_process_pid_exists(PHP_INT_MAX))->toBeFalse();
-});
+})->skip(fn () => PHP_INT_SIZE < 8, 'a 32 bit build cannot express a pid wider than pid_t');
 
 test('the scan catches every shape of raw signal and ignores prose', function () {
 	/* Without this the ratchet's own coverage is unverified. The scalar form is
@@ -283,12 +275,6 @@ GUARDED;
 });
 
 test('a pid that exists but cannot be signalled counts as stale, not live', function () {
-	$eperm = defined('SOCKET_EPERM') ? SOCKET_EPERM : 1;
-
-	if (posix_kill(1, 0) || posix_get_last_error() !== $eperm) {
-		test()->markTestSkipped('pid 1 does not produce EPERM for this user');
-	}
-
 	/* The two contracts must stay apart. cacti_process_pid_exists() answers
 	   "is it there", and EPERM means yes. poller_recovery asks "is the row
 	   still mine", where EPERM means the pid was recycled by someone else and
@@ -301,7 +287,7 @@ test('a pid that exists but cannot be signalled counts as stale, not live', func
 
 	expect($src)->not->toBeFalse()
 		->and(process_kill_guard_code($src))->toContain('cacti_process_signalable(');
-});
+})->skip(fn () => posix_kill(1, 0) || posix_get_last_error() !== (defined('SOCKET_EPERM') ? SOCKET_EPERM : 1), 'pid 1 does not produce EPERM for this user');
 
 test('cacti_process_kill refuses init behaviourally, not just in source', function () {
 	// Signal 0 delivers nothing, so this asserts the refusal without touching init.

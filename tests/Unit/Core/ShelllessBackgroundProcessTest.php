@@ -60,6 +60,8 @@ eval('namespace ShelllessBackgroundProcessTest;' . $matches[0]);
 preg_match('/function poller_cactid_arguments\(.*?^}\R/ms', $source, $matches);
 eval('namespace ShelllessBackgroundProcessTest;' . $matches[0]);
 
+beforeEach()->saveGlobals('shellless_force_proc_failure', 'shellless_process_calls', 'shellless_process_logs');
+
 beforeEach(function () : void {
 	$GLOBALS['shellless_force_proc_failure']  = false;
 	$GLOBALS['shellless_process_calls']       = [];

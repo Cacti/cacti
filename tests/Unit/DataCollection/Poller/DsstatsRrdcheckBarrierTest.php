@@ -39,23 +39,7 @@ require_once __DIR__ . '/../../../../lib/rrdcheck.php';
 $dsstatsLibPath  = __DIR__ . '/../../../../lib/dsstats.php';
 $rrdcheckLibPath = __DIR__ . '/../../../../lib/rrdcheck.php';
 
-if (!function_exists('boost_handoff_extract_function')) {
-	function boost_handoff_extract_function(string $contents, string $signature) : string {
-		$func_pos = strpos($contents, $signature);
-
-		if ($func_pos === false) {
-			return '';
-		}
-
-		$func_end = strpos($contents, "\nfunction ", $func_pos + 1);
-
-		if ($func_end === false) {
-			$func_end = strlen($contents);
-		}
-
-		return substr($contents, $func_pos, $func_end - $func_pos);
-	}
-}
+require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 
 // ---------------------------------------------------------------------
 // Source-inspection: the launch/drain shape matches Boost's barrier fix
@@ -63,7 +47,7 @@ if (!function_exists('boost_handoff_extract_function')) {
 
 test('dsstats_launch_children returns the launched child count', function () use ($dsstatsLibPath) {
 	$contents  = file_get_contents($dsstatsLibPath);
-	$func_body = boost_handoff_extract_function($contents, 'function dsstats_launch_children(string $type) : int');
+	$func_body = cacti_source_function_text($contents, 'function dsstats_launch_children(string $type) : int');
 
 	expect($func_body)->not->toBe('');
 	expect($func_body)->toContain('return (int) $processes;');
@@ -71,7 +55,7 @@ test('dsstats_launch_children returns the launched child count', function () use
 
 test('rrdcheck_launch_children returns the launched child count', function () use ($rrdcheckLibPath) {
 	$contents  = file_get_contents($rrdcheckLibPath);
-	$func_body = boost_handoff_extract_function($contents, 'function rrdcheck_launch_children(string $type) : int');
+	$func_body = cacti_source_function_text($contents, 'function rrdcheck_launch_children(string $type) : int');
 
 	expect($func_body)->not->toBe('');
 	expect($func_body)->toContain('return (int) $processes;');
@@ -79,7 +63,7 @@ test('rrdcheck_launch_children returns the launched child count', function () us
 
 test('dsstats_boost_bottom waits on the barrier helper, not a bare running-count poll', function () use ($dsstatsLibPath) {
 	$contents  = file_get_contents($dsstatsLibPath);
-	$func_body = boost_handoff_extract_function($contents, 'function dsstats_boost_bottom()');
+	$func_body = cacti_source_function_text($contents, 'function dsstats_boost_bottom()');
 
 	expect($func_body)->toContain('$expected_children = dsstats_launch_children(\'bmaster\');');
 	expect($func_body)->toContain('dsstats_wait_for_children(\'bmaster\', $expected_children);');
@@ -88,7 +72,7 @@ test('dsstats_boost_bottom waits on the barrier helper, not a bare running-count
 
 test('rrdcheck_boost_bottom waits on the barrier helper, not a bare running-count poll', function () use ($rrdcheckLibPath) {
 	$contents  = file_get_contents($rrdcheckLibPath);
-	$func_body = boost_handoff_extract_function($contents, 'function rrdcheck_boost_bottom()');
+	$func_body = cacti_source_function_text($contents, 'function rrdcheck_boost_bottom()');
 
 	expect($func_body)->toContain('$expected_children = rrdcheck_launch_children(\'bmaster\');');
 	expect($func_body)->toContain('rrdcheck_wait_for_children(\'bmaster\', $expected_children);');
@@ -97,7 +81,7 @@ test('rrdcheck_boost_bottom waits on the barrier helper, not a bare running-coun
 
 test('dsstats_wait_for_children implements a startup barrier before the drain loop', function () use ($dsstatsLibPath) {
 	$contents  = file_get_contents($dsstatsLibPath);
-	$func_body = boost_handoff_extract_function($contents, 'function dsstats_wait_for_children(string $type, int $expected_children) : void');
+	$func_body = cacti_source_function_text($contents, 'function dsstats_wait_for_children(string $type, int $expected_children) : void');
 
 	expect($func_body)->not->toBe('');
 
@@ -113,7 +97,7 @@ test('dsstats_wait_for_children implements a startup barrier before the drain lo
 
 test('rrdcheck_wait_for_children implements a startup barrier before the drain loop', function () use ($rrdcheckLibPath) {
 	$contents  = file_get_contents($rrdcheckLibPath);
-	$func_body = boost_handoff_extract_function($contents, 'function rrdcheck_wait_for_children(string $type, int $expected_children) : void');
+	$func_body = cacti_source_function_text($contents, 'function rrdcheck_wait_for_children(string $type, int $expected_children) : void');
 
 	expect($func_body)->not->toBe('');
 

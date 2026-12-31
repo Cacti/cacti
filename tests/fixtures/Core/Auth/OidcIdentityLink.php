@@ -119,7 +119,7 @@ function user_copy(string $template, string $username, int $from, int $realm, bo
 	$database = $GLOBALS['oidc_fixture_database'];
 
 	if ($GLOBALS['oidc_fixture_mode'] === 'provision-copy-failed') {
-		$database->prepare("INSERT INTO user_auth (id, username, realm) VALUES (25, ?, ?)")->execute([$username, $realm]);
+		$database->prepare('INSERT INTO user_auth (id, username, realm) VALUES (25, ?, ?)')->execute([$username, $realm]);
 		$database->exec("INSERT INTO user_auth_identity (provider_id, issuer, subject, user_id) VALUES (1, 'https://idp.example.test', 'other-subject', 25)");
 
 		return false;
@@ -394,13 +394,13 @@ $recorded = static fn (int $provider) : array => array_map('intval', $database->
 $realm    = array_map('intval', $database->query('SELECT id FROM user_auth WHERE realm = 1001 ORDER BY id')->fetchAll(\PDO::FETCH_COLUMN));
 
 $checks['turning it on records the accounts of the realm'] = OpenIdLoginProvider::recordLegacyAccounts(1, ['link_legacy' => ''], $window) && in_array(22, $realm, true) && $recorded(1) === $realm;
-$checks['a recorded account is linked automatically']      = $legacy->linkFor('bob') === OpenIdLoginProvider::LINK_LEGACY;
+$checks['a recorded account is linked automatically']      = $legacy->linkFor('bob')                                                                                                    === OpenIdLoginProvider::LINK_LEGACY;
 
 \CactiOidcUserRemove\user_remove(22);
 $database->exec("INSERT INTO user_auth (id, username, realm) VALUES (22, 'mallory', 1001)");
 
 $checks['removing the account forgets it']             = !in_array(22, $recorded(1), true) && $recorded(2) === [];
-$checks['an account reusing its id is not linked']     = $legacy->linkFor('mallory') === null && str_contains(implode("\n", $GLOBALS['oidc_fixture_log'] ?? []), "account 'mallory' of provider 'fixture' is not linked automatically because it did not exist when automatic linking was turned on");
+$checks['an account reusing its id is not linked']     = $legacy->linkFor('mallory')                       === null && str_contains(implode("\n", $GLOBALS['oidc_fixture_log'] ?? []), "account 'mallory' of provider 'fixture' is not linked automatically because it did not exist when automatic linking was turned on");
 $checks['re-saving the window records no new account'] = OpenIdLoginProvider::recordLegacyAccounts(1, $window, $window) && !in_array(22, $recorded(1), true);
 
 $database->exec('INSERT INTO user_auth_identity_legacy VALUES (2, 30)');
@@ -416,9 +416,9 @@ $accounts = static fn () : array => array_map('intval', $database->query('SELECT
 
 $checks['a linked account is never removed']           = OpenIdLoginProvider::removeUnlinkedAccount(40) === false && $accounts() === [40, 41];
 $checks['an unlinked new account is removed entirely'] = OpenIdLoginProvider::removeUnlinkedAccount(41) === true && $accounts() === [40]
-	&& (int) $database->query('SELECT COUNT(*) FROM user_auth_realm WHERE user_id = 41')->fetchColumn() === 0
-	&& (int) $database->query('SELECT COUNT(*) FROM user_auth_realm WHERE user_id = 40')->fetchColumn() === 1;
-$checks['a missing account removes nothing'] = OpenIdLoginProvider::removeUnlinkedAccount(999) === false && OpenIdLoginProvider::removeUnlinkedAccount(0) === false && !$database->inTransaction();
+	&& (int) $database->query('SELECT COUNT(*) FROM user_auth_realm WHERE user_id = 41')->fetchColumn()    === 0
+	&& (int) $database->query('SELECT COUNT(*) FROM user_auth_realm WHERE user_id = 40')->fetchColumn()    === 1;
+$checks['a missing account removes nothing'] = OpenIdLoginProvider::removeUnlinkedAccount(999)          === false && OpenIdLoginProvider::removeUnlinkedAccount(0) === false && !$database->inTransaction();
 
 // A commit that fails leaves the account and its rows in place.
 $database->exec("INSERT INTO user_auth (id, username, realm) VALUES (42, 'uncommitted', 1001)");
@@ -427,8 +427,8 @@ $database->failCommit = true;
 $removed              = OpenIdLoginProvider::removeUnlinkedAccount(42);
 $database->failCommit = false;
 
-$checks['a failed commit removes nothing'] = $removed === false && !$database->inTransaction()
-	&& (int) $database->query('SELECT COUNT(*) FROM user_auth WHERE id = 42')->fetchColumn() === 1
+$checks['a failed commit removes nothing'] = $removed                                                === false && !$database->inTransaction()
+	&& (int) $database->query('SELECT COUNT(*) FROM user_auth WHERE id = 42')->fetchColumn()            === 1
 	&& (int) $database->query('SELECT COUNT(*) FROM user_auth_realm WHERE user_id = 42')->fetchColumn() === 1;
 
 foreach ($checks as $expectation => $held) {

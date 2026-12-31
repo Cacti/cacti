@@ -40,6 +40,8 @@ function ss_state_test_remove(string $path) : void {
 	}
 }
 
+beforeEach()->saveGlobals('called_by_script_server');
+
 beforeEach(function () {
 	global $config;
 

@@ -43,6 +43,8 @@ $function = str_replace("__DIR__ . '/colors.csv'", var_export($colors, true), $m
 $function = str_replace('function import_colors(', 'function import_colors_under_test(', $function);
 eval('namespace InstallerColorImportBatchTest;' . $function);
 
+beforeEach()->saveGlobals('installer_color_writes');
+
 test('color import uses bounded upsert batches without existence reads', function () {
 	expect(import_colors_under_test())->toBeTrue()
 		->and($GLOBALS['installer_color_writes'])->toHaveCount(2);

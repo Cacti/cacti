@@ -25,25 +25,21 @@ $sources  = [
 	'lib/html.php'         => file_get_contents("$repoRoot/lib/html.php"),
 ];
 
-test('component item ids use a null sentinel before their redirect fallback (Mutation Protection)', function () use ($sources): void {
-	$variables = [
-		'aggregate_graphs.php' => 'graph_template_item_id',
-		'color_templates.php'  => 'color_template_item_id',
-		'graph_templates.php'  => 'graph_template_item_id',
-		'graphs.php'           => 'graph_template_item_id',
-	];
+test('component item ids use a null sentinel before their redirect fallback (Mutation Protection)', function (string $file, string $variable) use ($sources): void {
+	$init     = '$' . $variable . ' = null;';
+	$fallback = '$' . $variable . ' === null ?';
+	$initPos  = strrpos($sources[$file], $init);
+	$guardPos = strrpos($sources[$file], $fallback);
 
-	foreach ($variables as $file => $variable) {
-		$init     = '$' . $variable . ' = null;';
-		$fallback = '$' . $variable . ' === null ?';
-		$initPos  = strrpos($sources[$file], $init);
-		$guardPos = strrpos($sources[$file], $fallback);
-
-		expect($initPos)->not->toBeFalse()
-			->and($guardPos)->not->toBeFalse()
-			->and($initPos)->toBeLessThan($guardPos);
-	}
-});
+	expect($initPos)->not->toBeFalse()
+		->and($guardPos)->not->toBeFalse()
+		->and($initPos)->toBeLessThan($guardPos);
+})->with([
+	'aggregate_graphs.php' => ['aggregate_graphs.php', 'graph_template_item_id'],
+	'color_templates.php'  => ['color_templates.php', 'color_template_item_id'],
+	'graph_templates.php'  => ['graph_templates.php', 'graph_template_item_id'],
+	'graphs.php'           => ['graphs.php', 'graph_template_item_id'],
+]);
 
 test('lib/html.php right-tab block keeps the != \'\' image guard (Mutation Protection)', function () use ($sources): void {
 	/* If a mutation drops the `!= ''` check, every right-tab entry
@@ -68,18 +64,14 @@ test('lib/html.php right-tab block does not reintroduce isset($tab[image]) (Muta
 	expect($foreachStart)->not->toBeFalse();
 
 	$slice        = substr($src, $foreachStart, 4000);
-	expect(strpos($slice, "isset(\$tab['image'])"))->toBeFalse();
+	expect($slice)->not->toContain("isset(\$tab['image'])");
 });
 
-test('every Level 6 fix preserves the null fallback semantics (Mutation Protection)', function () use ($sources): void {
-	$expected = [
-		'aggregate_graphs.php' => "(\$graph_template_item_id === null ? gfrv('graph_template_item_id') : \$graph_template_item_id)",
-		'color_templates.php'  => "(\$color_template_item_id === null ? gnrv('color_template_item_id') : \$color_template_item_id)",
-		'graph_templates.php'  => "\$graph_template_item_id === null ? gnrv('graph_template_item_id') : \$graph_template_item_id",
-		'graphs.php'           => "\$graph_template_item_id === null ? gnrv('graph_template_item_id') : \$graph_template_item_id",
-	];
-
-	foreach ($expected as $file => $needle) {
-		expect($sources[$file])->toContain($needle);
-	}
-});
+test('every Level 6 fix preserves the null fallback semantics (Mutation Protection)', function (string $file, string $needle) use ($sources): void {
+	expect($sources[$file])->toContain($needle);
+})->with([
+	'aggregate_graphs.php' => ['aggregate_graphs.php', "(\$graph_template_item_id === null ? gfrv('graph_template_item_id') : \$graph_template_item_id)"],
+	'color_templates.php'  => ['color_templates.php', "(\$color_template_item_id === null ? gnrv('color_template_item_id') : \$color_template_item_id)"],
+	'graph_templates.php'  => ['graph_templates.php', "\$graph_template_item_id === null ? gnrv('graph_template_item_id') : \$graph_template_item_id"],
+	'graphs.php'           => ['graphs.php', "\$graph_template_item_id === null ? gnrv('graph_template_item_id') : \$graph_template_item_id"],
+]);

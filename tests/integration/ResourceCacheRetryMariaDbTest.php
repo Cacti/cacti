@@ -29,7 +29,7 @@ require_once dirname(__DIR__, 2) . '/lib/database.php';
 require_once dirname(__DIR__, 2) . '/lib/functions.php';
 require_once dirname(__DIR__, 2) . '/lib/poller.php';
 
-/* The changed-PHP workflow provisions its disposable MariaDB for the data query tests (CACTI_DQ_DB_*). */
+// The changed-PHP workflow provisions its disposable MariaDB for the data query tests (CACTI_DQ_DB_*).
 function resource_cache_retry_server() : array {
 	$dq = !getenv('CACTI_TEST_DB_HOST');
 
@@ -51,8 +51,9 @@ function resource_cache_retry_pdo(string $database = '') : PDO {
 beforeEach(function () {
 	global $config, $database_sessions, $database_hostname, $database_port, $database_default;
 
+	// ->skip() on this hook is checked only after the hook runs, so leave before the setup it guards
 	if (resource_cache_retry_server()['host'] === '' || !extension_loaded('pdo_mysql')) {
-		test()->markTestSkipped('Set CACTI_TEST_DB_HOST (or CACTI_DQ_DB_HOST) to a disposable MariaDB server to run this test.');
+		return;
 	}
 
 	$this->db_globals = [$database_sessions, $database_hostname, $database_port, $database_default];
@@ -108,7 +109,7 @@ beforeEach(function () {
 	mkdir($this->path, 0700);
 	file_put_contents($this->path . '/changing.txt', 'first version');
 	file_put_contents($this->path . '/steady.txt', 'unchanged');
-});
+})->skip(fn () => resource_cache_retry_server()['host'] === '' || !extension_loaded('pdo_mysql'), 'Set CACTI_TEST_DB_HOST (or CACTI_DQ_DB_HOST) to a disposable MariaDB server to run this test.');
 
 afterEach(function () {
 	global $config, $database_sessions, $database_hostname, $database_port, $database_default;

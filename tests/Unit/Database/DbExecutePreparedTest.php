@@ -128,7 +128,7 @@ it('binds an SQL injection payload as a literal parameter', function () {
 
 	// No row matches the literal payload; the function returns false on
 	// empty results.
-	expect($cell)->toBe(false);
+	expect($cell)->toBeFalse();
 });
 
 it('returns the requested column when col_name is set', function () {
@@ -154,5 +154,5 @@ it('returns false when the prepared SELECT yields no rows', function () {
 		$this->conn
 	);
 
-	expect($cell)->toBe(false);
+	expect($cell)->toBeFalse();
 });

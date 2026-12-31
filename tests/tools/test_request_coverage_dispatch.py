@@ -25,7 +25,7 @@ PHP_PROBES = ['tests/fixtures/' + script for script in [
     'Core/PackageSaveMatrix.php', 'Core/PackageArchive.php', 'Core/PackageDiffBoundary.php',
     'Core/PackageRepositoryWorkspace.php', 'Core/PackageImportFileStatus.php',
     'Installer/RetiredThemeCleanup.php', 'ScriptServerLogMaskingCoverage.php', 'BoostBulkDrainCoverage.php']
-] + ['tests/Unit/fixtures/graph_group_probe.php']
+] + ['tests/fixtures/Unit/graph_group_probe.php']
 
 
 def probes_run(changed, shell_probes, php_probes):
@@ -363,10 +363,10 @@ class RequestDispatchTest(unittest.TestCase):
             runner.write_text('printf "%s\\n" data-query >> "$1/probes"\n')
             runner = repository / 'tests/tools/run_rate_limiter_coverage.sh'
             runner.write_text('printf "%s\\n" rate-limiter >> "$CACTI_PR_RAW_COVERAGE/probes"\n')
-            probe = repository / 'tests/Unit/fixtures/graph_group_probe.php'
+            probe = repository / 'tests/fixtures/Unit/graph_group_probe.php'
             probe.parent.mkdir(parents=True, exist_ok=True)
             probe.write_text('<?php // dispatch fixture\n')
-            probe = repository / 'tests/Unit/fixtures/document_direction_probe.php'
+            probe = repository / 'tests/fixtures/Unit/document_direction_probe.php'
             probe.write_text('<?php // dispatch fixture\n')
             helper = repository / 'tests/Helpers/RequestCoverage.php'
             helper.parent.mkdir(parents=True, exist_ok=True)

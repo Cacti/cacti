@@ -22,10 +22,6 @@ require_once dirname(__DIR__, 3) . '/lib/database.php';
 it('sets the SQL mode on the connection it opens, not on the default connection', function () {
 	global $database_hostname, $database_port, $database_default;
 
-	if (!extension_loaded('pdo_mysql')) {
-		test()->markTestSkipped('pdo_mysql is not loaded.');
-	}
-
 	$host = getenv('CACTI_TEST_DB_HOST') ?: '127.0.0.1';
 	$user = getenv('CACTI_TEST_DB_USER') ?: 'cacti';
 	$pass = getenv('CACTI_TEST_DB_PASS') ?: 'cacti';
@@ -37,6 +33,7 @@ it('sets the SQL mode on the connection it opens, not on the default connection'
 	$default = db_connect_real($host, $user, $pass, $name, 'mysql', $port, 1);
 
 	if (!is_object($default)) {
+		// Known only after connecting to the database.
 		test()->markTestSkipped('no reachable MySQL/MariaDB connection; set CACTI_TEST_DB_* to run this test.');
 	}
 
@@ -62,14 +59,10 @@ it('sets the SQL mode on the connection it opens, not on the default connection'
 
 		[$database_hostname, $database_port, $database_default] = $saved;
 	}
-});
+})->skip(fn () => !extension_loaded('pdo_mysql'), 'pdo_mysql is not loaded.');
 
 it('sets the time zone of the Data Collector on the connection it opens', function () {
 	global $database_hostname, $database_port, $database_default, $database_sessions;
-
-	if (!extension_loaded('pdo_mysql')) {
-		test()->markTestSkipped('pdo_mysql is not loaded.');
-	}
 
 	if (!defined('POLLER_ID')) {
 		define('POLLER_ID', 1);
@@ -87,10 +80,12 @@ it('sets the time zone of the Data Collector on the connection it opens', functi
 
 		$previous = $setup->query('SELECT timezone FROM poller WHERE id = ' . (int) POLLER_ID)->fetchColumn();
 	} catch (PDOException $e) {
+		// Known only after connecting to the database.
 		test()->markTestSkipped('no test database with a poller timezone column; set CACTI_TEST_DB_* to run this test.');
 	}
 
 	if ($previous === false) {
+		// Known only after connecting to the database.
 		test()->markTestSkipped('the test database has no poller row.');
 	}
 
@@ -118,4 +113,4 @@ it('sets the time zone of the Data Collector on the connection it opens', functi
 
 		[$database_hostname, $database_port, $database_default] = $saved;
 	}
-});
+})->skip(fn () => !extension_loaded('pdo_mysql'), 'pdo_mysql is not loaded.');

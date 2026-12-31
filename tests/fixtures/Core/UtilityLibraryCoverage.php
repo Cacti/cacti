@@ -13,7 +13,7 @@ if (function_exists('xdebug_set_filter')) {
 }
 require_once dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';
 
-require_once dirname(__DIR__, 2) . '/Unit/Core/Templates/TemplateExchangeFixture.php';
+require_once __DIR__ . '/TemplateExchangeFixture.php';
 
 // lib/utility.php comes last: PHP attributes a plain variable argument to its
 // own line only when the called function is already declared at compile time.
@@ -243,7 +243,7 @@ function utility_seed() : UtilityCoveragePDO {
 	$conn->exec("INSERT INTO data_template_data VALUES
 		(865, 861, 863, 864, 300, 'on', 'ds', '<path_rra>/snmpq.rrd'),
 		(866, 0, 863, 864, 300, 'on', 'tmpl', '')");
-	$conn->exec("INSERT INTO snmp_query VALUES (862, '<path_cacti>/tests/fixtures/issue7135_data_query.xml')");
+	$conn->exec("INSERT INTO snmp_query VALUES (862, '<path_cacti>/tests/fixtures/PollerCacheLoopState_data_query.xml')");
 	$conn->exec("INSERT INTO data_template_rrd VALUES (867, 868, 861, 'withOid'), (869, 870, 861, 'withoutOid')");
 	$conn->exec("INSERT INTO snmp_query_graph_rrd VALUES (1, 863, 868, 'withOid'), (1, 863, 870, 'withoutOid')");
 
@@ -253,7 +253,7 @@ function utility_seed() : UtilityCoveragePDO {
 	$conn->exec("INSERT INTO data_template_data VALUES
 		(875, 871, 873, 874, 300, 'on', 'ds', '<path_rra>/scriptq.rrd'),
 		(876, 0, 873, 874, 300, 'on', 'tmpl', '')");
-	$conn->exec("INSERT INTO snmp_query VALUES (872, '<path_cacti>/tests/fixtures/issue7135_script_query.xml')");
+	$conn->exec("INSERT INTO snmp_query VALUES (872, '<path_cacti>/tests/fixtures/PollerCacheLoopState_script_query.xml')");
 	$conn->exec("INSERT INTO data_template_rrd VALUES (877, 878, 871, 'withQueryName'), (879, 880, 871, 'withoutQueryName')");
 	$conn->exec("INSERT INTO snmp_query_graph_rrd VALUES (1, 873, 878, 'withQueryName'), (1, 873, 880, 'withoutQueryName')");
 

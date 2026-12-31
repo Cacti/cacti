@@ -158,7 +158,7 @@ foreach ($expected as $state => [$class, $label]) {
 }
 
 // Discovered Devices: the SNMP and Status columns are centred Up/Down pills.
-$host = ['host_id' => 0, 'network_id' => 1, 'hostname' => 'h', 'ip' => '192.0.2.1', 'id' => 1, 'sysName' => '', 'sysLocation' => '', 'sysContact' => '', 'sysDescr' => '', 'os' => '', 'mytime' => ''];
+$host             = ['host_id' => 0, 'network_id' => 1, 'hostname' => 'h', 'ip' => '192.0.2.1', 'id' => 1, 'sysName' => '', 'sysLocation' => '', 'sysContact' => '', 'sysDescr' => '', 'os' => '', 'mytime' => ''];
 [$header, $cells] = render($root . '/automation_devices.php', '/^(\t\$display_text = \[\n\t\t\'host_id\'.*?^\t\}\n)/ms', ['results' => [['snmp' => 1, 'up' => 0] + $host, ['snmp' => 0, 'up' => 1] + $host]]);
 check($header['snmp']['align'] === 'center' && $header['up']['align'] === 'center', 'discovered SNMP and Status headers are centred');
 check(is_pill($cells[0][10][0], 'deviceUp', 'Up') && is_pill($cells[0][11][0], 'deviceDown', 'Down'), 'discovered SNMP up and status down are pills');
@@ -166,7 +166,7 @@ check(is_pill($cells[1][10][0], 'deviceDown', 'Down') && is_pill($cells[1][11][0
 check($cells[0][10][1] === 'center' && $cells[0][11][1] === 'center', 'discovered SNMP and Status cells are centred');
 
 // Automation Networks: Disabled, Running and Idle keep their colours as centred pills.
-$network = ['id' => 1, 'name' => 'n', 'data_collector' => 'Main', 'sched_type' => SCHEDULE_MANUAL, 'total_ips' => 254, 'up_hosts' => 0, 'snmp_hosts' => 0, 'threads' => 1, 'last_runtime' => 0, 'next_start' => '', 'start_at' => '', 'last_started' => '0000-00-00 00:00:00'];
+$network         = ['id' => 1, 'name' => 'n', 'data_collector' => 'Main', 'sched_type' => SCHEDULE_MANUAL, 'total_ips' => 254, 'up_hosts' => 0, 'snmp_hosts' => 0, 'threads' => 1, 'last_runtime' => 0, 'next_start' => '', 'start_at' => '', 'last_started' => '0000-00-00 00:00:00'];
 $GLOBALS['fake'] = [
 	'FROM automation_ips'              => ['total' => 0],
 	'SUM(up_hosts)'                    => ['up' => 0, 'snmp' => 0],

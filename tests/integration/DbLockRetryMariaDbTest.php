@@ -45,8 +45,9 @@ function db_lock_retry_pdo(string $database = '') : PDO {
 beforeEach(function () {
 	global $config, $database_sessions, $database_hostname, $database_port, $database_default;
 
+	// ->skip() on this hook is checked only after the hook runs, so leave before the setup it guards
 	if (getenv('CACTI_TEST_DB_HOST') === false || !extension_loaded('pdo_mysql')) {
-		test()->markTestSkipped('Set CACTI_TEST_DB_HOST to a disposable MariaDB or MySQL server to run this test.');
+		return;
 	}
 
 	$this->db_globals = [$database_sessions, $database_hostname, $database_port, $database_default];
@@ -85,7 +86,7 @@ beforeEach(function () {
 	if (file_exists($this->flag)) {
 		unlink($this->flag);
 	}
-});
+})->skip(fn () => getenv('CACTI_TEST_DB_HOST') === false || !extension_loaded('pdo_mysql'), 'Set CACTI_TEST_DB_HOST to a disposable MariaDB or MySQL server to run this test.');
 
 afterEach(function () {
 	global $config, $database_sessions, $database_hostname, $database_port, $database_default;
@@ -134,7 +135,7 @@ test('the deadlock victim statement is retried and succeeds', function () {
 		usleep(100000);
 	}
 
-	expect(file_exists($this->flag))->toBeTrue();
+	expect($this->flag)->toBeFile();
 
 	// InnoDB's deadlock counter shows that a deadlock happened.  It is on by default; MariaDB reports ENABLED, MySQL STATUS.
 	$metric  = fn () => $this->other->query("SELECT * FROM information_schema.INNODB_METRICS WHERE NAME = 'lock_deadlocks'")->fetch(PDO::FETCH_ASSOC);
@@ -148,6 +149,7 @@ test('the deadlock victim statement is retried and succeeds', function () {
 
 		if (!$enabled($metric())) {
 			proc_close($proc);
+			// Known only after asking the server for the metric.
 			test()->markTestSkipped('The InnoDB lock_deadlocks metric is not available on this server.');
 		}
 	}

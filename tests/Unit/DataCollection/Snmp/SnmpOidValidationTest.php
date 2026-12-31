@@ -16,22 +16,9 @@ declare(strict_types=1);
  * all-non-numeric OIDs to incorrectly pass validation.
  *
  * Fix: replaced array_search with in_array, added empty-string guard.
- *
- * @group regression
  */
 
-require_once dirname(__DIR__, 3) . '/Helpers/CactiStubs.php';
-
-if (!function_exists('cacti_snmp_validate_oid')) {
-	function cacti_snmp_validate_oid(string $oid): bool {
-		$oid = ltrim($oid, '.');
-		if ($oid === '') {
-			return false;
-		}
-		$validate = array_map('is_numeric', explode('.', $oid));
-		return !in_array(false, $validate, true);
-	}
-}
+require_once dirname(__DIR__, 4) . '/lib/snmp.php';
 
 // ===========================================================================
 // Valid OIDs

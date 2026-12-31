@@ -63,10 +63,10 @@ function submit(array $request) : void {
 	form_save();
 }
 
-$root = dirname(__DIR__, 3);
-$site = ($argv[1] ?? '') === 'site';
-$file = $root . ($site ? '/sites.php' : '/host.php');
-$posts = 0;
+$root     = dirname(__DIR__, 3);
+$site     = ($argv[1] ?? '') === 'site';
+$file     = $root . ($site ? '/sites.php' : '/host.php');
+$posts    = 0;
 $feedback = $saved = $hooks = [];
 cacti_fixture_source_block($file, __NAMESPACE__, '~^(require_once CACTI_PATH_LIBRARY .*?CactiForm.php.*?;)~m');
 cacti_fixture_source_function($file, 'form_save', __NAMESPACE__);
@@ -74,8 +74,8 @@ cacti_fixture_source_function($file, 'form_save', __NAMESPACE__);
 if ($site) {
 	// A full page needs the no-script fallback. An AJAX fragment must not
 	// inject a second document head or a second fallback into a running page.
-	$head = cacti_fixture_source_region($root . '/include/top_header.php', '/^(if \(!\$is_request_ajax\).*?^<\?php \} \?>)/ms', __NAMESPACE__);
-	$page_title = 'Sites';
+	$head                = cacti_fixture_source_region($root . '/include/top_header.php', '/^(if \(!\$is_request_ajax\).*?^<\?php \} \?>)/ms', __NAMESPACE__);
+	$page_title          = 'Sites';
 	$using_guest_account = false;
 
 	foreach ([false, true] as $is_request_ajax) {
@@ -91,7 +91,7 @@ if ($site) {
 
 	$fields_site_edit = cacti_fixture_source_block($file, __NAMESPACE__, '/(\$fields_site_edit = \[.*?^\];)/ms')['fields_site_edit'];
 	submit(['save_component_site' => '1', 'id' => '17', 'latitude' => '91', 'name' => 'Campus']);
-	$ok = $feedback === [3] && isset($_SESSION[SESS_ERROR_FIELDS]['latitude'])
+	$ok = $feedback  === [3] && isset($_SESSION[SESS_ERROR_FIELDS]['latitude'])
 		&& $destination === 'Location: sites.php?action=edit&id=17' && $posts === 1;
 } else {
 	$fields_host_edit = cacti_fixture_source_block($file, __NAMESPACE__,
@@ -99,7 +99,7 @@ if ($site) {
 	$store = new \PDO('sqlite::memory:');
 	$store->exec('CREATE TABLE host (id INTEGER PRIMARY KEY, snmp_port INT, snmp_timeout INT)');
 	$store->exec('INSERT INTO host VALUES (7, 1161, 903)');
-	$base = ['id' => '7', 'save_component_host' => '1', 'host_template_id' => '0', 'hostname' => 'edge.local',
+	$base = ['id'  => '7', 'save_component_host' => '1', 'host_template_id' => '0', 'hostname' => 'edge.local',
 		'description' => 'Edge', 'snmp_port' => '161', 'snmp_timeout' => '500'];
 
 	submit(['snmp_version' => '3', 'location' => 'Rack 4', 'snmp_community' => 'typed', 'snmp_password' => 'secret'] + $base);
@@ -109,11 +109,11 @@ if ($site) {
 	submit(['snmp_version' => '0'] + $base);
 	submit(['snmp_version' => '3', 'snmp_username' => 'operator'] + $base);
 
-	$ok = $posts === 4 && $kept['location'] === 'Rack 4' && $kept['snmp_community'] === 'typed' && !isset($kept['snmp_password'])
+	$ok = $posts                                            === 4 && $kept['location'] === 'Rack 4' && $kept['snmp_community'] === 'typed' && !isset($kept['snmp_password'])
 		&& isset($kept['_cacti_forms']['device-7']) && $marked === ['snmp_username' => 3] && $feedback === [3, 2] && count($saved) === 2
-		&& $saved[0][5] === 0 && [$saved[0][8], $saved[0][9]] === [1161, 903]
-		&& $saved[1][6] === 'operator' && [$saved[1][8], $saved[1][9]] === [161, 500]
-		&& $destination === 'Location: host.php?action=edit&id=7' && count($hooks) === 2;
+		&& $saved[0][5]                                        === 0 && [$saved[0][8], $saved[0][9]] === [1161, 903]
+		&& $saved[1][6]                                        === 'operator' && [$saved[1][8], $saved[1][9]] === [161, 500]
+		&& $destination                                        === 'Location: host.php?action=edit&id=7' && count($hooks) === 2;
 }
 
 if (!$ok) {

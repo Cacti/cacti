@@ -147,6 +147,8 @@ function save_user(array $request, $signed_in_as = 1) {
 	form_save();
 }
 
+beforeEach()->saveGlobals('revocation');
+
 beforeEach(function () {
 	$GLOBALS['revocation'] = ['save_result' => 4, 'sql' => [], 'messages' => []];
 });

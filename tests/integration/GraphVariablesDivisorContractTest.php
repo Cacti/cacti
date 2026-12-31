@@ -30,7 +30,7 @@ test('the bandwidth summation division applies the exponent scale', function () 
 	$src = file_get_contents($root . '/lib/graph_variables.php');
 
 	$pattern = '/\$summation\s*\/=\s*\$base\s*\*\*\s*\(\$regexp_match_array\[1\]\s*\*\s*\$exp_scale\)/';
-	expect(preg_match($pattern, $src))->toBe(1, 'summation must use the scale');
+	expect($src)->toMatch($pattern, 'summation must use the scale');
 });
 
 test('both base selection blocks define the exponent scale', function () use ($root) {

@@ -81,27 +81,23 @@ namespace {
 		}
 	}
 
-	test('a rejected or missing search account alerts the administrator and does not count toward lockout', function () {
-		foreach ([1, 16] as $error_num) {
-			[$result, $alerts] = ldap_search_account_authenticate(['error_num' => $error_num, 'error_text' => 'Invalid credentials']);
+	test('a rejected or missing search account alerts the administrator and does not count toward lockout', function (int $error_num) {
+		[$result, $alerts] = ldap_search_account_authenticate(['error_num' => $error_num, 'error_text' => 'Invalid credentials']);
 
-			expect($result->success)->toBeFalse()
-				->and($result->isCredentialFailure)->toBeFalse()
-				->and($result->error)->toBe('contact support')
-				->and($alerts)->toBe([['Corporate LDAP', 'Invalid credentials']]);
-		}
-	});
+		expect($result->success)->toBeFalse()
+			->and($result->isCredentialFailure)->toBeFalse()
+			->and($result->error)->toBe('contact support')
+			->and($alerts)->toBe([['Corporate LDAP', 'Invalid credentials']]);
+	})->with([1, 16]);
 
-	test('a username the search cannot find does not count toward lockout or alert', function () {
-		foreach ([2, 13, 14, 15] as $error_num) {
-			[$result, $alerts] = ldap_search_account_authenticate(['error_num' => $error_num, 'error_text' => 'not found']);
+	test('a username the search cannot find does not count toward lockout or alert', function (int $error_num) {
+		[$result, $alerts] = ldap_search_account_authenticate(['error_num' => $error_num, 'error_text' => 'not found']);
 
-			expect($result->success)->toBeFalse()
-				->and($result->isCredentialFailure)->toBeFalse()
-				->and($result->error)->toBe('Access Denied!  Login Failed.')
-				->and($alerts)->toBe([]);
-		}
-	});
+		expect($result->success)->toBeFalse()
+			->and($result->isCredentialFailure)->toBeFalse()
+			->and($result->error)->toBe('Access Denied!  Login Failed.')
+			->and($alerts)->toBe([]);
+	})->with([2, 13, 14, 15]);
 
 	test('a directory server or configuration error alerts the administrator and does not count toward lockout', function () {
 		foreach ([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 18, 99] as $error_num) {

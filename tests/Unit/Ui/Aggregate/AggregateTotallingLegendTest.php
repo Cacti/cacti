@@ -47,6 +47,5 @@ test('totalling item query stays prepared and sequence ordered', function () {
 	$src = getAggregateTotallingSource();
 
 	$pattern = '/db_fetch_assoc_prepared\(\s*\'SELECT id, cdef_id\s+FROM graph_templates_item\s+WHERE local_graph_id = \?\s+AND sequence >= \?\s+ORDER BY sequence\'/s';
-	expect(preg_match($pattern, $src))->toBe(1,
-		'the totalling item query must remain a prepared statement selecting by graph and sequence only');
+	expect($src)->toMatch($pattern, 'the totalling item query must remain a prepared statement selecting by graph and sequence only');
 });

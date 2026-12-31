@@ -83,10 +83,10 @@ test('local cleanup rechecks the queued source and the archive destination', fun
 	mkdir($archive, 0700, true);
 	symlink($this->tmp . '/outside', "$archive/nested");
 	expect($apply())->toBeFalse()->and(file_get_contents($file))->toBe('sample')
-		->and(file_exists($this->tmp . '/outside/item.rrd'))->toBeFalse();
+		->and($this->tmp . '/outside/item.rrd')->not->toBeFile();
 	unlink("$archive/nested");
 	symlink($this->tmp . '/absent', "$archive/nested");
-	expect($apply())->toBeFalse()->and(file_exists($this->tmp . '/absent'))->toBeFalse();
+	expect($apply())->toBeFalse()->and($this->tmp . '/absent')->not->toBeFile();
 	unlink("$archive/nested");
 
 	// A link to another file of the RRA directory is neither deleted nor archived
@@ -109,12 +109,12 @@ test('local cleanup rechecks the queued source and the archive destination', fun
 	expect(rrdclean_apply_local_action("$root/linked/deep/item.rrd", $root, $archive, 3))->toBeFalse()
 		->and(is_dir($this->tmp . '/outside/deep'))->toBeFalse();
 
-	expect($apply())->toBeTrue()->and(file_exists($file))->toBeFalse()
+	expect($apply())->toBeTrue()->and($file)->not->toBeFile()
 		->and(file_get_contents("$archive/nested/item.rrd"))->toBe('sample')
 		->and(rrdclean_apply_local_action("$archive/nested/item.rrd", $root, $archive, 1))->toBeFalse();
 	file_put_contents($file, 'delete');
 	expect(rrdclean_apply_local_action($file, $root, $archive, 1))->toBeTrue()
-		->and(file_exists($file))->toBeFalse()->and(file_get_contents($this->tmp . '/outside/keep.rrd'))->toBe('outside');
+		->and($file)->not->toBeFile()->and(file_get_contents($this->tmp . '/outside/keep.rrd'))->toBe('outside');
 });
 
 test('local cleanup works when the RRA directory and the archive are reached through symlinks', function () {
@@ -137,10 +137,10 @@ test('local cleanup works when the RRA directory and the archive are reached thr
 	expect($names)->toBe(['nested/kept.rrd', 'nested/move.rrd', 'remove.rrd']);
 
 	expect(rrdclean_apply_local_action("$root/remove.rrd", $root, $archive, 1))->toBeTrue()
-		->and(file_exists("$volume/rra/remove.rrd"))->toBeFalse()
+		->and("$volume/rra/remove.rrd")->not->toBeFile()
 		->and(rrdclean_apply_local_action("$root/nested/move.rrd", $root, $archive, 3))->toBeTrue()
 		->and(file_get_contents("$volume/archive/nested/move.rrd"))->toBe('nested/move.rrd')
-		->and(file_exists("$volume/rra/nested/move.rrd"))->toBeFalse();
+		->and("$volume/rra/nested/move.rrd")->not->toBeFile();
 
 	// A Data Source can name its file by the configured path or by the resolved one.
 	foreach (["$root/nested/kept.rrd", "$volume/rra/nested/kept.rrd"] as $path) {
@@ -158,7 +158,7 @@ test('local cleanup works when the RRA directory and the archive are reached thr
 		->and(rrdclean_apply_local_action("$root/linkdir/keep.rrd", $root, $archive, 1))->toBeFalse()
 		->and(rrdclean_apply_local_action("$root/redirected/item.rrd", $root, $archive, 3))->toBeFalse()
 		->and(file_get_contents($this->tmp . '/outside/keep.rrd'))->toBe('outside')
-		->and(file_exists($this->tmp . '/outside/item.rrd'))->toBeFalse()
+		->and($this->tmp . '/outside/item.rrd')->not->toBeFile()
 		->and(file_get_contents("$root/redirected/item.rrd"))->toBe('item');
 });
 
@@ -207,6 +207,7 @@ test('old copies of a stopped run are removed from the archive and nothing else'
 
 test('an archive on another file system gets complete files only', function () {
 	if (!is_dir('/dev/shm') || !is_writable('/dev/shm') || stat('/dev/shm')['dev'] === stat($this->root)['dev']) {
+		// Compares against the RRA root that beforeEach creates.
 		$this->markTestSkipped('This system has no second file system for the test');
 	}
 	$this->other = '/dev/shm/rrdclean-' . bin2hex(random_bytes(8));
@@ -218,7 +219,7 @@ test('an archive on another file system gets complete files only', function () {
 
 	expect(rrdclean_apply_local_action($file, $this->root, $this->other, 3))->toBeTrue();
 	clearstatcache();
-	expect(file_exists($file))->toBeFalse()
+	expect($file)->not->toBeFile()
 		->and(scandir($this->other))->toBe(['.', '..', 'item.rrd'])
 		->and(file_get_contents($this->other . '/item.rrd'))->toBe('sample')
 		->and(filemtime($this->other . '/item.rrd'))->toBe(1700000000)

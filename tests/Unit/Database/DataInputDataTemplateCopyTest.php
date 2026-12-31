@@ -145,8 +145,6 @@ test('1.2.x schema regression check: develop INSERT must not silently drop colum
 	 * grammar drifts. Pin the seven-column shape explicitly so a
 	 * narrowing change has to delete the columns from the SQL string
 	 * rather than just re-shrink the bind array. */
-	foreach ([$templateSource, $apiDataSourceSource] as $source) {
-		$pos = strpos($source, '(data_input_field_id, data_template_data_id, data_template_id, local_data_id, host_id, t_value, value)');
-		expect($pos)->not->toBeFalse('seven-column data_input_data write must remain present');
-	}
+	expect([$templateSource, $apiDataSourceSource])->each
+		->toContain('(data_input_field_id, data_template_data_id, data_template_id, local_data_id, host_id, t_value, value)');
 });

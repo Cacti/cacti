@@ -28,6 +28,8 @@ namespace {
 	cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/functions.php', 'cacti_log', 'CactiSyslogFixture');
 	cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/functions.php', 'cacti_log_write', 'CactiSyslogFixture');
 
+	beforeEach()->saveGlobals('cacti_syslog_records');
+
 	beforeEach(function () {
 		global $config;
 

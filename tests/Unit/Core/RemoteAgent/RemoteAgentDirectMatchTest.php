@@ -81,6 +81,10 @@ function authorized(array $pollers, string $client) : bool {
 	}
 }
 
+beforeEach()->saveGlobals(
+	'poller_db_cnn_id', 'remote_agent_test_log', 'remote_agent_test_pollers', 'remote_agent_whitelist'
+);
+
 test('a peer at a configured poller address is authorized', function (string $poller, string $client): void {
 	expect(authorized([$poller], $client))->toBeTrue();
 })->with([

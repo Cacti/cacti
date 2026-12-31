@@ -65,7 +65,7 @@ env -u CACTI_COVERAGE_FILE \
 	CACTI_QUEUE_TEST_DSN="mysql:host=$CACTI_QUEUE_COVERAGE_HOST;port=$CACTI_QUEUE_COVERAGE_PORT;dbname=cacti_queue_test" \
 	CACTI_QUEUE_TEST_USER="$CACTI_QUEUE_COVERAGE_USER" \
 	CACTI_QUEUE_TEST_PASSWORD="$CACTI_QUEUE_COVERAGE_PASSWORD" \
-	"$php" include/vendor/bin/pest --configuration=phpunit.queue.xml
+	"$php" include/vendor/bin/pest --configuration=tests/phpunit-queue.xml
 
 {
 	printf '<?php\n'

@@ -46,8 +46,9 @@ function db_plugin_helpers_pdo(string $database = '') : PDO {
 beforeEach(function () {
 	global $config, $database_sessions, $database_hostname, $database_port, $database_default;
 
+	// ->skip() on this hook is checked only after the hook runs, so leave before the setup it guards
 	if (getenv('CACTI_TEST_DB_HOST') === false || !extension_loaded('pdo_mysql')) {
-		test()->markTestSkipped('Set CACTI_TEST_DB_HOST to a disposable MariaDB server to run this test.');
+		return;
 	}
 
 	$this->db_globals = [$database_sessions, $database_hostname, $database_port, $database_default];
@@ -85,7 +86,7 @@ beforeEach(function () {
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
 	$config[OPTIONS_CLI] = [];
-});
+})->skip(fn () => getenv('CACTI_TEST_DB_HOST') === false || !extension_loaded('pdo_mysql'), 'Set CACTI_TEST_DB_HOST to a disposable MariaDB server to run this test.');
 
 afterEach(function () {
 	global $config, $database_sessions, $database_hostname, $database_port, $database_default;
@@ -99,7 +100,7 @@ afterEach(function () {
 	$this->admin->exec("DROP DATABASE IF EXISTS `{$this->database}`");
 
 	[$database_sessions, $database_hostname, $database_port, $database_default] = $this->db_globals;
-	$config[OPTIONS_CLI] = $this->cli_cache;
+	$config[OPTIONS_CLI]                                                        = $this->cli_cache;
 });
 
 function db_plugin_helpers_rows(PDO $conn) : array {
@@ -221,6 +222,7 @@ test('a deadlock inside a transaction fails the batch instead of committing the 
 	$this->other->exec('CREATE TABLE deadlock_rows (id INT PRIMARY KEY) ENGINE=InnoDB');
 
 	$flag = sys_get_temp_dir() . '/cacti_db_helpers_deadlock_' . getmypid();
+
 	if (file_exists($flag)) {
 		unlink($flag);
 	}
@@ -250,13 +252,14 @@ test('a deadlock inside a transaction fails the batch instead of committing the 
 		usleep(100000);
 	}
 
-	expect(file_exists($flag))->toBeTrue();
+	expect($flag)->toBeFile();
 
 	global $config;
 
 	// db_insert_batch() logs the failed chunk; give cacti_log() a base path.
 	$base_path           = $config['base_path'] ?? null;
 	$config['base_path'] = sys_get_temp_dir() . '/cacti_db_helpers_log_' . getmypid();
+
 	if (!is_dir($config['base_path'] . '/log')) {
 		mkdir($config['base_path'] . '/log', 0700, true);
 	}
@@ -275,6 +278,7 @@ test('a deadlock inside a transaction fails the batch instead of committing the 
 	proc_close($proc);
 
 	$config['base_path'] = $base_path;
+
 	if (file_exists($flag)) {
 		unlink($flag);
 	}

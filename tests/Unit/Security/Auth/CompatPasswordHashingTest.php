@@ -25,7 +25,7 @@ require_once __DIR__ . '/../../../../lib/auth.php';
  */
 
 // md5('legacy secret'), as a very old release stored it
-const COMPAT_PASSWORD_LEGACY_MD5 = 'c5af7d393bbc916cec4e8a7bd4d82050';
+const COMPAT_PASSWORD_LEGACY_MD5 = 'c5af7d393bbc916cec4e8a7bd4d82050'; // gitleaks:allow - fixed compatibility test vector
 
 test('the default algorithm is bcrypt at the pinned cost 12', function () {
 	expect(cacti_password_algorithm())->toBe([PASSWORD_BCRYPT, ['cost' => 12]]);
@@ -53,27 +53,21 @@ test('explicit options keep the requested algorithm and cost', function () {
 	expect(compat_password_needs_rehash($hash, PASSWORD_DEFAULT))->toBeTrue();
 });
 
-test('bcrypt hashes below cost 12 verify and are upgraded, cost 12 is current', function () {
-	foreach ([10 => true, 11 => true, 12 => false] as $cost => $upgrade) {
-		$old = password_hash('stored secret', PASSWORD_BCRYPT, ['cost' => $cost]);
+test('bcrypt hashes below cost 12 verify and are upgraded, cost 12 is current', function (int $cost, bool $upgrade) {
+	$old = password_hash('stored secret', PASSWORD_BCRYPT, ['cost' => $cost]);
 
-		expect(compat_password_verify('stored secret', $old))->toBeTrue();
-		expect(compat_password_verify('Stored secret', $old))->toBeFalse();
-		expect(compat_password_needs_rehash($old, PASSWORD_DEFAULT))->toBe($upgrade);
-	}
-});
+	expect(compat_password_verify('stored secret', $old))->toBeTrue();
+	expect(compat_password_verify('Stored secret', $old))->toBeFalse();
+	expect(compat_password_needs_rehash($old, PASSWORD_DEFAULT))->toBe($upgrade);
+})->with([[10, true], [11, true], [12, false]]);
 
 test('an Argon2id hash still verifies and is reported for rehash to bcrypt', function () {
-	if (!defined('PASSWORD_ARGON2ID')) {
-		$this->markTestSkipped('this PHP build has no Argon2id');
-	}
-
 	$hash = password_hash('argon secret', PASSWORD_ARGON2ID);
 
 	expect(compat_password_verify('argon secret', $hash))->toBeTrue();
 	expect(compat_password_verify('other secret', $hash))->toBeFalse();
 	expect(compat_password_needs_rehash($hash, PASSWORD_DEFAULT))->toBeTrue();
-});
+})->skip(fn () => !defined('PASSWORD_ARGON2ID'), 'this PHP build has no Argon2id');
 
 test('legacy unsalted md5 and sha256 digests verify and are upgraded', function () {
 	$sha256 = hash('sha256', 'legacy secret');

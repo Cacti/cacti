@@ -8,17 +8,15 @@
  */
 
 /**
- * Load $cacti_version_codes from include/global_arrays.php without the
+ * Load $cacti_version_codes by including include/global_arrays.php, without the
  * rest of the application bootstrap.
  *
  * @return array<string,string> version => hash code
  */
 $versionCodes = static function () : array {
-	$source = file_get_contents(dirname(__DIR__, 3) . '/include/global_arrays.php');
+	require dirname(__DIR__, 3) . '/include/global_arrays.php';
 
-	preg_match('/\$cacti_version_codes\s*=\s*(\[.*?\n\]);/s', $source, $match);
-
-	return eval('return ' . $match[1] . ';');
+	return $cacti_version_codes;
 };
 
 it('lists 1.2.32 as a known upgrade source', function () use ($versionCodes) {

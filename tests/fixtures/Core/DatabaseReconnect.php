@@ -268,7 +268,7 @@ $GLOBALS['fixture_next_connection'] = $new;
 $value = db_fetch_cell('SELECT 8');
 
 $results['the default connection is replaced']   = $value == 8 && $database_sessions['main:3306:cacti'] === $new;
-$results['the other connection stays open']      = $database_sessions['remote:3306:cacti']             === $remote && !killed('remote');
+$results['the other connection stays open']      = $database_sessions['remote:3306:cacti']              === $remote && !killed('remote');
 
 // no new connection can be made
 [$main, $remote] = scenario();

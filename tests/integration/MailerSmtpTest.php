@@ -106,6 +106,7 @@ dataset('SMTP backends', ['symfony', 'curl']);
 
 function use_smtp_backend(string $backend) : void {
 	if ($backend === 'curl' && (!function_exists('curl_version') || !in_array('smtp', curl_version()['protocols'], true))) {
+		// Depends on the backend the dataset passes in.
 		test()->markTestSkipped('The optional SMTP protocol is unavailable in this PHP cURL build.');
 	}
 

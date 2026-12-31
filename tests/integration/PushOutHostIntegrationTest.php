@@ -223,6 +223,8 @@ function push_out_host_wire(PDO $conn) : void {
 	$GLOBALS['database_sessions']      = ['push_out_host_test:0:push_out_host_test' => $conn];
 }
 
+beforeEach()->saveGlobals('database_total_queries', 'settings');
+
 beforeEach(function () {
 	$this->saved_globals = [];
 

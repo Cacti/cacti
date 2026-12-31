@@ -110,7 +110,7 @@ function sanitizeUriBrowserForm(string $url): string {
 test('sanitize_uri never returns a network-path reference after stripping', function (string $uri) {
 	$out = sanitizeUriBrowserForm(sanitize_uri($uri));
 
-	expect(preg_match('#^[/\\\\]{2}#', $out))->toBe(0, json_encode($out));
+	expect($out)->not->toMatch('#^[/\\\\]{2}#', json_encode($out));
 })->with([
 	'tab'         => ["/\t/evil.com"],
 	'tab+back'    => ["/\t\\evil.com"],
@@ -130,7 +130,7 @@ test('sanitize_uri never returns a network-path reference after stripping', func
 test('validate_redirect_url never returns a network-path reference', function (string $url) {
 	$out = sanitizeUriBrowserForm(validate_redirect_url($url, 'index.php'));
 
-	expect(preg_match('#^[/\\\\]{2}#', $out))->toBe(0, json_encode($out));
+	expect($out)->not->toMatch('#^[/\\\\]{2}#', json_encode($out));
 })->with([
 	'tab'       => ["/\t/evil.com/x"],
 	'pipe'      => ['/|/evil.com/x'],

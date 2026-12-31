@@ -63,6 +63,7 @@ if (($argv[1] ?? '') === 'browser') {
 // Empty or unrecognised preferences retain the existing collapsed-menu default.
 foreach (['' => 'graphDrillDownToggle', 'menu' => 'graphDrillDownToggle', 'icons' => 'graphDrillDownAlways', '<script>' => 'graphDrillDownToggle'] as $mode => $expected) {
 	$GLOBALS['graph_markup_user']['graph_actions_display'] = $mode;
+
 	if (graph_drilldown_display_class() !== $expected) {
 		throw new \RuntimeException('Unexpected action display class for ' . $mode);
 	}

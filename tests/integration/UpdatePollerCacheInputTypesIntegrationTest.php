@@ -19,7 +19,7 @@
 
 /*
  * update_poller_cache() builds a different poller item for each data input
- * type. Issue7135PollerCacheLoopStateIntegrationTest covers the SNMP and script
+ * type. PollerCacheLoopStateIntegrationTest covers the SNMP and script
  * data query loops; this file runs the script, SNMP, script server query and
  * missing input paths against a sqlite-backed connection and reads back the
  * items each one produced.
@@ -137,6 +137,8 @@ function input_types_wire(PDO $conn) : void {
 	// earlier files leave their own log settings in the option cache
 	$GLOBALS['config'][OPTIONS_CLI] = [];
 }
+
+beforeEach()->saveGlobals('data_query_xml_arrays', 'database_total_queries');
 
 beforeEach(function () {
 	$this->global_state = [];

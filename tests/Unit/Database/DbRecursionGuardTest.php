@@ -31,7 +31,7 @@
  * On first call with DB down, the cache is empty and the function
  * must query. On second call, cached result is returned.
  */
-function stub_db_column_exists(string $table, string $column, bool $db_up = true): bool {
+function db_recursion_stub_column_exists(string $table, string $column, bool $db_up = true): bool {
 	static $results = [];
 
 	if (isset($results[$table][$column])) {
@@ -58,7 +58,7 @@ function unguarded_error_handler(int $depth = 0, int $max = 100): int {
 	}
 
 	/* mirrors line 655: db_column_exists() -> db_fetch_cell() -> db_execute_prepared() */
-	$col_exists = stub_db_column_exists('settings', 'name', false);
+	$col_exists = db_recursion_stub_column_exists('settings', 'name', false);
 
 	if (!$col_exists) {
 		/* simulates the re-entrant db_execute_prepared() call */
@@ -81,7 +81,7 @@ function guarded_error_handler(int $depth = 0, int $max = 100): int {
 
 	$in_error = true;
 
-	$col_exists = stub_db_column_exists('settings', 'name', false);
+	$col_exists = db_recursion_stub_column_exists('settings', 'name', false);
 
 	if (!$col_exists) {
 		$result = guarded_error_handler($depth + 1, $max);
@@ -99,8 +99,8 @@ function guarded_error_handler(int $depth = 0, int $max = 100): int {
 
 test('db_column_exists cache returns true on second call after DB-up population', function () {
 	/* reset static by calling with a unique table name */
-	$first  = stub_db_column_exists('cache_test_table', 'col1', true);
-	$second = stub_db_column_exists('cache_test_table', 'col1', false);
+	$first  = db_recursion_stub_column_exists('cache_test_table', 'col1', true);
+	$second = db_recursion_stub_column_exists('cache_test_table', 'col1', false);
 
 	expect($first)->toBeTrue()
 		->and($second)->toBeTrue();
@@ -109,7 +109,7 @@ test('db_column_exists cache returns true on second call after DB-up population'
 // --- db_column_exists cache: DB-down call does not populate cache ---
 
 test('db_column_exists returns false when DB is down and cache is empty', function () {
-	$result = stub_db_column_exists('uncached_table', 'col1', false);
+	$result = db_recursion_stub_column_exists('uncached_table', 'col1', false);
 
 	expect($result)->toBeFalse();
 });

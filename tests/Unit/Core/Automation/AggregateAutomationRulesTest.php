@@ -93,7 +93,7 @@ it('bounds runaway aggregate patterns and restores caller PCRE settings', functi
 		ini_set('pcre.backtrack_limit', '1000000');
 		ini_set('pcre.recursion_limit', '100000');
 		$subject = str_repeat('a', 15) . '!';
-		expect(preg_match('/(*LIMIT_MATCH=999999)^(a+)+$/', $subject))->toBe(0);
+		expect($subject)->not->toMatch('/(*LIMIT_MATCH=999999)^(a+)+$/');
 
 		// The lower match limit must win even if the pattern requests more.
 		expect(automation_aggregate_match('/(*LIMIT_MATCH=999999)^(a+)+$/', $subject))->toBeFalse()

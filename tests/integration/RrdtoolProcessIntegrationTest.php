@@ -61,7 +61,7 @@ function integration_rrdtool_directory() : string {
 }
 
 function integration_fake_rrdtool_binary() : string {
-	return __DIR__ . '/fixtures/fake_rrdtool_argv.sh';
+	return dirname(__DIR__) . '/fixtures/Integration/fake_rrdtool_argv.sh';
 }
 
 function integration_rrdtool_unlink(string $path) : void {
@@ -72,10 +72,6 @@ function integration_rrdtool_unlink(string $path) : void {
 
 test('local RRDtool process acknowledges create update and fetch commands', function () {
 	$binary = integration_rrdtool_binary();
-
-	if ($binary === '' || !is_executable($binary)) {
-		$this->markTestSkipped('Set RRDTOOL_TEST_BINARY to an executable RRDtool binary.');
-	}
 
 	global $config;
 	$config[OPTIONS_CLI]['path_rrdtool']               = $binary;
@@ -146,14 +142,10 @@ test('local RRDtool process acknowledges create update and fetch commands', func
 
 		rmdir($directory);
 	}
-});
+})->skip(fn () => !is_executable(integration_rrdtool_binary()), 'Set RRDTOOL_TEST_BINARY to an executable RRDtool binary.');
 
 test('Cacti fetch excludes the RRDtool bucket after the requested CSV window', function () {
 	$binary = integration_rrdtool_binary();
-
-	if ($binary === '' || !is_executable($binary)) {
-		$this->markTestSkipped('Set RRDTOOL_TEST_BINARY to an executable RRDtool binary.');
-	}
 
 	global $config;
 	$had_local_storage = array_key_exists('local_storage', $config);
@@ -166,10 +158,10 @@ test('Cacti fetch excludes the RRDtool bucket after the requested CSV window', f
 	$config[OPTIONS_CLI]['path_rrdtool']              = $binary;
 	$config[OPTIONS_CLI]['path_rrdtool_default_font'] = false;
 	$config['local_storage']                          = true;
-	$directory                           = integration_rrdtool_directory();
-	$rrd                                 = $directory . '/csv-window.rrd';
-	$start                               = 1700000100;
-	$end                                 = $start + 900;
+	$directory                                        = integration_rrdtool_directory();
+	$rrd                                              = $directory . '/csv-window.rrd';
+	$start                                            = 1700000100;
+	$end                                              = $start + 900;
 
 	try {
 		$create = __rrd_execute(
@@ -221,14 +213,10 @@ test('Cacti fetch excludes the RRDtool bucket after the requested CSV window', f
 			unset($config[OPTIONS_CLI]['path_rrdtool_default_font']);
 		}
 	}
-});
+})->skip(fn () => !is_executable(integration_rrdtool_binary()), 'Set RRDTOOL_TEST_BINARY to an executable RRDtool binary.');
 
 test('local RRDtool process fails closed on errors and command framing characters', function () {
 	$binary = integration_rrdtool_binary();
-
-	if ($binary === '' || !is_executable($binary)) {
-		$this->markTestSkipped('Set RRDTOOL_TEST_BINARY to an executable RRDtool binary.');
-	}
 
 	global $config;
 	$config[OPTIONS_CLI]['path_rrdtool']               = $binary;
@@ -246,7 +234,7 @@ test('local RRDtool process fails closed on errors and command framing character
 	} finally {
 		__rrd_close($process);
 	}
-});
+})->skip(fn () => !is_executable(integration_rrdtool_binary()), 'Set RRDTOOL_TEST_BINARY to an executable RRDtool binary.');
 
 test('RRDtool is launched with a fixed argv and never interprets command payloads in a shell', function () {
 	$argvFile  = tempnam(sys_get_temp_dir(), 'cacti-rrd-argv-');

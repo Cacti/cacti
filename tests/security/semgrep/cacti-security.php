@@ -121,6 +121,7 @@ print '<td>' . html_escape($host['description']) . '</td>';
 print '<td>' . $host['id'] . '</td>';
 
 $graphs = db_fetch_assoc('SELECT title_cache FROM graph_templates_graph');
+
 foreach ($graphs as $graph) {
 	// ruleid: cacti-stored-value-echoed-unescaped
 	print "<option value='1'>" . $graph['title_cache'] . '</option>';
@@ -142,6 +143,7 @@ $extra = api_plugin_hook_function('device_table_cell', $host);
 print $extra;
 
 $lines = tail_file($logfile, 100);
+
 foreach ($lines as $line) {
 	// ruleid: cacti-stored-value-echoed-unescaped
 	print '<td>' . $line . '</td>';
@@ -196,6 +198,7 @@ form_selectable_cell("<a href='host.php?id=1'>" . gnrv('name') . '</a>', 1);
 
 // ruleid: cacti-request-var-in-sql
 $groups = db_fetch_assoc('SELECT * FROM user_auth_group WHERE user_id = ' . grv('id'));
+
 foreach ($groups as $g) {
 	// ok: cacti-unescaped-form-selectable-cell
 	form_selectable_cell($g['id'], $g['id']);
@@ -208,6 +211,6 @@ foreach ($groups as $g) {
 }
 
 $total_rows = db_fetch_cell('SELECT COUNT(*) FROM host');
-$nav = html_nav_bar('host.php', MAX_DISPLAY_PAGES, grv('page'), 30, $total_rows, 10, 'Devices');
+$nav        = html_nav_bar('host.php', MAX_DISPLAY_PAGES, grv('page'), 30, $total_rows, 10, 'Devices');
 // ok: cacti-stored-value-echoed-unescaped
 print $nav;

@@ -81,6 +81,8 @@ function realm_options(int $method, array $providers, string $realm) : array {
 	return [$options, $selected];
 }
 
+beforeEach()->saveGlobals('realm_dropdown');
+
 test('every realm is offered and the realm of the user is selected', function (string $realm) : void {
 	expect(realm_options(AUTH_METHOD_CACTI, [], $realm))->toBe([[0 => 'Local', 3 => 'LDAP', 2 => 'Web Basic'], $realm]);
 })->with(['0', '2', '3']);

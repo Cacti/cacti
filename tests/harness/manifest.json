@@ -160,7 +160,7 @@
             "title": "Graph image and realtime endpoints",
             "command": ["bash", "tests/e2e/graph_subsystem_docker.sh"],
             "profiles": ["nightly", "release"],
-            "blocking": false,
+            "blocking": true,
             "timeout_minutes": 10
         },
         {
@@ -178,7 +178,7 @@
             "title": "Support page lockout reporting",
             "command": ["bash", "tests/e2e/support_lockout_docker.sh"],
             "profiles": ["nightly", "release"],
-            "blocking": false,
+            "blocking": true,
             "timeout_minutes": 10
         },
         {
@@ -196,7 +196,7 @@
             "title": "Support page triage report",
             "command": ["bash", "tests/e2e/support_triage_docker.sh"],
             "profiles": ["nightly", "release"],
-            "blocking": false,
+            "blocking": true,
             "timeout_minutes": 10
         },
         {

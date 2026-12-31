@@ -15,7 +15,7 @@ require_once dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';
 
 // The shared template exchange fixture loads the test-mode Cacti and the
 // sqlite connection the template importer and exporter tests use.
-require_once dirname(__DIR__, 2) . '/Unit/Core/Templates/TemplateExchangeFixture.php';
+require_once __DIR__ . '/TemplateExchangeFixture.php';
 
 foreach (['import', 'xml', 'utility', 'template', 'graph_template_input'] as $library) {
 	require_once CACTI_PATH_LIBRARY . '/' . $library . '.php';

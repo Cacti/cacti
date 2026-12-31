@@ -46,9 +46,9 @@ if (!function_exists('gfrv')) {
 function issue7338_wire_default_connection(PDO $conn): void {
 	global $database_hostname, $database_port, $database_default, $database_sessions;
 
-	$database_hostname = 'issue7338-host';
-	$database_port     = 'issue7338-port';
-	$database_default  = 'issue7338-db';
+	$database_hostname                                                        = 'issue7338-host';
+	$database_port                                                            = 'issue7338-port';
+	$database_default                                                         = 'issue7338-db';
 	$database_sessions["$database_hostname:$database_port:$database_default"] = $conn;
 }
 

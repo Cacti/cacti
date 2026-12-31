@@ -26,6 +26,6 @@ test('installer validates prepared dependencies before database conversion', fun
 	$source = file_get_contents(dirname(__DIR__, 2) . '/lib/installer.php');
 	$start  = strpos($source, 'private function install()');
 	$body   = substr($source, $start);
-	expect(strpos($body, 'install_validate_vendor_dependencies(CACTI_PATH_BASE)'))->toBeLessThan(strpos($body, '$this->convertDatabase()'))
+	expect($body)->toContainInOrder('install_validate_vendor_dependencies(CACTI_PATH_BASE)', '$this->convertDatabase()')
 		->and($source)->not->toContain('refreshVendorDependencies');
 });

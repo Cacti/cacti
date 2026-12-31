@@ -53,137 +53,137 @@ afterEach(function () {
 	[$database_sessions, $database_hostname, $database_port, $database_default] = $this->db_globals;
 });
 
-function seedPollerItem(PDO $conn, int $localDataId, int $hostId, int $pollerId): void {
+function pollerItemDeleteSeed(PDO $conn, int $localDataId, int $hostId, int $pollerId): void {
 	$stmt = $conn->prepare('INSERT INTO poller_item (local_data_id, host_id, poller_id) VALUES (?, ?, ?)');
 	$stmt->execute([$localDataId, $hostId, $pollerId]);
 }
 
-function pollerItemCount(PDO $conn, string $where = '1=1'): int {
+function pollerItemDeleteCount(PDO $conn, string $where = '1=1'): int {
 	return (int) $conn->query("SELECT COUNT(*) FROM poller_item WHERE $where")->fetchColumn();
 }
 
 // --- poller_item_delete_for_data_source() ---
 
 it('deletes the local row and leaves other data sources alone (local-only, no rcnn_id)', function () {
-	seedPollerItem($this->local, 10, 1, 1);
-	seedPollerItem($this->local, 11, 1, 1);
+	pollerItemDeleteSeed($this->local, 10, 1, 1);
+	pollerItemDeleteSeed($this->local, 11, 1, 1);
 
 	poller_item_delete_for_data_source(10);
 
-	expect(pollerItemCount($this->local))->toBe(1)
-		->and(pollerItemCount($this->local, 'local_data_id = 11'))->toBe(1);
+	expect(pollerItemDeleteCount($this->local))->toBe(1)
+		->and(pollerItemDeleteCount($this->local, 'local_data_id = 11'))->toBe(1);
 });
 
 it('does not touch the remote connection when $rcnn_id is omitted', function () {
-	seedPollerItem($this->local, 10, 1, 1);
-	seedPollerItem($this->remote, 10, 1, 7);
+	pollerItemDeleteSeed($this->local, 10, 1, 1);
+	pollerItemDeleteSeed($this->remote, 10, 1, 7);
 
 	poller_item_delete_for_data_source(10);
 
-	expect(pollerItemCount($this->local))->toBe(0)
-		->and(pollerItemCount($this->remote))->toBe(1);
+	expect(pollerItemDeleteCount($this->local))->toBe(0)
+		->and(pollerItemDeleteCount($this->remote))->toBe(1);
 });
 
 it('mirrors the delete to the remote connection when $rcnn_id is supplied', function () {
-	seedPollerItem($this->local, 10, 1, 1);
-	seedPollerItem($this->remote, 10, 1, 7);
+	pollerItemDeleteSeed($this->local, 10, 1, 1);
+	pollerItemDeleteSeed($this->remote, 10, 1, 7);
 
 	poller_item_delete_for_data_source(10, $this->remote);
 
-	expect(pollerItemCount($this->local))->toBe(0)
-		->and(pollerItemCount($this->remote))->toBe(0);
+	expect(pollerItemDeleteCount($this->local))->toBe(0)
+		->and(pollerItemDeleteCount($this->remote))->toBe(0);
 });
 
 it('skips the local delete when $delete_local is false, mirroring only remotely', function () {
-	seedPollerItem($this->local, 10, 1, 1);
-	seedPollerItem($this->remote, 10, 1, 7);
+	pollerItemDeleteSeed($this->local, 10, 1, 1);
+	pollerItemDeleteSeed($this->remote, 10, 1, 7);
 
 	poller_item_delete_for_data_source(10, $this->remote, false);
 
-	expect(pollerItemCount($this->local))->toBe(1)
-		->and(pollerItemCount($this->remote))->toBe(0);
+	expect(pollerItemDeleteCount($this->local))->toBe(1)
+		->and(pollerItemDeleteCount($this->remote))->toBe(0);
 });
 
 it('accepts an array of local_data_ids and deletes all of them on both sides', function () {
-	seedPollerItem($this->local, 10, 1, 1);
-	seedPollerItem($this->local, 11, 1, 1);
-	seedPollerItem($this->local, 12, 1, 1);
-	seedPollerItem($this->remote, 10, 1, 7);
-	seedPollerItem($this->remote, 11, 1, 7);
+	pollerItemDeleteSeed($this->local, 10, 1, 1);
+	pollerItemDeleteSeed($this->local, 11, 1, 1);
+	pollerItemDeleteSeed($this->local, 12, 1, 1);
+	pollerItemDeleteSeed($this->remote, 10, 1, 7);
+	pollerItemDeleteSeed($this->remote, 11, 1, 7);
 
 	poller_item_delete_for_data_source([10, 11], $this->remote);
 
-	expect(pollerItemCount($this->local))->toBe(1)
-		->and(pollerItemCount($this->local, 'local_data_id = 12'))->toBe(1)
-		->and(pollerItemCount($this->remote))->toBe(0);
+	expect(pollerItemDeleteCount($this->local))->toBe(1)
+		->and(pollerItemDeleteCount($this->local, 'local_data_id = 12'))->toBe(1)
+		->and(pollerItemDeleteCount($this->remote))->toBe(0);
 });
 
 it('is a no-op on an empty array of ids', function () {
-	seedPollerItem($this->local, 10, 1, 1);
-	seedPollerItem($this->remote, 10, 1, 7);
+	pollerItemDeleteSeed($this->local, 10, 1, 1);
+	pollerItemDeleteSeed($this->remote, 10, 1, 7);
 
 	poller_item_delete_for_data_source([], $this->remote);
 
-	expect(pollerItemCount($this->local))->toBe(1)
-		->and(pollerItemCount($this->remote))->toBe(1);
+	expect(pollerItemDeleteCount($this->local))->toBe(1)
+		->and(pollerItemDeleteCount($this->remote))->toBe(1);
 });
 
 it('treats an explicit false $rcnn_id the same as omitting it', function () {
-	seedPollerItem($this->local, 10, 1, 1);
-	seedPollerItem($this->remote, 10, 1, 7);
+	pollerItemDeleteSeed($this->local, 10, 1, 1);
+	pollerItemDeleteSeed($this->remote, 10, 1, 7);
 
 	poller_item_delete_for_data_source(10, false);
 
-	expect(pollerItemCount($this->local))->toBe(0)
-		->and(pollerItemCount($this->remote))->toBe(1);
+	expect(pollerItemDeleteCount($this->local))->toBe(0)
+		->and(pollerItemDeleteCount($this->remote))->toBe(1);
 });
 
 // --- poller_item_delete_for_host() ---
 
 it('deletes local poller_item rows for a host, local-only by default', function () {
-	seedPollerItem($this->local, 10, 5, 1);
-	seedPollerItem($this->local, 11, 5, 1);
-	seedPollerItem($this->local, 12, 6, 1);
-	seedPollerItem($this->remote, 10, 5, 7);
+	pollerItemDeleteSeed($this->local, 10, 5, 1);
+	pollerItemDeleteSeed($this->local, 11, 5, 1);
+	pollerItemDeleteSeed($this->local, 12, 6, 1);
+	pollerItemDeleteSeed($this->remote, 10, 5, 7);
 
 	poller_item_delete_for_host(5);
 
-	expect(pollerItemCount($this->local))->toBe(1)
-		->and(pollerItemCount($this->local, 'host_id = 6'))->toBe(1)
-		->and(pollerItemCount($this->remote))->toBe(1);
+	expect(pollerItemDeleteCount($this->local))->toBe(1)
+		->and(pollerItemDeleteCount($this->local, 'host_id = 6'))->toBe(1)
+		->and(pollerItemDeleteCount($this->remote))->toBe(1);
 });
 
 it('mirrors a host-keyed delete to an open remote connection', function () {
-	seedPollerItem($this->local, 10, 5, 1);
-	seedPollerItem($this->remote, 10, 5, 7);
-	seedPollerItem($this->remote, 11, 5, 7);
+	pollerItemDeleteSeed($this->local, 10, 5, 1);
+	pollerItemDeleteSeed($this->remote, 10, 5, 7);
+	pollerItemDeleteSeed($this->remote, 11, 5, 7);
 
 	poller_item_delete_for_host(5, $this->remote);
 
-	expect(pollerItemCount($this->local))->toBe(0)
-		->and(pollerItemCount($this->remote))->toBe(0);
+	expect(pollerItemDeleteCount($this->local))->toBe(0)
+		->and(pollerItemDeleteCount($this->remote))->toBe(0);
 });
 
 it('supports remote-only deletes (delete_local=false) for callers that already hold an open connection', function () {
 	// This is the api_device_purge_from_remote() shape: the local row is
 	// already gone by the time that function runs, and it reuses a
 	// connection it already opened for eight other tables.
-	seedPollerItem($this->local, 10, 5, 1);
-	seedPollerItem($this->remote, 10, 5, 7);
+	pollerItemDeleteSeed($this->local, 10, 5, 1);
+	pollerItemDeleteSeed($this->remote, 10, 5, 7);
 
 	poller_item_delete_for_host(5, $this->remote, false);
 
-	expect(pollerItemCount($this->local))->toBe(1)
-		->and(pollerItemCount($this->remote))->toBe(0);
+	expect(pollerItemDeleteCount($this->local))->toBe(1)
+		->and(pollerItemDeleteCount($this->remote))->toBe(0);
 });
 
 it('accepts an array of host_ids', function () {
-	seedPollerItem($this->local, 10, 5, 1);
-	seedPollerItem($this->local, 11, 6, 1);
-	seedPollerItem($this->local, 12, 9, 1);
+	pollerItemDeleteSeed($this->local, 10, 5, 1);
+	pollerItemDeleteSeed($this->local, 11, 6, 1);
+	pollerItemDeleteSeed($this->local, 12, 9, 1);
 
 	poller_item_delete_for_host([5, 6]);
 
-	expect(pollerItemCount($this->local))->toBe(1)
-		->and(pollerItemCount($this->local, 'host_id = 9'))->toBe(1);
+	expect(pollerItemDeleteCount($this->local))->toBe(1)
+		->and(pollerItemDeleteCount($this->local, 'host_id = 9'))->toBe(1);
 });

@@ -29,7 +29,7 @@ require_once dirname(__DIR__, 3) . '/lib/xml.php';
  * Write $bytes of zeros as a gzip file in 1 MiB chunks, so the test never
  * holds the decompressed Package in memory.
  */
-function oversizedPackage(int $bytes): string {
+function importLimitsOversizedPackage(int $bytes): string {
 	$file = tempnam(sys_get_temp_dir(), 'cacti-pkg-limit-');
 	$gz   = gzopen($file, 'wb9');
 	$left = $bytes;
@@ -93,7 +93,7 @@ describe('import_package_within_size_limit()', function () {
 
 describe('Package readers', function () {
 	it('refuse a Package that decompresses past the limit', function () {
-		$file       = oversizedPackage(import_package_max_bytes() + 1);
+		$file       = importLimitsOversizedPackage(import_package_max_bytes() + 1);
 		$public_key = '';
 
 		expect(import_read_package_data($file, $public_key, true))->toBeFalse()

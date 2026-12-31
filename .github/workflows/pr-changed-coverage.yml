@@ -29,7 +29,7 @@ on:
       - 'lib/installer.php'
       - 'lib/Installer/**'
       - 'lib/poller.php'
-      - 'phpunit-installer-components.xml'
+      - 'tests/phpunit-installer-components.xml'
       - 'lib/html_reports.php'
       - 'lib/reports.php'
       - 'include/layout.js'
@@ -40,10 +40,13 @@ on:
       - 'include/themes/**/main.css'
       - 'include/themes/classic.js'
       - 'tests/Helpers/FixtureCoverage.php'
+      - 'tests/Pest.php'
       - 'tests/Helpers/RequestCoverage.php'
       - 'tests/Helpers/SourceSlice.php'
       - 'tests/fixtures/Core/**'
-      - 'tests/phpunit-aggregate-coverage.xml'
+      - 'tests/phpunit.xml'
+      - 'tests/Unit/Ui/Aggregate/**'
+      - 'tests/Unit/Security/SqlInjection/AggregateSequenceSqliTest.php'
       - 'tests/e2e/tests/**'
       - 'tests/tools/check_changed_php_coverage.py'
       - 'tests/tools/normalize_request_coverage.php'
@@ -83,7 +86,7 @@ jobs:
   changed-coverage:
     needs: windows-script-server
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     permissions:
       contents: read
       packages: read

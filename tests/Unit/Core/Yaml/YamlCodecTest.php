@@ -146,10 +146,6 @@ test('cacti_yaml_encode enforces the nesting limit', function (): void {
 });
 
 test('cacti_yaml_encode output is read back unchanged by a YAML 1.2 parser', function (): void {
-	if (!class_exists(Symfony\Component\Yaml\Yaml::class)) {
-		$this->markTestSkipped('symfony/yaml is not installed with the development dependencies');
-	}
-
 	$data = [
 		'strings' => yaml_codec_tricky_strings(),
 		'keys'    => array_fill_keys(['yes', 'No', '~', '0123', 'a: b', '- x', '#', '*a'], 'v'),
@@ -159,7 +155,7 @@ test('cacti_yaml_encode output is read back unchanged by a YAML 1.2 parser', fun
 	];
 
 	expect(Symfony\Component\Yaml\Yaml::parse(cacti_yaml_encode($data)))->toBe($data);
-});
+})->skip(fn () => !class_exists(Symfony\Component\Yaml\Yaml::class), 'symfony/yaml is not installed with the development dependencies');
 
 test('cacti_yaml_decode reads the JSON form of YAML', function (): void {
 	expect(cacti_yaml_decode('{"name": "Traffic", "items": [1, 2.5, true, null, {"a": []}]}'))
@@ -188,19 +184,21 @@ test('cacti_yaml_decode rejects block-style YAML', function (): void {
 		->toThrow(InvalidArgumentException::class, 'not in the supported JSON form');
 });
 
-test('cacti_yaml_decode rejects a document that is not a mapping or sequence', function (): void {
-	foreach (['"text"', '1', 'true', 'null'] as $document) {
-		expect(fn () => cacti_yaml_decode($document))
-			->toThrow(InvalidArgumentException::class, 'must be a mapping or a sequence');
-	}
-});
+test('cacti_yaml_decode rejects a document that is not a mapping or sequence', function (string $document): void {
+	expect(fn () => cacti_yaml_decode($document))
+		->toThrow(InvalidArgumentException::class, 'must be a mapping or a sequence');
+})->with(['"text"', '1', 'true', 'null']);
 
-test('cacti_yaml_decode rejects empty and malformed documents', function (): void {
-	foreach (['', '   ', '{', '{"a": 1,}', "{\"a\": \"bad\xC3\"}"] as $document) {
-		expect(fn () => cacti_yaml_decode($document))
-			->toThrow(InvalidArgumentException::class, 'not in the supported JSON form');
-	}
-});
+test('cacti_yaml_decode rejects empty and malformed documents', function (string $document): void {
+	expect(fn () => cacti_yaml_decode($document))
+		->toThrow(InvalidArgumentException::class, 'not in the supported JSON form');
+})->with([
+	'empty'            => [''],
+	'only spaces'      => ['   '],
+	'unclosed mapping' => ['{'],
+	'trailing comma'   => ['{"a": 1,}'],
+	'invalid UTF-8'    => ["{\"a\": \"bad\xC3\"}"],
+]);
 
 test('cacti_yaml_decode enforces the size limit before decoding', function (): void {
 	expect(cacti_yaml_decode('[1]', 3))->toBe([1]);

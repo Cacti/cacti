@@ -46,6 +46,8 @@ function cacti_snmp_walk(mixed ...$args) : array {
 
 \cacti_fixture_source_function(dirname(__DIR__, 3) . '/scripts/ss_netsnmp_lmsensors.php', 'ss_netsnmp_lmsensors', __NAMESPACE__);
 
+beforeEach()->saveGlobals('lmsensors_voltage_calls', 'lmsensors_voltage_raw');
+
 test('lm-sensors preserves signed voltage readings from issue 7403', function (string $type, string $raw, float $expected, string $request) {
 	$GLOBALS['lmsensors_voltage_raw']   = $raw;
 	$GLOBALS['lmsensors_voltage_calls'] = [];

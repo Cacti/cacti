@@ -116,8 +116,8 @@ for ($sample = 0; $sample < $repetitions; $sample++) {
 	}
 
 	$results[] = ['wall_ms' => round($elapsed, 3), 'database_calls' => $GLOBALS['database_total_queries'],
-		'peak_mib'          => round($peak / 1048576, 3), 'state_sha256' => hash_final($hash)];
+		'peak_mib'             => round($peak / 1048576, 3), 'state_sha256' => hash_final($hash)];
 }
 
 print json_encode(['mode' => $mode, 'size' => $size, 'php' => PHP_VERSION,
-	'server'                => $GLOBALS['db']->getAttribute(\PDO::ATTR_SERVER_VERSION), 'samples' => $results], JSON_THROW_ON_ERROR) . "\n";
+	'server'                 => $GLOBALS['db']->getAttribute(\PDO::ATTR_SERVER_VERSION), 'samples' => $results], JSON_THROW_ON_ERROR) . "\n";

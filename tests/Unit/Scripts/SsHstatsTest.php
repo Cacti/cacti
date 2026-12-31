@@ -40,6 +40,8 @@ $called_by_script_server = true;
 require_once __DIR__ . '/../../../scripts/ss_hstats.php';
 
 // Test stat-to-column mapping function directly (verifies switch logic)
+beforeEach()->saveGlobals('called_by_script_server');
+
 test('polling_time maps to polling_time column', function () {
 	expect(ss_hstats_map_stat_to_column('polling_time'))->toBe('polling_time');
 });
@@ -84,22 +86,18 @@ test('empty stat returns null', function () {
 	expect(ss_hstats_map_stat_to_column(''))->toBeNull();
 });
 
-test('all identity-mapped stats return the stat name as column', function () {
-	$identity_stats = [
-		'polling_time',
-		'min_time',
-		'max_time',
-		'cur_time',
-		'avg_time',
-		'failed_polls',
-		'availability',
-		'current_errors',
-	];
-
-	foreach ($identity_stats as $stat) {
-		expect(ss_hstats_map_stat_to_column($stat))->toBe($stat);
-	}
-});
+test('all identity-mapped stats return the stat name as column', function (string $stat) {
+	expect(ss_hstats_map_stat_to_column($stat))->toBe($stat);
+})->with([
+	'polling_time',
+	'min_time',
+	'max_time',
+	'cur_time',
+	'avg_time',
+	'failed_polls',
+	'availability',
+	'current_errors',
+]);
 
 // Test ss_hstats() wrapper behavior with host_id=0
 test('ss_hstats returns U when host_id is zero', function () {

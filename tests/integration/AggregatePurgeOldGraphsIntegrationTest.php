@@ -54,6 +54,7 @@ if (!function_exists('array_rekey')) {
  * all -- against a real (sqlite-backed) database, across five joined tables.
  */
 $src = file_get_contents(dirname(__DIR__, 2) . '/aggregate_graphs.php');
+
 if (preg_match('/^function purge_old_graphs\(\) : void \{.*?^\}/sm', $src, $m) !== 1) {
 	throw new RuntimeException('could not locate purge_old_graphs() in aggregate_graphs.php');
 }
@@ -66,9 +67,9 @@ eval(preg_replace('/^function purge_old_graphs\(\)/m', 'function issue7261_purge
 function issue7261_wire_default_connection(PDO $conn): void {
 	global $database_hostname, $database_port, $database_default, $database_sessions;
 
-	$database_hostname = 'issue7261-host';
-	$database_port     = 'issue7261-port';
-	$database_default  = 'issue7261-db';
+	$database_hostname                                                        = 'issue7261-host';
+	$database_port                                                            = 'issue7261-port';
+	$database_default                                                         = 'issue7261-db';
 	$database_sessions["$database_hostname:$database_port:$database_default"] = $conn;
 }
 

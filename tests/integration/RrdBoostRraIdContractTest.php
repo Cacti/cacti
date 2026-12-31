@@ -23,8 +23,7 @@ test('boost_graph_set_file still declares a nullable int for rra_id', function (
 	// Accept either spelling of the nullable int so an int|null <-> ?int refactor
 	// does not break the contract check.
 	$pattern = '/function\s+boost_graph_set_file\s*\([^)]*(?:int\|null|\?int)\s+\$rra_id/s';
-	expect(preg_match($pattern, $src))->toBe(1,
-		'boost_graph_set_file must declare a nullable int $rra_id; if this changed, revisit the normalization in lib/rrd.php');
+	expect($src)->toMatch($pattern, 'boost_graph_set_file must declare a nullable int $rra_id; if this changed, revisit the normalization in lib/rrd.php');
 });
 
 test('reports.php still passes a non-int rra_id into rrdtool_function_graph', function () use ($root) {

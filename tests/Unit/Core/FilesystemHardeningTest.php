@@ -75,22 +75,16 @@ it('refuses to remove a root however it is spelled', function () {
 });
 
 it('carries the path and the operation in the exception', function () {
-	try {
-		CactiFilesystem::remove('/');
-		$this->fail('expected an exception');
-	} catch (CactiFilesystemException $error) {
+	expect(fn () => CactiFilesystem::remove('/'))->toThrow(function (CactiFilesystemException $error) {
 		expect($error->getPath())->toBe('/')
 			->and($error->getOperation())->toBe('remove')
 			->and($error)->toBeInstanceOf(RuntimeException::class);
-	}
+	});
 
-	try {
-		CactiFilesystem::readFile("a\0b");
-		$this->fail('expected an exception');
-	} catch (CactiFilesystemException $error) {
+	expect(fn () => CactiFilesystem::readFile("a\0b"))->toThrow(function (CactiFilesystemException $error) {
 		expect($error->getPath())->toBe('a\\0b')
 			->and($error->getMessage())->not->toContain("\0");
-	}
+	});
 });
 
 it('copies onto a symbolic link without writing through it', function () {
@@ -352,7 +346,7 @@ it('removes a deep tree, links and read-only entries without following links', f
 
 	CactiFilesystem::remove($deep);
 
-	expect(file_exists($deep))->toBeFalse()
+	expect($deep)->not->toBeFile()
 		->and(file_exists($keep . '/precious'))->toBeTrue();
 });
 
@@ -493,7 +487,7 @@ it('removes a link put into the tree during removal instead of following it', fu
 	symlink($this->root . '/victim', $this->root . '/tree/sub');
 	$swap($this->root . '/tree');
 
-	expect(file_exists($this->root . '/victim/keep.txt'))->toBeTrue()
+	expect($this->root . '/victim/keep.txt')->toBeFile()
 		->and(file_exists($this->root . '/tree'))->toBeFalse();
 
 	$identity = Closure::bind(fn (string $path) => $this->identity($path), new CactiFilesystem(), CactiFilesystem::class);

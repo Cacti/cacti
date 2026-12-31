@@ -80,6 +80,8 @@ $handler = preg_replace('/if \(defined\(\'IN_CACTI_INSTALL\'\)\) \{\s*return tru
 
 eval('namespace CactiErrorHandlerSuppressionTest;' . $handler);
 
+beforeEach()->saveGlobals('ceh_backtrace_calls', 'ceh_log_calls', 'phperrors');
+
 beforeEach(function (): void {
 	$GLOBALS['ceh_log_calls']       = [];
 	$GLOBALS['ceh_backtrace_calls'] = [];

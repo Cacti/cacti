@@ -25,6 +25,8 @@
 require_once dirname(__DIR__, 3) . '/Helpers/UnitStubs.php';
 require_once CACTI_PATH_LIBRARY . '/rrd.php';
 
+beforeEach()->saveGlobals('dejavu_paths');
+
 test('the error image has the requested size, or its own when that cannot be drawn', function (mixed $width, mixed $height, array $size): void {
 	$GLOBALS['dejavu_paths'] = [];
 

@@ -100,6 +100,8 @@ PHP;
 	return json_decode(implode("\n", $output), true);
 }
 
+beforeEach()->saveGlobals('inserts');
+
 test('reports_add_graphs stores the integer timespan of a new graph item', function () {
 	$out = _reports_add_item('graphs');
 

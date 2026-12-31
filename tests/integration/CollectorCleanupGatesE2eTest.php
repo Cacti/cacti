@@ -310,7 +310,7 @@ function collector_e2e_create_env() : array {
 function collector_e2e_start_server(array $env_data) : array {
 	$port    = collector_e2e_find_free_port();
 	$root    = $env_data['root'];
-	$router  = __DIR__ . '/fixtures/collector_cleanup_gates_server.php';
+	$router  = dirname(__DIR__) . '/fixtures/Integration/collector_cleanup_gates_server.php';
 	$php_bin = defined('PHP_BINARY') ? PHP_BINARY : 'php';
 	$null    = defined('PHP_OS_FAMILY') && PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null';
 
@@ -812,7 +812,7 @@ test('maintenance keeps a queued file used through a differently named link', fu
 		symlink($rra . '/keep.rrd', $rra . '/sensor.rrd');
 		$pdo->exec("INSERT INTO data_template_data (local_data_id, data_source_path) VALUES (42, '<path_rra>/sensor.rrd')");
 		$cli = collector_e2e_run_cli(
-			[PHP_BINARY, '-d', 'auto_prepend_file=' . __DIR__ . '/fixtures/collector_cleanup_gates_server.php', $env['root'] . '/poller_maintenance.php', '--debug'],
+			[PHP_BINARY, '-d', 'auto_prepend_file=' . dirname(__DIR__) . '/fixtures/Integration/collector_cleanup_gates_server.php', $env['root'] . '/poller_maintenance.php', '--debug'],
 			$env['root'],
 			['CACTI_E2E_DB' => $env['db'], 'CACTI_E2E_RRA' => $rra]
 		);
@@ -931,7 +931,7 @@ test('rrdcleaner.php POST-gates bulk queue actions over HTTP and poller_maintena
 
 		// 7. Run the real poller_maintenance.php CLI subprocess against the same SQLite DB and RRA dir.
 		$php_bin = defined('PHP_BINARY') ? PHP_BINARY : 'php';
-		$fixture = __DIR__ . '/fixtures/collector_cleanup_gates_server.php';
+		$fixture = dirname(__DIR__) . '/fixtures/Integration/collector_cleanup_gates_server.php';
 		$cli     = collector_e2e_run_cli(
 			[$php_bin, '-d', 'auto_prepend_file=' . $fixture, $env['root'] . '/poller_maintenance.php', '--debug'],
 			$env['root'],
@@ -944,7 +944,7 @@ test('rrdcleaner.php POST-gates bulk queue actions over HTTP and poller_maintena
 		expect($cli['exit_code'])->toBe(0, "poller_maintenance.php failed:\nSTDOUT:\n" . $cli['stdout'] . "\nSTDERR:\n" . $cli['stderr']);
 
 		// In-root files were deleted/archived; out-of-root files survived; queue is fully drained.
-		expect(file_exists($rra . '/delete_me.rrd'))->toBeFalse()
+		expect($rra . '/delete_me.rrd')->not->toBeFile()
 			->and(file_exists($rra . '/placeholder_delete.rrd'))->toBeFalse()
 			->and(file_exists($rra . '/archive_me.rrd'))->toBeFalse()
 			->and(file_exists($rra . '/archive/archive_me.rrd'))->toBeTrue()
@@ -988,7 +988,7 @@ test('poller_maintenance.php proxy mode filters unsafe RRDproxy names and drains
 		}
 
 		$php_bin = defined('PHP_BINARY') ? PHP_BINARY : 'php';
-		$fixture = __DIR__ . '/fixtures/collector_cleanup_gates_proxy.php';
+		$fixture = dirname(__DIR__) . '/fixtures/Integration/collector_cleanup_gates_proxy.php';
 		$cli     = collector_e2e_run_cli(
 			[$php_bin, $fixture],
 			$env['root'],
@@ -1010,7 +1010,7 @@ test('poller_maintenance.php proxy mode filters unsafe RRDproxy names and drains
 			->and(count($result['logs']))->toBe(5);
 
 		foreach ($result['logs'] as $line) {
-			expect(preg_match('/[\x00-\x1f]/', $line))->toBe(0);
+			expect($line)->not->toMatch('/[\x00-\x1f]/');
 		}
 	} finally {
 		collector_e2e_remove_tree($env['base']);
@@ -1020,7 +1020,7 @@ test('poller_maintenance.php proxy mode filters unsafe RRDproxy names and drains
 test('lib/functions.php Windows argument escaping strips embedded quotes and doubles trailing backslashes in a CLI subprocess', function () {
 	$root    = dirname(__DIR__, 2);
 	$php_bin = defined('PHP_BINARY') ? PHP_BINARY : 'php';
-	$fixture = __DIR__ . '/fixtures/collector_cleanup_gates_server.php';
+	$fixture = dirname(__DIR__) . '/fixtures/Integration/collector_cleanup_gates_server.php';
 	$slash   = chr(92);
 
 	$cli = collector_e2e_run_cli([$php_bin, $fixture, 'win32-escape'], $root);

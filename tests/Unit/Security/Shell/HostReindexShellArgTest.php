@@ -51,6 +51,8 @@ if (!function_exists(__NAMESPACE__ . '\\host_reindex')) {
 	\cacti_fixture_source_function(dirname(__DIR__, 4) . '/host.php', 'host_reindex', __NAMESPACE__);
 }
 
+beforeEach()->saveGlobals('host_reindex_commands', 'host_reindex_id');
+
 beforeEach(function () {
 	$GLOBALS['host_reindex_commands'] = [];
 });

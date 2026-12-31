@@ -17,13 +17,13 @@
 $repoRoot = dirname(__DIR__, 3);
 
 test('lib/template.php parses and contains change_data_template()', function () use ($repoRoot) {
-	expect(file_exists("$repoRoot/lib/template.php"))->toBeTrue();
+	expect("$repoRoot/lib/template.php")->toBeFile();
 	$src = file_get_contents("$repoRoot/lib/template.php");
 	expect($src)->toContain('function change_data_template(int $local_data_id, int $data_template_id');
 });
 
 test('lib/api_data_source.php parses and contains api_data_source_duplicate()', function () use ($repoRoot) {
-	expect(file_exists("$repoRoot/lib/api_data_source.php"))->toBeTrue();
+	expect("$repoRoot/lib/api_data_source.php")->toBeFile();
 	$src = file_get_contents("$repoRoot/lib/api_data_source.php");
 	expect($src)->toContain('function api_data_source_duplicate(int $_local_data_id, int $_data_template_id');
 });

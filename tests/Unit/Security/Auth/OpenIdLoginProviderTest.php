@@ -288,6 +288,11 @@ namespace {
 		oidc_publish_jwks([$jwk]);
 	}
 
+	beforeEach()->saveGlobals(
+		'__oidc_test_http_requests', '__oidc_test_http_responses', '__oidc_test_log',
+		'__oidc_test_real_http'
+	);
+
 	beforeEach(function () {
 		$GLOBALS['__oidc_test_http_responses'] = [];
 		$GLOBALS['__oidc_test_http_requests']  = [];

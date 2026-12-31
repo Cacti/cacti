@@ -16,7 +16,7 @@ declare(strict_types = 1);
 
 use Cacti\HtmlSanitizer\MarkupFilter;
 
-require_once __DIR__ . '/Fixtures/corpus.php';
+require_once dirname(__DIR__, 2) . '/fixtures/HtmlSanitizer/corpus.php';
 
 covers(MarkupFilter::class);
 mutates(MarkupFilter::class);

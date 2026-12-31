@@ -16,7 +16,7 @@ use Composer\InstalledVersions;
 use phpseclib3\Crypt\Rijndael;
 use phpseclib3\Crypt\RSA;
 
-require_once dirname(__DIR__, 2) . '/lib/rrd.php';
+require_once CACTI_PATH_LIBRARY . '/rrd.php';
 
 beforeEach(function () {
 	global $config, $database_default, $database_hostname, $database_port, $database_sessions, $encryption;

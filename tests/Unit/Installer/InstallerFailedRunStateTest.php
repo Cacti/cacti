@@ -16,7 +16,7 @@ require_once dirname(__DIR__, 2) . '/Helpers/CactiStubs.php';
 require_once dirname(__DIR__, 3) . '/include/global.php';
 require_once dirname(__DIR__, 3) . '/lib/installer.php';
 
-function installer_polled(string $runtime, int $step, array $params, mixed $error) : bool {
+function installer_failed_run_polled(string $runtime, int $step, array $params, mixed $error) : bool {
 	$installer = (new ReflectionClass(Installer::class))->newInstanceWithoutConstructor();
 	$property  = new ReflectionProperty(Installer::class, 'runtime');
 	$property->setValue($installer, $runtime);
@@ -25,16 +25,16 @@ function installer_polled(string $runtime, int $step, array $params, mixed $erro
 }
 
 test('the install page keeps the report of a failed run while it polls', function () {
-	expect(installer_polled('Web', Installer::STEP_ERROR, ['Step' => Installer::STEP_INSTALL], 'schema incomplete'))->toBeTrue()
-		->and(installer_polled('Json', Installer::STEP_ERROR, ['Step' => (string) Installer::STEP_INSTALL], 'schema incomplete'))->toBeTrue();
+	expect(installer_failed_run_polled('Web', Installer::STEP_ERROR, ['Step' => Installer::STEP_INSTALL], 'schema incomplete'))->toBeTrue()
+		->and(installer_failed_run_polled('Json', Installer::STEP_ERROR, ['Step' => (string) Installer::STEP_INSTALL], 'schema incomplete'))->toBeTrue();
 });
 
 test('a fresh page load, the command line or a clean run still restart the wizard', function () {
-	expect(installer_polled('Web', Installer::STEP_ERROR, [], 'schema incomplete'))->toBeFalse()
-		->and(installer_polled('Web', Installer::STEP_ERROR, ['Step' => Installer::STEP_WELCOME], 'schema incomplete'))->toBeFalse()
-		->and(installer_polled('Cli', Installer::STEP_ERROR, ['Step' => Installer::STEP_INSTALL], 'schema incomplete'))->toBeFalse()
-		->and(installer_polled('Web', Installer::STEP_ERROR, ['Step' => Installer::STEP_INSTALL], ''))->toBeFalse()
-		->and(installer_polled('Web', Installer::STEP_COMPLETE, ['Step' => Installer::STEP_INSTALL], 'x'))->toBeFalse();
+	expect(installer_failed_run_polled('Web', Installer::STEP_ERROR, [], 'schema incomplete'))->toBeFalse()
+		->and(installer_failed_run_polled('Web', Installer::STEP_ERROR, ['Step' => Installer::STEP_WELCOME], 'schema incomplete'))->toBeFalse()
+		->and(installer_failed_run_polled('Cli', Installer::STEP_ERROR, ['Step' => Installer::STEP_INSTALL], 'schema incomplete'))->toBeFalse()
+		->and(installer_failed_run_polled('Web', Installer::STEP_ERROR, ['Step' => Installer::STEP_INSTALL], ''))->toBeFalse()
+		->and(installer_failed_run_polled('Web', Installer::STEP_COMPLETE, ['Step' => Installer::STEP_INSTALL], 'x'))->toBeFalse();
 });
 
 test('a command line run after a failed run starts over with its own options', function () {

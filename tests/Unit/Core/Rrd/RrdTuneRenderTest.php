@@ -148,7 +148,7 @@ test('rrdtool_tune_execute runs the tune and resize commands and relocates the r
 	expect($commands[1])->toBe('resize ' . cacti_escapeshellarg($target) . ' 0 GROW 10');
 
 	// the resize step renames resize.rrd over the target
-	expect(file_exists($dir . '/resize.rrd'))->toBeFalse();
+	expect($dir . '/resize.rrd')->not->toBeFile();
 	expect(file_get_contents($target))->toBe('resized');
 
 	@unlink($target);

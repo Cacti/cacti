@@ -95,6 +95,7 @@ test('the readings are fetched over HTTP and a failed fetch reports U', function
 	$server = data_input_http_server_start();
 
 	if ($server === null) {
+		// The server starts here, so whether it came up is known only now.
 		$this->markTestSkipped('the PHP built-in web server could not start');
 	}
 

@@ -212,8 +212,8 @@ it('keeps the selected callback option and its accessible name in classic dropdo
 
 	try {
 		$database_sessions[$key]              = new FakeMySQLPDO();
-		$config[OPTIONS_CLI]['autocomplete'] = '1';
-		$form = new CactiForm([
+		$config[OPTIONS_CLI]['autocomplete']  = '1';
+		$form                                 = new CactiForm([
 			'tz' => [
 				'method'        => 'drop_callback',
 				'friendly_name' => 'Timezone',

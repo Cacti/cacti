@@ -36,7 +36,7 @@ const SNMP_POLLER = 0;
 $GLOBALS['query_host_partitions_sau']   = $argv[2];
 $GLOBALS['query_host_partitions_value'] = $argv[3];
 
-function db_fetch_cell_prepared($sql, $params = array()) {
+function db_fetch_cell_prepared($sql, $params = []) {
 	return $GLOBALS['query_host_partitions_sau'];
 }
 
@@ -53,12 +53,13 @@ $code = preg_replace('/^include\((?:dirname\(__FILE__\)|__DIR__)\s*\.\s*\'\/\.\.
 
 $temporary = tempnam(sys_get_temp_dir(), 'cacti-qhp-');
 file_put_contents($temporary, $code);
-$resolved = realpath($temporary);
+$resolved                                       = realpath($temporary);
 $GLOBALS['cacti_fixture_source_map'][$resolved] = realpath($source);
 
-$_SERVER['argv'] = array('query_host_partitions.php', '127.0.0.1', '1', '2:161:500:1:10:public', 'get', $argv[1], '1');
+$_SERVER['argv'] = ['query_host_partitions.php', '127.0.0.1', '1', '2:161:500:1:10:public', 'get', $argv[1], '1'];
 
 ob_start();
+
 try {
 	require $resolved;
 } finally {
@@ -66,4 +67,4 @@ try {
 	unlink($temporary);
 }
 
-print json_encode(array('output' => $output), JSON_THROW_ON_ERROR);
+print json_encode(['output' => $output], JSON_THROW_ON_ERROR);

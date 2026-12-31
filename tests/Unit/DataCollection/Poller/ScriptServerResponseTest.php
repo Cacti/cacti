@@ -62,6 +62,8 @@ function ss_response_expect_masked(string $log) : void {
 		->and($log)->not->toContain('user');
 }
 
+beforeEach()->saveGlobals('ss_response_log');
+
 beforeEach(function () {
 	$GLOBALS['ss_response_log'] = [];
 });
