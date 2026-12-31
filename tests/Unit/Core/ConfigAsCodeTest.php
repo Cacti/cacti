@@ -430,6 +430,17 @@ test('a value is left out when a part of it is a secret', function (string $valu
 	'the word password in a sentence'  => ['no password here', false],
 ]);
 
+test('a search that exceeds the PCRE limit cannot report a clean value', function (string $text) {
+	$limit = ini_set('pcre.backtrack_limit', '0');
+
+	try {
+		config_as_code_find_secrets($text);
+	} finally {
+		ini_set('pcre.backtrack_limit', $limit);
+	}
+})->with(['ordinary text' => 'hello', 'template tag' => '<host>'])
+	->throws(RuntimeException::class, 'A value could not be checked for secrets');
+
 test('a long value is searched in reasonable time and memory', function (string $part, bool $secret) {
 	$text = str_repeat($part, intdiv(1024 * 1024, strlen($part)));
 
@@ -854,10 +865,14 @@ test('cli/config_as_code.php diffs the file against the current export and impor
 			->and($applied['dry_run'])->toBeFalse()
 			->and($applied['info']['cdef'])->toBe(['dry_run' => false, 'profile' => 2, 'bytes' => true]);
 
-		// the option that names the default
-		[, $output] = config_as_code_cli_fixture('--action=import', '--file=' . $file, '--dry-run');
+		// A missing profile falls back to the default even in an explicit dry run.
+		[$status, $output, $error] = config_as_code_cli_fixture('--action=import', '--file=' . $file, '--dry-run', '--profile-id=0');
+		$preview                   = json_decode($output, true, 512, JSON_THROW_ON_ERROR);
 
-		expect(json_decode($output, true, 512, JSON_THROW_ON_ERROR)['dry_run'])->toBeTrue();
+		expect($status)->toBe(0)
+			->and($preview['dry_run'])->toBeTrue()
+			->and($preview['info']['cdef']['profile'])->toBe(1)
+			->and($error)->toContain('Data Source Profile ID 0 not found. Using the system default, ID 1.');
 
 		file_put_contents($file, '{"hash_0001": {"name": "refused"}}');
 
