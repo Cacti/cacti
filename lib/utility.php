@@ -1832,6 +1832,22 @@ function utilities_get_mysql_recommendations() {
 		);
 	}
 
+	$connection_buffer = array(
+		'value'   => '80',
+		'measure' => 'cmem',
+		'class'   => 'warning',
+		// xgettext:no-php-format
+		'comment' => __('This per-connection limit assumes the database can use 80%% of the memory visible to Cacti. N/A means the estimate has no room left or the required settings are unavailable. Check max_connections and the memory available to the database.')
+	);
+
+	$buffer_pool = array(
+		'value'   => '25',
+		'measure' => 'pmem',
+		'class' => 'warning',
+		// xgettext:no-php-format
+		'comment' => __('Cacti estimates 25%% of the total memory visible to PHP. On a shared host or in Docker this can exceed the memory available to the database. Size the buffer pool for the database server or container and leave room for other allocations.')
+	);
+
 	$recommendations += array(
 		'max_connections' => array(
 			'value'   => '100',
@@ -1860,18 +1876,8 @@ function utilities_get_mysql_recommendations() {
 			'class'   => 'warning',
 			'comment' => __('When executing subqueries, having a larger temporary table size, keep those temporary tables in memory.')
 			),
-		'join_buffer_size' => array(
-			'value'   => '80',
-			'measure' => 'cmem',
-			'class'   => 'warning',
-			'comment' => __('When performing joins, if they are below this size, they will be kept in memory and never written to a temporary file.  As this is a per connection memory allocation, care must be taken not to increase it too high.  The sum of the join_buffer_size + sort_buffer_size + read_buffer_size + read_rnd_buffer_size + thread_stack + binlog_cache_size + Core MySQL/MariaDB memory should be below 80%.  If the recommendation is negative, you must decrease this and or the sort_buffer_size until the recommendation fits within the allowable memory.')
-			),
-		'sort_buffer_size' => array(
-			'value'   => '80',
-			'measure' => 'cmem',
-			'class'   => 'warning',
-			'comment' => __('When performing joins, if they are below this size, they will be kept in memory and never written to a temporary file.  As this is a per connection memory allocation, care must be taken not to increase it too high.  The sum of the join_buffer_size + sort_buffer_size + read_buffer_size + read_rnd_buffer_size + thread_stack + binlog_cache_size + Core MySQL/MariaDB memory should be below 80%.  If the recommendation is negative, you must decrease this and or the sort_buffer_size until the recommendation fits within the allowable memory.')
-			),
+		'join_buffer_size' => $connection_buffer,
+		'sort_buffer_size' => $connection_buffer,
 		'innodb_file_per_table' => array(
 			'value'   => 'ON',
 			'measure' => 'equalint',
@@ -1890,12 +1896,7 @@ function utilities_get_mysql_recommendations() {
 			'class'   => 'error',
 			'comment' => __('If your tables have very large indexes, you must operate with the Barracuda innodb_file_format and the innodb_large_prefix equal to 1.  Failure to do this may result in plugins that can not properly create tables.')
 			),
-		'innodb_buffer_pool_size' => array(
-			'value'   => '25',
-			'measure' => 'pmem',
-			'class' => 'warning',
-			'comment' => __('InnoDB will hold as much tables and indexes in system memory as is possible.  Therefore, you should make the innodb_buffer_pool large enough to hold as much of the tables and index in memory.  Checking the size of the /var/lib/mysql/cacti directory will help in determining this value.  We are recommending 25%% of your systems total memory, but your requirements will vary depending on your systems size.')
-			),
+		'innodb_buffer_pool_size' => $buffer_pool,
 		'innodb_doublewrite' => array(
 			'value'   => 'ON',
 			'measure' => 'equalint',
@@ -2259,17 +2260,18 @@ function utilities_get_mysql_recommendations() {
 					}
 				}
 
-				$remainingMem = ($totalMem * 0.8) - $totalMemorySans;
+				/* A failed query leaves the budget unknown. Keep the warning
+				   without presenting a nonpositive size as a setting. */
+				$remainingMem = is_numeric($totalMemorySans) ? ($totalMem * 0.8) - $totalMemorySans : 0;
+				$recommendation = is_numeric($maxConnections) && $maxConnections > 0 ? $remainingMem / $maxConnections : 0;
+				$usable = $recommendation >= 1;
 
-				/* max_connections is read from the server, and a user without
-				   rights to the global variable gets nothing back. Dividing by
-				   that is fatal on PHP 8 rather than the warning it once was. */
-				$recommendation = $maxConnections > 0 ? $remainingMem / $maxConnections : 0;
-
-				$compare = '<=';
-				$passed = ($variables[$name] <= $recommendation) && $recommendation > 0;
+				$compare = $usable ? '<=' : '';
+				$passed = $usable && $variables[$name] <= $recommendation;
 				$value_display = round($variables[$name]/1024/1024, 2) . ' M';
-				$value_recommend = round($recommendation/1024/1024, 2) . ' M';
+				$megabytes = round($recommendation / 1024 / 1024, 2);
+				$limit = $megabytes > 0 ? $megabytes . ' M' : floor($recommendation) . ' B';
+				$value_recommend = $usable ? $limit : __('N/A');
 
 				break;
 			case 'pinst':
