@@ -6,6 +6,7 @@
  * what it learnt about the table for the life of the process.
  *
  *   swap        a MEMORY table is replaced by an empty InnoDB table
+ *   deferred    a MEMORY table is left alone while a Boost run is registered in it
  *   alter       an InnoDB table gains the unique task key and the hostname column in place
  *   raced       another process converted the table while this one waited for the lock
  *   failed      the conversion did not take, and the lock was not granted
@@ -66,7 +67,12 @@ function db_fetch_row($sql, $log = true, $db_conn = false) {
 function db_fetch_cell($sql, $col_name = '', $log = true, $db_conn = false) {
 	record($sql);
 
-	return strpos($sql, 'GET_LOCK') !== false ? $GLOBALS['lock'] : '1';
+	if (strpos($sql, 'GET_LOCK') !== false) {
+		return $GLOBALS['lock'];
+	}
+
+	/* the unexpired Boost registrations in a MEMORY table */
+	return strpos($sql, "tasktype = 'boost'") !== false ? $GLOBALS['boost'] : '1';
 }
 
 function db_fetch_cell_prepared($sql, $params = [], $log = true, $db_conn = false) {
@@ -133,7 +139,8 @@ function done($result) {
 $mode    = $argv[1] ?? '';
 $here    = cacti_process_registry_hostname();
 $results = [];
-$GLOBALS['lock'] = '1';
+$GLOBALS['lock']  = '1';
+$GLOBALS['boost'] = '0';
 
 switch ($mode) {
 	case 'swap':
@@ -144,6 +151,21 @@ switch ($mode) {
 		$results['create'] = cacti_process_registry_table_sql('processes_new');
 		step();
 		$results['again']  = done(cacti_process_registry_ensure_table());
+
+		break;
+	case 'deferred':
+		/* nothing is learnt while the conversion waits, so each call reads the table again */
+		$GLOBALS['states'] = [STATE_MEMORY, STATE_MEMORY, STATE_MEMORY, STATE_MEMORY, STATE_MEMORY, STATE_MEMORY, STATE_CURRENT];
+		$GLOBALS['boost']  = '2';
+		step();
+		$results['running'] = done(cacti_process_registry_ensure_table());
+		/* a count that cannot be read is not taken for an idle Boost */
+		$GLOBALS['boost']   = false;
+		step();
+		$results['unread']  = done(cacti_process_registry_ensure_table());
+		$GLOBALS['boost']   = '0';
+		step();
+		$results['ended']   = done(cacti_process_registry_ensure_table());
 
 		break;
 	case 'alter':

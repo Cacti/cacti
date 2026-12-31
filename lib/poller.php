@@ -3732,7 +3732,14 @@ function cacti_process_registry_table_sql($table) {
  * that node. Registrations are transient, so a MEMORY table is replaced by an empty InnoDB table
  * instead: the new table is created, swapped in with one RENAME, and the old table dropped. All
  * three are DDL, which a cluster replicates. An InnoDB table is already replicated, so it is
- * changed in place. Used as part of Cacti's lib functionality.
+ * changed in place.
+ *
+ * A Boost master of the release upgraded from waits for its children by counting their rows, and
+ * removes its archive tables once it counts none. Emptying the table under it would end that wait
+ * while children still hold samples they have not written. So a MEMORY table is left as it is
+ * while it holds a Boost registration that has not timed out, and a later call replaces it. Until
+ * then registrations are made in the old table, as they are when the conversion fails. Used as
+ * part of Cacti's lib functionality.
  *
  * @return bool True when the table is InnoDB and has the unique task key and the hostname column.
  */
@@ -3759,23 +3766,34 @@ function cacti_process_registry_ensure_table() {
 
 	/* processes on this database server convert the table one at a time; where the lock is not
 	 * available, as on some clusters, the conversion still runs and the result is judged below */
-	$locked  = db_fetch_cell("SELECT GET_LOCK('cacti_process_registry_convert', 10)", '', false);
-	$changed = false;
+	$locked   = db_fetch_cell("SELECT GET_LOCK('cacti_process_registry_convert', 10)", '', false);
+	$changed  = false;
+	$deferred = false;
 
 	/* another process may have converted the table while this one waited */
 	$state = cacti_process_registry_table_state();
 
 	if (cacti_sizeof($state) && !cacti_process_registry_table_is_current($state)) {
-		$changed = true;
-
 		if (strcasecmp((string) $state['engine'], 'InnoDB') != 0) {
-			/* a swap that was interrupted can leave either table behind */
-			db_execute('DROP TABLE IF EXISTS processes_old', false);
-			db_execute('DROP TABLE IF EXISTS processes_new', false);
-			db_execute(cacti_process_registry_table_sql('processes_new'), false);
-			db_execute('RENAME TABLE processes TO processes_old, processes_new TO processes', false);
-			db_execute('DROP TABLE IF EXISTS processes_old', false);
+			$boost = db_fetch_cell("SELECT COUNT(*)
+				FROM processes
+				WHERE tasktype = 'boost'
+				AND UNIX_TIMESTAMP(started) + IFNULL(timeout, 300) > UNIX_TIMESTAMP()", '', false);
+
+			/* a failed lookup returns false, so only a counted zero means Boost is idle */
+			$deferred = !is_numeric($boost) || $boost > 0;
+			$changed  = !$deferred;
+
+			if ($changed) {
+				/* a swap that was interrupted can leave either table behind */
+				db_execute('DROP TABLE IF EXISTS processes_old', false);
+				db_execute('DROP TABLE IF EXISTS processes_new', false);
+				db_execute(cacti_process_registry_table_sql('processes_new'), false);
+				db_execute('RENAME TABLE processes TO processes_old, processes_new TO processes', false);
+				db_execute('DROP TABLE IF EXISTS processes_old', false);
+			}
 		} else {
+			$changed = true;
 			$changes = array();
 
 			if ($state['task_key'] == 0) {
@@ -3803,6 +3821,13 @@ function cacti_process_registry_ensure_table() {
 
 	if ($locked == 1) {
 		db_fetch_cell("SELECT RELEASE_LOCK('cacti_process_registry_convert')", '', false);
+	}
+
+	/* nothing is kept, so the next call reads the table again */
+	if ($deferred) {
+		cacti_log('NOTE: Boost is running, the process registry table is converted once its run has ended', false, 'POLLER', POLLER_VERBOSITY_MEDIUM);
+
+		return false;
 	}
 
 	/* judge by the result, not by the statements, as another host may have made the change */
