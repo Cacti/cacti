@@ -150,6 +150,14 @@ if (cacti_sizeof($plugins)) {
 	foreach ($plugins as $plugin) {
 		print "NOTE: Plugin '$plugin' processing started" . PHP_EOL;
 
+		// An integrated plugin is part of Cacti; uninstalling it would drop core tables.
+		if (in_array($plugin, $GLOBALS['plugins_integrated'] ?? [], true)) {
+			$success = false;
+			print "ERROR: Plugin '$plugin' is now part of Cacti and can not be managed as a plugin." . PHP_EOL;
+
+			continue;
+		}
+
 		if ($install) {
 			$installed = false;
 

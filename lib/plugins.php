@@ -935,11 +935,37 @@ function api_plugin_upgrade_register(string $plugin) : bool {
 	return false;
 }
 
+/**
+ * Forget the plugin registration of every plugin now integrated with Cacti.
+ *
+ * The plugin's own setup.php is never loaded here.  Its uninstall function
+ * would drop the tables and settings that core adopted from it, and a copy of
+ * the old plugin left in the plugins directory must not be able to do that.
+ */
 function api_plugin_uninstall_integrated() : void {
-	global $plugin_hooks, $plugins_integrated;
+	global $plugins_integrated;
 
 	foreach ($plugins_integrated as $plugin) {
-		api_plugin_uninstall($plugin, false);
+		if (api_plugin_hooks_found($plugin)) {
+			api_plugin_remove_hooks($plugin);
+		}
+
+		if (api_plugin_realms_found($plugin)) {
+			api_plugin_remove_realms($plugin);
+		}
+
+		db_execute_prepared('DELETE FROM plugin_config
+			WHERE directory = ?',
+			[$plugin]);
+
+		db_execute_prepared('DELETE FROM plugin_db_changes
+			WHERE plugin = ?',
+			[$plugin]);
+	}
+
+	// Remote data collectors must forget the registrations too.
+	if (cacti_sizeof($plugins_integrated)) {
+		api_plugin_replicate_config();
 	}
 }
 

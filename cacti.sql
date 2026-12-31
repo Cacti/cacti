@@ -3306,6 +3306,7 @@ INSERT INTO user_auth_realm VALUES (26,1);
 INSERT INTO user_auth_realm VALUES (27,1);
 INSERT INTO user_auth_realm VALUES (28,1);
 INSERT INTO user_auth_realm VALUES (29,1);
+INSERT INTO user_auth_realm VALUES (30,1);
 INSERT INTO user_auth_realm VALUES (101,1);
 INSERT INTO user_auth_realm VALUES (1043,1);
 
@@ -3387,6 +3388,54 @@ CREATE TABLE `login_providers` (
 
 --
 -- Dumping data for table `login_providers`
+--
+
+--
+-- Table structure for table `credentials`
+--
+
+CREATE TABLE `credentials` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `name` varchar(128) NOT NULL default '',
+  `description` varchar(255) NOT NULL default '',
+  `type` varchar(64) NOT NULL default '',
+  `provider_id` int(10) unsigned NOT NULL default '0',
+  `user_id` int(10) unsigned NOT NULL default '0',
+  `enabled` varchar(3) NOT NULL default 'on',
+  `properties` longtext NOT NULL,
+  `create_date` timestamp NOT NULL default CURRENT_TIMESTAMP,
+  `last_updated` timestamp NOT NULL default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `name` (`name`),
+  KEY `type` (`type`),
+  KEY `provider_id` (`provider_id`),
+  KEY `user_id` (`user_id`)
+) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Stores Credentials and their Encrypted Secrets';
+
+--
+-- Dumping data for table `credentials`
+--
+
+--
+-- Table structure for table `credential_providers`
+--
+
+CREATE TABLE `credential_providers` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `name` varchar(128) NOT NULL default '',
+  `description` varchar(255) NOT NULL default '',
+  `type` varchar(32) NOT NULL default '',
+  `enabled` varchar(3) NOT NULL default 'on',
+  `properties` longtext NOT NULL,
+  `create_date` timestamp NOT NULL default CURRENT_TIMESTAMP,
+  `last_updated` timestamp NOT NULL default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `name` (`name`),
+  KEY `type` (`type`)
+) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Stores External Secret Providers for Credentials';
+
+--
+-- Dumping data for table `credential_providers`
 --
 
 --

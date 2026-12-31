@@ -101,15 +101,17 @@ $core = [
 	'automation_tree_rules', 'data_input', 'host_template', 'host_template_graph',
 	'host_template_snmp_query', 'snmp_query', 'data_input_fields', 'poller', 'version'
 ];
-$plugins = ['plugin_config', 'plugin_hooks', 'plugin_realms'];
-$auth    = [
+$plugins     = ['plugin_config', 'plugin_hooks', 'plugin_realms'];
+$credentials = ['credential_providers', 'credentials'];
+$auth        = [
 	'user_auth', 'user_auth_group', 'user_auth_group_members', 'user_auth_group_perms',
 	'user_auth_group_realm', 'user_auth_perms', 'user_auth_realm', 'user_auth_row_cache', 'login_providers'
 ];
 
 $GLOBALS['fixture_connection'] = new \stdClass();
 $groups                        = [
-	'all'  => array_merge($core, $plugins, $auth), 'plugins' => $plugins, 'auth' => $auth,
+	'all'  => array_merge($core, $plugins, $credentials, $auth), 'plugins' => $plugins,
+	'credentials' => $credentials, 'auth' => $auth,
 	'data' => [], 'settings' => [], 'unknown' => []
 ];
 $cases = [

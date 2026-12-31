@@ -3021,6 +3021,11 @@ function replicate_out_full_tables(mixed $db_conn, string $class, int $remote_po
 			'plugin_hooks',
 			'plugin_realms'
 		],
+		// Collectors resolve credentials at poll time; secrets stay encrypted.
+		'credentials' => [
+			'credential_providers',
+			'credentials'
+		],
 		'auth' => [
 			'user_auth',
 			'user_auth_group',
