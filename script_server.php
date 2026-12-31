@@ -368,7 +368,7 @@ while (1) {
 			$called_by_script_server = true;
 
 			if ($debug_logging) {
-				script_server_log_request((int) $pid, $ctr, $include_file, $function, $parameter_array, true);
+				script_server_log_request((int) $pid, $ctr, $include_file, $function, $parameter_array, true, $input_string);
 			}
 
 			$script_ready = !isset($failed_includes[$include_file]);
@@ -409,7 +409,7 @@ while (1) {
 			fflush(STDOUT);
 
 			if ($debug_logging) {
-				script_server_log_response((int) $pid, $ctr, $result, true);
+				script_server_log_response((int) $pid, $ctr, $result, true, $input_string);
 			}
 
 			$ctr++;

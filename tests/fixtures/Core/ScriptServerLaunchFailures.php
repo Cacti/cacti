@@ -36,7 +36,11 @@ function function_exists(string $function): bool {
 }
 
 function read_config_option($name, $force = false): mixed {
-	return $name === 'path_php_binary' ? PHP_BINARY : '';
+	return ['path_php_binary' => PHP_BINARY, 'log_verbosity' => POLLER_VERBOSITY_MEDIUM][$name] ?? '';
+}
+
+function get_selective_log_level(): mixed {
+	return -1;
 }
 
 function proc_open(array|string $command, array $descriptor_spec, ?array &$pipes, ?string $cwd = null, ?array $env_vars = null, ?array $options = null): mixed {
@@ -97,7 +101,8 @@ function script_server_close(mixed &$process, array|false &$pipes, bool $gracefu
 	$pipes   = false;
 }
 
-foreach (['script_server_process_descriptors', 'script_server_open', 'script_server_terminate', 'poller_php_binary', 'exec_with_timeout'] as $function) {
+// exec_with_timeout() makes its stderr line only when the log level writes it
+foreach (['script_server_process_descriptors', 'script_server_open', 'script_server_terminate', 'poller_php_binary', 'exec_with_timeout', 'poller_log_level_enabled', 'script_server_log_level_enabled'] as $function) {
 	\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/poller.php', $function, __NAMESPACE__);
 }
 

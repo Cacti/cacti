@@ -111,18 +111,19 @@ function script_server_run(string $function, array $parameters, string $include_
 
 	return '42';
 }
-function script_server_log_request(int $pid, int $ctr, string $include_file, string $function, array $parameter_array, ?bool $enabled = null): void {
+function script_server_log_request(int $pid, int $ctr, string $include_file, string $function, array $parameter_array, ?bool $enabled = null, string $request = ''): void {
 	global $events;
 
-	if ($pid !== 17 || $ctr !== 0 || $enabled !== true) {
+	// the request line comes with the call, for the masking of its secret values
+	if ($pid !== 17 || $ctr !== 0 || $enabled !== true || $request !== 'fixture request') {
 		throw new \RuntimeException('Request debug context was not preserved.');
 	}
 	$events[] = 'request';
 }
-function script_server_log_response(int $pid, int $ctr, mixed $result, ?bool $enabled = null): void {
+function script_server_log_response(int $pid, int $ctr, mixed $result, ?bool $enabled = null, string $request = ''): void {
 	global $events;
 
-	if ($pid !== 17 || $ctr !== 0 || $result !== '42' || $enabled !== true) {
+	if ($pid !== 17 || $ctr !== 0 || $result !== '42' || $enabled !== true || $request !== 'fixture request') {
 		throw new \RuntimeException('Response debug context was not preserved.');
 	}
 	$events[] = 'response';

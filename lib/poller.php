@@ -107,10 +107,19 @@ function script_server_log_level_enabled(mixed $level, mixed $poller_level, mixe
  * @param string    $function        The function named by the request.
  * @param array     $parameter_array The parsed function parameters.
  * @param bool|null $enabled         A logging decision already made for this request.
+ * @param string    $request         The request line, in which the secret input fields are found by position.
  */
-function script_server_log_request(int $pid, int $ctr, string $include_file, string $function, array $parameter_array, ?bool $enabled = null) : void {
+function script_server_log_request(int $pid, int $ctr, string $include_file, string $function, array $parameter_array, ?bool $enabled = null, string $request = '') : void {
 	if (!($enabled ?? script_server_debug_logging_enabled())) {
 		return;
+	}
+
+	$masked = poller_redact_input_secrets($request)[0];
+
+	// a secret input field is masked in the request line, where its position
+	// is known, and the parameters are read again from that line
+	if ($masked !== $request) {
+		parseArgs(script_server_split_request($masked)[2], $parameter_array);
 	}
 
 	// mask the configured device credentials, then the SNMP auth fields
@@ -121,6 +130,47 @@ function script_server_log_request(int $pid, int $ctr, string $include_file, str
 	cacti_log("DEBUG: PID[$pid] CTR[$ctr] INC: '" . $include_file .
 		"' FUNC: '$function' PARMS: '" . implode('\', \'', $parameter_array) .
 		"'", false, 'PHPSVR', POLLER_VERBOSITY_DEBUG);
+}
+
+/**
+ * Lists the secret values in a Script Server request: its secret input
+ * fields, and the arguments that the request log masks as device credentials.
+ *
+ * @param string $request The request line.
+ * @param array  $item    The poller item of the request, when the caller has one.
+ *
+ * @return array|null The values, as the function receives them, or null when they are not known.
+ */
+function script_server_request_secrets(string $request, array $item = []) : ?array {
+	$values = poller_redact_input_secrets($request, null, $item)[1];
+
+	if ($values === null) {
+		return null;
+	}
+
+	/** @var list<string> $params */
+	$params = [];
+
+	parseArgs(script_server_split_request($request)[2], $params);
+
+	foreach ($params as $param) {
+		// a device credential, as an argument or as a part of a colon delimited one
+		foreach (array_merge([$param], explode(':', $param)) as $field) {
+			if (script_server_redact_params([$field]) !== [$field]) {
+				$values[] = $field;
+			}
+		}
+
+		// the SNMP fields of a data query request, which script_server_redact_args()
+		// masks: a version from 0 to 3, four numbers that can be empty, and the rest
+		$fields = explode(':', $param, 6);
+
+		if (count($fields) === 6 && $fields[5] !== '' && in_array($fields[0], ['0', '1', '2', '3'], true) && trim($fields[1] . $fields[2] . $fields[3] . $fields[4], '0123456789') === '') {
+			$values = array_merge($values, [$fields[5]], explode(':', $fields[5]));
+		}
+	}
+
+	return $values;
 }
 
 /**
@@ -194,8 +244,9 @@ function script_server_redact_params(array $params, ?array $secrets = null) : ar
  * @param int       $ctr     The request counter.
  * @param mixed     $result  The function result returned to the poller.
  * @param bool|null $enabled A logging decision already made for this request.
+ * @param string    $request The request line, whose secret input fields are masked in the result.
  */
-function script_server_log_response(int $pid, int $ctr, mixed $result, ?bool $enabled = null) : void {
+function script_server_log_response(int $pid, int $ctr, mixed $result, ?bool $enabled = null, string $request = '') : void {
 	if (!($enabled ?? script_server_debug_logging_enabled())) {
 		return;
 	}
@@ -206,6 +257,17 @@ function script_server_log_response(int $pid, int $ctr, mixed $result, ?bool $en
 		$encoded = json_encode($result, JSON_PARTIAL_OUTPUT_ON_ERROR);
 		$result  = ($encoded !== false ? $encoded : print_r($result, true));
 	}
+
+	// a function can repeat a secret input field or a device credential of its
+	// request in its result, and a result that was encoded above carries the
+	// value as JSON writes it
+	$values = script_server_request_secrets($request);
+
+	foreach ($values ?? [] as $value) {
+		$values[] = substr((string) json_encode($value), 1, -1);
+	}
+
+	$result = poller_redact_input_output((string) $result, $values);
 
 	cacti_log("DEBUG: PID[$pid] CTR[$ctr] RESPONSE:'$result'", false, 'PHPSVR', POLLER_VERBOSITY_DEBUG);
 }
@@ -543,21 +605,26 @@ function script_server_replace(mixed &$process, array|false &$pipes, bool &$usin
  *
  * @param string $string The command or argument string.
  * @param array  $item   A poller_item or host row carrying the SNMP credential columns.
+ * @param array  $values Further secret values to mask, such as the secret input fields of a script.
  *
  * @return string The string with each non-empty credential masked.
  */
-function poller_redact_snmp_secrets(string $string, array $item) : string {
+function poller_redact_snmp_secrets(string $string, array $item, array $values = []) : string {
 	$secrets = [];
 
 	foreach (['snmp_community', 'snmp_password', 'snmp_priv_passphrase'] as $column) {
-		if (!isset($item[$column]) || $item[$column] == '') {
+		$values[] = $item[$column] ?? '';
+	}
+
+	foreach ($values as $value) {
+		if ($value == '') {
 			continue;
 		}
 
 		// the command line carries each credential as cacti_escapeshellarg()
 		// or cacti_escapeshellarg_cmd() wrote it, so mask every form either
 		// can produce on unix and win32, not just the stored value
-		$value   = (string) $item[$column];
+		$value   = (string) $value;
 		$bases   = [$value, str_replace(["\n", "\r"], '', $value)];
 		$cmd     = str_replace(['"', '&', '|', '^', '<', '>', '(', ')'], '', $bases[1]);
 		$bases[] = $cmd;
@@ -587,6 +654,468 @@ function poller_redact_snmp_secrets(string $string, array $item) : string {
 }
 
 /**
+ * Tells whether a data input field holds a secret that the log must not show.
+ *
+ * A field is secret when its special type code is one of the SNMP credentials
+ * that poller_redact_snmp_secrets() masks, or when its data name reads like a
+ * credential, in any case:
+ *
+ * - pass (password, passphrase), pwd, secret, token, credential, community,
+ *   bearer, psk, or an api, auth, private, access or ssh key, anywhere in the
+ *   name, so that a prefix, a suffix or a number does not change the answer;
+ * - a name that ends in _pw;
+ * - as the whole name, so that power or author do not count: pw, cred, creds,
+ *   auth, authorization, auth_header, http_auth, basic_auth, authpw, privpw,
+ *   jwt, otp, or an encryption, shared, client or signing key.
+ *
+ * A name that contains one of the first words and is not known to be harmless
+ * is secret.  The names that are known to be harmless are listed below, and
+ * count only as the whole name.  A field named key alone is not secret; it
+ * often names an index.  A name that cannot be tested is taken as secret.
+ *
+ * @param string $data_name The data name of the input field.
+ * @param string $type_code The special type code of the input field.
+ *
+ * @return bool True when the value of the field is masked in the log.
+ */
+function poller_input_field_is_secret(string $data_name, string $type_code) : bool {
+	if (in_array(strtolower($type_code), ['snmp_community', 'snmp_password', 'snmp_priv_passphrase'], true)) {
+		return true;
+	}
+
+	// names that contain pass, pwd or token and hold no credential
+	if (in_array(strtolower($data_name), ['passive', 'bypass', 'compass', 'passthrough', 'pass_count', 'token_count', 'token_type', 'tokens', 'pwd_dir'], true)) {
+		return false;
+	}
+
+	return preg_match('/pass|pwd|secret|token|credential|community|bearer|psk|(?:api|auth|priv(?:ate)?|access|ssh)_?key|_pw$|^(?:pw|creds?|auth|authorization|auth_header|http_auth|basic_auth|authpw|privpw|jwt|otp|(?:encryption|shared|client|signing)_?key)$/i', $data_name) !== 0;
+}
+
+/**
+ * Builds the patterns that find the secret input fields of one data input
+ * method in a command made from its input string.
+ *
+ * get_full_script_path() writes every field value as one quoted word and
+ * leaves the rest of the input string as it is, so the place of a field in
+ * the command follows from the input string alone.  The pattern is made with
+ * the same substitution, with a marker for each value.
+ *
+ * @param string $input_string The input string of the data input method.
+ * @param array  $fields       Its input fields, as rows with data_name and type_code.
+ *
+ * @return array pattern matches a whole command of the method, with one group
+ *               per secret field, and is empty when it cannot be built; secret
+ *               tells whether it has such a group; prefix matches the start of
+ *               its commands up to the first field, and is empty when that
+ *               start does not name a script.
+ */
+function poller_secret_input_pattern(string $input_string, array $fields) : array {
+	$values  = [];
+	$secrets = [];
+
+	foreach (array_values($fields) as $index => $field) {
+		$values[$field['data_name']] = "'\x01" . $index . "\x01'";
+		$secrets[$index]             = poller_input_field_is_secret($field['data_name'], (string) $field['type_code']);
+	}
+
+	// the path tokens hold local configuration, so the pattern takes any text there
+	$values += ['path_cacti' => "\x02", 'path_snmpget' => "\x02", 'path_php_binary' => "\x02"];
+
+	// get_full_script_path() removes the tokens that no field resolves
+	$resolved = preg_replace('/(<[A-Za-z0-9_]+>)+/', '', substitute_script_path($input_string, $values));
+	$command  = preg_quote(trim($resolved ?? ''), '/');
+
+	// a value as cacti_escapeshellarg() quotes it on unix or win32; it is
+	// absent when the data source has no value for the field
+	$value  = '(?:\'[^\']*+(?:\'\\\\\'\'[^\']*+)*+\'|"[^"]*")?';
+	$secret = false;
+
+	$pattern = preg_replace_callback("/(?:'\x01\d+\x01')+|\x02/", function (array $match) use ($secrets, $value, &$secret) : string {
+		if ($match[0] === "\x02") {
+			return '.*?';
+		}
+
+		// fields with nothing between them are taken as one run: when one of
+		// them has no value the others move up, so a secret field makes the
+		// whole run secret.  Every second part of the run is the index of a field.
+		$run   = explode("\x01", $match[0]);
+		$group = false;
+
+		for ($part = 1; $part < count($run); $part += 2) {
+			$group = $group || $secrets[(int) $run[$part]];
+		}
+
+		$secret = $secret || $group;
+
+		return str_repeat($group ? '(' . $value . ')' : $value, intdiv(count($run), 2));
+	}, $command);
+
+	// a pattern that cannot be built is one that cannot be evaluated
+	if ($resolved === null || $pattern === null) {
+		return ['pattern' => '', 'secret' => true, 'prefix' => ''];
+	}
+
+	// the text before the first field names the script of the method
+	$prefix = str_replace("\x02", '.*?', (string) strstr($command, "'\x01", true));
+
+	return [
+		'pattern' => '/^\s*' . $pattern . '\s*$/Ds',
+		'secret'  => $secret,
+		'prefix'  => $secret && trim(str_replace('.*?', '', $prefix)) !== '' ? '/^\s*' . $prefix . '/s' : '',
+	];
+}
+
+/**
+ * Returns the word of an input string that names its script: the file name
+ * of the last word before the first field that is written as it is.
+ *
+ * get_full_script_path() copies the text of an input string outside its
+ * fields, so the same word stands in every command made from it, and finds
+ * the methods that can have made a command without trying them all.  The
+ * method of an input string without such a word is compared with every
+ * command.
+ *
+ * @param string $input_string The input string of the data input method.
+ *
+ * @return string The file name, or an empty string when no word names a script.
+ */
+function poller_secret_input_key(string $input_string) : string {
+	$key = '';
+
+	foreach (explode(' ', strtr($input_string, "\t\r\n", '   ')) as $word) {
+		$tokens = str_replace(['<path_cacti>', '<path_snmpget>', '<path_php_binary>'], '', $word);
+
+		// the first field ends the part that names the script
+		if (str_contains($tokens, '<')) {
+			break;
+		}
+
+		$name = strrchr(strtr($word, '\\', '/'), '/');
+		$name = $name === false ? $word : substr($name, 1);
+
+		if ($name !== '' && !str_contains($name, '<')) {
+			$key = $name;
+		}
+	}
+
+	return $key;
+}
+
+/**
+ * Returns the script and Script Server data input methods by the word that
+ * names their script, those with a secret input field apart from the others.
+ *
+ * The methods do not depend on the data sources, so they are read once and
+ * kept for the life of the poller process, which ends with the poller run.
+ * A read that fails is not kept, and is tried again after a minute.
+ *
+ * A remote poller receives the two tables with the full sync only, while its
+ * poller items arrive when they are saved, so its own copy can be older than
+ * its commands.  It reads the methods from the main database, and has no
+ * list while that database cannot be reached.
+ *
+ * The log notes once for the process that there is no list.
+ *
+ * @return array|null The methods by id, and the ids of those with (keys) and without (plain) a secret field by script word, or null when there is no list.
+ */
+function poller_secret_input_methods() : ?array {
+	global $config, $remote_db_cnn_id;
+
+	static $found  = null;
+	static $warned = false;
+	static $retry  = 0;
+
+	if ($found !== null) {
+		return $found;
+	}
+
+	$remote  = ($config['poller_id'] ?? 1) > 1;
+	$db_conn = $remote ? $remote_db_cnn_id : false;
+	$rows    = false;
+
+	// one statement a minute at most while the read fails, and none from a
+	// remote poller that has no connection to its main database
+	if ((!$remote || is_object($db_conn)) && time() >= $retry) {
+		$rows = db_fetch_assoc_prepared("SELECT di.id, di.input_string, dif.data_name, dif.type_code
+			FROM data_input AS di
+			INNER JOIN data_input_fields AS dif
+			ON dif.data_input_id = di.id
+			WHERE di.type_id IN (?, ?)
+			AND dif.input_output = 'in'",
+			[DATA_INPUT_TYPE_SCRIPT, DATA_INPUT_TYPE_PHP_SCRIPT_SERVER], false, $db_conn);
+
+		$retry = time() + 60;
+	}
+
+	if (!is_array($rows)) {
+		if (!$warned) {
+			$warned = true;
+
+			cacti_log('WARNING: Unable to read the Data Input Methods.  Every quoted argument of a script is masked in the log until they can be read.', false, 'POLLER');
+		}
+
+		return null;
+	}
+
+	$methods = [];
+	$keys    = [];
+	$plain   = [];
+
+	foreach ($rows as $row) {
+		$methods[$row['id']]['input_string'] = (string) $row['input_string'];
+		$methods[$row['id']]['fields'][]     = $row;
+	}
+
+	foreach ($methods as $id => $method) {
+		$key = poller_secret_input_key($method['input_string']);
+
+		foreach ($method['fields'] as $field) {
+			if (str_contains($method['input_string'], '<' . $field['data_name'] . '>') && poller_input_field_is_secret((string) $field['data_name'], (string) $field['type_code'])) {
+				$keys[$key][] = $id;
+
+				continue 2;
+			}
+		}
+
+		$plain[$key][] = $id;
+	}
+
+	$found = ['methods' => $methods, 'keys' => $keys, 'plain' => $plain];
+
+	return $found;
+}
+
+/**
+ * Returns the patterns of the methods that can have made a command: those
+ * whose script is named by a word of the command, and those that name none.
+ *
+ * A pattern is built when the first command of its method is logged.
+ *
+ * @param string $command The command of a poller item, as it is run.
+ * @param bool   $all     Whether the methods without a secret field are wanted as well.
+ *
+ * @return array|null One poller_secret_input_pattern() per method, or null when there is no list of methods.
+ */
+function poller_secret_input_patterns(string $command, bool $all = false) : ?array {
+	static $built = [];
+
+	$found = poller_secret_input_methods();
+
+	if ($found === null) {
+		return null;
+	}
+
+	$ids   = [];
+	$names = [''];
+
+	foreach (explode(' ', strtr($command, "\t\r\n", '   ')) as $word) {
+		$name = strrchr(strtr($word, '\\', '/'), '/');
+		$name = $name === false ? $word : substr($name, 1);
+
+		if ($name !== '') {
+			$names[] = $name;
+		}
+	}
+
+	foreach ($all ? ['keys', 'plain'] : ['keys'] as $kind) {
+		foreach ($names as $name) {
+			$ids = array_merge($ids, $found[$kind][$name] ?? []);
+		}
+	}
+
+	$patterns = [];
+
+	foreach (array_unique($ids) as $id) {
+		$built[$id] ??= poller_secret_input_pattern($found['methods'][$id]['input_string'], $found['methods'][$id]['fields']);
+
+		$patterns[] = $built[$id];
+	}
+
+	return $patterns;
+}
+
+/**
+ * Masks the secret input fields of a script or Script Server command before
+ * it is logged.
+ *
+ * A field is found by its position in the command and not by its value, so a
+ * short or common value does not change the rest of the line.  A command that
+ * starts like the commands of a method with a secret field, and that no such
+ * method produces, was made from another input string or by a method without
+ * a secret field that runs the same script.  The text does not tell which,
+ * and the place of its fields is not known, so each of its quoted words is
+ * masked.  The same holds when a pattern cannot be evaluated, and for every
+ * command while there is no list of methods.
+ *
+ * A command that no current method produces can have been made from an
+ * earlier input string of its method, so each of its quoted words is masked
+ * as well.  The items of a script Data Query are run by the same poller
+ * actions and are not made from an input string, so this does not hold for a
+ * command that is known to be one of a Data Query: the command of an item
+ * whose data source has one.  Where the origin of a command is not known, as
+ * in the Script Server itself, it is taken as made from an input string.
+ *
+ * When the words of a command cannot be found, the command is withheld whole
+ * and no values are returned, so that the caller withholds the output of the
+ * script too.
+ *
+ * @param string     $command  The command of a poller item, as it is run.
+ * @param array|null $patterns Rows from poller_secret_input_pattern(), or null to find them in the list of methods.
+ * @param array      $item     The poller item that is run (arg1), with the snmp_query_id of its data source when that is known.
+ *
+ * @return array The command with each non-empty secret field masked, and the values of those fields as the script receives them, or null when they are not known.
+ */
+function poller_redact_input_secrets(string $command, ?array $patterns = null, array $item = []) : array {
+	$spans   = [];
+	$known   = false;
+	$matched = false;
+	$from    = null;
+
+	// the item tells the origin of its own command only
+	$query = isset($item['snmp_query_id'], $item['arg1']) && $item['snmp_query_id'] > 0 && $item['arg1'] === $command;
+
+	$patterns ??= poller_secret_input_patterns($command, !$query);
+
+	if ($patterns === null) {
+		$patterns = [];
+		$from     = 0;
+	}
+
+	foreach ($patterns as $pattern) {
+		$found = $pattern['pattern'] === '' ? false : preg_match($pattern['pattern'], $command, $matches, PREG_OFFSET_CAPTURE);
+
+		if ($found === 1) {
+			$matched = true;
+
+			// a method without a secret field does not tell where the fields are
+			$known = $known || $pattern['secret'];
+
+			foreach (array_slice($matches, 1) as [$word, $offset]) {
+				$spans[$offset] = strlen($word);
+			}
+		} elseif ($found === false) {
+			$from = 0;
+		} elseif ($pattern['prefix'] !== '' && preg_match($pattern['prefix'], $command, $matches) !== 0) {
+			$from = min($from ?? PHP_INT_MAX, strlen($matches[0] ?? ''));
+		}
+	}
+
+	if (!$query && !$matched) {
+		$from = 0;
+	}
+
+	if ($from !== null && ($from === 0 || !$known)) {
+		// every word that cacti_escapeshellarg() can have quoted
+		if (preg_match_all('/\'[^\']*+(?:\'\\\\\'\'[^\']*+)*+\'|"[^"]*"/', $command, $matches, PREG_OFFSET_CAPTURE, $from) === false) {
+			return ['********', null];
+		}
+
+		foreach ($matches[0] as [$word, $offset]) {
+			$spans[$offset] = strlen($word);
+		}
+	}
+
+	// last field first, so the offsets of the fields before it stay valid
+	krsort($spans);
+
+	$values = [];
+
+	foreach ($spans as $offset => $length) {
+		// an empty value is two quotes and stays as it is
+		if ($length > 2) {
+			$word     = substr($command, $offset, $length);
+			$value    = substr($word, 1, -1);
+			$values[] = $word[0] === "'" ? str_replace("'\\''", "'", $value) : $value;
+			$command  = substr_replace($command, $word[0] . '********' . $word[0], $offset, $length);
+		}
+	}
+
+	return [$command, $values];
+}
+
+/**
+ * Masks the secret input fields of a script, and the device credentials, in
+ * the output that it wrote.
+ *
+ * A script can repeat a value that it was given, for example in an error
+ * message.  The output has no fixed form, so here the values are masked where
+ * they occur.  A value of fewer than four characters is too common to replace
+ * without changing other text, so output that contains one is withheld whole.
+ * So is all output when the values are not known.
+ *
+ * @param string     $output The standard output or standard error of the script.
+ * @param array|null $values The values from poller_redact_input_secrets(), or null when they are not known.
+ * @param array      $item   The poller item or device row with the SNMP credentials.
+ *
+ * @return string The output with each value masked.
+ */
+function poller_redact_input_output(string $output, ?array $values, array $item = []) : string {
+	if ($values === null) {
+		return $output === '' ? '' : '********';
+	}
+
+	foreach ($values as $value) {
+		if ($value !== '' && strlen($value) < 4 && str_contains($output, $value)) {
+			return '********';
+		}
+	}
+
+	// one pass for both sets, so that a value that contains another is masked whole
+	return poller_redact_snmp_secrets($output, $item, $values);
+}
+
+/**
+ * Returns the command and the reply of a script or Script Server poller item
+ * as the log shows them.
+ *
+ * The secret input fields are masked by position, then the device credentials
+ * in every escaped form, then the SNMP auth fields.  The reply is masked as
+ * the script wrote it, since the validation can change a value that the
+ * script repeats; a reply without such a value is shown as it was validated.
+ *
+ * A caller calls this only when it writes a line.
+ *
+ * @param string $command The command of the item, as it is run.
+ * @param array  $item    The poller item or device row with the SNMP credentials, and the
+ *                        snmp_query_id of the data source of a poller item when that is known.
+ * @param string $reply   The reply of the script, as it came.
+ * @param mixed  $output  The reply after its validation.
+ * @param string $stored  An earlier reply of the same command, masked like the new one.
+ *
+ * @return array The command, the reply and the earlier reply to log.
+ */
+function poller_redact_script_item(string $command, array $item, string $reply, mixed $output, string $stored = '') : array {
+	[$command, $values] = poller_redact_input_secrets($command, null, $item);
+
+	$masked = poller_redact_input_output($reply, $values, $item);
+
+	return [
+		script_server_redact_command(poller_redact_snmp_secrets($command, $item)),
+		$masked !== $reply ? $masked : (string) $output,
+		poller_redact_input_output($stored, $values, $item),
+	];
+}
+
+/**
+ * Returns whether cacti_log() writes a line of the given level, so that a
+ * caller can leave out the work for a line that is dropped.
+ *
+ * @param mixed $level The level that the line is logged with, or an empty string for a line of every level.
+ *
+ * @return bool True when the logger accepts the line.
+ */
+function poller_log_level_enabled(mixed $level) : bool {
+	// the level of the poller replaces the level of its lines, as in cacti_log()
+	$poller_level = defined('POLLER_LOG_LEVEL') ? POLLER_LOG_LEVEL : -1;
+
+	if ($level === '' && $poller_level == -1) {
+		return true;
+	}
+
+	return script_server_log_level_enabled($level, $poller_level, get_selective_log_level(), read_config_option('log_verbosity'));
+}
+
+/**
  * exec_poll - executes a command and returns its output
  *
  * @param string $command The command to execute
@@ -600,15 +1129,19 @@ function exec_poll(string $command, int $timeout = 5, array $item = []) : string
 	$return = 0;
 
 	// the command, its output and its stderr can carry the device credentials,
-	// so they are masked, but only when a failure is logged
-	$redact = function (string $string) use ($item) : string {
-		return poller_redact_snmp_secrets($string, $item);
+	// so they are masked, but only when a failure is logged; a secret input
+	// field is masked by its position in the command, and by its value in
+	// what the script wrote
+	$redact = function (string $string) use ($command, $item) : string {
+		[$masked, $values] = poller_redact_input_secrets($command, null, $item);
+
+		return $string === $command ? poller_redact_snmp_secrets($masked, $item) : poller_redact_input_output($string, $values, $item);
 	};
 
 	exec_with_timeout($command, $output, $return, $timeout, $redact);
 
 	if ($return != 0) {
-		cacti_log($redact(sprintf('WARNING: Script:%s, ErrorCode:%d, Output:%s', $command, $return, implode(',', $output))), false, 'POLLER');
+		cacti_log(sprintf('WARNING: Script:%s, ErrorCode:%d, Output:%s', $redact($command), $return, $redact(implode(',', $output))), false, 'POLLER');
 	}
 
 	// the result is the first line of output, as 1.2.x reads it; the line
@@ -634,10 +1167,11 @@ function exec_poll(string $command, int $timeout = 5, array $item = []) : string
  *
  * @param float $timeout        Per-request deadline, or zero for script_timeout
  * @param bool  $worker_healthy Set false when the worker must be replaced
+ * @param array $item           The poller item of the command, for the masking of what is logged
  *
  * @return string The output of $command after execution against the php script server
  */
-function exec_poll_php(string $command, bool $using_proc_function, array|false $pipes, mixed $proc_fd, float $timeout = 0.0, bool &$worker_healthy = true) : string {
+function exec_poll_php(string $command, bool $using_proc_function, array|false $pipes, mixed $proc_fd, float $timeout = 0.0, bool &$worker_healthy = true, array $item = []) : string {
 	$output         = '';
 	$worker_healthy = true;
 
@@ -712,6 +1246,12 @@ function exec_poll_php(string $command, bool $using_proc_function, array|false $
 			return 'U';
 		}
 
+		// the script can repeat a secret of its request in what it writes to
+		// standard error, which is logged when the script fails
+		$redact = function (string $string) use ($command, $item) : string {
+			return poller_redact_input_output($string, script_server_request_secrets($command, $item));
+		};
+
 		/* A Script Server script run on its own calls its own function with
 		 * the arguments after the script path, so the function name selects
 		 * nothing here and is left out; passing it would shift every argument
@@ -728,7 +1268,7 @@ function exec_poll_php(string $command, bool $using_proc_function, array|false $
 			$lines,
 			$return_code,
 			(int) ceil(script_server_timeout($timeout)),
-			null,
+			$redact,
 			SCRIPT_SERVER_MAX_RESPONSE_LENGTH + 2
 		);
 
@@ -917,7 +1457,7 @@ function poller_cactid_arguments(string $base_path, bool $debug) : array {
  * @param array         $output           A return array of output.
  * @param int           $return_code      The return code from the script
  * @param int           $timeout          Timeout in seconds.
- * @param callable|null $redact           Masks credentials in the command and stderr before they are logged.
+ * @param callable|null $redact           Masks credentials in the command and stderr before they are logged; called only when a line is written.
  * @param int           $max_output_bytes Maximum stdout bytes, or zero for unlimited.
  *
  * @return mixed Either the last line of output or false on error
@@ -1044,16 +1584,15 @@ function exec_with_timeout(string|array $cmd, array &$output, int &$return_code,
 
 	// Only surface stderr noise when the command actually failed; successful
 	// commands may write informational output to stderr that isn't actionable.
-	if ($return_code != 0 && !empty($errors)) {
-		$message = "WARNING: Command '$display_cmd' exited with code $return_code, stderr: " . trim($errors);
+	if ($return_code != 0 && !empty($errors) && poller_log_level_enabled(POLLER_VERBOSITY_MEDIUM)) {
+		$errors = trim($errors);
 
-		cacti_log($redact === null ? $message : $redact($message), false, 'POLLER', POLLER_VERBOSITY_MEDIUM);
+		// the command and what it wrote are masked apart, so that the caller can tell them apart
+		cacti_log("WARNING: Command '" . ($redact === null ? $display_cmd : $redact($display_cmd)) . "' exited with code $return_code, stderr: " . ($redact === null ? $errors : $redact($errors)), false, 'POLLER', POLLER_VERBOSITY_MEDIUM);
 	}
 
-	if ($output_exceeded) {
-		$message = "WARNING: Command '$display_cmd' exceeded its output limit";
-
-		cacti_log($redact === null ? $message : $redact($message), false, 'POLLER', POLLER_VERBOSITY_MEDIUM);
+	if ($output_exceeded && poller_log_level_enabled(POLLER_VERBOSITY_MEDIUM)) {
+		cacti_log("WARNING: Command '" . ($redact === null ? $display_cmd : $redact($display_cmd)) . "' exceeded its output limit", false, 'POLLER', POLLER_VERBOSITY_MEDIUM);
 	}
 
 	// Kill the process in case the timeout expired and it's still running.

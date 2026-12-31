@@ -59,7 +59,7 @@ function script_server_close(mixed &$process, array|false &$pipes, bool $gracefu
 	$pipes   = false;
 }
 
-function exec_poll_php(string $command, bool $using_proc_function, array|false $pipes, mixed $proc_fd, float $timeout = 0.0, bool &$worker_healthy = true): string {
+function exec_poll_php(string $command, bool $using_proc_function, array|false $pipes, mixed $proc_fd, float $timeout = 0.0, bool &$worker_healthy = true, array $item = []): string {
 	global $events, $workerHealthy, $reply;
 	$events[]       = ['execute', $command, $timeout];
 	$worker_healthy = $workerHealthy;

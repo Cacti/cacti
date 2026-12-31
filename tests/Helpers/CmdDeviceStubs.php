@@ -9,23 +9,40 @@
  *
  * $GLOBALS['cmd_device_reply']   is the Script Server reply.
  * $GLOBALS['cmd_device_reindex'] holds the poller_reindex rows.
+ * $GLOBALS['cmd_device_inputs']  holds the input fields of the script data input methods.
+ * $GLOBALS['cmd_device_input_reads'] counts the reads of those fields.
+ * $GLOBALS['cmd_device_server_items'] records the item of each Script Server call.
+ * $GLOBALS['cmd_device_verbosity'] is the log verbosity, DEBUG when it is not set.
+ * $GLOBALS['cmd_device_clock']   is added to the time, in seconds.
+ * $GLOBALS['cmd_device_executed'] records the statements that were executed.
  */
 
 namespace CactiCmdDeviceFixture;
 
 $GLOBALS['cmd_device_reply']   = '42';
 $GLOBALS['cmd_device_reindex'] = [];
+$GLOBALS['cmd_device_inputs'] ??= [];
 
 function read_config_option($name, $force = false) {
-	return ['spine_log_level' => 2][$name] ?? '';
+	return ['spine_log_level' => 2, 'log_verbosity' => $GLOBALS['cmd_device_verbosity'] ?? POLLER_VERBOSITY_DEBUG][$name] ?? '';
+}
+
+function get_selective_log_level() : mixed {
+	return -1;
+}
+
+function time() : int {
+	return \time() + ($GLOBALS['cmd_device_clock'] ?? 0);
 }
 
 function debug_level(int $host_id, int $level) : int {
 	return $level;
 }
 
-function exec_poll_php(string $command, bool $using_proc_function, array|false $pipes, mixed $proc_fd, float $timeout = 0.0, bool &$worker_healthy = true) : string {
+function exec_poll_php(string $command, bool $using_proc_function, array|false $pipes, mixed $proc_fd, float $timeout = 0.0, bool &$worker_healthy = true, array $item = []) : string {
 	$worker_healthy = $GLOBALS['cmd_device_worker_healthy'] ?? true;
+
+	$GLOBALS['cmd_device_server_items'][] = $item;
 
 	return $GLOBALS['cmd_device_reply'] . "\n";
 }
@@ -45,10 +62,18 @@ function db_fetch_row_prepared($sql, $params = []) {
 }
 
 function db_fetch_assoc_prepared($sql, $params = []) {
+	if (str_contains($sql, 'FROM data_input AS di')) {
+		$GLOBALS['cmd_device_input_reads'] = ($GLOBALS['cmd_device_input_reads'] ?? 0) + 1;
+
+		return $GLOBALS['cmd_device_inputs'];
+	}
+
 	return $GLOBALS['cmd_device_reindex'];
 }
 
 function db_execute_prepared($sql, $params = [], $log = true, $db_conn = false) {
+	$GLOBALS['cmd_device_executed'][] = [$sql, $params];
+
 	return true;
 }
 

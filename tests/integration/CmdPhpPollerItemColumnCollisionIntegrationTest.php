@@ -86,6 +86,9 @@ function cmd_php_seed_schema() : PDO {
 	$conn->exec('CREATE TABLE host (id INTEGER, hostname TEXT, snmp_community TEXT, snmp_version INTEGER, disabled TEXT, site_id INTEGER)');
 	$conn->exec('CREATE TABLE sites (id INTEGER, disabled TEXT)');
 
+	// the item query reads the Data Query of the data source from data_local
+	$conn->exec('CREATE TABLE data_local (id INTEGER PRIMARY KEY, host_id INTEGER, snmp_query_id INTEGER)');
+
 	// poller_item's own cached SNMP fields differ from host's live fields on
 	// purpose, so a query that reads the wrong table's copy is caught.
 	$conn->exec("INSERT INTO poller_item
@@ -98,6 +101,10 @@ function cmd_php_seed_schema() : PDO {
 
 	$conn->exec("INSERT INTO host (id, hostname, snmp_community, snmp_version, disabled, site_id)
 		VALUES (10, 'live-host', 'LIVE_COMMUNITY', 3, '', NULL)");
+
+	// the first data source is one of a Data Query; the second has no row, as
+	// on a remote poller that has not received it yet
+	$conn->exec('INSERT INTO data_local (id, host_id, snmp_query_id) VALUES (1, 10, 5)');
 
 	return $conn;
 }
@@ -145,6 +152,13 @@ test('poller_item cached SNMP fields win over host live fields (multiple active 
 	// #7528: in-PHP count over the already-fetched rows replaces the
 	// redundant COUNT(*) re-join; only the POLLER_ACTION_SCRIPT_PHP row matches
 	expect($script_server_calls)->toBe(1);
+
+	// the Data Query of each data source comes with its item, and an item
+	// without a data_local row is kept
+	expect($items[0]['snmp_query_id'])->toBe(5)
+		->and($items[1]['local_data_id'])->toBe(2)
+		->and(array_key_exists('snmp_query_id', $items[1]))->toBeTrue()
+		->and($items[1]['snmp_query_id'])->toBeNull();
 });
 
 test('poller_item cached SNMP fields win over host live fields (single active profile branch)', function () {
@@ -156,6 +170,11 @@ test('poller_item cached SNMP fields win over host live fields (single active pr
 	expect($items)->toHaveCount(2);
 	expect($items[0]['snmp_community'])->toBe('CACHED_COMMUNITY')
 		->and($script_server_calls)->toBe(1);
+
+	expect($items[0]['snmp_query_id'])->toBe(5)
+		->and($items[1]['local_data_id'])->toBe(2)
+		->and(array_key_exists('snmp_query_id', $items[1]))->toBeTrue()
+		->and($items[1]['snmp_query_id'])->toBeNull();
 });
 
 test('cmd.php no longer selects a bare * across the poller_item/host/sites join', function () use ($cmdPhpSource) {

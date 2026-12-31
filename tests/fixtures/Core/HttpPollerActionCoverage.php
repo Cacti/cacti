@@ -354,7 +354,7 @@ function api_poller_cache_item_add($host_id, $host_field_override, $local_data_i
 }
 
 /** Return a successful reply for the local worker. */
-function exec_poll_php(string $command, bool $using_proc_function, array|false $pipes, mixed $proc_fd, float $timeout = 0.0, bool &$worker_healthy = true) : string {
+function exec_poll_php(string $command, bool $using_proc_function, array|false $pipes, mixed $proc_fd, float $timeout = 0.0, bool &$worker_healthy = true, array $item = []) : string {
 	$worker_healthy = true;
 
 	return "42\n";
@@ -523,6 +523,15 @@ cacti_fixture_source_function($root . '/lib/poller.php', 'script_server_close', 
 
 // collect_device_data() masks SNMP credentials in its debug log.
 cacti_fixture_source_function($root . '/lib/poller.php', 'poller_redact_snmp_secrets', __NAMESPACE__);
+
+// No script data input method of this fixture has a secret input field.
+function poller_redact_script_item(string $command, array $item, string $reply, mixed $output, string $stored = '') : array {
+	return [$command, (string) $output, $stored];
+}
+
+function poller_log_level_enabled(mixed $level) : bool {
+	return true;
+}
 cacti_fixture_source_function($root . '/cmd.php', 'collect_device_data', __NAMESPACE__);
 cacti_fixture_source_function($root . '/cmd.php', 'http_prefetch_items', __NAMESPACE__);
 cacti_fixture_source_function($root . '/cmd.php', 'http_check_hosts', __NAMESPACE__);

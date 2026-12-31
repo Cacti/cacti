@@ -64,7 +64,7 @@ function script_server_open(string $environment, int|string $poller_id, string $
 	return [false, $available ? [] : false, $available];
 }
 
-function exec_poll_php(string $command, bool $using_proc_function, array|false $pipes, mixed $proc_fd, float $timeout = 0.0, bool &$worker_healthy = true): string {
+function exec_poll_php(string $command, bool $using_proc_function, array|false $pipes, mixed $proc_fd, float $timeout = 0.0, bool &$worker_healthy = true, array $item = []): string {
 	global $events, $failed;
 	$events[]       = ['execute', $command, $timeout];
 	$worker_healthy = !$failed;
