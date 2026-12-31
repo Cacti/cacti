@@ -664,7 +664,8 @@ function debug_wizard() {
 				$iline = $issues[0];
 			}
 
-			$issue_title = implode('<br/>',$issues);
+			/* the tooltip renders its title as HTML: each line is text, only the breaks are markup */
+			$issue_title = implode('<br/>', array_map('html_escape_attr', $issues));
 
 			form_alternate_row('line' . $check['local_data_id']);
 
@@ -687,7 +688,7 @@ function debug_wizard() {
 					form_selectable_cell(debug_icon(($info['rra_timestamp2'] != '' ? 1 : '')), $check['local_data_id'], '', 'center');
 				}
 
-				form_selectable_cell('<span class=\'linkEditMain cactiTooltipHint\' tabindex=\'0\' title="' . html_escape($issue_title) . '">' . ($iline != '' ? __esc('Issues') : __esc('N/A')) . '</span>', $check['local_data_id'], '', 'right');
+				form_selectable_cell('<span class=\'linkEditMain cactiTooltipHint\' tabindex=\'0\' title="' . html_escape_attr($issue_title) . '">' . ($iline != '' ? __esc('Issues') : __esc('N/A')) . '</span>', $check['local_data_id'], '', 'right');
 			} else {
 				form_selectable_cell('-', $check['local_data_id']);
 				form_selectable_cell(__('Not Debugging'), $check['local_data_id'], '', 'right');
