@@ -85,3 +85,26 @@ test('lib/database.php resolves every MySQL driver attribute on this runtime', f
 		expect(defined($prefix . $suffix))->toBeTrue("$prefix$suffix is not defined");
 	}
 });
+
+test('array_rekey() files a NULL key under the empty string without a deprecation', function () use ($basePath): void {
+	require_once $basePath . '/lib/functions.php';
+
+	$messages = [];
+
+	set_error_handler(function (int $level, string $message) use (&$messages): bool {
+		$messages[] = $message;
+
+		return true;
+	});
+
+	try {
+		$scalar  = array_rekey([['location' => null], ['location' => 'Lab']], 'location', 'location');
+		$columns = array_rekey([['id' => null, 'name' => 'Unset'], ['id' => 4, 'name' => 'Lab']], 'id', ['name']);
+	} finally {
+		restore_error_handler();
+	}
+
+	expect($messages)->toBe([])
+		->and($scalar)->toBe(['' => null, 'Lab' => 'Lab'])
+		->and($columns)->toBe(['' => ['name' => 'Unset'], 4 => ['name' => 'Lab']]);
+});

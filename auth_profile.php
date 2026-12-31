@@ -408,8 +408,18 @@ function form_save() : void {
 	header('Location: auth_profile.php' . $tab);
 }
 
+/**
+ * Both profile forms load the signed-in account after their own access checks.
+ */
+function auth_profile_current_user() : array|bool {
+	return db_fetch_row_prepared('SELECT *
+		FROM user_auth
+		WHERE id = ?',
+		[$_SESSION[SESS_USER_ID]]);
+}
+
 function settings() : bool {
-	global $tabs_graphs, $settings_user, $current_user, $graph_views, $current_user;
+	global $tabs_graphs, $settings_user, $current_user, $graph_views;
 
 	// you cannot have per-user graph settings if cacti's user management is not turned on
 	if (read_config_option('auth_method') == AUTH_METHOD_NONE) {
@@ -434,11 +444,7 @@ function settings() : bool {
 
 	html_start_box(__('User Account Details'), '100%', true, 3, 'center', '');
 
-	$current_user = db_fetch_row_prepared('SELECT *
-		FROM user_auth
-		WHERE id = ?',
-		[$_SESSION[SESS_USER_ID]]
-	);
+	$current_user = auth_profile_current_user();
 
 	if (!cacti_sizeof($current_user)) {
 		return false;
@@ -715,7 +721,7 @@ function auth_profile_confirm_mfa_identity() : void {
 }
 
 function settings_2fa() : bool {
-	global $tabs_graphs, $settings_user, $current_user, $graph_views, $current_user;
+	global $tabs_graphs, $settings_user, $current_user, $graph_views;
 
 	// you cannot have per-user graph settings if cacti's user management is not turned on
 	if (read_config_option('auth_method') == AUTH_METHOD_NONE) {
@@ -769,19 +775,15 @@ function settings_2fa() : bool {
 		return true;
 	}
 
-	form_start('auth_profile.php', 'chk');
-
-	html_start_box(__('2FA Settings'), '100%', true, 3, 'center', '');
-
-	$current_user = db_fetch_row_prepared('SELECT *
-		FROM user_auth
-		WHERE id = ?',
-		[$_SESSION[SESS_USER_ID]]
-	);
+	$current_user = auth_profile_current_user();
 
 	if (!is_array($current_user) || !cacti_sizeof($current_user)) {
 		return false;
 	}
+
+	form_start('auth_profile.php', 'chk');
+
+	html_start_box(__('2FA Settings'), '100%', true, 3, 'center', '');
 
 	$fields_user = [
 		'username' => [

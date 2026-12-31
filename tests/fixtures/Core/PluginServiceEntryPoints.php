@@ -160,9 +160,13 @@ function read_config_option(string $name) : mixed {
  * @return int The count.
  */
 function db_fetch_cell_prepared(string $sql, array $params = []) : int {
-	$GLOBALS['fixture_calls'][] = ['sql', preg_replace('/\s+/', ' ', $sql)];
+	if (!str_contains($sql, 'FROM plugin_available')) {
+		return 0;
+	}
 
-	return 0;
+	$GLOBALS['fixture_calls'][] = ['sql', preg_replace('/\s+/', ' ', $sql), $params];
+
+	return $GLOBALS['fixture_updates'] ?? 0;
 }
 
 /**
@@ -372,20 +376,59 @@ foreach ([['', '', 'WHERE  pa.is_branch = 0'], ['on', '1', 'WHERE  pa.is_branch 
 }
 
 // The status column escapes the compatibility text and checks for newer releases.
-$from = line_of($page, "if (\$plugin['status'] == '-1') {");
-$to   = line_of($page, 'if ($newer > 0) {') - 1;
+require_once $root . '/lib/html_plugins.php';
 
 $GLOBALS['fixture_option']['github_allow_unsafe'] = '';
 $GLOBALS['fixture_calls']                         = [];
 
-cacti_fixture_map_fragment($page, $from, $to, '$row = ""; $status_names = []; $plugin = ["plugin" => "thold", "status" => "-1", "last_updated" => "2026-01-01 00:00:00"];', [$to => "\$GLOBALS['fixture_row'] = \$row;\n"]);
-check(str_contains($GLOBALS['fixture_row'], 'Requires: Cacti &lt;b&gt;9&lt;/b&gt;'), 'The status column did not escape the compatibility text');
+$plugin = [
+	'plugin'        => 'thold',
+	'status'        => '-1',
+	'remote_status' => '-1',
+	'capabilities'  => 'remote_collect:1',
+	'last_updated'  => '2026-01-01 00:00:00',
+];
+$row = plugin_status_cell($plugin, []);
+check(substr_count($row, 'Requires: Cacti &lt;b&gt;9&lt;/b&gt;') === 2, 'Both compatibility messages must escape the requirement');
 check(str_contains($GLOBALS['fixture_calls'][0][1], 'AND is_branch = 0'), 'The newer-release check did not exclude branches');
+check(!str_contains($row, 'New Version'), 'No update link should appear without a newer release');
 
-$from = line_of($page, "if (\$plugin['remote_status'] == '-1') {");
+// When branch updates are allowed, the installed row links to newer publications.
+foreach (['cacti_strtoupper', 'filter_value'] as $function) {
+	cacti_fixture_source_function($root . '/lib/functions.php', $function, '');
+}
 
-cacti_fixture_map_fragment($page, $from, $from + 2, '$row = ""; $plugin = ["plugin" => "thold", "remote_status" => "-1"];', [$from + 2 => "\$row .= ' / ' . __esc('Not Compatible, \\'%s\\'', \$status['requires']); }\n\$GLOBALS['fixture_row'] = \$row;\n"]);
-check(str_contains($GLOBALS['fixture_row'], '&lt;b&gt;'), 'The remote status column did not escape the compatibility text');
+foreach (['plugin_actions', 'plugin_display_compat', 'format_plugin_row'] as $function) {
+	cacti_fixture_source_function($page, $function, '');
+}
+
+$GLOBALS['fixture_option']['github_allow_unsafe'] = 'on';
+$GLOBALS['fixture_updates']                       = 1;
+$GLOBALS['fixture_calls']                         = [];
+
+$status_names = [2 => 'Configuration Issues'];
+$row          = format_plugin_row([
+	'status'      => '2',
+	'dir_md5sum'  => '',
+	'webpage'     => '',
+	'description' => 'Thresholds',
+	'requires'    => '',
+	'author'      => 'Cacti',
+	'compat'      => '1.2',
+	'version'     => '1.0',
+] + $plugin, true, false, 'plugin_config');
+[, $query, $params] = $GLOBALS['fixture_calls'][0];
+check(str_contains($query, 'published_at > ?') && !str_contains($query, 'is_branch'), 'Branch updates compare publication dates');
+check($params === ['thold', $plugin['last_updated']], 'The update query uses the installed plugin and date');
+check(str_contains($row, "href='plugins.php?action=list&amp;state=6&amp;type=3&amp;filter=thold'>New Version</a>"), 'An available update must link to the plugin');
+
+$plugin['last_updated']  = '0000-00-00 00:00:00';
+$plugin['status']        = '1';
+$plugin['remote_status'] = '0';
+check(plugin_status_cell($plugin, ['Disabled', 'Enabled']) === "<td class='nowrap'>Enabled / Disabled</td>", 'The remote status uses its own label');
+$plugin['status'] = '-2';
+unset($plugin['capabilities']);
+check(plugin_status_cell($plugin, []) === "<td class='nowrap'>Plugin Error / N/A</td>", 'Unavailable remote plugins have no status');
 
 // cli/plugin_manage.php reports a failed install.
 $cli  = $root . '/cli/plugin_manage.php';

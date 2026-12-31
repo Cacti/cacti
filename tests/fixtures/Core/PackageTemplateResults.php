@@ -79,6 +79,7 @@ check(import_package('package.xml.gz', 1, false, false, true, false, false) === 
 
 // The legacy metadata pass skips entries that do not identify a template.
 require_once $root . '/lib/xml.php';
+\cacti_fixture_source_function($root . '/lib/functions.php', 'cacti_sizeof', '');
 \cacti_fixture_source_function($root . '/lib/functions.php', 'cacti_count', '');
 \cacti_fixture_source_function($root . '/lib/import.php', 'parse_xml_hash', __NAMESPACE__);
 $xml = '<cacti><metadata>Legacy</metadata></cacti>';

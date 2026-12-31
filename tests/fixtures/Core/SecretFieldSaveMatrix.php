@@ -109,6 +109,9 @@ namespace Cacti\Test\SecretFieldSave {
 	function read_config_option($name) {
 		return 300;
 	}
+	function read_poller_interval() {
+		return 300;
+	}
 	function raise_message($id, ...$args) {
 		$GLOBALS['messages'][] = $id;
 	}
@@ -215,6 +218,8 @@ namespace Cacti\Test\SecretFieldSave {
 	\cacti_fixture_source_function($root . '/lib/html_form.php', 'form_checkbox', __NAMESPACE__);
 	\cacti_fixture_source_function($root . '/lib/html_form.php', 'form_secret_is_stored', __NAMESPACE__);
 	\cacti_fixture_source_function($root . '/lib/html_form.php', 'form_secret_value', __NAMESPACE__);
+	\cacti_fixture_source_function($root . '/lib/html_settings.php', 'settings_form_value', __NAMESPACE__);
+	\cacti_fixture_source_function($root . '/lib/html_settings.php', 'settings_form_fields', __NAMESPACE__);
 	\cacti_fixture_source_function($root . '/settings.php', 'display_settings', __NAMESPACE__);
 	\cacti_fixture_source_function($root . '/settings.php', 'save_settings', __NAMESPACE__);
 	\cacti_fixture_source_function($root . '/pollers.php', 'poller_stored_dbpass', __NAMESPACE__);
@@ -263,6 +268,12 @@ namespace Cacti\Test\SecretFieldSave {
 		}
 		$count++;
 	};
+
+	// Grouped controls use each item's stored value and validation state.
+	$GLOBALS['stored'] = ['log_pstats' => 'on'];
+	$fields            = ['poller_log' => ['method' => 'checkbox_group', 'items' => ['log_pstats' => [], 'log_pwarn' => []]]];
+	$items             = settings_form_fields($fields, 'poller')['poller_log']['items'];
+	$check($items === ['log_pstats' => ['form_id' => 1, 'value' => 'on'], 'log_pwarn' => ['value' => false]], 'grouped log settings');
 
 	// Rendering: neither the stored value nor the new-record default reaches the page.
 	foreach ([['stored-smtp-secret', '', 1], ['', 'main-db-secret', 0]] as [$value, $default, $id]) {

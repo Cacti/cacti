@@ -93,6 +93,18 @@ test('sanitize_uri drops backslash, NUL, CR and LF', function (string $uri) {
 	'encoded lf'        => ['/cacti/index.php?a=%0ab'],
 ]);
 
+test('sanitize_uri drops every other control character and keeps the rest of the address', function (string $uri) {
+	expect(sanitize_uri($uri))->toBe('/cacti/index.php?a=b c&n=Zürich');
+})->with([
+	'tab'              => ["/cacti/\tindex.php?a=b c&n=Zürich"],
+	'start of heading' => ["/cacti/index.php?a=\x01b c&n=Zürich"],
+	'escape'           => ["/cacti/index.php?a=b\x1B c&n=Zürich"],
+	'delete'           => ["/cacti/index.php?a=b c&n=Zürich\x7F"],
+	'leading mix'      => ["\x7F \x01 /cacti/index.php?a=b c&n=Zürich"],
+	'encoded tab'      => ['/cacti/index.php?a=%09b%20c&n=Z%C3%BCrich'],
+	'encoded delete'   => ['/cacti/index.php?a=b%7F%20c&n=Z%C3%BCrich'],
+]);
+
 // Characters that sanitize_uri() drops can sit between two slashes, so the
 // network-path check has to look at the string after the stripping, not before.
 /**

@@ -29,6 +29,7 @@ use Cacti\Plugin\PluginUpgradePlan;
 
 require_once __DIR__ . '/Plugin/PluginInstaller.php';
 require_once __DIR__ . '/Plugin/PluginFetcher.php';
+require_once __DIR__ . '/plugin_api.php';
 
 function do_hook(string $name) : array {
 	$data = func_get_args();
@@ -1283,7 +1284,7 @@ function api_plugin_remove_data(string $plugin) : void {
 function api_plugin_replicate_config() : void {
 	include_once(CACTI_PATH_LIBRARY . '/poller.php');
 
-	$gone_time = read_config_option('poller_interval') * 2;
+	$gone_time = 2 * read_poller_interval();
 
 	$pollers = array_rekey(
 		db_fetch_assoc('SELECT
@@ -1314,7 +1315,7 @@ function api_plugin_drop_remote_table(string $table) : void {
 		return;
 	}
 
-	$gone_time = read_config_option('poller_interval') * 2;
+	$gone_time = 2 * read_poller_interval();
 
 	$pollers = array_rekey(
 		db_fetch_assoc('SELECT

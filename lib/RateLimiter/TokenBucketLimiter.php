@@ -16,6 +16,7 @@ declare(strict_types = 1);
 
 namespace Cacti\RateLimiter;
 
+use Cacti\RateLimiter\Exception\InvalidConfigurationException;
 use Cacti\RateLimiter\Exception\WaitTooLongException;
 
 /**
@@ -98,6 +99,11 @@ final class TokenBucketLimiter implements Limiter {
 		}
 
 		$at = $this->freeAt($state, $tokens, $now);
+
+		// Nothing compares as longer than NAN, so it would accept any wait.
+		if ($maxWait !== null && is_nan($maxWait)) {
+			throw new InvalidConfigurationException('The longest wait for a booking must be a number of seconds.');
+		}
 
 		$longest = min($maxWait ?? INF, self::HORIZON * $this->refill->everySeconds);
 

@@ -31,6 +31,10 @@ function read_config_option(string $name) : mixed {
 	return ['ping_failure_count' => 2, 'ping_recovery_count' => 2, 'poller_interval' => 60][$name] ?? '';
 }
 
+function read_poller_interval(bool $force = false) : int {
+	return (int) read_config_option('poller_interval');
+}
+
 function db_fetch_row_prepared(string $sql, array $params = []) : mixed {
 	return $GLOBALS['fixture_host'];
 }

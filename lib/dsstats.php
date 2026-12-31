@@ -998,7 +998,7 @@ function dsstats_poller_output(mixed &$rrd_update_array) : void {
 							$lastval = '';
 
 							$ds_metadata      = $ds_types[(int) $result['local_data_id']][$result['rrd_name']] ?? [];
-							$polling_interval = $ds_metadata['rrd_step'] ?? read_config_option('poller_interval');
+							$polling_interval = $ds_metadata['rrd_step'] ?? read_poller_interval();
 							$ds_type          = $ds_metadata['data_source_type_id'] ?? 0;
 
 							switch ($ds_type) {
@@ -1423,7 +1423,7 @@ function dsstats_launch_children(string $type) : int {
 	for ($i = 1; $i <= $processes; $i++) {
 		dsstats_debug(sprintf('Launching DSStats Process Number %s for Type %s', $i, $type));
 
-		cacti_log(sprintf('NOTE: Launching DSStats Process Number %s for Type %s', $i, $type), false, 'BOOST', POLLER_VERBOSITY_MEDIUM);
+		cacti_log(sprintf('NOTE: Launching DSStats Process Number %s for Type %s', $i, $type), false, 'DSSTATS', POLLER_VERBOSITY_MEDIUM);
 
 		exec_background($php_binary, CACTI_PATH_BASE . "/poller_dsstats.php --type=$sub_type --child=$i" . ($debug ? ' --debug' : ''));
 	}
@@ -1481,8 +1481,8 @@ function dsstats_kill_running_processes() : void {
 	if (cacti_sizeof($processes)) {
 		foreach (cacti_process_registry_local_rows($processes) as $p) {
 			if (cacti_process_still_running((int) $p['pid'])) {
-				cacti_log(sprintf('WARNING: Killing DSStats %s PID %d due to signal or overrun.', ucfirst($p['taskname']), $p['pid']), false, 'BOOST');
-				cacti_process_kill((int) $p['pid'], SIGTERM, 'BOOST');
+				cacti_log(sprintf('WARNING: Killing DSStats %s PID %d due to signal or overrun.', ucfirst($p['taskname']), $p['pid']), false, 'DSSTATS');
+				cacti_process_kill((int) $p['pid'], SIGTERM, 'DSSTATS');
 			}
 
 			unregister_process($p['tasktype'], $p['taskname'], $p['taskid'], $p['pid']);

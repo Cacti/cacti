@@ -147,6 +147,9 @@ function db_connect_real(...$args) {
 function read_config_option($name, $force = false) {
 	return $GLOBALS['cacti_db']['settings'][$name] ?? '';
 }
+function read_poller_interval($force = false) {
+	return (int) ($GLOBALS['cacti_db']['settings']['poller_interval'] ?? 300);
+}
 function set_config_option($name, $value) {
 	$GLOBALS['cacti_db']['settings'][$name] = $value;
 }
@@ -264,6 +267,11 @@ require_once $root . '/lib/Installer/UpgradePlan.php';
 require_once $root . '/lib/Installer/AuthenticationRequirements.php';
 require_once $root . '/lib/Installer/CommandRunner.php';
 require_once $root . '/lib/Installer/DependencyPreflight.php';
+
+// UpgradePlan compares versions with the functions that the upgrade itself uses.
+foreach (['cacti_sizeof', 'format_cacti_version', 'version_to_parts', 'cacti_version_compare'] as $function) {
+	cacti_fixture_source_function($root . '/lib/functions.php', $function, '');
+}
 
 // fullSyncDataCollectors() reads its result; the synchronization itself is unchanged.
 cacti_fixture_source_function($root . '/install/functions.php', 'install_full_sync', __NAMESPACE__);

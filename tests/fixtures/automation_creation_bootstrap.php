@@ -95,8 +95,8 @@ load_actual_functions("$root/lib/functions.php", [
 	'cacti_sizeof', 'cacti_count', 'array_rekey', 'cacti_object_hash', 'clean_up_lines',
 	'sanitize_sql_column', 'form_input_validate', 'is_error_message', 'raise_message', 'raise_message_html', 'raise_message_has_markup',
 	'get_message_level', 'test_data_sources', 'get_graph_title', 'get_data_source_title',
-	'cacti_version_compare', 'version_to_decimal', 'version_to_bits', 'get_rrdtool_version',
-	'format_cacti_version', 'get_message_title'
+	'cacti_version_compare', 'version_to_decimal', 'version_to_bits', 'version_to_parts', 'get_rrdtool_version',
+	'format_cacti_version', 'get_message_title', 'read_poller_interval'
 ]);
 load_actual_functions("$root/lib/html_validate.php", ['input_validate_input_number']);
 load_actual_functions("$root/lib/auth.php", ['get_auth_realms', 'tree_visible_branches_cache', 'reset_tree_visible_branches']);

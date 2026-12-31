@@ -491,6 +491,13 @@ $policyUser  = (int) sql_save(['id' => 0, 'username' => 'library-policy-user', '
 $policyGroup = (int) sql_save(['id' => 0, 'name' => 'Library policy group', 'enabled' => 'on'], 'user_auth_group');
 library_expect($policyUser > 0 && $policyGroup > 0, true, 'Policy actors persist');
 
+// The fixture's Device is disabled, and a user without a saved setting hides disabled Devices.
+$defaultPolicies   = get_policies($policyUser);
+$disabledGraph     = ['disabled' => 'on', 'graph1' => null, 'device1' => null, 'template1' => null];
+library_expect(str_contains(get_permission_string($disabledGraph, $defaultPolicies), "class='accessGranted'"), false, 'Displayed user permission follows the default Hide Disabled of the displayed user');
+set_user_setting('hide_disabled', '', $policyUser);
+library_expect(str_contains(get_permission_string($disabledGraph, $defaultPolicies), "class='accessGranted'"), true, 'Displayed user permission follows the saved Hide Disabled of the displayed user');
+
 foreach (['user' => $policyUser, 'group' => $policyGroup] as $kind => $actor) {
 	$table  = $kind === 'user' ? 'user_auth_perms' : 'user_auth_group_perms';
 	$column = $kind === 'user' ? 'user_id' : 'group_id';
@@ -530,6 +537,7 @@ foreach (['user' => $policyUser, 'group' => $policyGroup] as $kind => $actor) {
 	db_execute_prepared("DELETE FROM $table WHERE $column = ?", [$actor]);
 }
 db_execute_prepared('DELETE FROM user_auth WHERE id = ?', [$policyUser]);
+db_execute_prepared('DELETE FROM settings_user WHERE user_id = ?', [$policyUser]);
 db_execute_prepared('DELETE FROM user_auth_group WHERE id = ?', [$policyGroup]);
 set_config_option('graph_auth_method', '1');
 

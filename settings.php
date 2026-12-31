@@ -23,6 +23,7 @@
 */
 
 require('./include/auth.php');
+require_once(CACTI_PATH_LIBRARY . '/html_settings.php');
 require_once(CACTI_PATH_LIBRARY . '/poller.php');
 
 // set default action
@@ -59,7 +60,7 @@ switch (grv('action')) {
 }
 
 function display_settings() : void {
-	global $settings, $tabs, $local_db_cnn_id, $disable_log_rotation;
+	global $settings, $tabs, $disable_log_rotation;
 
 	top_header();
 
@@ -144,8 +145,6 @@ function display_settings() : void {
 
 	html_start_box(__('Cacti Settings (%s)%s', $tabs[$current_tab], $suffix), '100%', true, 3, 'center', '');
 
-	$form_array = [];
-
 	// Remove log rotation is disabled by package maintainer
 	if (isset($disable_log_rotation) && $disable_log_rotation == true) {
 		unset($settings['path']['logrotate_enabled']);
@@ -172,52 +171,7 @@ function display_settings() : void {
 		$settings['path']['path_rrdtool']['method'] = 'other';
 	}
 
-	if (isset($settings[$current_tab])) {
-		foreach ($settings[$current_tab] as $field_name => $field_array) {
-			$form_array += [$field_name => $field_array];
-
-			// Every settings tab saves its password fields with form_secret_value()
-			if ($field_array['method'] == 'textbox_password') {
-				$form_array[$field_name]['secret'] = true;
-			}
-
-			if ((isset($field_array['items'])) && (is_array($field_array['items']))) {
-				foreach ($field_array['items'] as $sub_field_name => $sub_field_array) {
-					if (config_value_exists($sub_field_name)) {
-						$form_array[$field_name]['items'][$sub_field_name]['form_id'] = 1;
-					}
-
-					if ($current_tab == 'path' && is_remote_path_setting($field_name)) {
-						$form_array[$field_name]['items'][$sub_field_name]['value'] = db_fetch_cell_prepared('SELECT value
-							FROM settings
-							WHERE name = ?',
-							[$sub_field_name], '', true, $local_db_cnn_id);
-					} else {
-						$form_array[$field_name]['items'][$sub_field_name]['value'] = db_fetch_cell_prepared('SELECT value
-							FROM settings
-							WHERE name = ?',
-							[$sub_field_name]);
-					}
-				}
-			} else {
-				if (config_value_exists($field_name)) {
-					$form_array[$field_name]['form_id'] = 1;
-				}
-
-				if ($current_tab == 'path' && is_remote_path_setting($field_name)) {
-					$form_array[$field_name]['value'] = db_fetch_cell_prepared('SELECT value
-						FROM settings
-						WHERE name = ?',
-						[$field_name], '', true, $local_db_cnn_id);
-				} else {
-					$form_array[$field_name]['value'] = db_fetch_cell_prepared('SELECT value
-						FROM settings
-						WHERE name = ?',
-						[$field_name]);
-				}
-			}
-		}
-	}
+	$form_array = settings_form_fields($settings[$current_tab] ?? [], $current_tab);
 
 	// Cache this setting as on large systems
 	// this query runs long
@@ -1578,7 +1532,7 @@ function save_settings() : void {
 
 	api_plugin_hook_function('global_settings_update');
 
-	$gone_time = read_config_option('poller_interval') * 2;
+	$gone_time = 2 * read_poller_interval();
 
 	$pollers = array_rekey(
 		db_fetch_assoc('SELECT

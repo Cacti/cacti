@@ -29,7 +29,7 @@ require_once(CACTI_PATH_LIBRARY . '/help_error_guard.php');
 
 if (isrv('error')) {
 	$known_pages = is_array($GLOBALS['user_auth_realm_filenames'] ?? null) ? $GLOBALS['user_auth_realm_filenames'] : [];
-	$page        = help_resolve_error_page((string) gnrv('page'), $known_pages, CACTI_PATH_BASE);
+	$page        = help_resolve_error_page(gnrv('page'), $known_pages, CACTI_PATH_BASE);
 	$error       = gfrv('error');
 
 	if ($page === null || !help_error_status_is_valid($error)) {

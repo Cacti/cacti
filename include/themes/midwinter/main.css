@@ -30,7 +30,7 @@
 
 /* Cacti core */
 @import 'css/media/hint.css?b74cb5fd0e440566fb649390048fdbee';
-@import 'css/media/core.css?b6b2a78fa0ff63431e67fa74168dda59' all;
+@import 'css/media/core.css?b14224ae4f7990cfa59d2810570addf1' all;
 @import 'css/media/print.css?128a573aaa8b4140be2a13afc092db2a' print;
 
 /* compact mode */
@@ -43,7 +43,7 @@
 @import 'css/media/daterangepicker.css?f8177d8b598a9d31ba797e1e6a5a3fc5';
 
 
-@import 'jquery.contextMenu.css?ab659bfc49326da6ecd0cc3560969de0';
+@import 'jquery.contextMenu.css?96c3081953805b4abd50d8e6fd3db1eb';
 
 /* End of file */
 /* Select2 - adapt to look like a native Cacti/jQuery UI control.
