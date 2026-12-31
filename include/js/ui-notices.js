@@ -32,7 +32,7 @@ $.toastPopup = function(options) {
     return $.toast(toastOptions);
 }
 
-PopupWarning = function(message, heading, currentToast) {
+var PopupWarning = function(message, heading, currentToast) {
     return $.toastPopup({
         text: message,
         heading: heading,
@@ -41,7 +41,7 @@ PopupWarning = function(message, heading, currentToast) {
     }, currentToast);
 }
 
-PopupUnknown = function(message, heading, currentToast) {
+var PopupUnknown = function(message, heading, currentToast) {
     return $.toastPopup({
         text: message,
         heading: heading,
@@ -50,7 +50,7 @@ PopupUnknown = function(message, heading, currentToast) {
     }, currentToast);
 }
 
-PopupError = function(message, heading, currentToast) {
+var PopupError = function(message, heading, currentToast) {
     return $.toastPopup({
         text: message,
         heading: heading,
@@ -59,7 +59,7 @@ PopupError = function(message, heading, currentToast) {
     }, currentToast);
 }
 
-PopupNotice = function(message, heading, currentToast) {
+var PopupNotice = function(message, heading, currentToast) {
     return $.toastPopup({
         text: message,
         heading: heading,

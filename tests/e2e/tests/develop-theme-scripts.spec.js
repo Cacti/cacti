@@ -487,16 +487,61 @@ test('midwinter adds one search icon to each filter however often the page is se
 	expect(icons).toEqual([1, 1, 1]);
 });
 
+test('page notices remain callable and realtime restores the page refresh interval', async ({ page }) => {
+	await openPage(page, '');
+	await loadScript(page, 'include/js/jquery.toast.js');
+	await loadScript(page, 'include/js/ui-notices.js');
+	await loadScript(page, 'include/realtime.js');
+	const restored = await page.evaluate(() => {
+		$.fx.off = true;
+		PopupWarning('Warning');
+		PopupUnknown('Info');
+		PopupError('Error');
+		PopupNotice('Saved');
+		window.originalRefresh = 30000;
+		window.refreshMSeconds = 0;
+		let interval;
+		window.setupPageTimeout = () => { interval = window.refreshMSeconds; };
+		restorePageRefresh();
+		return interval;
+	});
+	expect(restored).toBe(30000);
+	await expect(page.locator('.jq-toast-single')).toHaveCount(4);
+	await expect(page.locator('.jq-toast-single')).toContainText(['Warning', 'Info', 'Error', 'Saved']);
+});
+
+test('midwinter preserves select2 settings and updates the current page on navigation', async ({ page }) => {
+	await openPage(page, '<a class="console" href="graphs.php">Graphs</a>');
+	await page.addScriptTag({ content: "let select2Setup = { width: '100%' };" });
+	await page.evaluate(() => {
+		window.midwinter = { navigationBox: { _escape: value => String(value) } };
+	});
+	await loadScript(page, 'include/js/lzjs.js');
+	await loadScript(page, 'include/themes/midwinter/main.js');
+	const result = await page.evaluate(() => {
+		$.fn.rebind = $.fn.on;
+		window.shouldCaptureClick = () => true;
+		window.basename = path => path.split('/').pop();
+		window.loadUrl = ({ url }) => { window.destination = url; };
+		updateAjaxAnchors();
+		$('a.console').trigger('click');
+		return [select2Setup.width, select2Setup.displayDefaultLabel, window.pageName, window.destination];
+	});
+	expect(result).toEqual(['100%', true, 'graphs.php', 'graphs.php']);
+});
+
 test('midwinter records a loaded script only after it loads', async ({ page }) => {
 	await openMidwinter(page, '');
 	await page.route(`${origin}/cacti/include/js/probe.js`, route => route.fulfill({ contentType: 'text/javascript', body: 'window.probeLoaded = true;' }));
 	await page.route(`${origin}/cacti/include/js/absent.js`, route => route.fulfill({ status: 404, body: '' }));
 	const classes = await page.evaluate(() => {
+		window.urlPath = '';
 		loadScript('Absent', 'include/js/absent.js');
 		loadScript('Probe', 'include/js/probe.js');
 		return [mdw.cache.classes.includes('Absent'), mdw.cache.classes.includes('Probe'), window.probeLoaded === true];
 	});
 	expect(classes).toEqual([false, true, true]);
+	expect(await page.evaluate(() => window.urlPath)).toBe('/cacti/');
 });
 
 test('midwinter help and user menus are well formed', async ({ page }) => {

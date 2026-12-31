@@ -11,6 +11,19 @@ const root = path.join(__dirname, '..', '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const theme = read('include/themes/midwinter/main.js');
 
+test('midwinter enables default labels with or without the layout settings', () => {
+	const setup = theme.slice(0, theme.indexOf('const registry'));
+	const standalone = {};
+	vm.runInNewContext(setup, standalone);
+	assert.equal(standalone.select2Setup.displayDefaultLabel, true);
+
+	const shared = vm.createContext({});
+	vm.runInContext('let select2Setup = { displayDefaultLabel: false };', shared);
+	vm.runInContext(setup, shared);
+	assert.equal(vm.runInContext('select2Setup.displayDefaultLabel', shared), true);
+	assert.equal(Object.hasOwn(shared, 'select2Setup'), false);
+});
+
 function extract(source, startText) {
 	const start = source.indexOf(startText);
 	assert.notEqual(start, -1, `${startText} must exist`);

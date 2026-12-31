@@ -1,0 +1,1 @@
+Keep installer connection tests from overwriting the page URL variable and preserve shared browser settings
