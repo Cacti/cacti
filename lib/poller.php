@@ -3738,8 +3738,10 @@ function cacti_process_registry_table_sql($table) {
  * removes its archive tables once it counts none. Emptying the table under it would end that wait
  * while children still hold samples they have not written. So a MEMORY table is left as it is
  * while it holds a Boost registration that has not timed out, and a later call replaces it. Until
- * then registrations are made in the old table, as they are when the conversion fails. Used as
- * part of Cacti's lib functionality.
+ * then registrations are made in the old table, as they are when the conversion fails. That table
+ * has no unique task key, so during the wait a registration does not keep a second process from
+ * registering the same task, as in the release upgraded from. Used as part of Cacti's lib
+ * functionality.
  *
  * @return bool True when the table is InnoDB and has the unique task key and the hostname column.
  */
