@@ -43,6 +43,7 @@ Cacti CHANGELOG
 -issue#10295: Skip an interface traffic template whose Maximum item has no graph input in update_traffic_legends_max_peak.php and update the others
 -issue#10296: Show each issue line as text in the Issues tooltip of the Data Source Debug page
 -issue#10297: Write the realm posted at sign-in to the log only when it is a number
+-issue#10300: Check the data source of a graph item on save, and offer only permitted devices and data sources in the graph item, graph input and Change Device lists
 -feature#8169: Add a CLI command to show Max average and Max peak on existing interface traffic graphs and their templates
 -issue: Accept a Script Server data source that reports 0 when creating graphs
 -issue: Accept the GTG title fields that a Graph Tree Rule match item offers
