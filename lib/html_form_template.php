@@ -151,7 +151,10 @@ function draw_nontemplated_fields_graph_item($graph_template_id, $local_graph_id
 			$struct_graph_item['task_item_id']['action'] = 'ajax_get_graphitem';
 		}
 
-		$struct_graph_item['task_item_id']['sql'] = "SELECT
+		/* a user with Device restrictions chooses among the Data Sources that the save accepts */
+		$devices_where = get_manageable_devices_where('data_local.host_id', true);
+
+		$task_item_sql = "SELECT
 			CONCAT_WS('',
 			CASE
 			WHEN host.description IS NULL THEN 'No Device - '
@@ -163,8 +166,11 @@ function draw_nontemplated_fields_graph_item($graph_template_id, $local_graph_id
 			LEFT JOIN host ON (data_local.host_id=host.id)
 			WHERE data_template_rrd.local_data_id=data_local.id
 			AND data_template_data.local_data_id=data_local.id
-			" . (empty($host_id) ? "" : " AND data_local.host_id=$host_id") . "
-			ORDER BY name";
+			" . (empty($host_id) ? "" : " AND data_local.host_id=$host_id");
+
+		$struct_graph_item['task_item_id']['sql'] = $task_item_sql . ($devices_where != '' ? "
+			AND $devices_where" : '') . '
+			ORDER BY name';
 	}
 
 	if (cacti_sizeof($input_item_list)) {
@@ -218,6 +224,13 @@ function draw_nontemplated_fields_graph_item($graph_template_id, $local_graph_id
 
 			/* modifications to the default form array */
 			$form_array[$form_field_name]['friendly_name'] = $item['name'];
+
+			/* the Data Source that the items of an input hold stays its choice */
+			if ($item['column_name'] == 'task_item_id' && !empty($devices_where) && !empty($current_def_value['task_item_id'])) {
+				$form_array[$form_field_name]['sql'] = $task_item_sql . "
+					AND ($devices_where OR data_template_rrd.id = " . (int) $current_def_value['task_item_id'] . ')
+					ORDER BY name';
+			}
 
 			if (isset($current_def_value[$item['column_name']])) {
 				$form_array[$form_field_name]['value'] = $current_def_value[$item['column_name']];

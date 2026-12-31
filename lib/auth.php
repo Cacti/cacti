@@ -1391,6 +1391,38 @@ function is_graph_item_data_source_allowed($task_item_id) {
 }
 
 /**
+ * Returns the SQL condition that keeps a list to the Devices the current user may use in the
+ * management of Graphs and Data Sources, which are the Devices that their saves accept. The
+ * "Hide Disabled Devices" setting is a display choice and does not apply. A user without Device
+ * restrictions gets no condition, so their lists do not change. Used by graphs.php,
+ * graphs_items.php, data_sources.php and lib/html_form_template.php.
+ *
+ * @param string $column    The column that holds the Device ID. Never pass request data.
+ * @param bool   $no_device True to keep the rows that have no Device.
+ *
+ * @return string The condition, or an empty string when there is nothing to limit.
+ */
+function get_manageable_devices_where($column, $no_device = false) {
+	if (read_config_option('auth_method') == 0
+		|| (isset($_SESSION['sess_user_id']) && get_simple_device_perms($_SESSION['sess_user_id']))) {
+		return '';
+	}
+
+	$total_rows = -1;
+	$device_ids = array_map('intval', array_column(get_allowed_devices('', '', '', $total_rows, 0, 0, false), 'id'));
+
+	if ($no_device) {
+		$device_ids[] = 0;
+	}
+
+	if (!cacti_sizeof($device_ids)) {
+		return '1 = 0';
+	}
+
+	return "$column IN (" . implode(', ', $device_ids) . ')';
+}
+
+/**
  * Determines whether the current user is allowed to view a certain graph template. Used as part
  * of Cacti's lib functionality.
  *

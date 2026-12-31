@@ -440,15 +440,12 @@ function item_edit() {
 
 	$id = (!isempty_request_var('id') ? '&id=' . get_request_var('id') : '');
 
-	$host = db_fetch_row_prepared('SELECT hostname
-		FROM host
-		WHERE id = ?',
-		array(get_request_var('host_id')));
+	$hostname = get_allowed_device_description(get_request_var('host_id'), 'hostname');
 
-	if (empty($host['hostname'])) {
+	if (empty($hostname)) {
 		$header = __('Data Sources [No Device]');
 	} else {
-		$header = __esc('Data Sources [%s]', $host['hostname']);
+		$header = __esc('Data Sources [%s]', $hostname);
 	}
 
 	html_start_box($header, '100%', '', '3', 'center', '');
@@ -518,6 +515,13 @@ function item_edit() {
 		$sql_where .= ($sql_where != '' ? ' AND ':'') . 'dl.data_template_id=0';
 	} elseif (!isempty_request_var('data_template_id')) {
 		$sql_where .= ($sql_where != '' ? ' AND ':'') . 'dl.data_template_id=' . get_request_var('data_template_id');
+	}
+
+	/* a user with Device restrictions chooses among the Data Sources that the save accepts */
+	$devices_where = get_manageable_devices_where('dl.host_id', true);
+
+	if ($devices_where != '') {
+		$sql_where .= ($sql_where != '' ? ' AND ' : '') . $devices_where;
 	}
 
 	if (!isempty_request_var('id')) {

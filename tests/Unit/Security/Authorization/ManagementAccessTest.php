@@ -84,6 +84,16 @@ test('a Graph Item takes only a Data Source of a Device the user may use, and ke
 		->and($save(['task_item_id' => 60, 'session:simple_device_perms' => 1]))->toBe(management_result());
 });
 
+test('the Device choices of the Graph and Data Source forms follow the Devices the user may use', function () : void {
+	$where = static fn (array $session = []) : array => management_access('device_choices', $session)['where'];
+
+	expect($where())->toBe(['id IN (10)', 'dl.host_id IN (10, 0)'])
+		->and($where(['session:no_devices' => 1]))->toBe(['1 = 0', 'dl.host_id IN (0)'])
+		// nothing is added for a user without Device restrictions, or without authentication
+		->and($where(['session:simple_device_perms' => 1]))->toBe(['', ''])
+		->and($where(['session:config_auth_method' => 0]))->toBe(['', '']);
+});
+
 test('graph and data source edit, save, item and change device requests stop at the check', function () : void {
 	foreach ([
 		['graphs_form_save', ['local_graph_id' => 2, 'host_id' => 20]],

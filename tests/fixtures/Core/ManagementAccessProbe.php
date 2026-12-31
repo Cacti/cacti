@@ -22,8 +22,8 @@
  *
  * Data source item 50 belongs to data source 5, item 60 to data source 6 and
  * item 70 to data source 7; the lookup of item 80 fails. Graph item 9 of graph 1
- * holds data source item 60. The session values config_auth_method and
- * simple_device_perms change the user.
+ * holds data source item 60. The session values config_auth_method,
+ * simple_device_perms and no_devices change the user.
  *
  *   php ManagementAccessProbe.php <scenario> [name=value ...]
  */
@@ -133,6 +133,10 @@ function read_config_option($name) {
 
 function get_simple_device_perms($user_id) {
 	return !empty($_SESSION['simple_device_perms']);
+}
+
+function get_allowed_devices($sql_where = '', $sql_order = 'description', $sql_limit = '', &$total_rows = 0, $user_id = 0, $device_id = 0, $hide_disabled = true) {
+	return $hide_disabled === false && empty($_SESSION['no_devices']) ? array(array('id' => '10', 'description' => 'device 10')) : array();
 }
 
 /* the Device of a data source item; a failed query returns false */
@@ -307,6 +311,12 @@ switch ($scenario) {
 		cacti_fixture_source_function($root . '/lib/auth.php', 'is_graph_item_data_source_allowed', __NAMESPACE__);
 
 		$GLOBALS['out']['allowed'] = is_graph_item_data_source_allowed(get_request_var('task_item_id'));
+
+		break;
+	case 'device_choices':
+		cacti_fixture_source_function($root . '/lib/auth.php', 'get_manageable_devices_where', __NAMESPACE__);
+
+		$GLOBALS['out']['where'] = array(get_manageable_devices_where('id'), get_manageable_devices_where('dl.host_id', true));
 
 		break;
 	case 'graph_confirm':

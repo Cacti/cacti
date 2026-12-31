@@ -99,7 +99,7 @@ jobs:
         PROCESS_DB_HOST: 127.0.0.1
         PROCESS_DB_USER: root
         PROCESS_DB_PASSWORD: cactiroot
-      run: php vendor/bin/pest --configuration=phpunit.xml Integration/GraphItemDataSourceAccessMariaDbTest.php --fail-on-skipped --colors=never
+      run: php vendor/bin/pest --configuration=phpunit.xml Integration/GraphItemDataSourceAccessMariaDbTest.php Integration/GraphItemAndChangeDeviceChoicesMariaDbTest.php --fail-on-skipped --colors=never
 
     - name: Run database process termination contracts
       working-directory: tests
