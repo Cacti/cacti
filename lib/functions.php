@@ -9461,9 +9461,9 @@ function call_remote_data_collector(int $poller_id, string $url, string $logtype
 		$ipaddress = gethostbyname($hostname);
 
 		if (!is_ipaddress($ipaddress)) {
-			if (debounce_run_notification('poller_down:' . $poller_id)) {
-				cacti_log(sprintf('WARNING: PollerID:%s has an invalid hostname:%s.  It is not reachable via DNS!', $poller_id, $hostname), false, $logtype);
+			cacti_log(sprintf('WARNING: PollerID:%s has an invalid hostname:%s.  It is not reachable via DNS!', $poller_id, $hostname), false, $logtype);
 
+			if (debounce_run_notification('poller_down:' . $poller_id)) {
 				admin_email(__('Cacti System Warning'), __('WARNING: PollerID:%s has an invalid hostname:%s.  Is it not reachable via DNS!', $poller_id, $hostname));
 			}
 
@@ -9545,8 +9545,9 @@ function call_remote_data_collector(int $poller_id, string $url, string $logtype
 	} catch (Throwable $e) {
 		$ra_end = microtime(true);
 
+		cacti_log(sprintf('WARNING: Failed talking to Remote Data Collector \'%s\' after %0.2f seconds.  URL:\'%s:\', Error:\'%s:\'', $poller_id, ($ra_end - $ra_start), $url, $e->getMessage()), false, $logtype);
+
 		if (debounce_run_notification('poller_connect_down:' . $poller_id)) {
-			cacti_log(sprintf('WARNING: Failed talking to Remote Data Collector \'%s\' after %0.2f seconds.  URL:\'%s:\', Error:\'%s:\'', $poller_id, ($ra_end - $ra_start), $url, $e->getMessage()), false, $logtype);
 			admin_email(__('Cacti System Warning'), __("Failed to Contact Remote Agent %s\nReason: %s.\nSee Cacti Log for details.", $hostname, $e->getMessage()));
 		}
 

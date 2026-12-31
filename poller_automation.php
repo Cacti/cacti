@@ -52,14 +52,18 @@ global $rdatabase_hostname;
 if (POLLER_ID > 1) {
 	if (CACTI_CONNECTION == 'online') {
 		db_force_remote_cnn();
-	} elseif (debounce_run_notification('db_offline')) {
+	} else {
 		cacti_log(sprintf('WARNING: Main Cacti database %s offline or in recovery.  Can not run automation',
 			$rdatabase_hostname),
 			true,
 			'AUTOM8');
-		admin_email(__('Cacti System Warning'),
-			__('WARNING: Main Cacti database %s offline or in recovery',
-				$rdatabase_hostname));
+
+		// the debounce only throttles the email, automation must not run against the local database
+		if (debounce_run_notification('db_offline')) {
+			admin_email(__('Cacti System Warning'),
+				__('WARNING: Main Cacti database %s offline or in recovery',
+					$rdatabase_hostname));
+		}
 
 		exit(1);
 	}
@@ -776,10 +780,6 @@ function discoverDevices(int $network_id, int $thread) : bool {
 								}
 							}
 
-							$stats['snmp']++;
-
-							addSNMPDevice($network_id, (int) getmypid());
-
 							automation_debug(' Responded');
 
 							$fos = automation_find_os($device['snmp_sysDescr'], $device['snmp_sysObjectID'], $device['snmp_sysName']);
@@ -885,6 +885,18 @@ function discoverDevices(int $network_id, int $thread) : bool {
 								$device['os'] = $fos['name'];
 								automation_debug(", Skipped: Add to Cacti disabled\n");
 							}
+						}
+
+						// an agent may answer with an empty sysName, it is still an SNMP device
+						$stats['snmp']++;
+
+						addSNMPDevice($network_id, (int) getmypid());
+
+						// with SNMP Get as the ping method, the SNMP reply is the availability check
+						if ($bypass_ping) {
+							$stats['ping']++;
+
+							addUpDevice($network_id, (int) getmypid());
 						}
 
 						if ($host_id > 0) {
