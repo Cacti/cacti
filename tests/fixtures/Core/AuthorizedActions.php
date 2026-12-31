@@ -22,6 +22,7 @@ if (($argv[1] ?? '') === 'oauth') {
 	chdir($root);
 	require $root . '/tests/bootstrap-unit.php';
 	$_SERVER['PHP_SELF']        = $_SERVER['SCRIPT_NAME'] = '/oauth2.php';
+	$_SERVER['SCRIPT_FILENAME'] = $root . '/oauth2.php';
 	$config['cacti_db_version'] = CACTI_VERSION;
 	check($user_auth_realm_filenames['oauth2.php'] === 15, 'OAuth settings realm was not registered');
 	register_shutdown_function(static function () use ($root) : void {

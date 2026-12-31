@@ -124,6 +124,7 @@ $GLOBALS['database_sessions']           = [$dbSessionKey => $pdo];
 $_SERVER['REMOTE_USER']                 = 'admin';
 $_SERVER['HTTP_USER_AGENT']             = $_SERVER['HTTP_USER_AGENT'] ?? 'CactiE2ETest/1.0';
 $_SERVER['SCRIPT_NAME']                 = '/cacti/automation_networks.php';
+$_SERVER['SCRIPT_FILENAME']             = $root . '/automation_networks.php';
 $_SERVER['PHP_SELF']                    = '/cacti/automation_networks.php';
 
 chdir($root);

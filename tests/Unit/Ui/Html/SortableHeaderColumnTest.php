@@ -34,7 +34,8 @@ test('sortable header history stays scoped to renderer count, action and tab', f
 	$saved = [$_SERVER, $_GET, $_POST, $_REQUEST, $_CACTI_REQUEST ?? [], $_SESSION ?? []];
 
 	try {
-		$_SERVER['SCRIPT_NAME'] = '/headers.php';
+		$_SERVER['SCRIPT_NAME']     = '/headers.php';
+		$_SERVER['SCRIPT_FILENAME'] = dirname(__DIR__, 4) . '/headers.php';
 		srv('action', 'edit');
 		srv('tab', 'details');
 		srv('sort_column', 'name');

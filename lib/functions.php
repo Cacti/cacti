@@ -6745,6 +6745,98 @@ function get_browser_query_string() : string {
 }
 
 /**
+ * resolve_executed_script - returns the path of the script that is running
+ *
+ * The path the server names is kept only when that file is one of the running
+ * files, so a symlinked page keeps its own name and a page that a front
+ * controller includes is still recognised. Otherwise the outermost running file
+ * is returned. Paths that cannot be resolved never count as a match.
+ *
+ * @param string       $named   The script path the server names
+ * @param list<string> $running The files that can be the page, outermost last
+ *
+ * @return string The path, or an empty string when no file is known to be running
+ */
+function resolve_executed_script(string $named, array $running) : string {
+	if ($named !== '' && !str_contains($named, "\0")) {
+		$real = realpath($named);
+
+		foreach ($running as $file) {
+			if ($named === $file || ($real !== false && $real === realpath($file))) {
+				return $named;
+			}
+		}
+	}
+
+	return $running === [] ? '' : $running[array_key_last($running)];
+}
+
+/**
+ * get_page_scripts - returns the files that can be the page of a request,
+ * outermost last.
+ *
+ * The outermost file on the call stack is the page. A router script for PHP's
+ * built-in server is itself outermost, so there the first file it includes
+ * counts as well. Other files on the stack only help to build the page.
+ *
+ * @param list<array<string, mixed>> $trace  A debug_backtrace() result
+ * @param bool                       $router Whether a router script may be running
+ *
+ * @return list<string> The files, or an empty array outside a page
+ */
+function get_page_scripts(array $trace, bool $router) : array {
+	$outer = end($trace);
+
+	if (!isset($outer['file'])) {
+		return [];
+	}
+
+	if ($router) {
+		$includes = ['include', 'include_once', 'require', 'require_once'];
+
+		for ($i = count($trace) - 2; $i >= 0; $i--) {
+			$file = $trace[$i]['file'] ?? $outer['file'];
+
+			if ($file !== $outer['file'] && in_array($trace[$i + 1]['function'], $includes, true)) {
+				return [$file, $outer['file']];
+			}
+		}
+	}
+
+	return [$outer['file']];
+}
+
+/**
+ * get_executed_script - returns the path of the page script that is running
+ *
+ * SCRIPT_FILENAME comes from the web server and PHP does not always run the
+ * file it names, so it is checked against the call stack. The included files
+ * list is not used for this because it can start with an auto_prepend_file or
+ * a router script. On the command line PHP sets SCRIPT_FILENAME itself.
+ *
+ * @return string The path, or an empty string when it is not known
+ */
+function get_executed_script() : string {
+	static $pages = [];
+
+	$named = $_SERVER['SCRIPT_FILENAME'] ?? '';
+	$named = is_string($named) ? $named : '';
+
+	if (PHP_SAPI === 'cli') {
+		return $named;
+	}
+
+	$found = get_page_scripts(debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS), PHP_SAPI === 'cli-server');
+
+	// PHP starts shutdown and output callbacks outside the page, so remember it
+	if ($found !== []) {
+		$pages = $found;
+	}
+
+	return resolve_executed_script($named, $pages);
+}
+
+/**
  * Returns the basename of the current page in a web server friendly way
  *
  * @param bool $basename Whether to return only the filename
@@ -6752,6 +6844,23 @@ function get_browser_query_string() : string {
  * @return mixed The basename of the current script file
  */
 function get_current_page(bool $basename = true) : mixed {
+	/* Name the file that is running: under some path configurations the server
+	 * variables name another script. Access decisions depend on this, so a web
+	 * request whose script is unknown gets no name at all. */
+	if ($basename) {
+		$script = get_executed_script();
+
+		if ($script !== '') {
+			return basename($script);
+		}
+
+		if (PHP_SAPI !== 'cli') {
+			cacti_log('ERROR: unable to determine current_page');
+
+			return false;
+		}
+	}
+
 	if (isset($_SERVER['SCRIPT_NAME']) && $_SERVER['SCRIPT_NAME'] != '') {
 		if ($basename) {
 			return basename($_SERVER['SCRIPT_NAME']);

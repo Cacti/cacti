@@ -13,7 +13,8 @@ function sort_header_url_output(callable $render) : string {
 	$saved = [$_SERVER, $_REQUEST, $_CACTI_REQUEST ?? [], $_SESSION ?? []];
 
 	try {
-		$_SERVER['SCRIPT_NAME'] = '/headers.php';
+		$_SERVER['SCRIPT_NAME']     = '/headers.php';
+		$_SERVER['SCRIPT_FILENAME'] = dirname(__DIR__, 4) . '/headers.php';
 		ob_start();
 		$render();
 

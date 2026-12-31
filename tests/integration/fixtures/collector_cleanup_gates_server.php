@@ -264,8 +264,9 @@ if (str_starts_with($request_path, '/cacti/')) {
 chdir($e2e_root);
 
 if ($endpoint === '__e2e_login') {
-	$_SERVER['SCRIPT_NAME'] = '/cacti/index.php';
-	$_SERVER['PHP_SELF']    = '/cacti/index.php';
+	$_SERVER['SCRIPT_NAME']     = '/cacti/index.php';
+	$_SERVER['SCRIPT_FILENAME'] = $e2e_root . '/index.php';
+	$_SERVER['PHP_SELF']        = '/cacti/index.php';
 
 	require $e2e_root . '/include/global.php';
 
@@ -286,8 +287,9 @@ if ($endpoint === '__e2e_login') {
 }
 
 if ($endpoint === '__e2e_messages') {
-	$_SERVER['SCRIPT_NAME'] = '/cacti/index.php';
-	$_SERVER['PHP_SELF']    = '/cacti/index.php';
+	$_SERVER['SCRIPT_NAME']     = '/cacti/index.php';
+	$_SERVER['SCRIPT_FILENAME'] = $e2e_root . '/index.php';
+	$_SERVER['PHP_SELF']        = '/cacti/index.php';
 
 	require $e2e_root . '/include/global.php';
 
@@ -300,8 +302,9 @@ if ($endpoint === '__e2e_messages') {
 	return true;
 }
 
-$_SERVER['SCRIPT_NAME'] = '/cacti/' . $endpoint;
-$_SERVER['PHP_SELF']    = '/cacti/' . $endpoint;
+$_SERVER['SCRIPT_NAME']     = '/cacti/' . $endpoint;
+$_SERVER['SCRIPT_FILENAME'] = $e2e_root . '/' . $endpoint;
+$_SERVER['PHP_SELF']        = '/cacti/' . $endpoint;
 
 switch ($endpoint) {
 	case 'user_admin.php':

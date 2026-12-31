@@ -141,16 +141,19 @@ if ($path === '/session_seed.php') {
 	$mode   = (string) ($_GET['mode'] ?? '');
 	$seeded = 'none';
 
+	// Stored sort orders are kept under the name of the script that runs, which is this one.
+	$table = '0_' . str_replace('.php', '', (string) get_current_page());
+
 	if ($mode === 'stale_cdef') {
 		unset($_SESSION['sess_cdef_sort_column'], $_SESSION['sess_cdef_sort_direction']);
 		$_SESSION['valid_sort_columns']['/cdef.php'] = ['name', 'graphs', 'templates'];
-		$_SESSION['sort_data']['0_cdef']             = ['hash' => 'ASC', 'templates' => 'DESC'];
-		$_SESSION['sort_string']['0_cdef']           = 'ORDER BY `hash` ASC, `templates` DESC';
+		$_SESSION['sort_data'][$table]               = ['hash' => 'ASC', 'templates' => 'DESC'];
+		$_SESSION['sort_string'][$table]             = 'ORDER BY `hash` ASC, `templates` DESC';
 		$seeded                                      = 'stale_cdef';
 	} elseif ($mode === 'orphan_cdef') {
-		unset($_SESSION['sort_data']['0_cdef'], $_SESSION['valid_sort_columns']['/cdef.php']);
-		$_SESSION['sort_string']['0_cdef'] = 'ORDER BY `hash` ASC';
-		$seeded                            = 'orphan_cdef';
+		unset($_SESSION['sort_data'][$table], $_SESSION['valid_sort_columns']['/cdef.php']);
+		$_SESSION['sort_string'][$table] = 'ORDER BY `hash` ASC';
+		$seeded                          = 'orphan_cdef';
 	} elseif ($mode === 'cross_script_cdef') {
 		$_SESSION['valid_sort_columns']['/cdef.php'] = ['name', 'graphs', 'templates'];
 		$seeded                                      = 'cross_script_cdef';

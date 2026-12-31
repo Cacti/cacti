@@ -29,9 +29,10 @@ test('external link titles are escaped by the real navigation renderer', functio
 			'url'     => '',
 		],
 	];
-	$_SERVER['SCRIPT_NAME']  = '/link.php';
-	$_SERVER['REQUEST_URI']  = '/link.php?id=7';
-	$_REQUEST                = [];
+	$_SERVER['SCRIPT_NAME']     = '/link.php';
+	$_SERVER['SCRIPT_FILENAME'] = dirname(__DIR__, 4) . '/link.php';
+	$_SERVER['REQUEST_URI']     = '/link.php?id=7';
+	$_REQUEST                   = [];
 
 	try {
 		$output = draw_navigation_text();

@@ -23,19 +23,22 @@ test('get_current_script_name function exists', function (): void {
 });
 
 test('get_current_script_name returns a string', function (): void {
-	$_SERVER['SCRIPT_NAME'] = '/cacti/index.php';
+	$_SERVER['SCRIPT_NAME']     = '/cacti/index.php';
+	$_SERVER['SCRIPT_FILENAME'] = '/var/www/html/cacti/index.php';
 
 	expect(get_current_script_name())->toBeString();
 });
 
-test('get_current_script_name returns basename from SCRIPT_NAME', function (): void {
-	$_SERVER['SCRIPT_NAME'] = '/cacti/index.php';
+test('get_current_script_name returns the basename of the executed file', function (): void {
+	$_SERVER['SCRIPT_NAME']     = '/cacti/index.php';
+	$_SERVER['SCRIPT_FILENAME'] = '/var/www/html/cacti/index.php';
 
 	expect(get_current_script_name())->toBe('index.php');
 });
 
 test('get_current_script_name strips leading path segments', function (): void {
 	$_SERVER['SCRIPT_NAME'] = '/var/www/html/cacti/graph_view.php';
+	unset($_SERVER['SCRIPT_FILENAME']);
 
 	expect(get_current_script_name())->toBe('graph_view.php');
 });

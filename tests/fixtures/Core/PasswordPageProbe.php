@@ -57,9 +57,10 @@ $scenario = $named[$argument] ?? json_decode($argument, true, 16, JSON_THROW_ON_
 define('CACTI_PATH_URL', '/cacti/');
 define('CACTI_VERSION', '1.3.0');
 
-$_SERVER['REQUEST_METHOD'] = $scenario['method'] ?? 'POST';
-$_SERVER['SCRIPT_NAME']    = '/cacti/' . $scenario['page'];
-$_SESSION                  = $scenario['session'] ?? ($scenario['page'] === 'auth_changepassword.php' ? [SESS_USER_ID => 7] : []);
+$_SERVER['REQUEST_METHOD']  = $scenario['method'] ?? 'POST';
+$_SERVER['SCRIPT_NAME']     = '/cacti/' . $scenario['page'];
+$_SERVER['SCRIPT_FILENAME'] = dirname(__DIR__, 3) . '/' . $scenario['page'];
+$_SESSION                   = $scenario['session'] ?? ($scenario['page'] === 'auth_changepassword.php' ? [SESS_USER_ID => 7] : []);
 
 $request  = $scenario['request'] ?? [];
 $log      = [];
