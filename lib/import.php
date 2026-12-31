@@ -299,7 +299,14 @@ function import_xml_data(string &$xml_data, bool $import_as_new, int $profile_id
 								'vdef'           => xml_to_vdef($hash, $hash_array, $hash_cache),
 							};
 
-							if ($cache_add === false || ($connection !== null && ($GLOBALS['import_debug_info']['result'] ?? '') === 'fail')) {
+							if ($cache_add === false) {
+								return false;
+							}
+
+							// refuse a damaged object in a preview too, so the preview gives the same verdict as the import
+							if (($GLOBALS['import_debug_info']['result'] ?? '') === 'fail') {
+								$import_messages[] = (($GLOBALS['import_debug_info']['type'] ?? '') === 'damaged' ? 46 : 47);
+
 								return false;
 							}
 

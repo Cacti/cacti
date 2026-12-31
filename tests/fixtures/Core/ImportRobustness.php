@@ -496,6 +496,50 @@ $cases['cdef-inherit'] = function () : void {
 	$GLOBALS['preview_only'] = false;
 };
 
+$cases['cdef-damaged-file'] = function () : void {
+	$outer   = object_hash('cdef', 'c');
+	$item    = object_hash('cdef_item', 'e');
+	$missing = object_hash('cdef', 'f');
+
+	foreach (['preview' => true, 'import' => false] as $mode => $preview) {
+		$conn = database(template_tables([
+			'cdef_items' => "id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT DEFAULT '', cdef_id INTEGER, sequence INTEGER DEFAULT 0, type INTEGER DEFAULT 0, value TEXT DEFAULT ''",
+		]));
+		$GLOBALS['fields_cdef_edit'] = ['name' => []];
+		$GLOBALS['preview_only']     = $preview;
+		$GLOBALS['import_messages']  = [];
+
+		// the inherited CDEF is in neither the file nor the database
+		$xml = "<cacti><$outer><name>Outer</name><items><$item><sequence>1</sequence><type>5</type><value>$missing</value></$item></items></$outer></cacti>";
+
+		check(\import_xml_data($xml, false, 1) === false, "The $mode accepted a CDEF whose inherited CDEF is missing");
+		check(in_array(46, $GLOBALS['import_messages'], true), "The $mode did not say why it refused the file");
+		check((int) $conn->query('SELECT COUNT(*) FROM cdef')->fetchColumn() === 0, "The $mode left the damaged CDEF behind");
+	}
+
+	$GLOBALS['preview_only'] = false;
+};
+
+$cases['object-save-failed'] = function () : void {
+	// a Graph Template whose row cannot be saved is neither damaged nor an XML parse error
+	$hash = object_hash('graph_template', 'a');
+	database(template_tables([
+		'graph_templates'       => "id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT DEFAULT '', name TEXT DEFAULT '' CHECK (name = 'never')",
+		'graph_templates_graph' => 'id INTEGER PRIMARY KEY AUTOINCREMENT, graph_template_id INTEGER, local_graph_id INTEGER DEFAULT 0',
+	]));
+	$GLOBALS['struct_graph']                     = [];
+	$GLOBALS['struct_graph_item']                = [];
+	$GLOBALS['fields_graph_template_input_edit'] = [];
+	$GLOBALS['preview_only']                     = false;
+	$GLOBALS['import_messages']                  = [];
+
+	$xml = "<cacti><$hash><name>Demo</name><graph></graph><items></items><inputs></inputs></$hash></cacti>";
+
+	check(\import_xml_data($xml, false, 1) === false, 'An object that could not be saved was accepted');
+	check(in_array(47, $GLOBALS['import_messages'], true), 'The import did not say that the object could not be saved: ' . json_encode($GLOBALS['import_messages']));
+	check(!in_array(7, $GLOBALS['import_messages'], true), 'The import called a save failure an XML parse error');
+};
+
 $cases['default-profile'] = function () : void {
 	$conn = database(template_tables([
 		'data_source_profiles'                => "id INTEGER PRIMARY KEY, hash TEXT DEFAULT '', name TEXT DEFAULT '', step INTEGER, heartbeat INTEGER, `default` TEXT DEFAULT ''",
