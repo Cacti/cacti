@@ -2821,7 +2821,16 @@ function get_formatted_data_query_index(int $host_id, int $data_query_id, string
 		AND snmp_query_id = ?',
 		[$host_id, $data_query_id]);
 
-	return substitute_snmp_query_data($sort_cache['title_format'], $host_id, $data_query_id, $data_query_index);
+	// a site leaf has no device of its own, and a device can lose the query
+	if (!cacti_sizeof($sort_cache)) {
+		$sort_cache = db_fetch_row_prepared('SELECT sort_field, title_format
+			FROM host_snmp_query
+			WHERE snmp_query_id = ?
+			LIMIT 1',
+			[$data_query_id]);
+	}
+
+	return substitute_snmp_query_data($sort_cache['title_format'] ?? $data_query_index, $host_id, $data_query_id, $data_query_index);
 }
 
 /**
