@@ -47,11 +47,7 @@ function csrf_startup() {
 
 		/* Bootstrap clean installs without writing beneath the document root. */
 		if (!cacti_csrf_secret_is_valid($secret) && (!$external_secret || cacti_csrf_install_pending())) {
-			if (empty($_SESSION['cacti_bootstrap_csrf_secret'])) {
-				$_SESSION['cacti_bootstrap_csrf_secret'] = csrf_generate_secret();
-			}
-
-			$secret = $_SESSION['cacti_bootstrap_csrf_secret'];
+			$secret = cacti_csrf_bootstrap_secret();
 		}
 
 		if (!cacti_csrf_secret_is_valid($secret)) {
@@ -68,6 +64,49 @@ function csrf_startup() {
 	} else {
 		csrf_conf('disable',true);
 	}
+}
+
+/**
+ * Returns the secret of a site that has none yet: a new installation, or one upgraded from a
+ * release that kept the secret in a file. The secret is stored in the settings table at first
+ * need, and the installer's last step keeps a secret it finds there. A secret kept in the
+ * session alone does not reach the request that posts the sign-in form when sessions are
+ * stored in the database, because a session without a signed-in user has no row there. Used
+ * as part of Cacti's include functionality.
+ *
+ * @return string The secret.
+ */
+function cacti_csrf_bootstrap_secret() {
+	global $config;
+
+	$secret = read_config_option('csrf_secret', true);
+
+	if (!cacti_csrf_secret_is_valid($secret)) {
+		/* A valid secret that another request stored first is kept, so both use the same one.
+		   The length is counted in bytes, as cacti_csrf_secret_is_valid() counts it. Not
+		   logged: a failure message can echo the value. */
+		db_execute_prepared('INSERT INTO settings
+			(name, value)
+			VALUES (?, ?)
+			ON DUPLICATE KEY UPDATE value = IF(LENGTH(value) BETWEEN 32 AND 4096, value, VALUES(value))',
+			array('csrf_secret', csrf_generate_secret()), false);
+
+		$secret = read_config_option('csrf_secret', true);
+	}
+
+	if (cacti_csrf_secret_is_valid($secret)) {
+		return $secret;
+	}
+
+	/* The settings table did not take the secret: keep one for this session. If a form
+	   is then refused, csrf_error_callback() reports it. */
+	$config['csrf_secret_unstored'] = true;
+
+	if (empty($_SESSION['cacti_bootstrap_csrf_secret'])) {
+		$_SESSION['cacti_bootstrap_csrf_secret'] = csrf_generate_secret();
+	}
+
+	return $_SESSION['cacti_bootstrap_csrf_secret'];
 }
 
 /**
@@ -219,6 +258,16 @@ function cacti_csrf_external_path_is_safe($path) {
  * @return void No value is returned.
  */
 function csrf_error_callback() {
+	global $config;
+
+	/* Reported without the secret, and once for a session that is kept. A request for a
+	   page never writes the line. */
+	if (!empty($config['csrf_secret_unstored']) && empty($_SESSION['cacti_csrf_secret_reported'])) {
+		$_SESSION['cacti_csrf_secret_reported'] = true;
+
+		cacti_log('WARNING: The CSRF secret could not be stored in the settings table. Forms can be refused until it is stored; run cli/refresh_csrf.php to store it.', false, 'WEBUI');
+	}
+
 	// Resolve session fixation for PHP 5.4
 	if (session_status() === PHP_SESSION_ACTIVE) {
 		session_regenerate_id(true);
