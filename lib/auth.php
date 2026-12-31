@@ -1323,15 +1323,16 @@ function auth_realm_allows_cookies(int $realm) : bool {
 /**
  * Determines whether the current user is allowed to view a certain graph
  *
- * @param int $local_graph_id The ID of the local graph to check.
- * @param int $user_id        The ID of the user to check permissions for.
+ * @param int  $local_graph_id The ID of the local graph to check.
+ * @param int  $user_id        The ID of the user to check permissions for.
+ * @param bool $hide_disabled  False to ignore the user's "Hide Disabled Devices" display setting.
  *
  * @return bool True if the graph is allowed for the user, false otherwise.
  */
-function is_graph_allowed(int $local_graph_id, int $user_id = 0) : bool {
+function is_graph_allowed(int $local_graph_id, int $user_id = 0, bool $hide_disabled = true) : bool {
 	$rows  = 0;
 
-	get_allowed_graphs('', '', '', $rows, $user_id, $local_graph_id);
+	get_allowed_graphs('', '', '', $rows, $user_id, $local_graph_id, [], $hide_disabled);
 
 	return ($rows > 0);
 }
@@ -1550,6 +1551,184 @@ function is_device_allowed(int $device_id, int $user_id = 0) : bool {
 	get_allowed_devices('', '', '', $total_rows, $user_id, $device_id);
 
 	return ($total_rows > 0);
+}
+
+/**
+ * Returns which of the given graphs the current user may manage. The "Hide Disabled Devices"
+ * setting is a display choice and does not apply, and a user without graph restrictions may
+ * also manage the graphs of a deleted device.
+ *
+ * @param array $local_graph_ids The graphs to check.
+ *
+ * @return array The ids of the graphs the user may manage, in the given order.
+ */
+function get_manageable_graphs(array $local_graph_ids) : array {
+	$user_id         = (int) $_SESSION[SESS_USER_ID];
+	$local_graph_ids = array_values(array_filter(array_map(intval(...), $local_graph_ids), static fn (int $id) : bool => $id > 0));
+
+	if (!cacti_sizeof($local_graph_ids) || get_simple_graph_perms($user_id)) {
+		return $local_graph_ids;
+	}
+
+	$allowed = [];
+
+	foreach (array_chunk(array_unique($local_graph_ids), 1000) as $chunk) {
+		$total_rows = -1;
+
+		foreach (get_allowed_graphs('gl.id IN(' . implode(',', $chunk) . ')', '', '', $total_rows, $user_id, 0, [], false) as $graph) {
+			$allowed[(int) $graph['local_graph_id']] = true;
+		}
+	}
+
+	return array_values(array_filter($local_graph_ids, static fn (int $id) : bool => isset($allowed[$id])));
+}
+
+/**
+ * Returns which of the given graphs the current user could manage after a change of the device
+ * or graph template, by the rules that get_allowed_graphs() applies to a stored graph. It lets
+ * a page refuse a change that would leave the user with a graph they may not open.
+ *
+ * @param array    $local_graph_ids   The graphs to change, or [0] for a new graph.
+ * @param int|null $host_id           The new device, 0 for none, or null to keep the device.
+ * @param int|null $graph_template_id The new graph template, 0 for none, or null to keep it.
+ * @param bool     $copy              True to check a copy of each graph, which has no permission
+ *                                    of its own yet, and not the graph itself.
+ *
+ * @return array The ids of the graphs the user could manage, in the given order.
+ */
+function get_manageable_graphs_after_change(array $local_graph_ids, ?int $host_id = null, ?int $graph_template_id = null, bool $copy = false) : array {
+	$user_id         = (int) $_SESSION[SESS_USER_ID];
+	$local_graph_ids = array_map(intval(...), array_values($local_graph_ids));
+
+	if (!cacti_sizeof($local_graph_ids) || get_simple_graph_perms($user_id)) {
+		return $local_graph_ids;
+	}
+
+	// a graph may keep a device that has no row, as get_allowed_graphs() lists it, but not move to one
+	$sql_where = get_policy_where(read_config_option('graph_auth_method'), get_policies($user_id), 'WHERE (' . ($host_id === null ? 'h.id IS NULL' : 'gl.host_id = 0') . " OR (h.id > 0 AND h.deleted = ''))");
+	$allowed   = [];
+
+	foreach (array_chunk(array_unique($local_graph_ids), 1000) as $chunk) {
+		if ($chunk === [0]) {
+			$graphs = 'SELECT 0 AS id, 0 AS source_id, CAST(? AS UNSIGNED) AS host_id, CAST(? AS UNSIGNED) AS graph_template_id';
+			$params = [(int) $host_id, (int) $graph_template_id];
+		} else {
+			[$in, $ids] = db_in_params($chunk);
+
+			$graphs = 'SELECT ' . ($copy ? '0 AS id' : 'id') . ', id AS source_id, ' . ($host_id === null ? 'host_id' : 'CAST(? AS UNSIGNED)') . ' AS host_id, ' . ($graph_template_id === null ? 'graph_template_id' : 'CAST(? AS UNSIGNED)') . " AS graph_template_id
+				FROM graph_local
+				WHERE id IN ($in)";
+			$params = [...array_filter([$host_id, $graph_template_id], is_int(...)), ...$ids];
+		}
+
+		$rows = db_fetch_assoc_prepared("SELECT gl.source_id
+			FROM ($graphs) AS gl
+			LEFT JOIN host AS h
+			ON h.id = gl.host_id
+			$sql_where", $params);
+
+		if (cacti_sizeof($rows)) {
+			foreach ($rows as $row) {
+				$allowed[(int) $row['source_id']] = true;
+			}
+		}
+	}
+
+	return array_values(array_filter($local_graph_ids, static fn (int $id) : bool => isset($allowed[$id])));
+}
+
+/**
+ * Returns which of the given devices the current user may use for a graph or data source. The
+ * "Hide Disabled Devices" setting is a display choice and does not apply.
+ *
+ * is_device_allowed() finds a device through its graphs under Restrictive (2) and Graph
+ * Template Based (4) graph permissions, so a device without a graph the user may view is not
+ * allowed there. Device permission is enough here under Restrictive. Graph Template Based has
+ * no device permissions to set, so there it only decides about a device without any graphs. A
+ * user must not reach a device by adding a graph to it when they may not view the graphs it has.
+ *
+ * @param array $host_ids The devices to check.
+ *
+ * @return array The ids of the devices the user may use.
+ */
+function get_manageable_devices(array $host_ids) : array {
+	$user_id  = (int) $_SESSION[SESS_USER_ID];
+	$method   = (int) read_config_option('graph_auth_method');
+	$host_ids = array_unique(array_filter(array_map(intval(...), $host_ids), static fn (int $id) : bool => $id > 0));
+	$allowed  = [];
+
+	foreach (array_chunk($host_ids, 1000) as $chunk) {
+		$total_rows = -1;
+
+		foreach (get_allowed_devices('h.id IN(' . implode(',', $chunk) . ')', '', '', $total_rows, $user_id, 0, [], false) as $host) {
+			$allowed[] = (int) $host['id'];
+		}
+	}
+
+	$host_ids = array_diff($host_ids, $allowed);
+
+	if (cacti_sizeof($host_ids) && ($method === 2 || $method === 4)) {
+		// Device Based rules without a graph to match leave the device permissions
+		$policies = array_map(static fn (mixed $policy) : array => ['policy_graphs' => 2] + (array) $policy, get_policies($user_id));
+
+		foreach (array_chunk($host_ids, 1000) as $chunk) {
+			[$in, $params] = db_in_params($chunk);
+
+			$sql_where = "WHERE h.deleted = '' AND h.id IN ($in)" .
+				($method === 4 ? ' AND NOT EXISTS (SELECT 1 FROM graph_local AS hg WHERE hg.host_id = h.id)' : '');
+
+			$hosts = db_fetch_assoc_prepared('SELECT h.id
+				FROM host AS h
+				INNER JOIN (SELECT 0 AS id) AS gl
+				' . get_policy_where(3, $policies, $sql_where), $params);
+
+			if (is_array($hosts)) {
+				$allowed = array_merge($allowed, array_map(intval(...), array_column($hosts, 'id')));
+			}
+		}
+	}
+
+	return $allowed;
+}
+
+/**
+ * Returns which of the given data sources the current user may manage. A data source of a
+ * device needs permission for that device, and one without a device does not. The "Hide
+ * Disabled Devices" setting is a display choice and does not apply, and a user without device
+ * restrictions may also manage the data sources of a deleted device.
+ *
+ * @param array $local_data_ids The data sources to check.
+ *
+ * @return array The ids of the data sources the user may manage, in the given order. It is
+ *               empty when their devices could not be read.
+ */
+function get_manageable_data_sources(array $local_data_ids) : array {
+	$user_id        = (int) $_SESSION[SESS_USER_ID];
+	$local_data_ids = array_values(array_filter(array_map(intval(...), $local_data_ids), static fn (int $id) : bool => $id > 0));
+
+	if (!cacti_sizeof($local_data_ids) || get_simple_device_perms($user_id)) {
+		return $local_data_ids;
+	}
+
+	$hosts = [];
+
+	foreach (array_chunk(array_unique($local_data_ids), 1000) as $chunk) {
+		[$in, $params] = db_in_params($chunk);
+
+		$rows = db_fetch_assoc_prepared("SELECT id, host_id FROM data_local WHERE id IN ($in) AND host_id > 0", $params);
+
+		if (!is_array($rows)) {
+			return [];
+		}
+
+		foreach ($rows as $row) {
+			$hosts[(int) $row['id']] = (int) $row['host_id'];
+		}
+	}
+
+	$allowed = array_flip(get_manageable_devices($hosts));
+
+	return array_values(array_filter($local_data_ids, static fn (int $id) : bool => !isset($hosts[$id]) || isset($allowed[$hosts[$id]])));
 }
 
 /**
@@ -2317,15 +2496,16 @@ function get_allowed_tree_header_graphs(int $tree_id, int $leaf_id = 0, string $
  *                          'measure'     => average | peak | sum | p25n | p50n | p75n | p90n | p95n
  *                      )
  *
- * @param string $sql_limit   SQL LIMIT clause.
- * @param int    &$total_rows Reference to a variable to store the total number of rows.
- * @param int    $user_id     User ID for which to retrieve the graphs.
- * @param int    $graph_id    Specific graph ID to retrieve.
- * @param array  $sql_params  Values bound to the placeholders in $sql_where, in order.
+ * @param string $sql_limit     SQL LIMIT clause.
+ * @param int    &$total_rows   Reference to a variable to store the total number of rows.
+ * @param int    $user_id       User ID for which to retrieve the graphs.
+ * @param int    $graph_id      Specific graph ID to retrieve.
+ * @param array  $sql_params    Values bound to the placeholders in $sql_where, in order.
+ * @param bool   $hide_disabled False to include graphs of disabled devices even when the user hides them.
  *
  * @return array An array of allowed graphs.
  */
-function get_allowed_graphs(string $sql_where = '', mixed $sql_order = 'gtg.title_cache', string $sql_limit = '', int &$total_rows = 0, int $user_id = 0, int $graph_id = 0, array $sql_params = []) : array {
+function get_allowed_graphs(string $sql_where = '', mixed $sql_order = 'gtg.title_cache', string $sql_limit = '', int &$total_rows = 0, int $user_id = 0, int $graph_id = 0, array $sql_params = [], bool $hide_disabled = true) : array {
 	if (!auth_valid_user($user_id)) {
 		return [];
 	}
@@ -2407,7 +2587,7 @@ function get_allowed_graphs(string $sql_where = '', mixed $sql_order = 'gtg.titl
 		$sql_params[] = $graph_id;
 	}
 
-	if (read_user_setting('hide_disabled', false, false, $user_id) == 'on') {
+	if ($hide_disabled && read_user_setting('hide_disabled', false, false, $user_id) == 'on') {
 		$sql_where .= ($sql_where != '' ? ' AND ' : '') . '(h.disabled = "" OR h.disabled IS NULL)';
 	}
 
@@ -2682,7 +2862,8 @@ function get_simple_device_perms(int $user) : bool {
 		AND type = 3',
 		[$user]);
 
-	if ($policy_hosts == 1 && $perm_count == 0) {
+	// a failed query returns false, which must not count as no exceptions
+	if ($policy_hosts == 1 && $perm_count !== false && $perm_count == 0) {
 		return true;
 	} else {
 		// a group without Device exceptions has no user_auth_group_perms rows
@@ -2738,7 +2919,8 @@ function get_simple_graph_perms(int $user_id) : bool {
 		AND type = 1',
 		[$user_id]);
 
-	if ($policy_graphs == 1 && $perm_count == 0) {
+	// a failed query returns false, which must not count as no exceptions
+	if ($policy_graphs == 1 && $perm_count !== false && $perm_count == 0) {
 		$_SESSION[SESS_SIMPLE_PERMS][$user_id] = true;
 
 		return true;
@@ -2766,7 +2948,10 @@ function get_simple_graph_perms(int $user_id) : bool {
 			}
 		}
 
-		$_SESSION[SESS_SIMPLE_PERMS][$user_id] = false;
+		// ask again next time when one of the queries failed
+		if ($policy_graphs !== false && $perm_count !== false && $policies !== false) {
+			$_SESSION[SESS_SIMPLE_PERMS][$user_id] = false;
+		}
 
 		return false;
 	}
@@ -2800,7 +2985,8 @@ function get_simple_graph_template_perms(int $user_id) : bool {
 		AND type = 4',
 		[$user_id]);
 
-	if ($policy_graph_templates == 1 && $perm_count == 0) {
+	// a failed query returns false, which must not count as no exceptions
+	if ($policy_graph_templates == 1 && $perm_count !== false && $perm_count == 0) {
 		$_SESSION[SESS_SIMPLE_TEMPLATE_PERMS][$user_id] = true;
 
 		return true;
@@ -2828,7 +3014,10 @@ function get_simple_graph_template_perms(int $user_id) : bool {
 			}
 		}
 
-		$_SESSION[SESS_SIMPLE_TEMPLATE_PERMS][$user_id] = false;
+		// ask again next time when one of the queries failed
+		if ($policy_graph_templates !== false && $perm_count !== false && $policies !== false) {
+			$_SESSION[SESS_SIMPLE_TEMPLATE_PERMS][$user_id] = false;
+		}
 
 		return false;
 	}
@@ -3775,13 +3964,14 @@ function get_allowed_branches(string $sql_where = '', string $sql_order = 'name'
  * host_template AS ht, joined as get_allowed_devices() joins them. It leaves out
  * deleted devices, and disabled ones when the user hides them.
  *
- * @param int    $user_id   The user whose permissions apply.
- * @param string $sql_where An extra condition, already in parentheses.
+ * @param int    $user_id       The user whose permissions apply.
+ * @param string $sql_where     An extra condition, already in parentheses.
+ * @param bool   $hide_disabled False to include disabled devices even when the user hides them.
  *
  * @return string The clause, starting with WHERE.
  */
-function get_allowed_devices_where(int $user_id, string $sql_where = '') : string {
-	if (read_user_setting('hide_disabled', false, false, $user_id) == 'on') {
+function get_allowed_devices_where(int $user_id, string $sql_where = '', bool $hide_disabled = true) : string {
+	if ($hide_disabled && read_user_setting('hide_disabled', false, false, $user_id) == 'on') {
 		$sql_where .= ($sql_where != '' ? ' AND ' : '') . '(h.disabled = "" OR h.disabled IS NULL)';
 	}
 
@@ -3802,17 +3992,18 @@ function get_allowed_devices_where(int $user_id, string $sql_where = '') : strin
  * Returns the list of devices that the user is allowed to access.
  * This function is generally intended for both listbox and table displays as well as other tasks.
  *
- * @param string $sql_where   Additional SQL WHERE conditions to filter devices.
- * @param string $sql_order   SQL ORDER BY clause to sort the results. Default is 'description'.
- * @param string $sql_limit   SQL LIMIT clause to limit the number of results. Default is no limit.
- * @param int    &$total_rows Reference to a variable to store the total number of rows found.
- * @param int    $user_id     The ID of the user for whom to retrieve allowed devices. Default is 0.
- * @param int    $device_id   The ID of a specific device to retrieve. Default is 0.
- * @param array  $sql_params  Values bound to the placeholders in $sql_where, in order.
+ * @param string $sql_where     Additional SQL WHERE conditions to filter devices.
+ * @param string $sql_order     SQL ORDER BY clause to sort the results. Default is 'description'.
+ * @param string $sql_limit     SQL LIMIT clause to limit the number of results. Default is no limit.
+ * @param int    &$total_rows   Reference to a variable to store the total number of rows found.
+ * @param int    $user_id       The ID of the user for whom to retrieve allowed devices. Default is 0.
+ * @param int    $device_id     The ID of a specific device to retrieve. Default is 0.
+ * @param array  $sql_params    Values bound to the placeholders in $sql_where, in order.
+ * @param bool   $hide_disabled False to include disabled devices even when the user hides them.
  *
  * @return array An array of allowed devices for the user.
  */
-function get_allowed_devices(string $sql_where = '', string $sql_order = 'description', string $sql_limit = '', int &$total_rows = 0, int $user_id = 0, int $device_id = 0, array $sql_params = []) : array {
+function get_allowed_devices(string $sql_where = '', string $sql_order = 'description', string $sql_limit = '', int &$total_rows = 0, int $user_id = 0, int $device_id = 0, array $sql_params = [], bool $hide_disabled = true) : array {
 	if (!auth_valid_user($user_id)) {
 		return [];
 	}
@@ -3846,7 +4037,7 @@ function get_allowed_devices(string $sql_where = '', string $sql_order = 'descri
 		$sql_order = "ORDER BY $sql_order";
 	}
 
-	$sql_where = get_allowed_devices_where($user_id, $sql_where);
+	$sql_where = get_allowed_devices_where($user_id, $sql_where, $hide_disabled);
 
 	if ($device_id > 0) {
 		$sql_where .= ' AND h.id = ?';

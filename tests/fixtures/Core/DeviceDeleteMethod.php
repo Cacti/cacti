@@ -45,6 +45,11 @@ function isrv(string $name) : bool {
 	return isset($GLOBALS['request'][$name]);
 }
 
+// The user has no device restrictions.
+function host_denied_devices(array $host_ids) : array {
+	return [];
+}
+
 function add_tree_names_to_actions_array() : void {
 }
 

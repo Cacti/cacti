@@ -163,6 +163,11 @@ function draw_edit_form(array $form) : void {
 function api_plugin_hook(string $hook) : void {
 }
 
+// The user has no device restrictions.
+function host_denied_devices(array $host_ids) : array {
+	return [];
+}
+
 function snmp_auth_protocol_options(string $selected) : array {
 	return [];
 }

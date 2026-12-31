@@ -1,0 +1,1 @@
+Check device permission on Devices page actions, and refuse the action when the permission query fails
