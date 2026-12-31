@@ -245,7 +245,7 @@ function db_fetch_cell_prepared($sql, $params = []) {
 
 CactiLdapRecorder::load(__NAMESPACE__);
 
-foreach (['auth_ldap_search_account_failed', 'auth_ldap_search_account_rejected', 'auth_ldap_directory_failed', 'auth_ldap_directory_error', 'ldap_login_process', 'domains_login_process', 'domains_ldap_auth', 'domains_ldap_search_dn'] as $function) {
+foreach (['auth_ldap_search_account_failed', 'auth_ldap_search_account_rejected', 'auth_ldap_directory_failed', 'auth_ldap_directory_error', 'ldap_login_process', 'domains_login_process', 'domains_ldap_auth', 'domains_ldap_search_dn', 'domains_ldap_search_cn'] as $function) {
 	cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/auth.php', $function, __NAMESPACE__);
 }
 
@@ -348,3 +348,27 @@ test('authentication returns the group refusal of a server that accepted the pas
 	'password refused, then group refused' => 'first up',
 	'group refused, then unreachable'      => 'up down',
 ]);
+
+test('every server of a list is given the passwords as the first server got them', function (string $method) : void {
+	// an attempt decodes HTML entities once; the first server is unreachable, so the second one is asked
+	Directory::$servers['up']   = [SEARCH_DN => 's&lt;x', ALICE_DN => 'p&lt;w'];
+	Directory::$search_password = 's&amp;lt;x';
+
+	$result = Directory::signIn($method, 'down up', 'alice', 'p&amp;lt;w');
+	$binds  = array_map(static fn (array $bind) : array => [(string) parse_url($bind[0], PHP_URL_HOST), $bind[2]], CactiLdapRecorder::calls('ldap_bind'));
+
+	expect($binds)->toBe([['down', 's&lt;x'], ['up', 's&lt;x'], ['down', 'p&lt;w'], ['up', 'p&lt;w']])
+		->and($result)->toBe(['signed_in' => true, 'message' => '', 'lockouts' => 0, 'notices' => [], 'critical' => 0]);
+})->with(METHODS);
+
+test('the name and email lookup of a domain gives every server the search password as the first server got it', function () : void {
+	Directory::$servers['up']   = [SEARCH_DN => 's&lt;x', ALICE_DN => 'right-password'];
+	Directory::$search_password = 's&amp;lt;x';
+	Directory::listen('down up');
+
+	$response = domains_ldap_search_cn('alice', ['displayName', 'mail'], 1001);
+	$binds    = array_map(static fn (array $bind) : array => [(string) parse_url($bind[0], PHP_URL_HOST), $bind[2]], CactiLdapRecorder::calls('ldap_bind'));
+
+	expect($binds)->toBe([['down', 's&lt;x'], ['up', 's&lt;x']])
+		->and($response['error_num'])->toBe(0);
+});
