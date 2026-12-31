@@ -292,9 +292,9 @@ function dsstats_write_buffer(array &$stats_array, string $interval, int $mode) 
 							$values[] = dsstats_sql_value($stats[$metric] ?? 'NULL');
 						}
 
-						$outbuf .= ($i === 1 ? ' ' : ', ') . "('" .
-							$local_data_id . "','" .
-							$rrd_name . "','" .
+						$outbuf .= ($i === 1 ? ' ' : ', ') . '(' .
+							(int) $local_data_id . ',' .
+							db_qstr((string) $rrd_name) . ",'" .
 							$mycf . "'," .
 							implode(',', $values) . ')';
 

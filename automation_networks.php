@@ -339,9 +339,9 @@ function api_networks_discover(int $network_id, bool $discover_debug, bool $disc
 	if ($enabled == 'on') {
 		if (!$running) {
 			if ($poller_id == POLLER_ID) {
-				$args_debug  = ($discover_debug) ? ' --debug' : '';
-				$args_debug .= ($discover_dryrun) ? ' --dryrun' : '';
-				exec_background(read_config_option('path_php_binary'), '-q ' . read_config_option('path_webroot') . "/poller_automation.php --network=$network_id --force" . $args_debug);
+				// pass each argument on its own so exec_background() quotes it for the shell
+				exec_background(read_config_option('path_php_binary'),
+					automation_get_scan_arguments((int) $poller_id, $network_id, 0, true, $discover_debug, $discover_dryrun));
 			} else {
 				$args_debug  = ($discover_debug) ? '&debug=true' : '';
 				$args_debug .= ($discover_dryrun) ? '&dryrun=true' : '';

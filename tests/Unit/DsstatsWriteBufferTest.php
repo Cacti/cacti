@@ -44,3 +44,34 @@ test('40000 statistics are written in batches close to the packet size', functio
 		->and(count($inserts))->toBeLessThanOrEqual((int) ceil($bytes / 256000) + 1)
 		->and(min(array_map('strlen', array_slice($inserts, 0, -1))))->toBeGreaterThan(200000);
 });
+
+test('a Data Source name is stored as given, quote included', function () {
+	$name  = "O'Neil, in (7)";
+	$stats = [5 => ['avg' => [$name => ['avg' => '1', 'peak' => '2']]]];
+
+	dsstats_write_buffer($stats, 'daily', 0);
+
+	expect($this->pdo->query('SELECT local_data_id, rrd_name FROM data_source_stats_daily')->fetchAll(PDO::FETCH_NUM))
+		->toBe([[5, $name]]);
+});
+
+test('a Data Source id is written as a number', function () {
+	$stats = ['7abc' => ['avg' => ['traffic_in' => ['avg' => '1', 'peak' => '2']]]];
+
+	dsstats_write_buffer($stats, 'daily', 0);
+
+	expect($this->pdo->query('SELECT local_data_id, rrd_name FROM data_source_stats_daily')->fetchAll(PDO::FETCH_NUM))
+		->toBe([[7, 'traffic_in']]);
+});
+
+test('a numeric Data Source name and the consolidation function are stored', function () {
+	$stats = [5 => [
+		'avg' => ['123' => ['avg' => '1', 'peak' => '2']],
+		'max' => ['123' => ['avg' => '3', 'peak' => '4']],
+	]];
+
+	dsstats_write_buffer($stats, 'daily', 0);
+
+	expect($this->pdo->query('SELECT local_data_id, rrd_name, cf, average FROM data_source_stats_daily ORDER BY cf')->fetchAll(PDO::FETCH_NUM))
+		->toBe([[5, '123', 0, 1.0], [5, '123', 1, 3.0]]);
+});
