@@ -296,6 +296,11 @@ function raise_message($id, $msg = '', $level = 0) {
 	$GLOBALS['bulk_messages'][] = $id;
 }
 
+/* The per-template check runs first; this probe exercises the column allowlist behind it. */
+function graph_creation_overrides_allowed($graph_template_id, $overrides) {
+	return true;
+}
+
 function is_error_message() {
 	return !empty($_SESSION['sess_error_fields']);
 }
@@ -508,6 +513,12 @@ try {
 		'dtr_min_num'    => template_suggested_field_is_allowed('data_template_rrd', 'rrd_minimum', '0'),
 		'dtr_heartbeat'  => template_suggested_field_is_allowed('data_template_rrd', 'rrd_heartbeat', '600'),
 		'dtr_dstype'     => template_suggested_field_is_allowed('data_template_rrd', 'data_source_type_id', '1'),
+		'dtr_max_speed'  => template_suggested_field_is_allowed('data_template_rrd', 'rrd_maximum', '|query_ifSpeed|'),
+		'dtr_max_high'   => template_suggested_field_is_allowed('data_template_rrd', 'rrd_maximum', '|query_ifHighSpeed|'),
+		'dtr_max_other'  => template_suggested_field_is_allowed('data_template_rrd', 'rrd_maximum', '|query_ifName|'),
+		'dtr_max_extra'  => template_suggested_field_is_allowed('data_template_rrd', 'rrd_maximum', '|query_ifSpeed| '),
+		'dtr_min_speed'  => template_suggested_field_is_allowed('data_template_rrd', 'rrd_minimum', '|query_ifSpeed|'),
+		'dtr_min_high'   => template_suggested_field_is_allowed('data_template_rrd', 'rrd_minimum', '|query_ifHighSpeed|'),
 		'dtr_bad_max'    => template_suggested_field_is_allowed('data_template_rrd', 'rrd_maximum', 'not-a-number'),
 		'dtr_blocked'    => template_suggested_field_is_allowed('data_template_rrd', 'data_source_name', 'injected'),
 		'unknown_table'  => template_suggested_field_is_allowed('unknown_table', 'name', 'x'),
