@@ -29,4 +29,12 @@ abstract class BaseMessageProcessor
     public function __construct(protected LoggerInterface $logger)
     {
     }
+
+    /**
+     * Returns the Session Present flag from a validated CONNACK, if supported.
+     */
+    public function getSessionPresentFlag(string $message): ?bool
+    {
+        return null;
+    }
 }

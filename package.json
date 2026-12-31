@@ -9,7 +9,7 @@
     "postinstall": "patch-package && node build/sync-js.mjs && node build/clean-node-modules.mjs"
   },
   "dependencies": {
-    "billboard.js": "4.2.0",
+    "billboard.js": "4.2.1",
     "d3": "7.9.2",
     "dompurify": "3.5.2",
     "jquery": "3.8.0",

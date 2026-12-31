@@ -54,6 +54,7 @@ interface MqttClient
      *
      * @throws DataTransferException
      * @throws RepositoryException
+     * @throws \InvalidArgumentException If the QoS level is outside the range 0 to 2.
      */
     public function publish(string $topic, string $message, int $qualityOfService = 0, bool $retain = false): void;
 
@@ -83,6 +84,7 @@ interface MqttClient
      *
      * @throws DataTransferException
      * @throws RepositoryException
+     * @throws \InvalidArgumentException If the QoS level is outside the range 0 to 2.
      */
     public function subscribe(string $topicFilter, ?callable $callback = null, int $qualityOfService = 0): void;
 

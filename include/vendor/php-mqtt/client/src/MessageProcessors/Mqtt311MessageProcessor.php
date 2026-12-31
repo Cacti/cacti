@@ -17,6 +17,14 @@ use PhpMqtt\Client\MessageType;
 class Mqtt311MessageProcessor extends Mqtt31MessageProcessor
 {
     /**
+     * MQTT 3.1.1 reserves all four UNSUBSCRIBE flags, including on retransmission.
+     */
+    public function buildUnsubscribeMessage(int $messageId, array $topics, bool $isDuplicate = false): string
+    {
+        return parent::buildUnsubscribeMessage($messageId, $topics, false);
+    }
+
+    /**
      * {@inheritDoc}
      */
     protected function getEncodedProtocolNameAndVersion(): string
@@ -72,5 +80,13 @@ class Mqtt311MessageProcessor extends Mqtt31MessageProcessor
             && $message->getType()->equals(MessageType::PUBLISH())
             && $message->getContent() !== null
             && preg_match('/\x{0000}/u', $message->getContent());
+    }
+
+    /**
+     * Returns the Session Present flag from a validated CONNACK, if supported.
+     */
+    public function getSessionPresentFlag(string $message): ?bool
+    {
+        return (bool) (ord($message[2]) & 1);
     }
 }

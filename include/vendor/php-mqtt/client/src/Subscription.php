@@ -40,7 +40,25 @@ class Subscription
             $topicFilter = substr($topicFilter, $separatorIndex + 1);
         }
 
-        $this->regexifiedTopicFilter = '/^' . str_replace(['$', '/', '+', '#'], ['\$', '\/', '([^\/]*)', '(.*)'], $topicFilter) . '$/';
+        // A leading wildcard must not match topics starting with a dollar sign.
+        $pattern = str_starts_with($topicFilter, '+') || $topicFilter === '#' ? '(?!\$)' : '';
+
+        $levels = explode('/', $topicFilter);
+        foreach ($levels as $index => $level) {
+            if ($level === '#' && $index === array_key_last($levels)) {
+                // A trailing /# also matches the parent topic itself.
+                $pattern .= $index === 0 ? '(.*)' : '(?:/(.*))?';
+                break;
+            }
+
+            if ($index > 0) {
+                $pattern .= '/';
+            }
+
+            $pattern .= $level === '+' ? '([^/]*)' : preg_quote($level, '~');
+        }
+
+        $this->regexifiedTopicFilter = '~^' . $pattern . '$~sD';
     }
 
     /**
@@ -61,12 +79,13 @@ class Subscription
 
     /**
      * Returns an array which contains all matched wildcards of this subscription, taken from the given topic name.
+     * One entry is returned per wildcard. A wildcard spanning multiple levels of a topic returns all parts as one string.
      *
      * Example:
      *   Subscription topic filter: foo/+/bar/+/baz/#
      *   Result for 'foo/1/bar/2/baz': ['1', '2']
      *   Result for 'foo/my/bar/subscription/baz/42': ['my', 'subscription', '42']
-     *   Result for 'foo/my/bar/subscription/baz/hello/world/123': ['my', 'subscription', 'hello', 'world', '123']
+     *   Result for 'foo/my/bar/subscription/baz/hello/world/123': ['my', 'subscription', 'hello/world/123']
      *   Result for invalid topic 'some/topic': []
      *
      * Note: This method should only be called if {@see matchesTopic} returned true. An empty array will be returned otherwise.

@@ -104,6 +104,16 @@ $mqtt->loop(true);
 $mqtt->disconnect();
 ```
 
+### Subscription Callbacks
+
+Subscription callbacks run synchronously inside the client loop. While a callback is running, the client cannot process other messages, send keep-alive pings, resend pending messages, or handle broker acknowledgements.
+
+Keep callbacks short and non-blocking. Prefer writing the message to a durable queue or database and processing it in a separate worker. Avoid slow network calls, sleeps, long-running CPU work, or database operations without timeouts inside a callback. Do not call `loop()` or `loopOnce()` or change the connection from inside a callback.
+
+Exceptions thrown by a callback are caught and logged so that other subscriptions and the client itself keep running. Callbacks are responsible for their own retries, fallback paths, and durability; a failed callback is not retried by the client.
+
+For QoS 1 messages, the client sends PUBACK only after all matching subscription callbacks and message received hooks have run. Slow callbacks therefore delay the acknowledgement and can cause the broker to resend the message. Because QoS 1 delivery is at-least-once, callbacks must be idempotent and tolerate duplicate deliveries.
+
 ### Client Settings
 
 As shown in the examples above, the `MqttClient` takes the server, port and client id as first, second and third parameter.
