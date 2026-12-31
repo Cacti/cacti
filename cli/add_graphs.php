@@ -392,6 +392,18 @@ if (cacti_sizeof($parms)) {
 
 				exit(1);
 			}
+
+			if ($graph_type == 'ds') {
+				$query_template_id = db_fetch_cell_prepared('SELECT graph_template_id
+					FROM snmp_query_graph
+					WHERE id = ?', [$dsGraph['snmpQueryType']]);
+
+				if ($query_template_id != $template_id) {
+					print 'ERROR: graph-template-id (' . $template_id . ') does not match the graph template (' . $query_template_id . ') of snmp-query-type-id (' . $dsGraph['snmpQueryType'] . ')' . PHP_EOL;
+
+					exit(1);
+				}
+			}
 		}
 
 		if (!$listme) {
