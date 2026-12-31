@@ -5178,17 +5178,34 @@ function domains_ldap_auth($username, $password = '', $dn = '', $realm = 0) {
 		 */
 		$ldap_servers = preg_split('/\s+/', $ldap->host);
 
-		foreach($ldap_servers as $ldap_server) {
-			$ldap->host = $ldap_server;
+		$answer   = null;
+		$accepted = null;
 
-			$response = $ldap->Authenticate();
+		foreach($ldap_servers as $ldap_server) {
+			// an attempt decodes the credentials in place, so every server gets its own copy
+			$server_ldap       = clone $ldap;
+			$server_ldap->host = $ldap_server;
+
+			$response = $server_ldap->Authenticate();
 
 			if ($response['error_num'] == 0) {
 				return $response;
 			}
+
+			/* a server that was reached accepted the password but the required
+			 * group was not confirmed (8 or 12, marked 'bound'), or it refused
+			 * the bind (1, or 8 for access): when no server signs the user in,
+			 * an accepted password decides the login in any order of the list,
+			 * then the last refused bind, and only then another server's failure
+			 */
+			if (!empty($response['bound'])) {
+				$accepted = $response;
+			} elseif (in_array((int) $response['error_num'], [1, 8], true)) {
+				$answer = $response;
+			}
 		}
 
-		return $response;
+		return $accepted ?? $answer ?? $response;
 	} else {
 		return false;
 	}
@@ -5242,17 +5259,29 @@ function domains_ldap_search_dn($username, $realm) {
 		 */
 		$ldap_servers = preg_split('/\s+/', $ldap->host);
 
-		foreach($ldap_servers as $ldap_server) {
-			$ldap->host = $ldap_server;
+		$answer = null;
 
-			$response = $ldap->Search();
+		foreach($ldap_servers as $ldap_server) {
+			// an attempt decodes the credentials in place, so every server gets its own copy
+			$server_ldap       = clone $ldap;
+			$server_ldap->host = $ldap_server;
+
+			$response = $server_ldap->Search();
 
 			if ($response['error_num'] == 0) {
 				return $response;
 			}
+
+			/* a server that was reached found more than one entry (13) or none
+			 * (15): when no server finds the user, the last such answer decides
+			 * the login, not another server's failure
+			 */
+			if (in_array((int) $response['error_num'], [13, 15], true)) {
+				$answer = $response;
+			}
 		}
 
-		return $response;
+		return $answer === null ? $response : $answer;
 	} else {
 		return false;
 	}
@@ -5312,9 +5341,11 @@ function domains_ldap_search_cn($username, $cn = array(), $realm = 0) {
 		$ldap_servers = preg_split('/\s+/', $ldap->host);
 
 		foreach($ldap_servers as $ldap_server) {
-			$ldap->host = $ldap_server;
+			// an attempt decodes the credentials in place, so every server gets its own copy
+			$server_ldap       = clone $ldap;
+			$server_ldap->host = $ldap_server;
 
-			$response = $ldap->Getcn();
+			$response = $server_ldap->Getcn();
 
 			if ($response['error_num'] == 0) {
 				return $response;
