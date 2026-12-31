@@ -1,6 +1,8 @@
 # Cacti Development Environment
 #
 # Usage:
+#   composer install
+#   npm ci
 #   cp .env.example .env
 #   docker compose up -d
 #

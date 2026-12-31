@@ -39,21 +39,8 @@ WEB_CONTAINER="$1"
 LOG="$(mktemp)"
 trap 'rm -f "$LOG"' EXIT
 
-# Prepare the container as tests/e2e/installer_resilience_docker.sh does: the
-# image has no fping, and the cache volume starts without the directories the
-# installer requires to be writable.
-docker exec "$WEB_CONTAINER" sh -c 'apt-get update -qq && apt-get install -y -qq fping' > "$LOG" 2>&1 || {
-	tail -20 "$LOG" >&2
-	echo "FAIL: could not install fping in the web container" >&2
-	exit 1
-}
-docker exec "$WEB_CONTAINER" mkdir -p \
-	/var/www/html/cacti/cache/boost \
-	/var/www/html/cacti/cache/mibcache \
-	/var/www/html/cacti/cache/realtime \
-	/var/www/html/cacti/cache/spikekill
-docker exec "$WEB_CONTAINER" touch /var/www/html/cacti/log/cacti.log
-docker exec "$WEB_CONTAINER" chown -R www-data:www-data /var/www/html/cacti/cache /var/www/html/cacti/log
+# The installer runs as root here, so create the log for the web server first.
+docker exec -u www-data "$WEB_CONTAINER" touch /var/www/html/cacti/log/cacti.log
 
 if ! docker exec "$WEB_CONTAINER" php /var/www/html/cacti/cli/install_cacti.php \
 	--accept-eula \
