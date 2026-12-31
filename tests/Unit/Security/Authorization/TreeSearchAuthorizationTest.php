@@ -277,3 +277,17 @@ test('simple graph permissions open every matched graph without a permission que
 	expect(search('Uplink'))->toBe(['tbranch-50', 'tbranch-52', 'tree_anchor-1'])
 		->and($GLOBALS['tree_search_graph_calls'])->toBe([]);
 });
+
+test('search leaves out a tree that is not published, as the tree navigation does', function () {
+	graph_matches();
+	TreeSqliteFixture::$pdo->exec('UPDATE graph_tree_items SET graph_tree_id = 2 WHERE id >= 50');
+
+	expect(search('Traffic t', [1, 2]))->toBe(['tbranch-3', 'tree_anchor-2'])
+		->and(search('Uplink', [1, 2]))->toBe(['tbranch-50', 'tbranch-52', 'tree_anchor-2']);
+
+	TreeSqliteFixture::$pdo->exec("UPDATE graph_tree SET enabled = '' WHERE id = 2");
+
+	expect(search('Traffic t', [1, 2]))->toBe([])
+		->and(search('Uplink', [1, 2]))->toBe([])
+		->and(search('Traffic o', [1, 2]))->toBe(['tbranch-1', 'tree_anchor-1']);
+});
