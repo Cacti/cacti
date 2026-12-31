@@ -1,0 +1,1 @@
+Ignore ids that are not devices in a device delete, so a selection of 0 no longer removes or disables the graphs and data sources that have no device

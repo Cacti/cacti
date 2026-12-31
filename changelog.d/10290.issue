@@ -1,0 +1,1 @@
+Close a database connection that the server already dropped without waiting and opening another one
