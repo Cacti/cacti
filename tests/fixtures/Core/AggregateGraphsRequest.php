@@ -107,6 +107,8 @@ $GLOBALS['cacti_fixture_returns'] = [
 
 		throw new AggregateGraphsStop('redirect ' . $url);
 	},
+	// the user may manage every graph
+	'get_manageable_graphs'                => static fn (array $ids) => $ids,
 	'cacti_sizeof'                         => static fn ($value) => is_countable($value) ? count($value) : 0,
 	'cacti_url'                            => static fn (string $page, array $query = []) => $page . '?' . http_build_query($query),
 	'db_fetch_cell_prepared'               => static fn (string $sql, array $params) => str_contains($sql, 'FROM cdef') ? ($params === [8] ? 8 : false) : (str_contains($sql, 'FROM aggregate_graphs') ? 9 : false),

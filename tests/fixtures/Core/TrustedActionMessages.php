@@ -19,7 +19,9 @@ require $root . '/lib/html.php';
 require $root . '/lib/html_validate.php';
 require $root . '/lib/html_utility.php';
 
-cacti_fixture_source_function($root . '/aggregate_graphs.php', 'form_actions', __NAMESPACE__);
+foreach (['form_actions', 'aggregate_graph_selected_items'] as $function) {
+	cacti_fixture_source_function($root . '/aggregate_graphs.php', $function, __NAMESPACE__);
+}
 
 foreach (['api_plugin_can_install', 'api_plugin_install', 'plugin_valid_version_range'] as $function) {
 	cacti_fixture_source_function($root . '/lib/plugins.php', $function, __NAMESPACE__);
@@ -43,6 +45,11 @@ function __esc(string $format, mixed ...$args) : string {
 
 function grv(string $name) : mixed {
 	return $GLOBALS['_CACTI_REQUEST'][$name];
+}
+
+/* this user may manage every graph; ManagementAccessTest covers the permissions */
+function get_manageable_graphs(array $local_graph_ids) : array {
+	return array_map(intval(...), $local_graph_ids);
 }
 
 function get_graph_title(int $id) : string {

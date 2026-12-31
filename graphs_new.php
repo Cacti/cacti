@@ -53,6 +53,8 @@ switch (grv('action')) {
 
 		break;
 	case 'query_reload':
+		new_graphs_require_device((int) gfrv('host_id'));
+
 		host_reload_query();
 
 		header('Location: graphs_new.php?host_id=' . grv('host_id'));
@@ -75,6 +77,10 @@ switch (grv('action')) {
 
 		break;
 	default:
+		if (isrv('host_id') && gfrv('host_id') > 0) {
+			new_graphs_require_device((int) grv('host_id'));
+		}
+
 		top_header();
 		graphs();
 		bottom_footer();
@@ -123,7 +129,86 @@ function store_get_selected_dq_index(int $snmp_query_id) : mixed {
 	return $selected;
 }
 
+/**
+ * Ends a request for a device the current user may not use, and returns them to the page.
+ *
+ * @param int $host_id The device to show or to reload a data query of.
+ */
+function new_graphs_require_device(int $host_id) : void {
+	if (!cacti_sizeof(get_manageable_devices([$host_id]))) {
+		raise_message('permission_denied');
+
+		cacti_redirect('graphs_new.php');
+	}
+}
+
+/**
+ * Returns the device the page opens without a device in the request, which is the first one by
+ * description that the current user may use.
+ *
+ * @return array The id, description, hostname and host_template_id, or nothing without a device.
+ */
+function new_graphs_get_default_device() : array {
+	$total_rows = -1;
+	$hosts      = get_allowed_devices('', 'description', '1', $total_rows, (int) $_SESSION[SESS_USER_ID], 0, [], false);
+
+	if (cacti_sizeof($hosts)) {
+		return $hosts[0];
+	}
+
+	// that list needs a permitted graph under some permission methods, and new_graphs_require_device() does not
+	$hosts    = db_fetch_assoc("SELECT id FROM host WHERE deleted = '' ORDER BY description, id");
+	$host_ids = is_array($hosts) ? array_column($hosts, 'id') : [];
+
+	foreach (array_chunk($host_ids, 1000) as $chunk) {
+		$allowed = array_intersect($chunk, get_manageable_devices($chunk));
+
+		if (cacti_sizeof($allowed)) {
+			$host = db_fetch_row_prepared('SELECT id, description, hostname, host_template_id
+				FROM host
+				WHERE id = ?',
+				[reset($allowed)]);
+
+			return is_array($host) ? $host : [];
+		}
+	}
+
+	return [];
+}
+
+/**
+ * Ends a request to create graphs on a device or from a graph template that would leave the
+ * current user with a graph they may not manage, and returns them to the page.
+ *
+ * @param int   $host_id         The device of the new graphs, or 0 for none.
+ * @param mixed $selected_graphs The graph templates ('cg') and data query indexes ('sg') selected.
+ */
+function new_graphs_require_allowed(int $host_id, mixed $selected_graphs) : void {
+	$template_ids = array_keys($selected_graphs['cg'] ?? []);
+
+	foreach ($selected_graphs['sg'] ?? [] as $output_types) {
+		foreach (array_keys($output_types) as $output_type_id) {
+			$template_ids[] = db_fetch_cell_prepared('SELECT graph_template_id FROM snmp_query_graph WHERE id = ?', [$output_type_id]);
+		}
+	}
+
+	$allowed = !in_array(false, $template_ids, true) && ($host_id == 0 || cacti_sizeof(get_manageable_devices([$host_id])) > 0);
+
+	foreach ($template_ids as $template_id) {
+		$allowed = $allowed && cacti_sizeof(get_manageable_graphs_after_change([0], $host_id, (int) $template_id)) > 0;
+	}
+
+	if (!$allowed) {
+		raise_message('permission_denied');
+
+		cacti_redirect('graphs_new.php');
+	}
+}
+
 function form_save() : void {
+	// a negative device means none, and both steps read the same value
+	srv('host_id', max(0, (int) gfrv('host_id')));
+
 	if (isrv('save_component_graph')) {
 		$form_data = [];
 
@@ -159,11 +244,7 @@ function form_save() : void {
 		$_SESSION['sess_graphs_new_form'] = cacti_js_encode($form_data);
 		$_SESSION['sess_grn_returnto']    = 'graphs_new.php';
 
-		if (!isrv('host_id')) {
-			$host_id = 0;
-		} else {
-			$host_id = gfrv('host_id');
-		}
+		$host_id = grv('host_id');
 
 		if (!isrv('host_template_id')) {
 			$host_template_id = 0;
@@ -172,6 +253,8 @@ function form_save() : void {
 		}
 
 		if (isset($selected_graphs)) {
+			new_graphs_require_allowed($host_id, $selected_graphs);
+
 			top_header();
 			html_graph_new_graphs('graphs_new.php', $host_id, $host_template_id, $selected_graphs);
 			bottom_footer();
@@ -200,6 +283,8 @@ function host_reload_query() : void {
 
 function host_new_graphs_save(int $host_id) : void {
 	$selected_graphs_array = cacti_unserialize(stripslashes(gnrv('selected_graphs_array')));
+
+	new_graphs_require_allowed($host_id, $selected_graphs_array);
 
 	$values    = [];
 	$form_data = [];
@@ -472,10 +557,7 @@ function graphs() : void {
 			WHERE id = ?',
 			[gfrv('host_id')]);
 	} else {
-		$host = db_fetch_row('SELECT id, description, hostname, host_template_id
-			FROM host
-			ORDER BY description ASC
-			LIMIT 1');
+		$host = new_graphs_get_default_device();
 
 		if (cacti_sizeof($host)) {
 			srv('host_id', $host['id']);
