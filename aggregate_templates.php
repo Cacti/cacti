@@ -35,8 +35,6 @@ $actions = [
 set_default_action();
 
 if (grv('action') == 'save') {
-	csrf_require_post();
-
 	if (isrv('id') && gfrv('id') == 0 && isrv('graph_template_id_prev') && gfrv('graph_template_id_prev') == 0) {
 		srv('action', 'edit');
 	}
@@ -69,6 +67,8 @@ switch (grv('action')) {
  * aggregate_form_save	the save function
  */
 function aggregate_form_save() : void {
+	csrf_require_post();
+
 	// make sure we are saving aggregate template
 	if (!isrv('save_component_template')) {
 		header('Location: aggregate_templates.php?action=edit&id=' . gnrv('id'));

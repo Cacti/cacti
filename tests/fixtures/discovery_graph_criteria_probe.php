@@ -36,6 +36,8 @@ function gfrv(string $name): int {
 }
 function raise_message(mixed ...$arguments): void {
 }
+function csrf_require_post(): void {
+}
 function is_error_message(): bool {
 	return !empty($_SESSION[SESS_ERROR_FIELDS]);
 }

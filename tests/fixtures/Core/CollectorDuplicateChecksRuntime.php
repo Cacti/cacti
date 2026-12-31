@@ -65,6 +65,10 @@ namespace Cacti\Test\CollectorDuplicateChecks\Dup {
 		return false;
 	}
 
+	// form_save() runs only for a request that has already passed the POST and token check.
+	function csrf_require_post() : void {
+	}
+
 	function is_realm_allowed(int $realm) : bool {
 		return true;
 	}

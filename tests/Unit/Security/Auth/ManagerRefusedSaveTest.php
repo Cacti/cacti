@@ -74,6 +74,9 @@ namespace CactiManagerRefusedSaveFixture {
 		return 5;
 	}
 
+	function csrf_require_post() {
+	}
+
 	// the group form ends the request after its redirect
 	function header($header) {
 		throw new Redirected($header);
