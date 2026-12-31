@@ -412,6 +412,27 @@ function form_save() {
 
 						break;
 					}
+
+					/* an input may keep the Data Source its items hold, and take only one the user may use */
+					if ($input['column_name'] == 'task_item_id' && isset_request_var($input_var)) {
+						$changed = db_fetch_cell_prepared('SELECT COUNT(*)
+							FROM graph_template_input_defs AS gtid
+							INNER JOIN graph_templates_item AS gti
+							ON gtid.graph_template_item_id = gti.local_graph_template_item_id
+							WHERE gti.local_graph_id = ?
+							AND gtid.graph_template_input_id = ?
+							AND gti.task_item_id != ?',
+							array(get_nfilter_request_var('local_graph_id'), $input['id'], get_nfilter_request_var($input_var)));
+
+						/* a failed count is false, which must not count as no change */
+						if (($changed === false || $changed > 0) && !is_graph_item_data_source_allowed(get_nfilter_request_var($input_var))) {
+							raise_message('permission_denied');
+
+							$input_list = array();
+
+							break;
+						}
+					}
 				}
 
 				$transaction_started = cacti_sizeof($input_list) ? db_begin_transaction() : false;
@@ -1366,7 +1387,10 @@ function form_actions() {
 					<div class='itemlist'><ul>$graph_list</ul></div>
 					<p>" . __('New Device'). "<br>";
 
-			form_dropdown('host_id',db_fetch_assoc("SELECT id,CONCAT_WS('',description,' (',hostname,')') as name FROM host ORDER BY description,hostname"),'name','id','','','0');
+			/* a user with Device restrictions chooses among the Devices that the save accepts */
+			$devices_where = get_manageable_devices_where('id');
+
+			form_dropdown('host_id',db_fetch_assoc("SELECT id,CONCAT_WS('',description,' (',hostname,')') as name FROM host " . ($devices_where != '' ? "WHERE $devices_where " : '') . 'ORDER BY description,hostname'),'name','id','','','0');
 
 			print "</p>
 				</td>
@@ -1979,6 +2003,16 @@ function graph_edit() {
 			ORDER BY name';
 	}
 
+	/* on the Classic theme a user with Device restrictions chooses among the Devices that the
+	 * save accepts; the Device in use stays a choice, so that a save does not change it */
+	$devices_where = get_manageable_devices_where('id');
+
+	if ($devices_where != '') {
+		$devices_sql = "SELECT id, IF($devices_where, description, " . db_qstr(__('Restricted')) . ") AS name FROM host WHERE $devices_where OR id = " . (int) $host_id . ' ORDER BY name';
+	} else {
+		$devices_sql = 'SELECT id, description as name FROM host ORDER BY name';
+	}
+
 	$form_array = array(
 		'graph_template_id' => array(
 			'method' => 'drop_sql',
@@ -1992,7 +2026,7 @@ function graph_edit() {
 			'method' => 'drop_callback',
 			'friendly_name' => __('Device'),
 			'description' => __('Choose the Device that this Graph belongs to.'),
-			'sql' => 'SELECT id, description as name FROM host ORDER BY name',
+			'sql' => $devices_sql,
 			'action' => 'ajax_hosts_noany',
 			'none_value' => __('None'),
 			'id' => $host_id,

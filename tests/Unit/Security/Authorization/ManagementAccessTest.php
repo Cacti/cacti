@@ -59,6 +59,51 @@ test('the data source check allows a permitted or deviceless data source and den
 		->and(management_access('ds_guard', ['local_data_id' => 5, 'host_id' => 20]))->toBe(management_denied('data_sources'));
 });
 
+test('a Graph Item takes only a Data Source of a Device the user may use, and keeps the one it holds', function () : void {
+	$choice = static fn (int $task_item_id, array $session = []) : bool => management_access('data_source_choice', ['task_item_id' => $task_item_id] + $session)['allowed'];
+	$save   = static fn (array $request) : array => management_access('items_save_source', ['save_component_item' => 1, 'local_graph_id' => 1, 'graph_type_id' => 4] + $request);
+
+	expect($choice(50))->toBeTrue()
+		->and($choice(60))->toBeFalse()
+		// none, and one without a Device, which is open to a user who may use a Device
+		->and($choice(0))->toBeTrue()
+		->and($choice(70))->toBeTrue()
+		->and($choice(70, ['session:no_devices' => 1]))->toBeFalse()
+		->and($choice(0, ['session:no_devices' => 1]))->toBeTrue()
+		// the Devices the lists use decide, and not the cached count of them, which can be out of date
+		->and($choice(70, ['session:cached_device_count' => 0]))->toBeTrue()
+		->and($choice(70, ['session:no_devices' => 1, 'session:cached_device_count' => 1]))->toBeFalse()
+		// one that does not exist, and a failed lookup
+		->and($choice(90))->toBeFalse()
+		->and($choice(80))->toBeFalse()
+		// a user without Device restrictions, and an install without authentication
+		->and($choice(60, ['session:simple_device_perms' => 1]))->toBeTrue()
+		->and($choice(90, ['session:simple_device_perms' => 1]))->toBeTrue()
+		->and($choice(60, ['session:config_auth_method' => 0]))->toBeTrue();
+
+	expect($save(['task_item_id' => 60]))->toBe(management_denied('graphs'))
+		->and($save(['task_item_id' => 60, 'graph_template_item_id' => 8]))->toBe(management_denied('graphs'))
+		->and($save(['task_item_id' => 90]))->toBe(management_denied('graphs'))
+		->and($save(['task_item_id' => 50]))->toBe(management_result())
+		->and($save(['task_item_id' => 70, 'graph_template_item_id' => 8]))->toBe(management_result())
+		// graph item 9 holds data source item 60
+		->and($save(['task_item_id' => 60, 'graph_template_item_id' => 9]))->toBe(management_result())
+		->and($save(['task_item_id' => 60, 'session:simple_device_perms' => 1]))->toBe(management_result());
+});
+
+test('the Device choices of the Graph and Data Source forms follow the Devices the user may use', function () : void {
+	$where = static fn (array $session = []) : array => management_access('device_choices', $session)['where'];
+
+	expect($where())->toBe(['id IN (10)', 'dl.host_id IN (10, 0)'])
+		// the rows without a Device are open to a user who may use a Device
+		->and($where(['session:no_devices' => 1]))->toBe(['1 = 0', '1 = 0'])
+		// the Devices are read once for a request
+		->and(management_access('device_choices')['lookups'])->toBe(1)
+		// nothing is added for a user without Device restrictions, or without authentication
+		->and($where(['session:simple_device_perms' => 1]))->toBe(['', ''])
+		->and($where(['session:config_auth_method' => 0]))->toBe(['', '']);
+});
+
 test('graph and data source edit, save, item and change device requests stop at the check', function () : void {
 	foreach ([
 		['graphs_form_save', ['local_graph_id' => 2, 'host_id' => 20]],

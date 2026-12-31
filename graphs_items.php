@@ -125,14 +125,14 @@ function form_save() {
 			exit;
 		}
 
-		/* the existing item, or the graph of a new one, says which template is in use */
+		/* the existing item, or the graph of a new one, says which template is in use and which Data Source is held */
 		if (!isempty_request_var('graph_template_item_id')) {
-			$source = db_fetch_row_prepared('SELECT graph_template_id, local_graph_template_item_id
+			$source = db_fetch_row_prepared('SELECT graph_template_id, local_graph_template_item_id, task_item_id
 				FROM graph_templates_item
 				WHERE id = ?',
 				array(get_request_var('graph_template_item_id')));
 		} else {
-			$source = db_fetch_row_prepared('SELECT graph_template_id, 0 AS local_graph_template_item_id
+			$source = db_fetch_row_prepared('SELECT graph_template_id, 0 AS local_graph_template_item_id, 0 AS task_item_id
 				FROM graph_local
 				WHERE id = ?',
 				array(get_request_var('local_graph_id')));
@@ -142,6 +142,15 @@ function form_save() {
 			raise_message('graph_mismatch', __('The Graph no longer exists or does not match this form.'), MESSAGE_LEVEL_ERROR);
 
 			header('Location: graphs.php?header=false');
+			exit;
+		}
+
+		/* an item may keep the Data Source it holds, and take only one the user may use */
+		if ((int) get_nfilter_request_var('task_item_id') != $source['task_item_id'] && !is_graph_item_data_source_allowed(get_nfilter_request_var('task_item_id'))) {
+			raise_message('permission_denied');
+
+			/* the full page, which the console's AJAX loader also takes its content from */
+			header('Location: graphs.php');
 			exit;
 		}
 
@@ -431,15 +440,20 @@ function item_edit() {
 
 	$id = (!isempty_request_var('id') ? '&id=' . get_request_var('id') : '');
 
-	$host = db_fetch_row_prepared('SELECT hostname
-		FROM host
-		WHERE id = ?',
-		array(get_request_var('host_id')));
+	/* a user with Device restrictions chooses among the Data Sources that the save accepts */
+	$devices_where = get_manageable_devices_where('dl.host_id', true);
 
-	if (empty($host['hostname'])) {
+	/* the list offers the Data Sources of a disabled Device, so the heading names it whatever "Hide Disabled Devices" says */
+	if ($devices_where != '' && get_request_var('host_id') > 0 && !is_device_allowed(get_request_var('host_id'), 0, false)) {
+		$hostname = __('Restricted');
+	} else {
+		$hostname = db_fetch_cell_prepared('SELECT hostname FROM host WHERE id = ?', array(get_request_var('host_id')));
+	}
+
+	if (empty($hostname)) {
 		$header = __('Data Sources [No Device]');
 	} else {
-		$header = __esc('Data Sources [%s]', $host['hostname']);
+		$header = __esc('Data Sources [%s]', $hostname);
 	}
 
 	html_start_box($header, '100%', '', '3', 'center', '');
@@ -511,6 +525,10 @@ function item_edit() {
 		$sql_where .= ($sql_where != '' ? ' AND ':'') . 'dl.data_template_id=' . get_request_var('data_template_id');
 	}
 
+	if ($devices_where != '') {
+		$sql_where .= ($sql_where != '' ? ' AND ' : '') . $devices_where;
+	}
+
 	if (!isempty_request_var('id')) {
 		/* only an item of the graph whose permission was checked; another one is drawn as a new item */
 		$template_item = db_fetch_row_prepared('SELECT *
@@ -538,7 +556,8 @@ function item_edit() {
 	/* by default, select the LAST DS chosen to make everyone's lives easier */
 	$task_item_callback = false;
 
-	if (!isempty_request_var('local_graph_id')) {
+	/* without a Graph the field keeps its list of every Data Source, which a user with Device restrictions is not offered */
+	if (!isempty_request_var('local_graph_id') || $devices_where != '') {
 		$struct_graph_item['task_item_id']['default'] = 0;
 
 		if (isset($template_item['task_item_id'])) {

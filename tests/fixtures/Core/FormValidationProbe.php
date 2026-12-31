@@ -525,6 +525,11 @@ try {
 				return 'modern';
 			}
 
+			/* the user of this probe has no Device restrictions */
+			function get_manageable_devices_where($column, $no_device = false) {
+				return '';
+			}
+
 			function html_end_box(...$args) {
 			}
 

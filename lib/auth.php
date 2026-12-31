@@ -1357,6 +1357,104 @@ function get_allowed_device_description($device_id, $column = 'description') {
 }
 
 /**
+ * Determines whether the current user may choose a Data Source for a Graph Item. The Data
+ * Source of a Device needs permission for that Device, as the Data Source choices of the Graph
+ * Item form do, and one without a Device needs permission for any Device, as the Data Source
+ * lookup of that form does. A reference that names no Data Source is refused, since it cannot
+ * be checked; 0 is the value for none. The "Hide Disabled Devices" setting is a display choice
+ * and does not apply. A user without Device restrictions may choose any value, as before. The
+ * Data Sources page (data_source_authorized()) lets a user without a permitted Device edit a
+ * Data Source that has no Device, while attaching one to a Graph needs a permitted Device, as
+ * the lookup requires. Used by graphs.php and graphs_items.php.
+ *
+ * @param int $task_item_id The Data Source Item the Graph Item is to use, or 0 for none.
+ *
+ * @return bool True when the user may choose the Data Source.
+ */
+function is_graph_item_data_source_allowed($task_item_id) {
+	$task_item_id = (int) $task_item_id;
+
+	if ($task_item_id <= 0 || read_config_option('auth_method') == 0
+		|| (isset($_SESSION['sess_user_id']) && get_simple_device_perms($_SESSION['sess_user_id']))) {
+		return true;
+	}
+
+	$sources = db_fetch_assoc_prepared('SELECT dl.host_id
+		FROM data_template_rrd AS dtr
+		INNER JOIN data_local AS dl
+		ON dl.id = dtr.local_data_id
+		WHERE dtr.id = ?',
+		array($task_item_id));
+
+	/* a failed query, and a reference that names no Data Source, allow nothing */
+	if (!is_array($sources) || !cacti_sizeof($sources)) {
+		return false;
+	}
+
+	/* without a Device the user needs any Device, by the Devices the lists use and not by a cached count of them */
+	if ($sources[0]['host_id'] == 0) {
+		return cacti_sizeof(get_manageable_device_ids()) > 0;
+	}
+
+	return is_device_allowed($sources[0]['host_id'], 0, false);
+}
+
+/**
+ * Returns the IDs of the Devices the current user may use in the management of Graphs and Data
+ * Sources. The "Hide Disabled Devices" setting is a display choice and does not apply. A page
+ * asks more than once, and the Devices of a user do not change within a request, so they are
+ * read once. Used by is_graph_item_data_source_allowed() and get_manageable_devices_where(),
+ * which leave out a user without Device restrictions first.
+ *
+ * @return array The Device IDs, as integers.
+ */
+function get_manageable_device_ids() {
+	static $allowed = array();
+
+	$user_id = isset($_SESSION['sess_user_id']) ? (int) $_SESSION['sess_user_id'] : 0;
+
+	if (!isset($allowed[$user_id])) {
+		$total_rows = -1;
+
+		$allowed[$user_id] = array_map('intval', array_column(get_allowed_devices('', '', '', $total_rows, 0, 0, false), 'id'));
+	}
+
+	return $allowed[$user_id];
+}
+
+/**
+ * Returns the SQL condition that keeps a list to the Devices the current user may use in the
+ * management of Graphs and Data Sources, which are the Devices that their saves accept. The
+ * "Hide Disabled Devices" setting is a display choice and does not apply. A user without Device
+ * restrictions gets no condition, so their lists do not change. Used by graphs.php,
+ * graphs_items.php, data_sources.php and lib/html_form_template.php.
+ *
+ * @param string $column    The column that holds the Device ID. Never pass request data.
+ * @param bool   $no_device True to keep the rows that have no Device, which are open to a
+ *                          user who may use a Device.
+ *
+ * @return string The condition, or an empty string when there is nothing to limit.
+ */
+function get_manageable_devices_where($column, $no_device = false) {
+	if (read_config_option('auth_method') == 0
+		|| (isset($_SESSION['sess_user_id']) && get_simple_device_perms($_SESSION['sess_user_id']))) {
+		return '';
+	}
+
+	$device_ids = get_manageable_device_ids();
+
+	if (!cacti_sizeof($device_ids)) {
+		return '1 = 0';
+	}
+
+	if ($no_device) {
+		$device_ids[] = 0;
+	}
+
+	return "$column IN (" . implode(', ', $device_ids) . ')';
+}
+
+/**
  * Determines whether the current user is allowed to view a certain graph template. Used as part
  * of Cacti's lib functionality.
  *
