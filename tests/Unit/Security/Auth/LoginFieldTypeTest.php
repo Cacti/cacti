@@ -23,6 +23,15 @@ require_once dirname(__DIR__, 4) . '/include/global_constants.php';
 require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/auth.php', 'auth_get_username', __NAMESPACE__);
 
+beforeEach(function () : void {
+	// the login form is posted
+	$_SERVER['REQUEST_METHOD'] = 'POST';
+});
+
+afterEach(function () : void {
+	unset($_SERVER['REQUEST_METHOD']);
+});
+
 function read_config_option(string $name) : mixed {
 	return AUTH_METHOD_CACTI;
 }
