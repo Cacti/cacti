@@ -526,6 +526,45 @@ switch ($mode) {
 		check($document !== false && (string) $document->hash_04->xml_path === '<path_cacti>/resource/snmp_queries/interface.xml', 'The copied XML parses');
 
 		break;
+	case 'export-package-failure':
+		\cacti_fixture_source_function($root . '/package.php', 'form_save', __NAMESPACE__);
+
+		function top_header() : void {
+		}
+
+		function bottom_footer() : void {
+		}
+
+		function get_export_hash(string $type, mixed $id) : string {
+			return 'hash';
+		}
+
+		function save_packager_metadata(string $hash, array $info) : bool {
+			return false;
+		}
+
+		$GLOBALS['fixture']['request'] = ['export_type' => 'graph_template', 'export_item_id' => '1'];
+		$GLOBALS['fixture']['xml']     = "<cacti><hash_04>\n\t<xml_path>&lt;path_cacti&gt;/resource/snmp_queries/interface.xml</xml_path>\n\t<name>A &amp; B</name>\n</hash_04></cacti>";
+
+		ob_start();
+		register_shutdown_function(static function () : void {
+			$html = (string) ob_get_clean();
+
+			// outside a pre block a browser collapses the line breaks and tabs of the XML
+			check(preg_match('#<pre>(.*)</pre>#s', $html, $match) === 1, 'The failed export prints the XML in a pre block');
+
+			$shown = html_entity_decode($match[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+			check($shown === $GLOBALS['fixture']['xml'], 'The page shows the exact exported XML');
+
+			print "PASS: export-package-failure\n";
+		});
+
+		form_save();
+
+		check(false, 'A failed metadata save ends the request');
+
+		break;
 	case 'snmp-option-results':
 		\cacti_fixture_source_function($root . '/automation_snmp.php', 'automation_import_process', __NAMESPACE__);
 
