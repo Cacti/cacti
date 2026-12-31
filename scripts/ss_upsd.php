@@ -98,6 +98,50 @@ function ss_upsd_time_on_battery($tonbatt, $on_battery) {
 }
 
 /**
+ * Clear the SNMP values that the UPS did not give in the last poll. UPS Monitor lists
+ * their names in snmp_skipped but keeps the old values, and 1.x never asks for a listed
+ * value again. A name can start with ?, and the last one can be cut when the list fills
+ * its 255 character column.
+ *
+ * @param array<string, mixed> $row The apcupsd_ups_stats row with snmp_skipped
+ *
+ * @return array<string, mixed> The row with null for each listed value
+ */
+function ss_upsd_clear_skipped($row) {
+	$columns = [
+		'AMBTEMP'  => 'ups_ambtemp',
+		'BATTV'    => 'ups_battery_voltage',
+		'BCHARGE'  => 'ups_battery_charge',
+		'HITRANS'  => 'ups_hitrans',
+		'ITEMP'    => 'ups_internal_temp',
+		'LINEFREQ' => 'ups_line_frequency',
+		'LINEV'    => 'ups_line_voltage',
+		'LOADPCT'  => 'ups_load_percent',
+		'LOTRANS'  => 'ups_lowtrans',
+		'MAXLINEV' => 'ups_max_line_voltage',
+		'MINLINEV' => 'ups_min_line_voltage',
+		'NOMBATTV' => 'ups_nominal_batt_voltage',
+		'NOMINV'   => 'ups_nominal_voltage',
+		'NOMPOWER' => 'ups_nominal_power',
+		'OUTPUTV'  => 'ups_output_voltage',
+		'STATUS'   => 'ups_status',
+		'TIMELEFT' => 'ups_timeleft',
+		'TONBATT'  => 'ups_tonbatt'
+	];
+
+	$skipped = explode(',', str_replace('?', '', (string) $row['snmp_skipped']));
+	$cut     = strlen((string) $row['snmp_skipped']) >= 255 ? (string) end($skipped) : '';
+
+	foreach ($columns as $name => $column) {
+		if (in_array($name, $skipped, true) || ($cut !== '' && strpos($name, $cut) === 0)) {
+			$row[$column] = null;
+		}
+	}
+
+	return $row;
+}
+
+/**
  * Return the values for one apcupsd graph template.
  *
  * @param string     $function The upsd_* metric group to return
@@ -110,19 +154,41 @@ function ss_upsd($function, $host_id) {
 
 	// the tables only exist when the apcupsd plugin is installed; no row cache, it would go stale in the script server
 	if (db_table_exists('apcupsd_ups', false) && db_table_exists('apcupsd_ups_stats', false)) {
-		$ups_id = db_fetch_cell_prepared('SELECT id
-			FROM apcupsd_ups
-			WHERE host_id = ?',
-			[(int) $host_id]);
+		// Count owners before testing freshness. A failed or never-polled
+		// second UPS still makes this host ambiguous. Do not cache live rows.
+		$rows = db_fetch_assoc_prepared("SELECT stats.*, ups.type_id, ups.status, ups.error_message, ups.snmp_skipped,
+			UNIX_TIMESTAMP() - UNIX_TIMESTAMP(ups.last_updated) AS sample_age
+			FROM apcupsd_ups AS ups
+			LEFT JOIN apcupsd_ups_stats AS stats ON stats.ups_id = ups.id
+			WHERE ups.host_id = ? AND ups.host_id > 0 AND ups.enabled = 'on'
+			LIMIT 2", [(int) $host_id]);
 
-		if ($ups_id > 0) {
-			$stats = db_fetch_row_prepared('SELECT *
-				FROM apcupsd_ups_stats
-				WHERE ups_id = ?',
-				[$ups_id]);
+		if (cacti_sizeof($rows) === 1) {
+			$row      = $rows[0];
+			$interval = (int) read_config_option('poller_interval') ?: 300;
 
-			if (is_array($stats)) {
-				$output = $stats;
+			// UPS Monitor 1.x, known by its ups_dispsw column, never clears an error
+			// and keeps no update time for an SNMP UPS. It dates every SNMP poll in
+			// ups_end_rec, and leaves status 3 when it found the UPS up.
+			if (array_key_exists('ups_dispsw', $row)) {
+				$row['error_message'] = '';
+
+				if ($row['type_id'] == 2) {
+					$row['sample_age'] = $row['status'] == 3 ? time() - strtotime((string) $row['ups_end_rec']) : null;
+				} elseif ($row['status'] != 3 && in_array($row['ups_status'], ['ONLINE', 'ONLINE SLAVE'], true)) {
+					// a good poll with this text sets status 3, so the last poll failed
+					$row['sample_age'] = null;
+				}
+			}
+
+			if ($row['type_id'] == 2) {
+				$row = ss_upsd_clear_skipped($row);
+			}
+
+			// Status 1 also describes a valid on-battery observation.
+			if (isset($row['ups_id'], $row['sample_age']) && $row['status'] > 0 && ($row['status'] == 3 || (string) $row['error_message'] === '')
+				&& $row['sample_age'] >= 0 && $row['sample_age'] <= 2 * $interval) {
+				$output = $row;
 			}
 		}
 	}
