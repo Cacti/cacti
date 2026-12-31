@@ -8,12 +8,14 @@
             <file>../lib/CactiEmailChannel.php</file>
             <file>../lib/CactiNotification.php</file>
             <file>../lib/CactiRecipient.php</file>
+            <file>../lib/CactiWebhookChannel.php</file>
             <file>../lib/api_notification.php</file>
         </include>
     </source>
     <testsuites>
         <testsuite name="Notification API coverage">
             <file>Unit/Core/CactiNotificationApiTest.php</file>
+            <file>Unit/Core/CactiWebhookChannelTest.php</file>
         </testsuite>
     </testsuites>
 </phpunit>

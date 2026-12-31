@@ -2806,6 +2806,23 @@ $settings['mail'] = [
 		'max_length'    => '10',
 		'size'          => '5'
 	],
+	'notification_webhook_header' => [
+		'friendly_name' => __('Webhook Notification Options'),
+		'collapsible'   => 'true',
+		'method'        => 'spacer',
+	],
+	'notification_webhook_allow_http' => [
+		'friendly_name' => __('Allow Unencrypted Webhooks'),
+		'description'   => __('If checked, a notification webhook may use a plain http URL.  When unchecked, only https URLs are accepted.'),
+		'method'        => 'checkbox',
+		'default'       => '',
+	],
+	'notification_webhook_private_network' => [
+		'friendly_name' => __('Allow Webhooks to Private Networks'),
+		'description'   => __('If checked, a notification webhook may reach a host on a private or loopback address.  Link-local and other reserved addresses stay blocked.'),
+		'method'        => 'checkbox',
+		'default'       => '',
+	],
 	'settings_proxy_header' => [
 		'friendly_name' => __('Internet Proxy Settings'),
 		'collapsible'   => 'true',

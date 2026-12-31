@@ -13253,6 +13253,26 @@ msgid "Please enter the DNS timeout in milliseconds.  Cacti uses a PHP based DNS
 msgstr ""
 
 #: include/global_settings.php
+msgid "Webhook Notification Options"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Allow Unencrypted Webhooks"
+msgstr ""
+
+#: include/global_settings.php
+msgid "If checked, a notification webhook may use a plain http URL.  When unchecked, only https URLs are accepted."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Allow Webhooks to Private Networks"
+msgstr ""
+
+#: include/global_settings.php
+msgid "If checked, a notification webhook may reach a host on a private or loopback address.  Link-local and other reserved addresses stay blocked."
+msgstr ""
+
+#: include/global_settings.php
 msgid "Internet Proxy Settings"
 msgstr ""
 

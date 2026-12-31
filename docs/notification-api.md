@@ -23,8 +23,22 @@ $sent = api_notification_send(
 
 The recipient argument accepts the same email forms as Cacti's mailer, a
 Symfony `RecipientInterface`, or a list of Symfony recipients. The function
-returns `true` when every selected channel accepts every recipient. Delivery
-errors are logged to the `NOTIFIER` facility and return `false`.
+returns `true` when every selected channel accepts every recipient.
+
+Each channel is delivered on its own, so a failing channel does not stop the
+others. Each failure is logged to the `NOTIFIER` facility with its channel
+name, and the function returns `false`. To learn what each channel did, pass a
+variable for the optional `$delivered` argument. It is set to an array keyed by
+channel name; each entry has `delivered` (`true` or `false`) and any details the
+channel reported, such as the PagerDuty `dedup_key`:
+
+```php
+$sent = api_notification_send($subject, $body, $to, ['email', 'webhook'], $options, delivered: $delivered);
+
+if ($delivered['webhook']['delivered']) {
+	$key = $delivered['webhook']['dedup_key'] ?? null;
+}
+```
 
 Email-specific options preserve the capabilities of Cacti's mailer:
 
@@ -78,6 +92,46 @@ if (function_exists('api_notification_email_supports_multiple_to')
 	// safe to pass the 'to' option
 }
 ```
+
+## Send a webhook
+
+The built-in `webhook` channel posts one JSON request per send to the URL in
+the `webhook` options, whatever the number of recipients:
+
+```php
+api_notification_send(
+	'Device unavailable',
+	'The core router is not responding.',
+	new Symfony\Component\Notifier\Recipient\NoRecipient(),
+	['webhook'],
+	[
+		'webhook' => [
+			'url'    => 'https://hooks.example.com/cacti',
+			'format' => 'slack',
+			'secret' => $secret,
+		],
+	]
+);
+```
+
+Supported webhook options are `url`, `format` (`generic`, `slack` or
+`pagerduty`), `timeout` (1 to 30 seconds), `secret` (adds an
+`X-Cacti-Signature-256` HMAC-SHA256 header), `event` and `metadata` for the
+generic format, and `routing_key`, `event_action`, `dedup_key` and `source`
+for PagerDuty.
+
+PagerDuty `event_action` is `trigger` (the default), `acknowledge` or
+`resolve`. A trigger sends a `dedup_key` only when you pass one; otherwise
+PagerDuty opens a new alert and returns its key, which `$delivered['webhook']['dedup_key']`
+reports. Store that key: `acknowledge` and `resolve` must pass the `dedup_key` of
+the alert they act on. An empty `source` falls back to the host name.
+
+Requests go through `cacti_http()`, which refuses loopback, private,
+link-local and reserved addresses and does not follow redirects. Two settings
+under Mail/Reporting/DNS/Proxy, both off by default, widen that:
+*Allow Unencrypted Webhooks* accepts `http` URLs, and *Allow Webhooks to
+Private Networks* accepts private and loopback addresses. A notification cannot
+change either one.
 
 ## Add a plugin channel
 
