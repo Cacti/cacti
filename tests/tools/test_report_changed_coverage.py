@@ -337,6 +337,24 @@ class CoverageEvidenceTest(unittest.TestCase):
     def test_css_import_fails_when_its_sheet_never_loaded(self):
         self.assertEqual(self.child_import_evaluate(loaded=False), 1)
 
+    def media_evaluate(self, used):
+        # Chromium never marks an @media header as used; the rules inside it show whether the query matched.
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = '.b { color: red; }\n@media (max-width: 9px) {\n\t.a { color: red; }\n}\n.c { color: red; }\n'
+            (root / 'a.css').write_text(source)
+            ranges = [{'start': source.index(rule), 'end': source.index(rule) + len('.a { color: red; }')} for rule in used]
+            (root / 'changed-coverage.json').write_text(json.dumps({'js': [], 'css': [{'url': 'http://fixture/a.css', 'text': source, 'ranges': ranges}]}))
+            arguments = ['gate', '--base', 'HEAD', '--language', 'css', '--minimum', '100', '--browser-root', str(root)]
+            with patch.object(GATE.Path, 'cwd', return_value=root), patch.object(GATE, 'added_lines', return_value={'a.css': {2}}), patch('sys.argv', arguments), redirect_stdout(io.StringIO()):
+                return GATE.main()
+
+    def test_media_query_is_covered_when_a_rule_inside_it_was_used(self):
+        self.assertEqual(self.media_evaluate(['.b', '.a']), 0)
+
+    def test_media_query_fails_when_only_rules_outside_it_were_used(self):
+        self.assertEqual(self.media_evaluate(['.b', '.c']), 1)
+
     def test_no_changed_lines_of_the_language_passes(self):
         # A PR that changes nothing in the gated language has nothing to cover,
         # so the gate must pass rather than fail closed on an empty report.

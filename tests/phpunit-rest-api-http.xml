@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Needs an installed Cacti and REST_API_E2E_BASE. Run with -d auto_prepend_file=tests/fixtures/RestApi/http_prepend.php. -->
+<phpunit beStrictAboutOutputDuringTests="false">
+	<php>
+		<ini name="error_reporting" value="-1"/>
+	</php>
+	<testsuites>
+		<testsuite name="REST API over HTTP">
+			<directory>integration/RestApi</directory>
+		</testsuite>
+	</testsuites>
+</phpunit>

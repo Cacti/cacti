@@ -94,7 +94,8 @@ require dirname(__DIR__, 3) . '/api/include/arrays.php';
 require dirname(__DIR__, 3) . '/api/include/router.php';
 
 $client_ip = '198.51.100.7';
-$router    = api_router();
+$open      = static fn (Request $request, Closure $next) : Response => $next($request);
+$router    = api_router($open, $open);
 
 $get = static function (string $uri) use ($router) : array {
 	$GLOBALS['calls'] = [];

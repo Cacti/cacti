@@ -1,5 +1,6 @@
 includes:
     - phpstan-baseline.neon
+    - api/include/rest/phpstan-types.neon
 
 parameters:
     level: 8

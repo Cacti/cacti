@@ -2898,6 +2898,151 @@ CREATE TABLE `queue_messages` (
 ) ENGINE=InnoDB COMMENT='Cacti asynchronous queue messages';
 
 --
+-- Table structure for table `rest_api_buckets`
+--
+
+CREATE TABLE `rest_api_buckets` (
+  `scope` varchar(64) NOT NULL,
+  `tokens` double NOT NULL default '0',
+  `updated` double NOT NULL default '0',
+  PRIMARY KEY (`scope`)
+) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='REST API token buckets (system, user, failed auth per IP)';
+
+--
+-- Table structure for table `rest_api_keys`
+--
+
+CREATE TABLE `rest_api_keys` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `user_id` int(10) unsigned NOT NULL default '0',
+  `name` varchar(64) NOT NULL default '',
+  `prefix` char(8) NOT NULL default '',
+  `secret_hash` char(64) NOT NULL default '',
+  `scopes` varchar(2048) NOT NULL default '*',
+  `allowed_cidrs` varchar(1024) NOT NULL default '',
+  `created` timestamp NOT NULL default CURRENT_TIMESTAMP,
+  `created_by` int(10) unsigned NOT NULL default '0',
+  `expires` datetime DEFAULT NULL,
+  `last_used` datetime DEFAULT NULL,
+  `last_ip` varchar(45) NOT NULL default '',
+  `last_path` varchar(255) NOT NULL default '',
+  `use_count` bigint(20) unsigned NOT NULL default '0',
+  `rotated_from` int(10) unsigned NOT NULL default '0',
+  `rotated_to` int(10) unsigned NOT NULL default '0',
+  `grace_until` datetime DEFAULT NULL,
+  `reminded` tinyint(3) unsigned NOT NULL default '0',
+  `revoked` char(2) NOT NULL default '',
+  `revoked_at` datetime DEFAULT NULL,
+  `revoked_by` int(10) unsigned NOT NULL default '0',
+  `revoked_reason` varchar(255) NOT NULL default '',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `prefix` (`prefix`),
+  KEY `user_id` (`user_id`)
+) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='REST API keys (secrets stored as HMAC only)';
+
+--
+-- Table structure for table `rest_api_locks`
+--
+
+CREATE TABLE `rest_api_locks` (
+  `name` varchar(191) NOT NULL,
+  `token` char(32) NOT NULL default '',
+  `expires` datetime NOT NULL,
+  PRIMARY KEY (`name`),
+  KEY `expires` (`expires`)
+) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='REST API write locks: one change at a time per object, so update guards hold';
+
+--
+-- Table structure for table `rest_api_operations`
+--
+
+CREATE TABLE `rest_api_operations` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `user_id` int(10) unsigned NOT NULL default '0',
+  `key_id` int(10) unsigned NOT NULL default '0',
+  `verb` varchar(64) NOT NULL default '',
+  `target` varchar(255) NOT NULL default '',
+  `params` text DEFAULT NULL,
+  `state` varchar(16) NOT NULL default 'queued',
+  `progress` tinyint(3) unsigned NOT NULL default '0',
+  `cancel_requested` char(2) NOT NULL default '',
+  `result` mediumtext DEFAULT NULL,
+  `error` text DEFAULT NULL,
+  `created` datetime NOT NULL,
+  `started` datetime DEFAULT NULL,
+  `ended` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `user_id` (`user_id`),
+  KEY `state` (`state`)
+) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='REST API long-running operations (AIP-151)';
+
+--
+-- Table structure for table `rest_api_plugin_resources`
+--
+
+CREATE TABLE `rest_api_plugin_resources` (
+  `plugin` varchar(64) NOT NULL,
+  `resource` varchar(64) NOT NULL,
+  `fingerprint` char(64) NOT NULL default '',
+  `approved` char(2) NOT NULL default '',
+  `approved_fp` char(64) NOT NULL default '',
+  `approved_by` int(10) unsigned NOT NULL default '0',
+  `approved_at` datetime DEFAULT NULL,
+  `last_error` varchar(512) NOT NULL default '',
+  `first_seen` timestamp NOT NULL default CURRENT_TIMESTAMP,
+  PRIMARY KEY (`plugin`,`resource`)
+) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='REST API plugin resource approvals';
+
+--
+-- Table structure for table `rest_api_requests`
+--
+
+CREATE TABLE `rest_api_requests` (
+  `key_id` int(10) unsigned NOT NULL,
+  `request_id` varchar(128) NOT NULL,
+  `fingerprint` char(64) NOT NULL default '',
+  `status` smallint(5) unsigned NOT NULL default '0',
+  `response` mediumtext DEFAULT NULL,
+  `created` datetime NOT NULL,
+  PRIMARY KEY (`key_id`,`request_id`),
+  KEY `created` (`created`)
+) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='REST API write requests by retry key (Idempotency-Key, AIP-155)';
+
+--
+-- Table structure for table `rest_api_usage`
+--
+
+CREATE TABLE `rest_api_usage` (
+  `ts_minute` datetime NOT NULL,
+  `key_id` int(10) unsigned NOT NULL default '0',
+  `user_id` int(10) unsigned NOT NULL default '0',
+  `resource` varchar(96) NOT NULL default '',
+  `ip` varchar(45) NOT NULL default '',
+  `requests` int(10) unsigned NOT NULL default '0',
+  `throttled` int(10) unsigned NOT NULL default '0',
+  `errors` int(10) unsigned NOT NULL default '0',
+  `bytes` bigint(20) unsigned NOT NULL default '0',
+  `msecs` bigint(20) unsigned NOT NULL default '0',
+  PRIMARY KEY (`ts_minute`,`key_id`,`resource`,`ip`),
+  KEY `user_ts` (`user_id`,`ts_minute`)
+) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='REST API usage aggregated per minute';
+
+--
+-- Table structure for table `rest_api_user_limits`
+--
+
+CREATE TABLE `rest_api_user_limits` (
+  `user_id` int(10) unsigned NOT NULL,
+  `rpm` int(10) unsigned NOT NULL default '0',
+  `burst` int(10) unsigned NOT NULL default '0',
+  `blocked` char(2) NOT NULL default '',
+  `notes` varchar(255) NOT NULL default '',
+  `updated` timestamp NOT NULL default CURRENT_TIMESTAMP,
+  `updated_by` int(10) unsigned NOT NULL default '0',
+  PRIMARY KEY (`user_id`)
+) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='REST API per user rate limit overrides';
+
+--
 -- Table structure for table `settings`
 --
 
@@ -3306,6 +3451,9 @@ INSERT INTO user_auth_realm VALUES (26,1);
 INSERT INTO user_auth_realm VALUES (27,1);
 INSERT INTO user_auth_realm VALUES (28,1);
 INSERT INTO user_auth_realm VALUES (29,1);
+INSERT INTO user_auth_realm VALUES (30,1);
+INSERT INTO user_auth_realm VALUES (31,1);
+INSERT INTO user_auth_realm VALUES (32,1);
 INSERT INTO user_auth_realm VALUES (101,1);
 INSERT INTO user_auth_realm VALUES (1043,1);
 

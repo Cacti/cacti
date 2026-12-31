@@ -64,6 +64,7 @@ final class LegacyCommandMap {
 		'refresh_csrf'                      => 'security:refresh-csrf',
 		'remove_broken_graphs'              => 'graph:remove-broken',
 		'remove_device'                     => 'device:remove',
+		'rest_api'                          => 'rest-api:manage',
 		'remove_graphs'                     => 'graph:remove',
 		'removespikes'                      => 'rrd:remove-spikes',
 		'reorder_data_query'                => 'data-query:reorder',

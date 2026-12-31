@@ -211,6 +211,40 @@ final class Request {
 		);
 	}
 
+	/**
+	 * The same request with other query parameters.
+	 *
+	 * @param array<string, mixed> $query
+	 */
+	public function withQuery(array $query) : self {
+		return new self(
+			$this->method,
+			$this->path,
+			$query,
+			$this->post,
+			$this->headers,
+			$this->server,
+			$this->body,
+			$this->params
+		);
+	}
+
+	/**
+	 * The same request for another path, such as the one below a front controller.
+	 */
+	public function withPath(string $path) : self {
+		return new self(
+			$this->method,
+			$path,
+			$this->query,
+			$this->post,
+			$this->headers,
+			$this->server,
+			$this->body,
+			$this->params
+		);
+	}
+
 	public function clientIp() : string {
 		if (function_exists('get_client_addr')) {
 			$addr = get_client_addr();

@@ -1395,14 +1395,17 @@ $user_auth_realms = [
 	22   => __('Reports Creation'),
 	27   => __('Show Graph Action Icons'),
 	28   => __('Show User Help Links'),
+	30   => __('REST API User'),
+	31   => __('REST API Administration'),
+	32   => __('REST API Edit'),
 	101  => __('Plugin Administration')
 ];
 
 $user_auth_roles = [
-	__('Normal User')            => [7, 19, 20, 22, 24, 25, 27, 28],
+	__('Normal User')            => [7, 19, 20, 22, 24, 25, 27, 28, 30],
 	__('Template Editor')        => [8, 2, 9, 10, 11, 12, 13, 14, 16, 17, 29],
-	__('General Administration') => [8, 3, 4, 5, 23, 1043],
-	__('System Administration')  => [8, 15, 26, 1, 18, 21, 101]
+	__('General Administration') => [8, 3, 4, 5, 23, 1043, 32],
+	__('System Administration')  => [8, 15, 26, 1, 18, 21, 101, 31]
 ];
 
 $user_auth_realm_filenames = [
@@ -1463,6 +1466,7 @@ $user_auth_realm_filenames = [
 	'auth_profile.php'           => 20,
 	'auth_changepassword.php'    => -1,
 	'reports.php'                => 22,
+	'rest_api.php'               => 30,
 	'automation_graph_rules.php' => 23,
 	'automation_tree_rules.php'  => 23,
 	'automation_templates.php'   => 23,
@@ -2906,6 +2910,12 @@ $navigation = [
 		'mapping' => 'index.php',
 		'url'     => 'package_keys.php',
 		'level'   => '1'
+	],
+	'rest_api.php:' => [
+		'title'   => __('API'),
+		'mapping' => '',
+		'url'     => 'rest_api.php',
+		'level'   => '0'
 	],
 	'reports.php:' => [
 		'title'   => __('Reporting'),
