@@ -196,6 +196,14 @@ function cdef_is_in_use(int $id, array $ids) : bool {
 	return false;
 }
 
+function graph_management_selected_items(array $ids) : array {
+	return $ids;
+}
+
+function get_manageable_data_sources(array $ids) : array {
+	return $ids;
+}
+
 function data_source_authorized(int $id) : bool {
 	return true;
 }
