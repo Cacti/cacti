@@ -40,6 +40,13 @@ if (($argv[1] ?? '') === '--run') {
 		cacti_fixture_source_function($root . '/include/global_languages.php', $function, '');
 	}
 
+	// Replace the CLI bootstrap without querying the database for its version.
+	require_once $root . '/include/vendor/autoload.php';
+
+	function get_cacti_cli_version(): string {
+		return 'test';
+	}
+
 	// Settings and the log need a configured installation.
 	function read_config_option($name, $force = false) {
 		return $GLOBALS['settings'][$name] ?? '';

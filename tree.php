@@ -85,6 +85,8 @@ if (grv('action') != '') {
 }
 
 if (in_array(grv('action'), [
+	'copy_node', 'create_node', 'delete_node',
+	'move_node', 'rename_node',
 	'sortasc', 'sortdesc', 'ajax_dnd',
 	'lock', 'unlock', 'set_host_sort',
 	'set_branch_sort',
@@ -181,7 +183,9 @@ switch (grv('action')) {
 			exit;
 		}
 
-		api_tree_copy_node(grv('tree_id'), grv('id'), grv('parent'), grv('position'));
+		if (!api_tree_copy_node(grv('tree_id'), grv('id'), grv('parent'), grv('position')) && http_response_code() < 400) {
+			http_response_code(409);
+		}
 
 		break;
 	case 'create_node':
@@ -192,7 +196,9 @@ switch (grv('action')) {
 			exit;
 		}
 
-		api_tree_create_node(grv('tree_id'), grv('id'), grv('position'), gnrv('text'));
+		if (!api_tree_create_node(grv('tree_id'), grv('id'), grv('position'), gnrv('text')) && http_response_code() < 400) {
+			http_response_code(409);
+		}
 
 		break;
 	case 'delete_node':
@@ -214,7 +220,9 @@ switch (grv('action')) {
 			exit;
 		}
 
-		api_tree_move_node(grv('tree_id'), grv('id'), grv('parent'), grv('position'));
+		if (!api_tree_move_node(grv('tree_id'), grv('id'), grv('parent'), grv('position'))) {
+			http_response_code(409);
+		}
 
 		break;
 	case 'rename_node':
@@ -630,15 +638,6 @@ function form_save() : void {
 			tree_require_edit_permission((int) grv('id'));
 		}
 
-		if (gfrv('id') > 0) {
-			$prev_order = db_fetch_cell_prepared('SELECT sort_type
-				FROM graph_tree
-				WHERE id = ?',
-				[grv('id')]);
-		} else {
-			$prev_order = 1;
-		}
-
 		$save['id']            = grv('id');
 		$save['name']          = form_input_validate(gnrv('name'), 'name', '', false, 3);
 		$save['sort_type']     = form_input_validate(gnrv('sort_type'), 'sort_type', '', true, 3);
@@ -657,17 +656,28 @@ function form_save() : void {
 		}
 
 		if (!is_error_message()) {
-			$tree_id = sql_save($save, 'graph_tree');
+			$existing = (int) $save['id'];
+			$tree_id  = false;
+
+			if (!$existing || api_tree_acquire_write_lock($existing)) {
+				try {
+					$prev_order = $existing ? db_fetch_cell_prepared('SELECT sort_type FROM graph_tree WHERE id = ?', [$existing]) : null;
+					$tree_id    = sql_save($save, 'graph_tree');
+
+					if ($tree_id && $existing && $save['sort_type'] != $prev_order && $save['sort_type'] != TREE_ORDERING_NONE) {
+						api_tree_sort_branch(0, $tree_id);
+						set_config_option('time_last_change_branch', time());
+						reset_tree_visible_branches();
+					}
+				} finally {
+					if ($existing) {
+						api_tree_release_write_lock($existing);
+					}
+				}
+			}
 
 			if ($tree_id) {
 				raise_message(1);
-
-				// sort the tree using the algorithm chosen by the user
-				if ($save['sort_type'] != $prev_order) {
-					if ($save['sort_type'] != TREE_ORDERING_NONE) {
-						api_tree_sort_branch(0, $tree_id);
-					}
-				}
 
 				if (empty($save['id'])) {
 					/**
@@ -717,8 +727,11 @@ function form_actions() : void {
 
 		if ($selected_items != false && $tree_in !== '') {
 			if (gnrv('drp_action') == '1') { // delete
-				db_execute_prepared("DELETE FROM graph_tree WHERE id IN ($tree_in)", $tree_params);
-				db_execute_prepared("DELETE FROM graph_tree_items WHERE graph_tree_id IN ($tree_in)", $tree_params);
+				foreach ($tree_params as $tree_id) {
+					if (!api_tree_delete_tree((int) $tree_id)) {
+						raise_message(2);
+					}
+				}
 
 				/**
 				 * Save the last time a tree or branch was created/updated
@@ -922,135 +935,7 @@ function tree_edit(bool $partial = false) : void {
 	}
 
 	if (!ierv('id')) {
-		print "<table class='treeTable' style='width:100%;'>\n";
-
-		print "<tr class='even' id='tree_filter'>\n";
-		print "<td colspan='4'>";
-		print '<table><tr><td>' . __('Display') . '</td>';
-		print "<td>\n";
-		print "<select id='element'>\n";
-		print "<option id='0'>" . __('All') . '</option>';
-		print "<option id='1'>" . __('Sites') . '</option>';
-		print "<option id='2'>" . __('Devices') . '</option>';
-		print "<option id='3'>" . __('Graphs') . '</option>';
-		print '</select></td></tr></table></td></tr>';
-
-		print "<tr class='tableRow'><td class='treeArea'>\n";
-
-		html_start_box(__('Tree Items'), '100%', false, 3, 'center', '');
-
-		print "<tr class='tableRow'><td style='padding:7px;'><div id='ctree'></div></td></tr>\n";
-
-		html_end_box();
-
-		print "</td><td class='treeItemsArea treeItemsAreaSite'>\n";
-
-		html_start_box(__('Available Sites'), '100%', false, 3, 'center', '');
-
-		?>
-		<tr class='even noprint'>
-			<td>
-			<form id='form_tree_sites' action='tree.php'>
-				<table role='presentation' class='filterTable'>
-					<tr>
-						<td>
-							<label for='sfilter'><?php print __('Search'); ?></label>
-						</td>
-						<td>
-							<input type='text' class='ui-state-default ui-corner-all' id='sfilter' name='sfilter' size='25' value='<?php print htmlerv('sfilter'); ?>'>
-						</td>
-					</tr>
-				</table>
-			</form>
-			</td>
-		</tr>
-		<?php
-
-		html_end_box(false);
-
-		$display_text = [__('Site Name')];
-
-		html_start_box('', '100%', false, 3, 'center', '');
-		html_header($display_text);
-
-		print "<tr class='tableRow'><td style='padding:7px;'><div id='sites' style='display:none;'>\n";
-		display_sites();
-		print "</div></td></tr>\n";
-
-		html_end_box();
-
-		print "</td><td class='treeItemsArea treeItemsAreaDevice'>\n";
-
-		html_start_box(__('Available Devices'), '100%', false, 3, 'center', '');
-
-		?>
-		<tr class='even noprint'>
-			<td>
-			<form id='form_tree_devices' action='tree.php'>
-				<table role='presentation' class='filterTable'>
-					<tr>
-						<td>
-							<label for='hfilter'><?php print __('Search'); ?></label>
-						</td>
-						<td>
-							<input type='text' class='ui-state-default ui-corner-all' id='hfilter' name='hfilter' size='25' value='<?php print htmlerv('hfilter'); ?>'>
-						</td>
-					</tr>
-				</table>
-			</form>
-			</td>
-		</tr>
-		<?php
-
-		html_end_box(false);
-
-		$display_text = [__('Device Description')];
-
-		html_start_box('', '100%', false, 3, 'center', '');
-		html_header($display_text);
-
-		print "<tr class='tableRow'><td style='padding:7px;'><div id='hosts' style='display:none;'>\n";
-		display_hosts();
-		print "</div></td></tr>\n";
-
-		html_end_box();
-
-		print "</td><td class='treeItemsArea treeItemsAreaGraph'>\n";
-
-		html_start_box(__('Available Graphs'), '100%', false, 3, 'center', '');
-
-		?>
-		<tr class='even noprint'>
-			<td>
-			<form id='form_tree_graphs' action='tree.php'>
-				<table role='presentation' class='filterTable'>
-					<tr>
-						<td>
-							<label for='gfilter'><?php print __('Search'); ?></label>
-						</td>
-						<td>
-							<input type='text'  class='ui-state-default ui-corner-all' id='gfilter' name='gfilter' size='25' value='<?php print htmlerv('gfilter'); ?>'>
-						</td>
-					</tr>
-				</table>
-			</form>
-			</td>
-		</tr>
-		<?php
-		html_end_box(false);
-
-		$display_text = [__('Graph Name')];
-
-		html_start_box('', '100%', false, 3, 'center', '');
-		html_header($display_text);
-
-		print "<tr class='tableRow'><td style='padding:7px;'><div id='graphs' style='display:none;'>\n";
-		display_graphs();
-		print "</div></td></tr>\n";
-
-		html_end_box();
-
-		print "</td></tr></table>\n";
+		tree_edit_items();
 
 		?>
 		<script type='text/javascript'>
@@ -1395,7 +1280,10 @@ function tree_edit(bool $partial = false) : void {
 			})
 			.on('move_node.jstree', function (e, data) {
 				$.post('?action=move_node', { 'id' : data.node.id, 'tree_id' : $('#id').val(), 'parent' : data.parent, 'position' : data.position, '__csrf_magic' : csrfMagicToken })
-					.always(function () {
+					.fail(function () {
+						data.instance.refresh();
+					})
+					.done(function () {
 						var st = data.instance.get_state();
 						data.instance.load_node(data.instance.get_parent(data.node.id), function () { this.set_state(st); });
 					});

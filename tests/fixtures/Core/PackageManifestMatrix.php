@@ -52,7 +52,8 @@ function cacti_log($message, $output = false, $environ = 'CMDPHP') {
 foreach (['package_repo_filename_valid', 'import_package_max_bytes', 'import_package_within_size_limit', 'import_package_get_details', 'import_get_package_info', 'import_read_package_data'] as $function) {
 	\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/import.php', $function, __NAMESPACE__);
 }
-\cacti_fixture_source_function(dirname(__DIR__, 3) . '/package_import.php', 'get_repo_file', __NAMESPACE__);
+\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/package_import.php', 'get_repo_file', __NAMESPACE__);
+\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/package_import.php', 'get_repo_manifest_file', __NAMESPACE__);
 $token = bin2hex(random_bytes(16));
 $count = 0;
 
@@ -125,6 +126,29 @@ try {
 	symlink($outside, $repository . '/escape.xml.gz');
 	$GLOBALS['manifest_repo'] = ['repo_type' => 1, 'repo_location' => $repository, 'name' => 'Fixture'];
 
+	$manifest                     = $repository . '/package.manifest';
+	$GLOBALS['manifest_messages'] = [];
+
+	if (get_repo_file('7') !== false || $GLOBALS['manifest_messages'] !== [['repo_missing', MESSAGE_LEVEL_ERROR]]) {
+		throw new \RuntimeException('Missing local manifest did not report an error');
+	}
+	$count++;
+
+	file_put_contents($manifest, '{"manifest":[]}');
+
+	if (get_repo_manifest_file('7') !== '{"manifest":[]}') {
+		throw new \RuntimeException('Local manifest contents did not reach the importer');
+	}
+	$count++;
+
+	file_put_contents($manifest, '');
+	$GLOBALS['manifest_messages'] = [];
+
+	if (get_repo_file('7') !== false || $GLOBALS['manifest_messages'] !== [['repo_exists', MESSAGE_LEVEL_ERROR]]) {
+		throw new \RuntimeException('Empty local manifest did not report an error');
+	}
+	$count++;
+
 	foreach (['inside.xml.gz' => 'inside repository', 'linked.xml.gz' => 'inside repository', 'escape.xml.gz' => false] as $name => $expected) {
 		if (get_repo_file('7', $name, true) !== $expected) {
 			throw new \RuntimeException('Repository link containment failed');
@@ -132,7 +156,7 @@ try {
 		$count++;
 	}
 } finally {
-	foreach (['escape.xml.gz', 'linked.xml.gz', 'inside.xml.gz'] as $name) {
+	foreach (['escape.xml.gz', 'linked.xml.gz', 'inside.xml.gz', 'package.manifest'] as $name) {
 		unlink($repository . '/' . $name);
 	}
 	rmdir($repository);

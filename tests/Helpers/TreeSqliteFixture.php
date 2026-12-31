@@ -122,6 +122,12 @@ if (!class_exists('TreeSqliteFixture')) {
 				host_grouping_type INTEGER NOT NULL DEFAULT 1,
 				sort_children_type INTEGER NOT NULL DEFAULT 0)");
 			$pdo->exec('CREATE INDEX gti_parent ON graph_tree_items (graph_tree_id, parent, position)');
+			$pdo->exec("CREATE TABLE reports_items (id INTEGER PRIMARY KEY, report_id INTEGER NOT NULL DEFAULT 0,
+				sequence INTEGER NOT NULL DEFAULT 0, item_type INTEGER NOT NULL DEFAULT 0, tree_id INTEGER NOT NULL DEFAULT 0,
+				branch_id INTEGER NOT NULL DEFAULT 0, tree_cascade TEXT NOT NULL DEFAULT '', graph_name_regexp TEXT NOT NULL DEFAULT '',
+				host_template_id INTEGER NOT NULL DEFAULT 0, host_id INTEGER NOT NULL DEFAULT 0, graph_template_id INTEGER NOT NULL DEFAULT 0,
+				local_graph_id INTEGER NOT NULL DEFAULT 0, timespan INTEGER NOT NULL DEFAULT 0, align INTEGER NOT NULL DEFAULT 1,
+				item_text TEXT NOT NULL DEFAULT '', font_size INTEGER NOT NULL DEFAULT 10)");
 			$pdo->exec("CREATE TABLE graph_tree (id INTEGER PRIMARY KEY, enabled TEXT NOT NULL DEFAULT 'on',
 				sort_type INTEGER NOT NULL DEFAULT 1, name TEXT NOT NULL DEFAULT '', sequence INTEGER NOT NULL DEFAULT 1)");
 			$pdo->exec("CREATE TABLE host (id INTEGER PRIMARY KEY, description TEXT NOT NULL DEFAULT '',

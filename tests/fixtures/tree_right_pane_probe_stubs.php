@@ -162,6 +162,8 @@ function html_end_box(bool $trailing_br = true, bool $div = false) : void {
 }
 
 function html_nav_bar(string $base_url, int $max_pages, int $current_page, int $rows_per_page, int $total_rows, int $colspan = 30, string $object = '', string $page_var = 'page', string $return_to = '', string $page_count = '') : string {
+	$GLOBALS['right_pane']['pager'] = $base_url;
+
 	return '';
 }
 

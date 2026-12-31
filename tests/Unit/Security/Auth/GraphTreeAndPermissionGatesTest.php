@@ -110,7 +110,7 @@ test('a session bound to a disabled guest account is ended without a guest pass-
 });
 
 test('permission changes from the command line reset cached permissions', function () use ($root) : void {
-	$source = file_get_contents($root . '/cli/add_perms.php');
+	$source = file_get_contents($root . '/lib/Console/Command/AddPermsCommand.php');
 
 	expect(strpos($source, 'reset_user_perms((int) $id);'))->toBeGreaterThan(strpos($source, 'REPLACE INTO user_auth_perms'));
 });

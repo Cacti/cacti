@@ -125,7 +125,7 @@ test('Archive discovery validates every dynamic table identifier', function () {
 	$boost = boostSource('lib/boost.php');
 
 	expect($boost)->toContain("preg_match('/^poller_output_boost_arch_\\d+$/D', \$table)");
-	expect($boost)->toContain('array_filter($tableNames, boost_is_valid_archive_table(...))');
+	expect($boost)->toContainPhp('array_filter($tableNames, boost_is_valid_archive_table(...))');
 });
 
 test('Remote tuples are quoted by their destination connection', function () {

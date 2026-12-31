@@ -49,6 +49,7 @@ $logrecon   = false;
 
 chdir(__DIR__);
 require_once('./include/cli_check.php');
+require_once(__DIR__ . '/lib/cli_flags.php');
 
 // install signal handlers for Linux/UNIX only
 if (function_exists('pcntl_signal')) {
@@ -59,7 +60,7 @@ if (function_exists('pcntl_signal')) {
 global $hostname, $debug;
 
 // process calling arguments
-$options = get_options();
+$options = cacti_daemon_options('display_help', 'display_version');
 
 if (isset($options['debug'])) {
 	$debug = true;
@@ -236,57 +237,6 @@ function run_poller() : void {
 
 	poller_enable_child_reaping();
 	exec_background_process($php_binary, $command);
-}
-
-/**
- * get_options
- */
-function get_options() : array {
-	$parms = $_SERVER['argv'];
-	array_shift($parms);
-
-	$options = [];
-
-	if (sizeof($parms)) {
-		$shortopts = 'VvHh';
-
-		$longopts = [
-			'foreground',
-			'debug',
-			'version',
-			'help'
-		];
-
-		$options = getopt($shortopts, $longopts);
-
-		foreach ($options as $arg => $value) {
-			switch($arg) {
-				case 'foreground':
-				case 'debug':
-					break;
-				case 'version':
-				case 'V':
-				case 'v':
-					display_version();
-
-					exit(0);
-				case 'help':
-				case 'H':
-				case 'h':
-					display_help();
-
-					exit(0);
-
-				default:
-					print "ERROR: Invalid Argument: ($arg)" . PHP_EOL . PHP_EOL;
-					display_help();
-
-					exit(1);
-			}
-		}
-	}
-
-	return $options;
 }
 
 /**

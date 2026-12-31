@@ -194,7 +194,7 @@ test('the installer imports packages without replacing shipped files', function 
 });
 
 test('console and CLI imports still replace files', function () {
-	foreach (['package_import.php', 'cli/import_package.php'] as $file) {
+	foreach (['package_import.php', 'lib/Console/Command/ImportPackageCommand.php'] as $file) {
 		$src = file_get_contents(CACTI_PATH_BASE . '/' . $file);
 
 		preg_match_all('/import_package\(([^;]*)\);/', $src, $calls);

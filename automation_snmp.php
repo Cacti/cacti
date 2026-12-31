@@ -233,10 +233,11 @@ function automation_import_process() : void {
 		$json_data = automation_validate_upload();
 	}
 
-	if (is_array($json_data) && cacti_sizeof($json_data) && isset($json_data['snmp'])) {
-		foreach ($json_data['snmp'] as $snmp) {
-			$return_data = array_merge_recursive($return_data, automation_snmp_option_import($snmp));
-		}
+	$option_sets = is_array($json_data) ? ($json_data['snmp'] ?? null) : null;
+
+	// anything but a list of option sets is reported as one that cannot be imported
+	foreach (is_array($option_sets) && cacti_sizeof($option_sets) ? $option_sets : [$option_sets] as $snmp) {
+		$return_data = array_merge_recursive($return_data, automation_snmp_option_import($snmp));
 	}
 
 	if (cacti_sizeof($return_data) && isset($return_data['success'])) {

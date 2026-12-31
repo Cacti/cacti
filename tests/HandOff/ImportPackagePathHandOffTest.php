@@ -35,66 +35,19 @@
  *      and the write proceeds at the expected path.
  */
 
-// --- replicate the guard hand-offs from import_package() ---
+require_once dirname(__DIR__, 2) . '/lib/import.php';
 
 /*
- * Mirrors the per-entry guard pipeline in lib/import.php so each
- * hand-off can be observed in isolation. Returns the absolute path
- * that would be written, or false if any stage rejected the entry.
- *
- * $writes captures attempted writes so tests can assert that rejected
- * entries never reach the fwrite() stage.
+ * Returns the path import_package() would write, or false if the entry is
+ * refused. $writes captures the attempted writes so tests can assert that
+ * refused entries never reach the write stage.
  */
 function importEntryHandOff(string $base, string $name, array &$writes): string|false {
-	$allowed_base_scripts  = realpath($base . '/scripts');
-	$allowed_base_resource = realpath($base . '/resource');
-	$normalized_scripts    = ($allowed_base_scripts === false) ? false : rtrim(str_replace('\\', '/', $allowed_base_scripts),  '/');
-	$normalized_resource   = ($allowed_base_resource === false) ? false : rtrim(str_replace('\\', '/', $allowed_base_resource), '/');
+	$filename = import_package_file_destination($name, $base) ?? false;
 
-	$normalized_name = str_replace('\\', '/', $name);
-
-	if (strpos($name, chr(0)) !== false || preg_match('#(^|/)\.\.(/|$)#', $normalized_name)) {
-		return false;
+	if ($filename !== false) {
+		$writes[] = $filename;
 	}
-
-	if (preg_match('#^([/\\\\]|[A-Za-z]:)#', $name)) {
-		return false;
-	}
-
-	if (!str_contains($name, 'scripts/') && !str_contains($name, 'resource/')) {
-		return false;
-	}
-
-	$filename     = $base . "/$name";
-	$target_dir   = dirname($filename);
-	$resolved_dir = false;
-
-	while ($target_dir !== dirname($target_dir)) {
-		$resolved_dir = realpath($target_dir);
-
-		if ($resolved_dir !== false) {
-			break;
-		}
-
-		$target_dir = dirname($target_dir);
-	}
-
-	if ($resolved_dir === false) {
-		return false;
-	}
-
-	$normalized_resolved = rtrim(str_replace('\\', '/', $resolved_dir), '/');
-	$in_scripts          = $normalized_scripts !== false
-		&& ($normalized_resolved === $normalized_scripts || strpos($normalized_resolved, $normalized_scripts . '/') === 0);
-	$in_resource         = $normalized_resource !== false
-		&& ($normalized_resolved === $normalized_resource || strpos($normalized_resolved, $normalized_resource . '/') === 0);
-
-	if (!$in_scripts && !$in_resource) {
-		return false;
-	}
-
-	// Hand-off to the writer stage.
-	$writes[] = $filename;
 
 	return $filename;
 }

@@ -1017,6 +1017,51 @@ function import_write_blocked_by_symlink(string $filename, string $name) : bool 
 	return false;
 }
 
+/**
+ * Decide where an import puts one file of a Package.
+ *
+ * Only scripts and resource files are written. The nearest existing directory
+ * must resolve inside scripts/ or resource/, so a new subdirectory is allowed
+ * and a symbolic link that leads elsewhere is not.
+ *
+ * @param string $name The file name in the Package.
+ * @param string $base The Cacti directory.
+ *
+ * @return string|false|null The path to write, false when the name is refused, or null for a file that is read as template XML.
+ */
+function import_package_file_destination(string $name, string $base = CACTI_PATH_BASE) : string|false|null {
+	if (str_contains($name, chr(0)) || preg_match('#(^|/)\.\.(/|$)#', str_replace('\\', '/', $name))) {
+		return false;
+	}
+
+	// Absolute paths: Unix (/...), Windows (\... or C:\...).
+	if (preg_match('#^([/\\\\]|[A-Za-z]:)#', $name)) {
+		return false;
+	}
+
+	if (!str_contains($name, 'scripts/') && !str_contains($name, 'resource/')) {
+		return null;
+	}
+
+	$directory = dirname("$base/$name");
+
+	while (($resolved = realpath($directory)) === false && $directory !== dirname($directory)) {
+		$directory = dirname($directory);
+	}
+
+	$resolved = rtrim(str_replace('\\', '/', (string) $resolved), '/') . '/';
+
+	foreach (['scripts', 'resource'] as $allowed) {
+		$allowed = realpath("$base/$allowed");
+
+		if ($allowed !== false && str_starts_with($resolved, rtrim(str_replace('\\', '/', $allowed), '/') . '/')) {
+			return "$base/$name";
+		}
+	}
+
+	return false;
+}
+
 function import_package(string $xmlfile, int $profile_id = 1, bool $remove_orphans = false,
 	bool $replace_svalues = false, bool $preview = false, bool $info_only = false, bool $limitex = true,
 	array $import_hashes = [], array $import_files = [], bool $keep_existing_files = false) : mixed {
@@ -1069,26 +1114,12 @@ function import_package(string $xmlfile, int $profile_id = 1, bool $remove_orpha
 		cacti_log('Processing Files for Preview', false, 'IMPORT', POLLER_VERBOSITY_MEDIUM);
 	}
 
-	// Resolve allowed bases once; the foreach below only consults these.
-	$allowed_base_scripts  = realpath(CACTI_PATH_BASE . '/scripts');
-	$allowed_base_resource = realpath(CACTI_PATH_BASE . '/resource');
-	$normalized_scripts    = ($allowed_base_scripts === false) ? false : rtrim(str_replace('\\', '/', $allowed_base_scripts),  '/');
-	$normalized_resource   = ($allowed_base_resource === false) ? false : rtrim(str_replace('\\', '/', $allowed_base_resource), '/');
-
 	foreach ($data['files']['file'] as $f) {
-		$name            = $f['name'];
-		$normalized_name = str_replace('\\', '/', $name);
+		$name     = $f['name'];
+		$filename = import_package_file_destination($name);
 
-		if (str_contains($name, chr(0)) || preg_match('#(^|/)\.\.(/|$)#', $normalized_name)) {
-			cacti_log("WARNING: Skipping file with path traversal attempt: $name", false, 'IMPORT');
-			$filestatus[$name] = __('rejected');
-
-			continue;
-		}
-
-		// Reject absolute paths: Unix (/...), Windows (\... or C:\...).
-		if (preg_match('#^([/\\\\]|[A-Za-z]:)#', $name)) {
-			cacti_log("WARNING: Skipping file with absolute path: $name", false, 'IMPORT');
+		if ($filename === false) {
+			cacti_log('FATAL: Package file destination outside allowed boundaries: ' . $name, true, 'IMPORT');
 			$filestatus[$name] = __('rejected');
 
 			continue;
@@ -1096,44 +1127,7 @@ function import_package(string $xmlfile, int $profile_id = 1, bool $remove_orpha
 
 		$fdata = base64_decode($f['data'], true);
 
-		if (str_contains($name, 'scripts/') || str_contains($name, 'resource/')) {
-			$filename = CACTI_PATH_BASE . "/$name";
-
-			// Allow new nested subdirectories, but ensure the first existing ancestor
-			// still resolves within the intended scripts/resource boundary.
-			$target_dir   = dirname($filename);
-			$resolved_dir = false;
-
-			while ($target_dir !== dirname($target_dir)) {
-				$resolved_dir = realpath($target_dir);
-
-				if ($resolved_dir !== false) {
-					break;
-				}
-
-				$target_dir = dirname($target_dir);
-			}
-
-			if ($resolved_dir === false) {
-				cacti_log('FATAL: Package file destination outside allowed boundaries: ' . $name, true, 'IMPORT');
-				$filestatus[$name] = __('rejected');
-
-				continue;
-			}
-
-			$normalized_resolved = rtrim(str_replace('\\', '/', $resolved_dir), '/');
-			$in_scripts          = $normalized_scripts !== false
-				&& ($normalized_resolved === $normalized_scripts || str_starts_with($normalized_resolved, $normalized_scripts . '/'));
-			$in_resource         = $normalized_resource !== false
-				&& ($normalized_resolved === $normalized_resource || str_starts_with($normalized_resolved, $normalized_resource . '/'));
-
-			if (!$in_scripts && !$in_resource) {
-				cacti_log('FATAL: Package file destination outside allowed boundaries: ' . $name, true, 'IMPORT');
-				$filestatus[$name] = __('rejected');
-
-				continue;
-			}
-
+		if ($filename !== null) {
 			if (!$preview) {
 				if (import_write_blocked_by_symlink($filename, $name)) {
 					$filestatus[$name] = __('rejected');

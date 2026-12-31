@@ -2479,9 +2479,7 @@ function plugin_repository_ref_urls(string $repository, string $ref) : array {
 }
 
 /**
- * Prints a fetch progress message when cli/fetch_plugins.php runs with --debug.
- *
- * The library is also loaded where that script's debug() does not exist.
+ * Forwards progress for callers that provide a global debug() function.
  *
  * @param string $message The message.
  */
@@ -2561,13 +2559,13 @@ function plugin_save_fetched(string $plugin, string $tag, string $published, str
  * Fetches the latest release and default branch of each plugin repository
  * into plugin_available, recording which rows are branches.
  *
- * @param PluginFetcher|null $fetcher The fetcher, null for one using the configured settings.
+ * @param PluginFetcher|null           $fetcher  The fetcher, null for one using the configured settings.
+ * @param (callable(string):void)|null $progress Receives catalog progress messages.
  *
  * @return mixed The plugins found, or false on failure.
  */
-function plugin_fetch_latest_plugins(?PluginFetcher $fetcher = null) : mixed {
-	global $debug;
-
+function plugin_fetch_latest_plugins(?PluginFetcher $fetcher = null, ?callable $progress = null) : mixed {
+	$progress ??= plugin_fetch_debug(...);
 	$start = microtime(true);
 
 	$repo = plugin_validate_repository_url(read_config_option('github_repository'));
@@ -2582,7 +2580,7 @@ function plugin_fetch_latest_plugins(?PluginFetcher $fetcher = null) : mixed {
 
 		return false;
 	} else {
-		plugin_fetch_debug("Fetched User $user with key");
+		$progress("Fetched User $user with key");
 	}
 
 	$avail_plugins = [];
@@ -2604,7 +2602,7 @@ function plugin_fetch_latest_plugins(?PluginFetcher $fetcher = null) : mixed {
 
 	if (cacti_sizeof($plugins)) {
 		foreach ($plugins as $pi) {
-			plugin_fetch_debug("Queueing Plugin {$pi['full_name']}");
+			$progress("Queueing Plugin {$pi['full_name']}");
 
 			if (isset($pi['full_name'])) {
 				if (str_contains($pi['full_name'], 'plugin_')) {

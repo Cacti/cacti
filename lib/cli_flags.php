@@ -69,3 +69,32 @@ function cacti_cli_flags(array $arguments, array $allowed, callable $help, calla
 
 	return $flags;
 }
+
+/**
+ * Daemons use native getopt ordering, repeated flags and option termination.
+ * Unlike cacti_cli_flags(), unknown options are ignored and -d is not an alias.
+ *
+ * @return array<string, string|false|list<mixed>>
+ */
+function cacti_daemon_options(callable $help, callable $version) : array {
+	$options = getopt('VvHh', ['foreground', 'debug', 'version', 'help']) ?: [];
+
+	foreach (array_keys($options) as $flag) {
+		switch ($flag) {
+			case 'version':
+			case 'V':
+			case 'v':
+				$version();
+
+				exit(0);
+			case 'help':
+			case 'H':
+			case 'h':
+				$help();
+
+				exit(0);
+		}
+	}
+
+	return $options;
+}

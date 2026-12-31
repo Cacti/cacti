@@ -32,10 +32,6 @@ beforeEach(function () {
 
 	TreeSqliteFixture::reset(20000);
 
-	// the branch delete also removes the report items that pointed at the removed rows
-	TreeSqliteFixture::$pdo->exec('CREATE TABLE reports_items (id INTEGER PRIMARY KEY, item_type INTEGER NOT NULL DEFAULT 0,
-		tree_id INTEGER NOT NULL DEFAULT 0, branch_id INTEGER NOT NULL DEFAULT 0, local_graph_id INTEGER NOT NULL DEFAULT 0)');
-
 	TreeSqliteFixture::insert('graph_tree', [['id' => 1, 'name' => 'Fixture tree']]);
 	TreeSqliteFixture::user(3);
 

@@ -224,12 +224,12 @@ if ($mode === 'apply-rules-regex') {
 	eval('namespace ' . __NAMESPACE__ . '; function db_qstr(string $value) : string { return "\'" . addslashes($value) . "\'"; }');
 
 	foreach (['hostname', 'description'] as $field) {
-		$pattern = '~\n(if \(\$' . $field . ' != \'\'\) \{\n.*?\n\}\n)~s';
+		$pattern = '~^(\t\tif \(\$' . $field . ' !== \'\'\) \{.*?^\t\t\})~ms';
 
-		$valid = \cacti_fixture_source_block($root . '/cli/apply_automation_rules.php', __NAMESPACE__, $pattern, [$field => '^web[0-9]+$', 'sql_where' => '']);
+		$valid = \cacti_fixture_source_block($root . '/lib/Console/Command/ApplyAutomationRulesCommand.php', __NAMESPACE__, $pattern, [$field => '^web[0-9]+$', 'sql_where' => '']);
 		check(str_contains($valid['sql_where'], "h.$field RLIKE '^web[0-9]+$'"), "apply_automation_rules.php matches a valid --$field regex");
 
-		$invalid = \cacti_fixture_source_block($root . '/cli/apply_automation_rules.php', __NAMESPACE__, $pattern, [$field => 'web(', 'sql_where' => '']);
+		$invalid = \cacti_fixture_source_block($root . '/lib/Console/Command/ApplyAutomationRulesCommand.php', __NAMESPACE__, $pattern, [$field => 'web(', 'sql_where' => '']);
 		check(!str_contains($invalid['sql_where'], 'RLIKE'), "apply_automation_rules.php does not use an invalid --$field regex");
 		check(str_contains($invalid['sql_where'], "h.$field LIKE '%web(%'"), "apply_automation_rules.php still matches an invalid --$field as text");
 	}

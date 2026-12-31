@@ -1,0 +1,1 @@
+Make change_device.php --disable follow its help, where 1 disables a device and 0 enables it, and let add_site.php --do-map work with --quiet

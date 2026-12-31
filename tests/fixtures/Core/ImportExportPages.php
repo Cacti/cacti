@@ -133,10 +133,24 @@ function raise_message_javascript(string $title, string $header, string $message
 	$GLOBALS['fixture']['messages'][] = ['javascript', $header, $message];
 }
 
-function import_xml_data(string &$xml_data, bool $import_as_new, int $profile_id, bool $remove_orphans = false, bool $replace_svalues = false, array $import_hashes = []) : mixed {
-	$GLOBALS['fixture']['calls'][] = ['import_xml_data', $xml_data];
+/** Stand-in for the template import API that returns the result the current mode sets. */
+final class CactiTemplate {
+	public static function previewImport(string $xml, mixed ...$options) : object {
+		$GLOBALS['fixture']['calls'][] = ['preview', $xml, $options];
 
-	return $GLOBALS['fixture']['import_result'];
+		return $GLOBALS['fixture']['import_result'];
+	}
+
+	public static function import(string $xml, mixed ...$options) : object {
+		$GLOBALS['fixture']['calls'][] = ['import', $xml, $options];
+
+		return $GLOBALS['fixture']['import_result'];
+	}
+}
+
+/** The public properties of a CactiTemplateImportResult. */
+function template_result(?string $error, array $objects = [], array $messages = [], array $details = []) : object {
+	return (object) ['error' => $error, 'objects' => $objects, 'messages' => $messages, 'details' => $details];
 }
 
 function validate_request_vars() : void {
@@ -193,8 +207,8 @@ function get_item_xml(string $type, mixed $id, bool $follow_deps) : string {
 	return $GLOBALS['fixture']['xml'] ?? '<xml/>';
 }
 
-function automation_snmp_option_import(array $snmp) : array {
-	return ['success' => ['Imported ' . $snmp['name']]];
+function automation_snmp_option_import(mixed $snmp) : array {
+	return is_array($snmp) ? ['success' => ['Imported ' . $snmp['name']]] : ['failure' => ['Refused']];
 }
 
 function automation_log(string $message, int $level = 0) : void {
@@ -323,6 +337,11 @@ switch ($mode) {
 
 		break;
 	case 'template-import-result':
+		// Run the page's own includes before exercising the isolated save handler.
+		define(__NAMESPACE__ . '\CACTI_PATH_LIBRARY', $root . '/lib');
+		\cacti_fixture_source_block($root . '/templates_import.php', __NAMESPACE__, '~\n((?:require_once\(CACTI_PATH_LIBRARY[^\n]+;\n)+)~');
+		check(class_exists(\CactiTemplate::class, false), 'The page loads the template API');
+
 		\cacti_fixture_source_function($root . '/templates_import.php', 'form_save', __NAMESPACE__);
 
 		$upload = tempnam(sys_get_temp_dir(), 'cacti-template-');
@@ -331,20 +350,102 @@ switch ($mode) {
 		$_FILES                        = ['import_file' => ['tmp_name' => $upload, 'name' => 'template.xml']];
 		$GLOBALS['fixture']['request'] = ['save_component_import' => '1', 'import_data_source_profile' => '1', 'preview_only' => 'false'];
 
-		$GLOBALS['fixture']['import_result'] = false;
+		$GLOBALS['fixture']['import_result'] = template_result('rejected', messages: ['XML parse error.']);
 		form_save();
 
+		check($GLOBALS['fixture']['calls'][0] === ['import', '<cacti/>', [1, false, false, false, []]], 'The form options reach the import');
 		check($GLOBALS['fixture']['messages'][0][0] === 'javascript', 'A failed import is reported as failed');
+		check(str_contains($GLOBALS['fixture']['messages'][0][2], 'XML parse error.'), 'The reason is shown');
 		check($GLOBALS['fixture']['headers'] === [], 'A failed import does not redirect as a success');
 
 		$GLOBALS['fixture']['messages']      = [];
-		$GLOBALS['fixture']['import_result'] = ['vdef' => []];
+		$GLOBALS['fixture']['import_result'] = template_result('object_failed', [['name' => 'Saved', 'failed' => false], ['name' => '<b>Lost</b>', 'failed' => true]]);
 		form_save();
+
+		check($GLOBALS['fixture']['messages'][0][0] === 'import_failed' && $GLOBALS['fixture']['messages'][0][2] === MESSAGE_LEVEL_ERROR, 'An object that was not saved is not reported as a success');
+		check(str_ends_with($GLOBALS['fixture']['messages'][0][1], ': <b>Lost</b>'), 'Only the lost object is named, as plain text for raise_message() to encode');
+
+		$GLOBALS['fixture']['messages']      = [];
+		$GLOBALS['fixture']['headers']       = [];
+		$GLOBALS['fixture']['import_result'] = template_result(null);
+
+		$GLOBALS['fixture']['request']['import_data_source_profile'] = '0';
+		form_save();
+
+		check(end($GLOBALS['fixture']['calls'])[2] === [null, true, false, false, []], 'Keeping the profiles of the file imports them as new, with the default for the rest');
 
 		check($GLOBALS['fixture']['messages'] === [['import_success', 'The Template Import Succeeded.', MESSAGE_LEVEL_INFO]], 'A completed import is reported as succeeded');
 		check($GLOBALS['fixture']['headers'] === ['Location: templates_import.php'], 'A completed import returns to the import page');
 
 		unlink($upload);
+
+		break;
+	case 'template-import-preview':
+		foreach (['form_save', 'prepare_template_display'] as $function) {
+			\cacti_fixture_source_function($root . '/templates_import.php', $function, __NAMESPACE__);
+		}
+
+		function display_template_data(array &$templates) : void {
+			$GLOBALS['fixture']['displayed'] = $templates;
+		}
+
+		$upload = tempnam(sys_get_temp_dir(), 'cacti-template-');
+		file_put_contents($upload, '<cacti/>');
+
+		// the page ends the request once the preview is shown
+		register_shutdown_function(static function () use ($upload) : void {
+			unlink($upload);
+
+			check($GLOBALS['fixture']['calls'][0][0] === 'preview', 'A preview does not import');
+			check(($GLOBALS['fixture']['displayed']['abc']['name'] ?? null) === 'Traffic', 'The preview is shown');
+			check($GLOBALS['fixture']['messages'] === [], 'A preview raises no message');
+
+			print "PASS: template-import-preview\n";
+		});
+
+		$_FILES                              = ['import_file' => ['tmp_name' => $upload, 'name' => 'template.xml']];
+		$GLOBALS['hash_type_names']          = ['graph_template' => 'Graph Template'];
+		$GLOBALS['fixture']['request']       = ['save_component_import' => '1', 'import_data_source_profile' => '1', 'preview_only' => 'true'];
+		$GLOBALS['fixture']['import_result'] = template_result(null, details: ['graph_template' => [['hash' => 'abc', 'type' => 'new', 'title' => 'Traffic', 'result' => 'preview']]]);
+
+		form_save();
+
+		check(false, 'A preview ends the request');
+
+		break;
+	case 'template-import-preview-damaged':
+		foreach (['form_save', 'prepare_template_display'] as $function) {
+			\cacti_fixture_source_function($root . '/templates_import.php', $function, __NAMESPACE__);
+		}
+
+		function display_template_data(array &$templates) : void {
+			$GLOBALS['fixture']['displayed'] = $templates;
+		}
+
+		$upload = tempnam(sys_get_temp_dir(), 'cacti-template-');
+		file_put_contents($upload, '<cacti/>');
+
+		// A preview saves nothing, so a damaged object is shown in the preview, not reported as unsaved.
+		register_shutdown_function(static function () use ($upload) : void {
+			unlink($upload);
+
+			check($GLOBALS['fixture']['calls'][0][0] === 'preview', 'A preview does not import');
+			check(($GLOBALS['fixture']['displayed']['abc']['name'] ?? null) === 'Damaged', 'The preview with the damaged object is shown');
+			check($GLOBALS['fixture']['messages'] === [], 'A preview does not say that objects were not saved');
+			check($GLOBALS['fixture']['headers'] === [], 'A preview does not return to the import page');
+
+			print "PASS: template-import-preview-damaged\n";
+		});
+
+		$_FILES                              = ['import_file' => ['tmp_name' => $upload, 'name' => 'template.xml']];
+		$GLOBALS['hash_type_names']          = ['cdef' => 'CDEF'];
+		$GLOBALS['fixture']['request']       = ['save_component_import' => '1', 'import_data_source_profile' => '1', 'preview_only' => 'true'];
+		$GLOBALS['fixture']['import_result'] = template_result('object_failed', [['name' => 'Damaged', 'failed' => true]],
+			details: ['cdef' => [['hash' => 'abc', 'type' => 'damaged', 'title' => 'Damaged', 'result' => 'fail']]]);
+
+		form_save();
+
+		check(false, 'A preview ends the request');
 
 		break;
 	case 'template-dependencies':
@@ -492,6 +593,23 @@ switch ($mode) {
 		form_save();
 
 		check(false, 'An unknown export type ends the request');
+
+		break;
+	case 'snmp-option-other-type':
+		\cacti_fixture_source_function($root . '/automation_snmp.php', 'automation_import_process', __NAMESPACE__);
+
+		$_SESSION                      = [];
+		$GLOBALS['fixture']['request'] = ['import_text' => json_encode(['snmp' => 'other'])];
+
+		register_shutdown_function(static function () : void {
+			check(count($_SESSION['import_debug_info'] ?? []) === 1, 'Data that is not a list of SNMP option sets is reported');
+
+			print "PASS: snmp-option-other-type\n";
+		});
+
+		automation_import_process();
+
+		check(false, 'The import ends the request');
 
 		break;
 	case 'export-browser':

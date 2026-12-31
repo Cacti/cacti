@@ -247,7 +247,7 @@ function grow_dhtml_trees() : void {
 				deffereds = (function(name, deferreds) {
 					return deferreds.pipe(function () {
 						return $.Deferred(function(def) {
-							id = $('a[id^='+name+']').first().attr('id');
+							id = $('a[id^="'+$.escapeSelector(name)+'"]').first().attr('id');
 
 							if (lastNode == name) {
 								$('#jstree').jstree('select_node', id, function() {
@@ -305,7 +305,7 @@ function grow_dhtml_trees() : void {
 					if (data.node.id.search('tree_anchor') >= 0) {
 						href=$('#'+data.node.id).find('a:first').attr('href');
 					} else {
-						href=$('#'+data.node.id).find('a:first').attr('href');
+						href=$('#'+$.escapeSelector(data.node.id)).find('a:first').attr('href');
 					}
 
 					origHref = href;
@@ -462,20 +462,24 @@ function get_tree_path() : array {
 				}
 
 				if (isrv('hgd')) {
-					$parts = explode(':', grv('hgd'));
+					$host_group = html_tree_parse_host_group_data(grv('hgd'));
 
-					switch($parts[0]) {
+					switch($host_group['type']) {
 						case 'gt':
-							$nnodes[] = $nstack . '-gt-' . $parts[1];
+							$nnodes[] = $nstack . '-gt-' . $host_group['id'];
 
 							break;
 						case 'dq':
-							$nnodes[] = $nstack . '-dq-' . $parts[1];
+							$nnodes[] = $nstack . '-dq-' . $host_group['id'];
 
 							break;
 						case 'dqi':
-							$nnodes[] = $nstack . '-dqi-' . $parts[1] . '-' . $parts[2];
-							$nnodes[] = $nstack . '-dq-' . $parts[1];
+							$nnodes[] = $nstack . '-dq-' . $host_group['id'];
+
+							// the id that the tree gives the node of this index, up to its unique number
+							if ($host_group['index'] !== '') {
+								$nnodes[] = $nstack . '-dq-' . $host_group['id'] . '-' . urlencode($host_group['index']) . '-uid-';
+							}
 
 							break;
 						default:
@@ -946,7 +950,7 @@ function create_data_query_branch(array $leaf, int $site_id = -1, int $ht = -1) 
 					foreach ($sfd as $snmp_index => $sort_field_value) {
 						$unique_id++;
 
-						$dhtml_tree[] = "\t\t\t\t\t\t\t\t<li id='tbranch-" . $leaf['id'] . ($site_id > 0 ? '-site-' . $site_id . ($ht > 0 ? '-ht-' . $ht : '') . '-host-' . $leaf['host_id'] : '') . '-dq-' . $data_query['id'] . '-' . urlencode($snmp_index) . "-uid-$unique_id' data-jstree='{ \"type\" : \"graph\" }'><a class='treepick' href='" . htmle(CACTI_PATH_URL . 'graph_view.php?action=tree&node=tbranch-' . $leaf['id'] . '&host_id=' . $leaf['host_id'] . '&site_id=' . $site_id . '&host_template_id=' . $ht . '&hgd=dqi:' . $data_query['id'] . ':' . $snmp_index) . "'>" . htmle($sort_field_value) . "</a></li>\n";
+						$dhtml_tree[] = "\t\t\t\t\t\t\t\t<li id='tbranch-" . $leaf['id'] . ($site_id > 0 ? '-site-' . $site_id . ($ht > 0 ? '-ht-' . $ht : '') . '-host-' . $leaf['host_id'] : '') . '-dq-' . $data_query['id'] . '-' . urlencode($snmp_index) . "-uid-$unique_id' data-jstree='{ \"type\" : \"graph\" }'><a class='treepick' href='" . htmle(CACTI_PATH_URL . 'graph_view.php?action=tree&node=tbranch-' . $leaf['id'] . '&host_id=' . $leaf['host_id'] . '&site_id=' . $site_id . '&host_template_id=' . $ht . '&hgd=dqi:' . $data_query['id'] . ':' . rawurlencode((string) $snmp_index)) . "'>" . htmle($sort_field_value) . "</a></li>\n";
 					}
 
 					$dhtml_tree[] = "\t\t\t\t\t\t\t</ul>\n";
@@ -1224,7 +1228,8 @@ function html_tree_parse_host_group_data(mixed $host_group_data) : array {
 		return $result;
 	}
 
-	$parts = explode(':', $host_group_data);
+	// an index such as an IPv6 or MAC address has colons of its own
+	$parts = explode(':', $host_group_data, 3);
 
 	if (!in_array($parts[0], ['gt', 'dq', 'dqi'], true) || !isset($parts[1]) || !ctype_digit($parts[1])) {
 		return $result;
@@ -1380,9 +1385,12 @@ function grow_right_pane_tree(int $tree_id, int $leaf_id, string $host_group_dat
 			WHERE id = ?',
 			[$host_group['id']]);
 
-		$host_group_data_name = '<i class="bold">' . __('Graph Template:') . '</i> ' . (empty($host_group['id']) ? __('Non Query Based') : htmle($name)) . '-> ' . (empty($host_group['index']) ? __('Template Based') : htmle(get_formatted_data_query_index($leaf['host_id'], $host_group['id'], $host_group['index'])));
 		$data_query_id        = $host_group['id'];
 		$data_query_index     = $host_group['index'];
+		$index_label          = $data_query_index === '' ? __('Template Based') : get_formatted_data_query_index($leaf['host_id'], $data_query_id, $data_query_index);
+
+		// An index is plain text, even when it contains a literal HTML entity.
+		$host_group_data_name = '<i class="bold">' . __('Graph Template:') . '</i> ' . (empty($data_query_id) ? __('Non Query Based') : htmle($name)) . '-> ' . htmlspecialchars($index_label, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8');
 	}
 
 	if ($tree_name != '') {
@@ -1627,7 +1635,7 @@ function grow_right_pane_tree(int $tree_id, int $leaf_id, string $host_group_dat
 	$total_rows = cacti_sizeof($graph_list);
 
 	// generate page list
-	$nav = html_nav_bar(CACTI_PATH_URL . 'graph_view.php?action=tree_content&tree_id=' . $tree_id . '&leaf_id=' . $leaf_id . '&node=' . grv('node') . '&hgd=' . $host_group_data, MAX_DISPLAY_PAGES, grv('page'), $graph_rows, $total_rows, grv('columns'), __('Graphs'), 'page', 'main');
+	$nav = html_nav_bar(CACTI_PATH_URL . 'graph_view.php?action=tree_content&tree_id=' . $tree_id . '&leaf_id=' . $leaf_id . '&node=' . grv('node') . '&hgd=' . rawurlencode($host_group_data), MAX_DISPLAY_PAGES, grv('page'), $graph_rows, $total_rows, grv('columns'), __('Graphs'), 'page', 'main');
 
 	print $nav;
 
@@ -2312,4 +2320,75 @@ function html_tree_get_content() : void {
 	}
 
 	bottom_footer();
+}
+
+/**
+ * Only the full editor renders the item browser. Partial refreshes replace the form.
+ */
+function tree_edit_items() : void {
+	print "<table class='treeTable' style='width:100%;'>\n";
+
+	print "<tr class='even' id='tree_filter'>\n";
+	print "<td colspan='4'>";
+	print '<table><tr><td>' . __('Display') . '</td>';
+	print "<td>\n";
+	print "<select id='element'>\n";
+	print "<option id='0'>" . __('All') . '</option>';
+	print "<option id='1'>" . __('Sites') . '</option>';
+	print "<option id='2'>" . __('Devices') . '</option>';
+	print "<option id='3'>" . __('Graphs') . '</option>';
+	print '</select></td></tr></table></td></tr>';
+
+	print "<tr class='tableRow'><td class='treeArea'>\n";
+
+	html_start_box(__('Tree Items'), '100%', false, 3, 'center', '');
+
+	print "<tr class='tableRow'><td style='padding:7px;'><div id='ctree'></div></td></tr>\n";
+
+	html_end_box();
+
+	tree_edit_item_column('Site', 'sites', 'sfilter', __('Available Sites'), __('Site Name'), 'display_sites');
+	tree_edit_item_column('Device', 'hosts', 'hfilter', __('Available Devices'), __('Device Description'), 'display_hosts');
+	tree_edit_item_column('Graph', 'graphs', 'gfilter', __('Available Graphs'), __('Graph Name'), 'display_graphs');
+
+	print "</td></tr></table>\n";
+}
+
+/**
+ * Render a searchable column with the IDs used by the drag and drop handlers.
+ */
+function tree_edit_item_column(string $type, string $id, string $filter, string $title, string $heading, callable $render) : void {
+	$form = $id === 'hosts' ? 'devices' : $id;
+	print "</td><td class='treeItemsArea treeItemsArea" . html_escape_attr($type) . "'>\n";
+
+	html_start_box($title, '100%', false, 3, 'center', '');
+
+	?>
+	<tr class='even noprint'>
+		<td>
+		<form id='form_tree_<?php print html_escape_attr($form); ?>' action='tree.php'>
+			<table role='presentation' class='filterTable'>
+				<tr>
+					<td>
+						<label for='<?php print html_escape_attr($filter); ?>'><?php print __('Search'); ?></label>
+					</td>
+					<td>
+						<input type='text' class='ui-state-default ui-corner-all' id='<?php print html_escape_attr($filter); ?>' name='<?php print html_escape_attr($filter); ?>' size='25' value='<?php print html_escape_attr(gnrv($filter)); ?>'>
+					</td>
+				</tr>
+			</table>
+		</form>
+		</td>
+	</tr>
+	<?php
+
+	html_end_box(false);
+	html_start_box('', '100%', false, 3, 'center', '');
+	html_header([$heading]);
+
+	print "<tr class='tableRow'><td style='padding:7px;'><div id='" . html_escape_attr($id) . "' style='display:none;'>\n";
+	$render();
+	print "</div></td></tr>\n";
+
+	html_end_box();
 }

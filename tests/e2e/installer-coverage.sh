@@ -26,17 +26,28 @@ db_port="${DB_PORT:-13307}"
 db_secret="$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')"
 container="cacti_installer_coverage_$$"
 work="$(mktemp -d)"
-config_backup=""
+config_backup="$work/config.php.orig"
+config_staged=false
 lock_backup=""
 
 cleanup() {
 	result=$?
-	if [[ -n "$lock_backup" ]]; then mv -f "$lock_backup" composer.lock; fi
+	local restore_failed=false
+	if [[ -n "$lock_backup" ]]; then
+		mv -f "$lock_backup" composer.lock || restore_failed=true
+	fi
 	docker rm -f "$container" > /dev/null 2>&1 || true
-	if [[ -n "$config_backup" ]]; then
-		mv -f "$config_backup" include/config.php
-	else
-		rm -f include/config.php
+	if [[ -e "$config_backup" || -L "$config_backup" ]]; then
+		# A failed cross-filesystem move can leave a partial copy.
+		if [[ "$config_staged" == true || ( ! -e include/config.php && ! -L include/config.php ) ]]; then
+			mv -f "$config_backup" include/config.php || restore_failed=true
+		fi
+	elif [[ "$config_staged" == true ]]; then
+		rm -f include/config.php || restore_failed=true
+	fi
+	if [[ "$restore_failed" == true ]]; then
+		printf 'Installer cleanup failed. Preserved backups in %s\n' "$work" >&2
+		exit 1
 	fi
 	rm -rf "$work"
 	exit "$result"
@@ -109,10 +120,11 @@ for _ in $(seq 1 60); do
 done
 docker exec "$container" healthcheck.sh --connect --innodb_initialized > /dev/null 2>&1 || fail 'MariaDB did not become ready'
 
-if [[ -f include/config.php ]]; then
-	config_backup="$work/config.php.orig"
-	cp include/config.php "$config_backup"
+# A previous probe can leave a read-only config. Keep it intact and write our own.
+if [[ -f include/config.php || -L include/config.php ]]; then
+	mv include/config.php "$config_backup"
 fi
+config_staged=true
 sed -e "s|\$database_hostname *= *'localhost'|\$database_hostname = '$db_host'|" \
 	-e "s|\$database_username *= *'cactiuser'|\$database_username = 'root'|" \
 	-e "s|\$database_password *= *'cactiuser'|\$database_password = '$db_secret'|" \
@@ -189,8 +201,8 @@ output="$(php_cacti cli/import_template.php --filename="$work/malformed.xml" 2>&
 
 printf 'Scenario: incomplete dependencies stop installation before conversion\n'
 sql 'UPDATE version SET cacti = "1.2.31"; DELETE FROM settings WHERE name LIKE "install%"'
+cp composer.lock "$work/composer.lock"
 lock_backup="$work/composer.lock"
-cp composer.lock "$lock_backup"
 printf '{broken' > composer.lock
 status=0
 output="$(install_cacti 2>&1)" || status=$?

@@ -3005,6 +3005,7 @@ function replicate_out_full_tables(mixed $db_conn, string $class, int $remote_po
 			'automation_snmp',
 			'automation_snmp_items',
 			'automation_templates',
+			'automation_templates_rules',
 			'automation_tree_rule_items',
 			'automation_tree_rules',
 			'data_input',

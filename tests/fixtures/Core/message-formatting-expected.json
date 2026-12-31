@@ -193,8 +193,10 @@
     ["import_fail_7f5b3c2d91a2f2c707b4024507a6c1ed", 3, "The Package Test &amp; QA Import Failed"],
     ["import_success_7f5b3c2d91a2f2c707b4024507a6c1ed", 1, "The Package Field &amp; Name Imported Successfully"],
     ["import_success_7f5b3c2d91a2f2c707b4024507a6c1ed", 1, "The Package Test &amp; QA Imported Successfully"],
+    ["repo_missing", 2, "The Repo &apos;Repo &amp; Mirror&apos; is NOT Reachable at the URL Location or the package.manifest file is missing."]
+  ],
+  "lib/package_import.php": [
     ["repo_exists", 3, "The Repo &apos;Repo &amp; Mirror&apos; is Reachable on the Local Cacti Server.  But not data returned from the manifest file."],
-    ["repo_missing", 2, "The Repo &apos;Repo &amp; Mirror&apos; is NOT Reachable at the URL Location or the package.manifest file is missing."],
     ["repo_missing", 3, "The Repo &apos;Repo &amp; Mirror&apos; is NOT Reachable at the URL Location or the package.manifest file is missing."],
     ["repo_missing", 3, "The Repo &apos;Repo &amp; Mirror&apos; is NOT Reachable on GitHub or the &apos;package.manifest&apos; file is missing or it could be an invalid branch.  Valid Package Locations are normally: https://github.com/Author/RepoName/."],
     ["repo_missing", 3, "The Repo &apos;Repo &amp; Mirror&apos; is NOT Reachable on the Local Cacti Server or the package.manifest file is missing."]

@@ -92,6 +92,7 @@ set_default_action();
 api_plugin_hook('device_top');
 
 if (in_array(grv('action'), [
+	'gt_remove', 'query_remove',
 	'reindex', 'gt_add', 'query_add',
 	'query_change', 'query_reload', 'query_verbose',
 	'enable_debug', 'disable_debug', 'repopulate',

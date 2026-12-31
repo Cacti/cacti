@@ -13,14 +13,14 @@
 */
 
 test('local package repositories use the cross-platform containment helper', function () {
-	$source = file_get_contents(dirname(__DIR__, 4) . '/package_import.php');
+	$source = file_get_contents(dirname(__DIR__, 4) . '/lib/package_import.php');
 
 	expect($source)->toContain('cacti_path_is_within($file, $base)')
 		->not->toContain("rtrim(\$base, '/') . '/'");
 });
 
 test('local package repositories cannot read outside their directory', function ($filename, $expected) {
-	$source = file_get_contents(dirname(__DIR__, 4) . '/package_import.php');
+	$source = file_get_contents(dirname(__DIR__, 4) . '/lib/package_import.php');
 	preg_match('~\} else \{ // Server Directory\n(.*?)\n\t\t\}\n\t\}\n\n\treturn false;~s', $source, $block);
 	expect($block)->not->toBeEmpty();
 	$root = sys_get_temp_dir() . '/cacti-repo-' . bin2hex(random_bytes(8));
@@ -75,7 +75,7 @@ test('local package repositories cannot read outside their directory', function 
 ]);
 
 test('an unreadable local repository file still reports the repo as missing', function () {
-	$source = file_get_contents(dirname(__DIR__, 4) . '/package_import.php');
+	$source = file_get_contents(dirname(__DIR__, 4) . '/lib/package_import.php');
 	preg_match('~\} else \{ // Server Directory\n(.*?)\n\t\t\}\n\t\}\n\n\treturn false;~s', $source, $block);
 	expect($block)->not->toBeEmpty()->and($block[1])->toContain("raise_message('repo_missing'");
 	$root = sys_get_temp_dir() . '/cacti-repo-' . bin2hex(random_bytes(8));

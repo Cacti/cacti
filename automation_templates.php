@@ -1099,7 +1099,7 @@ function template_edit() : void {
 		'description_pattern' => [
 			'method'        => 'textbox',
 			'friendly_name' => __('Device Description Pattern'),
-			'description'   => __('Represents the final desired Device description to be used in Cacti.  The following replacement values can be used: |sysName|, |ipAddress|, |dnsName|, |dnsShortName|, |sysLocation|.  The following functions can also be used: CONCAT(), SUBSTRING(), SUBSTRING_INDEX().  See the MySQL/MariaDB documentation for examples on how to use these functions.  An example would be: CONCAT(\'|sysName|\', SUBSTRING(\'|sysLocation|\',1,3)).  Take care to include quoting around the variables names when used in the supported MySQL/MariaDB function examples.'),
+			'description'   => __('Represents the final desired Device description to be used in Cacti.  The following replacement values can be used: |sysName|, |ipAddress|, |dnsName|, |dnsShortName|, |sysLocation|.  An example would be: |sysName| - |sysLocation|.  Functions such as CONCAT() cannot be used.  The system name is used instead when the pattern contains a function, any other |word| value, or a value that the Device does not have.'),
 			'value'         => '|arg1:description_pattern|',
 			'default'       => '|sysName|',
 			'max_length'    => '128',

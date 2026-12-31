@@ -108,6 +108,7 @@ load_functions($root . '/lib/data_query.php', [
 	'data_query_cache_collations', 'data_query_cache_compare', 'data_query_remote_result',
 	'data_query_snmp_walk_empty', 'oid_index_should_strip_trailing_zero_padding',
 	'oid_index_strip_trailing_zero_padding', 'data_query_rewrite_indexes',
+	'get_formatted_data_query_index', 'data_query_regexp',
 ]);
 load_functions($root . '/lib/api_device.php', ['api_device_dq_remove']);
 load_functions($root . '/lib/poller.php', ['update_reindex_cache', 'poller_update_poller_reindex_from_buffer']);
@@ -262,6 +263,10 @@ function __esc(...$args) {
 
 function __(...$args) {
 	return __esc(...$args);
+}
+
+function substitute_snmp_query_data($string, $host_id, $snmp_query_id, $snmp_index, $max_chars = 0) {
+	return $string . ' ' . $snmp_index;
 }
 
 function query_debug_timer_start() {

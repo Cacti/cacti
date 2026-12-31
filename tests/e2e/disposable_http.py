@@ -129,6 +129,6 @@ $poller_id = 1;
         else:
             raise RuntimeError('PHP server did not start')
         def cli(*arguments):
-            return run('php', '-d', 'display_errors=0', *arguments, cwd=app, text=True, stdout=subprocess.PIPE).stdout
+            return run('php', '-d', 'display_errors=0', *arguments, cwd=app, text=True, capture_output=True).stdout
 
         yield sql, f'http://127.0.0.1:{port}', password, cli

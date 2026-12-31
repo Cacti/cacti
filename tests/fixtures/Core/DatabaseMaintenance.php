@@ -18,7 +18,7 @@ function cacti_log(mixed $string, bool $output = false, string $environ = 'CMDPH
 }
 
 function db_fetch_assoc(string $sql, bool $log = true, mixed $db_conn = false, float $timeout = 0) : mixed {
-	$GLOBALS['events'][] = 'metadata';
+	$GLOBALS['events'][] = preg_match('/FROM information_schema\.TABLES\s+WHERE TABLE_SCHEMA = DATABASE\(\)/i', $sql) ? 'metadata' : 'unexpected query';
 
 	if (in_array($GLOBALS['scenario'], ['unavailable', 'no-result'], true)) {
 		return $GLOBALS['scenario'] === 'no-result';
@@ -26,8 +26,8 @@ function db_fetch_assoc(string $sql, bool $log = true, mixed $db_conn = false, f
 
 	return [
 		['TABLE_NAME' => 'host', 'ENGINE' => 'InnoDB', 'ROW_FORMAT' => 'Compact'],
-		['TABLE_NAME' => 'graph_local', 'ENGINE' => 'InnoDB', 'ROW_FORMAT' => 'Dynamic'],
-		['TABLE_NAME' => 'poller_output', 'ENGINE' => 'MEMORY', 'ROW_FORMAT' => 'Fixed'],
+		['TABLE_NAME' => 'graph_local', 'ENGINE' => 'InnoDB', 'ROW_FORMAT' => 'dYnAmIc'],
+		['TABLE_NAME' => 'poller_output', 'ENGINE' => 'memory', 'ROW_FORMAT' => 'Fixed'],
 		['TABLE_NAME' => 'unrelated', 'ENGINE' => 'InnoDB', 'ROW_FORMAT' => 'Compact'],
 	];
 }

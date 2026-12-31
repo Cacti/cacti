@@ -282,6 +282,7 @@ function debug_log_insert(...$arguments) {
 function debug_log_insert_section_end(...$arguments) {
 }
 
+\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/data_query.php', 'rewrite_snmp_enum_value', __NAMESPACE__);
 \cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/data_query.php', 'query_script_host', __NAMESPACE__);
 \cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/poller.php', 'update_reindex_cache', __NAMESPACE__);
 \cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/utility.php', 'update_poller_cache', __NAMESPACE__);

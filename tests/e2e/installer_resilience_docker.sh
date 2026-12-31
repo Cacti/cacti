@@ -111,10 +111,14 @@ docker volume create "$LOG_VOLUME" >/dev/null
 # Exercise imports against a disposable application copy. Template packages
 # legitimately update resource and script files, which must never dirty the
 # developer's checkout or the Actions workspace.
+# Leave out the checkout's config so the entrypoint uses this run's database.
 docker run --rm \
 	-v "$REPO_DIR:/source:ro" \
 	-v "$APP_VOLUME:/app" \
-	alpine:3.22 sh -c 'cp -a /source/. /app/'
+	alpine:3.22 sh -eo pipefail -c '
+		tar -C /source --exclude=./include/config.php -cf - . | tar -C /app -xf -
+		test ! -e /app/include/config.php && test ! -L /app/include/config.php
+	'
 
 docker run --rm \
 	-v "$APP_VOLUME:/app" \
