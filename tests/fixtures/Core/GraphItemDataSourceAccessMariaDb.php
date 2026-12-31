@@ -28,7 +28,9 @@
  * edit page does, and graph_item_lookup, which answers the Data Source lookup
  * of the Graph Item form as its action ajax_graph_items does. The options are
  * graph_auth_method (Permissive, 1, without it), auth_method (1), autocomplete
- * (0: the Graph Item page draws a list) and theme (modern).
+ * (0: the Graph Item page draws a list), theme (modern) and device_count_cache,
+ * the number of permitted Devices that the row count cache of the user holds
+ * when the request starts, whatever the user may view (none: no cached count).
  *
  *   PROCESS_DB_* or BOOST_DB_* (HOST, PORT, USER, PASSWORD)
  *
@@ -152,7 +154,7 @@ namespace CactiGraphItemDataSourceAccess {
 		exit(2);
 	}
 
-	$options = json_decode($argv[5] ?? '{}', true) + array('graph_auth_method' => 1, 'auth_method' => 1, 'autocomplete' => 0, 'theme' => 'modern');
+	$options = json_decode($argv[5] ?? '{}', true) + array('graph_auth_method' => 1, 'auth_method' => 1, 'autocomplete' => 0, 'theme' => 'modern', 'device_count_cache' => null);
 	$logfile = tempnam(sys_get_temp_dir(), 'cacti-graph-item-access-');
 
 	/* the field descriptions are purified; keep that cache out of the source tree */
@@ -276,6 +278,20 @@ namespace CactiGraphItemDataSourceAccess {
 
 	$_SESSION = array('sess_user_id' => (int) $argv[1]);
 	$_REQUEST = $_POST = json_decode($argv[4], true);
+
+	/* an earlier request counted the Devices of the user, and the permissions changed without a change that ends the cache */
+	if ($options['device_count_cache'] !== null) {
+		is_device_allowed(0, 0, false);
+
+		$stale = $db->prepare("UPDATE user_auth_row_cache SET total_rows = ? WHERE user_id = ? AND class = 'device'");
+		$stale->execute(array((int) $options['device_count_cache'], (int) $argv[1]));
+
+		if ($db->query("SELECT COUNT(*) FROM user_auth_row_cache WHERE class = 'device' AND user_id = " . (int) $argv[1])->fetchColumn() < 1) {
+			fwrite(STDERR, 'no cached Device count to set' . PHP_EOL);
+
+			exit(2);
+		}
+	}
 
 	/* the pages run their request when included, so load only their functions */
 	if ($argv[2] != 'lib') {

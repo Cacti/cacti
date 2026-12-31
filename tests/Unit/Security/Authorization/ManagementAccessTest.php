@@ -70,6 +70,9 @@ test('a Graph Item takes only a Data Source of a Device the user may use, and ke
 		->and($choice(70))->toBeTrue()
 		->and($choice(70, ['session:no_devices' => 1]))->toBeFalse()
 		->and($choice(0, ['session:no_devices' => 1]))->toBeTrue()
+		// the Devices the lists use decide, and not the cached count of them, which can be out of date
+		->and($choice(70, ['session:cached_device_count' => 0]))->toBeTrue()
+		->and($choice(70, ['session:no_devices' => 1, 'session:cached_device_count' => 1]))->toBeFalse()
 		// one that does not exist, and a failed lookup
 		->and($choice(90))->toBeFalse()
 		->and($choice(80))->toBeFalse()

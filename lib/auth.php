@@ -1362,8 +1362,10 @@ function get_allowed_device_description($device_id, $column = 'description') {
  * Item form do, and one without a Device needs permission for any Device, as the Data Source
  * lookup of that form does. A reference that names no Data Source is refused, since it cannot
  * be checked; 0 is the value for none. The "Hide Disabled Devices" setting is a display choice
- * and does not apply. A user without Device restrictions may choose any value, as before. Used
- * by graphs.php and graphs_items.php.
+ * and does not apply. A user without Device restrictions may choose any value, as before. The
+ * Data Sources page (data_source_authorized()) lets a user without a permitted Device edit a
+ * Data Source that has no Device, while attaching one to a Graph needs a permitted Device, as
+ * the lookup requires. Used by graphs.php and graphs_items.php.
  *
  * @param int $task_item_id The Data Source Item the Graph Item is to use, or 0 for none.
  *
@@ -1389,8 +1391,35 @@ function is_graph_item_data_source_allowed($task_item_id) {
 		return false;
 	}
 
-	/* without a Device the question is whether the user may use any Device */
+	/* without a Device the user needs any Device, by the Devices the lists use and not by a cached count of them */
+	if ($sources[0]['host_id'] == 0) {
+		return cacti_sizeof(get_manageable_device_ids()) > 0;
+	}
+
 	return is_device_allowed($sources[0]['host_id'], 0, false);
+}
+
+/**
+ * Returns the IDs of the Devices the current user may use in the management of Graphs and Data
+ * Sources. The "Hide Disabled Devices" setting is a display choice and does not apply. A page
+ * asks more than once, and the Devices of a user do not change within a request, so they are
+ * read once. Used by is_graph_item_data_source_allowed() and get_manageable_devices_where(),
+ * which leave out a user without Device restrictions first.
+ *
+ * @return array The Device IDs, as integers.
+ */
+function get_manageable_device_ids() {
+	static $allowed = array();
+
+	$user_id = isset($_SESSION['sess_user_id']) ? (int) $_SESSION['sess_user_id'] : 0;
+
+	if (!isset($allowed[$user_id])) {
+		$total_rows = -1;
+
+		$allowed[$user_id] = array_map('intval', array_column(get_allowed_devices('', '', '', $total_rows, 0, 0, false), 'id'));
+	}
+
+	return $allowed[$user_id];
 }
 
 /**
@@ -1407,23 +1436,12 @@ function is_graph_item_data_source_allowed($task_item_id) {
  * @return string The condition, or an empty string when there is nothing to limit.
  */
 function get_manageable_devices_where($column, $no_device = false) {
-	static $allowed = array();
-
 	if (read_config_option('auth_method') == 0
 		|| (isset($_SESSION['sess_user_id']) && get_simple_device_perms($_SESSION['sess_user_id']))) {
 		return '';
 	}
 
-	$user_id = isset($_SESSION['sess_user_id']) ? (int) $_SESSION['sess_user_id'] : 0;
-
-	/* a page asks more than once, and the Devices of a user do not change within a request */
-	if (!isset($allowed[$user_id])) {
-		$total_rows = -1;
-
-		$allowed[$user_id] = array_map('intval', array_column(get_allowed_devices('', '', '', $total_rows, 0, 0, false), 'id'));
-	}
-
-	$device_ids = $allowed[$user_id];
+	$device_ids = get_manageable_device_ids();
 
 	if (!cacti_sizeof($device_ids)) {
 		return '1 = 0';

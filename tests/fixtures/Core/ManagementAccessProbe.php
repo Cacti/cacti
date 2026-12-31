@@ -116,10 +116,10 @@ function is_graph_allowed($local_graph_id, $user_id = 0, $hide_disabled = true) 
 	return $hide_disabled === false && (int) $local_graph_id === 1;
 }
 
-/* without a Device the question is whether the user may use any Device */
+/* without a Device the answer comes from a cached count of the Devices of the user */
 function is_device_allowed($host_id, $user_id = 0, $hide_disabled = true) {
 	if ((int) $host_id === 0) {
-		return $hide_disabled === false && empty($_SESSION['no_devices']);
+		return $hide_disabled === false && ($_SESSION['cached_device_count'] ?? (int) empty($_SESSION['no_devices'])) > 0;
 	}
 
 	return $hide_disabled === false && (int) $host_id === 10;
@@ -141,7 +141,7 @@ function get_simple_device_perms($user_id) {
 }
 
 function get_allowed_devices($sql_where = '', $sql_order = 'description', $sql_limit = '', &$total_rows = 0, $user_id = 0, $device_id = 0, $hide_disabled = true) {
-	$GLOBALS['out']['lookups'] = ($GLOBALS['out']['lookups'] ?? 0) + 1;
+	$GLOBALS['device_lookups'] = ($GLOBALS['device_lookups'] ?? 0) + 1;
 
 	return $hide_disabled === false && empty($_SESSION['no_devices']) ? array(array('id' => '10', 'description' => 'device 10')) : array();
 }
@@ -297,6 +297,7 @@ switch ($scenario) {
 		break;
 	case 'items_save_source':
 		cacti_fixture_source_function($root . '/lib/auth.php', 'is_graph_item_data_source_allowed', __NAMESPACE__);
+		cacti_fixture_source_function($root . '/lib/auth.php', 'get_manageable_device_ids', __NAMESPACE__);
 		cacti_fixture_source_function($root . '/graphs_items.php', 'form_save', __NAMESPACE__);
 
 		$GLOBALS['graph_item_types'] = array(4 => 'LINE1');
@@ -316,14 +317,17 @@ switch ($scenario) {
 		break;
 	case 'data_source_choice':
 		cacti_fixture_source_function($root . '/lib/auth.php', 'is_graph_item_data_source_allowed', __NAMESPACE__);
+		cacti_fixture_source_function($root . '/lib/auth.php', 'get_manageable_device_ids', __NAMESPACE__);
 
 		$GLOBALS['out']['allowed'] = is_graph_item_data_source_allowed(get_request_var('task_item_id'));
 
 		break;
 	case 'device_choices':
 		cacti_fixture_source_function($root . '/lib/auth.php', 'get_manageable_devices_where', __NAMESPACE__);
+		cacti_fixture_source_function($root . '/lib/auth.php', 'get_manageable_device_ids', __NAMESPACE__);
 
-		$GLOBALS['out']['where'] = array(get_manageable_devices_where('id'), get_manageable_devices_where('dl.host_id', true));
+		$GLOBALS['out']['where']   = array(get_manageable_devices_where('id'), get_manageable_devices_where('dl.host_id', true));
+		$GLOBALS['out']['lookups'] = $GLOBALS['device_lookups'] ?? 0;
 
 		break;
 	case 'graph_confirm':

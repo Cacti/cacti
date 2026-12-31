@@ -147,6 +147,27 @@ test('a user without a permitted Device does not take a Data Source without a De
 		->toBe(['messages' => [], 'headers' => ['Location: graphs.php?header=false'], 'items' => graph_item_sources([216 => 0])]);
 })->skip($skip, $why);
 
+test('the save of a Data Source without a Device follows the Devices the form lists, and not a cached count of them', function () {
+	$graph = ['local_graph_id' => '15'];
+	$form  = static fn (int $user_id, array $options) : array => graph_item_access($user_id, 'graphs_items', 'item_edit',
+		['local_graph_id' => '15', 'host_id' => '-1', 'data_template_id' => '-1'], $options)['lists']['task_item_id'];
+
+	// the cache says user 5 may view no Device, and user 5 may view two
+	$stale = ['device_count_cache' => 0];
+
+	expect($form(5, $stale))->toBe(['None', 'NO-DEVICE-DS (ds)', 'OWN-DISABLED-DS (ds)', 'OWN-DS (ds)'])
+		->and(graph_item_save(5, 0, 133, $stale, $graph)['messages'])->toBe([1])
+		->and(graph_item_save(5, 216, 133, $stale, $graph))
+		->toBe(['messages' => [1], 'headers' => ['Location: graphs.php?header=false&action=graph_edit&id=15'], 'items' => graph_item_sources([216 => 133])]);
+
+	// the cache says user 12 may view two Devices, and user 12 may view none
+	$stale = ['device_count_cache' => 2];
+
+	expect($form(12, $stale))->toBe(['None'])
+		->and(graph_item_save(12, 0, 133, $stale, $graph))->toBe(['messages' => ['permission_denied'], 'headers' => ['Location: graphs.php'], 'items' => graph_item_sources()])
+		->and(graph_item_save(12, 216, 133, $stale, $graph))->toBe(['messages' => ['permission_denied'], 'headers' => ['Location: graphs.php'], 'items' => graph_item_sources()]);
+})->skip($skip, $why);
+
 test('a user without Device restrictions chooses any Data Source for a Graph Item Input', function () {
 	expect(graph_input_save(1, ['task_item_id_400' => '132', 'task_item_id_401' => '134']))
 		->toBe(['messages' => [], 'headers' => ['Location: graphs.php?header=false'], 'items' => graph_item_sources([213 => 132, 214 => 134])]);
