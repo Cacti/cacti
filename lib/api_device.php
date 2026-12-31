@@ -95,6 +95,11 @@ function api_device_remove_ungraphed_data_sources(array $device_ids) : bool {
  * @param int $device_id The ID of the device to be removed.
  */
 function api_device_remove(int $device_id) : void {
+	// as a host_id, 0 selects the Graphs and Data Sources that have no device
+	if ($device_id <= 0) {
+		return;
+	}
+
 	$poller_id = db_fetch_cell_prepared('SELECT poller_id
 		FROM host WHERE id = ?',
 		[$device_id]);
@@ -301,6 +306,9 @@ function api_device_purge_deleted_devices() : void {
  * @param int   $delete_type The type of deletion to perform
  */
 function api_device_remove_multi(array $device_ids, int $delete_type = 2) : void {
+	// as a host_id, 0 selects the Graphs and Data Sources that have no device
+	$device_ids = array_values(array_filter($device_ids, fn (mixed $id) : bool => (int) $id > 0));
+
 	if (cacti_sizeof($device_ids)) {
 		/**
 		 * Get the object totals by object type for later updating

@@ -554,7 +554,7 @@ function db_get_active_replicas() : array {
  * @return bool the result of the close command
  */
 function db_close(mixed &$db_conn = false) : bool {
-	global $config, $database_sessions, $error_logged, $database_default, $database_hostname, $database_port, $database_persist, $database_details;
+	global $config, $database_sessions, $error_logged, $database_default, $database_hostname, $database_port, $database_persist, $database_details, $database_reconnecting;
 
 	// check for a connection being passed, if not use legacy behavior
 	if (!is_object($db_conn)) {
@@ -601,7 +601,15 @@ function db_close(mixed &$db_conn = false) : bool {
 
 	// forcibly close connection if not persistent
 	if (!$database_persist) {
-		db_execute('KILL CONNECTION CONNECTION_ID()', false, $db_conn);
+		// a connection that the server already dropped is closed, so do not open a new one to kill
+		$reconnecting          = $database_reconnecting;
+		$database_reconnecting = true;
+
+		try {
+			db_execute('KILL CONNECTION CONNECTION_ID()', false, $db_conn);
+		} finally {
+			$database_reconnecting = $reconnecting;
+		}
 	}
 
 	/*

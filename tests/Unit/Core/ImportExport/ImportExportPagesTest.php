@@ -30,6 +30,7 @@ test('import and export page scenario passes', function (string $mode): void {
 	'repository import of part of a package'  => ['repository-import-selection'],
 	'unknown template export type'            => ['export-type'],
 	'template export output to the browser'   => ['export-browser'],
+	'XML shown when a package export fails'   => ['export-package-failure'],
 	'results of every imported snmp option'   => ['snmp-option-results'],
 	'template temporary directory'            => ['template-temp-directory'],
 	'package temporary directory'             => ['package-temp-directory'],

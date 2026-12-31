@@ -117,7 +117,8 @@ function form_save() : void {
 	} else {
 		top_header();
 		print __('WARNING: Export Errors Encountered. Refresh Browser Window for Details!') . "\n";
-		print html_escape($xml_data);
+		// Encode the XML's own entities again and keep its line breaks, so the page shows the exact XML
+		print '<pre>' . htmlspecialchars($xml_data, ENT_QUOTES | ENT_HTML5 | ENT_SUBSTITUTE, 'UTF-8', true) . '</pre>';
 		bottom_footer();
 
 		exit;
