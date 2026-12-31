@@ -21,9 +21,9 @@
  * the result is printed on shutdown.
  *
  * Data source item 50 belongs to data source 5, item 60 to data source 6 and
- * item 70 to data source 7; the lookup of item 80 fails. Graph item 9 of graph 1
- * holds data source item 60. The session values config_auth_method,
- * simple_device_perms and no_devices change the user.
+ * item 70 to data source 7; the lookup of item 80 fails and there is no item
+ * 90. Graph item 9 of graph 1 holds data source item 60. The session values
+ * config_auth_method, simple_device_perms and no_devices change the user.
  *
  *   php ManagementAccessProbe.php <scenario> [name=value ...]
  */

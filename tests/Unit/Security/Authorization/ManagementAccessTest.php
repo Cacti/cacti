@@ -65,18 +65,20 @@ test('a Graph Item takes only a Data Source of a Device the user may use, and ke
 
 	expect($choice(50))->toBeTrue()
 		->and($choice(60))->toBeFalse()
-		// none, one without a Device, and one that does not exist
+		// none, and one without a Device
 		->and($choice(0))->toBeTrue()
 		->and($choice(70))->toBeTrue()
-		->and($choice(90))->toBeTrue()
-		// a failed lookup allows nothing
+		// one that does not exist, and a failed lookup
+		->and($choice(90))->toBeFalse()
 		->and($choice(80))->toBeFalse()
 		// a user without Device restrictions, and an install without authentication
 		->and($choice(60, ['session:simple_device_perms' => 1]))->toBeTrue()
+		->and($choice(90, ['session:simple_device_perms' => 1]))->toBeTrue()
 		->and($choice(60, ['session:config_auth_method' => 0]))->toBeTrue();
 
 	expect($save(['task_item_id' => 60]))->toBe(management_denied('graphs'))
 		->and($save(['task_item_id' => 60, 'graph_template_item_id' => 8]))->toBe(management_denied('graphs'))
+		->and($save(['task_item_id' => 90]))->toBe(management_denied('graphs'))
 		->and($save(['task_item_id' => 50]))->toBe(management_result())
 		->and($save(['task_item_id' => 70, 'graph_template_item_id' => 8]))->toBe(management_result())
 		// graph item 9 holds data source item 60

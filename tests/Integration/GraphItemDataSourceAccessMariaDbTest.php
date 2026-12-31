@@ -51,7 +51,7 @@ function graph_input_save(int $user_id, array $inputs) : array {
 
 /* the Data Source of every Graph Item of the fixture, with the changes of a request */
 function graph_item_sources(array $changes = []) : array {
-	$items = $changes + [201 => 131, 202 => 132, 213 => 131, 214 => 132, 215 => 133, 216 => 132];
+	$items = $changes + [201 => 131, 202 => 132, 203 => 199, 213 => 131, 214 => 132, 215 => 133, 216 => 132];
 
 	ksort($items);
 
@@ -68,7 +68,10 @@ test('a Graph Item does not take the Data Source of a Device the user may not vi
 	expect(graph_item_save($user_id, 0, 132, $options))->toBe($denied)
 		->and(graph_item_save($user_id, 201, 132, $options))->toBe($denied)
 		// the legend types add several items with the same Data Source
-		->and(graph_item_save($user_id, 0, 132, $options, ['graph_type_id' => (string) GRAPH_ITEM_TYPE_LEGEND]))->toBe($denied);
+		->and(graph_item_save($user_id, 0, 132, $options, ['graph_type_id' => (string) GRAPH_ITEM_TYPE_LEGEND]))->toBe($denied)
+		// a reference that names no Data Source: one that does not exist, and the item of a Data Template
+		->and(graph_item_save($user_id, 0, 999, $options))->toBe($denied)
+		->and(graph_item_save($user_id, 201, 150, $options))->toBe($denied);
 })->with([
 	'own device exceptions'        => [5, 1],
 	'device exceptions of a group' => [7, 1],
@@ -88,7 +91,10 @@ test('a Graph Item keeps the Data Source it holds and takes one the user may use
 		->and(graph_item_save($user_id, 201, 133, $options))->toBe($saved([201 => 133]))
 		->and(graph_item_save($user_id, 201, 0, $options))->toBe($saved([201 => 0]))
 		// "Hide Disabled Devices" is a display choice
-		->and(graph_item_save($user_id, 201, 136, $options))->toBe($saved([201 => 136]));
+		->and(graph_item_save($user_id, 201, 136, $options))->toBe($saved([201 => 136]))
+		// item 203 still refers to a Data Source that was removed
+		->and(graph_item_save($user_id, 203, 199, $options))->toBe($saved([]))
+		->and(graph_item_save($user_id, 203, 0, $options))->toBe($saved([203 => 0]));
 })->with([
 	'own device exceptions'        => [5, 1],
 	'device exceptions of a group' => [7, 1],
@@ -101,8 +107,9 @@ test('a user without Device restrictions chooses any Data Source for a Graph Ite
 
 	expect(graph_item_save(1, 201, 132))->toBe($saved([201 => 132]))
 		->and(graph_item_save(1, 0, 132))->toBe($saved([302 => 132]))
-		// also the Data Source of a Device marked as removed
+		// also the Data Source of a Device marked as removed, and a reference that names no Data Source
 		->and(graph_item_save(1, 201, 134))->toBe($saved([201 => 134]))
+		->and(graph_item_save(1, 201, 999))->toBe($saved([201 => 999]))
 		// without authentication there are no permissions to apply
 		->and(graph_item_save(5, 201, 132, ['auth_method' => 0]))->toBe($saved([201 => 132]));
 })->skip($skip, $why);
@@ -113,6 +120,8 @@ test('a Graph Item Input takes only a Data Source the user may use', function (i
 	expect(graph_input_save($user_id, ['task_item_id_400' => '132', 'task_item_id_401' => '132']))->toBe($after(['permission_denied'], []))
 		// nothing of a refused request is saved
 		->and(graph_input_save($user_id, ['task_item_id_400' => '132', 'task_item_id_401' => '131']))->toBe($after(['permission_denied'], []))
+		// a reference that names no Data Source
+		->and(graph_input_save($user_id, ['task_item_id_400' => '999', 'task_item_id_401' => '132']))->toBe($after(['permission_denied'], []))
 		// input 401 keeps the Data Source its item holds
 		->and(graph_input_save($user_id, ['task_item_id_400' => '133', 'task_item_id_401' => '132']))->toBe($after([], [213 => 133]))
 		->and(graph_input_save($user_id, ['task_item_id_400' => '136', 'task_item_id_401' => '131']))->toBe($after([], [213 => 136, 214 => 131]));

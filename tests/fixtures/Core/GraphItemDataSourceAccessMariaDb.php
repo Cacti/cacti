@@ -34,13 +34,14 @@
  * Device 2 is OTHER-DEVICE, device 3 OWN-DEVICE, device 6 OWN-DISABLED-DEVICE,
  * which is disabled, and device 4 REMOVED-DEVICE, which is marked as removed.
  * Data Source Item 131 is on device 3, 132 on device 2, 134 on device 4, 136
- * on device 6 and 133 has no Device.
+ * on device 6 and 133 has no Device. Item 150 belongs to a Data Template, and
+ * there is no item 199 or 999.
  *
- * Graph 11 is on device 3 and holds item 201, which uses 131, and item 202,
- * which uses 132. Graph 12 is on device 2. Graph 13 is on device 3 and Graph
- * 15 has no Device; both use Graph Template 7, whose inputs 400 and 401 choose
- * the Data Sources of their items 213 (131) and 214 (132), and 215 (133) and
- * 216 (132).
+ * Graph 11 is on device 3 and holds item 201, which uses 131, item 202, which
+ * uses 132, and item 203, which still uses 199. Graph 12 is on device 2. Graph
+ * 13 is on device 3 and Graph 15 has no Device; both use Graph Template 7,
+ * whose inputs 400 and 401 choose the Data Sources of their items 213 (131)
+ * and 214 (132), and 215 (133) and 216 (132).
  *
  * User 1 may use everything. User 5 is denied by default, allowed devices 3
  * and 6 and graph 15, and hides disabled Devices. User 7 has the permissions
@@ -243,7 +244,7 @@ namespace CactiGraphItemDataSourceAccess {
 	$db->exec("INSERT INTO data_template_data (local_data_id, name_cache) VALUES
 		(31, 'OWN-DS'), (32, 'OTHER-DS'), (33, 'NO-DEVICE-DS'), (34, 'REMOVED-DS'), (36, 'OWN-DISABLED-DS')");
 	$db->exec("INSERT INTO data_template_rrd (id, local_data_id, data_source_name) VALUES
-		(131, 31, 'ds'), (132, 32, 'ds'), (133, 33, 'ds'), (134, 34, 'ds'), (136, 36, 'ds')");
+		(131, 31, 'ds'), (132, 32, 'ds'), (133, 33, 'ds'), (134, 34, 'ds'), (136, 36, 'ds'), (150, 0, 'ds')");
 
 	$db->exec("INSERT INTO graph_templates (id, name) VALUES (7, 'TEMPLATE')");
 	$db->exec('INSERT INTO graph_local (id, host_id, graph_template_id) VALUES (11, 3, 0), (12, 2, 0), (13, 3, 7), (15, 0, 7)');
@@ -251,7 +252,7 @@ namespace CactiGraphItemDataSourceAccess {
 		(11, 0, 'OWN-GRAPH'), (12, 0, 'OTHER-GRAPH'), (13, 7, 'OWN-TEMPLATED-GRAPH'), (15, 7, 'NO-DEVICE-GRAPH')");
 	$db->exec("INSERT INTO graph_templates_item (id, local_graph_template_item_id, local_graph_id, graph_template_id, task_item_id, graph_type_id, text_format, sequence) VALUES
 		(300, 0, 0, 7, 0, 4, 'A', 1), (301, 0, 0, 7, 0, 4, 'B', 2),
-		(201, 0, 11, 0, 131, 4, 'own', 1), (202, 0, 11, 0, 132, 4, 'held', 2),
+		(201, 0, 11, 0, 131, 4, 'own', 1), (202, 0, 11, 0, 132, 4, 'held', 2), (203, 0, 11, 0, 199, 4, 'gone', 3),
 		(213, 300, 13, 7, 131, 4, 'A', 1), (214, 301, 13, 7, 132, 4, 'B', 2),
 		(215, 300, 15, 7, 133, 4, 'A', 1), (216, 301, 15, 7, 132, 4, 'B', 2)");
 	$db->exec("INSERT INTO graph_template_input (id, graph_template_id, name, column_name) VALUES
