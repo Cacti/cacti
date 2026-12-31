@@ -116,6 +116,7 @@ function cacti_ldap_auth($username, $password = '', $dn = '', $host = '', $port 
 	 * process each server until you get a bind, or fail
 	 */
 	$ldap_servers = preg_split('/\s+/', $ldap->host);
+	$answer       = null;
 
 	foreach($ldap_servers as $ldap_server) {
 		/* an attempt decodes the credentials in place and keeps a connection
@@ -129,9 +130,18 @@ function cacti_ldap_auth($username, $password = '', $dn = '', $host = '', $port 
 		if ($response['error_num'] == 0) {
 			return $response;
 		}
+
+		/* a server that was reached refused the password (1), or refused
+		 * access or the required group (8, 12): when no server signs the
+		 * user in, the last such answer decides the login, not another
+		 * server's failure
+		 */
+		if (in_array((int) $response['error_num'], [1, 8, 12], true)) {
+			$answer = $response;
+		}
 	}
 
-	return $response;
+	return $answer === null ? $response : $answer;
 }
 
 /* cacti_ldap_search_dn
@@ -238,6 +248,7 @@ function cacti_ldap_search_dn($username, $dn = '', $host = '', $port = '', $port
 	 * process each server until you get a bind, or fail
 	 */
 	$ldap_servers = preg_split('/\s+/', $ldap->host);
+	$answer       = null;
 
 	foreach($ldap_servers as $ldap_server) {
 		/* an attempt decodes the credentials in place and keeps a connection
@@ -251,9 +262,17 @@ function cacti_ldap_search_dn($username, $dn = '', $host = '', $port = '', $port
 		if ($response['error_num'] == 0) {
 			return $response;
 		}
+
+		/* a server that was reached found more than one entry (13) or none
+		 * (15): when no server finds the user, the last such answer decides
+		 * the login, not another server's failure
+		 */
+		if (in_array((int) $response['error_num'], [13, 15], true)) {
+			$answer = $response;
+		}
 	}
 
-	return $response;
+	return $answer === null ? $response : $answer;
 }
 
 /* cacti_ldap_search_cn
