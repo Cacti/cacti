@@ -1918,8 +1918,8 @@ function get_matching_nodes() : void {
 
 	header('Content-Type: application/json; charset=utf-8');
 
-	// the tree filter only searches from three characters on
-	if (strlen($str) < 3) {
+	// the tree filter only searches from three characters on, and only for a user who may use the tree
+	if (strlen($str) < 3 || !is_view_allowed('show_tree')) {
 		print json_encode([]);
 
 		return;
@@ -1927,7 +1927,8 @@ function get_matching_nodes() : void {
 
 	$filter = '%' . $str . '%';
 
-	$matching = db_fetch_assoc_prepared('SELECT gti.parent, gti.graph_tree_id, gti.local_graph_id, gti.host_id, gti.site_id
+	$matching = db_fetch_assoc_prepared('SELECT gti.id, gti.parent, gti.graph_tree_id, gti.local_graph_id, gti.host_id, gti.site_id,
+		(gti.title LIKE ?) AS title_match, (site.id > 0) AS site_match
 		FROM graph_tree_items AS gti
 		LEFT JOIN host AS h
 		ON h.id = gti.host_id
@@ -1957,7 +1958,7 @@ function get_matching_nodes() : void {
 		OR (h2.site_id > 0)
 		OR (gtg.local_graph_id > 0)
 		OR (site.id > 0)',
-		[$filter, $filter, $filter, $filter, $filter, $filter, $filter]);
+		[$filter, $filter, $filter, $filter, $filter, $filter, $filter, $filter]);
 
 	$allowed = [];
 
@@ -2055,6 +2056,42 @@ function get_matching_nodes() : void {
 			}
 		}
 
+		// For a user who may not view every graph and device, a matched heading
+		// opens its branch only when the tree navigation lists it, and a site
+		// matched only through its devices needs a matching device the user may
+		// view. Both are answered once for all matches.
+		$user_id     = (int) ($_SESSION[SESS_USER_ID] ?? 0);
+		$restricted  = !get_simple_graph_perms($user_id) || !get_simple_device_perms($user_id);
+		$visible     = [];
+		$found_sites = [];
+
+		if ($restricted) {
+			$headings     = false;
+			$device_sites = [];
+
+			foreach ($matching as $row) {
+				if ($row['local_graph_id'] == 0 && $row['host_id'] == 0 && isset($parents[(int) $row['graph_tree_id']])) {
+					if ($row['site_id'] == 0) {
+						$headings = true;
+					} elseif (!$row['title_match'] && !$row['site_match'] && isset($allowed_sites[(int) $row['site_id']])) {
+						$device_sites[(int) $row['site_id']] = (int) $row['site_id'];
+					}
+				}
+			}
+
+			if ($headings) {
+				$visible = get_tree_visible_branches($allowed);
+			}
+
+			foreach (array_chunk($device_sites, 1000) as $chunk) {
+				$total_rows = -1;
+
+				foreach (get_allowed_devices('h.site_id IN(' . implode(',', $chunk) . ') AND (h.description LIKE ? OR h.hostname LIKE ?)', '', '', $total_rows, 0, 0, [$filter, $filter]) as $host) {
+					$found_sites[(int) $host['site_id']] = true;
+				}
+			}
+		}
+
 		// Cache validity, not complete ancestor prefixes. Every parent link is
 		// checked once and every result node is emitted once, even for deep trees.
 		$valid       = [];
@@ -2075,6 +2112,16 @@ function get_matching_nodes() : void {
 
 			if (($row['host_id'] > 0 && !isset($allowed_hosts[(int) $row['host_id']])) || ($row['host_id'] == 0 && $row['site_id'] > 0 && !isset($allowed_sites[(int) $row['site_id']]))) {
 				continue;
+			}
+
+			if ($restricted && $row['local_graph_id'] == 0 && $row['host_id'] == 0) {
+				if ($row['site_id'] == 0 && !isset($visible[(int) $row['id']])) {
+					continue;
+				}
+
+				if ($row['site_id'] > 0 && !$row['title_match'] && !$row['site_match'] && !isset($found_sites[(int) $row['site_id']])) {
+					continue;
+				}
 			}
 
 			$seen[$tree_id][$branch] = true;
