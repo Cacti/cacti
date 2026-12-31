@@ -121,4 +121,51 @@ namespace {
 		expect($bad_password->isCredentialFailure)->toBeTrue()
 			->and($no_group->isCredentialFailure)->toBeFalse();
 	});
+
+	final class LdapFailoverTestProvider extends LdapLoginProvider {
+		/** @param array<string, array> $responses The Authenticate() response of each server, in the configured order. */
+		public function __construct(private array $responses) {
+			parent::__construct([
+				'id'         => 7,
+				'name'       => 'Corporate LDAP',
+				'type'       => PROVIDER_TYPE_LDAP,
+				'enabled'    => 'on',
+				'parameters' => json_encode(['server' => implode(' ', array_keys($responses)), 'mode' => 2]),
+			]);
+		}
+
+		protected function buildLdap(string $server): Ldap {
+			return new LdapSearchAccountFakeLdap(['error_num' => 0, 'dn' => 'uid=alice,dc=example,dc=com'], $this->responses[$server]);
+		}
+	}
+
+	test('a password refused by any of several servers counts toward lockout', function (array $error_nums, bool $counts) {
+		$responses = [];
+
+		foreach ($error_nums as $i => $error_num) {
+			$responses["ldap$i.example.com"] = ['error_num' => $error_num];
+		}
+
+		$result = (new LdapFailoverTestProvider($responses))->authenticate('alice', 'secret');
+
+		expect($result->success)->toBeFalse()
+			->and($result->isCredentialFailure)->toBe($counts);
+	})->with([
+		'refused, then unavailable'           => [[LdapError::Failure, LdapError::ConnectionUnavailable], true],
+		'refused, then a timeout'             => [[LdapError::Failure, LdapError::ConnectionTimeout], true],
+		'unavailable, then refused'           => [[LdapError::ConnectionUnavailable, LdapError::Failure], true],
+		'refused between two other failures'  => [[LdapError::ConnectionTimeout, LdapError::Failure, LdapError::ProtocolErrorTls], true],
+		'every server unavailable'            => [[LdapError::ConnectionUnavailable, LdapError::ConnectionTimeout], false],
+		'required group missing, then down'   => [[LdapError::InsufficientAccess, LdapError::ConnectionUnavailable], false],
+	]);
+
+	test('a later server that accepts the password signs the user in', function () {
+		$result = (new LdapFailoverTestProvider([
+			'ldap0.example.com' => ['error_num' => LdapError::Failure],
+			'ldap1.example.com' => ['error_num' => LdapError::Success],
+		]))->authenticate('alice', 'secret');
+
+		expect($result->success)->toBeTrue()
+			->and($result->isCredentialFailure)->toBeFalse();
+	});
 }
