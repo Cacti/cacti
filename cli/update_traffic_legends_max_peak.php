@@ -361,8 +361,18 @@ function traffic_legend_update_graph($tid, $gid, &$template_peaks, $apply) {
 			if ($gid == 0) {
 				$template_peaks[$source_id] = $id;
 				$inputs = db_fetch_assoc_prepared('SELECT graph_template_input_id FROM graph_template_input_defs WHERE graph_template_item_id = ?', array($source_id));
+				if (!is_array($inputs)) {
+					throw new RuntimeException("Unable to read the graph input for template $tid, item $source_id");
+				}
+
+				/* leave this template as it is and let the caller go on to the next one */
 				if (!$inputs) {
-					throw new RuntimeException("Unable to find the graph input for template $tid, item $source_id");
+					if ($started) {
+						db_execute('ROLLBACK');
+					}
+					$template_peaks = array();
+
+					return false;
 				}
 
 				if ($apply) {
