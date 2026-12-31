@@ -44,9 +44,13 @@ test('the renewed remember-me cookie carries the realm of the account', function
 		'calls' => [['type' => 'cacti_csrf_rotate', 'session' => ['sess_user_id' => 7], 'cookie' => '7,' . $realm . ',old']],
 	]);
 
+	// the token of the old cookie is deleted before the renewed cookie is set
 	expect($result['warnings'])->toBe([])
-		->and($result['cookie_calls'])->toHaveCount(1)
-		->and(array_slice($result['cookie_calls'][0], 0, 3))->toBe(['set', 7, $realm]);
+		->and($result['executed'][0]['sql'])->toContain('DELETE FROM user_auth_cache')
+		->and($result['executed'][0]['params'])->toBe(['7', hash('sha512', 'old', false)])
+		->and($result['cookie_calls'])->toHaveCount(2)
+		->and($result['cookie_calls'][0])->toBe(['logout'])
+		->and(array_slice($result['cookie_calls'][1], 0, 3))->toBe(['set', 7, $realm]);
 })->with([
 	'local' => [0],
 	'LDAP'  => [3],
