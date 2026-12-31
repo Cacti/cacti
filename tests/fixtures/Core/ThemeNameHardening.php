@@ -91,7 +91,7 @@ function http_response_code(int $code) : void {
 	$GLOBALS['fixture']['status'] = $code;
 }
 
-foreach (['cacti_is_theme_name', 'cacti_sizeof', 'is_valid_theme', 'get_selected_theme', 'cacti_validate_theme', 'cacti_js_encode', 'save_user_settings', 'get_md5_include_css'] as $function) {
+foreach (['cacti_is_theme_name', 'cacti_sizeof', 'is_valid_theme', 'get_selected_theme', 'cacti_validate_theme', 'cacti_js_encode', 'is_guest_session_user', 'save_user_settings', 'get_md5_include_css'] as $function) {
 	\cacti_fixture_source_function($root . '/lib/functions.php', $function, __NAMESPACE__);
 }
 

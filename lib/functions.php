@@ -978,7 +978,7 @@ function read_graph_config_option(string $config_name, bool $force = false) : st
  *
  * @param mixed $user The user id, otherwise the session user
  */
-function save_user_settings(mixed $user = null) : void {
+function save_user_settings(mixed $user = null) : bool {
 	global $settings_user;
 
 	require_once(CACTI_PATH_LIBRARY . '/user_setting_validation.php');
@@ -986,8 +986,9 @@ function save_user_settings(mixed $user = null) : void {
 	// Passed user id, or session id, or else 0
 	$user ??= $_SESSION[SESS_USER_ID] ?? 0;
 
-	if (cacti_user_is_guest_account($user, get_guest_account())) {
-		return;
+	// An administrator may change the stored guest defaults, a guest session may not.
+	if (is_guest_session_user($user)) {
+		return false;
 	}
 
 	foreach ($settings_user as $tab_fields) {
@@ -1036,6 +1037,30 @@ function save_user_settings(mixed $user = null) : void {
 			}
 		}
 	}
+
+	return true;
+}
+
+/**
+ * Determines if the given user is both the session user and the guest
+ * account. A command line script, or code that names the guest account
+ * explicitly, is not a guest session.
+ *
+ * @param mixed $user The id of the user whose settings are read or changed
+ */
+function is_guest_session_user(mixed $user) : bool {
+	static $guests = [];
+
+	if (empty($_SESSION[SESS_USER_ID]) || $user != $_SESSION[SESS_USER_ID]) {
+		return false;
+	}
+
+	// One lookup per request, repeated only when the guest account setting changes.
+	$setting = (string) read_config_option('guest_user');
+
+	$guests[$setting] ??= get_guest_account();
+
+	return $user == $guests[$setting];
 }
 
 /**
@@ -1050,6 +1075,14 @@ function set_user_setting(string $config_name, mixed $value, mixed $user = null)
 
 	// Passed user id, or session id, or else 0
 	$user ??= $_SESSION[SESS_USER_ID] ?? 0;
+
+	// Every anonymous visitor shares the guest account, so a choice made in a
+	// guest session stays in that session and the stored settings do not change.
+	if (is_guest_session_user($user)) {
+		$_SESSION[OPTIONS_USER][$config_name] = $value;
+
+		return;
+	}
 
 	if ($user == 0) {
 		$mode = isset($_SESSION[SESS_USER_ID]) ? 'WEBUI' : 'POLLER';
@@ -1114,6 +1147,13 @@ function user_setting_exists(string $config_name, mixed $user_id) : bool {
 function clear_user_setting(string $config_name, mixed $user = null) : void {
 	// users must have cacti user auth turned on to use this, or the guest account must be active
 	$effective_uid = $user ?? ($_SESSION[SESS_USER_ID] ?? 0);
+
+	// A guest session drops its own choice only; the stored value applies again.
+	if (is_guest_session_user($effective_uid)) {
+		unset($_SESSION[OPTIONS_USER][$config_name]);
+
+		return;
+	}
 
 	if (db_table_exists('settings_user')) {
 		db_execute_prepared('DELETE FROM settings_user
@@ -1262,6 +1302,11 @@ function read_user_setting(string $config_name, mixed $default = false, bool $fo
 		if (isset($_SESSION[OPTIONS_USER])) {
 			$user_config_array = $_SESSION[OPTIONS_USER];
 		}
+	}
+
+	// A guest session holds its choices in the session only, so a forced read starts there too.
+	if ($force && isset($_SESSION[OPTIONS_USER]) && is_guest_session_user($effective_uid)) {
+		$user_config_array = $_SESSION[OPTIONS_USER];
 	}
 
 	// We use isset instead of array_key_exists so that

@@ -533,6 +533,7 @@ check(str_contains(inject_realtime_form(), '<option value="50" selected="selecte
 [$_SESSION, $GLOBALS['fixture_request'], $GLOBALS['fixture_user_settings']] = $savedRealtimeState;
 
 // 2. auth_profile.php functions + dispatch paths
+\cacti_fixture_source_function($root . '/lib/functions.php', 'is_guest_session_user', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/lib/functions.php', 'save_user_settings', __NAMESPACE__);
 load_auth_profile_functions($root);
 $GLOBALS['fixture_guest_id'] = 3;
@@ -701,6 +702,7 @@ $GLOBALS['fixture_request'] = [
 
 // Guest skips saving
 $GLOBALS['fixture_saved_settings'] = [];
+$_SESSION[SESS_USER_ID]            = 3;
 save_user_settings(3);
 check($GLOBALS['fixture_saved_settings'] === [], 'guest save_user_settings blocked');
 

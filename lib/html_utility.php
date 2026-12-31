@@ -414,9 +414,11 @@ function form_process_visible_display_text(string $table_id, array $display_text
 
 		// this reset/clear functionality can be removed before production
 		if (isset_request_var('clear') || isset_request_var('reset')) {
-			db_execute_prepared('DELETE FROM settings_user
-				WHERE user_id = ? AND name = ?',
-				[$_SESSION[SESS_USER_ID], "visible_columns_{$table_id}{$tableCount[$table_id]}"]);
+			if (!is_guest_session_user($_SESSION[SESS_USER_ID])) {
+				db_execute_prepared('DELETE FROM settings_user
+					WHERE user_id = ? AND name = ?',
+					[$_SESSION[SESS_USER_ID], "visible_columns_{$table_id}{$tableCount[$table_id]}"]);
+			}
 
 			$tableColumns[$table_id] = [];
 		} else {
@@ -427,9 +429,11 @@ function form_process_visible_display_text(string $table_id, array $display_text
 
 		// this reset/clear functionality can be removed before production
 		if (isset_request_var('clear') || isset_request_var('reset')) {
-			db_execute_prepared('DELETE FROM settings_user
-				WHERE user_id = ? AND name = ?',
-				[$_SESSION[SESS_USER_ID], "visible_columns_{$table_id}{$tableCount[$table_id]}"]);
+			if (!is_guest_session_user($_SESSION[SESS_USER_ID])) {
+				db_execute_prepared('DELETE FROM settings_user
+					WHERE user_id = ? AND name = ?',
+					[$_SESSION[SESS_USER_ID], "visible_columns_{$table_id}{$tableCount[$table_id]}"]);
+			}
 
 			$tableColumns[$table_id] = [];
 		} else {

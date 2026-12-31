@@ -281,9 +281,10 @@ function html_graph_ordering_seed_db(string $dsstats_enable = 'on') : HtmlGraphV
 		show_list TEXT,
 		show_tree TEXT,
 		graph_settings TEXT,
-		reset_perms INTEGER DEFAULT 0
+		reset_perms INTEGER DEFAULT 0,
+		enabled TEXT
 	)');
-	$db->exec("INSERT INTO user_auth VALUES (1, 'admin', 1, 1, 1, 1, 'on', 'on', 'on', 'on', 0)");
+	$db->exec("INSERT INTO user_auth VALUES (1, 'admin', 1, 1, 1, 1, 'on', 'on', 'on', 'on', 0, 'on')");
 
 	$db->exec('CREATE TABLE user_auth_perms (user_id INTEGER, item_id INTEGER, type INTEGER)');
 	$db->exec('CREATE TABLE user_auth_realm (realm_id INTEGER, user_id INTEGER)');
