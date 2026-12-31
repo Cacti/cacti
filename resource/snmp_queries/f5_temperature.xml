@@ -1,0 +1,29 @@
+<interface>
+	<name>F5 BIG-IP - Temperature</name>
+	<oid_index>.1.3.6.1.4.1.3375.2.1.3.2.3.2.1.1</oid_index>
+	<oid_index_parse>OID/REGEXP:^\.?1\.3\.6\.1\.4\.1\.3375\.2\.1\.3\.2\.3\.2\.1\.[0-9]+\.((?=.{1,255}$)[0-9]+(?:\.[0-9]+)*)$</oid_index_parse>
+	<index_order>index</index_order>
+	<index_order_type>alphabetic</index_order_type>
+	<index_title_format>|chosen_order_field|</index_title_format>
+	<fields>
+		<index>
+			<name>Index</name>
+			<source>index</source>
+			<direction>input</direction>
+		</index>
+		<celsiusSample>
+			<name>celsiusSample</name>
+			<method>walk</method>
+			<source>value</source>
+			<direction>input</direction>
+			<oid>.1.3.6.1.4.1.3375.2.1.3.2.3.2.1.2</oid>
+		</celsiusSample>
+		<celsius>
+			<name>celsius</name>
+			<method>walk</method>
+			<source>value</source>
+			<direction>output</direction>
+			<oid>.1.3.6.1.4.1.3375.2.1.3.2.3.2.1.2</oid>
+		</celsius>
+	</fields>
+</interface>

@@ -1,5 +1,6 @@
 #!/usr/bin/env php
 <?php
+declare(strict_types = 1);
 /*
  +-------------------------------------------------------------------------+
  | Copyright (C) 2004-2026 The Cacti Group                                 |
@@ -18,7 +19,7 @@
  +-------------------------------------------------------------------------+
 */
 
-error_reporting(0);
+global $config;
 
 // @codeCoverageIgnoreStart
 // Entry-point glue: CLI invocation versus in-process script-server dispatch.
@@ -27,6 +28,7 @@ if (!isset($called_by_script_server)) {
 	include_once(__DIR__ . '/../lib/snmp.php');
 
 	array_shift($_SERVER['argv']);
+	$_SERVER['argv'][1] = isset($_SERVER['argv'][1]) && ctype_digit($_SERVER['argv'][1]) ? (int) $_SERVER['argv'][1] : 0;
 
 	print call_user_func_array(ss_juniper_operating(...), $_SERVER['argv']);
 } else {
@@ -130,7 +132,7 @@ function ss_juniper_operating_snmp_walker(string $hostname, array $snmp) : calla
 			$oid,
 			$version,
 			$snmp[6] ?? '', $snmp[7] ?? '', $snmp[8] ?? '', $snmp[9] ?? '', $snmp[10] ?? '', $snmp[11] ?? '',
-			$snmp[1] ?? 161, $snmp[2] ?? 500, $snmp[3] ?? 0, $snmp[4] ?? 10, SNMP_POLLER
+			$snmp[1] ?? 161, $snmp[2] ?? 500, $snmp[3] ?? 0, $snmp[4] ?? 10, SNMP_POLLER, $snmp[12] ?? ''
 		);
 
 		return ss_juniper_operating_flatten($oid, $results);
@@ -188,7 +190,20 @@ function ss_juniper_operating_field(callable $walker, array $oids, string $field
 	}
 
 	if (isset($oids[$field])) {
-		return $walker($oids[$field]);
+		$rows = $walker($oids[$field]);
+
+		if (in_array($field, ['cpu', 'temp', 'buffer'], true)) {
+			// JUNIPER-MIB also reports zero when a reading is unavailable. Zero stays a valid
+			// CPU or buffer reading, because an idle component reports it too.
+			foreach ($rows as $index => $value) {
+				if (!is_scalar($value) || !preg_match('/^-?[0-9]+$/D', (string) $value) ||
+					($field === 'temp' ? (float) $value == 0 : ((float) $value < 0 || (float) $value > 100))) {
+					$rows[$index] = 'U';
+				}
+			}
+		}
+
+		return $rows;
 	}
 
 	return [];
