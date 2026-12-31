@@ -1,0 +1,1 @@
+Stop the graph and data source saves when the parent row cannot be saved, and refuse to duplicate a graph or graph template that has no graph settings row

@@ -1273,7 +1273,9 @@ function form_actions() : void {
 					WHERE ' . array_to_sql_or($selected_items, 'graph_template_id'));
 			} elseif (grv('drp_action') == '2') { // duplicate
 				for ($i = 0; ($i < cacti_count($selected_items)); $i++) {
-					api_duplicate_graph(0, $selected_items[$i], gnrv('title_format'));
+					if (api_duplicate_graph(0, $selected_items[$i], gnrv('title_format')) === false) {
+						raise_message('graph_template_duplicate_failed_' . $selected_items[$i], __('Graph Template %d could not be duplicated.', $selected_items[$i]), MESSAGE_LEVEL_ERROR);
+					}
 				}
 			} elseif (grv('drp_action') == '3') { // change settings
 				gfrv('graph_width');
