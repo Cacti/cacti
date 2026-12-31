@@ -1,5 +1,6 @@
 /* Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later. */
-import { test, expect, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { test, expect } from '../fixtures/layout';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -7,16 +8,6 @@ const root = resolve(__dirname, '../../..');
 const source = readFileSync(resolve(root, 'include/themes/midwinter/main.js'), 'utf8');
 const start = source.indexOf('function setupTheme() {');
 const end = source.indexOf('\nfunction setupThemeActions()', start);
-const layout = readFileSync(resolve(root, 'include/layout.js'), 'utf8');
-
-function layoutFunction(name: string) {
-	const start = layout.indexOf(`function ${name}(`);
-	const end = layout.indexOf('\nfunction ', start + 1);
-	expect(start).toBeGreaterThan(0);
-	expect(end).toBeGreaterThan(start);
-	return layout.slice(start, end);
-}
-
 async function formFixture(page: Page) {
 	await page.setContent('<!DOCTYPE html><form id="other"><select name="rows" style="display:none"><option>30</option></select></form>' +
 		'<form id="edit" class="cactiFormStart"><input id="description" name="description" value="Original">' +
@@ -25,11 +16,7 @@ async function formFixture(page: Page) {
 		'<input type="checkbox" name="unchecked"><input type="checkbox" name="disabled" disabled>' +
 		'<button type="submit">Save</button></form><select form="edit" name="associated" style="display:none"><option>4</option></select>' +
 		'<div class="error"><span></span></div>');
-	for (const file of ['jquery.js', 'jquery-ui.js', 'jquery.validate/jquery.validate.js']) {
-		await page.addScriptTag({ path: resolve(root, 'include/js', file) });
-	}
-	await page.addScriptTag({ content: layout.slice(layout.indexOf('$.fn.serializeForm ='), layout.indexOf('\n// Borrowed')) });
-	await page.addScriptTag({ content: layoutFunction('formValidate') + '\n' + layoutFunction('checkFormStatus') });
+	await (page as any).load({ scripts: ['include/js/jquery.validate/jquery.validate.js', 'include/layout.js'] });
 	await page.evaluate(() => {
 		const browser = window as any;
 		browser.formArray = {};
@@ -47,7 +34,7 @@ async function formFixture(page: Page) {
 }
 
 for (const enhanced of [false, true]) {
-	test(`Midwinter keeps authentication controls with ${enhanced ? 'Select2' : 'native'} realms`, async ({ page }) => {
+	test(`Midwinter keeps authentication controls with ${enhanced ? 'Select2' : 'native'} realms`, async ({ cactiPage: page }) => {
 		await page.route('http://cacti.test/**', route => route.fulfill({
 			contentType: 'text/html',
 			body: `<!DOCTYPE html><div class="cactiAuthBody"><div class="cactiAuthArea">
@@ -101,7 +88,7 @@ for (const enhanced of [false, true]) {
 	});
 }
 
-test('form serialization includes its hidden and associated controls without unrelated filters', async ({ page }) => {
+test('form serialization includes its hidden and associated controls without unrelated filters', async ({ cactiPage: page }) => {
 	await formFixture(page);
 	const serialized = await page.evaluate(() => {
 		const browser = window as any;
@@ -111,7 +98,7 @@ test('form serialization includes its hidden and associated controls without unr
 	expect(serialized.form).toEqual({ ...serialized.object, unchecked: '' });
 });
 
-test('edited forms warn before navigation and invalid submissions can be corrected', async ({ page }) => {
+test('edited forms warn before navigation and invalid submissions can be corrected', async ({ cactiPage: page }) => {
 	await formFixture(page);
 	const errors: string[] = [];
 	page.on('pageerror', error => errors.push(error.message));
@@ -130,7 +117,7 @@ test('edited forms warn before navigation and invalid submissions can be correct
 	expect(await page.evaluate(() => (window as any).submissions)).toHaveLength(1);
 });
 
-test('closing or expiring a notice preserves persistent errors', async ({ page }) => {
+test('closing or expiring a notice preserves persistent errors', async ({ cactiPage: page }) => {
 	await page.setContent('<!DOCTYPE html>');
 	for (const file of ['jquery.js', 'jquery.toast.js', 'ui-notices.js']) {
 		await page.addScriptTag({ path: resolve(root, 'include/js', file) });
@@ -152,7 +139,7 @@ test('closing or expiring a notice preserves persistent errors', async ({ page }
 	await expect(page.locator('.jq-toast-wrap')).toHaveCount(0);
 });
 
-test('installer headings and layout fit desktop and narrow screens', async ({ page }) => {
+test('installer headings and layout fit desktop and narrow screens', async ({ cactiPage: page }) => {
 	await page.setContent('<!DOCTYPE html><h2>Prerequisites</h2><h3>Database</h3><div class="cactiInstallTable">Installer</div>');
 	await page.addStyleTag({ path: resolve(root, 'install/install.css') });
 	await expect(page.locator('h2')).toHaveCSS('font-size', '20.8px');

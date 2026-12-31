@@ -360,6 +360,13 @@ if (cacti_sizeof($parms)) {
 		exit(1);
 	}
 
+	// the hostname becomes the SNMP and ping target, and the update below does not go through api_device_save()
+	if ($ip != '' && !cacti_hostname_is_command_safe($ip)) {
+		print "ERROR: Invalid IP or hostname ($ip)" . PHP_EOL;
+
+		exit(1);
+	}
+
 	// process host description
 	if (isset($hosts[$description])) {
 		db_execute_prepared('UPDATE host SET hostname = ? WHERE deleted = "" AND id = ?', [$ip, $hosts[$description]]);
@@ -635,7 +642,7 @@ function display_help() : void {
 	print "    --security-level '', noAuthNoPriv|authNoPriv|authPriv, security level for snmpv3" . PHP_EOL;
 	print "    --username       '', snmp username for snmpv3" . PHP_EOL;
 	print "    --password       '', snmp password for snmpv3" . PHP_EOL;
-	print ("    --authproto      '', [None]|MD5|SHA|SHA224|SHA256|SHA392|SHA512$, " .
+	print ("    --authproto      '', [None]|MD5|SHA|SHA224|SHA256|SHA384|SHA512$, " .
 		'snmp authentication protocol for snmpv3') . PHP_EOL;
 	print "    --privpass       '', snmp privacy passphrase for snmpv3" . PHP_EOL;
 	print ("    --privproto      '', " .

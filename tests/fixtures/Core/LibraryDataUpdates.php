@@ -19,7 +19,7 @@ define('CACTI_PHP_SNMP', false);
 define('VALID_HOST_FIELDS', '(hostname)');
 
 foreach (['lib/functions.php' => ['repair_system_data_input_methods'], 'lib/utility.php' => ['push_out_host', 'push_out_host_field_column'],
-	'lib/data_query.php'         => ['query_snmp_host', 'data_query_index_lookup', 'data_query_index_exists']] as $file => $functions) {
+	'lib/data_query.php'         => ['query_snmp_host', 'data_query_snmp_get_field', 'data_query_snmp_output_format', 'data_query_index_lookup', 'data_query_index_exists']] as $file => $functions) {
 	foreach ($functions as $function) {
 		\cacti_fixture_source_function($root . '/' . $file, $function, __NAMESPACE__);
 	}
@@ -139,8 +139,8 @@ function cacti_snmp_session_walk(object $session, string $oid) : array {
 	return ['.1.2.7' => '7'];
 }
 
-function cacti_snmp_get(string $host, string $community, string $oid, mixed ...$args) : string {
-	check($host === 'new.example' && $oid === '.1.3.8', 'Incorrect rewritten SNMP index');
+function cacti_snmp_get_from_host(array $host, string $oid, mixed ...$args) : string {
+	check($host['hostname'] === 'new.example' && $oid === '.1.3.8', 'Incorrect rewritten SNMP index');
 
 	return 'sample';
 }

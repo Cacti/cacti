@@ -53,7 +53,7 @@
         "league/oauth2-google": "^5.0",
         "lipis/flag-icons": "^7.5.0",
         "mikepultz/netdns2": "^2.0",
-        "onelogin/php-saml": "^4.6",
+        "onelogin/php-saml": "^4.7",
         "php-mqtt/client": "^2.2",
         "phpseclib/phpseclib": "^3.0.60",
         "psr/clock": "^1.0",

@@ -1,23 +1,13 @@
 /* Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later. */
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures/layout';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const root = resolve(__dirname, '../../..');
-const layout = readFileSync(resolve(root, 'include/layout.js'), 'utf8');
-const start = layout.indexOf('$.fn.rebind = function');
-const body = layout.indexOf('{', start);
-let depth = 0;
-let end = body;
-for (; end < layout.length; end++) {
-	if (layout[end] === '{') depth++;
-	if (layout[end] === '}' && --depth === 0) break;
-}
-const rebind = layout.slice(start, end + 1) + ';';
 
 for (const theme of ['cacti', 'dark', 'deepness', 'emerald', 'modern', 'paper-plane', 'paw', 'raspberry', 'sunrise']) {
 	for (const stored of [false, true]) {
-		test(`${theme} navigation keeps menu state local with ${stored ? 'persisted' : 'empty'} storage`, async ({ page }) => {
+		test(`${theme} navigation keeps menu state local with ${stored ? 'persisted' : 'empty'} storage`, async ({ cactiPage: page }) => {
 			await page.route('http://cacti.test/**', route => route.fulfill({
 				contentType: 'text/html',
 				body: '<!DOCTYPE html><div id="navigation"><div id="nav"><ul>' +
@@ -26,9 +16,7 @@ for (const theme of ['cacti', 'dark', 'deepness', 'emerald', 'modern', 'paper-pl
 					'</ul></div></div>',
 			}));
 			await page.goto('http://cacti.test/');
-			await page.addScriptTag({ path: resolve(root, 'include/js/jquery.js') });
-			await page.addScriptTag({ path: resolve(root, 'include/js/js.storage.js') });
-			await page.addScriptTag({ content: rebind });
+			await page.load({ scripts: ['include/js/js.storage.js', 'include/layout.js'] });
 			await page.addScriptTag({ path: resolve(root, 'include/themes/classic.js') });
 			const source = readFileSync(resolve(root, `include/themes/${theme}/main.js`), 'utf8');
 			const menu = source.indexOf('function setMenuVisibility() {');

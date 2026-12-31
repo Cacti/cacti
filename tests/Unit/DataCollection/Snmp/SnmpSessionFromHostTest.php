@@ -33,14 +33,15 @@ function _from_host_body() {
 test('maps the host columns in cacti_snmp_session parameter order', function () {
 	$body = _from_host_body();
 
-	$order = array(
+	$order = [
 		'hostname', 'snmp_community', 'snmp_version', 'snmp_username', 'snmp_password',
 		'snmp_auth_protocol', 'snmp_priv_passphrase', 'snmp_priv_protocol',
 		'snmp_context', 'snmp_engine_id', 'snmp_port', 'snmp_timeout',
-		'ping_retries', 'max_oids',
-	);
+		'snmp_retries', 'max_oids',
+	];
 
 	$pos = -1;
+
 	foreach ($order as $key) {
 		$at = strpos($body, "\$host['$key']");
 		expect($at)->not->toBeFalse("mapping must reference \$host['$key']");
@@ -53,10 +54,10 @@ test('falls back to the cacti_snmp_session defaults for optional columns', funct
 	$body = _from_host_body();
 
 	// The default numbers must match cacti_snmp_session()'s own defaults.
-	expect($body)->toContain("?? 161");   // snmp_port
-	expect($body)->toContain("?? 500");   // snmp_timeout
-	expect($body)->toContain("?? 0");     // ping_retries
-	expect($body)->toContain("?? 10");    // max_oids
+	expect($body)->toContain('?? 161');   // snmp_port
+	expect($body)->toContain('?? 500');   // snmp_timeout
+	expect($body)->toContain('?? 0');     // snmp_retries
+	expect($body)->toContain('?? 10');    // max_oids
 });
 
 test('delegates to cacti_snmp_session rather than reimplementing it', function () {

@@ -1,23 +1,14 @@
 /* Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later. */
 'use strict';
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('../fixtures/layout');
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const root = path.resolve(__dirname, '../../..');
-require('./fixture-coverage').collectCoverage(test);
 
-test('profile logout and graph maintenance use the POST action contract', async ({ page }) => {
+test('profile logout and graph maintenance use the POST action contract', async ({ cactiPage: page }) => {
 	const origin = 'http://cacti-fixture.test';
-	await page.route(origin + '/profile', route => route.fulfill({ contentType: 'text/html', body: '<button id="logout_everywhere">Clear sessions</button>' }));
-	await page.goto(origin + '/profile');
-	await page.addScriptTag({ path: path.join(root, 'include/js/jquery.js') });
-	const layout = fs.readFileSync(path.join(root, 'include/layout.js'), 'utf8');
-	const start = layout.indexOf('function cactiPreparePostRequest(');
-	const end = layout.indexOf('\nfunction loadUrl(', start);
-	expect(start).toBeGreaterThan(-1);
-	expect(end).toBeGreaterThan(start);
-	await page.addScriptTag({ content: '\n'.repeat(layout.slice(0, start).split('\n').length - 1) + layout.slice(start, end) + '\n//# sourceURL=' + origin + '/include/layout.js' });
+	await page.load({ url: origin + '/profile', html: '<button id="logout_everywhere">Clear sessions</button>' });
 	const routes = {
 		'auth_profile.php': ['logout_everywhere', 'clear_user_settings', 'reset_default'],
 		'automation_templates.php': ['ajax_dnd', 'graph_dnd', 'tree_dnd', 'exitonchange', 'item_add_agr', 'item_add_atr', 'item_add_ttr', 'item_remove_agr', 'item_remove_atr', 'item_remove_ttr'],

@@ -16,54 +16,38 @@
 /* The button next to a masked field shows its value and hides it again. */
 
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const test = require('node:test');
-const vm = require('node:vm');
+const { layoutWindow } = require('./helpers/layout');
 
-const source = fs.readFileSync(path.join(__dirname, '..', '..', 'include', 'layout.js'), 'utf8');
+test('the button of a masked field toggles only its own field', (t) => {
+	const window = layoutWindow(t, {
+		html: '<input id="snmp_community" type="password"><input id="other" type="password">' +
+			'<button class="formUnmask" aria-controls="snmp_community" aria-pressed="false"><i class="ti ti-eye"></i></button>',
+		globals: { CsrfMagic: { end() {} }, keyup_delay: 500 },
+	});
+	const document = window.document;
+	const button = document.querySelector('.formUnmask');
+	const icon = button.querySelector('i');
+	const type = (id) => document.getElementById(id).getAttribute('type');
 
-/* a stand-in for the jQuery calls the handler makes, on plain objects */
-function wrap(element) {
-	return {
-		attr(name, value) {
-			if (value === undefined) return element.attributes[name];
-			element.attributes[name] = value;
-			return this;
-		},
-		find: () => wrap(element.icon),
-		toggleClass(name, on) {
-			element.classes[on ? 'add' : 'delete'](name);
-			return this;
-		}
-	};
-}
+	// The other page-behaviour steps of applySkin() are not under test here.
+	for (const name of ['labelVisibleGraphActions', 'setSelectMenus', 'setGraphTabs', 'setupSortable', 'setupBreadcrumbs',
+		'applyTableSizing', 'setupPageTimeout', 'setupSpecialKeys', 'setupCollapsible', 'ajaxAnchors',
+		'applySelectorVisibilityAndActions', 'setupObjectChange', 'setupSelectmenuScrollClose', 'makeFiltersResponsive',
+		'setupResponsiveMenuAndTabs', 'setupButtonStyle']) {
+		window[name] = () => {};
+	}
 
-test('the button of a masked field toggles only its own field', () => {
-	const start = source.indexOf("$('.formUnmask').rebind('click', ");
-	assert.notEqual(start, -1, 'applySkin() must bind the button');
+	window.applySkin();
 
-	const end = source.indexOf('\n\t});', start);
-	const fields = {
-		snmp_community: { attributes: { type: 'password' } },
-		other: { attributes: { type: 'password' } }
-	};
-	const icon = { classes: new Set(['ti', 'ti-eye']) };
-	const button = { attributes: { 'aria-controls': 'snmp_community', 'aria-pressed': 'false' }, icon };
-	let click;
+	button.click();
+	assert.equal(type('snmp_community'), 'text');
+	assert.equal(button.getAttribute('aria-pressed'), 'true');
+	assert.deepEqual([...icon.classList], ['ti', 'ti-eye-off']);
 
-	const $ = target => target === '.formUnmask' ? { rebind: (event, handler) => { click = handler; } } : wrap(target);
-
-	vm.runInNewContext(source.slice(start, end) + '\n});', { $, document: { getElementById: id => fields[id] } });
-
-	click.call(button);
-	assert.equal(fields.snmp_community.attributes.type, 'text');
-	assert.equal(button.attributes['aria-pressed'], 'true');
-	assert.deepEqual([...icon.classes], ['ti', 'ti-eye-off']);
-
-	click.call(button);
-	assert.equal(fields.snmp_community.attributes.type, 'password');
-	assert.equal(button.attributes['aria-pressed'], 'false');
-	assert.deepEqual([...icon.classes], ['ti', 'ti-eye']);
-	assert.equal(fields.other.attributes.type, 'password');
+	button.click();
+	assert.equal(type('snmp_community'), 'password');
+	assert.equal(button.getAttribute('aria-pressed'), 'false');
+	assert.deepEqual([...icon.classList], ['ti', 'ti-eye']);
+	assert.equal(type('other'), 'password');
 });

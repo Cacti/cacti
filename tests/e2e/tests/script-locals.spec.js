@@ -8,16 +8,12 @@
  * changed and that none of the former implicit globals is left on window.
  */
 
-const { test, expect } = require('@playwright/test');
-const fs = require('node:fs');
+const { test, expect, root } = require('../fixtures/layout');
 const path = require('node:path');
-const root = path.resolve(__dirname, '../../..');
-require('./fixture-coverage').collectCoverage(test);
 
-// Load a script under its own path so coverage maps back to the file.
+// Load the real file, so coverage maps back to it.
 async function addScript(page, file) {
-	const source = fs.readFileSync(path.join(root, file), 'utf8');
-	await page.addScriptTag({ content: source + `\n//# sourceURL=http://cacti-fixture/${file}` });
+	await page.addScriptTag({ path: path.join(root, file) });
 }
 
 async function open(page, url, body, handler) {
@@ -30,7 +26,7 @@ async function open(page, url, body, handler) {
 	await page.goto(url);
 }
 
-test('csrf.js adds the token to POST forms and wraps the YUI and Ext transports without globals', async ({ page }) => {
+test('csrf.js adds the token to POST forms and wraps the YUI and Ext transports without globals', async ({ cactiPage: page }) => {
 	await open(page, 'http://cacti-fixture/index.php', `<!DOCTYPE html><html><body>
 		<form id="post" method="post"></form><form id="get" method="get"></form>
 		<form id="done" method="post"><input name="__csrf_magic" value="kept"></form>
@@ -61,7 +57,7 @@ test('csrf.js adds the token to POST forms and wraps the YUI and Ext transports 
 	expect(result).toEqual({ post: 'token+1', get: true, done: ['kept'], transports: [1, true, 2, true], globals: [] });
 });
 
-test('countRealtimeGraphs counts the running graphs and stopRealtime restores each graph and its label without leaking the loop variable', async ({ page }) => {
+test('countRealtimeGraphs counts the running graphs and stopRealtime restores each graph and its label without leaking the loop variable', async ({ cactiPage: page }) => {
 	await open(page, 'http://cacti-fixture/graph_view.php', `<!DOCTYPE html><html><body>
 		<div id="wrapper_42"><canvas class="dispose_42"></canvas></div><div id="wrapper_43"></div>
 		<a id="graph_42_realtime"><span class="iconLabel">Stop</span></a>
@@ -139,7 +135,7 @@ async function setupInstaller(page, posts) {
 	await addScript(page, 'install/install.js');
 }
 
-test('the installer helpers set fields, toggle sections and mark headings', async ({ page }) => {
+test('the installer helpers set fields, toggle sections and mark headings', async ({ cactiPage: page }) => {
 	await setupInstaller(page, []);
 	const result = await page.evaluate(() => {
 		setFieldData({ options: { type: 'checkbox' } }, { opt_a: 1, opt_b: 0 });
@@ -162,7 +158,7 @@ test('the installer helpers set fields, toggle sections and mark headings', asyn
 	});
 });
 
-test('an installer step posts the token, shows the debug data and focuses the first error', async ({ page }) => {
+test('an installer step posts the token, shows the debug data and focuses the first error', async ({ cactiPage: page }) => {
 	const posts = [];
 	await setupInstaller(page, posts);
 	await page.evaluate(() => {
@@ -181,7 +177,7 @@ test('an installer step posts the token, shows the debug data and focuses the fi
 	expect(posts[0]['data[Step]']).toBe('1');
 });
 
-test('the installer connection test posts its step and enables Next on success', async ({ page }) => {
+test('the installer connection test posts its step and enables Next on success', async ({ cactiPage: page }) => {
 	const posts = [];
 	await setupInstaller(page, posts);
 	await page.evaluate(() => {
@@ -194,7 +190,7 @@ test('the installer connection test posts its step and enables Next on success',
 	expect(await page.evaluate(() => window.enabled)).toContain('buttonNext:enable');
 });
 
-test('the installer forum and issue buttons open without an opener', async ({ page }) => {
+test('the installer forum and issue buttons open without an opener', async ({ cactiPage: page }) => {
 	await setupInstaller(page, []);
 	const opened = await page.evaluate(() => {
 		$('#buttonForums').data('buttonData', { Step: STEP_GO_FORUMS }).trigger('click');

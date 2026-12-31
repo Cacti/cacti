@@ -1,0 +1,1 @@
+End SNMP, snmptrap and ping command options before the device, check device and SNMP notification receiver hostnames on save, and keep a hostname from reaching those commands as an option

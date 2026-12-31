@@ -35,6 +35,7 @@
   },
   "devDependencies": {
     "eslint": "10.17.0",
-    "globals": "17.15.1"
+    "globals": "17.15.1",
+    "happy-dom": "21.0.4"
   }
 }

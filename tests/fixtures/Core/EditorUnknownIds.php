@@ -270,6 +270,8 @@ $GLOBALS['fields_cdef_edit']  = [];
 $GLOBALS['cdef_item_types']   = [];
 $GLOBALS['fields_host_edit']  = ['snmp_auth_protocol' => [], 'snmp_priv_protocol' => [], 'host_template_id' => []];
 
+\cacti_fixture_source_function($root . '/lib/html_form.php', 'form_snmp_secret_fields', __NAMESPACE__);
+\cacti_fixture_source_function($root . '/lib/html_form.php', 'form_snmp_secret_forget', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/host.php', 'host_edit', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/host.php', 'form_actions', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/sites.php', 'site_edit', __NAMESPACE__);

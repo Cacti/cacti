@@ -1,22 +1,16 @@
 /* Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later. */
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures/layout';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const root = resolve(__dirname, '../../..');
-const layout = readFileSync(resolve(root, 'include/layout.js'), 'utf8');
 
-test('spike redraw requests graph JSON with the selected options', async ({ page }) => {
+test('spike redraw requests graph JSON with the selected options', async ({ cactiPage: page }) => {
 	await page.setContent('<!DOCTYPE html><select id="columns"><option>1</option></select><input id="thumbnails" type="checkbox" checked>' +
 		'<input id="business_hours" type="checkbox" checked><select id="graph_source"><option>0</option></select>' +
 		'<select id="graph_order"><option>1</option></select><select id="cf"><option>AVERAGE</option></select><select id="measure"><option>1</option></select>' +
 		'<div class="tableRowGraph" style="width:500px"></div><div class="graphDrillDown"></div><div id="wrapper_42" graph_width="500" graph_height="200"></div>');
-	await page.addScriptTag({ path: resolve(root, 'include/js/jquery.js') });
-	const start = layout.indexOf('function redrawGraph(');
-	const end = layout.indexOf('\nfunction refreshGraphs()', start);
-	expect(start).toBeGreaterThan(0);
-	expect(end).toBeGreaterThan(start);
-	await page.addScriptTag({ content: layout.slice(start, end) });
+	await page.load();
 	const url = await page.evaluate(() => {
 		const browser = window as any;
 		browser.getMainWidth = () => 800;
@@ -32,11 +26,10 @@ test('spike redraw requests graph JSON with the selected options', async ({ page
 	expect(Object.fromEntries(requested.searchParams)).toEqual({ rra_id: '0', local_graph_id: '42', graph_start: '100', graph_end: '200', graph_height: '200', graph_width: '500', graph_nolegend: 'true', graph_source: '0', graph_order: '1', cf: 'AVERAGE', measure: '1', business_hours: 'true' });
 });
 
-test('realtime retries HTTP failures and ignores callbacks from older cycles', async ({ page }) => {
+test('realtime retries HTTP failures and ignores callbacks from older cycles', async ({ cactiPage: page }) => {
 	await page.setContent('<!DOCTYPE html><select id="graph_start"><option>60</option></select><select id="ds_step"><option>1</option></select>' +
 		'<div id="wrapper_1"><img id="graph_1"></div><div id="wrapper_2"><img id="graph_2"></div>');
-	await page.addScriptTag({ path: resolve(root, 'include/js/jquery.js') });
-	await page.addScriptTag({ path: resolve(root, 'include/realtime.js') });
+	await page.load({ scripts: ['include/realtime.js'] });
 	await page.clock.install();
 	await page.evaluate(() => {
 		const browser = window as any;
@@ -80,13 +73,12 @@ test('realtime retries HTTP failures and ignores callbacks from older cycles', a
 });
 
 for (const theme of ['modern', 'dark']) {
-	test(`${theme} enables graph opacity after Select2 replaces selectmenu`, async ({ page }) => {
+	test(`${theme} enables graph opacity after Select2 replaces selectmenu`, async ({ cactiPage: page }) => {
 		await page.setContent('<!DOCTYPE html><select id="graph_type_id"><option value="1">Comment</option>' +
 			[4, 5, 6, 7, 8].map(value => `<option value="${value}">Type ${value}</option>`).join('') +
 			'</select><select id="alpha" disabled><option value="FF">100%</option><option value="80">50%</option></select>');
-		for (const file of ['jquery.js', 'jquery-ui.js', 'select2.js']) {
-			await page.addScriptTag({ path: resolve(root, 'include/js', file) });
-		}
+		// The real layout.js, after select2, supplies rebind().
+		await page.load({ scripts: ['include/js/select2.js', 'include/layout.js'] });
 		// The theme hands its page setup to the shared plain layout in classic.js.
 		expect(readFileSync(resolve(root, `include/themes/${theme}/main.js`), 'utf8')).toContain('classicThemePlainReady(');
 		const source = readFileSync(resolve(root, 'include/themes/classic.js'), 'utf8');
@@ -94,11 +86,6 @@ for (const theme of ['modern', 'dark']) {
 		const end = source.indexOf('\n\t});', start);
 		expect(start).toBeGreaterThan(0);
 		expect(end).toBeGreaterThan(start);
-		// layout.js is not loaded here; rebind() is off() then on() for the same events.
-		await page.evaluate(() => {
-			const browser = window as any;
-			browser.$.fn.rebind = function (event: string, handler: () => void) { return this.off(event).on(event, handler); };
-		});
 		await page.addScriptTag({ content: source.slice(start, end + '\n\t});'.length) });
 		await page.evaluate(() => {
 			const browser = window as any;

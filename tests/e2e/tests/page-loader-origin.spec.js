@@ -8,37 +8,9 @@
  * run in Chromium with the vendored jQuery and jQuery UI.
  */
 
-const { test, expect } = require('@playwright/test');
-const fs = require('node:fs');
-const path = require('node:path');
-const root = path.resolve(__dirname, '../../..');
-require('./fixture-coverage').collectCoverage(test);
+const { test, expect } = require('../fixtures/layout');
 
 const origin = 'https://cacti.test';
-const layout = fs.readFileSync(path.join(root, 'include/layout.js'), 'utf8');
-const asset = name => path.join(root, 'include/js', name);
-
-// Returns one function from layout.js, padded so it keeps its line numbers and
-// named so changed-line coverage maps back to include/layout.js.
-function slice(name) {
-	const start = layout.indexOf(`function ${name}(`);
-	expect(start, name).toBeGreaterThan(-1);
-	let depth = 0;
-	for (let offset = layout.indexOf('{', start); offset < layout.length; offset++) {
-		if (layout[offset] === '{') depth++;
-		if (layout[offset] === '}' && --depth === 0) {
-			return '\n'.repeat(layout.slice(0, start).split('\n').length - 1) + layout.slice(start, offset + 1) +
-				`\n//# sourceURL=${origin}/cacti/include/layout.js`;
-		}
-	}
-	throw new Error(`Unable to extract ${name}()`);
-}
-
-const names = ['basename', 'cactiIsSameOrigin', 'cactiHtmlToText', 'sanitizeAjaxOptions', 'getPresentHTTPError',
-	'getPresentHTTPErrorOrRedirect', 'cactiReturnTo', 'loadUrl', 'postUrl', 'handleAjaxResponse', 'findElement',
-	'checkPasswordFinalize', 'cactiParseUrl', 'cactiSameOriginPath', 'cactiIsViewAction', 'cactiMovePostActionToBody',
-	'cactiHistoryQuery', 'cactiLoadRefusedGet', 'ajaxAnchors'];
-
 async function boot(page, referer) {
 	const foreign = [];
 	await page.context().route('https://elsewhere.test/**', route => {
@@ -59,13 +31,16 @@ async function boot(page, referer) {
 	});
 
 	await page.goto(origin + '/cacti/package_repos.php', referer ? { referer } : undefined);
-	await page.addScriptTag({ path: asset('jquery.js') });
-	await page.addScriptTag({ path: asset('jquery-ui.js') });
+	// The real include/layout.js; the services below are outside this change
+	// and are replaced after it loads.
+	await page.load({ globals: {
+		urlPath: '/cacti/', csrfMagicToken: 'token',
+		errorReasonUnexpected: 'Unexpected', errorOnPage: 'Sorry, we could not process your last action.',
+		errorNumberPrefix: 'Error:', errorReasonPrefix: 'Reason:', errorReasonTitle: 'Error',
+		passwordValid: 'Password Validates',
+	} });
 	await page.addScriptTag({ content: `
-		var urlPath = '/cacti/', csrfMagicToken = 'token', cont, statePushed;
-		var errorReasonUnexpected = 'Unexpected', errorOnPage = 'Sorry, we could not process your last action.';
-		var errorNumberPrefix = 'Error:', errorReasonPrefix = 'Reason:', errorReasonTitle = 'Error';
-		var passwordValid = 'Password Validates';
+		var Pace = {stop() {}, bar: {render() {}}};
 		function checkPasswordConfirm() {}
 		function setCactiTabCookie() {}
 		function clearAllTimeouts() {}
@@ -76,21 +51,13 @@ async function boot(page, referer) {
 		function pushState() {}
 		function handleConsole() {}
 		function applySkin() {}
-		var Pace = {stop() {}};
 		$.toast = function () { return {reset() {}}; };
 		$.ajaxQ = {abortAll() {}};
-		$.fn.rebind = function (events, selector) {
-			this.off(events, typeof selector === 'string' ? selector : undefined);
-			return this.on.apply(this, arguments);
-		};
 	` });
-	for (const name of names) {
-		await page.addScriptTag({ content: slice(name) });
-	}
 	return foreign;
 }
 
-test('Cancel returns to the Cacti index instead of a referrer from another site', async ({ page }) => {
+test('Cancel returns to the Cacti index instead of a referrer from another site', async ({ cactiPage: page }) => {
 	const foreign = await boot(page, 'https://elsewhere.test/landing');
 	expect(await page.evaluate(() => document.referrer)).toBe('https://elsewhere.test/landing');
 
@@ -103,7 +70,7 @@ test('Cancel returns to the Cacti index instead of a referrer from another site'
 	expect(await page.evaluate(() => window.injected)).toBeUndefined();
 });
 
-test('plugin Cancel buttons work, once, also when they are added after the page loads', async ({ page }) => {
+test('plugin Cancel buttons work, once, also when they are added after the page loads', async ({ cactiPage: page }) => {
 	const foreign = await boot(page, 'https://elsewhere.test/landing');
 	const requests = [];
 	page.on('request', request => requests.push(request.url()));
@@ -129,7 +96,7 @@ test('plugin Cancel buttons work, once, also when they are added after the page 
 	expect(foreign).toEqual([]);
 });
 
-test('loadUrl and postUrl send nothing to another origin', async ({ page }) => {
+test('loadUrl and postUrl send nothing to another origin', async ({ cactiPage: page }) => {
 	const foreign = await boot(page);
 	const warnings = [];
 	page.on('console', message => message.type() === 'warning' && warnings.push(message.text()));
@@ -154,7 +121,7 @@ test('loadUrl and postUrl send nothing to another origin', async ({ page }) => {
 	]);
 });
 
-test('an HTTP error response is shown as text, not markup', async ({ page }) => {
+test('an HTTP error response is shown as text, not markup', async ({ cactiPage: page }) => {
 	await boot(page);
 
 	await page.evaluate(() => { loadUrl({ url: 'broken.php' }); });
@@ -167,7 +134,7 @@ test('an HTTP error response is shown as text, not markup', async ({ page }) => 
 	expect(await page.evaluate(() => window.injected)).toBeUndefined();
 });
 
-test('the password check result is shown as a tooltip title, not markup', async ({ page }) => {
+test('the password check result is shown as a tooltip title, not markup', async ({ cactiPage: page }) => {
 	await boot(page);
 	await page.evaluate(() => {
 		document.body.innerHTML = '<input id="password"><div id="pass"></div>';

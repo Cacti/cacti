@@ -8,6 +8,8 @@ import { textContrast } from '../text-contrast';
 const { registerSelectmenuThemeTests } = require('./selectmenu-theme-coverage');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { registerThemeStylesheetFixTests } = require('./theme-stylesheet-fixes-coverage');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { installLoader } = require('../fixtures/layout');
 
 collectThemeCoverage();
 
@@ -1213,17 +1215,11 @@ test('card controller lets refreshed markup drive expansion when the user did no
 // line and kept any part outside the dialog under the page. Cacti's ui.tooltip
 // extension attaches tooltips to the body, and every theme sizes them to their
 // text within the viewport.
-const tooltipLayout = readFileSync(resolve(root, 'include/layout.js'), 'utf8');
-const tooltipStart = tooltipLayout.indexOf("$.widget('ui.tooltip', $.ui.tooltip, {");
-// Keep the extension on its layout.js line numbers and name it after layout.js,
-// so changed-line coverage credits the lines it runs.
-const tooltipExtension = '\n'.repeat(tooltipLayout.slice(0, tooltipStart).split('\n').length - 1) +
-	tooltipLayout.slice(tooltipStart, tooltipLayout.indexOf('\n});\n', tooltipStart) + 5) +
-	'\n//# sourceURL=http://cacti-theme.test/include/layout.js';
 for (const name of ['cacti', 'dark', 'deepness', 'emerald', 'modern', 'paw', 'raspberry', 'sunrise', 'paper-plane', 'midwinter light', 'midwinter dark', 'canvas', 'daybreak']) {
 	test(`${name} tooltips attach to the body, fit their text and stay on screen`, async ({ page }) => {
 		const [theme, palette] = name.split(' ');
 		const midwinterFamily = ['midwinter', 'canvas', 'daybreak'].includes(theme);
+		await installLoader(page);
 		await page.setViewportSize({ width: 640, height: 480 });
 		await page.setContent('<!DOCTYPE html><div id="settings"><p>Dashboard names</p></div>' +
 			`<span id="long" title="${'A long tooltip must wrap inside a narrow viewport instead of running off the edge. '.repeat(3)}" style="position:fixed;right:4px;bottom:40px">Long</span>`);
@@ -1237,9 +1233,8 @@ for (const name of ['cacti', 'dark', 'deepness', 'emerald', 'modern', 'paw', 'ra
 		await installThemeCss(page, `include/themes/${midwinterFamily ? 'midwinter' : theme}/jquery-ui.css`);
 		await installThemeCss(page, `include/themes/${theme}/main.css`);
 		if (midwinterFamily) await expect(page.locator('body')).toHaveCSS('opacity', '1');
-		await page.addScriptTag({ url: 'http://cacti-theme.test/include/js/jquery.js' });
-		await page.addScriptTag({ url: 'http://cacti-theme.test/include/js/jquery-ui.js' });
-		await page.addScriptTag({ content: tooltipExtension });
+		// The real layout.js supplies the ui.tooltip extension.
+		await (page as any).load();
 		await page.evaluate(() => {
 			const $ = (window as any).jQuery;
 			$('#settings').dialog({ title: 'Dashboard Settings', width: 300, position: { my: 'right top', at: 'right-8 top+8', of: window } });
