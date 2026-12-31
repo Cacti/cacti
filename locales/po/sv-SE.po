@@ -1,5 +1,5 @@
 msgid ""
-msgstr "Project-Id-Version: \nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-11-23 18:35-0800\nPO-Revision-Date: 2026-12-30 16:23+0000\nLast-Translator: Daniel Nylander <daniel@danielnylander.se>\nLanguage-Team: Swedish <https://translate.cacti.net/projects/cacti/core-v1-2-x/sv/>\nLanguage: sv-SE\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=n != 1;\nX-Generator: Weblate 5.11.4\n"
+msgstr "Project-Id-Version: \nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-11-23 18:35-0800\nPO-Revision-Date: 2026-12-31 05:03+0000\nLast-Translator: Daniel Nylander <daniel@danielnylander.se>\nLanguage-Team: Swedish <https://translate.cacti.net/projects/cacti/core-v1-2-x/sv/>\nLanguage: sv-SE\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=n != 1;\nX-Generator: Weblate 5.11.4\n"
 
 #: about.php include/global_arrays.php lib/html.php
 msgid "About Cacti"
@@ -3848,7 +3848,7 @@ msgstr "Observera att denna fråga kan ta lite tid att köra."
 
 #: data_sources.php graphs.php
 msgid "Orphaned"
-msgstr "Föräldralös"
+msgstr "Föräldralösa"
 
 #: data_sources.php utilities.php
 msgid "Data Source Name"
@@ -17911,7 +17911,7 @@ msgstr "Tidpunkten då datainsamlaren senast blev klar."
 
 #: pollers.php
 msgid "Last Update"
-msgstr "Senast uppdaterad"
+msgstr "Senaste uppdatering"
 
 #: pollers.php
 msgid "The last time this Data Collector checked in with the main Cacti site."
