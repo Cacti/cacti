@@ -5820,6 +5820,99 @@ function get_browser_query_string() {
 }
 
 /**
+ * Returns the path of the script that is running. Used as part of Cacti's lib functionality.
+ *
+ * The path the server names is kept only when that file is one of the running
+ * files, so a symlinked page keeps its own name and a page that a front
+ * controller includes is still recognised. Otherwise the outermost running file
+ * is returned. Paths that cannot be resolved never count as a match.
+ *
+ * @param string $named The script path the server names.
+ * @param array $running The files that can be the page, outermost last.
+ *
+ * @return string The path, or an empty string when no file is known to be running.
+ */
+function resolve_executed_script($named, $running) {
+	if ($named !== '' && !str_contains($named, "\0")) {
+		$real = realpath($named);
+
+		foreach ($running as $file) {
+			if ($named === $file || ($real !== false && $real === realpath($file))) {
+				return $named;
+			}
+		}
+	}
+
+	return $running === [] ? '' : $running[array_key_last($running)];
+}
+
+/**
+ * Returns the files that can be the page of a request, outermost last. Used as part of
+ * Cacti's lib functionality.
+ *
+ * The outermost file on the call stack is the page. A router script for PHP's
+ * built-in server is itself outermost, so there the first file it includes
+ * counts as well. Other files on the stack only help to build the page.
+ *
+ * @param array $trace A debug_backtrace() result.
+ * @param bool $router Whether a router script may be running.
+ *
+ * @return array The files, or an empty array outside a page.
+ */
+function get_page_scripts($trace, $router) {
+	$outer = end($trace);
+
+	if (!isset($outer['file'])) {
+		return array();
+	}
+
+	if ($router) {
+		$includes = array('include', 'include_once', 'require', 'require_once');
+
+		for ($i = count($trace) - 2; $i >= 0; $i--) {
+			$file = $trace[$i]['file'] ?? $outer['file'];
+
+			if ($file !== $outer['file'] && in_array($trace[$i + 1]['function'], $includes, true)) {
+				return array($file, $outer['file']);
+			}
+		}
+	}
+
+	return array($outer['file']);
+}
+
+/**
+ * Returns the path of the page script that is running. Used as part of Cacti's lib
+ * functionality.
+ *
+ * SCRIPT_FILENAME comes from the web server and PHP does not always run the
+ * file it names, so it is checked against the call stack. The included files
+ * list is not used for this because it can start with an auto_prepend_file or
+ * a router script. On the command line PHP sets SCRIPT_FILENAME itself.
+ *
+ * @return string The path, or an empty string when it is not known.
+ */
+function get_executed_script() {
+	static $pages = array();
+
+	$named = $_SERVER['SCRIPT_FILENAME'] ?? '';
+	$named = is_string($named) ? $named : '';
+
+	if (PHP_SAPI === 'cli') {
+		return $named;
+	}
+
+	$found = get_page_scripts(debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS), PHP_SAPI === 'cli-server');
+
+	/* PHP starts shutdown and output callbacks outside the page, so remember it */
+	if ($found !== array()) {
+		$pages = $found;
+	}
+
+	return resolve_executed_script($named, $pages);
+}
+
+/**
  * Returns the basename of the current page in a web server friendly way. Used as part of Cacti's
  * lib functionality.
  *
@@ -5828,6 +5921,23 @@ function get_browser_query_string() {
  * @return string The basename of the current script file.
  */
 function get_current_page($basename = true) {
+	/* Name the file that is running: under some path configurations the server
+	 * variables name another script. Access decisions depend on this, so a web
+	 * request whose script is unknown gets no name at all. */
+	if ($basename) {
+		$script = get_executed_script();
+
+		if ($script !== '') {
+			return basename($script);
+		}
+
+		if (PHP_SAPI !== 'cli') {
+			cacti_log('ERROR: unable to determine current_page');
+
+			return false;
+		}
+	}
+
 	if (isset($_SERVER['SCRIPT_NAME']) && $_SERVER['SCRIPT_NAME'] != '') {
 		if ($basename) {
 			return basename($_SERVER['SCRIPT_NAME']);

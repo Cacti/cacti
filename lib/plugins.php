@@ -1164,10 +1164,72 @@ function api_plugin_is_enabled($plugin, $force = false) {
 }
 
 /**
+ * Finds the plugin a script belongs to when a symlink keeps its path from starting with the
+ * plugins directory. Used as part of Cacti's lib functionality.
+ *
+ * The path the script was named by decides first. A real path alone goes to the deepest plugin
+ * directory that holds it. When several plugins link to that one directory, an enabled one is
+ * preferred: its page is the same file.
+ *
+ * @param string $filename The path of the script.
+ * @param string $real_script The real path of the script.
+ * @param string $real_base The real path of the plugins directory.
+ * @param string|false $real_root The real path of the Cacti directory, or false when it is not known.
+ *
+ * @return string The plugin directory name, an empty string when no plugin holds the script, or
+ *                '/', which names no plugin, when that cannot be determined.
+ */
+function api_plugin_find_linked_plugin($filename, $real_script, $real_base, $real_root) {
+	/* Core pages in the Cacti directory need no search */
+	if ($real_root !== false && in_array(dirname($real_script), [$real_root, $real_root . DIRECTORY_SEPARATOR . 'install'], true)) {
+		return '';
+	}
+
+	/* Paths outside open_basedir raise a warning, but PHP cannot run a script there either */
+	for ($directory = dirname($filename); $directory !== dirname($directory); $directory = dirname($directory)) {
+		if (@realpath(dirname($directory)) === $real_base) {
+			return basename($directory);
+		}
+	}
+
+	$entries = @scandir($real_base);
+
+	if ($entries === false) {
+		/* A script outside the Cacti directory may belong to a disabled plugin */
+		return $real_root !== false && str_starts_with($real_script, $real_root . DIRECTORY_SEPARATOR) ? '' : '/';
+	}
+
+	$found = '';
+	$depth = 0;
+
+	foreach (array_diff($entries, array('.', '..')) as $plugin) {
+		$real_plugin = @realpath($real_base . '/' . $plugin);
+
+		if ($real_plugin === false || !str_starts_with($real_script, $real_plugin . DIRECTORY_SEPARATOR)) {
+			continue;
+		}
+
+		/* A link to a directory that holds Cacti would claim the core pages */
+		if (str_starts_with($real_base, $real_plugin . DIRECTORY_SEPARATOR) || str_starts_with($real_root . DIRECTORY_SEPARATOR, $real_plugin . DIRECTORY_SEPARATOR)) {
+			continue;
+		}
+
+		$length = strlen($real_plugin);
+
+		if ($length > $depth || ($length === $depth && !api_plugin_is_enabled($found))) {
+			$found = $plugin;
+			$depth = $length;
+		}
+	}
+
+	return $found;
+}
+
+/**
  * Extracts the plugin directory name when the current request executes a script inside the
  * plugins directory. Used as part of Cacti's lib functionality.
  *
- * @param string|null $script_filename Optional override for $_SERVER['SCRIPT_FILENAME'].
+ * @param string|null $script_filename Optional override for the path of the running script.
  * @param string|null $script_name Optional override for $_SERVER['SCRIPT_NAME'].
  * @param string|null $plugins_path Optional override for $config['base_path'] . '/plugins'.
  * @param string|null $url_path Optional override for $config['url_path'].
@@ -1177,7 +1239,7 @@ function api_plugin_is_enabled($plugin, $force = false) {
 function api_plugin_get_script_plugin($script_filename = null, $script_name = null, $plugins_path = null, $url_path = null) {
 	global $config;
 
-	$filename = $script_filename !== null ? (string) $script_filename : ((isset($_SERVER['SCRIPT_FILENAME']) && is_string($_SERVER['SCRIPT_FILENAME'])) ? $_SERVER['SCRIPT_FILENAME'] : '');
+	$filename = $script_filename !== null ? (string) $script_filename : get_executed_script();
 	$base     = $plugins_path !== null ? (string) $plugins_path : (!empty($config['base_path']) ? $config['base_path'] . '/plugins' : '');
 
 	if ($filename !== '' && $base !== '') {
@@ -1202,6 +1264,14 @@ function api_plugin_get_script_plugin($script_filename = null, $script_name = nu
 				if (isset($parts[1]) && $parts[0] !== '' && $parts[0] !== '.' && $parts[0] !== '..') {
 					return $parts[0];
 				}
+			}
+		}
+
+		if ($real_script !== false && $real_base !== false) {
+			$plugin = api_plugin_find_linked_plugin($filename, $real_script, $real_base, @realpath(dirname($base)));
+
+			if ($plugin !== '') {
+				return $plugin;
 			}
 		}
 	}
@@ -1266,7 +1336,7 @@ function api_plugin_realm_is_disabled($realm_id, $force = false) {
  * functionality.
  *
  * @param int $realm_id The resolved realm ID for the current page.
- * @param string|null $script_filename Optional override for $_SERVER['SCRIPT_FILENAME'].
+ * @param string|null $script_filename Optional override for the path of the running script.
  * @param string|null $script_name Optional override for $_SERVER['SCRIPT_NAME'].
  * @param bool $force Bypass the per-request plugin status cache when true.
  *

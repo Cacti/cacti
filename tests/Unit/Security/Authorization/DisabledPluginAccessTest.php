@@ -182,6 +182,7 @@ function __(\$t, ...\$a) { return \$t; }
 function check_reset_no_authentication(&\$m) {}
 function read_config_option(\$name, \$force = false) { return \$name === 'auth_method' ? 1 : ''; }
 function get_current_page() { return basename(\$_SERVER['SCRIPT_NAME']); }
+function get_executed_script() { return \$_SERVER['SCRIPT_FILENAME']; }
 function is_install_needed() { return false; }
 function get_guest_account() { return 0; }
 function auth_password_change_pending(\$user_id) { return false; }
