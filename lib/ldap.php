@@ -117,6 +117,7 @@ function cacti_ldap_auth($username, $password = '', $dn = '', $host = '', $port 
 	 */
 	$ldap_servers = preg_split('/\s+/', $ldap->host);
 	$answer       = null;
+	$accepted     = null;
 
 	foreach($ldap_servers as $ldap_server) {
 		/* an attempt decodes the credentials in place and keeps a connection
@@ -131,17 +132,20 @@ function cacti_ldap_auth($username, $password = '', $dn = '', $host = '', $port 
 			return $response;
 		}
 
-		/* a server that was reached refused the password (1), or refused
-		 * access or the required group (8, 12): when no server signs the
-		 * user in, the last such answer decides the login, not another
-		 * server's failure
+		/* a server that was reached accepted the password but the required
+		 * group was not confirmed (8 or 12, marked 'bound'), or it refused
+		 * the bind (1, or 8 for access): when no server signs the user in,
+		 * an accepted password decides the login in any order of the list,
+		 * then the last refused bind, and only then another server's failure
 		 */
-		if (in_array((int) $response['error_num'], [1, 8, 12], true)) {
+		if (!empty($response['bound'])) {
+			$accepted = $response;
+		} elseif (in_array((int) $response['error_num'], [1, 8], true)) {
 			$answer = $response;
 		}
 	}
 
-	return $answer === null ? $response : $answer;
+	return $accepted ?? $answer ?? $response;
 }
 
 /* cacti_ldap_search_dn
@@ -862,12 +866,18 @@ class Ldap {
 					$output = LdapError::GetErrorDetails(LdapError::Success);
 				} elseif ($ldap_group_response === false) {
 					$output = LdapError::GetErrorDetails(LdapError::InsufficientAccess, $ldap_conn, $this->host);
+
+					// the password was accepted; a bind refused for access returns this error number as well
+					$output['bound'] = true;
+
 					Ldap::RecordError($output);
 					ldap_close($ldap_conn);
 					$this->RestoreCactiHandler();
 					return $output;
 				} else {
-					$output = LdapError::GetErrorDetails(LdapError::SearchFoundNoGroup, $ldap_conn, $this->host);
+					$output          = LdapError::GetErrorDetails(LdapError::SearchFoundNoGroup, $ldap_conn, $this->host);
+					$output['bound'] = true;
+
 					Ldap::RecordError($output);
 					ldap_close($ldap_conn);
 					$this->RestoreCactiHandler();

@@ -5178,7 +5178,8 @@ function domains_ldap_auth($username, $password = '', $dn = '', $realm = 0) {
 		 */
 		$ldap_servers = preg_split('/\s+/', $ldap->host);
 
-		$answer = null;
+		$answer   = null;
+		$accepted = null;
 
 		foreach($ldap_servers as $ldap_server) {
 			// an attempt decodes the credentials in place, so every server gets its own copy
@@ -5191,17 +5192,20 @@ function domains_ldap_auth($username, $password = '', $dn = '', $realm = 0) {
 				return $response;
 			}
 
-			/* a server that was reached refused the password (1), or refused
-			 * access or the required group (8, 12): when no server signs the
-			 * user in, the last such answer decides the login, not another
-			 * server's failure
+			/* a server that was reached accepted the password but the required
+			 * group was not confirmed (8 or 12, marked 'bound'), or it refused
+			 * the bind (1, or 8 for access): when no server signs the user in,
+			 * an accepted password decides the login in any order of the list,
+			 * then the last refused bind, and only then another server's failure
 			 */
-			if (in_array((int) $response['error_num'], [1, 8, 12], true)) {
+			if (!empty($response['bound'])) {
+				$accepted = $response;
+			} elseif (in_array((int) $response['error_num'], [1, 8], true)) {
 				$answer = $response;
 			}
 		}
 
-		return $answer === null ? $response : $answer;
+		return $accepted ?? $answer ?? $response;
 	} else {
 		return false;
 	}

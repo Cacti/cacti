@@ -15,12 +15,14 @@
 /*
  * Sign-in against a space delimited LDAP server list while part of it is
  * down. A server that answered for the user (no such entry, more than one
- * entry, password refused, required group refused) decides the login, and a
- * server that could not be asked does not replace that answer. The shipped ldap_login_process(),
- * domains_login_process(), their server loops and the Ldap class run
- * unchanged; only the ldap_*() calls are answered here, with the libldap
- * results a live OpenLDAP server and an unreachable address gave: 49 for a
- * refused bind and -1 when the server cannot be contacted.
+ * entry, password refused, password accepted but required group not
+ * confirmed) decides the login, and a server that could not be asked does not
+ * replace that answer. A password that one server accepted is not replaced by
+ * another server's refused bind, in any order of the list. The shipped
+ * ldap_login_process(), domains_login_process(), their server loops and the
+ * Ldap class run unchanged; only the ldap_*() calls are answered here, with
+ * the libldap results a live OpenLDAP server and an unreachable address gave:
+ * 49 for a refused bind and -1 when the server cannot be contacted.
  */
 
 namespace LdapServerListSignInTest;
@@ -50,7 +52,7 @@ final class Directory {
 
 	public static string $search_password = 'search-secret';
 
-	/** @var string 'on' when sign-in requires a group, which no user is a member of */
+	/** @var string 'on' when sign-in requires a group, which no server confirms for a user */
 	public static string $group_require = '';
 
 	/** @var array<string, mixed> */
@@ -69,11 +71,15 @@ final class Directory {
 			'cn=twin,ou=staff,dc=example,dc=test'  => 'right-password',
 		];
 
-		// "strict" refuses the search account, "first" does not know alice
+		// "strict" refuses the search account and "first" does not know alice;
+		// "denied" refuses a user's bind for access (50) whatever the password
+		// and "nogroup" fails the group comparison itself
 		self::$servers = [
-			'up'     => $users,
-			'strict' => array_diff_key($users, [SEARCH_DN => true]),
-			'first'  => [SEARCH_DN => 'search-secret'],
+			'up'      => $users,
+			'strict'  => array_diff_key($users, [SEARCH_DN => true]),
+			'first'   => [SEARCH_DN => 'search-secret'],
+			'denied'  => $users,
+			'nogroup' => $users,
 		];
 		self::$search_password = 'search-secret';
 		self::$group_require   = '';
@@ -95,10 +101,13 @@ final class Directory {
 		CactiLdapRecorder::reset([
 			'ldap_connect'     => static fn (string $uri) : string => $uri,
 			'ldap_bind'        => static function (string $uri, ?string $dn = null, ?string $password = null) : bool {
-				$accounts = self::$servers[(string) parse_url($uri, PHP_URL_HOST)] ?? null;
+				$host     = (string) parse_url($uri, PHP_URL_HOST);
+				$accounts = self::$servers[$host] ?? null;
 
 				if ($accounts === null) {
 					self::$errno[$uri] = -1;
+				} elseif ($host === 'denied' && $dn !== SEARCH_DN) {
+					self::$errno[$uri] = 0x32;
 				} else {
 					self::$errno[$uri] = isset($accounts[$dn]) && $accounts[$dn] === $password ? 0 : 0x31;
 				}
@@ -108,7 +117,7 @@ final class Directory {
 			'ldap_errno'       => static fn (string $uri) : int => self::$errno[$uri] ?? 0,
 			'ldap_error'       => static fn (string $uri) : string => (self::$errno[$uri] ?? 0) === -1 ? "Can't contact LDAP server" : 'Invalid credentials',
 			'ldap_search'      => static fn (string $uri, string $base, string $filter) : string => $filter,
-			'ldap_compare'     => false,
+			'ldap_compare'     => static fn (string $uri) : bool|int => parse_url($uri, PHP_URL_HOST) === 'nogroup' ? -1 : false,
 			'ldap_get_entries' => static function (string $uri, string $filter) : array {
 				$entries = [];
 
@@ -158,6 +167,29 @@ final class Directory {
 			'critical'  => count(preg_grep('/^CRITICAL: /', CactiLdapRecorder::$log)),
 		];
 	}
+}
+
+/**
+ * Every order of every selection of the servers, as server lists.
+ *
+ * @param array<int, string> $servers
+ * @param array<int, string> $picked
+ *
+ * @return array<int, string>
+ */
+function list_orders(array $servers, array $picked = []) : array {
+	$lists = [];
+
+	foreach ($servers as $index => $server) {
+		$next = [...$picked, $server];
+		$rest = $servers;
+
+		unset($rest[$index]);
+
+		$lists = [...$lists, implode(' ', $next), ...list_orders($rest, $next)];
+	}
+
+	return $lists;
 }
 
 // The Ldap class swaps the error handler and the session around a directory call.
@@ -287,7 +319,7 @@ test('a later server that knows the user still decides the login', function (str
 		->and(Directory::signIn($method, 'first up', 'alice', 'wrong-password')['lockouts'])->toBe(1);
 })->with(METHODS);
 
-test('a password that a server accepted is not counted when the required group refuses the user', function (string $method, string $list) : void {
+test('a password that a server accepted is not counted when the required group is not confirmed', function (string $method, string $list) : void {
 	Directory::$group_require = 'on';
 
 	expect(Directory::signIn($method, $list, 'alice', 'right-password'))
@@ -295,8 +327,18 @@ test('a password that a server accepted is not counted when the required group r
 })->with(METHODS)->with([
 	'the only server'                             => 'up',
 	'after a server that does not know the user'  => 'first up',
+	'before a server that does not know the user' => 'up first',
 	'before a server that is unreachable'         => 'up down',
+	'first of three, the last one unreachable'    => 'up first down',
+	'second of three, the last one unreachable'   => 'first up down',
+	'the group could not be compared'             => 'nogroup first',
 ]);
+
+test('a bind that a server refused for access is not taken for an accepted password', function (string $method) : void {
+	Directory::$group_require = 'on';
+
+	expect(Directory::signIn($method, 'denied first', 'alice', 'wrong-password')['lockouts'])->toBe(1);
+})->with(METHODS);
 
 test('a list with no reachable server is a directory error that notifies the administrator', function (string $method, string $username) : void {
 	expect(Directory::signIn($method, 'down gone', $username, 'wrong-password'))
@@ -338,16 +380,67 @@ test('authentication returns the refusal of a server that was reached', function
 	'no server reachable'       => ['down gone', 11],
 ]);
 
-test('authentication returns the group refusal of a server that accepted the password', function (string $list) : void {
+test('authentication returns the answer of the server that accepted the password', function (string $list, int $error_num) : void {
 	Directory::$group_require = 'on';
 	Directory::listen($list);
 
-	expect(cacti_ldap_auth('alice', 'right-password', ALICE_DN)['error_num'])->toBe(8)
-		->and(domains_ldap_auth('alice', 'right-password', ALICE_DN, 1001)['error_num'])->toBe(8);
+	expect(cacti_ldap_auth('alice', 'right-password', ALICE_DN)['error_num'])->toBe($error_num)
+		->and(domains_ldap_auth('alice', 'right-password', ALICE_DN, 1001)['error_num'])->toBe($error_num);
 })->with([
-	'password refused, then group refused' => 'first up',
-	'group refused, then unreachable'      => 'up down',
+	'bind refused, then accepted'                   => ['first up', 8],
+	'accepted, then unreachable'                    => ['up down', 8],
+	'accepted, then bind refused'                   => ['up first', 8],
+	'accepted, then bind refused, then unreachable' => ['up first down', 8],
+	'bind refused, then accepted, then unreachable' => ['first up down', 8],
+	'accepted, then bind refused for access'        => ['nogroup denied', 12],
+	'group not compared, then bind refused'         => ['nogroup first', 12],
+	'bind refused for access, then bind refused'    => ['denied first', 1],
+	'bind refused, then bind refused for access'    => ['first denied', 8],
 ]);
+
+test('an accepted password decides authentication in every order of the list', function () : void {
+	Directory::$group_require = 'on';
+
+	$other = [];
+
+	foreach (list_orders(['up', 'first', 'denied', 'down']) as $list) {
+		if (!str_contains($list, 'up')) {
+			continue;
+		}
+
+		Directory::listen($list);
+
+		$found = [cacti_ldap_auth('alice', 'right-password', ALICE_DN)['error_num'], domains_ldap_auth('alice', 'right-password', ALICE_DN, 1001)['error_num']];
+
+		if ($found !== [8, 8]) {
+			$other[$list] = $found;
+		}
+	}
+
+	expect($other)->toBe([]);
+});
+
+test('a password that no server accepts is refused in every order of the list', function () : void {
+	Directory::$group_require = 'on';
+
+	$other = [];
+
+	foreach (list_orders(['up', 'first', 'nogroup', 'down']) as $list) {
+		if ($list === 'down') {
+			continue;
+		}
+
+		Directory::listen($list);
+
+		$found = [cacti_ldap_auth('alice', 'wrong-password', ALICE_DN)['error_num'], domains_ldap_auth('alice', 'wrong-password', ALICE_DN, 1001)['error_num']];
+
+		if ($found !== [1, 1]) {
+			$other[$list] = $found;
+		}
+	}
+
+	expect($other)->toBe([]);
+});
 
 test('every server of a list is given the passwords as the first server got them', function (string $method) : void {
 	// an attempt decodes HTML entities once; the first server is unreachable, so the second one is asked
