@@ -388,6 +388,12 @@ if (!function_exists('is_realm_allowed')) {
 	}
 }
 
+if (!function_exists('get_simple_device_perms')) {
+	function get_simple_device_perms($user) {
+		return true;
+	}
+}
+
 if (!function_exists('get_auth_realms')) {
 	function get_auth_realms($login = false) {
 		return array();

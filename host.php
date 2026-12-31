@@ -66,6 +66,8 @@ switch (get_request_var('action')) {
 		break;
 	case 'reindex':
 		csrf_require_post();
+		host_require_manageable('host_id');
+
 		host_reindex();
 
 		header('Location: host.php?header=false&action=edit&id=' . get_request_var('host_id'));
@@ -77,7 +79,7 @@ switch (get_request_var('action')) {
 		break;
 	case 'gt_add':
 		csrf_require_post();
-		get_filter_request_var('host_id');
+		host_require_manageable('host_id');
 
 		host_add_gt();
 
@@ -86,7 +88,7 @@ switch (get_request_var('action')) {
 		break;
 	case 'gt_remove':
 		csrf_require_post();
-		get_filter_request_var('host_id');
+		host_require_manageable('host_id');
 
 		host_remove_gt();
 
@@ -95,7 +97,7 @@ switch (get_request_var('action')) {
 		break;
 	case 'query_add':
 		csrf_require_post();
-		get_filter_request_var('host_id');
+		host_require_manageable('host_id');
 
 		host_add_query();
 
@@ -104,7 +106,7 @@ switch (get_request_var('action')) {
 		break;
 	case 'query_remove':
 		csrf_require_post();
-		get_filter_request_var('host_id');
+		host_require_manageable('host_id');
 
 		host_remove_query();
 
@@ -113,7 +115,7 @@ switch (get_request_var('action')) {
 		break;
 	case 'query_change':
 		csrf_require_post();
-		get_filter_request_var('host_id');
+		host_require_manageable('host_id');
 
 		host_change_query();
 
@@ -122,7 +124,7 @@ switch (get_request_var('action')) {
 		break;
 	case 'query_reload':
 		csrf_require_post();
-		get_filter_request_var('host_id');
+		host_require_manageable('host_id');
 
 		host_reload_query();
 		raise_message('query_reloaded', __('Data Query Re-indexed.'), MESSAGE_LEVEL_INFO);
@@ -131,7 +133,7 @@ switch (get_request_var('action')) {
 		break;
 	case 'query_verbose':
 		csrf_require_post();
-		get_filter_request_var('host_id');
+		host_require_manageable('host_id');
 
 		host_reload_query();
 		raise_message('query_reloaded', __('Device Data Query Re-indexed.  Verbose output displayed.'), MESSAGE_LEVEL_INFO);
@@ -139,6 +141,11 @@ switch (get_request_var('action')) {
 		header('Location: host.php?header=' . (isset_request_var('header') && get_nfilter_request_var('header') == 'true' ? 'true':'false') . '&action=edit&id=' . get_request_var('host_id') . '&display_dq_details=true');
 		break;
 	case 'edit':
+		/* a request without an id opens the form for a new device */
+		if (!isempty_request_var('id')) {
+			host_require_manageable('id');
+		}
+
 		top_header();
 
 		host_edit();
@@ -147,13 +154,14 @@ switch (get_request_var('action')) {
 
 		break;
 	case 'ping_host':
-		$host_id = get_filter_request_var('id');
+		/* the form for a new device asks too, and has no device yet */
+		$host_id = isempty_request_var('id') ? 0 : host_require_manageable('id', true);
 		api_device_ping_device($host_id);
 
 		break;
 	case 'enable_debug':
 		csrf_require_post();
-		enable_device_debug(get_filter_request_var('host_id'));
+		enable_device_debug(host_require_manageable('host_id'));
 		raise_message('enable_debug', __('Device Debugging Enabled for Device.'), MESSAGE_LEVEL_INFO);
 
 		header('Location: host.php?header=false&action=edit&id=' . get_request_var('host_id'));
@@ -161,7 +169,7 @@ switch (get_request_var('action')) {
 		break;
 	case 'disable_debug':
 		csrf_require_post();
-		disable_device_debug(get_filter_request_var('host_id'));
+		disable_device_debug(host_require_manageable('host_id'));
 		raise_message('disable_debug', __('Device Debugging Disabled for Device.'), MESSAGE_LEVEL_INFO);
 
 		header('Location: host.php?header=false&action=edit&id=' . get_request_var('host_id'));
@@ -169,7 +177,7 @@ switch (get_request_var('action')) {
 		break;
 	case 'repopulate':
 		csrf_require_post();
-		if (get_filter_request_var('host_id') > 0) {
+		if (host_require_manageable('host_id') > 0) {
 			push_out_host(get_request_var('host_id'));
 			raise_message('repopulate_message', __('Poller Cache for Device Refreshed.'), MESSAGE_LEVEL_INFO);
 		} else {
@@ -191,6 +199,89 @@ switch (get_request_var('action')) {
 		bottom_footer();
 
 		break;
+}
+
+/**
+ * Returns which of the given devices the current user may not manage. A user without device
+ * restrictions is refused nothing. For any other user, a device that does not exist or is deleted
+ * is refused like one without permission, and so is every device when the permissions cannot be
+ * read. The "Hide Disabled Devices" setting is a display choice and does not apply. Used as part
+ * of Cacti's host functionality.
+ *
+ * Restrictive (2) and Graph Template Based (4) graph permissions find a device through its graphs,
+ * which would refuse a new device until it has a graph. Device permission is enough here under
+ * Restrictive, and under Graph Template Based it decides about a device without graphs.
+ *
+ * @param array $host_ids The devices to check.
+ *
+ * @return array The given ids, as integers, that the user may not manage.
+ */
+function host_denied_devices($host_ids) {
+	$user_id = $_SESSION['sess_user_id'];
+
+	if (get_simple_device_perms($user_id)) {
+		return array();
+	}
+
+	$method   = read_config_option('graph_auth_method');
+	$host_ids = array_map('intval', $host_ids);
+	$allowed  = array();
+
+	foreach (array_chunk($host_ids, 1000) as $chunk) {
+		$total_rows = -1;
+
+		$hosts = get_allowed_devices('h.id IN (' . implode(',', $chunk) . ')', '', '', $total_rows, $user_id, 0, false);
+
+		if (is_array($hosts)) {
+			$allowed = array_merge($allowed, array_column($hosts, 'id'));
+		}
+
+		if ($method == 2 || $method == 4) {
+			list($in, $params) = db_in_params($chunk);
+
+			$sql_where = "WHERE h.deleted = '' AND h.id IN ($in)" . ($method == 4 ? ' AND gl.id IS NULL' : '');
+
+			$hosts = db_fetch_assoc_prepared('SELECT DISTINCT h.id
+				FROM host AS h
+				LEFT JOIN graph_local AS gl
+				ON gl.host_id = h.id
+				' . get_policy_where(3, get_policies($user_id), $sql_where),
+				$params);
+
+			if (is_array($hosts)) {
+				$allowed = array_merge($allowed, array_column($hosts, 'id'));
+			}
+		}
+	}
+
+	return array_values(array_diff($host_ids, $allowed));
+}
+
+/**
+ * Validates the device id of the request, and ends a request for a device the current user may
+ * not manage. Used as part of Cacti's host functionality.
+ *
+ * @param string $variable The request variable that holds the device id.
+ * @param bool $ajax True for a request that fills a part of the page, which gets the refusal as its
+ *                   answer instead of a redirect to the device list.
+ *
+ * @return mixed The validated device id.
+ */
+function host_require_manageable($variable, $ajax = false) {
+	$host_id = get_filter_request_var($variable);
+
+	if (cacti_sizeof(host_denied_devices(array($host_id)))) {
+		if ($ajax) {
+			raise_ajax_permission_denied();
+		}
+
+		raise_message('permission_denied');
+
+		/* the full page, which the console's AJAX loader also takes its content from */
+		cacti_redirect('host.php');
+	}
+
+	return $host_id;
 }
 
 /* --------------------------
@@ -313,6 +404,11 @@ function form_save() {
 	csrf_require_post();
 
 	if (isset_request_var('save_component_host')) {
+		/* a request without an id creates a device */
+		if (!isempty_request_var('id')) {
+			host_require_manageable('id');
+		}
+
 		if (get_nfilter_request_var('snmp_version') == 3 && (get_nfilter_request_var('snmp_password') != get_nfilter_request_var('snmp_password_confirm'))) {
 			raise_message(14);
 		} else if (get_nfilter_request_var('snmp_version') == 3 && (get_nfilter_request_var('snmp_priv_passphrase') != get_nfilter_request_var('snmp_priv_passphrase_confirm'))) {
@@ -339,6 +435,11 @@ function form_save() {
 			if ($host_id !== false) {
 				api_plugin_hook_function('host_save', array('host_id' => $host_id));
 			}
+		}
+
+		if (!empty($host_id) && cacti_sizeof(host_denied_devices(array($host_id)))) {
+			/* the user may create a device without having permission for it afterwards */
+			cacti_redirect('host.php');
 		}
 
 		header('Location: host.php?header=false&action=edit&id=' . (empty($host_id) ? get_nfilter_request_var('id') : $host_id));
@@ -371,6 +472,17 @@ function form_actions() {
 		$denied_items = 0;
 
 		if ($selected_items != false) {
+			/* without a device id, the check below asks whether the user may view any device at all */
+			if (!get_simple_device_perms($_SESSION['sess_user_id'])) {
+				foreach ($selected_items as $key => $device_id) {
+					if ((int) $device_id <= 0) {
+						unset($selected_items[$key]);
+
+						$denied_items++;
+					}
+				}
+			}
+
 			$allowed_items = array();
 
 			foreach ($selected_items as $device_id) {
@@ -382,6 +494,16 @@ function form_actions() {
 			}
 
 			$selected_items = $allowed_items;
+
+			if ($denied_items > 0) {
+				/* a plugin reads the selection from the request */
+				set_request_var('selected_items', serialize($selected_items));
+
+				/* a report has its own message below, and a user without device restrictions is refused nothing */
+				if (get_request_var('drp_action') != '8' && !get_simple_device_perms($_SESSION['sess_user_id'])) {
+					raise_message('permission_denied');
+				}
+			}
 		}
 
 		/* a report still warns about a Device that is gone or not viewable, without naming it */
@@ -453,12 +575,23 @@ function form_actions() {
 	$host_list = '';
 	$host_array = array();
 
+	/* the action skips a device the user may not manage, so do not offer it */
+	$denied_items = host_denied_devices(preg_replace('/^chk_/', '', preg_grep('/^chk_[0-9]+$/', array_keys($_POST))));
+
+	if (cacti_sizeof($denied_items)) {
+		raise_message('permission_denied');
+	}
+
 	/* loop through each of the host templates selected on the previous page and get more info about them */
 	foreach ($_POST as $var => $val) {
 		if (preg_match('/^chk_([0-9]+)$/', $var, $matches)) {
 			/* ================= input validation ================= */
 			input_validate_input_number($matches[1]);
 			/* ==================================================== */
+
+			if (in_array((int) $matches[1], $denied_items, true)) {
+				continue;
+			}
 
 			$host_list .= '<li>' . html_escape(db_fetch_cell_prepared('SELECT description FROM host WHERE id = ?', array($matches[1]))) . '</li>';
 			$host_array[] = $matches[1];
@@ -688,6 +821,13 @@ function host_export() {
 	host_validate_vars();
 
 	$hosts = get_device_records($total_rows, 9999999);
+
+	if (cacti_sizeof($hosts)) {
+		$denied = array_flip(host_denied_devices(array_column($hosts, 'id')));
+		$hosts  = array_values(array_filter($hosts, function ($host) use ($denied) {
+			return !isset($denied[$host['id']]);
+		}));
+	}
 
 	$stdout = fopen('php://output', 'w');
 
