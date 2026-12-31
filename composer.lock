@@ -83,16 +83,16 @@
         },
         {
             "name": "egulias/email-validator",
-            "version": "4.0.5",
+            "version": "4.0.7",
             "source": {
                 "type": "git",
                 "url": "https://github.com/egulias/EmailValidator.git",
-                "reference": "9bef884e12278a7b89b64adbfb9379c021d3c102"
+                "reference": "e5e9c9f956ab8539002cc7c5569f119cd7b599b5"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/egulias/EmailValidator/zipball/9bef884e12278a7b89b64adbfb9379c021d3c102",
-                "reference": "9bef884e12278a7b89b64adbfb9379c021d3c102",
+                "url": "https://api.github.com/repos/egulias/EmailValidator/zipball/e5e9c9f956ab8539002cc7c5569f119cd7b599b5",
+                "reference": "e5e9c9f956ab8539002cc7c5569f119cd7b599b5",
                 "shasum": ""
             },
             "require": {
@@ -138,7 +138,7 @@
             ],
             "support": {
                 "issues": "https://github.com/egulias/EmailValidator/issues",
-                "source": "https://github.com/egulias/EmailValidator/tree/4.0.5"
+                "source": "https://github.com/egulias/EmailValidator/tree/4.0.7"
             },
             "funding": [
                 {
@@ -146,7 +146,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-11-22T16:52:20+00:00"
+            "time": "2026-12-28T15:37:14+00:00",
+            "published-time": "2026-12-28T15:38:22+00:00"
         },
         {
             "name": "firebase/php-jwt",
@@ -224,22 +225,22 @@
         },
         {
             "name": "guzzlehttp/guzzle",
-            "version": "7.19.1",
+            "version": "7.19.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/guzzle/guzzle.git",
-                "reference": "b63861354193ae6b39c8fba17338076742d3d38e"
+                "reference": "aa93127dc199759e92aaba876cea19f9d1631fd7"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/guzzle/guzzle/zipball/b63861354193ae6b39c8fba17338076742d3d38e",
-                "reference": "b63861354193ae6b39c8fba17338076742d3d38e",
+                "url": "https://api.github.com/repos/guzzle/guzzle/zipball/aa93127dc199759e92aaba876cea19f9d1631fd7",
+                "reference": "aa93127dc199759e92aaba876cea19f9d1631fd7",
                 "shasum": ""
             },
             "require": {
                 "ext-json": "*",
-                "guzzlehttp/promises": "^2.6.2",
-                "guzzlehttp/psr7": "^2.13.8",
+                "guzzlehttp/promises": "^2.6.5",
+                "guzzlehttp/psr7": "^2.13.9",
                 "php": "^7.2.5 || ^8.0",
                 "psr/http-client": "^1.0",
                 "symfony/deprecation-contracts": "^2.5 || ^3.0",
@@ -332,7 +333,7 @@
             ],
             "support": {
                 "issues": "https://github.com/guzzle/guzzle/issues",
-                "source": "https://github.com/guzzle/guzzle/tree/7.19.1"
+                "source": "https://github.com/guzzle/guzzle/tree/7.19.2"
             },
             "funding": [
                 {
@@ -348,20 +349,21 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-17T00:46:39+00:00"
+            "time": "2026-12-26T16:10:38+00:00",
+            "published-time": "2026-12-26T16:11:24+00:00"
         },
         {
             "name": "guzzlehttp/promises",
-            "version": "2.6.2",
+            "version": "2.6.5",
             "source": {
                 "type": "git",
                 "url": "https://github.com/guzzle/promises.git",
-                "reference": "72e93ed2b1f3d8c09d1460c950bd5726face7ccd"
+                "reference": "293a170c8f93052adda4a6b96d56f50e434fa36e"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/guzzle/promises/zipball/72e93ed2b1f3d8c09d1460c950bd5726face7ccd",
-                "reference": "72e93ed2b1f3d8c09d1460c950bd5726face7ccd",
+                "url": "https://api.github.com/repos/guzzle/promises/zipball/293a170c8f93052adda4a6b96d56f50e434fa36e",
+                "reference": "293a170c8f93052adda4a6b96d56f50e434fa36e",
                 "shasum": ""
             },
             "require": {
@@ -416,7 +418,7 @@
             ],
             "support": {
                 "issues": "https://github.com/guzzle/promises/issues",
-                "source": "https://github.com/guzzle/promises/tree/2.6.2"
+                "source": "https://github.com/guzzle/promises/tree/2.6.5"
             },
             "funding": [
                 {
@@ -432,21 +434,21 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-21T03:45:23+00:00",
-            "published-time": "2026-11-21T03:46:19+00:00"
+            "time": "2026-12-26T16:04:05+00:00",
+            "published-time": "2026-12-26T16:04:31+00:00"
         },
         {
             "name": "guzzlehttp/psr7",
-            "version": "2.13.8",
+            "version": "2.13.9",
             "source": {
                 "type": "git",
                 "url": "https://github.com/guzzle/psr7.git",
-                "reference": "18359f9bc85cd6827f5dc59fc820499fc2ddd9f3"
+                "reference": "028e99fa327daac5d032c42c70d2f2c3eee69886"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/guzzle/psr7/zipball/18359f9bc85cd6827f5dc59fc820499fc2ddd9f3",
-                "reference": "18359f9bc85cd6827f5dc59fc820499fc2ddd9f3",
+                "url": "https://api.github.com/repos/guzzle/psr7/zipball/028e99fa327daac5d032c42c70d2f2c3eee69886",
+                "reference": "028e99fa327daac5d032c42c70d2f2c3eee69886",
                 "shasum": ""
             },
             "require": {
@@ -536,7 +538,7 @@
             ],
             "support": {
                 "issues": "https://github.com/guzzle/psr7/issues",
-                "source": "https://github.com/guzzle/psr7/tree/2.13.8"
+                "source": "https://github.com/guzzle/psr7/tree/2.13.9"
             },
             "funding": [
                 {
@@ -552,7 +554,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-15T23:17:28+00:00"
+            "time": "2026-12-26T16:05:29+00:00",
+            "published-time": "2026-12-26T16:06:01+00:00"
         },
         {
             "name": "hayageek/oauth2-yahoo",
@@ -614,26 +617,26 @@
         },
         {
             "name": "ipwsystems/oauth2-entraid-provider",
-            "version": "2.0.0",
+            "version": "2.0.1",
             "source": {
                 "type": "git",
                 "url": "https://bitbucket.org/ipwsystems/oauth2-entraid-provider.git",
-                "reference": "ba6d4f915761a9da6825d0021a6a043c3a7e8412"
+                "reference": "91cfbe5804c4c27a9d66995565b6b9a9c67488cf"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://bitbucket.org/ipwsystems/oauth2-entraid-provider/get/ba6d4f915761a9da6825d0021a6a043c3a7e8412.zip",
-                "reference": "ba6d4f915761a9da6825d0021a6a043c3a7e8412",
+                "url": "https://bitbucket.org/ipwsystems/oauth2-entraid-provider/get/91cfbe5804c4c27a9d66995565b6b9a9c67488cf.zip",
+                "reference": "91cfbe5804c4c27a9d66995565b6b9a9c67488cf",
                 "shasum": ""
             },
             "require": {
-                "guzzlehttp/psr7": "^2.12.3",
                 "league/oauth2-client": "^2.7",
                 "php": "^8.2",
                 "psr/http-message": "^1.0.0 || ^2.0.0"
             },
             "require-dev": {
                 "friendsofphp/php-cs-fixer": "^3.64",
+                "phpstan/phpstan": "^2.1",
                 "phpunit/phpunit": "^11"
             },
             "type": "library",
@@ -649,10 +652,10 @@
             "description": "An OAuth2 client provider for Microsoft Entra ID to be used with thephpleague/oauth2-client",
             "homepage": "https://bitbucket.org/ipwsystems/oauth2-entraid-provider",
             "support": {
-                "source": "https://bitbucket.org/ipwsystems/oauth2-entraid-provider/src/ba6d4f915761a9da6825d0021a6a043c3a7e8412/?at=2.0.0"
+                "source": "https://bitbucket.org/ipwsystems/oauth2-entraid-provider/src/91cfbe5804c4c27a9d66995565b6b9a9c67488cf/?at=2.0.1"
             },
-            "time": "2026-11-25T13:11:01+00:00",
-            "published-time": "2026-11-25T13:16:13+00:00"
+            "time": "2026-12-21T06:18:19+00:00",
+            "published-time": "2026-12-21T06:20:38+00:00"
         },
         {
             "name": "jfcherng/php-color-output",
@@ -956,16 +959,16 @@
         },
         {
             "name": "lipis/flag-icons",
-            "version": "v7.7.0",
+            "version": "v7.9.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/lipis/flag-icons.git",
-                "reference": "967f886c976fa549c7dd6aeda6842da0055a6926"
+                "reference": "0b7f5e045459dcbe10dcfa81cd8d4a03d47f3499"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/lipis/flag-icons/zipball/967f886c976fa549c7dd6aeda6842da0055a6926",
-                "reference": "967f886c976fa549c7dd6aeda6842da0055a6926",
+                "url": "https://api.github.com/repos/lipis/flag-icons/zipball/0b7f5e045459dcbe10dcfa81cd8d4a03d47f3499",
+                "reference": "0b7f5e045459dcbe10dcfa81cd8d4a03d47f3499",
                 "shasum": ""
             },
             "type": "library",
@@ -991,9 +994,10 @@
             ],
             "support": {
                 "issues": "https://github.com/lipis/flag-icons/issues",
-                "source": "https://github.com/lipis/flag-icons/tree/v7.7.0"
+                "source": "https://github.com/lipis/flag-icons/tree/v7.9.0"
             },
-            "time": "2026-12-09T00:13:52+00:00"
+            "time": "2026-12-17T06:27:45+00:00",
+            "published-time": "2026-12-23T09:53:46+00:00"
         },
         {
             "name": "mikepultz/netdns2",
@@ -1359,16 +1363,16 @@
         },
         {
             "name": "php-mqtt/client",
-            "version": "v2.3.2",
+            "version": "v2.5.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/php-mqtt/client.git",
-                "reference": "97df2f592599f72fb7975eb504333a8df3841ea9"
+                "reference": "ec1ec486c68c8191d355d19d85fd0eddf2860494"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/php-mqtt/client/zipball/97df2f592599f72fb7975eb504333a8df3841ea9",
-                "reference": "97df2f592599f72fb7975eb504333a8df3841ea9",
+                "url": "https://api.github.com/repos/php-mqtt/client/zipball/ec1ec486c68c8191d355d19d85fd0eddf2860494",
+                "reference": "ec1ec486c68c8191d355d19d85fd0eddf2860494",
                 "shasum": ""
             },
             "require": {
@@ -1379,7 +1383,7 @@
             "require-dev": {
                 "phpunit/php-invoker": "^3.0",
                 "phpunit/phpunit": "^9.0",
-                "squizlabs/php_codesniffer": "^3.5"
+                "squizlabs/php_codesniffer": "^3.5 || ^4.0"
             },
             "suggest": {
                 "ext-redis": "Required for the RedisRepository"
@@ -1410,9 +1414,10 @@
             ],
             "support": {
                 "issues": "https://github.com/php-mqtt/client/issues",
-                "source": "https://github.com/php-mqtt/client/tree/v2.3.2"
+                "source": "https://github.com/php-mqtt/client/tree/v2.5.0"
             },
-            "time": "2026-03-28T12:01:13+00:00"
+            "time": "2026-12-26T14:16:54+00:00",
+            "published-time": "2026-12-26T15:39:31+00:00"
         },
         {
             "name": "phpseclib/phpseclib",
@@ -6663,11 +6668,11 @@
         },
         {
             "name": "phpstan/phpstan",
-            "version": "2.4.0",
+            "version": "2.4.1",
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/phpstan/phpstan/zipball/ea68c21b4f16a6969196a8c663dcf58e7bae5504",
-                "reference": "ea68c21b4f16a6969196a8c663dcf58e7bae5504",
+                "url": "https://api.github.com/repos/phpstan/phpstan/zipball/bbf7021779e4d878e07921175373886dc8464944",
+                "reference": "bbf7021779e4d878e07921175373886dc8464944",
                 "shasum": ""
             },
             "require": {
@@ -6723,7 +6728,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-04T09:27:29+00:00"
+            "time": "2026-12-21T22:18:31+00:00",
+            "published-time": "2026-12-21T22:18:53+00:00"
         },
         {
             "name": "phpunit/php-code-coverage",
