@@ -46,10 +46,11 @@ function rrd_close($pipe) {
 }
 
 function rrdcheck_rrdtool_init() {
-	return array('process', array());
+	return $GLOBALS['rrdcheck_proxy']['settings']['path_rrdtool'] === '' ? array(false, false) : array('process', array());
 }
 
 function rrdcheck_rrdtool_close($process) {
+	$GLOBALS['rrdcheck_proxy']['closed'][] = $process;
 }
 
 function rrdtool_execute($command, $log_to_stdout, $output_flag, $rrdtool_pipe = false, $logopt = 'WEBLOG') {
@@ -115,14 +116,15 @@ function rrdcheck_proxy_file($id, $profile) {
 	);
 }
 
-function rrdcheck_proxy_run($files, $profiles, $proxy) {
+function rrdcheck_proxy_run($files, $profiles, $proxy, $rrdtool = '/usr/bin/rrdtool') {
 	$GLOBALS['rrdcheck_proxy'] = array(
-		'settings' => array('storage_location' => $proxy ? 1 : 0, 'rrdcheck_parallel' => 1),
+		'settings' => array('storage_location' => $proxy ? 1 : 0, 'rrdcheck_parallel' => 1, 'path_rrdtool' => $rrdtool),
 		'profiles' => $profiles,
 		'files'    => $files,
 		'commands' => array(),
 		'local'    => array(),
-		'messages' => array()
+		'messages' => array(),
+		'closed'   => array()
 	);
 
 	$GLOBALS['config']['cacti_server_os'] = 'unix';
@@ -158,4 +160,19 @@ test('a Data Source Profile with a step of zero does not divide by zero', functi
 
 	expect($run['messages'])->toHaveCount(1)
 		->and($run['messages'][0][1])->toContain('Data Source Profile');
+});
+
+test('no file is checked when RRDtool did not start', function () use ($profiles) {
+	$files = array(rrdcheck_proxy_file(7, 99));
+
+	$run = rrdcheck_proxy_run($files, $profiles, false, '');
+
+	expect($run['messages'])->toBe(array())
+		->and($run['closed'])->toBe(array(false));
+
+	/* the same file is reported when RRDtool runs */
+	$run = rrdcheck_proxy_run($files, $profiles, false);
+
+	expect($run['messages'])->toHaveCount(1)
+		->and($run['closed'])->toBe(array('process'));
 });
