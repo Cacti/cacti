@@ -47,7 +47,7 @@ jobs:
         include:
           - database: 'mariadb:12.3'
             health: 'healthcheck.sh --connect --innodb_initialized'
-            digest: '627879448e584e4483ca080e2278c504e222324a745185b4e313a4e9a5ae3bba'
+            digest: 'b34e1f2b9d369e43e98f3345357ad009bbbe05ccba97c83f1ee616b6f614d021'
           - database: 'mysql:8.4'
             health: 'mysqladmin ping -h 127.0.0.1 -pfixture-password'
             digest: '6ea90827b1100f8f2ae306a539f86d2c264a26ed435a2a9f75551dd5c3aeb242'

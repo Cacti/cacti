@@ -1,0 +1,1 @@
+Update the pinned mariadb:12.3 image digest used by CI and the Compose files
