@@ -36,6 +36,7 @@ function get_auth_realms($login = false) {
 }
 
 function cacti_log($message, $output = false, $environ = 'CMDPHP', $level = 0) {
+	$GLOBALS['realm_binding_log'][] = $message;
 }
 
 function cacti_sizeof($value) {
@@ -93,6 +94,7 @@ function realm_binding_sign_in($configured, $posted, $realms = null) {
 	);
 	$GLOBALS['realm_binding_process']        = null;
 	$GLOBALS['realm_binding_template_realm'] = null;
+	$GLOBALS['realm_binding_log']            = array();
 
 	$vars = \cacti_fixture_source_block(
 		dirname(__DIR__, 3) . '/auth_login.php',
@@ -154,4 +156,26 @@ test('a Domains sign-in with a realm that is not an enabled domain is refused', 
 	'hexadecimal realm'         => array('0x3E9', null),
 	'no enabled domains'        => array('1001', array()),
 	'domain list not available' => array('1001', false),
+));
+
+test('the sign-in log names a posted realm only when it is a number', function ($configured, $posted, $logged) {
+	realm_binding_sign_in($configured, $posted);
+
+	$lines = preg_grep('/ realm /', $GLOBALS['realm_binding_log']);
+
+	expect($lines)->not->toBeEmpty();
+
+	foreach ($lines as $line) {
+		expect($line)->toContain($logged);
+
+		if ($logged === "invalid") {
+			expect($line)->not->toContain($posted);
+		}
+	}
+})->with(array(
+	'refused Domains realm, text'      => array('4', 'not <a> realm', 'invalid'),
+	'refused Domains realm, decimal'   => array('4', '1001.5', 'invalid'),
+	'refused Domains realm, unknown'   => array('4', '1002', '1002'),
+	'local sign-in, text realm'        => array('1', 'not <a> realm', 'invalid'),
+	'LDAP sign-in, text realm'         => array('3', 'not <a> realm', 'invalid'),
 ));
