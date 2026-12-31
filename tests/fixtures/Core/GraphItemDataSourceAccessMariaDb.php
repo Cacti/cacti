@@ -16,18 +16,19 @@
  * Runs the unchanged request functions of graphs_items.php, graphs.php and
  * data_sources.php, with the libraries they use, against a disposable MariaDB
  * database built from cacti.sql, and prints what the request did: the messages
- * and redirects, the Data Source of every Graph Item afterwards, and the
- * choices of every list on the page.
+ * and redirects, the Data Source of every Graph Item afterwards, the choices
+ * of every list on the page, and the answer of the Data Source lookup.
  *
  *   php GraphItemDataSourceAccessMariaDb.php <user id> <page> <function> <json request> [<json options>]
  *
  * The functions are form_save and item_edit of graphs_items.php, form_save,
  * form_actions and graph_edit of graphs.php, form_actions and ds_edit of
- * data_sources.php, and graph_item_inputs of the page "lib", which draws the
+ * data_sources.php, and of the page "lib" graph_item_inputs, which draws the
  * Graph Item Inputs of the Graph named by the request value id as the Graph
- * edit page does. The options are graph_auth_method (Permissive, 1, without
- * it), auth_method (1), autocomplete (0: the Graph Item page draws a list) and
- * theme (modern).
+ * edit page does, and graph_item_lookup, which answers the Data Source lookup
+ * of the Graph Item form as its action ajax_graph_items does. The options are
+ * graph_auth_method (Permissive, 1, without it), auth_method (1), autocomplete
+ * (0: the Graph Item page draws a list) and theme (modern).
  *
  *   PROCESS_DB_* or BOOST_DB_* (HOST, PORT, USER, PASSWORD)
  *
@@ -46,7 +47,7 @@
  * User 1 may use everything. User 5 is denied by default, allowed devices 3
  * and 6 and graph 15, and hides disabled Devices. User 7 has the permissions
  * of user 5 through group 1 only. User 10 is allowed every Device but device
- * 2, and nothing else.
+ * 2, and nothing else. User 12 is allowed graph 15 and no Device.
  */
 
 /* the libraries call these without a namespace */
@@ -118,6 +119,11 @@ namespace CactiGraphItemDataSourceAccess {
 		draw_nontemplated_fields_graph_item($graph['graph_template_id'], get_request_var('id'), '|field|_|id|', 'Graph Item Fields', true, 'false');
 	}
 
+	/* the Data Source lookup of the Graph Item form, as the action ajax_graph_items of graphs_items.php answers it */
+	function graph_item_lookup() {
+		get_allowed_ajax_graph_items(true, '');
+	}
+
 	require $root . '/tests/Helpers/RequestCoverage.php';
 	require $root . '/tests/Helpers/LifecycleDatabase.php';
 	require $root . '/tests/Helpers/SourceSlice.php';
@@ -139,7 +145,7 @@ namespace CactiGraphItemDataSourceAccess {
 		'graphs_items' => array('form_save', 'item_edit'),
 		'graphs'       => array('form_save', 'form_actions', 'graph_edit'),
 		'data_sources' => array('form_actions', 'ds_edit'),
-		'lib'          => array('graph_item_inputs'),
+		'lib'          => array('graph_item_inputs', 'graph_item_lookup'),
 	);
 
 	if (!isset($pages[$argv[2]]) || !in_array($argv[3], $pages[$argv[2]], true)) {
@@ -194,6 +200,13 @@ namespace CactiGraphItemDataSourceAccess {
 			$GLOBALS['out']['title'] = $title[0];
 		}
 
+		/* the lookup answers with a JSON list */
+		$lookup = json_decode($page, true);
+
+		if (is_array($lookup)) {
+			$GLOBALS['out']['lookup'] = array_column($lookup, 'label');
+		}
+
 		/* a failed statement is logged and not thrown, so a log entry fails the request */
 		$log = trim((string) file_get_contents($logfile));
 
@@ -229,8 +242,9 @@ namespace CactiGraphItemDataSourceAccess {
 	}
 
 	$db->exec("INSERT INTO user_auth (id, username, enabled, policy_graphs, policy_trees, policy_hosts, policy_graph_templates) VALUES
-		(1, 'admin', 'on', 1, 1, 1, 1), (5, 'operator', 'on', 2, 2, 2, 2), (7, 'grouped', 'on', 2, 2, 2, 2), (10, 'excepted', 'on', 2, 2, 1, 2)");
-	$db->exec('INSERT INTO user_auth_perms (user_id, item_id, type) VALUES (5, 3, 3), (5, 6, 3), (5, 15, 1), (10, 2, 3)');
+		(1, 'admin', 'on', 1, 1, 1, 1), (5, 'operator', 'on', 2, 2, 2, 2), (7, 'grouped', 'on', 2, 2, 2, 2), (10, 'excepted', 'on', 2, 2, 1, 2),
+		(12, 'nodevice', 'on', 2, 2, 2, 2)");
+	$db->exec('INSERT INTO user_auth_perms (user_id, item_id, type) VALUES (5, 3, 3), (5, 6, 3), (5, 15, 1), (10, 2, 3), (12, 15, 1)');
 	$db->exec("INSERT INTO user_auth_group (id, name, description, enabled, policy_graphs, policy_trees, policy_hosts, policy_graph_templates) VALUES
 		(1, 'operators', 'operators', 'on', 2, 2, 2, 2)");
 	$db->exec('INSERT INTO user_auth_group_members (group_id, user_id) VALUES (1, 7)');
@@ -241,8 +255,9 @@ namespace CactiGraphItemDataSourceAccess {
 		(2, 'OTHER-DEVICE', '192.0.2.2', '', ''), (3, 'OWN-DEVICE', '192.0.2.3', '', ''),
 		(4, 'REMOVED-DEVICE', '192.0.2.4', '', 'on'), (6, 'OWN-DISABLED-DEVICE', '192.0.2.6', 'on', '')");
 	$db->exec('INSERT INTO data_local (id, host_id) VALUES (31, 3), (32, 2), (33, 0), (34, 4), (36, 6)');
-	$db->exec("INSERT INTO data_template_data (local_data_id, name_cache) VALUES
-		(31, 'OWN-DS'), (32, 'OTHER-DS'), (33, 'NO-DEVICE-DS'), (34, 'REMOVED-DS'), (36, 'OWN-DISABLED-DS')");
+	$db->exec("INSERT INTO data_template_data (local_data_id, name, name_cache) VALUES
+		(31, 'OWN-DS', 'OWN-DS'), (32, 'OTHER-DS', 'OTHER-DS'), (33, 'NO-DEVICE-DS', 'NO-DEVICE-DS'), (34, 'REMOVED-DS', 'REMOVED-DS'),
+		(36, 'OWN-DISABLED-DS', 'OWN-DISABLED-DS')");
 	$db->exec("INSERT INTO data_template_rrd (id, local_data_id, data_source_name) VALUES
 		(131, 31, 'ds'), (132, 32, 'ds'), (133, 33, 'ds'), (134, 34, 'ds'), (136, 36, 'ds'), (150, 0, 'ds')");
 

@@ -17,9 +17,11 @@
  * Device choices of Change Device and of the edit forms on the Graphs and Data
  * Sources pages, offer a user with Device restrictions only what their saves
  * accept: the Devices they may view and the Data Sources of those Devices.
- * "Hide Disabled Devices" only changes what the Device filters show. A user
- * without Device restrictions is offered everything, as before. Against a real
- * database; the fixture describes the users, devices, graphs and data sources.
+ * "Hide Disabled Devices" only changes what the Device filters and the Data
+ * Source lookup show. A Data Source without a Device is offered to a user who
+ * may view a Device, as the lookup does. A user without Device restrictions is
+ * offered everything, as before. Against a real database; the fixture describes
+ * the users, devices, graphs and data sources.
  */
 
 function graph_item_choices(int $user_id, string $page, string $function, array $request, array $options = []) : array {
@@ -68,6 +70,46 @@ test('the Graph Item form filtered by a Device the user may not view offers and 
 		->and(graph_item_form(5, ['host_id' => '2', 'id' => '202'])['lists']['task_item_id'])->toBe(['None', 'OTHER-DS (ds)'])
 		->and(graph_item_form(5, ['host_id' => '3'])['title'])->toBe('Data Sources [192.0.2.3]')
 		->and(graph_item_form(5)['title'])->toBe('Data Sources [No Device]');
+})->skip($skip, $why);
+
+test('the Graph Item form names a disabled Device whose Data Sources it offers', function () {
+	// user 5 hides disabled Devices, which is a display choice
+	$form = graph_item_form(5, ['host_id' => '6']);
+
+	expect($form['lists']['task_item_id'])->toBe(['None', 'OWN-DISABLED-DS (ds)'])
+		->and($form['title'])->toBe('Data Sources [192.0.2.6]');
+})->skip($skip, $why);
+
+test('the Graph Item form opened without a Graph offers a user with Device restrictions the same Data Sources', function () {
+	$none = ['local_graph_id' => '0'];
+	$own  = ['None', 'NO-DEVICE-DS (ds)', 'OWN-DISABLED-DS (ds)', 'OWN-DS (ds)'];
+
+	expect(graph_item_form(5, $none)['lists']['task_item_id'])->toBe($own)
+		->and(graph_item_form(7, $none)['lists']['task_item_id'])->toBe($own)
+		->and(graph_item_form(5, $none, ['theme' => 'classic', 'autocomplete' => 1])['lists']['task_item_id'])->toBe($own)
+		// with the lookup the form draws no list
+		->and(graph_item_form(5, $none, ['autocomplete' => 1])['lists'])->not->toHaveKey('task_item_id')
+		// the item of a Graph Template, which this page does not edit
+		->and(graph_item_form(5, $none + ['id' => '300'])['lists']['task_item_id'])->toBe($own)
+		// a user without Device restrictions keeps the list of the field
+		->and(graph_item_form(1, $none)['lists']['task_item_id'])->toBe(['None', 'No Device - NO-DEVICE-DS (ds)', 'OTHER-DEVICE - OTHER-DS (ds)',
+			'OWN-DEVICE - OWN-DS (ds)', 'OWN-DISABLED-DEVICE - OWN-DISABLED-DS (ds)', 'REMOVED-DEVICE - REMOVED-DS (ds)']);
+})->skip($skip, $why);
+
+test('the Data Source lookup, the lists and the Device choices agree for a user without a permitted Device', function () {
+	$classic = ['theme' => 'classic'];
+
+	// user 12 may manage graph 15, which has no Device, and may view no Device
+	expect(graph_item_choices(12, 'lib', 'graph_item_lookup', [])['lookup'])->toBe(['None'])
+		->and(graph_item_form(12, ['local_graph_id' => '15'])['lists']['task_item_id'])->toBe(['None'])
+		// the Data Source an item or input holds stays its choice
+		->and(graph_item_form(12, ['local_graph_id' => '15', 'id' => '215'])['lists']['task_item_id'])->toBe(['None', 'NO-DEVICE-DS (ds)'])
+		->and(graph_item_choices(12, 'lib', 'graph_item_inputs', ['id' => '15'], $classic)['lists'])
+		->toBe(['task_item_id_400' => ['None', 'No Device - NO-DEVICE-DS (ds)'], 'task_item_id_401' => ['None', 'OTHER-DS (ds)']])
+		->and(graph_item_choices(12, 'graphs', 'form_actions', ['drp_action' => '5', 'chk_15' => 'on'])['lists']['host_id'])->toBe([])
+		// a user who may view a Device is offered the Data Sources without a Device by the lookup and by the list
+		->and(graph_item_choices(7, 'lib', 'graph_item_lookup', [])['lookup'])->toBe(['None', 'NO-DEVICE-DS (ds)', 'OWN-DISABLED-DS (ds)', 'OWN-DS (ds)'])
+		->and(graph_item_form(7)['lists']['task_item_id'])->toBe(['None', 'NO-DEVICE-DS (ds)', 'OWN-DISABLED-DS (ds)', 'OWN-DS (ds)']);
 })->skip($skip, $why);
 
 test('the Graph Item form offers a user without Device restrictions every Data Source', function (int $user_id, array $options) {

@@ -440,7 +440,15 @@ function item_edit() {
 
 	$id = (!isempty_request_var('id') ? '&id=' . get_request_var('id') : '');
 
-	$hostname = get_allowed_device_description(get_request_var('host_id'), 'hostname');
+	/* a user with Device restrictions chooses among the Data Sources that the save accepts */
+	$devices_where = get_manageable_devices_where('dl.host_id', true);
+
+	/* the list offers the Data Sources of a disabled Device, so the heading names it whatever "Hide Disabled Devices" says */
+	if ($devices_where != '' && get_request_var('host_id') > 0 && !is_device_allowed(get_request_var('host_id'), 0, false)) {
+		$hostname = __('Restricted');
+	} else {
+		$hostname = db_fetch_cell_prepared('SELECT hostname FROM host WHERE id = ?', array(get_request_var('host_id')));
+	}
 
 	if (empty($hostname)) {
 		$header = __('Data Sources [No Device]');
@@ -517,9 +525,6 @@ function item_edit() {
 		$sql_where .= ($sql_where != '' ? ' AND ':'') . 'dl.data_template_id=' . get_request_var('data_template_id');
 	}
 
-	/* a user with Device restrictions chooses among the Data Sources that the save accepts */
-	$devices_where = get_manageable_devices_where('dl.host_id', true);
-
 	if ($devices_where != '') {
 		$sql_where .= ($sql_where != '' ? ' AND ' : '') . $devices_where;
 	}
@@ -551,7 +556,8 @@ function item_edit() {
 	/* by default, select the LAST DS chosen to make everyone's lives easier */
 	$task_item_callback = false;
 
-	if (!isempty_request_var('local_graph_id')) {
+	/* without a Graph the field keeps its list of every Data Source, which a user with Device restrictions is not offered */
+	if (!isempty_request_var('local_graph_id') || $devices_where != '') {
 		$struct_graph_item['task_item_id']['default'] = 0;
 
 		if (isset($template_item['task_item_id'])) {

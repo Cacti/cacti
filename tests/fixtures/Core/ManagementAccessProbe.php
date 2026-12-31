@@ -116,7 +116,12 @@ function is_graph_allowed($local_graph_id, $user_id = 0, $hide_disabled = true) 
 	return $hide_disabled === false && (int) $local_graph_id === 1;
 }
 
+/* without a Device the question is whether the user may use any Device */
 function is_device_allowed($host_id, $user_id = 0, $hide_disabled = true) {
+	if ((int) $host_id === 0) {
+		return $hide_disabled === false && empty($_SESSION['no_devices']);
+	}
+
 	return $hide_disabled === false && (int) $host_id === 10;
 }
 
@@ -136,6 +141,8 @@ function get_simple_device_perms($user_id) {
 }
 
 function get_allowed_devices($sql_where = '', $sql_order = 'description', $sql_limit = '', &$total_rows = 0, $user_id = 0, $device_id = 0, $hide_disabled = true) {
+	$GLOBALS['out']['lookups'] = ($GLOBALS['out']['lookups'] ?? 0) + 1;
+
 	return $hide_disabled === false && empty($_SESSION['no_devices']) ? array(array('id' => '10', 'description' => 'device 10')) : array();
 }
 

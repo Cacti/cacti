@@ -1359,10 +1359,11 @@ function get_allowed_device_description($device_id, $column = 'description') {
 /**
  * Determines whether the current user may choose a Data Source for a Graph Item. The Data
  * Source of a Device needs permission for that Device, as the Data Source choices of the Graph
- * Item form do, and one without a Device does not. A reference that names no Data Source is
- * refused, since it cannot be checked; 0 is the value for none. The "Hide Disabled Devices"
- * setting is a display choice and does not apply. A user without Device restrictions may choose
- * any value, as before. Used by graphs.php and graphs_items.php.
+ * Item form do, and one without a Device needs permission for any Device, as the Data Source
+ * lookup of that form does. A reference that names no Data Source is refused, since it cannot
+ * be checked; 0 is the value for none. The "Hide Disabled Devices" setting is a display choice
+ * and does not apply. A user without Device restrictions may choose any value, as before. Used
+ * by graphs.php and graphs_items.php.
  *
  * @param int $task_item_id The Data Source Item the Graph Item is to use, or 0 for none.
  *
@@ -1388,7 +1389,8 @@ function is_graph_item_data_source_allowed($task_item_id) {
 		return false;
 	}
 
-	return $sources[0]['host_id'] == 0 || is_device_allowed($sources[0]['host_id'], 0, false);
+	/* without a Device the question is whether the user may use any Device */
+	return is_device_allowed($sources[0]['host_id'], 0, false);
 }
 
 /**
@@ -1399,25 +1401,36 @@ function is_graph_item_data_source_allowed($task_item_id) {
  * graphs_items.php, data_sources.php and lib/html_form_template.php.
  *
  * @param string $column    The column that holds the Device ID. Never pass request data.
- * @param bool   $no_device True to keep the rows that have no Device.
+ * @param bool   $no_device True to keep the rows that have no Device, which are open to a
+ *                          user who may use a Device.
  *
  * @return string The condition, or an empty string when there is nothing to limit.
  */
 function get_manageable_devices_where($column, $no_device = false) {
+	static $allowed = array();
+
 	if (read_config_option('auth_method') == 0
 		|| (isset($_SESSION['sess_user_id']) && get_simple_device_perms($_SESSION['sess_user_id']))) {
 		return '';
 	}
 
-	$total_rows = -1;
-	$device_ids = array_map('intval', array_column(get_allowed_devices('', '', '', $total_rows, 0, 0, false), 'id'));
+	$user_id = isset($_SESSION['sess_user_id']) ? (int) $_SESSION['sess_user_id'] : 0;
 
-	if ($no_device) {
-		$device_ids[] = 0;
+	/* a page asks more than once, and the Devices of a user do not change within a request */
+	if (!isset($allowed[$user_id])) {
+		$total_rows = -1;
+
+		$allowed[$user_id] = array_map('intval', array_column(get_allowed_devices('', '', '', $total_rows, 0, 0, false), 'id'));
 	}
+
+	$device_ids = $allowed[$user_id];
 
 	if (!cacti_sizeof($device_ids)) {
 		return '1 = 0';
+	}
+
+	if ($no_device) {
+		$device_ids[] = 0;
 	}
 
 	return "$column IN (" . implode(', ', $device_ids) . ')';

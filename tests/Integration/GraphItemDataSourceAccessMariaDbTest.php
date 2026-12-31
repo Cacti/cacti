@@ -130,6 +130,23 @@ test('a Graph Item Input takes only a Data Source the user may use', function (i
 	'device exceptions of a group' => [7],
 ])->skip($skip, $why);
 
+test('a user without a permitted Device does not take a Data Source without a Device, as the Data Source lookup offers none', function () {
+	$graph  = ['local_graph_id' => '15'];
+	$inputs = static fn (array $request) : array => graph_item_access(12, 'graphs', 'form_save', $request + [
+		'save_component_input' => '1', 'local_graph_id' => '15', 'host_id' => '0', 'host_id_prev' => '0', 'graph_template_id' => '7', 'graph_template_id_prev' => '7',
+	]);
+
+	// user 12 may manage graph 15, which has no Device, and may view no Device
+	expect(graph_item_save(12, 0, 133, [], $graph))->toBe(['messages' => ['permission_denied'], 'headers' => ['Location: graphs.php'], 'items' => graph_item_sources()])
+		->and($inputs(['task_item_id_400' => '133', 'task_item_id_401' => '133']))
+		->toBe(['messages' => ['permission_denied'], 'headers' => ['Location: graphs.php?header=false'], 'items' => graph_item_sources()])
+		// item 215 and input 400 hold that Data Source, and none is always a choice
+		->and(graph_item_save(12, 215, 133, [], $graph))
+		->toBe(['messages' => [1], 'headers' => ['Location: graphs.php?header=false&action=graph_edit&id=15'], 'items' => graph_item_sources()])
+		->and($inputs(['task_item_id_400' => '133', 'task_item_id_401' => '0']))
+		->toBe(['messages' => [], 'headers' => ['Location: graphs.php?header=false'], 'items' => graph_item_sources([216 => 0])]);
+})->skip($skip, $why);
+
 test('a user without Device restrictions chooses any Data Source for a Graph Item Input', function () {
 	expect(graph_input_save(1, ['task_item_id_400' => '132', 'task_item_id_401' => '134']))
 		->toBe(['messages' => [], 'headers' => ['Location: graphs.php?header=false'], 'items' => graph_item_sources([213 => 132, 214 => 134])]);

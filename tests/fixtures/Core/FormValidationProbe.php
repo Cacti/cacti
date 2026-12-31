@@ -526,10 +526,6 @@ try {
 			}
 
 			/* the user of this probe has no Device restrictions */
-			function get_allowed_device_description($device_id, $column = 'description') {
-				return 'device ' . $device_id;
-			}
-
 			function get_manageable_devices_where($column, $no_device = false) {
 				return '';
 			}
