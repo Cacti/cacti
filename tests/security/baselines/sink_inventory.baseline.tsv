@@ -838,6 +838,7 @@ header_redirect	./graphs.php:927				header('Location: graphs.php?header=false&te
 header_redirect	./graphs.php:929				header('Location: graphs.php?header=false');
 header_redirect	./graphs_items.php:117				header('Location: graphs.php?header=false&action=graph_edit&id=' . get_request_var('local_graph_id'));
 header_redirect	./graphs_items.php:137				header('Location: graphs.php?header=false');
+header_redirect	./graphs_items.php:153				header('Location: graphs.php');
 header_redirect	./graphs_items.php:244				header('Location: graphs.php?header=false&action=graph_edit&id=' . get_nfilter_request_var('local_graph_id'));
 header_redirect	./graphs_items.php:249				header('Location: graphs_items.php?header=false&action=item_edit&id=' . (empty($graph_template_item_id) ? get_nfilter_request_var('graph_template_item_id') : $graph_template_item_id) . '&local_graph_id=' . get_nfilter_request_var('local_graph_id'));
 header_redirect	./graphs_items.php:42			header('Location: graphs.php?header=false&action=graph_edit&id=' . get_request_var('local_graph_id'));
