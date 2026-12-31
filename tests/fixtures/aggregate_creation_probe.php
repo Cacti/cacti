@@ -412,6 +412,10 @@ if ($mode === 'failure') {
 		return true;
 	}
 
+	function is_new_aggregate_graph_allowed() {
+		return true;
+	}
+
 	$_REQUEST = $_POST = ['selected_items' => serialize([102, 101]), 'drp_action' => '9', 'title_format' => 'Action aggregate', 'graph_template_id' => 1, 'gprint_prefix' => '', 'aggregate_graph_type' => 0, 'aggregate_total' => 1, 'aggregate_total_type' => 2, 'aggregate_total_prefix' => '', 'aggregate_order_type' => 1, 'item_no' => 1, 'agg_color_1' => 0];
 	$before = snapshot_aggregate_tables();
 	$stage = $argv[2];
@@ -437,6 +441,11 @@ if ($mode === 'failure') {
 } elseif ($mode === 'graph-form') {
 	load_actual_functions("$root/lib/html_utility.php", ['isset_request_var', 'isempty_request_var', 'set_request_var', 'get_request_var', 'get_nfilter_request_var', 'get_filter_request_var']);
 	load_actual_functions("$root/aggregate_graphs.php", ['form_save', 'aggregate_graph_form_save']);
+
+	/* the save checks the permission of the Aggregate Graph; the probe user may change every graph */
+	function aggregate_graph_require_allowed($local_graph_id) {
+	}
+
 	$_REQUEST = $_POST = ['save_component_graph' => 1, 'id' => $id, 'local_graph_id' => $id, 'graph_template_id' => 1, 'aggregate_template_id' => 0, 'title_format' => 'Changed title', 'gprint_prefix' => '', 'gprint_format' => 'on', 'total_prefix' => '', 'total' => 1, 'total_type' => 2, 'graph_type' => 0, 'order_type' => 1, 'agg_color_1' => 0];
 	$case = $argv[2];
 	$reject = ['metadata' => '/^INSERT INTO `?graph_templates_graph`? /', 'title' => '/^UPDATE aggregate_graphs SET title_format/', 'settings' => '/^INSERT INTO `?aggregate_graphs`? /', 'items' => '/^INSERT INTO aggregate_graphs_graph_item\b/'];

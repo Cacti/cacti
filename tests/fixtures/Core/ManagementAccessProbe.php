@@ -14,7 +14,8 @@
 
 /*
  * Runs the Graph and Data Source management checks of lib/auth.php, graphs.php,
- * graphs_items.php and data_sources.php, unchanged, against fixed permissions.
+ * graphs_items.php, data_sources.php and aggregate_graphs.php, unchanged, against
+ * fixed permissions.
  * The user may manage graph 1 (on device 10), data source 5 (on device 10) and
  * device 10; graph 2 and data source 6 are on device 20, which the user may not
  * use, and data source 7 has no device. A denied request ends the process, so
@@ -184,6 +185,7 @@ $blocks = array(
 	'ds_case_data_edit'    => array('/data_sources.php', "/\tcase 'data_edit':\n(\t\tdata_source_require_authorized\([^\n]*\n)/"),
 	'ds_change_device'     => array('/data_sources.php', "/\n(\t\t\t\tdata_source_require_authorized\(0, [^\n]*\n)/"),
 	'graphs_bulk_filter'   => array('/graphs.php', '/\n(\t\t\t\$allowed_items = array\(\);\n\t\t\tforeach \(\$selected_items as \$local_graph_id\).*?\t\t\t\$selected_items = \$allowed_items;\n)/s'),
+	'aggregate_case_edit'  => array('/aggregate_graphs.php', "/\tcase 'edit':\n(.*?)\t\ttop_header\(\);\n/s"),
 	'ds_bulk_filter'       => array('/data_sources.php', '/\n(\t\t\t\$allowed_items = array\(\);\n\t\t\tforeach \(\$selected_items as \$local_data_id\).*?\t\t\t\$selected_items = \$allowed_items;\n)/s'),
 );
 
@@ -269,6 +271,10 @@ switch ($scenario) {
 	default:
 		if (!isset($blocks[$scenario])) {
 			throw new \RuntimeException('unknown scenario ' . $scenario);
+		}
+
+		if ($scenario == 'aggregate_case_edit') {
+			cacti_fixture_source_functions_in_place($root . '/aggregate_graphs.php', __NAMESPACE__);
 		}
 
 		$host_id        = (int) get_request_var('host_id');

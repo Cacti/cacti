@@ -610,6 +610,7 @@ header_redirect	./admin_notifications.php:342			header('Location: admin_notifica
 header_redirect	./admin_notifications.php:426			header('Location: admin_notifications.php?header=false');
 header_redirect	./aggregate_graphs.php:104			header('Location: aggregate_graphs.php?header=false&action=edit&id=' . get_nfilter_request_var('id'));
 header_redirect	./aggregate_graphs.php:112		header('Location: aggregate_graphs.php?header=false&action=edit&id=' . get_nfilter_request_var('local_graph_id', 0));
+header_redirect	./aggregate_graphs.php:115			header('Location: aggregate_graphs.php');
 header_redirect	./aggregate_graphs.php:335					header('Location: aggregate_graphs.php?header=false');
 header_redirect	./aggregate_graphs.php:341					header('Location: aggregate_graphs.php?header=false&action=edit&tab=items&id=' . $local_graph_id);
 header_redirect	./aggregate_graphs.php:347					header('Location: aggregate_graphs.php?header=false&action=edit&tab=items&id=' . $local_graph_id);
@@ -843,6 +844,7 @@ header_redirect	./graphs_items.php:249				header('Location: graphs_items.php?hea
 header_redirect	./graphs_items.php:42			header('Location: graphs.php?header=false&action=graph_edit&id=' . get_request_var('local_graph_id'));
 header_redirect	./graphs_items.php:56			header('Location: graphs.php?header=false&action=graph_edit&id=' . get_request_var('local_graph_id'));
 header_redirect	./graphs_items.php:63			header('Location: graphs.php?header=false&action=graph_edit&id=' . get_request_var('local_graph_id'));
+header_redirect	./graphs_new.php:154			header('Location: graphs_new.php');
 header_redirect	./graphs_new.php:196			header('Location: graphs_new.php?host_id=' . $host_id . '&header=false');
 header_redirect	./graphs_new.php:202			header('Location: graphs_new.php?host_id=' . get_filter_request_var('host_id') . '&header=false');
 header_redirect	./graphs_new.php:51			header('Location: graphs_new.php?host_id=' . get_request_var('host_id') . '&header=false');

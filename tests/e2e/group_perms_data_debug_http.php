@@ -195,7 +195,8 @@ try {
 	$res = e2e_http_request($address, '/data_debug.php?action=view&id=12');
 	e2e_check($res['status'] === 200, 'GET /data_debug.php?action=view&id=12 returns 200');
 	e2e_check(strpos($res['body'], "traffic_in = 10<br>\ntraffic_out = &lt;b&gt;&amp;20") !== false, 'HTTP view renders poller output one per line with single escaping');
-	e2e_check(strpos($res['body'], '&lt;br&gt;') === false, 'HTTP view does not emit escaped <br> tags');
+	/* the tooltip attribute holds the line break escaped, the browser decodes it; the cell must not */
+	e2e_check(substr_count($res['body'], '&lt;br&gt;') === 1 && strpos($res['body'], "title='traffic_in = 10&lt;br&gt;\ntraffic_out = &lt;b&gt;&amp;20'") !== false, 'HTTP view escapes the <br> tag in the tooltip only');
 	e2e_check(strpos($res['body'], '&amp;amp;') === false, 'HTTP view does not double-escape entities');
 	e2e_check(strpos($res['body'], 'Router &lt;b&gt;&amp; Traffic') !== false, 'HTTP view escapes data source title once');
 	e2e_check(strpos($res['body'], '&lt;not set&gt;') !== false, 'HTTP view escapes <not set> placeholder');

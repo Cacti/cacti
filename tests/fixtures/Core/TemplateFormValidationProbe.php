@@ -80,6 +80,10 @@ function is_graph_allowed($local_graph_id, $user_id = 0) {
 	return true;
 }
 
+function is_new_aggregate_graph_allowed() {
+	return true;
+}
+
 function cacti_sizeof($value) {
 	return is_array($value) ? count($value) : 0;
 }

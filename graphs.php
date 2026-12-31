@@ -931,6 +931,12 @@ function form_actions() {
 					update_graph_title_cache($selected_items[$i]);
 				}
 			} elseif (get_request_var('drp_action') == '9' || get_request_var('drp_action') == '10') {
+				/* the user must be able to open the new Aggregate Graph */
+				if (!is_new_aggregate_graph_allowed()) {
+					raise_message('permission_denied');
+					cacti_redirect('graphs.php');
+				}
+
 				/* get common info - not dependent on template/no template*/
 				$local_graph_id = 0; // this will be a new graph
 				$member_graphs  = $selected_items;
