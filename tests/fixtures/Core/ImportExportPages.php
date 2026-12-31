@@ -553,6 +553,9 @@ switch ($mode) {
 			// outside a pre block a browser collapses the line breaks and tabs of the XML
 			check(preg_match('#<pre>(.*)</pre>#s', $html, $match) === 1, 'The failed export prints the XML in a pre block');
 
+			// decoding leaves a raw tag alone, so look at the content as it was sent
+			check(!str_contains($match[1], '<'), 'The XML is printed as text');
+
 			$shown = html_entity_decode($match[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
 			check($shown === $GLOBALS['fixture']['xml'], 'The page shows the exact exported XML');
