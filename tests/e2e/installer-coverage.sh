@@ -2,9 +2,10 @@
 # Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
 #
 # Runs the installer against a real MariaDB: a failed 1.2.30 upgrade and its retry, the browser
-# requests that follow a failed run, a stale wizard step, an abandoned install and remote data
-# collectors. PHP runs on the host with Xdebug; every process, including the CLI scripts the
-# installer starts, publishes request coverage to CACTI_PR_COVERAGE_OUTPUT.
+# requests that follow a failed run, a stale wizard step, an abandoned install, the settings a
+# finished 1.2.31 install left behind and remote data collectors. PHP runs on the host with
+# Xdebug; every process, including the CLI scripts the installer starts, publishes request
+# coverage to CACTI_PR_COVERAGE_OUTPUT.
 #
 # PHP        the php command to run (default: php)
 # PHP_CHILD  the php command for the processes the installer starts (default: PHP)
@@ -78,8 +79,12 @@ db() { docker exec -i -e MYSQL_PWD="$db_secret" "$container" mariadb --batch --s
 sql() { db cacti -e "$1"; }
 
 # A command line install that selects no templates and replaces the default tool locations.
+# --no-force leaves out --force.
 install_cacti() {
-	local args=() template tool
+	local args=() force=(--force) template tool
+	if [[ "${1:-}" == --no-force ]]; then
+		force=()
+	fi
 	for template in install/templates/*.xml.gz; do
 		template=$(basename "$template")
 		if grep -q "'$template'" install/functions.php; then
@@ -91,7 +96,7 @@ install_cacti() {
 			args+=("--path=$tool:/usr/bin/true")
 		fi
 	done
-	php_cacti cli/install_cacti.php --accept-eula --install --force --path=php_binary:"$work/php-child" "${args[@]}"
+	php_cacti cli/install_cacti.php --accept-eula --install "${force[@]}" --path=php_binary:"$work/php-child" "${args[@]}"
 }
 
 reset_database() {
@@ -113,6 +118,9 @@ if [[ -f include/config.php ]]; then
 	config_backup="$work/config.php.orig"
 	cp include/config.php "$config_backup"
 fi
+# Another suite may leave a root-owned placeholder here (Docker creates one
+# for a file bind mount), so replace the file rather than writing into it.
+rm -f include/config.php
 sed -e "s|\$database_hostname *= *'localhost'|\$database_hostname = '$db_host'|" \
 	-e "s|\$database_username *= *'cactiuser'|\$database_username = 'root'|" \
 	-e "s|\$database_password *= *'cactiuser'|\$database_password = '$db_secret'|" \
@@ -180,6 +188,12 @@ printf 'Scenario: an abandoned install and two remote data collectors\n'
 sql 'UPDATE version SET cacti = "1.2.31"; DELETE FROM settings WHERE name LIKE "install%"; INSERT INTO settings (name, value) VALUES ("install_step", "97"), ("install_started", "12345"), ("install_updated", "12345"); INSERT INTO poller (id, name, hostname, status, last_update, disabled) VALUES (2, "r2", "r2.invalid", 1, NOW(), ""), (3, "r3", "r3.invalid", 1, NOW(), "")'
 install_cacti > /dev/null || fail 'an abandoned install, or a failing collector, stopped the upgrade'
 [[ "$(sql 'SELECT cacti FROM version')" == 1.3.0 ]] || fail 'the upgrade after the abandoned step did not record the release'
+
+printf 'Scenario: the settings of a finished 1.2.31 command line install, and the Audit plugin realms\n'
+sql 'UPDATE version SET cacti = "1.2.31"; DELETE FROM settings WHERE name LIKE "install%"; INSERT INTO settings (name, value) VALUES ("install_step", "98"), ("install_version", "1.2.31"), ("install_mode", "1"), ("install_started", "12345"), ("install_complete", "12346"); DELETE FROM user_auth_realm WHERE user_id = 3 AND realm_id IN (31, 32); INSERT INTO plugin_config (directory, name, status, version) VALUES ("audit", "Audit", 1, "1.2"); INSERT INTO plugin_realms (plugin, file, display) VALUES ("audit", "audit.php", "Audit Log User"), ("audit", "audit_manage.php", "Audit Log Admin"); INSERT INTO user_auth_realm (realm_id, user_id) SELECT id + 100, 3 FROM plugin_realms WHERE plugin = "audit"'
+output="$(install_cacti --no-force 2>&1)" || fail "the install without --force did not upgrade: $output"
+[[ "$(sql 'SELECT cacti FROM version')" == 1.3.0 ]] || fail "the install without --force took the old settings for a finished run: $output"
+[[ "$(sql 'SELECT GROUP_CONCAT(realm_id ORDER BY realm_id) FROM user_auth_realm WHERE user_id = 3 AND realm_id IN (31, 32)')" == 31,32 ]] || fail 'the holder of the Audit plugin realms lost the Audit Log'
 
 printf 'Scenario: malformed template import returns a failure exit status\n'
 printf '<cacti><broken>' > "$work/malformed.xml"

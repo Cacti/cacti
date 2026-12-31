@@ -187,9 +187,12 @@ define('CACTI_PATH_CLI', $root . '/cli');
 require_once $root . '/lib/database.php';
 require_once $root . '/lib/poller.php';
 
-foreach (['array_rekey', 'cacti_count', 'cacti_sizeof', 'cacti_object_hash', 'clean_up_lines'] as $function) {
+foreach (['array_rekey', 'cacti_count', 'cacti_sizeof', 'cacti_object_hash', 'clean_up_lines', 'cacti_version_compare', 'version_to_bits', 'format_cacti_version', 'char_to_dec'] as $function) {
 	cacti_fixture_source_function($root . '/lib/functions.php', $function, '');
 }
+
+// cacti.sql leaves the collector at new_install, which stands for this version
+define('CACTI_VERSION', implode('.', array_slice(explode('.', trim((string) file_get_contents($root . '/include/cacti_version'))), 0, 3)));
 
 // the log shows the background command, and a path without a file is not started
 function read_config_option(string $option) : string {

@@ -1144,6 +1144,7 @@ if (POLLER_ID || $config['connection'] == 'online') { // @phpstan-ignore-line
 			'managers.php'   => __('SNMP Managers'),
 			'links.php'      => __('External Links'),
 			'user_log.php'   => __('User Log'),
+			'audit.php'      => __('Audit Log'),
 		],
 		__('Troubleshooting') => [
 			'data_debug.php' => __('Data Sources'),
@@ -1171,6 +1172,7 @@ if (POLLER_ID || $config['connection'] == 'online') { // @phpstan-ignore-line
 		__('Utilities') => [
 			'utilities.php' => __('System Utilities'),
 			'user_log.php'  => __('User Log'),
+			'audit.php'     => __('Audit Log'),
 		]
 	];
 }
@@ -1357,6 +1359,19 @@ $page_refresh_interval = [
 	9999999 => __('Never')
 ];
 
+$audit_retentions = [
+	-1   => __('Indefinitely'),
+	14   => __('%d Weeks', 2),
+	30   => __('%d Month', 1),
+	60   => __('%d Months', 2),
+	90   => __('%d Months', 3),
+	120  => __('%d Months', 4),
+	183  => __('%d Months', 6),
+	365  => __('%d Year', 1),
+	730  => __('%d Years', 2),
+	1095 => __('%d Years', 3)
+];
+
 $user_auth_realms = [
 	8    => __('Console Access'),
 	7    => __('View Graphs'),
@@ -1391,6 +1406,9 @@ $user_auth_realms = [
 	18   => __('Log Administration'),
 	19   => __('Log Viewing'),
 
+	31   => __('Audit Log User'),
+	32   => __('Audit Log Admin'),
+
 	21   => __('Reports Administration'),
 	22   => __('Reports Creation'),
 	27   => __('Show Graph Action Icons'),
@@ -1402,11 +1420,12 @@ $user_auth_roles = [
 	__('Normal User')            => [7, 19, 20, 22, 24, 25, 27, 28],
 	__('Template Editor')        => [8, 2, 9, 10, 11, 12, 13, 14, 16, 17, 29],
 	__('General Administration') => [8, 3, 4, 5, 23, 1043],
-	__('System Administration')  => [8, 15, 26, 1, 18, 21, 101]
+	__('System Administration')  => [8, 15, 26, 1, 18, 21, 31, 32, 101]
 ];
 
 $user_auth_realm_filenames = [
 	'about.php'                  => -1,
+	'audit.php'                  => 31,
 	'cdef.php'                   => 14,
 	'clog.php'                   => 18,
 	'clog_user.php'              => 19,
@@ -2155,6 +2174,12 @@ $database_statuses = [
 ];
 
 $navigation = [
+	'audit.php:' => [
+		'title'   => __('Audit Event Log'),
+		'mapping' => 'index.php:',
+		'url'     => 'audit.php',
+		'level'   => '1'
+	],
 	'auth_profile.php:' => [
 		'title'   => __('User Profile (Edit)'),
 		'mapping' => '',

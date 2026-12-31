@@ -1,0 +1,11 @@
+<phpunit bootstrap="fixtures/Audit/bootstrap.php" beStrictAboutOutputDuringTests="false">
+    <php>
+        <ini name="error_reporting" value="-1"/>
+    </php>
+    <!-- Audit Log behaviour against stand-ins for the Cacti runtime; run by tests/Unit/Audit/AuditBehaviourSuiteTest.php. -->
+    <testsuites>
+        <testsuite name="Audit Log">
+            <directory>fixtures/Audit</directory>
+        </testsuite>
+    </testsuites>
+</phpunit>

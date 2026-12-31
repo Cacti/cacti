@@ -48,6 +48,8 @@ if (!$slo_confirm) {
 		}
 	}
 
+	audit_logout_pre_session_destroy();
+
 	api_plugin_hook('logout_pre_session_destroy');
 
 	// Revoke the server-side remember-me token first: cacti_cookie_logout() unsets
@@ -59,6 +61,8 @@ if (!$slo_confirm) {
 	// Clear session
 	cacti_cookie_logout();
 	cacti_session_destroy();
+
+	audit_logout_post_session_destroy();
 
 	api_plugin_hook('logout_post_session_destroy');
 }

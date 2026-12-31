@@ -1,0 +1,1 @@
+Keep the holders of the Audit plugin realms when cli/install_cacti.php --install finds the settings an older release left behind: it now upgrades instead of finishing without it, and removing an integrated plugin realm first grants its holders the core realm that replaced it

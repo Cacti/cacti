@@ -61,6 +61,11 @@ switch (grv('action')) {
 function display_settings() : void {
 	global $settings, $tabs, $local_db_cnn_id, $disable_log_rotation;
 
+	// Only an Audit Log Admin may view or change the Audit settings
+	if (!audit_user_is_admin()) {
+		unset($tabs['audit']);
+	}
+
 	top_header();
 
 	html_start_box(__('Cacti Settings'), '100%', true, 3, 'left', '');
@@ -115,7 +120,8 @@ function display_settings() : void {
 		'authentication',
 		'boost',
 		'spikes',
-		'mail'
+		'mail',
+		'audit'
 	];
 
 	// draw the categories tabs on the top of the page
@@ -1242,8 +1248,13 @@ function settings_search() : void {
 	$last_spacer = '';
 	$tabs        = [];
 	$spacers     = [];
+	$audit_admin = audit_user_is_admin();
 
 	foreach ($settings as $tab => $page) {
+		if ($tab == 'audit' && !$audit_admin) {
+			continue;
+		}
+
 		foreach ($page as $field_name => $field_array) {
 			if ($field_array['method'] == 'spacer') {
 				$last_spacer = $field_name;

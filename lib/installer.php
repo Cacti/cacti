@@ -204,7 +204,7 @@ class Installer implements JsonSerializable {
 				// The install page is still polling a failed run: keep the error
 				// report on screen instead of resetting the wizard underneath it.
 				$install_params = [];
-			} elseif (is_install_needed($install_version)) {
+			} elseif (is_install_needed($install_version) || !Installer::isStoredRunOfThisRelease($install_version)) {
 				log_install_debug('step', 'Does not match: ' . clean_up_lines(var_export(CACTI_VERSION_FULL, true)));
 
 				db_execute('DELETE FROM settings WHERE name LIKE \'install_%\'');
@@ -343,6 +343,24 @@ class Installer implements JsonSerializable {
 	 */
 	public static function isAbandonedInstallStep(int $step, string $runtime) : bool {
 		return $step == Installer::STEP_INSTALL && $runtime == 'Cli';
+	}
+
+	/**
+	 * Whether a stored finished run was a run of this release.
+	 *
+	 * cli/install_cacti.php never shows the completion step, which clears the
+	 * install settings, so a command line install of an older release leaves
+	 * them behind, with its own version as install_version. Taken for a
+	 * finished run of this release, they skip the upgrade, and the completion
+	 * step then forgets the integrated plugins and the holders of their realms
+	 * before the upgrade could grant those holders the core realms.
+	 *
+	 * @param string $installVersion The stored install_version setting
+	 *
+	 * @return bool
+	 */
+	public static function isStoredRunOfThisRelease(string $installVersion) : bool {
+		return $installVersion === '' || cacti_version_compare($installVersion, CACTI_VERSION, '=');
 	}
 
 	/**
@@ -3726,8 +3744,11 @@ class Installer implements JsonSerializable {
 
 			db_execute('DELETE FROM settings WHERE name LIKE "install_%"');
 
-			// Remove integrated plugin references only after a successful install.
-			api_plugin_uninstall_integrated();
+			// Remove integrated plugin references only after a successful install,
+			// so a completion step shown before the upgrade keeps their realm holders.
+			if (cacti_version_compare(get_cacti_db_version(true), CACTI_VERSION, '=')) {
+				api_plugin_uninstall_integrated();
+			}
 
 			// The upgrade may leave tables to copy back in the background.
 			if (log_retention_pending_tables() !== []) {
@@ -4171,6 +4192,15 @@ class Installer implements JsonSerializable {
 		global $local_db_cnn_id;
 
 		$failure = remote_update_config_file();
+
+		// The collector's own Audit Log tables are upgraded before its version moves on
+		if ($failure == '') {
+			require_once(CACTI_PATH_INSTALL . '/upgrades/1_3_0.php');
+
+			if (!upgrade_audit_collector_1_3_0($local_db_cnn_id)) {
+				$failure = __('Unable to upgrade the Audit Log tables of this Remote Data Collector.  They were left for the next upgrade attempt.');
+			}
+		}
 
 		if ($failure == '') {
 			// change cacti version

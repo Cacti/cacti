@@ -38,6 +38,12 @@
     ],
     "key_column_types": [
         {
+            "table": "audit_syslog_delivery",
+            "column": "poller_id",
+            "type": "varchar(64)",
+            "reason": "Holds the data collector identity written into each Syslog record as text, not a reference to poller.id."
+        },
+        {
             "table": "automation_graph_rules",
             "column": "snmp_query_id",
             "type": "smallint(3) unsigned",

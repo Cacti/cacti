@@ -37,3 +37,14 @@ test('the installer takes the process lock before it reasons about a stored inst
 
 	expect(strpos($cli, "register_process_start('install', 'master'"))->toBeLessThan(strpos($cli, 'new Installer('));
 });
+
+test('a finished run of an older release does not pass for a finished run of this one', function () {
+	/*
+	 * A command line install of 1.2.31 leaves install_step at STEP_COMPLETE with
+	 * install_version 1.2.31. Taken for this release's run, the completion step
+	 * forgot the Audit plugin realms and their holders without the upgrade (#9783).
+	 */
+	expect(Installer::isStoredRunOfThisRelease('1.2.31'))->toBeFalse()
+		->and(Installer::isStoredRunOfThisRelease(CACTI_VERSION))->toBeTrue()
+		->and(Installer::isStoredRunOfThisRelease(''))->toBeTrue();
+});

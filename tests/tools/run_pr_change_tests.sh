@@ -26,7 +26,7 @@ run_probe() {
 	# This gate reads line hits only. Branch checking every library a probe
 	# loads puts probes that include global.php at the 1G limit, so collect
 	# lines unless a group sets CACTI_COVERAGE_LINES_ONLY=0.
-	CACTI_COVERAGE_LINES_ONLY=${CACTI_COVERAGE_LINES_ONLY:-1} CACTI_COVERAGE_FILE="$output" "$php_binary" -d memory_limit=1G -d xdebug.mode=coverage "tests/fixtures/Core/$fixture" "$@"
+	CACTI_COVERAGE_LINES_ONLY=${CACTI_COVERAGE_LINES_ONLY:-1} CACTI_COVERAGE_FILE="$output" "$php_binary" -d memory_limit=2G -d xdebug.mode=coverage "tests/fixtures/Core/$fixture" "$@"
 	php_coverage+=("$output")
 }
 

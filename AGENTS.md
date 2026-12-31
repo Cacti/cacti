@@ -105,6 +105,49 @@ Keep maintenance fixes focused on the reported defect and preserve branch compat
 - Tests must validate intended product behavior and realistic failures. Passing tests or tests that require every proposed hook do not establish that the design or expanded scope is necessary.
 - For maintenance branches such as `1.2.x`, prefer the smallest compatible fix. Avoid unrelated refactors, new dependencies, and expanded CI requirements.
 
+## Merging a plugin into core
+
+When a plugin is absorbed into Cacti, its code moves into the core layout and
+keeps its subsystem name as the in-context prefix. The `plugin_` prefix is
+dropped everywhere. Existing installations must upgrade without losing data.
+
+- **Integration list:** add the plugin's directory name to `$plugins_integrated`
+  in `include/plugins.php`. The installer then removes its hooks, realms and
+  `plugin_config` row, and ignores any copy left in `plugins/`. Never load or
+  call the old plugin's `setup.php` or uninstall function.
+- **Names:** drop `plugin_` from tables, functions, settings and files
+  (`plugin_foo_items` becomes `foo_items`, `plugin_foo_version()` is removed).
+  Keep the subsystem name as the prefix so code reads in context:
+  `credentials_get()` in `lib/credentials.php`, and the `audit_*()` functions in
+  `lib/audit.php`.
+- **Libraries:** map the plugin's `includes/` into `lib/`:
+
+  | Plugin file | Core file |
+  | --- | --- |
+  | `includes/functions.php` | `lib/<name>.php` |
+  | `includes/<topic>.php` | `lib/<name>_<topic>.php` |
+  | Classes (`includes/<dir>/*.php`) | `lib/<Name>/...`, namespace `Cacti\<Name>\`, with a PSR-4 entry in `composer.json` |
+  | `includes/arrays.php` | `include/global_arrays.php`, with form arrays in `include/global_form.php` and settings in `include/global_settings.php` |
+  | Pages (`<page>.php`) | repository root, same file name |
+  | JavaScript (`<name>.js`) | `include/js/<name>.js` |
+
+- **No hooks:** the plugin's hook callbacks become direct calls at the core site
+  that fired the hook, or plain entries in the core arrays (menu, navigation,
+  realms, settings). Do not register hooks or realms for core code.
+- **Permissions:** add a core realm to `$user_auth_realms` and
+  `$user_auth_realm_filenames`. In the upgrade, grant it to every user and group
+  that held the plugin's realm (`100 + plugin_realms.id`) before the installer
+  removes that realm.
+- **Schema:** add the tables to `cacti.sql`. Adopt existing tables in
+  `install/upgrades/<version>.php`, renamed with `db_install_rename_table()`
+  where a `plugin_` prefix is dropped, and never re-encrypt or rewrite data that
+  core can read as-is. Fresh installs and upgrades must end with the same schema.
+- **Strings:** remove the plugin text domain (`__('Text', 'foo')` becomes
+  `__('Text')`) and add the strings to `locales/po/cacti.pot`.
+- **Tests:** port the plugin's tests to `tests/Unit/<Name>/`, adjusting paths per
+  [Path depth](#path-depth). Drop tests that only checked the plugin framework
+  (hook registration, `INFO`, `setup.php` structure).
+
 ## Pull request pre-flight (MANDATORY)
 - **Before creating any pull request you MUST run `composer run-script php-cs-fixit`** to apply the repo's `php-cs-fixer` formatting rules, then commit any resulting changes. This script fixes in place (unlike the dry-run `composer phpcsfixer`), so creating a PR without running it is what trips the coding-standards job in CI. Run it from WSL (see Windows/WSL note below). Do not open the PR until the working tree is clean after the fixer runs.
 - **Every commit must also pass PHPStan static analysis.** Run `composer run-script phpstan -- --memory-limit=2G` from WSL and confirm it reports `No errors` before opening the PR. The default 128M limit crashes a parallel worker, so always pass `--memory-limit=2G` (or higher). The repo config (`.phpstan.neon`) analyses at **level 8**, which is cumulative and therefore satisfies the Level 6 floor; `tests/*` is excluded from analysis, so test-only files will not surface here but production code (e.g. `lib/`) will.

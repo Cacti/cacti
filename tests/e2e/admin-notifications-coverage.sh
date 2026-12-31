@@ -82,6 +82,10 @@ db -e "DROP DATABASE IF EXISTS $main; DROP DATABASE IF EXISTS $remote;
 	CREATE DATABASE $main CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 	CREATE DATABASE $remote CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
 
+# a connection is refused to a database without the version table of a Cacti install
+db "$remote" -e "CREATE TABLE version (cacti char(20) NOT NULL DEFAULT '', PRIMARY KEY (cacti)) ENGINE=InnoDB;
+	INSERT INTO version (cacti) VALUES ('1.3.0')"
+
 sed -e "s|\$database_default *= *'cacti'|\$database_default = '$main'|" \
 	-e "s|\$database_hostname *= *'localhost'|\$database_hostname = '$db_host'|" \
 	-e "s|\$database_username *= *'cactiuser'|\$database_username = '$db_user'|" \
