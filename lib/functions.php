@@ -181,7 +181,7 @@ function read_graph_config_option($config_name, $force = false) {
  *
  * @param mixed $user The user id, otherwise the session user.
  *
- * @return void No value is returned.
+ * @return bool False when a guest session tried to store its own settings, true otherwise.
  */
 function save_user_settings($user = -1) {
 	global $settings_user;
@@ -192,8 +192,9 @@ function save_user_settings($user = -1) {
 		$user = $_SESSION['sess_user_id'];
 	}
 
-	if (cacti_user_is_guest_account($user, get_guest_account())) {
-		return;
+	/* an administrator may change the stored guest defaults, a guest session may not */
+	if (is_guest_session_user($user)) {
+		return false;
 	}
 
 	foreach ($settings_user as $tab_short_name => $tab_fields) {
@@ -244,6 +245,34 @@ function save_user_settings($user = -1) {
 			}
 		}
 	}
+
+	return true;
+}
+
+/**
+ * Determines if the given user is both the session user and the guest account. A command line
+ * script, or code that names the guest account explicitly, is not a guest session. Used as part
+ * of Cacti's lib functionality.
+ *
+ * @param mixed $user The id of the user whose settings are read or changed.
+ *
+ * @return bool True for the guest account in its own session, false otherwise.
+ */
+function is_guest_session_user($user) {
+	static $guests = array();
+
+	if (empty($_SESSION['sess_user_id']) || $user != $_SESSION['sess_user_id']) {
+		return false;
+	}
+
+	/* one lookup per request, repeated only when the guest account setting changes */
+	$setting = (string) read_config_option('guest_user');
+
+	if (!isset($guests[$setting])) {
+		$guests[$setting] = get_guest_account();
+	}
+
+	return $user == $guests[$setting];
 }
 
 /**
@@ -260,6 +289,14 @@ function set_user_setting($config_name, $value, $user = -1) {
 
 	if ($user == -1 && isset($_SESSION['sess_user_id'])) {
 		$user = $_SESSION['sess_user_id'];
+	}
+
+	/* every anonymous visitor shares the guest account, so a choice made in a guest session
+	 * stays in that session and the stored settings do not change */
+	if (is_guest_session_user($user)) {
+		$_SESSION['sess_user_config_array'][$config_name] = $value;
+
+		return;
 	}
 
 	if ($user == -1) {
@@ -325,6 +362,13 @@ function clear_user_setting($config_name, $user = -1) {
 
 	if ($user == -1) {
 		$user = $_SESSION['sess_user_id'];
+	}
+
+	/* a guest session drops its own choice only; the stored value applies again */
+	if (is_guest_session_user($user)) {
+		unset($_SESSION['sess_user_config_array'][$config_name]);
+
+		return;
 	}
 
 	if (db_table_exists('settings_user')) {
@@ -507,7 +551,8 @@ function read_user_setting($config_name, $default = false, $force = false, $user
 		$effective_uid = 0;
 	}
 
-	if (!$force) {
+	/* a guest session holds its choices in the session only, so a forced read starts there too */
+	if (!$force || is_guest_session_user($effective_uid)) {
 		if (isset($_SESSION['sess_user_config_array'])) {
 			$user_config_array = $_SESSION['sess_user_config_array'];
 		}

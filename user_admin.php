@@ -768,14 +768,14 @@ function form_save() {
 		get_filter_request_var('id');
 		/* ==================================================== */
 
-		save_user_settings(get_request_var('id'));
+		$saved = save_user_settings(get_request_var('id'));
 
 		/* reset local settings cache so the user sees the new settings */
 		kill_session_var('sess_user_config_array');
 
 		reset_user_perms(get_request_var('id'));
 
-		raise_message(1);
+		raise_message($saved ? 1 : 2);
 	} elseif (isset_request_var('save_component_graph_perms')) {
 		/* ================= input validation ================= */
 		get_filter_request_var('id');
