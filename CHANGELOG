@@ -40,6 +40,9 @@ Cacti CHANGELOG
 -issue#10063: Standardize the 1.2.x Pest 3 test suite, directory layout, parallel runner, and PHP 8.6 test compatibility
 -issue#10285: Keep the process registry table of the previous release while a Boost run is registered in it, so an upgrade from 1.2.31 during a Boost run does not end that run early and lose samples
 -issue#10287: Let an LDAP server that was reached decide a failed sign-in when another server of the list is unavailable, and give every server of an LDAP Domain the credentials as entered
+-issue#10295: Skip an interface traffic template whose Maximum item has no graph input in update_traffic_legends_max_peak.php and update the others
+-issue#10296: Show each issue line as text in the Issues tooltip of the Data Source Debug page
+-issue#10297: Write the realm posted at sign-in to the log only when it is a number
 -feature#8169: Add a CLI command to show Max average and Max peak on existing interface traffic graphs and their templates
 -issue: Accept a Script Server data source that reports 0 when creating graphs
 -issue: Accept the GTG title fields that a Graph Tree Rule match item offers
