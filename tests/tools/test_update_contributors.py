@@ -268,6 +268,7 @@ class SummaryTest(unittest.TestCase):
                     mock.patch.object(TOOL, 'ABOUT', SCRIPT.parents[2] / 'about.php'), \
                     mock.patch.object(TOOL, 'update_readme', return_value=False), \
                     mock.patch.object(TOOL, 'update_history'), \
+                    mock.patch.object(TOOL, 'update_growth'), \
                     mock.patch.dict('os.environ', {'CONTRIBUTOR_SUMMARY': str(summary)}), \
                     contextlib.redirect_stdout(io.StringIO()):
                 TOOL.main()
@@ -324,6 +325,90 @@ class HistoryTest(unittest.TestCase):
                     self.assertEqual(old in text, kept)
                     self.assertEqual('28 days of history and 16,821 commits' in text, not kept)
                     self.assertTrue(text.startswith('intro same\n') and text.endswith('\nend\n'))
+
+
+class GrowthTest(unittest.TestCase):
+    PAGE = f'intro\n{TOOL.GROWTH_START}\n{{}}\n{TOOL.GROWTH_END}\nend\n'
+    REPOS = [{'name': 'plugin_old', 'created_at': '2015-08-10T00:00:00Z', 'size': 9},
+             {'name': 'plugin_new', 'created_at': '2026-10-13T00:00:00Z', 'size': 9},
+             {'name': 'plugin_empty', 'created_at': '2026-10-12T00:00:00Z', 'size': 0},
+             {'name': 'spine', 'created_at': '2015-01-19T00:00:00Z', 'size': 9}]
+
+    def refresh(self, text, today, failure=None, pending=''):
+        calls = []
+
+        def run(cmd):
+            calls.append(' '.join(cmd))
+            if failure:
+                raise failure
+            if cmd[0] == 'git':
+                return '1413\n'
+            if 'search/issues' in cmd:
+                return '7\n' if 'author:app/' in calls[-1] else '5611\n'
+            return '\n'.join(json.dumps(repo) for repo in self.REPOS)
+
+        with tempfile.TemporaryDirectory() as scratch, \
+                mock.patch.object(TOOL, 'README', Path(scratch) / 'README.md'), \
+                mock.patch.object(TOOL, 'run', side_effect=run), \
+                contextlib.redirect_stdout(io.StringIO()):
+            TOOL.README.write_text(text, encoding='utf-8')
+            TOOL.update_growth(today, pending)
+            return TOOL.README.read_text(encoding='utf-8'), calls
+
+    def test_the_table_covers_whole_months_of_the_last_three_years(self):
+        text, calls = self.refresh(self.PAGE.format('Counted through December 26, 2026.'), date(2027, 1, 1))
+        self.assertIn('| Activity | 2024 | 2025 | 2026 |', text)
+        self.assertIn('| Commits to `develop` | 1,413 | 1,413 | 1,413 |', text)
+        self.assertIn('| 5,611 | 5,611 | 5,611 |', text)
+        # An empty repository and one that is not a plugin do not count.
+        self.assertIn('| 1 | 1 | 2 |', text)
+        self.assertIn('Counted through December 31, 2026. The 2026 pull requests include 14 opened by bots.', text)
+        self.assertTrue(text.startswith('intro\n') and text.endswith('\nend\n'))
+        self.assertTrue(any('is:public merged:2026-01-01..2026-12-31' in call for call in calls))
+
+    def test_the_current_year_stops_at_the_last_whole_month(self):
+        text, calls = self.refresh(self.PAGE.format('stale'), date(2027, 3, 9))
+        self.assertIn('| Activity | 2025 | 2026 | 2027 |', text)
+        self.assertIn('Counted through February 28, 2027.', text)
+        self.assertTrue(any('merged:2027-01-01..2027-02-28' in call for call in calls))
+
+    def test_a_table_that_is_recent_enough_is_left_alone(self):
+        page = self.PAGE.format('Counted through December 26, 2026.')
+        self.assertEqual(self.refresh(page, date(2026, 12, 27)), (page, []))
+
+    def test_a_table_in_the_open_pull_request_is_kept_for_the_month(self):
+        page = self.PAGE.format('Counted through November 30, 2026.')
+        pending = self.PAGE.format(TOOL.growth_text(date(2026, 12, 31), [[958, 1572, 1400]] * 3, 435))
+        self.assertEqual(self.refresh(page, date(2027, 1, 9), pending=pending), (pending, []))
+        text, calls = self.refresh(page, date(2027, 2, 1), pending=pending)
+        self.assertIn('Counted through January 31, 2027.', text)
+        self.assertTrue(calls)
+        # Text that this script did not write is counted again.
+        for old, new in [('958', '[958](https://example.com)'), ('</sub>', '</sub>\nmore')]:
+            with self.subTest(new=new):
+                text, calls = self.refresh(page, date(2027, 1, 9), pending=pending.replace(old, new))
+                self.assertNotIn(new, text)
+                self.assertTrue(calls)
+
+    def test_a_malformed_table_in_the_open_pull_request_is_counted_again(self):
+        page = self.PAGE.format('Counted through November 30, 2026.')
+        good = self.PAGE.format(TOOL.growth_text(date(2026, 12, 31), [[958, 1572, 1400]] * 3, 435))
+        clean = self.refresh(page, date(2027, 1, 1))[0]
+        for wrong in ['December 31, 2026', '1,572', '958', '435']:
+            for text in {'December 31, 2026': ['Foo 1, 2026']}.get(wrong, [',,,', '1572', '0958', '\u0661\u0662']):
+                with self.subTest(wrong=wrong, text=text):
+                    pending = good.replace(wrong, text)
+                    self.assertNotEqual(pending, good)
+                    self.assertEqual(self.refresh(page, date(2027, 1, 1), pending=pending)[0], clean)
+
+    def test_a_readme_without_the_markers_is_left_alone(self):
+        self.assertEqual(self.refresh('intro\n', date(2027, 1, 1)), ('intro\n', []))
+
+    def test_a_failed_request_keeps_the_old_table(self):
+        page = self.PAGE.format('Counted through November 30, 2026.')
+        for failure in [subprocess.CalledProcessError(1, 'gh'), ValueError('not a number')]:
+            with self.subTest(failure=failure):
+                self.assertEqual(self.refresh(page, date(2027, 1, 1), failure)[0], page)
 
 
 class NightlyReadmeTest(unittest.TestCase):

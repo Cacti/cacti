@@ -8,7 +8,7 @@ security updates.
 
 | Version | Branch | Supported | Notes |
 | --- | --- | --- | --- |
-| 1.3.x (dev) | `develop` | :white_check_mark: | Active development branch |
+| 2.0 (dev) | `develop` | :white_check_mark: | Active development branch; the code still reports 1.3.0 |
 | 1.2.x | `1.2.x` | :white_check_mark: | Current stable maintenance branch |
 | 1.1.x | - | :x: | End of life |
 | 1.0.x | - | :x: | End of life |
