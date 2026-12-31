@@ -27,12 +27,23 @@ test('a selection that names no device changes no graph or data source', functio
 	$output  = (string) stream_get_contents($pipes[1]);
 	$kept    = ['hosts' => [5], 'graphs' => [20, 50], 'data sources' => [100, 101, 500], 'active' => [100, 101, 500]];
 
+	$ignored = $kept + ['poller commands' => ['0:1'], 'device cache hashes' => []];
+
 	expect(proc_close($process))->toBe(0, $output)
 		->and(json_decode($output, true))->toBe([
 			'zero'                       => $kept,
 			'empty string'               => $kept,
 			'zero, keeping data sources' => $kept,
-			'single device'              => $kept,
+			'single device, zero'        => $ignored,
+			'single device, negative'    => $ignored,
+			'single device, real'        => [
+				'hosts'               => [],
+				'graphs'              => [20],
+				'data sources'        => [100, 101],
+				'active'              => [100, 101],
+				'poller commands'     => ['0:1'],
+				'device cache hashes' => ['poller_replicate_device_cache_crc_1'],
+			],
 			'zero and a device'          => ['hosts' => [], 'graphs' => [20], 'data sources' => [100, 101], 'active' => [100, 101]],
 		]);
 })->skip(!getenv('CACTI_PROCESS_TEST_DSN'), 'Set CACTI_PROCESS_TEST_DSN to a disposable server');

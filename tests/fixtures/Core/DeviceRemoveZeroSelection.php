@@ -146,9 +146,20 @@ try {
 	api_device_remove_multi(sanitize_unserialize_selected_items('a:1:{i:0;i:0;}'), 1);
 	$result['zero, keeping data sources'] = $left();
 
-	$seed();
-	api_device_remove(0);
-	$result['single device'] = $left();
+	// api_device_remove() also clears poller commands and writes a device cache hash
+	foreach (['zero' => 0, 'negative' => -1, 'real' => 5] as $name => $device) {
+		$seed();
+		$admin->exec('DELETE FROM poller_command');
+		$admin->exec("DELETE FROM settings WHERE name LIKE 'poller_replicate_device_cache_crc%'");
+		$admin->exec("INSERT INTO poller_command (poller_id, action, command) VALUES (1, 1, '0:1')");
+
+		api_device_remove($device);
+
+		$result["single device, $name"] = $left() + [
+			'poller commands'     => $admin->query('SELECT command FROM poller_command')->fetchAll(PDO::FETCH_COLUMN),
+			'device cache hashes' => $admin->query("SELECT name FROM settings WHERE name LIKE 'poller_replicate_device_cache_crc%'")->fetchAll(PDO::FETCH_COLUMN),
+		];
+	}
 
 	$seed();
 	api_device_remove_multi(sanitize_unserialize_selected_items('a:2:{i:0;i:0;i:1;i:5;}'), 2);
