@@ -567,6 +567,41 @@ test('a completely failed automatic discovery leaves cache and settings intact',
 		->and((int) sql('SELECT bulk_walk_size FROM host')->fetchColumn())->toBe(0);
 });
 
+test('HSRP walks retain interface and group when states repeat and the walk order changes', function () {
+	require_once dirname(__DIR__, 2) . '/lib/xml.php';
+
+	reset_fixture(0);
+	sql("UPDATE host_snmp_query SET sort_field='hsrpIndex'");
+	$GLOBALS['xml'] = xml2array(file_get_contents(dirname(__DIR__, 2) . '/resource/snmp_queries/cisco_hsrp.xml'));
+	$table          = '.1.3.6.1.4.1.9.9.106.1.2.1.1.';
+	$states         = ['15.1' => '6', '17.1' => '6', '17.10' => '5', '17.4095' => '4', '3.0' => '5'];
+
+	foreach ([$states, array_reverse($states, true)] as $rows) {
+		$GLOBALS['benchmark_walks'] = [];
+
+		foreach ($rows as $index => $state) {
+			foreach ([15 => $state, 11 => '192.0.2.1', 3 => '100', 10 => '10000'] as $column => $value) {
+				$oid = $table . $column;
+				$GLOBALS['benchmark_walks'][$oid][$oid . '.' . $index] = $value;
+			}
+		}
+
+		expect(query_snmp_host(1, 1))->toBeTrue();
+
+		$cache = sql("SELECT snmp_index,field_value,oid FROM host_snmp_cache WHERE field_name='hsrpState' ORDER BY snmp_index")->fetchAll(\PDO::FETCH_ASSOC);
+
+		expect(array_column($cache, 'field_value', 'snmp_index'))->toBe($states);
+
+		foreach ($cache as $row) {
+			expect($row['oid'])->toBe($table . '15.' . $row['snmp_index']);
+		}
+
+		$indexes = sql("SELECT field_value FROM host_snmp_cache WHERE field_name='hsrpIndex' ORDER BY snmp_index")->fetchAll(\PDO::FETCH_COLUMN);
+
+		expect($indexes)->toBe(array_keys($states));
+	}
+});
+
 test('filtered walks preserve matching indexes for every field source', function ($source, $expected) {
 	$GLOBALS['xml'] = ['oid_index' => '.1.2.1', 'index_order' => 'ifName',
 		'oid_index_parse'             => 'OID/REGEXP:.*\.([0-9]+)$', 'value_index_parse' => 'VALUE/REGEXP:^([12])$',
