@@ -1,0 +1,49 @@
+<query>
+    <name>Aruba AOS-CX management modules</name>
+    <description>CPU, memory and storage utilization</description>
+    <oid_index>.1.3.6.1.4.1.47196.4.1.1.3.22.1.0.1.1.3</oid_index>
+    <oid_index_parse>OID/REGEXP:.*\.3\.22\.1\.0\.1\.1\.3\.(.*)$</oid_index_parse>
+    <index_order>moduleIndex</index_order>
+    <index_order_type>numeric</index_order_type>
+    <index_title_format>|chosen_order_field|</index_title_format>
+
+    <fields>
+        <moduleIndex>
+            <name>Module index</name>
+            <source>index</source>
+            <direction>input</direction>
+        </moduleIndex>
+
+        <cpu>
+            <name>CPU utilization (%)</name>
+            <method>walk</method>
+            <source>value</source>
+            <direction>output</direction>
+            <oid>.1.3.6.1.4.1.47196.4.1.1.3.22.1.0.1.1.3</oid>
+        </cpu>
+
+        <memory>
+            <name>Memory utilization (%)</name>
+            <method>walk</method>
+            <source>value</source>
+            <direction>output</direction>
+            <oid>.1.3.6.1.4.1.47196.4.1.1.3.22.1.0.1.1.4</oid>
+        </memory>
+
+        <storageLog>
+            <name>Log storage utilization (%)</name>
+            <method>walk</method>
+            <source>value</source>
+            <direction>output</direction>
+            <oid>.1.3.6.1.4.1.47196.4.1.1.3.22.1.0.1.1.6</oid>
+        </storageLog>
+
+        <storageCoredump>
+            <name>Core dump storage utilization (%)</name>
+            <method>walk</method>
+            <source>value</source>
+            <direction>output</direction>
+            <oid>.1.3.6.1.4.1.47196.4.1.1.3.22.1.0.1.1.7</oid>
+        </storageCoredump>
+    </fields>
+</query>
