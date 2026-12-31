@@ -86,7 +86,10 @@ if (get_nfilter_request_var('action') == 'login' || $auth_method == 2) {
 		$realm = $frv_realm;
 	}
 
-	cacti_log("DEBUG: User '" . $username . "' attempting to login with realm ". $frv_realm . ", using method " . $auth_method, false, 'AUTH', POLLER_VERBOSITY_DEBUG);
+	/* the posted realm is logged only when it is plain digits, as the realm check requires */
+	$log_realm = ctype_digit((string) $frv_realm) ? $frv_realm : 'invalid';
+
+	cacti_log("DEBUG: User '" . $username . "' attempting to login with realm ". $log_realm . ", using method " . $auth_method, false, 'AUTH', POLLER_VERBOSITY_DEBUG);
 
 	switch ($auth_method) {
 		case '0': // No authentication, should not be reachable
@@ -125,7 +128,7 @@ if (get_nfilter_request_var('action') == 'login' || $auth_method == 2) {
 				$error     = true;
 				$error_msg = __('Access Denied!  Login Failed.');
 
-				cacti_log("LOGIN FAILED: Domains Login Failed for user '" . $username . "' with unknown realm '" . $frv_realm . "'.", false, 'AUTH');
+				cacti_log("LOGIN FAILED: Domains Login Failed for user '" . $username . "' with unknown realm '" . $log_realm . "'.", false, 'AUTH');
 			} else {
 				$user = domains_login_process($username);
 			}

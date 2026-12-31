@@ -161,3 +161,34 @@ test('a failed graph rolls back and a second run resumes from the updated templa
 	expect(update_interface_traffic_legends(true))->toBe(array('templates' => 0, 'graphs' => 1, 'skipped' => 2));
 	expect(db_fetch_assoc_prepared($sql))->toHaveCount(12);
 });
+
+test('a template whose Maximum item has no graph input is skipped and the next one is still updated', function (int $missing, bool $apply) {
+	seed_traffic_graphs();
+	$db = database();
+
+	// A second stock template that follows the first one, then break the first.
+	$db->exec("INSERT INTO graph_templates VALUES (44, '1742b2066384637022d178cc5072905a');
+		INSERT INTO graph_templates_item
+			SELECT id + 1000, 44, 0, 0, hash, task_item_id + 40, graph_type_id, consolidation_function_id,
+				cdef_id, text_format, hard_return, sequence
+			FROM graph_templates_item WHERE graph_template_id = 42 AND local_graph_id = 0;
+		INSERT INTO graph_template_input_defs VALUES (3, 1005), (4, 1010);
+		DELETE FROM graph_template_input_defs WHERE graph_template_item_id = $missing");
+
+	$broken = 'SELECT * FROM graph_templates_item WHERE graph_template_id = 42 ORDER BY id';
+	$inputs = 'SELECT * FROM graph_template_input_defs WHERE graph_template_item_id < 1000';
+	$before = array(db_fetch_assoc_prepared($broken), db_fetch_assoc_prepared($inputs));
+
+	ob_start();
+
+	try {
+		$counts = update_interface_traffic_legends($apply);
+	} finally {
+		$output = ob_get_clean();
+	}
+
+	expect($counts)->toBe(array('templates' => 1, 'graphs' => 0, 'skipped' => 3));
+	expect($output)->toBe("NOTE: Item $missing of template 42 has no graph input. The template is left unchanged.\n");
+	expect(array(db_fetch_assoc_prepared($broken), db_fetch_assoc_prepared($inputs)))->toBe($before);
+	expect(db_fetch_assoc_prepared('SELECT * FROM graph_templates_item WHERE graph_template_id = 44'))->toHaveCount($apply ? 12 : 10);
+})->with(array('Inbound' => 5, 'Outbound' => 10))->with(array('preview' => false, 'apply' => true));
