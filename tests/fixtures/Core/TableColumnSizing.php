@@ -15,6 +15,7 @@ function html_help_page($page) { return false; }
 \cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/html.php', 'html_start_box', __NAMESPACE__);
 $config = ['poller_id' => 1];
 $_SERVER['SCRIPT_NAME'] = '/monitor.php';
+$_SERVER['SCRIPT_FILENAME'] = dirname(__DIR__, 3) . $_SERVER['SCRIPT_NAME'];
 $_CACTI_REQUEST = json_decode($argv[1] ?? '{}', true, 512, JSON_THROW_ON_ERROR);
 $_REQUEST = $_CACTI_REQUEST;
 ob_start();
