@@ -136,6 +136,11 @@ function db_fetch_cell_prepared($sql, $params = array()) {
 		return $GLOBALS['fixture']['branches'][(int) $params[0]] ?? false;
 	}
 
+	/* every tree of the fixture is published; tests/Unit/Security/Reports/ReportItemUnpublishedTreeTest.php covers the others */
+	if (strpos($sql, 'SELECT enabled') !== false) {
+		return isset($GLOBALS['fixture']['tree'][(int) $params[0]]) ? 'on' : false;
+	}
+
 	$tables = array('graph_templates_graph' => 'graph', 'host' => 'device', 'graph_templates' => 'graph_template', 'graph_tree' => 'tree');
 
 	if (preg_match('/FROM (\w+)/', $sql, $match) && isset($tables[$match[1]])) {

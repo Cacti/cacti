@@ -1057,7 +1057,8 @@ function reports_item_validate() {
 
 /**
  * Checks whether the current user may view the graph, device, graph template or tree a report
- * item uses. Used as part of Cacti's lib functionality.
+ * item uses. A tree must also be published, as in the tree navigation, which shows a tree that
+ * is not published to no user. Used as part of Cacti's lib functionality.
  *
  * @param string $type The object type: graph, device, graph_template or tree.
  * @param int    $id   The id of the object.
@@ -1073,13 +1074,14 @@ function reports_item_object_allowed($type, $id) {
 		case 'graph_template':
 			return is_graph_template_allowed($id);
 		default:
-			return is_tree_allowed($id);
+			return is_tree_allowed($id) && db_fetch_cell_prepared('SELECT enabled FROM graph_tree WHERE id = ?', array($id)) == 'on';
 	}
 }
 
 /**
- * Checks whether a report item's branch belongs to the item's tree and is one the current user
- * may see in that tree. Used as part of Cacti's lib functionality.
+ * Checks whether a report item's branch belongs to the item's tree, which the item must be
+ * allowed to use, and is one the current user may see in that tree. Used as part of Cacti's lib
+ * functionality.
  *
  * @param int $tree_id   The id of the item's tree.
  * @param int $branch_id The id of the item's branch.
@@ -1092,7 +1094,7 @@ function reports_item_branch_allowed($tree_id, $branch_id) {
 		WHERE id = ?',
 		array($branch_id));
 
-	if ($branch_tree === false || (int) $branch_tree !== (int) $tree_id) {
+	if ($branch_tree === false || (int) $branch_tree !== (int) $tree_id || !reports_item_object_allowed('tree', $tree_id)) {
 		return false;
 	}
 
