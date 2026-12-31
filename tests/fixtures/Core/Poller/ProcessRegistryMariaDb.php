@@ -25,8 +25,15 @@ function cacti_log($message, $output = false, $facility = 'SYSTEM', $level = 2) 
 function cacti_debug_backtrace($message, $output = false, $log = true, $level = 0, $skip = 0) {
 	throw new RuntimeException('Unexpected SQL failure');
 }
+// The installer's drop, without its upgrade log.
+function db_install_drop_table($table) {
+	return db_execute("DROP TABLE `$table`") ? DB_STATUS_SUCCESS : DB_STATUS_ERROR;
+}
 foreach (['cacti_sizeof', 'cacti_count', 'cacti_object_hash', 'clean_up_lines', 'array_rekey', 'cacti_has_control_chars'] as $function) {
 	cacti_fixture_source_function($root . '/lib/functions.php', $function, '');
+}
+foreach (['upgrade_1_2_32_boost_work_table', 'upgrade_1_2_32_boost_work_table_current', 'upgrade_1_2_32_column_default'] as $function) {
+	cacti_fixture_source_function($root . '/install/upgrades/1_2_32.php', $function, '');
 }
 function check($condition, $message) {
 	if (!$condition) {
@@ -97,7 +104,6 @@ try {
 		`taskname` varchar(40) NOT NULL DEFAULT '',
 		`taskid` int(10) unsigned NOT NULL DEFAULT 0,
 		`timeout` int(10) unsigned DEFAULT 300,
-		`connection_id` bigint(20) unsigned NOT NULL DEFAULT 0,
 		`started` timestamp NOT NULL DEFAULT current_timestamp(),
 		`last_update` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00',
 		PRIMARY KEY (`pid`,`tasktype`,`taskname`,`taskid`),
@@ -116,6 +122,49 @@ try {
 
 	// The table has no hostname column yet; the answer is read again once it does.
 	check(cacti_process_registry_has_hostname() === false, 'A legacy table was read as having the hostname column');
+
+	// A Boost run of the release upgraded from is in progress. Its master waits for its children by
+	// counting their rows, and the children read the work table the master filled for them.
+	$pdo->exec("CREATE TABLE `poller_output_boost_local_data_ids` (
+		`local_data_id` int(10) unsigned NOT NULL DEFAULT 0,
+		`process_handler` int(10) unsigned DEFAULT 0,
+		PRIMARY KEY (`local_data_id`),
+		KEY `process_handler` (`process_handler`)
+	) ENGINE=MEMORY");
+	$pdo->exec('INSERT INTO poller_output_boost_local_data_ids (local_data_id, process_handler) VALUES (1, 1), (2, 2)');
+	run($pdo, "INSERT INTO processes (tasktype, taskname, taskid, pid, timeout, started, last_update) VALUES
+		('boost', 'master', 1, ?, 3600, NOW(), NOW()),
+		('boost', 'child', 1, ?, 3600, NOW(), NOW()),
+		('boost', 'child', 2, ?, 3600, NOW(), NOW())", [$gone_first, $gone_first, $gone_first]);
+	$boost_children = "SELECT COUNT(*) FROM processes WHERE tasktype = 'boost' AND taskname = 'child'";
+
+	// The upgrade of the new release, like its first poller run, registers itself.
+	check(register_process_start('install', 'master', 0, 86400) === true, 'Registration during a Boost run of the previous release failed');
+	check(table_state($pdo)['engine'] === 'MEMORY', 'The registry was replaced while a Boost run of the previous release was registered');
+	check((int) cell($pdo, $boost_children) === 2, 'The Boost master of the previous release no longer counts its running children');
+	check((int) cell($pdo, "SELECT COUNT(*) FROM processes WHERE tasktype = 'install' AND pid = ?", [getmypid()]) === 1, 'The registration made during the Boost run is missing');
+	check(in_array('NOTE: Boost is running, the process registry table is converted once its run has ended', $logged, true), 'The deferred conversion was not logged');
+
+	// The 1.2.32 upgrade step leaves the work table to the running children.
+	upgrade_1_2_32_boost_work_table();
+	check((int) cell($pdo, 'SELECT COUNT(*) FROM poller_output_boost_local_data_ids') === 2, 'The upgrade rebuilt the Boost work table under the running children');
+	check(in_array('NOTE: Boost is running, its next run recreates poller_output_boost_local_data_ids', $logged, true), 'The upgrade did not see the Boost run');
+	unregister_process('install', 'master', 0);
+	check((int) cell($pdo, "SELECT COUNT(*) FROM processes WHERE tasktype = 'install'") === 0, 'A registration made during the Boost run was not released');
+
+	// The children end, and the master dies without unregistering. Its row would hold the conversion
+	// back until it timed out, but the next Boost master takes its place, and the table is kept
+	// under that master too until it unregisters.
+	$pdo->exec("DELETE FROM processes WHERE tasktype = 'boost' AND taskname = 'child'");
+	check(register_process_start('boost', 'master', 1, 3600) === true, 'A Boost master could not take the place of one that is gone');
+	check((int) cell($pdo, "SELECT pid FROM processes WHERE tasktype = 'boost'") === getmypid(), 'The Boost registration does not name the new master');
+	check(cacti_process_registry_ensure_table() === false && table_state($pdo)['engine'] === 'MEMORY', 'The registry was replaced under a registered Boost master');
+	unregister_process('boost', 'master', 1, getmypid());
+
+	// A child that died without unregistering has timed out, so its row does not hold the
+	// conversion back.
+	run($pdo, "INSERT INTO processes (tasktype, taskname, taskid, pid, timeout, started, last_update) VALUES
+		('boost', 'child', 3, ?, 300, NOW() - INTERVAL 1000 SECOND, NOW())", [$gone_first]);
 	check(register_process_start('test', 'first', 3, 300) === true, 'Registration on a legacy table failed');
 	$state = table_state($pdo);
 	check($state['engine'] === 'InnoDB', 'Registration did not convert the table to InnoDB');

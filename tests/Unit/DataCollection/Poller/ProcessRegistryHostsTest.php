@@ -25,22 +25,46 @@ function host() : string {
 	return substr((string) gethostname(), 0, 100);
 }
 
+/** The statements that replace a MEMORY registry, once no Boost run is registered in it. */
+function swap_statements() : array {
+	return [
+		"SELECT GET_LOCK('cacti_process_registry_convert', 10)",
+		"SELECT COUNT(*) FROM processes WHERE tasktype = 'boost' AND UNIX_TIMESTAMP(started) + IFNULL(timeout, 300) > UNIX_TIMESTAMP()",
+		'DROP TABLE IF EXISTS processes_old',
+		'DROP TABLE IF EXISTS processes_new',
+		preg_replace('/\s+/', ' ', trim(probe('swap')['create'])),
+		'RENAME TABLE processes TO processes_old, processes_new TO processes',
+		'DROP TABLE IF EXISTS processes_old',
+		"SELECT RELEASE_LOCK('cacti_process_registry_convert')",
+	];
+}
+
 test('a MEMORY registry is replaced by an empty InnoDB table under a lock, once per process', function () {
 	$first = probe('swap')['first'];
 
 	expect($first['result'])->toBeTrue()
-		->and(statements($first))->toBe([
-			"SELECT GET_LOCK('cacti_process_registry_convert', 10)",
-			'DROP TABLE IF EXISTS processes_old',
-			'DROP TABLE IF EXISTS processes_new',
-			preg_replace('/\s+/', ' ', trim(probe('swap')['create'])),
-			'RENAME TABLE processes TO processes_old, processes_new TO processes',
-			'DROP TABLE IF EXISTS processes_old',
-			"SELECT RELEASE_LOCK('cacti_process_registry_convert')",
-		])
+		->and(statements($first))->toBe(swap_statements())
 		->and($first['log'])->toBe(['NOTE: Process registry table converted to InnoDB with a unique task key and host name'])
 		->and(probe('swap')['create'])->toContain('CREATE TABLE IF NOT EXISTS `processes_new`')->toContain('`hostname` varchar(100)')->toContain('UNIQUE KEY `task`')
 		->and(probe('swap')['again'])->toBe(['result' => true, 'sql' => [], 'log' => []]);
+});
+
+test('a MEMORY registry is left alone while a Boost run is registered in it, and replaced by a later call', function () {
+	$deferred = probe('deferred');
+	$waiting  = [
+		"SELECT GET_LOCK('cacti_process_registry_convert', 10)",
+		"SELECT COUNT(*) FROM processes WHERE tasktype = 'boost' AND UNIX_TIMESTAMP(started) + IFNULL(timeout, 300) > UNIX_TIMESTAMP()",
+		"SELECT RELEASE_LOCK('cacti_process_registry_convert')",
+	];
+
+	expect($deferred['running']['result'])->toBeFalse()
+		->and(statements($deferred['running']))->toBe($waiting)
+		->and($deferred['running']['log'])->toBe(['NOTE: Boost is running, the process registry table is converted once its run has ended'])
+		->and($deferred['unread']['result'])->toBeFalse()
+		->and(statements($deferred['unread']))->toBe($waiting)
+		->and($deferred['ended']['result'])->toBeTrue()
+		->and(statements($deferred['ended']))->toBe(swap_statements())
+		->and($deferred['ended']['log'])->toBe(['NOTE: Process registry table converted to InnoDB with a unique task key and host name']);
 });
 
 test('an InnoDB registry gains the task key and host name in place, keeping the newest row of a task', function () {
