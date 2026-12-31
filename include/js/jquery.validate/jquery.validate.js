@@ -1,5 +1,5 @@
 /*!
- * jQuery Validation Plugin v1.22.1
+ * jQuery Validation Plugin v1.23.0
  *
  * https://jqueryvalidation.org/
  *
@@ -144,11 +144,20 @@ $.extend( $.fn, {
 	rules: function( command, argument ) {
 		var element = this[ 0 ],
 			isContentEditable = typeof this.attr( "contenteditable" ) !== "undefined" && this.attr( "contenteditable" ) !== "false",
-			settings, staticRules, existingRules, data, param, filtered;
+			validator, settings, staticRules, existingRules, data, param, filtered;
 
 		// If nothing is selected, return empty object; can't chain anyway
 		if ( element == null ) {
 			return;
+		}
+
+		// Change the rules of every selected element, but return those of the first one
+		if ( command && this.length > 1 ) {
+			data = this.eq( 0 ).rules( command, argument );
+			this.slice( 1 ).each( function() {
+				$( this ).rules( command, argument );
+			} );
+			return data;
 		}
 
 		if ( !element.form && isContentEditable ) {
@@ -161,7 +170,14 @@ $.extend( $.fn, {
 		}
 
 		if ( command ) {
-			settings = $.data( element.form, "validator" ).settings;
+			validator = $.data( element.form, "validator" );
+
+			// Can't change rules of an element whose form isn't validated
+			if ( !validator ) {
+				return;
+			}
+
+			settings = validator.settings;
 			staticRules = settings.rules;
 			existingRules = $.validator.staticRules( element );
 			switch ( command ) {
@@ -402,6 +418,8 @@ $.extend( $.validator, {
 			this.pendingRequest = 0;
 			this.pending = {};
 			this.invalid = {};
+			this.nameCount = {};
+			this.keyedElements = {};
 			this.reset();
 
 			var currentForm = this.currentForm,
@@ -485,10 +503,22 @@ $.extend( $.validator, {
 				checkElement = this.validationTargetFor( cleanElement ),
 				v = this,
 				result = true,
-				rs, group;
+				rs, group, key;
 
 			if ( checkElement === undefined ) {
-				delete this.invalid[ cleanElement.name ];
+
+				// Peek at any stamped key instead of calling uniqueName(),
+				// which would claim a key for a merely skipped element; a
+				// non-checkable that is unstamped, or whose key has since
+				// been reassigned, has no entry of its own to delete
+				if ( this.checkable( cleanElement ) ) {
+					delete this.invalid[ cleanElement.name ];
+				} else {
+					key = $.data( cleanElement, "uniqueName" );
+					if ( key && this.keyedElements[ "#" + key ] === cleanElement ) {
+						delete this.invalid[ key ];
+					}
+				}
 			} else {
 				this.prepareElement( checkElement );
 				this.currentElements = $( checkElement );
@@ -512,10 +542,18 @@ $.extend( $.validator, {
 
 				rs = this.check( checkElement ) !== false;
 				result = result && rs;
+				key = this.uniqueName( checkElement );
 				if ( rs ) {
-					this.invalid[ checkElement.name ] = false;
+					this.invalid[ key ] = false;
 				} else {
-					this.invalid[ checkElement.name ] = true;
+					this.invalid[ key ] = true;
+				}
+
+				// Keep a name-keyed entry so the `element.name in this.invalid`
+				// presence checks in the default event handlers keep working for
+				// same-name elements with generated keys
+				if ( !( checkElement.name in this.invalid ) ) {
+					this.invalid[ checkElement.name ] = false;
 				}
 
 				if ( !this.numberOfInvalids() ) {
@@ -540,15 +578,36 @@ $.extend( $.validator, {
 				// Add items to error list and map
 				$.extend( this.errorMap, errors );
 				this.errorList = $.map( this.errorMap, function( message, name ) {
+
+					// Same-name elements are keyed individually, so resolve
+					// the key through the element registry first
+					var element = validator.keyedElements[ "#" + name ];
+					if ( element && !validator.inDom( element ) ) {
+
+						// The key's element left the DOM: freshly reported
+						// errors go to the first element of that name (e.g. a
+						// checkable group shadowed by a removed text sibling);
+						// stale entries are dropped unless a same-name element
+						// owns the key. $.map removes null returns
+						element = validator.findByName( name )[ 0 ];
+						if ( !element || ( !( name in errors ) && validator.uniqueName( element ) !== name ) ) {
+							return null;
+						}
+					} else if ( !element ) {
+
+						// Unminted keys (checkables, user-provided names) keep
+						// the historical name lookup
+						element = validator.findByName( name )[ 0 ];
+					}
 					return {
 						message: message,
-						element: validator.findByName( name )[ 0 ]
+						element: element
 					};
 				} );
 
 				// Remove items from success list
 				this.successList = $.grep( this.successList, function( element ) {
-					return !( element.name in errors );
+					return !( validator.uniqueName( element ) in errors );
 				} );
 			}
 			if ( this.settings.showErrors ) {
@@ -591,7 +650,32 @@ $.extend( $.validator, {
 		},
 
 		numberOfInvalids: function() {
-			return this.objectLength( this.invalid );
+			var count = 0,
+				element, name;
+
+			for ( name in this.invalid ) {
+
+				// This check allows counting elements with empty error
+				// message as invalid elements
+				if ( this.invalid[ name ] !== undefined && this.invalid[ name ] !== null && this.invalid[ name ] !== false ) {
+					element = this.keyedElements[ "#" + name ];
+					if ( element && !this.inDom( element ) ) {
+
+						// The key's element left the DOM: the entry still
+						// counts if a live same-name element owns the key —
+						// e.g. a checkable group shadowed by a removed text
+						// sibling. The entry itself is kept in case the
+						// element returns; form() rebuilds the map anyway
+						element = this.findByName( name )[ 0 ];
+						if ( element && this.uniqueName( element ) === name ) {
+							count++;
+						}
+					} else {
+						count++;
+					}
+				}
+			}
+			return count;
 		},
 
 		objectLength: function( obj ) {
@@ -709,9 +793,14 @@ $.extend( $.validator, {
 		},
 
 		findLastActive: function() {
-			var lastActive = this.lastActive;
+			var v = this,
+				lastActive = this.lastActive;
+
+			// Match by element so same-name fields stay distinct; checkables
+			// match by name, as the whole group shares one errorList entry
 			return lastActive && $.grep( this.errorList, function( n ) {
-				return n.element.name === lastActive.name;
+				return n.element === lastActive ||
+					( v.checkable( lastActive ) && n.element.name === lastActive.name );
 			} ).length === 1 && lastActive;
 		},
 
@@ -741,6 +830,7 @@ $.extend( $.validator, {
 
 			return elements.filter( function() {
 				var name = this.name || $( this ).attr( "name" ); // For contenteditable
+				var claimed;
 				var isContentEditable = typeof $( this ).attr( "contenteditable" ) !== "undefined" && $( this ).attr( "contenteditable" ) !== "false";
 
 				if ( !name && validator.settings.debug && window.console ) {
@@ -758,12 +848,26 @@ $.extend( $.validator, {
 					return false;
 				}
 
-				// Select only the first element for each name, and only those with rules specified
-				if ( name in rulesCache || !validator.objectLength( $( this ).rules() ) ) {
+				// A name claimed by a checkbox/radio group is a single
+				// validation target: every other element of that name is
+				// skipped, as before, so a companion input (e.g. a hidden
+				// field or an "Other" text box) never inherits the group's
+				// name-keyed rules. Other names let later non-checkable
+				// duplicates (e.g. name[]) through, but a checkable sharing
+				// such a name is still skipped. The cache prefixes its keys
+				// so names like "__proto__" don't match inherited
+				// Object.prototype members
+				claimed = rulesCache[ "#" + name ];
+				if ( claimed && ( claimed === "checkable" || validator.checkable( this ) ) ) {
 					return false;
 				}
 
-				rulesCache[ name ] = true;
+				// Return only those with rules specified
+				if ( !validator.objectLength( $( this ).rules() ) ) {
+					return false;
+				}
+
+				rulesCache[ "#" + name ] = validator.checkable( this ) ? "checkable" : "element";
 				return true;
 			} );
 		},
@@ -846,6 +950,42 @@ $.extend( $.validator, {
 				return val.replace( /\r/g, "" );
 			}
 			return val;
+		},
+
+		// Returns the value of a comparison target (the field named by equalTo,
+		// lessThan, etc.) the way its own validation reads it, so that both
+		// sides of a comparison are read and normalized alike.
+		comparisonValue: function( target ) {
+			var element = $( target )[ 0 ],
+				inForm, name, rules, normalizer, value;
+
+			if ( !element ) {
+				return undefined;
+			}
+
+			// Contenteditable elements have no `form` property until elements() sets one.
+			inForm = element.form ?
+				element.form === this.currentForm :
+				$.contains( this.currentForm, element );
+
+			// A selector can match a field outside this form. Its value and
+			// normalizer aren't this validator's to interpret, so compare it as is.
+			if ( !inForm ) {
+				return $( element ).val();
+			}
+
+			value = this.elementValue( element );
+
+			// Look the normalizer up in the static rules instead of calling rules():
+			// that would evaluate the target's `depends` callbacks, which can reset
+			// the target's error state.
+			name = element.name || $( element ).attr( "name" );
+			rules = this.settings.rules && name ?
+				$.validator.normalizeRule( this.settings.rules[ name ] ) || {} :
+				{};
+			normalizer = typeof rules.normalizer === "function" ? rules.normalizer : this.settings.normalizer;
+
+			return typeof normalizer === "function" ? normalizer.call( element, value ) : value;
 		},
 
 		check: function( element ) {
@@ -961,6 +1101,11 @@ $.extend( $.validator, {
 			}
 
 			var message = this.findDefined(
+
+					// The per-element key wins over the shared name so that
+					// same-name elements can carry their own (e.g. remote)
+					// messages; for unique names both lookups are identical
+					this.customMessage( this.uniqueName( element ), rule.method ),
 					this.customMessage( element.name, rule.method ),
 					this.customDataMessage( element, rule.method ),
 
@@ -988,7 +1133,7 @@ $.extend( $.validator, {
 				method: rule.method
 			} );
 
-			this.errorMap[ element.name ] = message;
+			this.errorMap[ this.uniqueName( element ) ] = message;
 			this.submitted[ element.name ] = message;
 		},
 
@@ -1145,8 +1290,71 @@ $.extend( $.validator, {
 			return string.replace( /([\\!"#$%&'()*+,./:;<=>?@\[\]^`{|}~])/g, "\\$1" );
 		},
 
+		// Returns a stable per-element key used for the invalid map, error
+		// labels of id-less elements, remote messages and ajax ports, so
+		// same-name elements (e.g. "tags[]") are tracked individually.
+		// The first element of each name in the DOM keeps the plain name as
+		// its key for backwards compatibility; later duplicates get "name-2",
+		// "name-3", ... Checkables keep the plain name: a checkbox/radio
+		// group is a single validation target.
+		uniqueName: function( element ) {
+			var name = element.name,
+				key = $.data( element, "uniqueName" ),
+				owner, first;
+
+			if ( !name || this.checkable( element ) ) {
+				return name;
+			}
+
+			// Trust a stamped key only while this validator still tracks it;
+			// stale stamps (destroyed validator, cloned element) are re-minted.
+			// The registry and counter maps prefix their keys so that input
+			// names like "__proto__" cannot touch Object.prototype
+			if ( key && this.keyedElements[ "#" + key ] === element ) {
+				return key;
+			}
+
+			// Only elements that elements() would validate compete for the
+			// plain name, so a disabled, button or rule-less element that
+			// merely precedes the validated field doesn't push it to "name-2"
+			first = this.validatableByName( name )[ 0 ];
+			if ( first && this.checkable( first ) ) {
+
+				// The name belongs to a checkbox/radio group; a companion of
+				// another type keeps sharing the group's plain key, as before
+				return name;
+			}
+
+			owner = this.keyedElements[ "#" + name ];
+			if ( ( !owner || owner === element || owner.name !== name || !this.inDom( owner ) ) &&
+					( !first || first === element ) ) {
+
+				// The plain name goes to the first element of its name in the
+				// DOM, reclaiming it from an owner that has been removed from
+				// the DOM or renamed
+				key = name;
+			} else {
+
+				// Skip generated keys that are already claimed or that match
+				// the name of a real element
+				do {
+					this.nameCount[ "#" + name ] = ( this.nameCount[ "#" + name ] || 1 ) + 1;
+					key = name + "-" + this.nameCount[ "#" + name ];
+				} while ( this.keyedElements[ "#" + key ] || this.findByName( key ).length );
+			}
+
+			this.keyedElements[ "#" + key ] = element;
+			$.data( element, "uniqueName", key );
+			return key;
+		},
+
 		idOrName: function( element ) {
-			return this.groups[ element.name ] || ( this.checkable( element ) ? element.name : element.id || element.name );
+			var group = this.groups[ element.name ];
+
+			// Group names are always strings; anything else is an inherited
+			// Object.prototype member for names like "__proto__"
+			return ( typeof group === "string" && group ) ||
+				( this.checkable( element ) ? element.name : element.id || this.uniqueName( element ) );
 		},
 
 		validationTargetFor: function( element ) {
@@ -1162,6 +1370,36 @@ $.extend( $.validator, {
 
 		checkable: function( element ) {
 			return ( /radio|checkbox/i ).test( element.type );
+		},
+
+		// Whether the element is still part of the document, or of the
+		// tree the validated form lives in when the form itself is detached
+		// (which also covers detached form-attribute elements)
+		inDom: function( element ) {
+			var root = this.currentForm;
+
+			if ( $.contains( element.ownerDocument, element ) ) {
+				return true;
+			}
+
+			while ( root.parentNode ) {
+				root = root.parentNode;
+			}
+			return root === element || $.contains( root, element );
+		},
+
+		// The same-name elements that elements() would validate: no buttons,
+		// nothing disabled or ignored, and only those with rules specified
+		validatableByName: function( name ) {
+			var validator = this;
+
+			return this.findByName( name )
+				.not( ":submit, :reset, :image, :disabled" )
+				.not( this.settings.ignore )
+				.filter( function() {
+					return ( !this.form || this.form === validator.currentForm ) &&
+						validator.objectLength( $( this ).rules() );
+				} );
 		},
 
 		findByName: function( name ) {
@@ -1215,14 +1453,15 @@ $.extend( $.validator, {
 		},
 
 		elementAjaxPort: function( element ) {
-			return "validate" + element.name;
+			return "validate" + this.uniqueName( element );
 		},
 
 		startRequest: function( element ) {
-			if ( !this.pending[ element.name ] ) {
+			var key = this.uniqueName( element );
+			if ( !this.pending[ key ] ) {
 				this.pendingRequest++;
 				$( element ).addClass( this.settings.pendingClass );
-				this.pending[ element.name ] = true;
+				this.pending[ key ] = true;
 			}
 		},
 
@@ -1233,7 +1472,7 @@ $.extend( $.validator, {
 			if ( this.pendingRequest < 0 ) {
 				this.pendingRequest = 0;
 			}
-			delete this.pending[ element.name ];
+			delete this.pending[ this.uniqueName( element ) ];
 			$( element ).removeClass( this.settings.pendingClass );
 			if ( valid && this.pendingRequest === 0 && this.formSubmitted && this.form() && this.pendingRequest === 0 ) {
 				$( this.currentForm ).trigger( "submit" );
@@ -1254,9 +1493,10 @@ $.extend( $.validator, {
 		},
 
 		abortRequest: function( element ) {
-			var port;
+			var port,
+				key = this.uniqueName( element );
 
-			if ( this.pending[ element.name ] ) {
+			if ( this.pending[ key ] ) {
 				port = this.elementAjaxPort( element );
 				$.ajaxAbort( port );
 
@@ -1267,7 +1507,7 @@ $.extend( $.validator, {
 					this.pendingRequest = 0;
 				}
 
-				delete this.pending[ element.name ];
+				delete this.pending[ key ];
 				$( element ).removeClass( this.settings.pendingClass );
 			}
 		},
@@ -1285,6 +1525,8 @@ $.extend( $.validator, {
 		// Cleans up all forms and elements, removes validator-specific events
 		destroy: function() {
 			this.resetForm();
+			this.keyedElements = {};
+			this.nameCount = {};
 
 			$( this.currentForm )
 				.off( ".validate" )
@@ -1346,7 +1588,9 @@ $.extend( $.validator, {
 		// Convert the value to a number for number inputs, and for text for backwards compability
 		// allows type="date" and others to be compared as strings
 		if ( /min|max|step/.test( method ) && ( type === null || /number|range|text/.test( type ) ) ) {
-			value = Number( value );
+
+			// An empty attribute, like max="", doesn't set a limit
+			value = value === "" ? undefined : Number( value );
 
 			// Support Opera Mini, which returns NaN for undefined minlength
 			if ( isNaN( value ) ) {
@@ -1639,13 +1883,21 @@ $.extend( $.validator, {
 				re = new RegExp( "\\b" + type + "\\b" ),
 				notSupported = type && !re.test( supportedTypes.join() ),
 				decimalPlaces = function( num ) {
-					var match = ( "" + num ).match( /(?:\.(\d+))?$/ );
+					var match;
+
+					// Resolve exponents where possible, "15e-1" has as many decimal places as "1.5"
+					if ( /e/i.test( num ) ) {
+						num = Number( num );
+					}
+
+					// Numbers below 1e-6 are still converted to exponential notation, like "1.5e-7"
+					match = ( "" + num ).match( /(?:\.(\d+))?(?:e-(\d+))?$/ );
 					if ( !match ) {
 						return 0;
 					}
 
-					// Number of digits right of decimal point.
-					return match[ 1 ] ? match[ 1 ].length : 0;
+					// Number of digits right of decimal point, plus the negative exponent.
+					return ( match[ 1 ] ? match[ 1 ].length : 0 ) + Number( match[ 2 ] || 0 );
 				},
 				toInt = function( num ) {
 					return Math.round( num * Math.pow( 10, decimals ) );
@@ -1679,7 +1931,7 @@ $.extend( $.validator, {
 					$( element ).valid();
 				} );
 			}
-			return value === target.val();
+			return value === this.comparisonValue( target );
 		},
 
 		// https://jqueryvalidation.org/remote-method/
@@ -1691,13 +1943,27 @@ $.extend( $.validator, {
 			method = typeof method === "string" && method || "remote";
 
 			var previous = this.previousValue( element, method ),
+
+				// Key the temporary message stash and the invalid map by the
+				// per-element key so same-name elements don't share them
+				key = this.uniqueName( element ),
+				messages = this.settings.messages,
 				validator, data, optionDataString;
 
-			if ( !this.settings.messages[ element.name ] ) {
-				this.settings.messages[ element.name ] = {};
+			// Only ever write to an own entry of the messages map: for a name
+			// like "__proto__" or "constructor" the plain lookup resolves to
+			// an inherited member, and assigning to it would pollute
+			// Object.prototype (or Object itself) for the whole page
+			if ( !Object.prototype.hasOwnProperty.call( messages, key ) ) {
+				Object.defineProperty( messages, key, {
+					value: {},
+					writable: true,
+					enumerable: true,
+					configurable: true
+				} );
 			}
-			previous.originalMessage = previous.originalMessage || this.settings.messages[ element.name ][ method ];
-			this.settings.messages[ element.name ][ method ] = previous.message;
+			previous.originalMessage = previous.originalMessage || messages[ key ][ method ];
+			messages[ key ][ method ] = previous.message;
 
 			param = typeof param === "string" && { url: param } || param;
 			optionDataString = $.param( $.extend( { data: value }, param.data ) );
@@ -1721,19 +1987,20 @@ $.extend( $.validator, {
 					var valid = response === true || response === "true",
 						errors, message, submitted;
 
-					validator.settings.messages[ element.name ][ method ] = previous.originalMessage;
+					messages[ key ][ method ] = previous.originalMessage;
 					if ( valid ) {
 						submitted = validator.formSubmitted;
 						validator.toHide = validator.errorsFor( element );
 						validator.formSubmitted = submitted;
 						validator.successList.push( element );
-						validator.invalid[ element.name ] = false;
+						validator.invalid[ key ] = false;
 						validator.showErrors();
 					} else {
 						errors = {};
 						message = response || validator.defaultMessage( element, { method: method, parameters: value } );
-						errors[ element.name ] = previous.message = message;
-						validator.invalid[ element.name ] = true;
+						errors[ key ] = previous.message = message;
+						validator.invalid[ key ] = true;
+						validator.submitted[ element.name ] = message;
 						validator.showErrors( errors );
 					}
 					previous.valid = valid;

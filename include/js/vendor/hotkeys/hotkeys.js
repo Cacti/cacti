@@ -2,7 +2,7 @@
   typeof exports === "object" && typeof module !== "undefined" ? module.exports = factory() : typeof define === "function" && define.amd ? define(factory) : (global = typeof globalThis !== "undefined" ? globalThis : global || self, global.hotkeys = factory());
 })(this, (function() {
   "use strict";/*!
- * hotkeys-js v4.1.4
+ * hotkeys-js v4.1.5
  * A simple micro-library for defining and dispatching keyboard shortcuts. It has no dependencies.
  * 
  * @author kenny wong <wowohoo@qq.com>
@@ -65,7 +65,8 @@
     }
     if (event.key) {
       const eventKey = event.key.toLowerCase();
-      if (eventKey in keyMap) {
+      const isDigitKey = eventKey === "+" && key >= 48 && key <= 57;
+      if (eventKey in keyMap && !isDigitKey) {
         return keyMap[eventKey];
       }
       if (eventKey in modifierMap2) {
@@ -135,6 +136,7 @@
     "`": 192,
     "-": isff ? 173 : 189,
     "=": isff ? 61 : 187,
+    "+": isff ? 61 : 187,
     ";": isff ? 59 : 186,
     "'": 222,
     "{": 219,

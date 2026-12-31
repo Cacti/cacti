@@ -1,5 +1,5 @@
 /*!
- * jQuery Validation Plugin v1.22.1
+ * jQuery Validation Plugin v1.23.0
  *
  * https://jqueryvalidation.org/
  *
@@ -92,11 +92,11 @@ $.validator.addMethod( "accept", function( value, element, param ) {
 
 		// Escape string to be used in the regex
 		// see: https://stackoverflow.com/questions/3446170/escape-string-for-use-in-javascript-regex
-		// Escape also "/*" as "/.*" as a wildcard
+		// Escape also "*" as ".*" to support wildcard mime types
 		typeParam = typeParam
 				.replace( /[\-\[\]\/\{\}\(\)\+\?\.\\\^\$\|]/g, "\\$&" )
 				.replace( /,/g, "|" )
-				.replace( /\/\*/g, "/.*" );
+				.replace( /\*/g, ".*" );
 
 		// Check if the element has a FileList before checking each file
 		if ( element.files && element.files.length ) {
@@ -622,11 +622,17 @@ $.validator.addMethod( "currency", function( value, element, param ) {
     var isParamString = typeof param === "string",
         symbol = isParamString ? param : param[ 0 ],
         soft = isParamString ? true : param[ 1 ],
-        regex;
+        separator, regex;
 
-    symbol = symbol.replace( /,/g, "" );
-    symbol = soft ? symbol + "]" : symbol + "]?";
-    regex = "^[" + symbol + "([1-9]{1}[0-9]{0,2}(\\,[0-9]{3})*(\\.[0-9]{0,2})?|[1-9]{1}[0-9]{0,}(\\.[0-9]{0,2})?|0(\\.[0-9]{0,2})?|(\\.[0-9]{1,2})?)$";
+    // Currency signs without commas, like "$£€", are a list of single signs
+    separator = /^[\s$\u00A2-\u00A5\u0E3F\u20A0-\u20CF]+$/.test( symbol ) ? "" : ",";
+
+    // Match one whole symbol of the list, with regex special characters escaped
+    symbol = $.map( symbol.split( separator ), function( item ) {
+        return item.trim().replace( /[\-\[\]\/\{\}\(\)\*\+\?\.\\\^\$\|]/g, "\\$&" ) || null;
+    } ).join( "|" );
+    symbol = soft ? symbol + ")" : symbol + ")?";
+    regex = "^(?:" + symbol + "([1-9]{1}[0-9]{0,2}(\\,[0-9]{3})*(\\.[0-9]{0,2})?|[1-9]{1}[0-9]{0,}(\\.[0-9]{0,2})?|0(\\.[0-9]{0,2})?|(\\.[0-9]{1,2})?)$";
     regex = new RegExp( regex );
     return this.optional( element ) || regex.test( value );
 
@@ -702,7 +708,18 @@ $.validator.addMethod( "greaterThan", function( value, element, param ) {
         } );
     }
 
-    return value > target.val();
+    var targetValue = this.comparisonValue( target ),
+        number = String( value ).trim() === "" ? NaN : Number( value ),
+        targetNumber = String( targetValue ).trim() === "" ? NaN : Number( targetValue );
+
+    // Compare numerically so that negative numbers are ordered correctly
+    // (e.g. "0" is greater than "-1"), falling back to a string comparison
+    // for values that are not numbers.
+    if ( isNaN( number ) || isNaN( targetNumber ) ) {
+        return value > targetValue;
+    }
+
+    return number > targetNumber;
 }, "Please enter a greater value." );
 
 $.validator.addMethod( "greaterThanEqual", function( value, element, param ) {
@@ -714,7 +731,18 @@ $.validator.addMethod( "greaterThanEqual", function( value, element, param ) {
         } );
     }
 
-    return value >= target.val();
+    var targetValue = this.comparisonValue( target ),
+        number = String( value ).trim() === "" ? NaN : Number( value ),
+        targetNumber = String( targetValue ).trim() === "" ? NaN : Number( targetValue );
+
+    // Compare numerically so that negative numbers are ordered correctly
+    // (e.g. "0" is greater than "-1"), falling back to a string comparison
+    // for values that are not numbers.
+    if ( isNaN( number ) || isNaN( targetNumber ) ) {
+        return value >= targetValue;
+    }
+
+    return number >= targetNumber;
 }, "Please enter a greater value." );
 
 /**
@@ -754,18 +782,18 @@ $.validator.addMethod( "iban", function( value, element ) {
 		"AL": "\\d{8}[\\dA-Z]{16}",
 		"AD": "\\d{8}[\\dA-Z]{12}",
 		"AT": "\\d{16}",
-		"AZ": "[\\dA-Z]{4}\\d{20}",
+		"AZ": "[\\dA-Z]{4}[\\dA-Z]{20}",
 		"BE": "\\d{12}",
 		"BH": "[A-Z]{4}[\\dA-Z]{14}",
 		"BA": "\\d{16}",
 		"BR": "\\d{23}[A-Z][\\dA-Z]",
 		"BG": "[A-Z]{4}\\d{6}[\\dA-Z]{8}",
-		"CR": "\\d{17}",
+		"CR": "\\d{17,18}",
 		"HR": "\\d{17}",
 		"CY": "\\d{8}[\\dA-Z]{16}",
 		"CZ": "\\d{20}",
 		"DK": "\\d{14}",
-		"DO": "[A-Z]{4}\\d{20}",
+		"DO": "[\\dA-Z]{4}\\d{20}",
 		"EE": "\\d{16}",
 		"FO": "\\d{14}",
 		"FI": "\\d{14}",
@@ -793,14 +821,16 @@ $.validator.addMethod( "iban", function( value, element ) {
 		"MR": "\\d{23}",
 		"MU": "[A-Z]{4}\\d{19}[A-Z]{3}",
 		"MC": "\\d{10}[\\dA-Z]{11}\\d{2}",
-		"MD": "[\\dA-Z]{2}\\d{18}",
+		"MD": "[\\dA-Z]{2}[\\dA-Z]{18}",
 		"ME": "\\d{18}",
 		"NL": "[A-Z]{4}\\d{10}",
 		"NO": "\\d{11}",
-		"PK": "[\\dA-Z]{4}\\d{16}",
-		"PS": "[\\dA-Z]{4}\\d{21}",
+		"OM": "\\d{3}[\\dA-Z]{16}",
+		"PK": "[\\dA-Z]{4}[\\dA-Z]{16}",
+		"PS": "[\\dA-Z]{4}[\\dA-Z]{21}",
 		"PL": "\\d{24}",
 		"PT": "\\d{21}",
+		"QA": "[A-Z]{4}[\\dA-Z]{21}",
 		"RO": "[A-Z]{4}[\\dA-Z]{16}",
 		"SM": "[A-Z]\\d{10}[\\dA-Z]{12}",
 		"SA": "\\d{2}[\\dA-Z]{18}",
@@ -875,7 +905,18 @@ $.validator.addMethod( "lessThan", function( value, element, param ) {
         } );
     }
 
-    return value < target.val();
+    var targetValue = this.comparisonValue( target ),
+        number = String( value ).trim() === "" ? NaN : Number( value ),
+        targetNumber = String( targetValue ).trim() === "" ? NaN : Number( targetValue );
+
+    // Compare numerically so that negative numbers are ordered correctly
+    // (e.g. "-2" is less than "-1"), falling back to a string comparison
+    // for values that are not numbers.
+    if ( isNaN( number ) || isNaN( targetNumber ) ) {
+        return value < targetValue;
+    }
+
+    return number < targetNumber;
 }, "Please enter a lesser value." );
 
 $.validator.addMethod( "lessThanEqual", function( value, element, param ) {
@@ -887,7 +928,18 @@ $.validator.addMethod( "lessThanEqual", function( value, element, param ) {
         } );
     }
 
-    return value <= target.val();
+    var targetValue = this.comparisonValue( target ),
+        number = String( value ).trim() === "" ? NaN : Number( value ),
+        targetNumber = String( targetValue ).trim() === "" ? NaN : Number( targetValue );
+
+    // Compare numerically so that negative numbers are ordered correctly
+    // (e.g. "-2" is less than "-1"), falling back to a string comparison
+    // for values that are not numbers.
+    if ( isNaN( number ) || isNaN( targetNumber ) ) {
+        return value <= targetValue;
+    }
+
+    return number <= targetNumber;
 }, "Please enter a lesser value." );
 
 $.validator.addMethod( "lettersonly", function( value, element ) {
