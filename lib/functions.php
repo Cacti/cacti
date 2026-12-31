@@ -6610,6 +6610,27 @@ function cacti_escapeshellarg($string, $quote = true) {
 }
 
 /**
+ * Whether a device or SNMP notification receiver hostname can be handed to the
+ * SNMP and ping commands as their target. It holds no whitespace or control
+ * character, and it does not start with '-' once the transport prefixes and
+ * the opening bracket the commands remove are removed. Used as part of Cacti's
+ * lib functionality.
+ *
+ * @param string $hostname The hostname as saved, e.g. router, tcp:router or udp6:[2001:db8::1].
+ *
+ * @return bool True when the hostname is safe to save.
+ */
+function cacti_hostname_is_command_safe($hostname) {
+	$hostname = (string) $hostname;
+
+	if (preg_match('/[\x00-\x1f\x7f\s]/', $hostname)) {
+		return false;
+	}
+
+	return !preg_match('/^(?:(?:udp6?|tcp6?|unix):)*\[*-/i', $hostname);
+}
+
+/**
  * Escape an argument that will reach cmd.exe on Windows. On Windows, exec()/shell_exec()/popen()
  * route through cmd.exe, which ignores the \" escape and toggles quote-state on every ", so
  * cacti_escapeshellarg() alone cannot stop the command operators & | ^ < > ( ). Device- and

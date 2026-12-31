@@ -208,6 +208,13 @@ class Net_Ping
 			/* clean up hostname if specifying snmp_transport */
 			$this->host['hostname'] = $this->strip_ip_address($this->host['hostname']);
 
+			/* the hostname is the ping target; refuse one ping could read as an option */
+			if (substr($this->host['hostname'], 0, 1) === '-') {
+				cacti_log('WARNING: ICMP Ping Error: invalid hostname ' . $this->host['hostname']);
+				$this->ping_response = 'ICMP Ping Error: invalid hostname ' . html_escape($this->host['hostname']);
+				return false;
+			}
+
 			/* determine the host's ip address
 			 * this prevents from command injection as well*/
 			if ($this->is_ipaddress($this->host['hostname'])) {

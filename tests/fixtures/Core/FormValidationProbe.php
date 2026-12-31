@@ -273,6 +273,7 @@ cacti_fixture_source_function($root . '/lib/functions.php', 'form_input_validate
 cacti_fixture_source_function($root . '/lib/functions.php', 'is_error_message', '');
 cacti_fixture_source_function($root . '/lib/functions.php', 'graph_item_dashes_regexp', '');
 cacti_fixture_source_function($root . '/lib/functions.php', 'graph_item_value_regexp', '');
+cacti_fixture_source_function($root . '/lib/functions.php', 'cacti_hostname_is_command_safe', '');
 
 /* ---------- scenarios ---------- */
 
