@@ -125,14 +125,14 @@ function form_save() {
 			exit;
 		}
 
-		/* the existing item, or the graph of a new one, says which template is in use */
+		/* the existing item, or the graph of a new one, says which template is in use and which Data Source is held */
 		if (!isempty_request_var('graph_template_item_id')) {
-			$source = db_fetch_row_prepared('SELECT graph_template_id, local_graph_template_item_id
+			$source = db_fetch_row_prepared('SELECT graph_template_id, local_graph_template_item_id, task_item_id
 				FROM graph_templates_item
 				WHERE id = ?',
 				array(get_request_var('graph_template_item_id')));
 		} else {
-			$source = db_fetch_row_prepared('SELECT graph_template_id, 0 AS local_graph_template_item_id
+			$source = db_fetch_row_prepared('SELECT graph_template_id, 0 AS local_graph_template_item_id, 0 AS task_item_id
 				FROM graph_local
 				WHERE id = ?',
 				array(get_request_var('local_graph_id')));
@@ -142,6 +142,15 @@ function form_save() {
 			raise_message('graph_mismatch', __('The Graph no longer exists or does not match this form.'), MESSAGE_LEVEL_ERROR);
 
 			header('Location: graphs.php?header=false');
+			exit;
+		}
+
+		/* an item may keep the Data Source it holds, and take only one the user may use */
+		if ((int) get_nfilter_request_var('task_item_id') != $source['task_item_id'] && !is_graph_item_data_source_allowed(get_nfilter_request_var('task_item_id'))) {
+			raise_message('permission_denied');
+
+			/* the full page, which the console's AJAX loader also takes its content from */
+			header('Location: graphs.php');
 			exit;
 		}
 

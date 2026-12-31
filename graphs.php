@@ -412,6 +412,27 @@ function form_save() {
 
 						break;
 					}
+
+					/* an input may keep the Data Source its items hold, and take only one the user may use */
+					if ($input['column_name'] == 'task_item_id' && isset_request_var($input_var)) {
+						$changed = db_fetch_cell_prepared('SELECT COUNT(*)
+							FROM graph_template_input_defs AS gtid
+							INNER JOIN graph_templates_item AS gti
+							ON gtid.graph_template_item_id = gti.local_graph_template_item_id
+							WHERE gti.local_graph_id = ?
+							AND gtid.graph_template_input_id = ?
+							AND gti.task_item_id != ?',
+							array(get_nfilter_request_var('local_graph_id'), $input['id'], get_nfilter_request_var($input_var)));
+
+						/* a failed count is false, which must not count as no change */
+						if (($changed === false || $changed > 0) && !is_graph_item_data_source_allowed(get_nfilter_request_var($input_var))) {
+							raise_message('permission_denied');
+
+							$input_list = array();
+
+							break;
+						}
+					}
 				}
 
 				$transaction_started = cacti_sizeof($input_list) ? db_begin_transaction() : false;

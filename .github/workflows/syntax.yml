@@ -92,6 +92,15 @@ jobs:
         HELPER_DB_PASSWORD: cactiroot
       run: php vendor/bin/pest --configuration=phpunit.xml Integration/DbPluginHelpersMariaDbTest.php Integration/LostDatabaseConnectionMariaDbTest.php Integration/DbFailureHandlingMariaDbTest.php Unit/Database/DbInParamsTest.php Unit/Database/DbInsertBatchTest.php Unit/Database/DbInClauseLikeEscapeTest.php Unit/Core/ConfigOptionSharedStateTest.php --colors=never
 
+    - name: Run graph item data source permission contracts
+      working-directory: tests
+      env:
+        # Each request of the fixture creates and removes a database of its own on this server.
+        PROCESS_DB_HOST: 127.0.0.1
+        PROCESS_DB_USER: root
+        PROCESS_DB_PASSWORD: cactiroot
+      run: php vendor/bin/pest --configuration=phpunit.xml Integration/GraphItemDataSourceAccessMariaDbTest.php --fail-on-skipped --colors=never
+
     - name: Run database process termination contracts
       working-directory: tests
       env:

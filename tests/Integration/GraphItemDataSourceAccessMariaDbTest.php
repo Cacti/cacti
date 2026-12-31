@@ -1,0 +1,127 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * A Graph Item, and a Graph Item Input of a templated Graph, takes only a Data
+ * Source the user may use: one of a Device they may view, or one without a
+ * Device. An item keeps the Data Source it already holds. A user without
+ * Device restrictions chooses any Data Source, as before. Against a real
+ * database; the fixture describes the users, devices, graphs and data sources.
+ */
+
+function graph_item_access(int $user_id, string $page, string $function, array $request, array $options = []) : array {
+	$status = 0;
+
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__) . '/fixtures/Core/GraphItemDataSourceAccessMariaDb.php') . ' ' . $user_id . ' ' . $page . ' ' . $function . ' ' . escapeshellarg(json_encode($request)) . ' ' . escapeshellarg(json_encode((object) $options)) . ' 2>&1', $output, $status);
+
+	$result = json_decode(implode("\n", $output), true);
+
+	expect($status)->toBe(0, implode("\n", $output))
+		->and($result)->toBeArray(implode("\n", $output));
+
+	return $result;
+}
+
+/* saves item $item_id of graph 11, or a new item for 0, with a Data Source */
+function graph_item_save(int $user_id, int $item_id, int $task_item_id, array $options = [], array $request = []) : array {
+	return graph_item_access($user_id, 'graphs_items', 'form_save', $request + [
+		'save_component_item' => '1', 'local_graph_id' => '11', 'graph_template_item_id' => (string) $item_id, 'task_item_id' => (string) $task_item_id,
+		'graph_type_id' => '4', 'color_id' => '0', 'alpha' => 'FF', 'consolidation_function_id' => '1', 'cdef_id' => '0', 'vdef_id' => '0',
+		'gprint_id' => '2', 'value' => '', 'text_format' => 'changed', 'sequence' => '',
+	], $options);
+}
+
+/* saves the Graph Item Inputs of graph 13 */
+function graph_input_save(int $user_id, array $inputs) : array {
+	return graph_item_access($user_id, 'graphs', 'form_save', $inputs + [
+		'save_component_input' => '1', 'local_graph_id' => '13', 'host_id' => '3', 'host_id_prev' => '3', 'graph_template_id' => '7', 'graph_template_id_prev' => '7',
+	]);
+}
+
+/* the Data Source of every Graph Item of the fixture, with the changes of a request */
+function graph_item_sources(array $changes = []) : array {
+	$items = $changes + [201 => 131, 202 => 132, 213 => 131, 214 => 132, 215 => 133, 216 => 132];
+
+	ksort($items);
+
+	return $items;
+}
+
+$skip = !getenv('PROCESS_DB_HOST') && !getenv('BOOST_DB_HOST');
+$why  = 'Set PROCESS_DB_HOST to a disposable MariaDB server';
+
+test('a Graph Item does not take the Data Source of a Device the user may not view', function (int $user_id, int $graph_auth_method) {
+	$denied  = ['messages' => ['permission_denied'], 'headers' => ['Location: graphs.php'], 'items' => graph_item_sources()];
+	$options = ['graph_auth_method' => $graph_auth_method];
+
+	expect(graph_item_save($user_id, 0, 132, $options))->toBe($denied)
+		->and(graph_item_save($user_id, 201, 132, $options))->toBe($denied)
+		// the legend types add several items with the same Data Source
+		->and(graph_item_save($user_id, 0, 132, $options, ['graph_type_id' => (string) GRAPH_ITEM_TYPE_LEGEND]))->toBe($denied);
+})->with([
+	'own device exceptions'        => [5, 1],
+	'device exceptions of a group' => [7, 1],
+	'one device excepted'          => [10, 1],
+	'device based permissions'     => [5, 3],
+])->skip($skip, $why);
+
+test('a Graph Item keeps the Data Source it holds and takes one the user may use', function (int $user_id, int $graph_auth_method) {
+	$saved   = static fn (array $changes) : array => ['messages' => [1], 'headers' => ['Location: graphs.php?header=false&action=graph_edit&id=11'], 'items' => graph_item_sources($changes)];
+	$options = ['graph_auth_method' => $graph_auth_method];
+
+	// item 202 holds the Data Source of a Device the user may not view
+	expect(graph_item_save($user_id, 202, 132, $options))->toBe($saved([]))
+		->and(graph_item_save($user_id, 0, 131, $options))->toBe($saved([302 => 131]))
+		->and(graph_item_save($user_id, 202, 131, $options))->toBe($saved([202 => 131]))
+		// a Data Source without a Device, and none at all
+		->and(graph_item_save($user_id, 201, 133, $options))->toBe($saved([201 => 133]))
+		->and(graph_item_save($user_id, 201, 0, $options))->toBe($saved([201 => 0]))
+		// "Hide Disabled Devices" is a display choice
+		->and(graph_item_save($user_id, 201, 136, $options))->toBe($saved([201 => 136]));
+})->with([
+	'own device exceptions'        => [5, 1],
+	'device exceptions of a group' => [7, 1],
+	'one device excepted'          => [10, 1],
+	'device based permissions'     => [5, 3],
+])->skip($skip, $why);
+
+test('a user without Device restrictions chooses any Data Source for a Graph Item', function () {
+	$saved = static fn (array $changes) : array => ['messages' => [1], 'headers' => ['Location: graphs.php?header=false&action=graph_edit&id=11'], 'items' => graph_item_sources($changes)];
+
+	expect(graph_item_save(1, 201, 132))->toBe($saved([201 => 132]))
+		->and(graph_item_save(1, 0, 132))->toBe($saved([302 => 132]))
+		// also the Data Source of a Device marked as removed
+		->and(graph_item_save(1, 201, 134))->toBe($saved([201 => 134]))
+		// without authentication there are no permissions to apply
+		->and(graph_item_save(5, 201, 132, ['auth_method' => 0]))->toBe($saved([201 => 132]));
+})->skip($skip, $why);
+
+test('a Graph Item Input takes only a Data Source the user may use', function (int $user_id) {
+	$after = static fn (array $messages, array $changes) : array => ['messages' => $messages, 'headers' => ['Location: graphs.php?header=false'], 'items' => graph_item_sources($changes)];
+
+	expect(graph_input_save($user_id, ['task_item_id_400' => '132', 'task_item_id_401' => '132']))->toBe($after(['permission_denied'], []))
+		// nothing of a refused request is saved
+		->and(graph_input_save($user_id, ['task_item_id_400' => '132', 'task_item_id_401' => '131']))->toBe($after(['permission_denied'], []))
+		// input 401 keeps the Data Source its item holds
+		->and(graph_input_save($user_id, ['task_item_id_400' => '133', 'task_item_id_401' => '132']))->toBe($after([], [213 => 133]))
+		->and(graph_input_save($user_id, ['task_item_id_400' => '136', 'task_item_id_401' => '131']))->toBe($after([], [213 => 136, 214 => 131]));
+})->with([
+	'own device exceptions'       => [5],
+	'device exceptions of a group' => [7],
+])->skip($skip, $why);
+
+test('a user without Device restrictions chooses any Data Source for a Graph Item Input', function () {
+	expect(graph_input_save(1, ['task_item_id_400' => '132', 'task_item_id_401' => '134']))
+		->toBe(['messages' => [], 'headers' => ['Location: graphs.php?header=false'], 'items' => graph_item_sources([213 => 132, 214 => 134])]);
+})->skip($skip, $why);

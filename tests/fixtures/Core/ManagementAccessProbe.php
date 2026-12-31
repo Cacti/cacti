@@ -20,6 +20,11 @@
  * use, and data source 7 has no device. A denied request ends the process, so
  * the result is printed on shutdown.
  *
+ * Data source item 50 belongs to data source 5, item 60 to data source 6 and
+ * item 70 to data source 7; the lookup of item 80 fails. Graph item 9 of graph 1
+ * holds data source item 60. The session values config_auth_method and
+ * simple_device_perms change the user.
+ *
  *   php ManagementAccessProbe.php <scenario> [name=value ...]
  */
 
@@ -41,6 +46,8 @@ if (!defined('MESSAGE_LEVEL_ERROR')) {
 
 $GLOBALS['request'] = array();
 $GLOBALS['out']     = array('returned' => false, 'messages' => array(), 'headers' => array(), 'writes' => array());
+
+$_SESSION = array('sess_user_id' => 3);
 
 function get_request_var($name) {
 	return $GLOBALS['request'][$name] ?? '';
@@ -119,6 +126,26 @@ function db_fetch_cell_prepared($sql, $params = array()) {
 	return $hosts[(int) $params[0]] ?? false;
 }
 
+/* the user has Device restrictions, unless the session says otherwise */
+function read_config_option($name) {
+	return $_SESSION['config_' . $name] ?? 1;
+}
+
+function get_simple_device_perms($user_id) {
+	return !empty($_SESSION['simple_device_perms']);
+}
+
+/* the Device of a data source item; a failed query returns false */
+function db_fetch_assoc_prepared($sql, $params = array()) {
+	$hosts = array(50 => 10, 60 => 20, 70 => 0);
+
+	if ((int) $params[0] === 80) {
+		return false;
+	}
+
+	return isset($hosts[(int) $params[0]]) ? array(array('host_id' => $hosts[(int) $params[0]])) : array();
+}
+
 /* an allowed edit page or save goes on to read its rows; stop there */
 function db_fetch_row_prepared($sql, $params = array()) {
 	if (!empty($GLOBALS['stop_at_row'])) {
@@ -127,7 +154,12 @@ function db_fetch_row_prepared($sql, $params = array()) {
 		exit;
 	}
 
-	return array('local_graph_id' => $params[0], 'graph_template_id' => 0);
+	return array(
+		'local_graph_id'               => $params[0],
+		'graph_template_id'            => 0,
+		'local_graph_template_item_id' => 0,
+		'task_item_id'                 => strpos($sql, 'FROM graph_templates_item') !== false && (int) $params[0] === 9 ? 60 : 0,
+	);
 }
 
 function db_execute_prepared($sql, $params = array()) {
@@ -250,6 +282,31 @@ switch ($scenario) {
 		cacti_fixture_source_function($root . '/graphs_items.php', 'form_save', __NAMESPACE__);
 
 		form_save();
+
+		break;
+	case 'items_save_source':
+		cacti_fixture_source_function($root . '/lib/auth.php', 'is_graph_item_data_source_allowed', __NAMESPACE__);
+		cacti_fixture_source_function($root . '/graphs_items.php', 'form_save', __NAMESPACE__);
+
+		$GLOBALS['graph_item_types'] = array(4 => 'LINE1');
+
+		define('GRAPH_ITEM_TYPE_LEGEND', 10);
+		define('GRAPH_ITEM_TYPE_LEGEND_CAMM', 15);
+
+		/* an allowed save goes on to number the item; stop there */
+		function get_sequence(...$args) {
+			$GLOBALS['out']['returned'] = true;
+
+			exit;
+		}
+
+		form_save();
+
+		break;
+	case 'data_source_choice':
+		cacti_fixture_source_function($root . '/lib/auth.php', 'is_graph_item_data_source_allowed', __NAMESPACE__);
+
+		$GLOBALS['out']['allowed'] = is_graph_item_data_source_allowed(get_request_var('task_item_id'));
 
 		break;
 	case 'graph_confirm':

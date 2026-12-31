@@ -1357,6 +1357,40 @@ function get_allowed_device_description($device_id, $column = 'description') {
 }
 
 /**
+ * Determines whether the current user may choose a Data Source for a Graph Item. The Data
+ * Source of a Device needs permission for that Device, as the Data Source choices of the Graph
+ * Item form do, and one without a Device does not. The "Hide Disabled Devices" setting is a
+ * display choice and does not apply. A user without Device restrictions may choose any Data
+ * Source. Used by graphs.php and graphs_items.php.
+ *
+ * @param int $task_item_id The Data Source Item the Graph Item is to use, or 0 for none.
+ *
+ * @return bool True when the user may choose the Data Source.
+ */
+function is_graph_item_data_source_allowed($task_item_id) {
+	$task_item_id = (int) $task_item_id;
+
+	if ($task_item_id <= 0 || read_config_option('auth_method') == 0
+		|| (isset($_SESSION['sess_user_id']) && get_simple_device_perms($_SESSION['sess_user_id']))) {
+		return true;
+	}
+
+	$sources = db_fetch_assoc_prepared('SELECT dl.host_id
+		FROM data_template_rrd AS dtr
+		INNER JOIN data_local AS dl
+		ON dl.id = dtr.local_data_id
+		WHERE dtr.id = ?',
+		array($task_item_id));
+
+	/* a failed query allows nothing */
+	if (!is_array($sources)) {
+		return false;
+	}
+
+	return !cacti_sizeof($sources) || $sources[0]['host_id'] == 0 || is_device_allowed($sources[0]['host_id'], 0, false);
+}
+
+/**
  * Determines whether the current user is allowed to view a certain graph template. Used as part
  * of Cacti's lib functionality.
  *
