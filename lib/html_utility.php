@@ -725,6 +725,28 @@ function html_graph_pagination($page, $rows, $default_rows) {
 }
 
 /**
+ * Returns the SQL LIMIT offset of a page. An offset that does not fit in an integer would reach the
+ * query as a float such as 2.767E+20 and fail it, so such a page gives the first page. Used as part
+ * of Cacti's lib functionality.
+ *
+ * @param mixed $page The requested page.
+ * @param mixed $rows The number of rows per page.
+ *
+ * @return int The number of rows to skip.
+ */
+function html_limit_offset($page, $rows) {
+	$options = array('options' => array('min_range' => 1));
+	$page    = filter_var($page, FILTER_VALIDATE_INT, $options);
+	$rows    = filter_var($rows, FILTER_VALIDATE_INT, $options);
+
+	if ($page === false || $rows === false || $page - 1 > intdiv(PHP_INT_MAX, $rows)) {
+		return 0;
+	}
+
+	return $rows * ($page - 1);
+}
+
+/**
  * Replaces a page, a number of graphs, or a number of columns that can not be used, both in the
  * request and in the session. Used as part of Cacti's lib functionality.
  *
@@ -907,7 +929,8 @@ function validate_store_request_vars($filters, $sess_prefix = '', $sort_columns 
 			}
 
 			/* an empty integer filter, also one restored from the session, falls back to its
-			 * default, a page below the first one becomes the first one, and a row count
+			 * default, a page below the first one, or above 2^31 - 1 so that the offset of a page stays
+			 * an integer, becomes the first one, and a row count
 			 * other than the default (-1) or a sentinel the page declares must be positive,
 			 * so none reaches arithmetic or a LIMIT clause */
 			if ($options['filter'] == FILTER_VALIDATE_INT && isset_request_var($variable)) {
@@ -915,7 +938,7 @@ function validate_store_request_vars($filters, $sess_prefix = '', $sort_columns 
 
 				if ($current === '' && isset($options['default'])) {
 					set_request_var($variable, $options['default']);
-				} elseif ($variable == 'page' && (int) $current < 1) {
+				} elseif (($variable == 'page' || $variable == 'paged') && ((int) $current < 1 || (int) $current > 2147483647)) {
 					set_request_var($variable, 1);
 				} elseif ($variable == 'rows' && (int) $current < 1 && (int) $current != -1 && isset($options['default'])
 					&& !in_array((int) $current, array_map('intval', $options['sentinels'] ?? array()), true)) {

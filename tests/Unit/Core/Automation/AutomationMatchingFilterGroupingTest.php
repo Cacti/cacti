@@ -54,6 +54,11 @@ function isempty_request_var(string $name) : bool {
 	return empty($GLOBALS['matching_filter_request'][$name]);
 }
 
+/* the items below form a valid condition */
+function automation_rule_valid(mixed $rule_id, mixed $rule_type) : bool {
+	return true;
+}
+
 /* The rule items "h.id = 1 OR h.id = 2" as build_rule_item_filter() emits them */
 function build_matching_objects_filter(mixed $rule_id, mixed $rule_type) : string {
 	return '  h.id = 1 OR h.id = 2';

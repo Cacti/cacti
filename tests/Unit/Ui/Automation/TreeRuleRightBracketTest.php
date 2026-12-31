@@ -59,9 +59,28 @@ test('a Tree Rule match item with an unknown or malformed field is still refused
 })->with(['h.nosuchcolumn', 'h.description OR 1', 'x.description', 'h.snmp_community']);
 
 test('the Tree Rule item form disables the field for a closing bracket', function (): void {
-	$source = file_get_contents(dirname(__DIR__, 4) . '/automation_tree_rules.php');
-	expect($source)->not->toContain("\$('operation').value")
-		->and($source)->toContain("if (\$('#operation').val() == '<?php print AUTOMATION_OPER_RIGHT_BRACKET;?>') {");
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/tree_rule_item_edit_probe.php');
+	$script = $result['script'];
+
+	// No browser is available, so the script the page prints is checked for its shape instead of
+	// being run. Inside toggle_operation() the Operation control is compared with the closing
+	// bracket value that PHP printed, and the Field control is then disabled. Whitespace and
+	// quote style are free.
+	$bracket = '(' . preg_quote((string) AUTOMATION_OPER_RIGHT_BRACKET, '/') . ')';
+	$tokens  = [
+		'/function\s+toggle_operation\s*\(\s*\)\s*\{/',
+		'/\$\(\s*[\'"]#operation[\'"]\s*\)\s*\.val\(\s*\)\s*==\s*[\'"]' . $bracket . '[\'"]/',
+		'/\$\(\s*[\'"]#field[\'"]\s*\)\s*\.prop\(\s*[\'"]disabled[\'"]\s*,\s*true\s*\)/',
+	];
+	$offset = 0;
+
+	foreach ($tokens as $pattern) {
+		expect(preg_match($pattern, $script, $match, PREG_OFFSET_CAPTURE, $offset))->toBe(1, 'missing ' . $pattern);
+		$offset = $match[0][1] + strlen($match[0][0]);
+	}
+
+	expect($script)->not->toMatch('/\$\(\s*[\'"]operation[\'"]\s*\)\.value/')
+		->and($script)->toMatch('/^\s*toggle_operation\(\);/m');
 });
 
 test('the Tree Rule item editor tolerates a stale item id', function (): void {

@@ -9,16 +9,21 @@ namespace AutomationDevicesPurgeFixture;
  * Runs purge_discovery_results() from automation_devices.php after the page
  * has stored its filter, the way the controller does. argv[1] is the posted
  * network, or "missing" when the request posts none; the stored filter is
- * always "Any" (-1), as another tab may have left it.
+ * always "Any" (-1), as another tab may have left it. argv[2] is "confirm"
+ * when the request also posts purge_all=1.
  */
 
 require dirname(__DIR__, 2) . '/include/global_constants.php';
 require dirname(__DIR__) . '/Helpers/SourceSlice.php';
 
 $posted = $argv[1] ?? 'missing';
+$confirmed = ($argv[2] ?? '') === 'confirm';
 $_POST = $posted === 'missing' ? ['action' => 'purge'] : ['action' => 'purge', 'network' => $posted];
 // validate_store_request_vars() fills in the session value when the request has none
 $request = ['network' => $_POST['network'] ?? '-1'];
+if ($confirmed) {
+	$request['purge_all'] = '1';
+}
 $writes = [];
 $messages = [];
 $location = '';
