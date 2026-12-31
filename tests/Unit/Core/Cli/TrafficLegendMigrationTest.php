@@ -179,7 +179,16 @@ test('a template whose Maximum item has no graph input is skipped and the next o
 	$inputs = 'SELECT * FROM graph_template_input_defs WHERE graph_template_item_id < 1000';
 	$before = array(db_fetch_assoc_prepared($broken), db_fetch_assoc_prepared($inputs));
 
-	expect(update_interface_traffic_legends($apply))->toBe(array('templates' => 1, 'graphs' => 0, 'skipped' => 3));
+	ob_start();
+
+	try {
+		$counts = update_interface_traffic_legends($apply);
+	} finally {
+		$output = ob_get_clean();
+	}
+
+	expect($counts)->toBe(array('templates' => 1, 'graphs' => 0, 'skipped' => 3));
+	expect($output)->toBe("NOTE: Item $missing of template 42 has no graph input. The template is left unchanged.\n");
 	expect(array(db_fetch_assoc_prepared($broken), db_fetch_assoc_prepared($inputs)))->toBe($before);
 	expect(db_fetch_assoc_prepared('SELECT * FROM graph_templates_item WHERE graph_template_id = 44'))->toHaveCount($apply ? 12 : 10);
 })->with(array('Inbound' => 5, 'Outbound' => 10))->with(array('preview' => false, 'apply' => true));

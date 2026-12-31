@@ -371,6 +371,7 @@ function traffic_legend_update_graph($tid, $gid, &$template_peaks, $apply) {
 						db_execute('ROLLBACK');
 					}
 					$template_peaks = array();
+					print "NOTE: Item $source_id of template $tid has no graph input. The template is left unchanged.\n";
 
 					return false;
 				}
