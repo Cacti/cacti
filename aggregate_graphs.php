@@ -1364,7 +1364,7 @@ function graph_edit() : bool {
 						id = $(this).attr('id');
 
 						if (id.indexOf('skip') > 0) {
-							altId = id.replace('skip', 'total');
+							var altId = id.replace('skip', 'total');
 						} else {
 							altId = id.replace('total', 'skip');
 						}

@@ -1290,7 +1290,7 @@ function data_query_edit() : void {
 		$('.delete').click(function (event) {
 			event.preventDefault();
 
-			request = $(this).attr('href');
+			var request = $(this).attr('href');
 			$.get(request)
 				.done(function(data) {
 					$('#cdialog').html(data);

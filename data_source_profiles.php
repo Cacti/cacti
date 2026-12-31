@@ -1190,7 +1190,7 @@ function profile_edit() : void {
 			event.preventDefault();
 
 			id = $(this).attr('id').split('_');
-			request = 'data_source_profiles.php?action=item_remove_confirm&id='+id[1]+'&profile_id='+id[0];
+			var request = 'data_source_profiles.php?action=item_remove_confirm&id='+id[1]+'&profile_id='+id[0];
 			$.get(request)
 				.done(function(data) {
 					$('#cdialog').html(data);
@@ -1235,7 +1235,7 @@ function profile_edit() : void {
 	});
 
 	function get_size() {
-		checked = $('#consolidation_function_id').multiselect('getChecked').length;
+		var checked = $('#consolidation_function_id').multiselect('getChecked').length;
 		$.get('data_source_profiles.php?action=ajax_size&type=profile&id='+profile_id+'&cfs='+checked)
 			.done(function(data) {
 				$('#row_size').find('.formColumnRight').empty().html('<em>'+data+'</em>');

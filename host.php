@@ -1366,7 +1366,7 @@ function device_javascript(bool $hasHost = true) : void {
 			$('.delete').click(function (event) {
 				event.preventDefault();
 
-				request = $(this).attr('href');
+				var request = $(this).attr('href');
 				$.get(request)
 					.done(function(data) {
 						$('#cdialog').html(data);
@@ -1494,7 +1494,7 @@ function device_javascript(bool $hasHost = true) : void {
 					strURL += '&data_query_id=' + $(this).attr('data-query-id');
 					strURL += '&reindex_method=' + $(this).attr('data-reindex-method');
 
-					height = $('.hostInfoHeader').height();
+					var height = $('.hostInfoHeader').height();
 
 					loadUrl({
 						url: strURL,

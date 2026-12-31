@@ -680,7 +680,7 @@ function cdef_edit() : void {
 			event.preventDefault();
 
 			id = $(this).attr('id').split('_');
-			request = 'cdef.php?action=item_remove_confirm&id='+id[0]+'&cdef_id='+id[1];
+			var request = 'cdef.php?action=item_remove_confirm&id='+id[0]+'&cdef_id='+id[1];
 			$.get(request)
 				.done(function(data) {
 					$('#cdialog').html(data);

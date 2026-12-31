@@ -2183,7 +2183,7 @@ function draw_aggregate_template_graph_config(int $aggregate_template_id, int $g
 
 	// enable or disable form field based on state of corresponding checkbox
 	function toggleFieldEnabled(toggleFieldId) {
-		fieldId  = toggleFieldId.substr(2);
+		var fieldId  = toggleFieldId.substr(2);
 
 		if ($('#'+fieldId).hasClass('ui-state-disabled')) {
 			$('#'+fieldId).prop('disabled', false).removeClass('ui-state-disabled');

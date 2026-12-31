@@ -231,8 +231,8 @@ function grow_dhtml_trees() : void {
 	}
 
 	function checkTreeForLogout() {
-		html = $('#jstree').html();
-		found = html.indexOf(<?php print json_encode(__('Login to Cacti')); ?>);
+		var html = $('#jstree').html();
+		var found = html.indexOf(<?php print json_encode(__('Login to Cacti')); ?>);
 		if (found >= 0) {
 			document.location = 'logout.php';
 		}
@@ -303,12 +303,12 @@ function grow_dhtml_trees() : void {
 			.on('select_node.jstree', function(e, data) {
 				if (data.node.id) {
 					if (data.node.id.search('tree_anchor') >= 0) {
-						href=$('#'+data.node.id).find('a:first').attr('href');
+						var href=$('#'+data.node.id).find('a:first').attr('href');
 					} else {
 						href=$('#'+data.node.id).find('a:first').attr('href');
 					}
 
-					origHref = href;
+					var origHref = href;
 
 					if (typeof href !== 'undefined') {
 						href = href.replace('action=tree', 'action=tree_content');
@@ -324,7 +324,7 @@ function grow_dhtml_trees() : void {
 						});
 					}
 
-					node = data.node.id;
+					var node = data.node.id;
 				}
 				resizeTreePanel();
 			})
@@ -2250,9 +2250,9 @@ function html_tree_get_content() : void {
 	// Adjust the height of the tree
 	$(function() {
 		pageAction   = 'tree';
-		navHeight    = $('.cactiTreeNavigationArea').height();
-		windowHeight = $(window).height();
-		navOffset    = $('.cactiTreeNavigationArea').offset();
+		var navHeight    = $('.cactiTreeNavigationArea').height();
+		var windowHeight = $(window).height();
+		var navOffset    = $('.cactiTreeNavigationArea').offset();
 
         if (navOffset !== undefined) {
             if (navOffset.top == undefined) {

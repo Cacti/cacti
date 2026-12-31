@@ -925,7 +925,7 @@ function automation_snmp_edit() : void {
 			event.preventDefault();
 
 			id = $(this).attr('id').split('_');
-			request = 'automation_snmp.php?action=item_remove_confirm&item_id='+id[0]+'&id='+id[1];
+			var request = 'automation_snmp.php?action=item_remove_confirm&item_id='+id[0]+'&id='+id[1];
 			$.get(request)
 				.done(function(data) {
 					$('#cdialog').html(data);
