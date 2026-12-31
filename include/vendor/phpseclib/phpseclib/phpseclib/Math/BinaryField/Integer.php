@@ -31,7 +31,7 @@ use phpseclib4\Math\Common\FiniteField\Integer as Base;
  * Binary Finite Fields
  *
  * @author  Jim Wigginton <terrafrost@php.net>
- * @psalm-api
+ * @phpstan-consistent-constructor
  */
 class Integer extends Base
 {
@@ -46,31 +46,62 @@ class Integer extends Base
     protected int $instanceID;
 
     /**
+     * Weak references to the live BinaryFields, by instance ID
+     *
+     * Integer's constructor gets its BinaryField from here. They're weak so that this array doesn't keep
+     * the BinaryFields alive; the Integers' own (strong) references in $field do that.
+     *
+     * @var array<int, \WeakReference<BinaryField>>
+     */
+    protected static array $fields = [];
+
+    /**
+     * The BinaryField this Integer belongs to
+     *
+     * Held so that the BinaryField (and, with it, the static per-instance caches that its destructor
+     * clears) lives at least as long as any of its elements.
+     */
+    protected readonly BinaryField $field;
+
+    /**
      * Holds the PrimeField's modulo
      *
      * @var array<int, string>
      */
-    protected static array $modulo;
+    protected static array $modulo = [];
 
     /**
      * Holds a pre-generated function to perform modulo reductions
      *
      * @var callable[]
      */
-    protected static array $reduce;
+    protected static array $reduce = [];
 
     /**
      * Default constructor
      */
-    public function __construct($instanceID, $num = '')
+    public function __construct(int $instanceID, string $num = '')
     {
         $this->instanceID = $instanceID;
+        $field = (static::$fields[$instanceID] ?? null)?->get();
+        if (!isset($field)) {
+            throw new InvalidArgumentException("There's no BinaryField with an instance ID of $instanceID");
+        }
+        $this->field = $field;
         if (!strlen($num)) {
             $this->value = '';
         } else {
             $reduce = static::$reduce[$instanceID];
             $this->value = $reduce($num);
         }
+    }
+
+    /**
+     * Register the BinaryField for a given instance
+     */
+    public static function setField(int $instanceID, BinaryField $field): void
+    {
+        static::$fields[$instanceID] = \WeakReference::create($field);
     }
 
     /**
@@ -84,9 +115,21 @@ class Integer extends Base
     /**
      * Set the modulo for a given instance
      */
-    public static function setRecurringModuloFunction($instanceID, callable $function): void
+    public static function setRecurringModuloFunction(int $instanceID, callable $function): void
     {
         static::$reduce[$instanceID] = $function;
+    }
+
+    /**
+     * Delete the modulo for a given instance
+     */
+    public static function cleanupCache(int $instanceID): void
+    {
+        unset(
+            static::$fields[$instanceID],
+            static::$modulo[$instanceID],
+            static::$reduce[$instanceID]
+        );
     }
 
     /**
@@ -106,7 +149,7 @@ class Integer extends Base
      */
     public function equals(self $x): bool
     {
-        static::checkInstance($this, $x);
+        self::checkInstance($this, $x);
 
         return $this->value == $x->value;
     }
@@ -116,7 +159,7 @@ class Integer extends Base
      */
     public function compare(self $x): int
     {
-        static::checkInstance($this, $x);
+        self::checkInstance($this, $x);
 
         $a = $this->value;
         $b = $x->value;
@@ -156,16 +199,16 @@ class Integer extends Base
         // always going to be 1.
 
         $q = chr(0);
-        $d = static::deg($y);
+        $d = self::deg($y);
         $r = $x;
-        while (($degr = static::deg($r)) >= $d) {
+        while (($degr = self::deg($r)) >= $d) {
             $s = '1' . str_repeat('0', $degr - $d);
             $s = BinaryField::base2ToBase256($s);
             $length = max(strlen($s), strlen($q));
-            $q = !isset($q) ? $s :
+            $q =
                 str_pad($q, $length, "\0", STR_PAD_LEFT) ^
                 str_pad($s, $length, "\0", STR_PAD_LEFT);
-            $s = static::polynomialMultiply($s, $y);
+            $s = self::polynomialMultiply($s, $y);
             $length = max(strlen($r), strlen($s));
             $r = str_pad($r, $length, "\0", STR_PAD_LEFT) ^
                  str_pad($s, $length, "\0", STR_PAD_LEFT);
@@ -325,7 +368,7 @@ class Integer extends Base
      */
     public function add(self $y): self
     {
-        static::checkInstance($this, $y);
+        self::checkInstance($this, $y);
 
         $length = strlen(static::$modulo[$this->instanceID]);
 
@@ -348,9 +391,9 @@ class Integer extends Base
      */
     public function multiply(self $y): self
     {
-        static::checkInstance($this, $y);
+        self::checkInstance($this, $y);
 
-        return new static($this->instanceID, static::polynomialMultiply($this->value, $y->value));
+        return new static($this->instanceID, self::polynomialMultiply($this->value, $y->value));
     }
 
     /**
@@ -368,13 +411,13 @@ class Integer extends Base
         $aux0 = "\0";
         $aux1 = "\1";
         while ($remainder1 != "\1") {
-            [$q, $r] = static::polynomialDivide($remainder0, $remainder1);
+            [$q, $r] = self::polynomialDivide($remainder0, $remainder1);
             $remainder0 = $remainder1;
             $remainder1 = $r;
             // the auxiliary in row n is given by the sum of the auxiliary in
             // row n-2 and the product of the quotient and the auxiliary in row
             // n-1
-            $temp = static::polynomialMultiply($aux1, $q);
+            $temp = self::polynomialMultiply($aux1, $q);
             $aux = str_pad($aux0, strlen($temp), "\0", STR_PAD_LEFT) ^
                    str_pad($temp, strlen($aux0), "\0", STR_PAD_LEFT);
             $aux0 = $aux1;
@@ -391,7 +434,7 @@ class Integer extends Base
      */
     public function divide(self $x): self
     {
-        static::checkInstance($this, $x);
+        self::checkInstance($this, $x);
 
         $x = $x->modInverse();
         return $this->multiply($x);
@@ -445,8 +488,6 @@ class Integer extends Base
 
     /**
      * Converts an Integer to a BigInteger
-     *
-     * @return string
      */
     public function toBigInteger(): BigInteger
     {

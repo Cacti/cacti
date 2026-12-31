@@ -15,13 +15,16 @@ declare(strict_types=1);
 
 namespace phpseclib4\Math\BigInteger\Engines;
 
-use phpseclib4\Exception\BadConfigurationException;
+use phpseclib4\Exception\{
+    BadConfigurationException,
+    DivisionByZeroException,
+    InvalidArgumentException
+};
 
 /**
  * GMP Engine.
  *
  * @author  Jim Wigginton <terrafrost@php.net>
- * @psalm-api
  */
 class GMP extends Engine
 {
@@ -63,9 +66,7 @@ class GMP extends Engine
      */
     public function __construct(int|string|\GMP $x = 0, int $base = 10)
     {
-        if (!isset(static::$isValidEngine[static::class])) {
-            static::$isValidEngine[static::class] = self::isValidEngine();
-        }
+        static::$isValidEngine[static::class] ??= self::isValidEngine();
         if (!static::$isValidEngine[static::class]) {
             throw new BadConfigurationException('GMP is not setup correctly on this system');
         }
@@ -198,6 +199,10 @@ class GMP extends Engine
      */
     public function divide(GMP $y): array
     {
+        if (!gmp_sign($y->value)) {
+            throw new DivisionByZeroException('Division by zero');
+        }
+
         $quotient = new self();
         $remainder = new self();
 
@@ -229,7 +234,10 @@ class GMP extends Engine
      */
     public function compare(GMP $y): int
     {
-        return $this->value <=> $y->value;
+        // On PHP < 8.5 with MPIR (Windows builds), GMP's <=> / gmp_cmp() can return
+        // values other than -1/0/1 (e.g. gmp_init(1) <=> gmp_init(-1) === 2).
+        // See https://bugs.php.net/bug.php?id=75192 and php/php-src#16685.
+        return gmp_cmp($this->value, $y->value) <=> 0;
     }
 
     /**
@@ -373,6 +381,7 @@ class GMP extends Engine
      */
     public function modPow(GMP $e, GMP $n): ?GMP
     {
+        // @phpstan-ignore return.type (The shared Engine helper loses the GMP operand/provider family; null is preserved.)
         return $this->powModOuter($e, $n);
     }
 
@@ -383,6 +392,7 @@ class GMP extends Engine
      */
     public function powMod(GMP $e, GMP $n): ?GMP
     {
+        // @phpstan-ignore return.type (The shared Engine helper loses the GMP operand/provider family; null is preserved.)
         return $this->powModOuter($e, $n);
     }
 
@@ -421,8 +431,6 @@ class GMP extends Engine
 
     /**
      * Performs some post-processing for randomRangePrime
-     *
-     * @psalm-suppress UndefinedPropertyFetch
      */
     protected static function randomRangePrimeInner(Engine $x, Engine $min, Engine $max): ?GMP
     {
@@ -436,6 +444,7 @@ class GMP extends Engine
             $x = new self($x->value - 1);
         }
 
+        // @phpstan-ignore argument.type, argument.type (This GMP-specific recursive path receives and constructs only GMP-family candidates and bounds.)
         return self::randomRangePrime($min, $x);
     }
 
@@ -446,6 +455,7 @@ class GMP extends Engine
      */
     public static function randomRangePrime(GMP $min, GMP $max): ?GMP
     {
+        // @phpstan-ignore return.type (The shared Engine helper loses the GMP bounds/candidate family; null is preserved.)
         return self::randomRangePrimeOuter($min, $max);
     }
 
@@ -460,6 +470,7 @@ class GMP extends Engine
      */
     public static function randomRange(GMP $min, GMP $max): GMP
     {
+        // @phpstan-ignore return.type (The shared Engine helper loses the GMP bound/constructed-result family.)
         return self::randomRangeHelper($min, $max);
     }
 
@@ -549,6 +560,10 @@ class GMP extends Engine
      */
     public static function scan1divide(GMP $r): int
     {
+        if (!gmp_sign($r->value)) {
+            throw new InvalidArgumentException('Zero has no set bits');
+        }
+
         $s = gmp_scan1($r->value, 0);
         $r->value >>= $s;
         return $s;

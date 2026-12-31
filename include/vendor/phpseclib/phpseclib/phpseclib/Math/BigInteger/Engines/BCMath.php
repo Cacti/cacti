@@ -16,13 +16,16 @@ declare(strict_types=1);
 namespace phpseclib4\Math\BigInteger\Engines;
 
 use phpseclib4\Common\Functions\Strings;
-use phpseclib4\Exception\BadConfigurationException;
+use phpseclib4\Exception\{
+    BadConfigurationException,
+    DivisionByZeroException,
+    InvalidArgumentException
+};
 
 /**
  * BCMath Engine.
  *
  * @author  Jim Wigginton <terrafrost@php.net>
- * @psalm-api
  */
 class BCMath extends Engine
 {
@@ -59,14 +62,12 @@ class BCMath extends Engine
     /**
      * Default constructor
      *
-     * @param mixed $x integer Base-10 number or base-$base number if $base set.
+     * @param int|string|\GMP $x integer Base-10 number or base-$base number if $base set.
      * @see parent::__construct()
      */
     public function __construct(int|string|\GMP $x = 0, int $base = 10)
     {
-        if (!isset(static::$isValidEngine[static::class])) {
-            static::$isValidEngine[static::class] = self::isValidEngine();
-        }
+        static::$isValidEngine[static::class] ??= self::isValidEngine();
         if (!static::$isValidEngine[static::class]) {
             throw new BadConfigurationException('BCMath is not setup correctly on this system');
         }
@@ -205,6 +206,10 @@ class BCMath extends Engine
      */
     public function divide(BCMath $y): array
     {
+        if ($y->value === '0') {
+            throw new DivisionByZeroException('Division by zero');
+        }
+
         $quotient = new static();
         $remainder = new static();
 
@@ -225,6 +230,7 @@ class BCMath extends Engine
      */
     public function modInverse(BCMath $n): ?BCMath
     {
+        // @phpstan-ignore return.type (The shared Engine helper loses the BCMath operand/result family; null is preserved.)
         return $this->modInverseHelper($n);
     }
 
@@ -240,9 +246,9 @@ class BCMath extends Engine
      */
     public function extendedGCD(BCMath $n): array
     {
-        // it might be faster to use the binary xGCD algorithim here, as well, but (1) that algorithim works
+        // it might be faster to use the binary xGCD algorithm here, as well, but (1) that algorithm works
         // best when the base is a power of 2 and (2) i don't think it'd make much difference, anyway.  as is,
-        // the basic extended euclidean algorithim is what we're using.
+        // the basic extended euclidean algorithm is what we're using.
 
         $u = $this->value;
         $v = $n->value;
@@ -266,6 +272,13 @@ class BCMath extends Engine
             $temp = $b;
             $b = $d;
             $d = bcsub($temp, bcmul($b, $q, 0), 0);
+        }
+
+        // the remainders take the sign of the numbers, but the gcd is positive
+        if ($u[0] === '-') {
+            $u = substr($u, 1);
+            $a = bcsub('0', $a, 0);
+            $b = bcsub('0', $b, 0);
         }
 
         return [
@@ -386,6 +399,7 @@ class BCMath extends Engine
      */
     public function modPow(BCMath $e, BCMath $n): ?BCMath
     {
+        // @phpstan-ignore return.type (Shared preprocessing loses the BCMath operand/provider family; null is preserved.)
         return $this->powModOuter($e, $n);
     }
 
@@ -396,6 +410,7 @@ class BCMath extends Engine
      */
     public function powMod(BCMath $e, BCMath $n): ?BCMath
     {
+        // @phpstan-ignore return.type (Shared preprocessing loses the BCMath operand/provider family; null is preserved.)
         return $this->powModOuter($e, $n);
     }
 
@@ -419,6 +434,7 @@ class BCMath extends Engine
      */
     protected function normalize(BCMath $result): static
     {
+        $result = self::toStatic($result);
         $result->precision = $this->precision;
         $result->bitmask = $this->bitmask;
 
@@ -430,12 +446,35 @@ class BCMath extends Engine
     }
 
     /**
+     * Returns $x as an instance of the called class
+     *
+     * BCMath and BCMath64 share the same internal representation so either can be
+     * passed where the other is expected, but a static return type requires the
+     * result to be an instance of the called class.
+     */
+    private static function toStatic(BCMath $x): static
+    {
+        if ($x instanceof static) {
+            return $x;
+        }
+
+        $temp = new static();
+        $temp->value = $x->value;
+        $temp->is_negative = $x->is_negative;
+        $temp->precision = $x->precision;
+        $temp->bitmask = isset($x->bitmask) ? self::toStatic($x->bitmask) : null;
+
+        return $temp;
+    }
+
+    /**
      * Generate a random prime number between a range
      *
      * If there's not a prime within the given range, null will be returned.
      */
     public static function randomRangePrime(BCMath $min, BCMath $max): ?BCMath
     {
+        // @phpstan-ignore return.type (The shared Engine helper loses the BCMath bounds/candidate family; null is preserved.)
         return self::randomRangePrimeOuter($min, $max);
     }
 
@@ -450,7 +489,8 @@ class BCMath extends Engine
      */
     public static function randomRange(BCMath $min, BCMath $max): static
     {
-        return self::randomRangeHelper($min, $max);
+        // @phpstan-ignore argument.type (randomRangeHelper() returns a BCMath bound or a value derived from the bounds.)
+        return self::toStatic(self::randomRangeHelper($min, $max));
     }
 
     /**
@@ -480,6 +520,7 @@ class BCMath extends Engine
         if ($this->value === '2') {
             return true;
         }
+        // @phpstan-ignore binaryOp.invalid (The last character of the normalized decimal integer is one digit, 0-9; its modulo is safe on 32-bit and 64-bit PHP.)
         if ($this->value[-1] % 2 == 0) {
             return false;
         }
@@ -503,9 +544,14 @@ class BCMath extends Engine
      */
     public static function scan1divide(BCMath $r): int
     {
+        if ($r->value === '0') {
+            throw new InvalidArgumentException('Zero has no set bits');
+        }
+
         $r_value = &$r->value;
         $s = 0;
         // if $n was 1, $r would be 0 and this would be an infinite loop, hence our $this->equals(static::$one[static::class]) check earlier
+        // @phpstan-ignore binaryOp.invalid (The last character of the normalized decimal integer is one digit, 0-9; its modulo is safe on 32-bit and 64-bit PHP.)
         while ($r_value[-1] % 2 == 0) {
             $r_value = bcdiv($r_value, '2', 0);
             ++$s;
@@ -530,7 +576,7 @@ class BCMath extends Engine
      */
     public static function min(BCMath ...$nums): static
     {
-        return self::minHelper($nums);
+        return self::toStatic(self::minHelper($nums));
     }
 
     /**
@@ -538,7 +584,7 @@ class BCMath extends Engine
      */
     public static function max(BCMath ...$nums): static
     {
-        return self::maxHelper($nums);
+        return self::toStatic(self::maxHelper($nums));
     }
 
     /**
@@ -565,6 +611,7 @@ class BCMath extends Engine
      */
     public function isOdd(): bool
     {
+        // @phpstan-ignore binaryOp.invalid (The last character of the normalized decimal integer is one digit, 0-9; its modulo is safe on 32-bit and 64-bit PHP.)
         return $this->value[-1] % 2 == 1;
     }
 
@@ -598,7 +645,7 @@ class BCMath extends Engine
     {
         $temp = clone $this;
 
-        if (!strlen($temp->value)) {
+        if (!strlen($temp->value) || $temp->value === '0') {
             return $temp;
         }
 

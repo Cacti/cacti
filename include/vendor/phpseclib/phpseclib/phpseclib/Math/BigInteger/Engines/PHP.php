@@ -16,13 +16,22 @@ declare(strict_types=1);
 namespace phpseclib4\Math\BigInteger\Engines;
 
 use phpseclib4\Common\Functions\Strings;
-use phpseclib4\Exception\{BadConfigurationException, InvalidArgumentException};
+use phpseclib4\Exception\{
+    BadConfigurationException,
+    DivisionByZeroException,
+    InvalidArgumentException
+};
 
 /**
  * Pure-PHP Engine.
  *
  * @author  Jim Wigginton <terrafrost@php.net>
- * @psalm-api
+ *
+ * @method self add(self $y)
+ * @method self subtract(self $y)
+ * @method self multiply(self $x)
+ * @method array{self, self} divide(self $y)
+ * @method ?self modInverse(self $n)
  */
 abstract class PHP extends Engine
 {
@@ -81,14 +90,12 @@ abstract class PHP extends Engine
     /**
      * Default constructor
      *
-     * @param mixed $x integer Base-10 number or base-$base number if $base set.
+     * @param int|string|\GMP $x integer Base-10 number or base-$base number if $base set.
      * @see parent::__construct()
      */
     public function __construct(int|string|\GMP $x = 0, int $base = 10)
     {
-        if (!isset(static::$isValidEngine[static::class])) {
-            static::$isValidEngine[static::class] = static::isValidEngine();
-        }
+        static::$isValidEngine[static::class] ??= static::isValidEngine();
         if (!static::$isValidEngine[static::class]) {
             throw new BadConfigurationException(static::class . ' is not setup correctly on this system');
         }
@@ -190,7 +197,7 @@ abstract class PHP extends Engine
         }
 
         $result = $this->bitwise_small_split(8);
-        $result = implode('', array_map('chr', $result));
+        $result = implode('', array_map(chr(...), $result));
 
         return $this->precision > 0 ?
             str_pad(
@@ -488,12 +495,18 @@ abstract class PHP extends Engine
      * same.  If the remainder would be negative, the "common residue" is equal to the sum of the remainder
      * and the divisor (basically, the "common residue" is the first positive modulo).
      *
-     * @return array{static, static}
+     * @template T of PHP
+     * @param T $y
+     * @return array{static, static|T}
      * @internal This function is based off of
      *     {@link http://www.cacr.math.uwaterloo.ca/hac/about/chap14.pdf#page=9 HAC 14.20}.
      */
     protected function divideHelper(PHP $y): array
     {
+        if (!count($y->value)) {
+            throw new DivisionByZeroException('Division by zero');
+        }
+
         if (count($y->value) == 1) {
             [$q, $r] = $this->divide_digit($this->value, $y->value[0]);
             $quotient = new static();
@@ -704,7 +717,9 @@ abstract class PHP extends Engine
      *
      * Removes leading zeros and truncates (if necessary) to maintain the appropriate precision
      *
-     * @return static
+     * @template T of PHP
+     * @param T $result
+     * @return T
      */
     protected function normalize(PHP $result): PHP
     {
@@ -729,6 +744,9 @@ abstract class PHP extends Engine
             }
 
             $value = static::trim($value);
+            if (!count($value)) {
+                $result->is_negative = false;
+            }
         }
 
         return $result;
@@ -742,7 +760,7 @@ abstract class PHP extends Engine
     protected static function compareHelper(array $x_value, bool $x_negative, array $y_value, bool $y_negative): int
     {
         if ($x_negative != $y_negative) {
-            return (!$x_negative && $y_negative) ? 1 : -1;
+            return $x_negative ? -1 : 1;
         }
 
         $result = $x_negative ? -1 : 1;
@@ -780,8 +798,8 @@ abstract class PHP extends Engine
      *
      * Removes leading zeros
      *
-     * @param list<static> $value
-     * @return list<static>
+     * @param list<int> $value
+     * @return list<int>
      */
     protected static function trim(array $value): array
     {
@@ -807,6 +825,7 @@ abstract class PHP extends Engine
         // could just replace lshift with this, but then all lshift() calls would need to be rewritten
         // and I don't want to do that...
         $temp->value = $this->value;
+        $temp->is_negative = $this->is_negative;
         $temp->rshift($shift);
 
         return $this->normalize($temp);
@@ -823,6 +842,7 @@ abstract class PHP extends Engine
         // could just replace _rshift with this, but then all _lshift() calls would need to be rewritten
         // and I don't want to do that...
         $temp->value = $this->value;
+        $temp->is_negative = $this->is_negative;
         $temp->lshift($shift);
 
         return $this->normalize($temp);
@@ -923,8 +943,8 @@ abstract class PHP extends Engine
     /**
      * Performs squaring
      *
-     * @param list<static> $x
-     * @return list<static>
+     * @param list<int> $x
+     * @return list<int>
      */
     protected static function square(array $x): array
     {
@@ -1052,15 +1072,21 @@ abstract class PHP extends Engine
      */
     public static function scan1divide(PHP $r): int
     {
+        if (!count($r->value)) {
+            throw new InvalidArgumentException('Zero has no set bits');
+        }
+
         $r_value = &$r->value;
         for ($i = 0, $r_length = count($r_value); $i < $r_length; ++$i) {
             $temp = ~$r_value[$i] & static::MAX_DIGIT;
-            for ($j = 1; ($temp >> $j) & 1; ++$j) {
+            for ($j = 0; ($temp >> $j) & 1; ++$j) {
             }
-            if ($j <= static::BASE) {
+            // $j is static::BASE when the digit is zero, in which case the scan continues in the next digit
+            if ($j < static::BASE) {
                 break;
             }
         }
+        // @phpstan-ignore variable.undefined (zero is rejected above, so the loop runs at least once and sets $j)
         $s = static::BASE * $i + $j;
         $r->rshift($s);
         return $s;
@@ -1089,7 +1115,7 @@ abstract class PHP extends Engine
      */
     public function isOdd(): bool
     {
-        return (bool) ($this->value[0] & 1);
+        return isset($this->value[0]) && ($this->value[0] & 1);
     }
 
     /**
@@ -1125,7 +1151,8 @@ abstract class PHP extends Engine
     public function negate(): PHP
     {
         $temp = clone $this;
-        $temp->is_negative = !$temp->is_negative;
+        // zero has no sign: -0 would compare as less than 0 and be non-equal to it
+        $temp->is_negative = !$temp->is_negative && $temp->value != [];
 
         return $temp;
     }
@@ -1146,7 +1173,7 @@ abstract class PHP extends Engine
         $width = intdiv($split, static::BASE);
         if (!$width) {
             $arr = $this->bitwise_small_split($split);
-            return array_map(function ($digit) {
+            return array_map(function ($digit): static {
                 $temp = new static();
                 $temp->value = $digit != 0 ? [$digit] : [];
                 return $temp;
@@ -1171,7 +1198,7 @@ abstract class PHP extends Engine
             } else {
                 $remaining = static::BASE - $overflow;
                 $tempsplit = $split - $remaining;
-                $tempwidth = intdiv($tempsplit, static::BASE + 1);
+                $tempwidth = intdiv($tempsplit, static::BASE) + 1;
                 $digit = array_slice($val, $i, $tempwidth);
                 $i += $tempwidth;
                 $tempoverflow = $tempsplit % static::BASE;
@@ -1182,16 +1209,23 @@ abstract class PHP extends Engine
                 }
                 $newbits = 0;
                 for ($j = count($digit) - 1; $j >= 0; $j--) {
+                    // @phpstan-ignore variable.undefined (Nonzero overflow follows a mask assignment; zero overflow returns to the first arm before another read.)
                     $temp = $digit[$j] & $mask;
                     $digit[$j] = ($digit[$j] >> $overflow) | ($newbits << $remaining);
                     $newbits = $temp;
                 }
                 $overflow = $tempoverflow;
-                $mask = $tempmask;
+                if ($overflow) {
+                    $mask = $tempmask;
+                }
             }
             $temp = new static();
             $temp->value = static::trim($digit);
             $vals[] = $temp;
+        }
+
+        while (count($vals) && !$vals[count($vals) - 1]->value) {
+            array_pop($vals);
         }
 
         return array_reverse($vals);
@@ -1251,7 +1285,6 @@ abstract class PHP extends Engine
           xdebug.start_with_request=yes
           xdebug.output_dir=/path/to/whatever
         */
-        /** @psalm-suppress InvalidArrayOffset */
         while (count($vals) && $vals[count($vals) - 1] == 0) {
             unset($vals[count($vals) - 1]);
         }

@@ -25,7 +25,7 @@ use phpseclib4\Crypt\Common\PrivateKey;
 use phpseclib4\Exception\UnexpectedValueException;
 use phpseclib4\File\ASN1\{Constructed, Element, Maps};
 use phpseclib4\File\ASN1\Maps\CRLReason;
-use phpseclib4\File\ASN1\Types\{BitString, OctetString};
+use phpseclib4\File\ASN1\Types\{BitString, Choice, OctetString};
 use phpseclib4\File\Common\Signable;
 use phpseclib4\Math\BigInteger;
 
@@ -36,7 +36,7 @@ use phpseclib4\Math\BigInteger;
  * @implements \ArrayAccess<string, mixed>
  * @implements \Iterator<string, mixed>
  */
-class CRL implements \ArrayAccess, \Countable, \Iterator, Signable
+class CRL implements \ArrayAccess, \Countable, \Iterator, Signable, \Stringable
 {
     use \phpseclib4\File\Common\Traits\Extension;
     use \phpseclib4\File\Common\Traits\DN;
@@ -131,7 +131,7 @@ class CRL implements \ArrayAccess, \Countable, \Iterator, Signable
         $rules['tbsCertList']['crlExtensions']['*'] = self::mapInExtensions(...);
         $rules['tbsCertList']['revokedCertificates']['*']['crlEntryExtensions']['*'] = self::mapInExtensions(...);
 
-        return ASN1::map($decoded, Maps\CertificateList::MAP, $rules);
+        return ASN1::mapConstructed($decoded, Maps\CertificateList::MAP, $rules);
     }
 
     public function __debugInfo(): array
@@ -144,7 +144,6 @@ class CRL implements \ArrayAccess, \Countable, \Iterator, Signable
         return $this->crl->__debugInfo();
     }
 
-    /** @psalm-api */
     public function keys(): array
     {
         return $this->crl instanceof Constructed ? $this->crl->keys() : array_keys($this->crl);
@@ -153,7 +152,6 @@ class CRL implements \ArrayAccess, \Countable, \Iterator, Signable
     public function &offsetGet(mixed $offset): mixed
     {
         $this->compile();
-        /** @psalm-suppress NonVariableReferenceReturn */
         return $this->crl[$offset];
     }
 
@@ -172,19 +170,16 @@ class CRL implements \ArrayAccess, \Countable, \Iterator, Signable
         unset($this->crl[$offset]);
     }
 
-    /** @psalm-api */
     public function getDNProps(string $propName): array
     {
         return $this->getIssuerDNProps($propName);
     }
 
-    /** @psalm-api */
     public function hasDNProp(string $propName): bool
     {
-        return $this->hasIssuerNProp($propName);
+        return $this->hasIssuerDNProp($propName);
     }
 
-    /** @psalm-api */
     public function getDN(int $format = self::DN_STRING): array|string
     {
         return $this->getIssuerDN($format);
@@ -195,25 +190,26 @@ class CRL implements \ArrayAccess, \Countable, \Iterator, Signable
         $this->setIssuerDN($props);
     }
 
-    /** @psalm-api */
     public function resetDN(): void
     {
         self::resetIssuerDN();
     }
 
-    /** @psalm-api */
     public function hasIssuerDNProp(string $propName): bool
     {
-        return static::hasDNPropsInternal($this->crl['tbsCertList']['issuer'], $propName);
+        $this->decodeElementDN('issuer');
+        return self::hasDNPropsInternal($this->crl['tbsCertList']['issuer'], $propName);
     }
 
     public function getIssuerDNProps(string $propName): array
     {
+        $this->decodeElementDN('issuer');
         return self::retrieveDNProps($this->crl['tbsCertList']['issuer'], $propName);
     }
 
     public function getIssuerDN(int $format = self::DN_STRING): array|string
     {
+        $this->decodeElementDN('issuer');
         return self::formatDN($this->crl['tbsCertList']['issuer'], $format);
     }
 
@@ -227,7 +223,16 @@ class CRL implements \ArrayAccess, \Countable, \Iterator, Signable
         self::setDNInternal($this->crl['tbsCertList']['issuer'], []);
     }
 
-    /** @psalm-api */
+    /**
+     * A DN that was set to an Element is decoded the way any other Element is: by encoding and reloading
+     */
+    private function decodeElementDN(string $which): void
+    {
+        if ($this->crl['tbsCertList'][$which] instanceof Element) {
+            $this->compile();
+        }
+    }
+
     public function isRevoked(BigInteger|X509 $sn): bool
     {
         $idx = $this->getRevokedIndex($sn);
@@ -246,6 +251,9 @@ class CRL implements \ArrayAccess, \Countable, \Iterator, Signable
         if ($sn instanceof X509) {
             $sn = $sn['tbsCertificate']['serialNumber'];
         }
+        if (!isset($this->crl['tbsCertList']['revokedCertificates'])) {
+            return null;
+        }
         $list = &$this->crl['tbsCertList']['revokedCertificates'];
         $total = count($list);
         for ($i = 0; $i < $total; $i++) {
@@ -260,7 +268,11 @@ class CRL implements \ArrayAccess, \Countable, \Iterator, Signable
 
     public function getRevokedAsArray(): array
     {
+        $this->compile();
         $result = [];
+        if (!isset($this->crl['tbsCertList']['revokedCertificates'])) {
+            return $result;
+        }
         $list = &$this->crl['tbsCertList']['revokedCertificates'];
         $total = count($list);
         for ($i = 0; $i < $total; $i++) {
@@ -289,13 +301,19 @@ class CRL implements \ArrayAccess, \Countable, \Iterator, Signable
 
     public function numRevoked(): int
     {
+        if (!isset($this->crl['tbsCertList']['revokedCertificates'])) {
+            return 0;
+        }
         return count($this->crl['tbsCertList']['revokedCertificates']);
     }
 
     public function getRevokedByIndex(int $idx): ?array
     {
         $this->compile();
-        return $this->crl['tbsCertList']['revokedCertificates'][$idx]?->toArray() ?? null;
+        if (!isset($this->crl['tbsCertList']['revokedCertificates'][$idx])) {
+            return null;
+        }
+        return $this->crl['tbsCertList']['revokedCertificates'][$idx]->toArray();
     }
 
     public function revoke(BigInteger|X509 $cert, ?string $reason = null, \DateTimeInterface|string|null $date = null): void
@@ -327,21 +345,26 @@ class CRL implements \ArrayAccess, \Countable, \Iterator, Signable
 
     // returns true if the cert you're trying to revoke is in the cert
     // and false if it's not
-    /** @psalm-api */
     public function unrevoke(BigInteger|X509 $cert): bool
     {
         $idx = $this->getRevokedIndex($cert);
         if (!isset($idx)) {
             return false;
         }
-        unset($this->crl['tbsCertList']['revokedCertificates'][$idx]);
+        $list = &$this->crl['tbsCertList']['revokedCertificates'];
+        unset($list[$idx]);
+        if (!count($list)) {
+            unset($this->crl['tbsCertList']['revokedCertificates']);
+        } elseif ($list instanceof Constructed) {
+            $list->rekey();
+        } else {
+            $list = array_values($list);
+        }
         return true;
     }
 
     /**
      * Alias for setThisDate
-     *
-     * @psalm-api
      */
     public function setLastDate(\DateTimeInterface|string $date): void
     {
@@ -358,8 +381,6 @@ class CRL implements \ArrayAccess, \Countable, \Iterator, Signable
 
     /**
      * Set next date
-     *
-     * @psalm-api
      */
     public function setNextDate(\DateTimeInterface|string $date): void
     {
@@ -374,13 +395,75 @@ class CRL implements \ArrayAccess, \Countable, \Iterator, Signable
     public function toArray(bool $convertPrimitives = false): array
     {
         $this->compile();
-        return $this->crl instanceof Constructed ? $this->crl->toArray($convertPrimitives) : $this->crl;
+
+        $tbs = $this->crl['tbsCertList'];
+        if (!isset($tbs['revokedCertificates'])) {
+            return $this->crl->toArray($convertPrimitives);
+        }
+        $list = $tbs['revokedCertificates'];
+
+        // convert everything except revokedCertificates the normal way.
+        // modifying $tbs->decoded directly (vs offsetUnset) doesn't invalidate the encoded cache
+        $tbsDecoded = $tbs->decoded;
+        $tbs->decoded = array_diff_key($tbsDecoded, ['revokedCertificates' => true]);
+        try {
+            $result = $this->crl->toArray($convertPrimitives);
+        } finally {
+            $tbs->decoded = $tbsDecoded;
+        }
+
+        // convert revokedCertificates one entry at a time, discarding each entry's decoded object tree as we go.
+        // without this every entry ends up existing twice: once as a decoded Constructed tree and once as an array.
+        // this is safe because compile() guarantees that the encoded data is intact, so the entries can be lazily
+        // re-decoded (the rules for revokedCertificates are arrays, not callables, so they survive re-decoding)
+        $revoked = [];
+        $total = count($list);
+        try {
+            for ($i = 0; $i < $total; $i++) {
+                $revoked[] = $list[$i]->toArray($convertPrimitives);
+                self::releaseDecoded($list->decoded[$i]);
+                unset($list->decoded[$i]);
+            }
+        } finally {
+            $list->decoded = null;
+        }
+
+        // put revokedCertificates back in its original position
+        $tbsResult = [];
+        foreach (array_keys($tbsDecoded) as $key) {
+            $tbsResult[$key] = $key === 'revokedCertificates' ? $revoked : $result['tbsCertList'][$key];
+        }
+        unset($revoked);
+        $result['tbsCertList'] = $tbsResult;
+
+        return $result;
+    }
+
+    /**
+     * Discard the decoded object tree of an element
+     *
+     * Every child holds a reference to its parent ($child->parent) so simply discarding the top level
+     * leaves the parent <-> child cycles to PHP's cycle collector, which is slow and, until it runs,
+     * keeps the memory in use. Breaking the back references depth-first lets refcounting free
+     * everything immediately. Only call this on elements whose encoded data is intact, so that
+     * they can be lazily re-decoded.
+     */
+    private static function releaseDecoded(Constructed|Choice $el): void
+    {
+        $children = $el instanceof Choice ? [$el->value] : ($el->decoded ?? []);
+        foreach ($children as $child) {
+            if ($child instanceof Constructed || $child instanceof Choice) {
+                self::releaseDecoded($child);
+                $child->parent = null;
+            }
+        }
+        if ($el instanceof Constructed) {
+            $el->decoded = null;
+        }
     }
 
     /**
      * Enable binary output (DER)
-     *
-     * @psalm-api
      */
     public static function enableBinaryOutput(): void
     {
@@ -389,8 +472,6 @@ class CRL implements \ArrayAccess, \Countable, \Iterator, Signable
 
     /**
      * Disable binary output (ie. enable PEM)
-     *
-     * @psalm-api
      */
     public static function disableBinaryOutput(): void
     {
@@ -473,7 +554,7 @@ class CRL implements \ArrayAccess, \Countable, \Iterator, Signable
      *
      * @throws \phpseclib4\Exception\UnsupportedAlgorithmException if the algorithm is unsupported
      */
-    public function identifySignatureAlgorithm(PrivateKey $key): void
+    public function identifySignatureAlgorithm(#[\SensitiveParameter] PrivateKey $key): void
     {
         $algorithm = self::identifySignatureAlgorithmHelper($key);
         $this->crl['tbsCertList']['signature'] = $algorithm;
@@ -505,7 +586,6 @@ class CRL implements \ArrayAccess, \Countable, \Iterator, Signable
         ]);
     }
 
-    /** @psalm-api */
     public function listExtensions(): array
     {
         if (!isset($this->crl['tbsCertList']['crlExtensions'])) {
@@ -518,7 +598,6 @@ class CRL implements \ArrayAccess, \Countable, \Iterator, Signable
         return $exts;
     }
 
-    /** @psalm-api */
     public function listRevokedExtensions(BigInteger|X509 $cert): array
     {
         $r = $this->getRevokedInfo($cert);
@@ -573,13 +652,12 @@ class CRL implements \ArrayAccess, \Countable, \Iterator, Signable
         return null;
     }
 
-    /** @psalm-api */
     public function hasExtension(string $name): bool
     {
-        if (!isset($this->crl['tbsCertificate']['crlExtensions'])) {
+        if (!isset($this->crl['tbsCertList']['crlExtensions'])) {
             return false;
         }
-        foreach ($this->crl['tbsCertificate']['crlExtensions'] as $ext) {
+        foreach ($this->crl['tbsCertList']['crlExtensions'] as $ext) {
             if ("$ext[extnId]" == $name) {
                 return true;
             }
@@ -587,7 +665,6 @@ class CRL implements \ArrayAccess, \Countable, \Iterator, Signable
         return false;
     }
 
-    /** @psalm-api */
     public function hasRevokedExtension(BigInteger|X509 $cert, string $name): bool
     {
         $r = $this->getRevokedInfo($cert);
@@ -602,7 +679,6 @@ class CRL implements \ArrayAccess, \Countable, \Iterator, Signable
         return false;
     }
 
-    /** @psalm-api */
     public function removeExtension(string $name): void
     {
         if (!isset($this->crl['tbsCertList']['crlExtensions'])) {
@@ -615,7 +691,6 @@ class CRL implements \ArrayAccess, \Countable, \Iterator, Signable
         }
     }
 
-    /** @psalm-api */
     public function removeRevokedExtension(BigInteger|X509 $cert, string $name): void
     {
         $idx = $this->getRevokedIndex($cert);
@@ -639,9 +714,7 @@ class CRL implements \ArrayAccess, \Countable, \Iterator, Signable
     public function setExtension(string $name, mixed $value, ?bool $critical = null): void
     {
         $origCritical = $critical;
-        if (!isset($critical)) {
-            $critical = self::getExtensionCriticalValue($name);
-        }
+        $critical ??= self::getExtensionCriticalValue($name);
         if (isset($this->crl['tbsCertList']['crlExtensions'])) {
             foreach ($this->crl['tbsCertList']['crlExtensions'] as $i => $ext) {
                 $ext = &$this->crl['tbsCertList']['crlExtensions'][$i];
@@ -671,7 +744,6 @@ class CRL implements \ArrayAccess, \Countable, \Iterator, Signable
     // if $cert doesn't exist in the CRL this will *not* add it. if you want to revoke
     // a new cert call revoke().
     // if an extension is present multiple times only the first instance will be updated
-    /** @psalm-api */
     public function setRevokedExtension(BigInteger|X509 $cert, string $name, mixed $value, ?bool $critical = null): void
     {
         $idx = $this->getRevokedIndex($cert);
@@ -679,9 +751,7 @@ class CRL implements \ArrayAccess, \Countable, \Iterator, Signable
             return;
         }
         $origCritical = $critical;
-        if (!isset($critical)) {
-            $critical = self::getExtensionCriticalValue($name);
-        }
+        $critical ??= self::getExtensionCriticalValue($name);
         $revoked = &$this->crl['tbsCertList']['revokedCertificates'][$idx];
         if (!isset($revoked['crlEntryExtensions'])) {
             $revoked['crlEntryExtensions'][] = [

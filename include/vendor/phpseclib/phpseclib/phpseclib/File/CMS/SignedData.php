@@ -22,7 +22,7 @@ use phpseclib4\Crypt\Common\PrivateKey;
 use phpseclib4\Crypt\Hash;
 use phpseclib4\Exception\{BadMethodCallException, UnexpectedValueException, UnsupportedAlgorithmException};
 use phpseclib4\File\ASN1\{Constructed, Element, Maps};
-use phpseclib4\File\ASN1\Types\{OID, OctetString};
+use phpseclib4\File\ASN1\Types\{Choice, OID, OctetString};
 use phpseclib4\File\{ASN1, CMS, CRL, X509};
 use phpseclib4\File\CMS\SignedData\Signer;
 use phpseclib4\File\Common\Signable;
@@ -34,7 +34,7 @@ use phpseclib4\File\Common\Signable;
  * @implements \ArrayAccess<string, mixed>
  * @implements \Iterator<string, mixed>
  */
-class SignedData implements \ArrayAccess, \Countable, \Iterator, Signable
+class SignedData implements \ArrayAccess, \Countable, \Iterator, Signable, \Stringable
 {
     use \phpseclib4\File\Common\Traits\ASN1Signature;
     use \phpseclib4\File\Common\Traits\Extension; // pretty much just for extensionMatch()
@@ -79,7 +79,7 @@ class SignedData implements \ArrayAccess, \Countable, \Iterator, Signable
     // need to call CMS\SignedData::load()
     public static function load(string|array|Constructed $encoded): self
     {
-        $r = new \ReflectionClass(__CLASS__);
+        $r = new \ReflectionClass(self::class);
         $cms = $r->newInstanceWithoutConstructor();
         $cms->cms = is_string($encoded) ? self::loadString($encoded) : $encoded;
         foreach ($cms['content']['signerInfos'] as $i => $signerInfo) {
@@ -102,7 +102,7 @@ class SignedData implements \ArrayAccess, \Countable, \Iterator, Signable
     private static function loadString(string $encoded): Constructed
     {
         $decoded = ASN1::decodeBER($encoded);
-        $cms = ASN1::map($decoded, Maps\ContentInfo::MAP);
+        $cms = ASN1::mapConstructed($decoded, Maps\ContentInfo::MAP);
         // content is [0] EXPLICIT ANY: only a constructed type comes back as its raw encoding
         $content = $cms['content'];
         if (!$content instanceof Element) {
@@ -117,7 +117,7 @@ class SignedData implements \ArrayAccess, \Countable, \Iterator, Signable
             $rules['signerInfos'] = self::mapInSigners(...);
             $rules['encapContentInfo'] = self::mapInEncapContentInfo(...);
             $decoded = ASN1::decodeBER($content->value);
-            $cms['content'] = ASN1::map($decoded, Maps\SignedData::MAP, $rules);
+            $cms['content'] = ASN1::mapConstructed($decoded, Maps\SignedData::MAP, $rules);
             $cms['content']->parent = $cms;
             $cms['content']->key = 'content';
         } finally {
@@ -186,10 +186,10 @@ class SignedData implements \ArrayAccess, \Countable, \Iterator, Signable
         ASN1::disableCacheInvalidation();
         try {
             for ($i = 0; $i < count($crls); $i++) {
-                if (!isset($crls[$i]['crl'])) {
+                if ($crls[$i]->index != 'crl') {
                     continue;
                 }
-                $crls[$i] = CRL::load((string) $crls[$i]->getEncoded(), ASN1::FORMAT_DER);
+                $crls[$i]['crl'] = CRL::load((string) $crls[$i]->getEncoded(), ASN1::FORMAT_DER);
             }
         } finally {
             ASN1::enableCacheInvalidation();
@@ -245,7 +245,7 @@ class SignedData implements \ArrayAccess, \Countable, \Iterator, Signable
      *
      * @throws UnsupportedAlgorithmException if the algorithm is unsupported
      */
-    public function identifySignatureAlgorithm(PrivateKey $key): void
+    public function identifySignatureAlgorithm(#[\SensitiveParameter] PrivateKey $key): void
     {
         if (!isset($this->tempSigner)) {
             $x509 = new X509($key->getPublicKey());
@@ -281,7 +281,7 @@ class SignedData implements \ArrayAccess, \Countable, \Iterator, Signable
         foreach ($this->cms['content']['crls'] as $crl) {
             $temp = match ($crl->index) {
                 'other' => 5,
-                'default' => 1,
+                default => 1,
             };
             if ($temp > $final) {
                 $final = $temp;
@@ -417,10 +417,9 @@ class SignedData implements \ArrayAccess, \Countable, \Iterator, Signable
                 ]]
             ]]
         ];
-        return $this->createSigner($skeleton, $x509);
+        return $this->createSigner($skeleton);
     }
 
-    /** @psalm-api */
     public function addNakedSigner(X509 $x509, int $type = CMS::ISSUER_AND_DN): Signer
     {
         // When [signedAttrs] is absent, the result is just the message digest of the [the encapContentInfo eContent OCTET STRING].
@@ -445,7 +444,6 @@ class SignedData implements \ArrayAccess, \Countable, \Iterator, Signable
         $this->cms['content']['signerInfos'][] = $signer;
         $signer->parent = $this->cms['content']['signerInfos'];
         $signer->key = count($this->cms['content']['signerInfos']) - 1;
-        /** @psalm-suppress InvalidPropertyFetch */
         $signer->depth = $this->cms['content']['signerInfos']->depth + 1;
     }
 
@@ -457,7 +455,6 @@ class SignedData implements \ArrayAccess, \Countable, \Iterator, Signable
     public function &offsetGet(mixed $offset): mixed
     {
         $this->compile();
-        /** @psalm-suppress NonVariableReferenceReturn */
         return $this->cms[$offset];
     }
 
@@ -511,7 +508,6 @@ class SignedData implements \ArrayAccess, \Countable, \Iterator, Signable
         return $this->cms->valid();
     }
 
-    /** @psalm-api */
     public function keys(): array
     {
         return $this->cms instanceof Constructed ? $this->cms->keys() : array_keys($this->cms);
@@ -533,7 +529,6 @@ class SignedData implements \ArrayAccess, \Countable, \Iterator, Signable
         return $signers;
     }
 
-    /** @psalm-api */
     public function findSigner(X509 $x509): ?Signer
     {
         $this->compile();
@@ -554,13 +549,32 @@ class SignedData implements \ArrayAccess, \Countable, \Iterator, Signable
             throw new UnexpectedValueException('$data should be either a resource or a string');
         }
         if (is_resource($data)) {
+            // the attached data replaces any content the message already has, just as a string does
+            unset($this->cms['content']['encapContentInfo']['eContent']);
             $this->fp = $data;
         } else {
             $this->cms['content']['encapContentInfo']['eContent'] = $data;
         }
     }
 
-    /** @psalm-api */
+    /**
+     * Returns the signed content: the content the message has or, for detached signatures, the attached data
+     */
+    public function getContent(): string
+    {
+        if (isset($this->cms['content']['encapContentInfo']['eContent'])) {
+            return (string) $this->cms['content']['encapContentInfo']['eContent'];
+        }
+        if (!isset($this->fp)) {
+            throw new BadMethodCallException('There is no content');
+        }
+        $pos = ftell($this->fp);
+        rewind($this->fp);
+        $content = stream_get_contents($this->fp);
+        fseek($this->fp, $pos);
+        return $content;
+    }
+
     public function detach(): void
     {
         $this->fp = null;
@@ -601,7 +615,6 @@ class SignedData implements \ArrayAccess, \Countable, \Iterator, Signable
         $this->cms['content']['certificates'][] = ['certificate' => $cert];
     }
 
-    /** @psalm-api */
     public function addCRL(CRL $crl): void
     {
         $this->cms['content']['crls'][] = $crl;
@@ -629,7 +642,6 @@ class SignedData implements \ArrayAccess, \Countable, \Iterator, Signable
         return $expected == $matches;
     }
 
-    /** @psalm-api */
     public function getEncoded(): string
     {
         $this->compile();

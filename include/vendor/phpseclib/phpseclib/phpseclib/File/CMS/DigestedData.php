@@ -31,7 +31,7 @@ use phpseclib4\File\{ASN1, CMS};
  * @implements \ArrayAccess<string, mixed>
  * @implements \Iterator<string, mixed>
  */
-class DigestedData implements \ArrayAccess, \Countable, \Iterator
+class DigestedData implements \ArrayAccess, \Countable, \Iterator, \Stringable
 {
     private Constructed|array $cms;
 
@@ -42,7 +42,7 @@ class DigestedData implements \ArrayAccess, \Countable, \Iterator
     {
         ASN1::loadOIDs('Hashes');
         $hash = new Hash($hashAlgorithm);
-        if (substr($hashAlgorithm, 0, 2) != 'md') {
+        if (!str_starts_with($hashAlgorithm, 'md')) {
             $hashAlgorithm = "id-$hashAlgorithm";
         }
         $this->cms = [
@@ -66,7 +66,7 @@ class DigestedData implements \ArrayAccess, \Countable, \Iterator
     // need to call CMS\SignedData::load()
     public static function load(string|array|Constructed $encoded): self
     {
-        $r = new \ReflectionClass(__CLASS__);
+        $r = new \ReflectionClass(self::class);
         $cms = $r->newInstanceWithoutConstructor();
         $cms->cms = is_string($encoded) ? self::loadString($encoded) : $encoded;
         return $cms;
@@ -75,14 +75,14 @@ class DigestedData implements \ArrayAccess, \Countable, \Iterator
     private static function loadString(string $encoded): Constructed
     {
         $decoded = ASN1::decodeBER($encoded);
-        $cms = ASN1::map($decoded, Maps\ContentInfo::MAP);
+        $cms = ASN1::mapConstructed($decoded, Maps\ContentInfo::MAP);
         // content is [0] EXPLICIT ANY: only a constructed type comes back as its raw encoding
         $content = $cms['content'];
         if (!$content instanceof Element) {
             throw new UnexpectedValueException('The ContentInfo content should be a constructed type');
         }
         $decoded = ASN1::decodeBER($content->value);
-        $cms['content'] = ASN1::map($decoded, Maps\DigestedData::MAP);
+        $cms['content'] = ASN1::mapConstructed($decoded, Maps\DigestedData::MAP);
         $cms['content']->parent = $cms;
         $cms['content']->key = 'content';
         return $cms;
@@ -91,7 +91,6 @@ class DigestedData implements \ArrayAccess, \Countable, \Iterator
     public function &offsetGet(mixed $offset): mixed
     {
         $this->compile();
-        /** @psalm-suppress NonVariableReferenceReturn */
         return $this->cms[$offset];
     }
 

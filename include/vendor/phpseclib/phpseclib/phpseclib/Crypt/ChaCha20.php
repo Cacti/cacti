@@ -93,7 +93,7 @@ class ChaCha20 extends Salsa20
      * @see \phpseclib4\Crypt\Common\SymmetricKey::decrypt()
      * @see self::crypt()
      */
-    public function encrypt(string $plaintext): string
+    public function encrypt(#[\SensitiveParameter] string $plaintext): string
     {
         $this->setup();
         return match ($this->engine) {
@@ -127,7 +127,7 @@ class ChaCha20 extends Salsa20
      *
      * @see self::encrypt()
      */
-    private function encrypt_with_libsodium(string $plaintext): string
+    private function encrypt_with_libsodium(#[\SensitiveParameter] string $plaintext): string
     {
         $params = [$plaintext, $this->aad, $this->nonce, $this->key];
         $ciphertext = strlen($this->nonce) == 8 ?
@@ -142,7 +142,7 @@ class ChaCha20 extends Salsa20
         if ($this->usingGeneratedPoly1305Key && strlen($this->nonce) == 12) {
             $this->newtag = substr($ciphertext, strlen($plaintext));
         } else {
-            if ($this->usePoly1305 && (!isset($this->poly1305Key) || $this->changed)) {
+            if (!isset($this->poly1305Key) || $this->changed) {
                 $this->createPoly1305Key();
             }
             $this->newtag = $this->poly1305($newciphertext);
@@ -151,7 +151,7 @@ class ChaCha20 extends Salsa20
         return $newciphertext;
     }
 
-    private function encrypt_with_openssl_aead(string $plaintext): string
+    private function encrypt_with_openssl_aead(#[\SensitiveParameter] string $plaintext): string
     {
         return openssl_encrypt($plaintext, 'chacha20-poly1305', $this->key, OPENSSL_RAW_DATA, $this->nonce, $this->newtag, $this->aad);
     }
@@ -183,7 +183,7 @@ class ChaCha20 extends Salsa20
                 $this->createPoly1305Key();
             }
             $newtag = $this->poly1305($ciphertext);
-            if ($this->oldtag != substr($newtag, 0, strlen($this->oldtag))) {
+            if (!hash_equals(substr($newtag, 0, strlen($this->oldtag)), $this->oldtag)) {
                 $this->oldtag = null;
                 throw new BadDecryptionException('Derived authentication tag and supplied authentication tag do not match');
             }

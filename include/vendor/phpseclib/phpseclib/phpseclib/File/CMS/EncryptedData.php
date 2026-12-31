@@ -46,7 +46,7 @@ use phpseclib4\File\CMS\EnvelopedData\{
  * @implements \ArrayAccess<string, mixed>
  * @implements \Iterator<string, mixed>
  */
-class EncryptedData implements \ArrayAccess, \Countable, \Iterator
+class EncryptedData implements \ArrayAccess, \Countable, \Iterator, \Stringable
 {
     use \phpseclib4\File\Common\Traits\KeyDerivation;
 
@@ -89,7 +89,7 @@ class EncryptedData implements \ArrayAccess, \Countable, \Iterator
 
     public static function load(string|array|Constructed $encoded): self
     {
-        $r = new \ReflectionClass(__CLASS__);
+        $r = new \ReflectionClass(self::class);
         $cms = $r->newInstanceWithoutConstructor();
         $cms->cms = is_string($encoded) ? self::loadString($encoded) : $encoded;
 
@@ -151,7 +151,7 @@ class EncryptedData implements \ArrayAccess, \Countable, \Iterator
     private static function loadString(string $encoded): Constructed
     {
         $decoded = ASN1::decodeBER($encoded);
-        $cms = ASN1::map($decoded, Maps\ContentInfo::MAP);
+        $cms = ASN1::mapConstructed($decoded, Maps\ContentInfo::MAP);
         // content is [0] EXPLICIT ANY: only a constructed type comes back as its raw encoding
         $content = $cms['content'];
         if (!$content instanceof Element) {
@@ -160,16 +160,16 @@ class EncryptedData implements \ArrayAccess, \Countable, \Iterator
         $decoded = ASN1::decodeBER($content->value);
         if ($cms['contentType'] == 'id-envelopedData') {
             $rules = [];
-            $rules['originatorInfo']['certs'] = [CMS::class, 'mapInCerts'];
-            $rules['originatorInfo']['crls'] = [CMS::class, 'mapInCRLs'];
+            $rules['originatorInfo']['certs'] = CMS::mapInCerts(...);
+            $rules['originatorInfo']['crls'] = CMS::mapInCRLs(...);
             ASN1::disableCacheInvalidation();
             try {
-                $cms['content'] = ASN1::map($decoded, Maps\EnvelopedData::MAP, $rules);
+                $cms['content'] = ASN1::mapConstructed($decoded, Maps\EnvelopedData::MAP, $rules);
             } finally {
                 ASN1::enableCacheInvalidation();
             }
         } else {
-            $cms['content'] = ASN1::map($decoded, Maps\EncryptedDataCMS::MAP);
+            $cms['content'] = ASN1::mapConstructed($decoded, Maps\EncryptedDataCMS::MAP);
         }
         $cms['content']->parent = $cms;
         $cms['content']->key = 'content';
@@ -182,13 +182,11 @@ class EncryptedData implements \ArrayAccess, \Countable, \Iterator
         return $this;
     }
 
-    /** @psalm-api */
     public function getAlgorithm(): string
     {
         return (string) $this->cms['content']['encryptedContentInfo']['contentEncryptionAlgorithm']['algorithm'];
     }
 
-    /** @psalm-api */
     public function getKey(): string
     {
         return $this->cek;
@@ -210,7 +208,6 @@ class EncryptedData implements \ArrayAccess, \Countable, \Iterator
     public function &offsetGet(mixed $offset): mixed
     {
         $this->compile();
-        /** @psalm-suppress NonVariableReferenceReturn */
         return $this->cms[$offset];
     }
 
@@ -427,7 +424,6 @@ class EncryptedData implements \ArrayAccess, \Countable, \Iterator
     }
 
     // return the first SearchableKey matching $keyIdentifier or null if none are found
-    /** @psalm-api */
     public function findRecipient(string|X509 $keyIdentifier): ?SearchableKey
     {
         $recipients = $this->findRecipients($keyIdentifier);
@@ -486,6 +482,7 @@ class EncryptedData implements \ArrayAccess, \Countable, \Iterator
         // to decrypt with openssl cli do this:
         // openssl cms -decrypt -inform PEM -in enveloped.pem -out plaintext.txt -pwri_password 'password'
 
+        // @phpstan-ignore isset.initializedProperty (EncryptedData::load() bypasses the constructor; an uninitialized CEK means no content key has been supplied.)
         if (!isset($this->cek)) {
             throw new InvalidStateException('A content encryption key is unavailable');
         }
@@ -542,6 +539,7 @@ class EncryptedData implements \ArrayAccess, \Countable, \Iterator
         // to decrypt with openssl cli do this:
         // openssl cms -decrypt -in enveloped.pem -secretkey <hex-kek> -secretkeyid <hex-key-id> -out plaintext.txt
 
+        // @phpstan-ignore isset.initializedProperty (EncryptedData::load() bypasses the constructor; an uninitialized CEK means no content key has been supplied.)
         if (!isset($this->cek)) {
             throw new InvalidStateException('A content encryption key is unavailable');
         }
@@ -570,14 +568,20 @@ class EncryptedData implements \ArrayAccess, \Countable, \Iterator
         return $recipient;
     }
 
-    /** @psalm-suppress PossiblyUnusedReturnValue */
     public function createNewRecipientFromX509(X509 $x509, int $type = CMS::ISSUER_AND_DN): KeyTransRecipient|KeyAgreeRecipient
     {
+        // @phpstan-ignore isset.initializedProperty (EncryptedData::load() bypasses the constructor; recipient creation requires a content key, just like the password and KEK recipient paths.)
+        if (!isset($this->cek)) {
+            throw new InvalidStateException('A content encryption key is unavailable');
+        }
+
         $publicKey = $x509->getPublicKey();
-        if (!$publicKey instanceof RSA && !$publicKey instanceof EC) {
+        if (!$publicKey instanceof RSA\PublicKey && !$publicKey instanceof EC\PublicKey) {
             throw new UnexpectedValueException('Public key must be RSA or EC');
         }
         if ($publicKey instanceof RSA) {
+            // X.509 subject public keys are loaded as concrete key objects
+            /** @var RSA\PublicKey $publicKey */
             // to decrypt with openssl do this:
             // openssl cms -decrypt -inform PEM -in enveloped.pem -out plaintext.txt -recip recipient.crt -inkey recipient.key"
 
@@ -585,11 +589,11 @@ class EncryptedData implements \ArrayAccess, \Countable, \Iterator
                 $algorithm = ['algorithm' => 'rsaEncryption', 'parameters' => new ASN1\Types\ExplicitNull()];
             } else {
                 $hash = str_replace('-', '/', (string) $publicKey->getHash());
-                if (substr($hash, 0, 3) == 'sha') {
+                if (str_starts_with($hash, 'sha')) {
                     $hash = "id-$hash";
                 }
                 $mgfHash = str_replace('-', '/', (string) $publicKey->getMGFHash());
-                if (substr($mgfHash, 0, 3) == 'sha') {
+                if (str_starts_with($mgfHash, 'sha')) {
                     $mgfHash = "id-$mgfHash";
                 }
                 $algorithm = [
@@ -621,7 +625,6 @@ class EncryptedData implements \ArrayAccess, \Countable, \Iterator
             $this->placeRecipient($recipient, 'ktri');
         } else {
             $privateKey = EC::createKey($publicKey->getCurve());
-            /** @psalm-suppress InvalidArgument */
             $secret = \phpseclib4\Crypt\DH::computeSecret($privateKey, $publicKey);
             $parameters = new ASN1\Element(ASN1::encodeDER(['algorithm' => 'id-aes128-wrap'], Maps\AlgorithmIdentifier::MAP));
             $sharedInfo = [
@@ -646,7 +649,6 @@ class EncryptedData implements \ArrayAccess, \Countable, \Iterator
         return $recipient;
     }
 
-    /** @psalm-suppress InvalidPropertyFetch */
     private function placeRecipient(Recipient $recipient, string $type): void
     {
         if (isset($this->cms['content']['recipientInfos'])) {
@@ -700,7 +702,6 @@ class EncryptedData implements \ArrayAccess, \Countable, \Iterator
     }
 
     // from https://www.rfc-editor.org/rfc/rfc3217#section-3.1
-    /** @psalm-api */
     public static function wrapDES(#[\SensitiveParameter] string $kek, #[\SensitiveParameter] string $cek): string
     {
         $icv = substr(sha1($cek, true), 0, 8);
@@ -719,8 +720,12 @@ class EncryptedData implements \ArrayAccess, \Countable, \Iterator
 
     // from https://www.secg.org/sec1-v2.pdf#page=38
     // $keydatalen should be the bytelength
-    public static function ANSIX963KDF(string $z, int $keydatalen, string $sharedinfo, \phpseclib4\Crypt\Hash $hash): string
-    {
+    public static function ANSIX963KDF(
+        #[\SensitiveParameter] string $z,
+        int $keydatalen,
+        string $sharedinfo,
+        \phpseclib4\Crypt\Hash $hash
+    ): string {
         $counter = "\0\0\0\1";
         $hashlen = $hash->getLengthInBytes();
         $k = '';
@@ -739,7 +744,6 @@ class EncryptedData implements \ArrayAccess, \Countable, \Iterator
         $this->cms['content']['originatorInfo']['certs'][] = ['certificate' => $cert];
     }
 
-    /** @psalm-api */
     public function addCRL(CRL $crl): void
     {
         if (!isset($this->cms['content']['recipientInfos'])) {

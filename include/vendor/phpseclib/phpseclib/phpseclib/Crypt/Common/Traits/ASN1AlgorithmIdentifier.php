@@ -154,17 +154,10 @@ trait ASN1AlgorithmIdentifier
      */
     private static function getPBES1KDF(string $algo): string
     {
-        switch ($algo) {
-            case 'pbeWithMD2AndDES-CBC':
-            case 'pbeWithMD2AndRC2-CBC':
-            case 'pbeWithMD5AndDES-CBC':
-            case 'pbeWithMD5AndRC2-CBC':
-            case 'pbeWithSHA1AndDES-CBC':
-            case 'pbeWithSHA1AndRC2-CBC':
-                return 'pbkdf1';
-        }
-
-        return 'pkcs12';
+        return match ($algo) {
+            'pbeWithMD2AndDES-CBC', 'pbeWithMD2AndRC2-CBC', 'pbeWithMD5AndDES-CBC', 'pbeWithMD5AndRC2-CBC', 'pbeWithSHA1AndDES-CBC', 'pbeWithSHA1AndRC2-CBC' => 'pbkdf1',
+            default => 'pkcs12',
+        };
     }
 
     /**
@@ -226,38 +219,38 @@ trait ASN1AlgorithmIdentifier
                 $meta['meta']['algorithm'] = $algorithm;
 
                 $temp = ASN1::decodeBER((string) $data['parameters']);
-                extract(ASN1::map($temp, Maps\PBEParameter::MAP)->toArray());
-                $iterationCount = (int) $iterationCount->toString();
-                $cipher->setPassword($password, $kdf, $hash, "$salt", $iterationCount);
+                $params = ASN1::map($temp, Maps\PBEParameter::MAP)->toArray(); // @phpstan-ignore method.notFound (the fixed ASN.1 map determines a Constructed result at runtime)
+                $iterationCount = (int) $params['iterationCount']->toString();
+                $cipher->setPassword($password, $kdf, $hash, (string) $params['salt'], $iterationCount);
                 $cipher->setMetaData('meta', $meta);
                 return $cipher;
             case 'id-PBES2':
                 $meta['meta']['algorithm'] = $algorithm;
 
                 $temp = ASN1::decodeBER((string) $data['parameters']);
-                $temp = ASN1::map($temp, Maps\PBES2params::MAP)->toArray();
-                extract($temp);
+                $params = ASN1::map($temp, Maps\PBES2params::MAP)->toArray(); // @phpstan-ignore method.notFound (the fixed ASN.1 map determines a Constructed result at runtime)
+                $encryptionScheme = $params['encryptionScheme'];
+                $keyDerivationFunc = $params['keyDerivationFunc'];
 
                 $cipher = self::getPBES2EncryptionObject((string) $encryptionScheme['algorithm']);
                 $meta['meta']['cipher'] = $encryptionScheme['algorithm'];
-
-                $temp = ASN1::decodeBER((string) $data['parameters']);
-                $temp = ASN1::map($temp, Maps\PBES2params::MAP)->toArray();
-                extract($temp);
 
                 if (!$cipher instanceof RC2) {
                     $cipher->setIV((string) $encryptionScheme['parameters']);
                 } else {
                     $temp = ASN1::decodeBER((string) $encryptionScheme['parameters']);
-                    extract(ASN1::map($temp, Maps\RC2CBCParameter::MAP)->toArray());
+                    $rc2params = ASN1::map($temp, Maps\RC2CBCParameter::MAP)->toArray(); // @phpstan-ignore method.notFound (the fixed ASN.1 map determines a Constructed result at runtime)
 
-                    $effectiveKeyLength = match ((int) $rc2ParametersVersion->toString()) {
+                    // "If the rc2ParameterVersion field is omitted, the "effective key bits" defaults to 32."
+                    // -- https://tools.ietf.org/html/rfc8018#appendix-B.2.3
+                    $effectiveKeyLength = match (isset($rc2params['rc2ParametersVersion']) ? (int) $rc2params['rc2ParametersVersion']->toString() : 32) {
                         160 => 40,
                         120 => 64,
                         58 => 128,
-                        default => throw new UnsupportedAlgorithmException('The only effective key lengths that phpseclib supports for RC2 encrypted keys are 40, 64 an 128')
+                        32 => 32,
+                        default => throw new UnsupportedAlgorithmException('The only effective key lengths that phpseclib supports for RC2 encrypted keys are 32, 40, 64 and 128')
                     };
-                    $cipher->setIV((string) $iv);
+                    $cipher->setIV((string) $rc2params['iv']);
                     $cipher->setKeyLength($effectiveKeyLength);
                 }
 
@@ -282,24 +275,23 @@ trait ASN1AlgorithmIdentifier
         switch ($keyDerivationFunc['algorithm']) {
             case 'id-PBKDF2':
                 $meta = $cipher->hasMetaData('meta') ? $cipher->getMetaData('meta') : [];
-                $prf = ['algorithm' => 'id-hmacWithSHA1'];
                 $temp = ASN1::decodeBER((string) $keyDerivationFunc['parameters']);
-                $params = ASN1::map($temp, Maps\PBKDF2params::MAP)->toArray();
-                extract($params);
+                $params = ASN1::map($temp, Maps\PBKDF2params::MAP)->toArray(); // @phpstan-ignore method.notFound (the fixed ASN.1 map determines a Constructed result at runtime)
+                $prf = $params['prf'] ?? ['algorithm' => 'id-hmacWithSHA1'];
 
                 $meta['meta']['prf'] = $prf['algorithm'];
                 $hash = str_replace('-', '/', substr((string) $prf['algorithm'], 11));
-                $params = [
+                $args = [
                     $password,
                     'pbkdf2',
                     $hash,
-                    (string) $salt,
-                    (int) $iterationCount->toString(),
+                    (string) $params['salt'],
+                    (int) $params['iterationCount']->toString(),
                 ];
-                if (isset($keyLength)) {
-                    $params[] = (int) $keyLength->toString();
+                if (isset($params['keyLength'])) {
+                    $args[] = (int) $params['keyLength']->toString();
                 }
-                $cipher->setPassword(...$params);
+                $cipher->setPassword(...$args);
                 $cipher->setMetaData('meta', $meta);
                 break;
             default:
@@ -307,8 +299,10 @@ trait ASN1AlgorithmIdentifier
         }
     }
 
-    private static function getCryptoObjectFromParams(string $password, array $options): SymmetricKey
-    {
+    private static function getCryptoObjectFromParams(
+        #[\SensitiveParameter] string $password,
+        array $options
+    ): SymmetricKey {
         $salt = random_bytes(8);
 
         $iterationCount = $options['iterationCount'] ?? self::$defaultIterationCount;

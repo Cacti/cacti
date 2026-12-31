@@ -54,7 +54,7 @@ abstract class PKCS1 extends Progenitor
         $decoded = ASN1::decodeBER($key);
 
         try {
-            $key = ASN1::map($decoded, Maps\RSAPrivateKey::MAP)->toArray();
+            $key = ASN1::map($decoded, Maps\RSAPrivateKey::MAP)->toArray(); // @phpstan-ignore method.notFound
         } catch (\Exception) {
             $key = null;
         }
@@ -74,17 +74,13 @@ abstract class PKCS1 extends Progenitor
                     $components['coefficients'][] = $primeInfo['coefficient'];
                 }
             }
-            if (!isset($components['isPublicKey'])) {
-                $components['isPublicKey'] = false;
-            }
+            $components['isPublicKey'] ??= false;
             return $components;
         }
 
-        $key = ASN1::map($decoded, Maps\RSAPublicKey::MAP)->toArray();
+        $key = ASN1::map($decoded, Maps\RSAPublicKey::MAP)->toArray(); // @phpstan-ignore method.notFound
 
-        if (!isset($components['isPublicKey'])) {
-            $components['isPublicKey'] = true;
-        }
+        $components['isPublicKey'] ??= true;
 
         $components = $components + $key;
         foreach ($components as &$val) {
@@ -143,8 +139,6 @@ abstract class PKCS1 extends Progenitor
 
     /**
      * Convert a public key to the appropriate format
-     *
-     * @psalm-suppress PossiblyUnusedParam
      */
     public static function savePublicKey(BigInteger $n, BigInteger $e, array $options = []): string
     {

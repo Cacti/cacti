@@ -29,10 +29,11 @@ use phpseclib4\File\{ASN1, CMS};
  * @implements \ArrayAccess<string, mixed>
  * @implements \Iterator<string, mixed>
  */
-class CompressedData implements \ArrayAccess, \Countable, \Iterator
+class CompressedData implements \ArrayAccess, \Countable, \Iterator, \Stringable
 {
     private Constructed|array $cms;
-    private string $decompressed;
+    private ?string $decompressed = null;
+    private ?string $compressed = null;
 
     /**
      * @param string $data
@@ -43,6 +44,8 @@ class CompressedData implements \ArrayAccess, \Countable, \Iterator
             throw new BadConfigurationException('zlib_encode() is not available');
         }
         $this->decompressed = $data;
+        $compressed = zlib_encode($data, ZLIB_ENCODING_DEFLATE);
+        $this->compressed = (string) $compressed;
         $this->cms = [
             'contentType' => 'id-ct-compressedData',
             'content' => [
@@ -50,7 +53,7 @@ class CompressedData implements \ArrayAccess, \Countable, \Iterator
                 'compressionAlgorithm' => ['algorithm' => 'id-alg-zlibCompress'],
                 'encapContentInfo' => [
                     'eContentType' => 'id-data',
-                    'eContent' => zlib_encode($data, ZLIB_ENCODING_DEFLATE),
+                    'eContent' => $compressed,
                 ],
             ]
         ];
@@ -61,7 +64,7 @@ class CompressedData implements \ArrayAccess, \Countable, \Iterator
     // need to call CMS\SignedData::load()
     public static function load(string|array|Constructed $encoded): self
     {
-        $r = new \ReflectionClass(__CLASS__);
+        $r = new \ReflectionClass(self::class);
         $cms = $r->newInstanceWithoutConstructor();
         $cms->cms = is_string($encoded) ? self::loadString($encoded) : $encoded;
         return $cms;
@@ -70,14 +73,14 @@ class CompressedData implements \ArrayAccess, \Countable, \Iterator
     private static function loadString(string $encoded): Constructed
     {
         $decoded = ASN1::decodeBER($encoded);
-        $cms = ASN1::map($decoded, Maps\ContentInfo::MAP);
+        $cms = ASN1::mapConstructed($decoded, Maps\ContentInfo::MAP);
         // content is [0] EXPLICIT ANY: only a constructed type comes back as its raw encoding
         $content = $cms['content'];
         if (!$content instanceof Element) {
             throw new UnexpectedValueException('The ContentInfo content should be a constructed type');
         }
         $decoded = ASN1::decodeBER($content->value);
-        $cms['content'] = ASN1::map($decoded, Maps\CompressedData::MAP);
+        $cms['content'] = ASN1::mapConstructed($decoded, Maps\CompressedData::MAP);
         $cms['content']->parent = $cms;
         $cms['content']->key = 'content';
         return $cms;
@@ -86,7 +89,6 @@ class CompressedData implements \ArrayAccess, \Countable, \Iterator
     public function &offsetGet(mixed $offset): mixed
     {
         $this->compile();
-        /** @psalm-suppress NonVariableReferenceReturn */
         return $this->cms[$offset];
     }
 
@@ -182,15 +184,17 @@ class CompressedData implements \ArrayAccess, \Countable, \Iterator
 
     public function getContent(): string
     {
-        if (!isset($this->decompressed)) {
+        $compressed = (string) $this->cms['content']['encapContentInfo']['eContent'];
+        if ($this->decompressed === null || $this->compressed !== $compressed) {
             if (!function_exists('zlib_decode')) {
                 throw new BadConfigurationException('zlib_decode() is not available');
             }
-            $result = zlib_decode((string) $this->cms['content']['encapContentInfo']['eContent']);
+            $result = zlib_decode($compressed);
             if ($result === false) {
                 throw new UnsupportedValueException('zlib_decode() returned false');
             }
             $this->decompressed = $result;
+            $this->compressed = $compressed;
         }
         return $this->decompressed;
     }

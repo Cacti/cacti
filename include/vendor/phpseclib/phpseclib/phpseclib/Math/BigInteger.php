@@ -37,9 +37,9 @@ use phpseclib4\Math\BigInteger\Engines\Engine;
  * numbers.
  *
  * @author  Jim Wigginton <terrafrost@php.net>
- * @psalm-api
+ * @phpstan-consistent-constructor
  */
-class BigInteger implements \JsonSerializable
+class BigInteger implements \JsonSerializable, \Stringable
 {
     /**
      * Main Engine
@@ -136,7 +136,7 @@ class BigInteger implements \JsonSerializable
                 try {
                     self::setEngine($engine[0], $engine[1]);
                     return;
-                } catch (\Exception $e) {
+                } catch (\Exception) {
                 }
             }
 
@@ -375,7 +375,7 @@ class BigInteger implements \JsonSerializable
      *
      * Will be called, automatically, when json_encode() is called on a BigInteger object.
      *
-     * @return array{hex: string, precision?: int]
+     * @return array{hex: string, precision?: int}
      */
     public function jsonSerialize(): mixed
     {
@@ -596,7 +596,7 @@ class BigInteger implements \JsonSerializable
     }
 
     /**
-     * Checks a numer to see if it's prime
+     * Checks a number to see if it's prime
      *
      * Assuming the $t parameter is not set, this function has an error rate of 2**-80.  The main motivation for the
      * $t parameter is distributability.  BigInteger::randomPrime() can be distributed across multiple pageloads
@@ -630,6 +630,8 @@ class BigInteger implements \JsonSerializable
      */
     public static function min(BigInteger ...$nums): BigInteger
     {
+        self::initialize_static_variables();
+
         $class = self::$mainEngine;
         $nums = array_map(fn ($num) => $num->value, $nums);
         return new static($class::min(...$nums));
@@ -640,6 +642,8 @@ class BigInteger implements \JsonSerializable
      */
     public static function max(BigInteger ...$nums): BigInteger
     {
+        self::initialize_static_variables();
+
         $class = self::$mainEngine;
         $nums = array_map(fn ($num) => $num->value, $nums);
         return new static($class::max(...$nums));
@@ -715,7 +719,7 @@ class BigInteger implements \JsonSerializable
     public function createRecurringModuloFunction(): \Closure
     {
         $func = $this->value->createRecurringModuloFunction();
-        return fn (BigInteger $x) => new static($func($x->value));
+        return fn (BigInteger $x): static => new static($func($x->value));
     }
 
     /**
@@ -727,6 +731,6 @@ class BigInteger implements \JsonSerializable
      */
     public function bitwise_split(int $split): array
     {
-        return array_map(fn ($val) => new static($val), $this->value->bitwise_split($split));
+        return array_map(fn ($val): static => new static($val), $this->value->bitwise_split($split));
     }
 }

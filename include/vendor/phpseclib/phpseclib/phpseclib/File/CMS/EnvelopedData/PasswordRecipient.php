@@ -23,14 +23,13 @@ use phpseclib4\File\ASN1\{Constructed, Maps};
 
 class PasswordRecipient extends Recipient implements DerivableKey, SearchableKey
 {
-    /** @psalm-api */
     protected static function loadString(string $encoded): Constructed
     {
         //ASN1::disableCacheInvalidation();
         $rules = [];
         $rules['keyEncryptionAlgorithm'] = $rules['keyDerivationAlgorithm'] = self::mapInAlgoParams(...);
         $decoded = ASN1::decodeBER($encoded);
-        $recipient = ASN1::map($decoded, Maps\PasswordRecipientInfo::MAP, $rules);
+        $recipient = ASN1::mapConstructed($decoded, Maps\PasswordRecipientInfo::MAP, $rules);
         //ASN1::enableCacheInvalidation();
         return $recipient;
     }
@@ -94,7 +93,6 @@ class PasswordRecipient extends Recipient implements DerivableKey, SearchableKey
         return $this;
     }
 
-    /** @psalm-api */
     public function toString(): string
     {
         $recipient = ASN1::encodeDER($this->recipient, Maps\PasswordRecipientInfo::MAP);

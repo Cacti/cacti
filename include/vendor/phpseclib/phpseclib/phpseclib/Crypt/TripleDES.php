@@ -241,13 +241,13 @@ class TripleDES extends DES
      *
      * @see Common\SymmetricKey::encrypt()
      */
-    public function encrypt(string $plaintext): string
+    public function encrypt(#[\SensitiveParameter] string $plaintext): string
     {
         // parent::en/decrypt() is able to do all the work for all modes and keylengths,
         // except for: self::MODE_3CBC (inner chaining CBC) with a key > 64bits
 
         // if the key is smaller then 8, do what we'd normally do
-        if ($this->mode_3cbc && strlen($this->key) > 8) {
+        if ($this->mode_3cbc && isset($this->key) && strlen($this->key) > 8) {
             return $this->des[2]->encrypt(
                 $this->des[1]->decrypt(
                     $this->des[0]->encrypt(
@@ -267,7 +267,7 @@ class TripleDES extends DES
      */
     public function decrypt(string $ciphertext): string
     {
-        if ($this->mode_3cbc && strlen($this->key) > 8) {
+        if ($this->mode_3cbc && isset($this->key) && strlen($this->key) > 8) {
             return $this->unpad(
                 $this->des[0]->decrypt(
                     $this->des[1]->encrypt(

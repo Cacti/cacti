@@ -31,13 +31,18 @@ abstract class ASN1
 {
     /**
      * Loads a signature
+     *
+     * @return array{
+     *     r?: \phpseclib4\File\ASN1\Types\Integer|\phpseclib4\File\ASN1\MalformedData,
+     *     s?: \phpseclib4\File\ASN1\Types\Integer|\phpseclib4\File\ASN1\MalformedData,
+     * }
      */
     public static function load(string $sig): array
     {
         $decoded = Encoder::decodeBER($sig);
         $components = Encoder::map($decoded, Maps\DssSigValue::MAP);
 
-        return $components->toArray();
+        return $components->toArray(); // @phpstan-ignore method.notFound
     }
 
     /**
@@ -45,6 +50,6 @@ abstract class ASN1
      */
     public static function save(BigInteger $r, BigInteger $s): string
     {
-        return Encoder::encodeDER(compact('r', 's'), Maps\DssSigValue::MAP);
+        return Encoder::encodeDER(['r' => $r, 's' => $s], Maps\DssSigValue::MAP);
     }
 }
