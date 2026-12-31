@@ -1251,15 +1251,19 @@ function boost_process_local_data_ids(int $last_id, int $child, mixed $rrdtool_p
 				$buflen += strlen($item['timestamp']) + 1;
 			}
 
+			$scalar = is_numeric($value) || (function_exists('is_hexadecimal') && is_hexadecimal($value));
+
 			// single one value output
-			if ((is_numeric($value)) || ($value == 'U' && $item['rrd_name'] !== '')) {
-				$tv_tmpl[$item['rrd_name']] = $value;
-				$buflen += strlen(':' . $value);
-				$vals_in_buffer++;
-			} elseif ((function_exists('is_hexadecimal')) && (is_hexadecimal($value))) {
-				$tval                       = hexdec($value);
-				$tv_tmpl[$item['rrd_name']] = $tval;
-				$buflen += strlen(':' . $tval);
+			if ($scalar || ($item['rrd_name'] !== '' && !str_contains($value, ':'))) {
+				// a named source may still print name:value pairs, which the poller
+				// maps to the field; leave those to the multi-output branch
+				if (!$scalar && $value !== 'U') {
+					cacti_log(sprintf('WARNING: Invalid output! MULTI DS[%d] Encountered [%s] Expected [a number]', $item['local_data_id'], $value), true, 'POLLER');
+				}
+
+				$reading                    = poller_normalize_rrd_value($value);
+				$tv_tmpl[$item['rrd_name']] = $reading;
+				$buflen += strlen(':' . $reading);
 				$vals_in_buffer++;
 			} elseif (str_contains($value, ':')) {
 				// break out multiple value output to an array
@@ -1297,17 +1301,8 @@ function boost_process_local_data_ids(int $last_id, int $child, mixed $rrdtool_p
 								$rrd_tmpl .= ($rrd_tmpl != '' ? ':' : '') . $field;
 							}
 
-							if (is_numeric($matches[1]) || ($matches[1] == 'U')) {
-								$tv_tmpl[$field] = $matches[1];
-								$buflen += strlen(':' . $matches[1]);
-							} elseif ((function_exists('is_hexadecimal')) && (is_hexadecimal($matches[1]))) {
-								$tval            = hexdec($matches[1]);
-								$tv_tmpl[$field] = $tval;
-								$buflen += strlen(':' . $tval);
-							} else {
-								$tv_tmpl[$field] = 'U';
-								$buflen += 2;
-							}
+							$tv_tmpl[$field] = poller_normalize_rrd_value($matches[1]);
+							$buflen += strlen(':' . $tv_tmpl[$field]);
 
 							$vals_in_buffer++;
 						} else {
@@ -1341,24 +1336,15 @@ function boost_process_local_data_ids(int $last_id, int $child, mixed $rrdtool_p
 										$rrd_tmpl .= ($rrd_tmpl != '' ? ':' : '') . $field;
 									}
 
-									if (is_numeric($matches[1]) || ($matches[1] == 'U')) {
-										$tv_tmpl[$field] = $matches[1];
-										$buflen += strlen(':' . $matches[1]);
-									} elseif ((function_exists('is_hexadecimal')) && (is_hexadecimal($matches[1]))) {
-										$tval            = hexdec($matches[1]);
-										$tv_tmpl[$field] = $tval;
-										$buflen += strlen(':' . $tval);
-									} else {
-										$tv_tmpl[$field] = 'U';
-										$buflen += 2;
-									}
+									$tv_tmpl[$field] = poller_normalize_rrd_value($matches[1]);
+									$buflen += strlen(':' . $tv_tmpl[$field]);
 
 									boost_debug("Parsed MULTI output field '" .
 										$matches[0] .
 										"' [map " .
 										$matches[1] .
 										'->' .
-										$nt_rrd_field_names[$matches[1]] .
+										$field .
 										']');
 								}
 

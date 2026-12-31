@@ -38,7 +38,7 @@ foreach (['rrd_listed_folders', 'rrd_additional_folders', 'data_source_path_is_p
 	\cacti_fixture_source_function($root . '/lib/functions.php', $function, __NAMESPACE__);
 }
 
-load_rrd_functions('rrd_check_path', 'rrd_path_is_writable_location');
+load_rrd_functions('rrd_check_path', 'rrd_path_is_writable_location', 'rrdtool_file_exists', 'rrdtool_valid_ds_name', 'rrdtool_create_file');
 \cacti_fixture_source_function($root . '/lib/boost.php', 'boost_rrdtool_function_create', __NAMESPACE__);
 
 $run = static function (string $path) : array {

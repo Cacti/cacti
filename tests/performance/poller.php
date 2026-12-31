@@ -31,7 +31,7 @@ function perf_load(string $path, string $name) : bool {
 	$end      = strpos($source, "\nfunction ", $start + 1);
 	$function = substr($source, $start, $end === false ? null : $end - $start);
 	$map      = [
-		'process_poller_output', 'process_poller_output_batch', 'poller_acknowledge_output', 'poller_get_unused_data_source_names', 'poller_get_nt_rrd_field_names',
+		'process_poller_output', 'process_poller_output_batch', 'poller_acknowledge_output', 'poller_get_unused_data_source_names', 'poller_get_nt_rrd_field_names', 'poller_normalize_rrd_value', 'poller_rrd_field_rows',
 		'db_fetch_assoc', 'db_fetch_assoc_prepared', 'db_fetch_cell', 'db_execute', 'db_execute_prepared', 'db_in_clause', 'array_rekey',
 		'cacti_sizeof', 'is_hexadecimal', 'cacti_log', 'dsstats_poller_output', 'dsdebug_poller_output',
 		'api_plugin_hook_function', 'boost_poller_on_demand', 'rrdtool_function_update',
@@ -235,7 +235,7 @@ $config = ['library_path' => __DIR__ . '/fixtures'];
 $debug  = false;
 perf_assert(perf_load($root . '/lib/functions.php', 'is_hexadecimal'), 'Production hex parser is missing');
 
-foreach (['poller_get_unused_data_source_names', 'poller_get_nt_rrd_field_names', 'poller_acknowledge_output', 'process_poller_output_batch', 'process_poller_output'] as $name) {
+foreach (['poller_get_unused_data_source_names', 'poller_get_nt_rrd_field_names', 'poller_normalize_rrd_value', 'poller_rrd_field_rows', 'poller_acknowledge_output', 'process_poller_output_batch', 'process_poller_output'] as $name) {
 	$loaded = perf_load($root . '/lib/poller.php', $name);
 	perf_assert($loaded || $name !== 'process_poller_output', 'Production poller function is missing');
 }

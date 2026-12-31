@@ -2,18 +2,54 @@
 // Copyright (C) 2026 The Cacti Group. Licensed under GPL-2.0-or-later.
 $root     = getenv('CACTI_BOOST_SOURCE_ROOT') ?: dirname(__DIR__, 2);
 $scenario = $argv[1] ?? 'first';
-$writes   = $deletes = 0;
+$writes   = $deletes = $lookups = 0;
+$samples  = [];
+$logs     = [];
 require dirname(__DIR__) . '/Helpers/FixtureCoverage.php';
 require __DIR__ . '/ProbeLoader.php';
 
 function db_fetch_assoc_prepared($sql, $params = []) {
+	$scenario = $GLOBALS['scenario'];
+
+	if (str_contains($sql, 'dif.data_name')) {
+		$GLOBALS['lookups']++;
+
+		if ($scenario === 'named-pair') {
+			return [['data_name' => 'x', 'data_source_name' => 'in']];
+		}
+
+		return $scenario === 'mapping-failure' ? false : [
+			['data_name' => 'x', 'data_source_name' => 'in'],
+			['data_name' => in_array($scenario, ['orphan', 'fanout'], true) ? 'x' : 'y', 'data_source_name' => 'out'],
+		];
+	}
+
+	if (str_contains($sql, 'gti.task_item_id IS NULL')) {
+		if ($scenario === 'unused-all') {
+			return [['data_source_name' => 'in'], ['data_source_name' => 'out']];
+		}
+
+		return $scenario === 'unused-failure' ? false : ($scenario === 'orphan' ? [['data_source_name' => 'out']] : []);
+	}
+
+	if (in_array($scenario, ['multi', 'manual', 'orphan', 'fanout', 'mapping-failure', 'unused-failure', 'unused-all'], true)) {
+		$rows = [];
+
+		foreach (['x:0 y:4', 'y:FF x:2', 'y:broken', 'invalid'] as $i => $sample) {
+			$rows[] = ['local_data_id' => 1, 'data_template_id' => $scenario === 'manual' ? 0 : 1, 'timestamp' => 1700000000 + $i * 60, 'rrd_name' => '', 'output' => $sample];
+		}
+
+		return $rows;
+	}
+
 	if (!str_contains($sql, 'AS po')) {
 		return [];
 	}
 	$rows = [];
 
 	for ($i = 0; $i < 4; $i++) {
-		$rows[] = ['local_data_id'=>1, 'data_template_id'=>1, 'timestamp'=>1700000000 + $i * 60, 'rrd_name'=>'in', 'output'=>'42'];
+		$outputs = ['scalar' => ['0', 'broken', '', 'FF'], 'named-pair' => ['x:42', 'x:0', 'x:FF', 'x:broken']][$scenario] ?? array_fill(0, 4, '42');
+		$rows[]  = ['local_data_id'=>1, 'data_template_id'=>1, 'timestamp'=>1700000000 + $i * 60, 'rrd_name'=>'in', 'output'=>$outputs[$i]];
 	}
 
 	return $rows;
@@ -65,7 +101,8 @@ function boost_get_rrd_filename_and_template(...$args) {
 	return $GLOBALS['scenario'] === 'no-path' ? [] : ['rrd_path'=>'source.rrd', 'rrd_template'=>'in'];
 }
 function boost_rrdtool_function_update(...$args) {
-	$call = ++$GLOBALS['writes'];
+	$GLOBALS['samples'][] = [$args[2], trim($args[3])];
+	$call                 = ++$GLOBALS['writes'];
 
 	// An error that merely contains OK (here in the RRD file name) must still
 	// count as a rejection, so the acknowledgement test is an exact match.
@@ -85,6 +122,7 @@ function boost_error_handler(...$args) {
 function cacti_system_zone_set() {
 }
 function cacti_log(...$args) {
+	$GLOBALS['logs'][] = $args[0];
 }
 function boost_timer(...$args) {
 }
@@ -105,7 +143,10 @@ foreach (['BOOST_TIMER_START'=>0, 'BOOST_TIMER_END'=>1, 'POLLER_VERBOSITY_MEDIUM
 }
 define('CACTI_PATH_LIBRARY',__DIR__ . '/../performance/fixtures');
 
-foreach (['cacti_sizeof', 'cacti_count', 'array_rekey'] as $name) {
+probe_load($root . '/lib/poller.php', 'poller_normalize_rrd_value');
+probe_load($root . '/lib/poller.php', 'poller_rrd_field_rows');
+
+foreach (['cacti_sizeof', 'cacti_count', 'array_rekey', 'is_hexadecimal'] as $name) {
 	probe_load($root . '/lib/functions.php',$name);
 }
 probe_load($root . '/lib/boost.php','boost_process_poller_output');
@@ -115,4 +156,4 @@ $get_memory = false;
 // Acknowledging nothing succeeds without touching the database; the drain
 // itself never calls it with an empty result.
 $result = $scenario === 'ack-empty' ? (boost_delete_output_keys(1, []) ? 1 : -2) : boost_process_poller_output(1);
-print json_encode(['result'=>$result, 'writes'=>$writes, 'deletes'=>$deletes],JSON_THROW_ON_ERROR);
+print json_encode(['result'=>$result, 'writes'=>$writes, 'deletes'=>$deletes, 'samples'=>$samples, 'lookups'=>$lookups, 'logs'=>$logs],JSON_THROW_ON_ERROR);

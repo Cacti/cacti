@@ -45,7 +45,7 @@ function mkdir(string $path, int $mode, bool $recursive) : bool {
 	return true;
 }
 
-load_rrd_functions('rrd_check_path', 'rrd_is_realtime_cache_file', 'rrd_path_is_writable_location', 'rrdtool_file_exists', 'rrdtool_valid_ds_name', 'rrdtool_function_create');
+load_rrd_functions('rrd_check_path', 'rrd_is_realtime_cache_file', 'rrd_path_is_writable_location', 'rrdtool_file_exists', 'rrdtool_valid_ds_name', 'rrdtool_function_create', 'rrdtool_create_file');
 
 $run = static function (string $name, callable $create) : array {
 	$GLOBALS['probe']['path']    = CACTI_PATH_RRA . '/' . $name . '/ds_1.rrd';

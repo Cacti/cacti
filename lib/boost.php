@@ -1609,7 +1609,7 @@ function boost_process_poller_output(int $local_data_id, mixed $rrdtool_pipe = [
 		// create an array keyed off of each .rrd file
 		$time           = -1;
 		$outbuf         = '';
-		$multi_vals_set = false;
+		$field_map      = null;
 
 		$last_item = [
 			'local_data_id' => -1,
@@ -1619,7 +1619,6 @@ function boost_process_poller_output(int $local_data_id, mixed $rrdtool_pipe = [
 
 		// we are going to blow away all record if ok
 		$vals_in_buffer = 0;
-		$reset_template = false;
 
 		$upd_string_len = read_config_option('boost_rrd_update_string_length');
 
@@ -1651,16 +1650,25 @@ function boost_process_poller_output(int $local_data_id, mixed $rrdtool_pipe = [
 		cacti_log('The RRDpath is ' . $rrd_path, false, 'BOOST', POLLER_VERBOSITY_MEDIUM);
 		cacti_log('The RRDpath template is ' . $rrd_tmpl, false, 'BOOST', POLLER_VERBOSITY_MEDIUM);
 
-		$unused_data_source_names = array_rekey(
-			db_fetch_assoc_prepared('SELECT DISTINCT dtr.data_source_name, dtr.data_source_name
+		// On-demand reads cover just one source. Avoid loading the fleet-wide bulk cache.
+		$unused_data_source_names = [];
+
+		if (($results[0]['data_template_id'] ?? 0) > 0) {
+			$unused = db_fetch_assoc_prepared('SELECT DISTINCT dtr.data_source_name
 				FROM data_template_rrd AS dtr
 				LEFT JOIN graph_templates_item AS gti
 				ON dtr.id = gti.task_item_id
 				WHERE dtr.local_data_id = ?
 				AND gti.task_item_id IS NULL',
-				[$local_data_id]),
-			'data_source_name', 'data_source_name'
-		);
+				[$local_data_id]);
+
+			if ($unused === false) {
+				$updates_ok = false;
+				$results    = [];
+			} else {
+				$unused_data_source_names = array_column($unused, 'data_source_name', 'data_source_name');
+			}
+		}
 
 		boost_timer('results_cycle', BOOST_TIMER_START);
 
@@ -1708,192 +1716,77 @@ function boost_process_poller_output(int $local_data_id, mixed $rrdtool_pipe = [
 				$time = $item['timestamp'];
 			}
 
+			$scalar = is_numeric($value) || (function_exists('is_hexadecimal') && is_hexadecimal($value));
+
 			// single one value output
-			if ((is_numeric($value)) || ($value == 'U' && $item['rrd_name'] != '')) {
-				$output  = ':' . $value;
+			if ($scalar || ($item['rrd_name'] !== '' && !str_contains($value, ':'))) {
+				// a named source may still print name:value pairs, which the poller
+				// maps to the field; leave those to the multi-output branch
+				if (!$scalar && $value !== 'U') {
+					cacti_log(sprintf('WARNING: Invalid output! MULTI DS[%d] Encountered [%s] Expected [a number]', $item['local_data_id'], $value), false, 'POLLER');
+				}
+
+				$reading = poller_normalize_rrd_value($value);
+				$output  = ':' . $reading;
 				$outbuf .= $output;
 				$outlen += strlen($output);
 				$vals_in_buffer++;
-			} elseif ((function_exists('is_hexadecimal')) && (is_hexadecimal($value))) {
-				$output  = ':' . hexdec($value);
-				$outbuf .= $output;
-				$outlen += strlen($output);
-				$vals_in_buffer++;
-			} elseif (str_contains($value, ':')) {
-				$values = preg_split('/\s+/', $value);
-
-				if (!$multi_vals_set) {
-					if ($item['data_template_id'] > 0) {
-						$rrd_field_names = array_rekey(
-							db_fetch_assoc_prepared('SELECT DISTINCT dtr.data_source_name, dif.data_name
-								FROM graph_templates_item AS gti
-								INNER JOIN data_template_rrd AS dtr
-								ON gti.task_item_id = dtr.id
-								INNER JOIN data_input_fields AS dif
-								ON dtr.data_input_field_id = dif.id
-								WHERE dtr.local_data_id = ?',
-								[$item['local_data_id']]),
-							'data_name', 'data_source_name'
-						);
-
-						$unused_data_source_names = array_rekey(
-							db_fetch_assoc_prepared('SELECT DISTINCT dtr.data_source_name, dtr.data_source_name
-								FROM data_template_rrd AS dtr
-								LEFT JOIN graph_templates_item AS gti
-								ON dtr.id = gti.task_item_id
-								WHERE dtr.local_data_id = ? AND gti.task_item_id IS NULL',
-								[$item['local_data_id']]),
-							'data_source_name', 'data_source_name'
-						);
-					} else {
-						$rrd_field_names = array_rekey(
-							db_fetch_assoc_prepared('SELECT DISTINCT dtr.data_source_name, dif.data_name
-								FROM data_template_rrd AS dtr
-								INNER JOIN data_input_fields AS dif
-								ON dtr.data_input_field_id = dif.id
-								WHERE dtr.local_data_id = ?',
-								[$item['local_data_id']]),
-							'data_name', 'data_source_name'
-						);
-
-						$unused_data_source_names = array_rekey(
-							db_fetch_assoc_prepared('SELECT DISTINCT dtr.data_source_name, dtr.data_source_name
-								FROM data_template_rrd AS dtr
-								LEFT JOIN graph_templates_item AS gti
-								ON dtr.id = gti.task_item_id
-								WHERE dtr.local_data_id = ? AND gti.task_item_id IS NULL',
-								[$item['local_data_id']]),
-							'data_source_name', 'data_source_name'
-						);
-					}
-
-					$rrd_tmpl = '';
-				}
-
-				$first_tmpl = true;
-				$multi_ok   = false;
-
-				if (cacti_sizeof($values)) {
-					foreach (($values ?: []) as $value) {
-						$matches = explode(':', $value);
-
-						if (isset($rrd_field_names[$matches[0]])) {
-							$field = $rrd_field_names[$matches[0]];
-
-							if (cacti_sizeof($unused_data_source_names) && isset($unused_data_source_names[$field])) {
-								continue;
-							}
-
-							$multi_ok = true;
-
-							if (!$multi_vals_set) {
-								if (!$first_tmpl) {
-									$rrd_tmpl .= ':';
-								}
-
-								$rrd_tmpl .= $rrd_field_names[$matches[0]];
-								$first_tmpl = false;
-							}
-
-							if (is_numeric($matches[1]) || ($matches[1] == 'U')) {
-								$output  = ':' . $matches[1];
-								$outbuf .= $output;
-								$outlen += strlen($output);
-							} elseif ((function_exists('is_hexadecimal')) && (is_hexadecimal($matches[1]))) {
-								$output  = ':' . hexdec($matches[1]);
-								$outbuf .= $output;
-								$outlen += strlen($output);
-							} else {
-								$output  = ':U';
-								$outbuf .= $output;
-								$outlen += strlen($output);
-							}
-
-							$vals_in_buffer++;
-						}
-					}
-				}
-
-				// we only want to process the template and gather the fields once
-				$multi_vals_set = true;
-
-				if ($multi_ok) {
-					$vals_in_buffer++;
-				}
 			} else {
-				if (!$multi_vals_set) {
-					if ($item['data_template_id'] > 0) {
-						$rrd_field_names = array_rekey(
-							db_fetch_assoc_prepared('SELECT DISTINCT dtr.data_source_name, dif.data_name
-								FROM graph_templates_item AS gti
-								INNER JOIN data_template_rrd AS dtr
-								ON gti.task_item_id = dtr.id
-								INNER JOIN data_input_fields AS dif
-								ON dtr.data_input_field_id = dif.id
-								WHERE dtr.local_data_id = ?',
-								[$item['local_data_id']]),
-							'data_name', 'data_source_name'
-						);
+				if ($field_map === null) {
+					// Establish the output order once. A failed metadata lookup must leave the rows for retry.
+					$rows = poller_rrd_field_rows($local_data_id);
 
-						$unused_data_source_names = array_rekey(
-							db_fetch_assoc_prepared('SELECT DISTINCT dtr.data_source_name, dtr.data_source_name
-								FROM data_template_rrd AS dtr
-								LEFT JOIN graph_templates_item AS gti
-								ON dtr.id = gti.task_item_id
-								WHERE dtr.local_data_id = ? AND gti.task_item_id IS NULL',
-								[$item['local_data_id']]),
-							'data_source_name', 'data_source_name'
-						);
-					} else {
-						$rrd_field_names = array_rekey(
-							db_fetch_assoc_prepared('SELECT DISTINCT dtr.data_source_name, dif.data_name
-								FROM data_template_rrd AS dtr
-								INNER JOIN data_input_fields AS dif
-								ON dtr.data_input_field_id = dif.id
-								WHERE dtr.local_data_id = ?',
-								[$item['local_data_id']]),
-							'data_name', 'data_source_name'
-						);
+					if ($rows === false) {
+						$updates_ok     = false;
+						$vals_in_buffer = 0;
 
-						$unused_data_source_names = array_rekey(
-							db_fetch_assoc_prepared('SELECT DISTINCT dtr.data_source_name, dtr.data_source_name
-								FROM data_template_rrd AS dtr
-								LEFT JOIN graph_templates_item AS gti
-								ON dtr.id = gti.task_item_id
-								WHERE dtr.local_data_id = ? AND gti.task_item_id IS NULL',
-								[$item['local_data_id']]),
-							'data_source_name', 'data_source_name'
-						);
+						break;
 					}
 
-					$rrd_tmpl = '';
+					$defaults  = [];
+					$field_map = [];
+
+					foreach ($rows as $row) {
+						$field = $row['data_source_name'];
+
+						if (!isset($unused_data_source_names[$field])) {
+							$field_map[$row['data_name']][] = $field;
+							$defaults[$field]               = 'U';
+						}
+					}
+
+					if (!$defaults) {
+						$updates_ok     = false;
+						$vals_in_buffer = 0;
+
+						break;
+					}
+
+					$rrd_tmpl = implode(':', array_keys($defaults));
 				}
 
-				$expected = '';
+				if (!str_contains($value, ':')) {
+					cacti_log(sprintf('WARNING: Invalid output! MULTI DS[%d] Encountered [%s] Expected [%s]', $item['local_data_id'], $value, implode(':value ', array_keys($field_map)) . ':value'), false, 'POLLER');
+				}
 
-				// TODO: This is legacy code that does not get used. Find out why its still here.
-				$nt_rrd_field_names = [];
+				$sample = $defaults;
 
-				if (cacti_sizeof($nt_rrd_field_names) > 0) {
-					foreach ($nt_rrd_field_names as $field) { // @phpstan-ignore-line
-						if (cacti_sizeof($unused_data_source_names) && isset($unused_data_source_names[$field])) {
-							continue;
+				foreach (preg_split('/\s+/', $value) ?: [] as $pair) {
+					$parts = explode(':', $pair);
+
+					if (count($parts) === 2 && isset($field_map[$parts[0]])) {
+						$reading = poller_normalize_rrd_value($parts[1]);
+
+						foreach ($field_map[$parts[0]] as $field) {
+							$sample[$field] = $reading;
 						}
-
-						$expected .= ($expected != '' ? ' ' : '') . "$field:value";
-
-						if ($reset_template) {
-							$rrd_tmpl .= ($rrd_tmpl != '' ? ':' : '') . $field;
-						}
-
-						$tv_tmpl[$field] = 'U';
 					}
 				}
 
-				cacti_log(sprintf('WARNING: Invalid output! MULTI DS[%d] Encountered [%s] Expected [%s]', $item['local_data_id'], $value, $expected), false, 'POLLER');
-
+				$output  = ':' . implode(':', $sample);
+				$outbuf .= $output;
+				$outlen += strlen($output);
 				$vals_in_buffer++;
-				$multi_vals_set = true;
 			}
 
 			// remember what we actually processed so the duplicate
@@ -2324,206 +2217,16 @@ function boost_expand_stream_rrd_path(int $local_data_id, string $stored) : stri
  *               or the result of the RRDTool execution.
  */
 function boost_rrdtool_function_create(int $local_data_id, bool $show_source, mixed $rrdtool_pipe) : mixed {
-	global $consolidation_functions, $data_source_types;
-
-	include(CACTI_PATH_INCLUDE . '/global_arrays.php');
-
-	$data_source_path = get_data_source_path($local_data_id, true);
-
-	if (!rrd_path_is_writable_location($data_source_path, 'BOOST')) {
-		return false;
-	}
-
-	/* ok, if that passes lets check to make sure an rra does not already
-	exist, the last thing we want to do is overwrite data! */
-	if ($show_source != true) {
-		if (read_config_option('storage_location')) {
-			$file_exists = rrdtool_execute('file_exists ' . cacti_escapeshellarg($data_source_path), true, RRDTOOL_OUTPUT_BOOLEAN, $rrdtool_pipe, 'POLLER');
-		} else {
-			$file_exists = file_exists($data_source_path);
-		}
-
-		if ($file_exists == true) {
-			return -1;
-		}
-	}
-
-	/**
-	 * the first thing we must do is make sure there is at least one
-	 * rra associated with this data source... *
-	 *
-	 * UPDATE: As of version 0.6.6, we are splitting this up into two
-	 * SQL strings because of the multiple DS per RRD support. This is
-	 * not a big deal however since this function gets called once per
-	 * data source
-	 */
-	$rras = db_fetch_assoc_prepared('SELECT
-		dtd.rrd_step, dsp.x_files_factor, dspr.steps, dspr.rows,
-		dspc.consolidation_function_id,
-		(dspr.rows * dspr.steps) AS rra_order
-		FROM data_template_data AS dtd
-		LEFT JOIN data_source_profiles AS dsp
-		ON dtd.data_source_profile_id=dsp.id
-		LEFT JOIN data_source_profiles_rra AS dspr
-		ON dtd.data_source_profile_id=dspr.data_source_profile_id
-		LEFT JOIN data_source_profiles_cf AS dspc
-		ON dtd.data_source_profile_id=dspc.data_source_profile_id
-		WHERE dtd.local_data_id = ?
-		AND (dspr.steps IS NOT NULL OR dspr.rows IS NOT NULL)
-		ORDER BY dspc.consolidation_function_id, rra_order', [$local_data_id]);
-
-	/* if we find that this DS has no RRA associated; get out.  This would
-	 * indicate that a data sources has been deleted
-	 */
-	if (cacti_sizeof($rras) <= 0) {
-		return false;
-	}
-
-	// create the "--step" line
-	$create_ds = RRD_NL . '--start 0 --step ' . $rras[0]['rrd_step'] . ' ' . RRD_NL;
-
-	/**
-	 * We have to check for Non-Templated Data Source first as they may not include
-	 * a graph.  So, for that case, we need the RRDfile to include all data sources
-	 */
-	$data_template_id = db_fetch_cell_prepared('SELECT data_template_id
-		FROM data_local
-		WHERE id = ?',
-		[$local_data_id]);
-
-	if ($data_template_id > 0) {
-		$data_sources = db_fetch_assoc_prepared('SELECT DISTINCT dtr.id, dtr.data_source_name, dtr.rrd_heartbeat,
-			dtr.rrd_minimum, dtr.rrd_maximum, dtr.data_source_type_id
-			FROM data_template_rrd AS dtr
-			INNER JOIN graph_templates_item AS gti
-			ON dtr.id = gti.task_item_id
-			WHERE dtr.local_data_id = ?
-			ORDER BY local_data_template_rrd_id',
-			[$local_data_id]);
-	} else {
-		$data_sources = db_fetch_assoc_prepared('SELECT DISTINCT dtr.id, dtr.data_source_name, dtr.rrd_heartbeat,
-			dtr.rrd_minimum, dtr.rrd_maximum, dtr.data_source_type_id
-			FROM data_template_rrd AS dtr
-			WHERE dtr.local_data_id = ?
-			ORDER BY local_data_template_rrd_id',
-			[$local_data_id]);
-	}
-
-	/**
-	 * ONLY make a new DS entry if:
-	 *
-	 * - There are multiple data sources and this item is not the main one.
-	 * - There are only one data source (then use it)
-	 */
-	if (cacti_sizeof($data_sources)) {
-		foreach ($data_sources as $data_source) {
-			// use the cacti ds name by default or the user defined one, if entered
-			$data_source_name = get_data_source_item_name($data_source['id']);
-
-			if (empty($data_source['rrd_maximum'])) {
-				// in case no maximum is given, use "Undef" value
-				$data_source['rrd_maximum'] = 'U';
-			} elseif (str_contains($data_source['rrd_maximum'], '|query_')) {
-				$data_local = db_fetch_row_prepared('SELECT * FROM data_local WHERE id = ?', [$local_data_id]);
-
-				$speed = rrdtool_function_interface_speed($data_local);
-
-				if ($data_source['rrd_maximum'] == '|query_ifSpeed|' || $data_source['rrd_maximum'] == '|query_ifHighSpeed|') {
-					$data_source['rrd_maximum'] = $speed;
-				} else {
-					$data_source['rrd_maximum'] = substitute_snmp_query_data($data_source['rrd_maximum'],$data_local['host_id'], $data_local['snmp_query_id'], $data_local['snmp_index']);
-				}
-			} elseif (($data_source['rrd_maximum'] != 'U') && (int)$data_source['rrd_maximum'] <= (int)$data_source['rrd_minimum']) {
-				// max > min required, but take care of an "Undef" value
-				$data_source['rrd_maximum'] = (int)$data_source['rrd_minimum'] + 1;
-			}
-
-			// min==max==0 won't work with rrdtool
-			if ($data_source['rrd_minimum'] == 0 && $data_source['rrd_maximum'] == 0) {
-				$data_source['rrd_maximum'] = 'U';
-			}
-
-			$create_ds .= "DS:$data_source_name:" . $data_source_types[$data_source['data_source_type_id']] . ':' . $data_source['rrd_heartbeat'] . ':' . $data_source['rrd_minimum'] . ':' . $data_source['rrd_maximum'] . RRD_NL;
-		}
-	}
-
-	$create_rra = '';
-
-	// loop through each available RRA for this DS
-	foreach ($rras as $rra) {
-		$create_rra .= 'RRA:' . $consolidation_functions[$rra['consolidation_function_id']] . ':' . $rra['x_files_factor'] . ':' . $rra['steps'] . ':' . $rra['rows'] . RRD_NL;
-	}
-
-	if (CACTI_SERVER_OS != 'win32') {
-		$owner_id = fileowner(CACTI_PATH_RRA);
-		$group_id = filegroup(CACTI_PATH_RRA);
-	}
-
-	/**
-	 * check for structured path configuration, if in place verify directory
-	 * exists and if not create it.
-	 */
-	if (read_config_option('extended_paths') == 'on') {
-		if (read_config_option('storage_location') > 0) {
-			if (rrdtool_execute('is_dir ' . cacti_escapeshellarg(dirname($data_source_path)), true, RRDTOOL_OUTPUT_BOOLEAN, $rrdtool_pipe, 'BOOST') === false) {
-				if (rrdtool_execute('mkdir ' . cacti_escapeshellarg(dirname($data_source_path)), true, RRDTOOL_OUTPUT_BOOLEAN, $rrdtool_pipe, 'BOOST') === false) {
-					cacti_log("ERROR: Unable to create directory '" . dirname($data_source_path) . "'", false);
-				}
-			}
-		} elseif (!is_dir(dirname($data_source_path))) {
-			if (CACTI_WEB == false || is_writable(CACTI_PATH_RRA)) {
-				if (mkdir(dirname($data_source_path), 0775, true)) {
-					if (CACTI_SERVER_OS != 'win32' && posix_getuid() == 0) {
-						$success  = true;
-						$paths    = explode('/', str_replace(CACTI_PATH_RRA, '/', dirname($data_source_path)));
-						$spath    = '';
-
-						foreach ($paths as $path) {
-							if ($path == '') {
-								continue;
-							}
-
-							$spath .= '/' . $path;
-
-							$powner_id = fileowner(CACTI_PATH_RRA . $spath);
-							$pgroup_id = fileowner(CACTI_PATH_RRA . $spath);
-
-							if ($powner_id != $owner_id) {
-								$success = $owner_id !== false && chown(CACTI_PATH_RRA . $spath, $owner_id);
-							}
-
-							if ($pgroup_id != $group_id && $success) {
-								$success = $group_id !== false && chgrp(CACTI_PATH_RRA . $spath, $group_id);
-							}
-
-							if (!$success) {
-								cacti_log("ERROR: Unable to set directory permissions for '" . CACTI_PATH_RRA . $spath . "'", false);
-
-								break;
-							}
-						}
-					}
-				} else {
-					cacti_log("ERROR: Unable to create directory '" . dirname($data_source_path) . "'", false);
-				}
-			} else {
-				cacti_log("WARNING: Poller has not created structured path '" . dirname($data_source_path) . "' yet.", false);
-			}
-		}
-	}
-
-	if ($show_source == true) {
-		return read_config_option('path_rrdtool') . ' create' . RRD_NL . "$data_source_path$create_ds$create_rra";
-	} else {
-		$success = rrdtool_execute('create ' . cacti_escapeshellarg($data_source_path) . " $create_ds$create_rra", false, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'BOOST');
-
-		if (CACTI_SERVER_OS != 'win32' && posix_getuid() == 0) {
-			chown($data_source_path, (int) $owner_id);
-			chgrp($data_source_path, (int) $group_id);
-		}
-
-		return $success;
-	}
+	// Boost creates files in bulk, so it stays quiet and keeps its own maximum defaults
+	return rrdtool_create_file($local_data_id, $show_source, $rrdtool_pipe, [
+		'log_context'           => 'BOOST',
+		'check_context'         => 'BOOST',
+		'log_to_stdout'         => false,
+		'log_missing_rras'      => false,
+		'quote_preview_path'    => false,
+		'empty_maximum_unknown' => true,
+		'gauge_maximum_unknown' => false,
+	]);
 }
 
 /**
@@ -2535,15 +2238,10 @@ function boost_rrdtool_function_create(int $local_data_id, bool $show_source, mi
  * @param string &$rrd_update_values  The values to update the RRD file with (passed by reference).
  * @param mixed  $rrdtool_pipe        Optional. The RRDTool pipe resource for communication.
  *
- * @return string Returns 'OK' on successful update or if the RRD file is invalid or missing.
+ * @return string 'OK' when the samples were stored or can be dropped because the data source was removed
+ *                or its folder is refused, otherwise the error, so that the caller keeps the samples.
  */
 function boost_rrdtool_function_update(int $local_data_id, string $rrd_path, string $rrd_update_template, string &$rrd_update_values, mixed $rrdtool_pipe = null) : string {
-	// lets count the number of rrd files processed
-	$rrds_processed = 0;
-
-	// let's check for deleted Data Sources
-	$valid_entry = true;
-
 	/* check for an empty rrd_path
 	 * this can happen when you've removed a data source
 	 * while boost is running
@@ -2560,13 +2258,7 @@ function boost_rrdtool_function_update(int $local_data_id, string $rrd_path, str
 	}
 
 	// create the rrd if one does not already exist
-	if (read_config_option('storage_location')) {
-		$file_exists = rrdtool_execute('file_exists ' . cacti_escapeshellarg($rrd_path), true, RRDTOOL_OUTPUT_BOOLEAN, $rrdtool_pipe, 'BOOST');
-	} else {
-		$file_exists = file_exists($rrd_path);
-	}
-
-	if ($file_exists == false) {
+	if (!rrdtool_file_exists($rrd_path, $rrdtool_pipe, 'BOOST')) {
 		$ds_exists = db_fetch_assoc_prepared('SELECT id FROM data_local WHERE id = ?', [$local_data_id]);
 
 		if ($ds_exists === false) {
@@ -2575,34 +2267,25 @@ function boost_rrdtool_function_update(int $local_data_id, string $rrd_path, str
 
 		// Check for a Data Source that has been removed
 		if ($ds_exists) {
-			$valid_entry = boost_rrdtool_function_create($local_data_id, false, $rrdtool_pipe);
+			// an error keeps the samples queued, so that a later run can create the RRDfile
+			if (boost_rrdtool_function_create($local_data_id, false, $rrdtool_pipe) === false) {
+				return 'ERROR: Unable to create the RRDfile';
+			}
 		} else {
 			return 'OK';
 		}
 	}
 
-	if ($valid_entry) {
-		if ($rrd_update_template !== '') {
-			boost_debug("update $rrd_path --skip-past-updates --template $rrd_update_template $rrd_update_values");
+	$fields = $rrd_update_template === '' ? '' : " --template $rrd_update_template";
+	boost_debug("update $rrd_path --skip-past-updates$fields $rrd_update_values");
 
-			$result = rrdtool_execute('update ' . cacti_escapeshellarg($rrd_path) . " --skip-past-updates --template $rrd_update_template $rrd_update_values", false, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'BOOST');
+	$command = 'update ' . cacti_escapeshellarg($rrd_path) . " --skip-past-updates$fields $rrd_update_values";
+	$result  = rrdtool_update_values($local_data_id, $rrd_path, $rrd_update_template, $command, $rrdtool_pipe, true);
 
-			if ($result === false && rrdtool_add_missing_ds($local_data_id, $rrd_path, $rrd_update_template, 'BOOST')) {
-				$result = rrdtool_execute('update ' . cacti_escapeshellarg($rrd_path) . " --skip-past-updates --template $rrd_update_template $rrd_update_values", false, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'BOOST');
-			}
-		} else {
-			boost_debug("update $rrd_path --skip-past-updates $rrd_update_values");
-
-			$result = rrdtool_execute('update ' . cacti_escapeshellarg($rrd_path) . " --skip-past-updates $rrd_update_values", false, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'BOOST');
-		}
-
-		// --skip-past-updates already accepts samples at or behind the last
-		// update, so a retried shard succeeds and any error here is real.
-		if ($result === false || preg_match('/(?:^|\b)(?:ERROR|Error)(?::|\b)/', trim((string) $result))) {
-			return is_string($result) && $result !== '' ? $result : 'ERROR: RRDtool did not acknowledge the update';
-		}
-
-		return 'OK';
+	// --skip-past-updates already accepts samples at or behind the last
+	// update, so a retried shard succeeds and any error here is real.
+	if ($result === false || preg_match('/(?:^|\b)(?:ERROR|Error)(?::|\b)/', trim((string) $result))) {
+		return is_string($result) && $result !== '' ? $result : 'ERROR: RRDtool did not acknowledge the update';
 	}
 
 	return 'OK';
