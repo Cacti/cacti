@@ -95,3 +95,71 @@ test('a NUT UPS without time on battery reports 0 on line power and U on battery
 		'on_battery:1 time_on_batt:U',
 	));
 });
+
+test('the script server returns only current readings from one UPS', function (string $case, string $value) {
+	expect(ss_upsd_fixture()['load'][$case])->toBe('loadpct:' . $value);
+})->with(array(
+	'one missed poll'            => array('limit', '20'),
+	'past two intervals'         => array('expired', 'U'),
+	'future sample'              => array('future', 'U'),
+	'no sample time'             => array('unknown', 'U'),
+	'failed poll'                => array('failed', 'U'),
+	'awaiting first poll'        => array('pending', 'U'),
+	'no stats row'               => array('missing', 'U'),
+	'zero load on battery'       => array('battery', '0'),
+	'second owner without stats' => array('conflict', 'U'),
+	'fresh value after recovery' => array('recovered', '87'),
+));
+
+test('a reading is judged by what the installed UPS Monitor version stores', function (string $case, string $old, string $new) {
+	/* a table of an unknown version gets the rules of the newer one */
+	expect(ss_upsd_fixture()['plugin'][$case])->toBe(array('1.x' => 'loadpct:' . $old, '2.x' => 'loadpct:' . $new, 'unknown' => 'loadpct:' . $new));
+})->with(array(
+	'SNMP UPS that answers, update time never written'    => array('snmp healthy', '20', 'U'),
+	'SNMP UPS that answers, with an error from before'    => array('snmp old error', '20', 'U'),
+	'SNMP UPS that did not answer'                        => array('snmp failed', 'U', 'U'),
+	'SNMP UPS that is no longer polled'                   => array('snmp stopped', 'U', 'U'),
+	'SNMP UPS that timed out, taken for an answer'        => array('snmp timeout', 'U', 'U'),
+	'SNMP UPS that timed out, last listed name cut'       => array('snmp cut list', 'U', 'U'),
+	'SNMP UPS that lacks some values'                     => array('snmp some skipped', '20', '20'),
+	'SNMP UPS that did not give the load once'            => array('snmp first miss', 'U', 'U'),
+	'network UPS that answers, with an error from before' => array('network recovered', '20', '20'),
+	'network UPS on battery, with an error from before'   => array('network battery', '20', 'U'),
+	'network UPS that failed after a reading on mains'    => array('network failed', 'U', 'U'),
+	'network UPS that failed after a reading as slave'    => array('network slave', 'U', 'U'),
+	'network UPS lost on battery for two intervals'       => array('network lost', 'U', 'U'),
+	'network UPS that was an SNMP UPS before'             => array('network old list', '20', '20'),
+));
+
+test('an SNMP value that the UPS did not give is unknown and the others stay', function () {
+	$unknown = array();
+
+	foreach (ss_upsd_fixture()['skipped'] as $name => $results) {
+		preg_match_all('/(\w+):U/', implode(' ', $results), $found);
+
+		$fields = array_values(array_unique($found[1]));
+		sort($fields);
+		$unknown[$name] = implode(',', array_diff($fields, array('humidity')));
+	}
+
+	expect(array_filter($unknown))->toBe(array(
+		'AMBTEMP'  => 'ambient_temp',
+		'BATTV'    => 'batt_volts',
+		'BCHARGE'  => 'batt_charge',
+		'HITRANS'  => 'high_transfer',
+		'ITEMP'    => 'internal_temp',
+		'LINEFREQ' => 'frequency',
+		'LINEV'    => 'line_volts',
+		'LOADPCT'  => 'load_watts,loadpct',
+		'LOTRANS'  => 'low_transfer',
+		'MAXLINEV' => 'max_line_volts',
+		'MINLINEV' => 'min_line_volts',
+		'NOMBATTV' => 'nominal_batt_volts',
+		'NOMINV'   => 'nominal_volts',
+		'NOMPOWER' => 'load_watts,nominal_power',
+		'OUTPUTV'  => 'output_volts',
+		'STATUS'   => 'on_battery',
+		'TIMELEFT' => 'timeleft',
+		'TONBATT'  => 'time_on_batt',
+	));
+});
