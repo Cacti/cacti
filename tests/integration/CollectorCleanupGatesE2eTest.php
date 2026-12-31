@@ -852,20 +852,28 @@ test('rrdcleaner.php POST-gates bulk queue actions over HTTP and poller_maintena
 		$cookie_jar = $env['base'] . '/rrd.cookies';
 		$token      = collector_e2e_login($server['port'], 1, $cookie_jar);
 
-		// 1. Page buttons must post remall/arcall with csrfMagicToken instead of GET navigation.
+		// 1. Page buttons must post remall/arcall/rescan with csrfMagicToken instead of GET navigation.
 		$page = collector_e2e_http($server['port'], 'GET', '/cacti/rrdcleaner.php', $cookie_jar);
 
 		expect($page['status'])->toBe(200)
-			->and($page['body'])->toContain("postUrl({ url: 'rrdcleaner.php?action=remall&raction=3&clear=1'")
+			->and($page['body'])->toContain("postUrl({ url: 'rrdcleaner.php?action=remall&raction=1&clear=1'")
 			->and($page['body'])->toContain("postUrl({ url: 'rrdcleaner.php?action=arcall&raction=3&clear=1'")
 			->and($page['body'])->toContain('__csrf_magic: csrfMagicToken')
-			->and($page['body'])->toContain('rrdcleaner.php?action=rescan')
+			->and($page['body'])->toContain("postUrl({ url: 'rrdcleaner.php?action=rescan' }, { __csrf_magic: csrfMagicToken })")
+			->and($page['body'])->not->toContain("loadUrl({ url: 'rrdcleaner.php?action=rescan")
 			->and($page['body'])->toContain('</html>')
 			->and($page['body'])->not->toContain('Fatal error')
 			->and($page['body'])->not->toContain('PDOException');
 
-		// 2. GET remall and GET arcall must return 405 Allow: POST and leave queue untouched.
-		foreach (['remall&raction=1', 'arcall&raction=3'] as $query) {
+		// Steps 4 and 5 send the request of each button as the page wrote it, so a button
+		// that names the other action shows in what happens to the files in step 7.
+		preg_match_all("/postUrl\(\{ url: '(rrdcleaner\.php\?action=(remall|arcall)&[^']*)'/", $page['body'], $sent);
+		$button = array_combine($sent[2], $sent[1]);
+
+		expect(array_keys($button))->toEqualCanonicalizing(['remall', 'arcall']);
+
+		// 2. GET remall, arcall, rescan and restart must return 405 Allow: POST and leave queue and inventory untouched.
+		foreach (['remall&raction=1', 'arcall&raction=3', 'rescan', 'restart'] as $query) {
 			$get_resp = collector_e2e_http($server['port'], 'GET', '/cacti/rrdcleaner.php?action=' . $query . '&clear=1', $cookie_jar);
 
 			expect($get_resp['status'])->toBe(405)
@@ -888,11 +896,11 @@ test('rrdcleaner.php POST-gates bulk queue actions over HTTP and poller_maintena
 
 		$token = collector_e2e_login($server['port'], 1, $cookie_jar);
 
-		// 4. POST remall with valid CSRF token queues delete_me.rrd (action=1) and clears purge_temp.
+		// 4. The Delete All request with valid CSRF token queues delete_me.rrd (action=1) and clears purge_temp.
 		$post_remall = collector_e2e_http(
 			$server['port'],
 			'POST',
-			'/cacti/rrdcleaner.php?action=remall&raction=1&clear=1',
+			'/cacti/' . $button['remall'],
 			$cookie_jar,
 			['__csrf_magic' => $token]
 		);
@@ -904,14 +912,14 @@ test('rrdcleaner.php POST-gates bulk queue actions over HTTP and poller_maintena
 			->and((int) $pdo->query('SELECT COUNT(*) FROM data_source_purge_temp WHERE in_cacti = 0')->fetchColumn())->toBe(0)
 			->and((int) $pdo->query("SELECT action FROM data_source_purge_action WHERE name = 'delete_me.rrd'")->fetchColumn())->toBe(1);
 
-		// 5. Seed archive_me.rrd and queue it via POST arcall (action=3).
+		// 5. Seed archive_me.rrd and queue it with the Archive All request (action=3).
 		$pdo->exec("INSERT INTO data_source_purge_temp (name_cache, local_data_id, name, size, last_mod, in_cacti, data_template_id)
 			VALUES ('Unused Archive', 0, 'archive_me.rrd', 4096, '2026-01-01 00:00:00', 0, 0)");
 
 		$post_arcall = collector_e2e_http(
 			$server['port'],
 			'POST',
-			'/cacti/rrdcleaner.php?action=arcall&raction=3&clear=1',
+			'/cacti/' . $button['arcall'],
 			$cookie_jar,
 			['__csrf_magic' => $token]
 		);
@@ -921,6 +929,13 @@ test('rrdcleaner.php POST-gates bulk queue actions over HTTP and poller_maintena
 			->and($post_arcall['body'])->not->toContain('Fatal error')
 			->and($post_arcall['body'])->not->toContain('PDOException')
 			->and((int) $pdo->query("SELECT action FROM data_source_purge_action WHERE name = 'archive_me.rrd'")->fetchColumn())->toBe(3);
+
+		// 5b. POST rescan with a valid token, sent as the Rescan button sends it, is not refused and draws the page.
+		$post_rescan = collector_e2e_http($server['port'], 'POST', '/cacti/rrdcleaner.php', $cookie_jar, ['action' => 'rescan', '__csrf_magic' => $token]);
+
+		expect($post_rescan['status'])->not->toBeIn([403, 405])
+			->and($post_rescan['body'])->toContain('</html>')
+			->and($post_rescan['body'])->not->toContain('Fatal error');
 
 		// 6. Also queue a <path_rra> entry and three out-of-root attack entries directly in data_source_purge_action.
 		$pdo->exec("INSERT INTO data_source_purge_action (name, local_data_id, action) VALUES
@@ -948,6 +963,7 @@ test('rrdcleaner.php POST-gates bulk queue actions over HTTP and poller_maintena
 			->and(file_exists($rra . '/placeholder_delete.rrd'))->toBeFalse()
 			->and(file_exists($rra . '/archive_me.rrd'))->toBeFalse()
 			->and(file_exists($rra . '/archive/archive_me.rrd'))->toBeTrue()
+			->and(file_exists($rra . '/archive/delete_me.rrd'))->toBeFalse()
 			->and(file_exists($base . '/outside_traversal.rrd'))->toBeTrue()
 			->and(file_exists($base . '/outside_symlink.rrd'))->toBeTrue()
 			->and(file_exists($env['root'] . '/README.md'))->toBeTrue()

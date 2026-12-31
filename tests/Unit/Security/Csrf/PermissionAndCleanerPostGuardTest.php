@@ -13,9 +13,10 @@
 */
 
 /*
- * Removing a user or group permission row, and queueing every unknown RRDfile
- * for deletion or archiving, change stored data. Each must arrive as a POST
- * with a valid token, and the cleaner's own buttons must send that request.
+ * Removing a user or group permission row, queueing every unknown RRDfile for
+ * deletion or archiving, and rebuilding the cleaner's file inventory change
+ * stored data. Each must arrive as a POST with a valid token, and the cleaner's
+ * own buttons must send that request.
  * The probe runs each page's controller block behind the real POST check.
  */
 
@@ -32,6 +33,7 @@ test('a GET never reaches the guarded handler', function (string $page) use ($po
 	'user permissions'  => ['user_admin.php'],
 	'group permissions' => ['user_group_admin.php'],
 	'rrd cleaner'       => ['rrdcleaner.php'],
+	'rrd cleaner scan'  => ['rrdcleaner.php:scan'],
 ]);
 
 test('a POST without a valid token never reaches the guarded handler', function (string $page) use ($post_guard_probe) {
@@ -43,6 +45,7 @@ test('a POST without a valid token never reaches the guarded handler', function 
 	'user permissions'  => ['user_admin.php'],
 	'group permissions' => ['user_group_admin.php'],
 	'rrd cleaner'       => ['rrdcleaner.php'],
+	'rrd cleaner scan'  => ['rrdcleaner.php:scan'],
 ]);
 
 test('a POST with a valid token reaches the handler', function () use ($post_guard_probe) {
@@ -50,7 +53,8 @@ test('a POST with a valid token reaches the handler', function () use ($post_gua
 
 	expect($calls['user_admin.php'])->toBe(['perm_remove'])
 		->and($calls['user_group_admin.php'])->toBe(['perm_remove'])
-		->and($calls['rrdcleaner.php'])->toBe(['top_header', 'remove_all_rrds', 'list_rrd', 'bottom_footer']);
+		->and($calls['rrdcleaner.php'])->toBe(['top_header', 'remove_all_rrds', 'list_rrd', 'bottom_footer'])
+		->and($calls['rrdcleaner.php:scan'])->toBe(['top_header', 'rrdclean_fill_table', 'list_rrd', 'bottom_footer']);
 });
 
 test('the cleaner buttons post their action with the token', function () use ($post_guard_probe) {
@@ -61,7 +65,11 @@ test('the cleaner buttons post their action with the token', function () use ($p
 			->and($result['buttons'][$action])->toContain('__csrf_magic: csrfMagicToken');
 	}
 
-	expect($result['rescan'])->toBe('rrdcleaner.php?action=rescan');
+	expect($result['buttons']['rescan'])->toBe("postUrl({ url: 'rrdcleaner.php?action=rescan' }, { __csrf_magic: csrfMagicToken })");
+
+	// 1 queues a file for deletion and 3 for archiving, as the row actions do.
+	expect($result['buttons']['remall'])->toContain('action=remall&raction=1&')
+		->and($result['buttons']['arcall'])->toContain('action=arcall&raction=3&');
 });
 
 test('no page links the permission removal action by GET', function () {
