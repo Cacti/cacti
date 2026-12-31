@@ -67,6 +67,9 @@ jobs:
             echo "::warning::Could not resolve the base revision; the check compares the whole tree."
           fi
 
+      - name: Prepare apt
+        uses: ./.github/actions/prepare-apt
+
       - name: Install gettext
         run: |
           set -euo pipefail

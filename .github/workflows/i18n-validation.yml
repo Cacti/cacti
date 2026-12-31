@@ -58,6 +58,9 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Prepare apt
+        uses: ./.github/actions/prepare-apt
+
       - name: Install dependencies
         run: |
           set -euo pipefail
