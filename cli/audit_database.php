@@ -230,6 +230,39 @@ function audit_database_defaults_file($username, $password, $hostname, $port) {
 }
 
 /**
+ * Older plugins take no arguments. Versioned upgrade steps take both versions.
+ */
+function run_plugin_upgrade_step(string $function, string $pname, string $old, mixed $version) : void {
+	if (!is_string($version) || trim($version) === '') {
+		cacti_log("WARNING: The upgrade function of Plugin $pname needs a valid version in INFO.", true, 'UPGRADE');
+
+		return;
+	}
+
+	$required = (new \ReflectionFunction($function))->getNumberOfRequiredParameters();
+
+	if ($required !== 0 && $required !== 2) {
+		cacti_log("WARNING: The upgrade function of Plugin $pname must take no arguments or the old and new versions.", true, 'UPGRADE');
+
+		return;
+	}
+
+	cacti_log("NOTE: Upgrading Plugin $pname from $old to $version using standard upgrade path.", true, 'UPGRADE');
+
+	try {
+		// A step that takes the versions returns false when it refuses. The return
+		// value of the older one never meant success or failure.
+		if ($required === 0) {
+			$function();
+		} elseif ($function($old, $version) === false) {
+			cacti_log("WARNING: The upgrade function of Plugin $pname reported a failure.", true, 'UPGRADE');
+		}
+	} catch (\Throwable) {
+		cacti_log("WARNING: The upgrade function of Plugin $pname stopped with an error.", true, 'UPGRADE');
+	}
+}
+
+/**
  * Handles the upgrade database. Used as part of Cacti's CLI functionality.
  *
  * @return void No value is returned.
@@ -306,7 +339,7 @@ function upgrade_database() {
 			if (file_exists($plugin . '/INFO')) {
 				// See if the plugin requires upgrading
 				$info    = parse_ini_file($plugin . '/INFO', true);
-				$version = $info['info']['version'];
+				$version = $info['info']['version'] ?? null;
 
 				$old = db_fetch_cell_prepared('SELECT version
 					FROM plugin_config
@@ -331,8 +364,7 @@ function upgrade_database() {
 							cacti_log("NOTE: Upgrading Plugin $pname from $old to $version using alternate upgrade path.", true, 'UPGRADE');
 							$ufunc2(true);
 						} elseif (function_exists($ufunc1)) {
-							cacti_log("NOTE: Upgrading Plugin $pname from $old to $version using standard upgrade path.", true, 'UPGRADE');
-							$ufunc1;
+							run_plugin_upgrade_step($ufunc1, $pname, (string) $old, $version);
 						} else {
 							cacti_log("WARNING: Plugin $pname lacks an upgrade function.", true, 'UPGRADE');
 						}
